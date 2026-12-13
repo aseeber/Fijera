@@ -68,10 +68,18 @@ _ERROR_RULES = {
         ("intermodes threshold not found",),
     ),
     "58_hyperstack_multichannel_zproj_ome": _EXPORTER,
-    "62_nonblocking_dialog_cell_gating": _ErrorRule(
-        _Finding("nonblocking_dialog_verifier", _DIALOGS, _NONBLOCKING_EXPLANATION
-                 + " Table.setSelection still required a TextWindow after the dialog control."),
-        ("exception details:",),
+    "62_nonblocking_dialog_cell_gating": (
+        _ErrorRule(
+            _Finding("nonblocking_dialog_verifier", _DIALOGS, _NONBLOCKING_EXPLANATION
+                     + " Table.setSelection still required a TextWindow after the dialog control."),
+            ("exception details:",),
+        ),
+        _ErrorRule(
+            _Finding("table_selection_text_window", _DIALOGS,
+                     "Table.setSelection requires a TextWindow for GatedCells "
+                     "(Functions.java:7335-7352). The headless table has no window."),
+            ('"gatedcells" table not found',),
+        ),
     ),
     "70_zstack_units_profile_table_clip": _ErrorRule(
         _Finding("results_window_guard", _OBSERVABILITY,
@@ -151,6 +159,11 @@ _ERROR_RULES = {
     ),
 }
 
+_VERSION_CHECK = _Finding(
+    "runtime_version_check", _DIALOGS,
+    "The ver_ok metric checks for the literal version 0.5.0. "
+    "The Wave 8.3 control reports IJ1 1.54p99 after dialog construction succeeds.",
+)
 _COMPARISONS = {
     "74_show_info_overlay_selectable_threads": _ComparisonRule(
         _Finding("overlay_text_window_observability", _OBSERVABILITY,
@@ -165,6 +178,7 @@ _COMPARISONS = {
                  "raw AVI metrics agree in the baseline."),
         frozenset({"png_bytes"}),
     ),
+    "79_string_format_checksum_ij_utils": _ComparisonRule(_VERSION_CHECK, frozenset({"ver_ok"})),
     "141_exif_orientation_jpeg_pipeline": _ComparisonRule(
         _Finding("exif_reader_availability", _FORMATS,
                  "Exif_Reader is absent from the measured headless classpaths. IJ1 leaves "
@@ -186,11 +200,6 @@ _COMPARISONS = {
         frozenset({"caps", "log_ok", "win_title"}),
     ),
 }
-_VERSION_CHECK = _Finding(
-    "runtime_version_check", _DIALOGS,
-    "The raw ver_ok metric also differs. The Wave 8.3 control still reports IJ1 1.54p99 "
-    "for the macro's literal 0.5.0 check after the dialog is isolated.",
-)
 
 
 def _strings(value: object) -> list[str]:
@@ -207,8 +216,12 @@ def _error_findings(row: dict) -> list[_Finding]:
     if row["classification"] == "OTHER_ERROR":
         errors.extend(line.casefold() for line in _strings(row.get("ij1_stderr_head")))
     findings = []
-    rule = _ERROR_RULES.get(row.get("id"))
-    if rule and all(any(token in line for line in errors) for token in rule.required):
+    rules = _ERROR_RULES.get(row.get("id"), ())
+    if isinstance(rules, _ErrorRule):
+        rules = (rules,)
+    for rule in rules:
+        if not all(any(token in line for line in errors) for token in rule.required):
+            continue
         findings.append(rule.finding)
         recognized = rule.required + rule.related
         errors = [line for line in errors if not any(token in line for token in recognized)]

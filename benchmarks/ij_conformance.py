@@ -27,7 +27,9 @@ Three environment facts the driver works around, all measured:
 Guarded javassist redefinitions mirror desktop IJ1 and are reported in
 ``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
 null labels (GenericDialog.java:659), text areas and image choices read the macro options
-(``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
+(``fix_hgd_text``/``fix_hgd_image``), and option-driven dialogs use the headless factory
+for nonblocking construction (``fix_hgd_nonblocking``) and register directory strings
+(``fix_hgd_dir_field``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
 emulates TextWindows for show, measurement, activation, rename and close. A
@@ -195,7 +197,11 @@ if (job.patch) {
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
     // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
     // only once, by the single hgd.toClass(...) below.
+    var patchHgd = job.fix_hgd_dir_field !== false;
     if (job.fix_hgd !== false || job.fix_hgd_text !== false) {
+        patchHgd = true;
+    }
+    if (patchHgd) {
         try {
             var ClassPool = Java.type("javassist.ClassPool");
             var LoaderClassPath = Java.type("javassist.LoaderClassPath");
@@ -235,6 +241,18 @@ if (job.patch) {
                     "    text = _ijcText2; if (o!=null) text = ij.Macro.getValue(o, \"text2\", text); }" +
                     "  _ijcTextIndex++; return text; }");
                 notes.push("text-areas-ok");
+            }
+            // GenericDialog.java:328-338 registers Dir before the headless return.
+            // FolderOpener reads it before Filter and Count (FolderOpener.java:609-618).
+            if (job.fix_hgd_dir_field !== false) {
+                var stringType = pool.get("java.lang.String");
+                var dirSig = Java.to([stringType, stringType], "javassist.CtClass[]");
+                hgd.getDeclaredMethod("addDirectoryField", dirSig).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  int columns = $2==null ? 25 : Math.min(60, Math.max(25, $2.length()));" +
+                    "  addStringField($1, ij.IJ.addSeparator($2), columns); return;" +
+                    "}");
+                notes.push("dir-field-ok");
             }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
             hgdNote = notes.join(",");
@@ -313,7 +331,11 @@ if (job.patch) {
     var preinitDone = false;
     var tablePool = null;
     var patchTables = job.fix_results_window !== false && job.fix_headless_tables !== false;
+    var useCallback = job.fix_hgd_nonblocking !== false;
     if (job.fix_hgd_image !== false || patchTables) {
+        useCallback = true;
+    }
+    if (useCallback) {
         var applying = false;
         try {
             var GE = Java.type("java.awt.GraphicsEnvironment");
@@ -322,6 +344,7 @@ if (job.patch) {
             var afterField = LegacyInjector.class.getDeclaredField("after");
             afterField.setAccessible(true);
             var imageNote = job.fix_hgd_image !== false ? ",image-choice-FAILED-callback-not-run" : "";
+            var nonblockingNote = job.fix_hgd_nonblocking !== false ? ",nonblocking-FAILED-callback-not-run" : "";
             var tablesNote = patchTables ? "tables=FAILED-callback-not-run" : "";
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
@@ -344,8 +367,23 @@ if (job.patch) {
                                 imageNote = ",image-choice-FAILED " + String(e).replace(/\r?\n/g, " ");
                             }
                         }
-                        if (!patchTables) return null;
                         var funcs = getCt.invoke(hacker, "ij.macro.Functions");
+                        // Only the createNonBlocking constructor (Functions.java:4011).
+                        // GUI.java:273-278 chooses GenericDialog headlessly. Return before
+                        // the original constructor so getStringArg consumes the title once.
+                        if (job.fix_hgd_nonblocking !== false) {
+                            try {
+                                var line = funcs.getDeclaredMethod("doDialog").insertAt(4011,
+                                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                                    "  gd = ij.gui.GUI.newNonBlockingDialog(getStringArg()); return null;" +
+                                    "}");
+                                if (line != 4011) throw "unexpected doDialog insertion line " + line;
+                                nonblockingNote = ",nonblocking-ok";
+                            } catch (e) {
+                                nonblockingNote = ",nonblocking-FAILED " + String(e).replace(/\r?\n/g, " ");
+                            }
+                        }
+                        if (!patchTables) return null;
                         var ij = getCt.invoke(hacker, "ij.IJ");
                         tablePool = funcs.getClassPool();
                         var rt = tablePool.get("ij.measure.ResultsTable");
@@ -481,7 +519,7 @@ if (job.patch) {
             env.applyPatches();
             preinitDone = true;
             patchNote = "preinit-ok";
-            hgdNote += imageNote;
+            hgdNote += imageNote + nonblockingNote;
             if (tablesNote) hgdNote += " " + tablesNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
@@ -1258,7 +1296,7 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         "classification": cls,
         "ij1_err": err, "ij1_ms": ij_r.get("ms"), "ij1_rc": ij_r.get("rc"),
         "ij1_skipped": ij_r.get("skipped") or "",
-        "ij1_patch": (ij_r.get("patch") or "")[:160],
+        "ij1_patch": (ij_r.get("patch") or "")[:512],
         "ij1_error_message": ij_r.get("ij_error_message"),
         "ij1_interp_was_error": ij_r.get("interp_was_error"),
         "ij1_interp_error_message": ij_r.get("interp_error_message"),

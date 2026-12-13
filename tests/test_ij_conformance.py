@@ -198,6 +198,8 @@ def test_results_table_beep_does_not_hide_metrics_or_diagnostics():
     _driver_output(patch="===PATCH preinit-ok hgd===="),
     _driver_output(patch="===PATCH preinit-ok hgd=FAILED x==="),
     _driver_output(patch="===PATCH preinit-ok hgd=ok,image-choice-FAILED-callback-not-run tables=ok==="),
+    _driver_output(patch="===PATCH preinit-ok hgd=dir-field-ok,nonblocking-FAILED-callback-not-run==="),
+    _driver_output(patch="===PATCH preinit-ok hgd=FAILED addDirectoryField,nonblocking-ok==="),
     _driver_output(patch="===PATCH preinit-ok hgd=ok tables=FAILED-callback-not-run rw=ok==="),
     _driver_output(patch="===PATCH preinit-ok hgd=ok tables=ok rw=FAILED-already-loaded==="),
     _driver_output(patch="===PATCH unpatched hgd=off==="),
@@ -530,6 +532,31 @@ def test_the_driver_restores_the_dialog_values_the_headless_dialog_drops():
     assert 'patchImageChoices(getCt.invoke(hacker, "ij.gui.GenericDialog"))' in js
     assert "public void addImageChoice(" in js and "public ij.ImagePlus getNextImage()" in js
     assert "image-choice-FAILED-callback-not-run" in js and "image-choice-ok" in js
+
+
+def test_option_driven_dialog_hooks_are_narrowly_guarded():
+    js = ijc._DRIVER_JS
+    guard = "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null)"
+    directory = js[js.index("if (job.fix_hgd_dir_field !== false) {"):js.index("hgd.toClass(loader")]
+    assert 'getDeclaredMethod("addDirectoryField", dirSig).insertBefore(' in directory
+    assert guard in directory
+    assert "$2==null ? 25 : Math.min(60, Math.max(25, $2.length()))" in directory
+    assert "addStringField($1, ij.IJ.addSeparator($2), columns)" in directory
+    hook = js[js.index("if (job.fix_hgd_nonblocking !== false) {"):js.index("if (!patchTables) return null;")]
+    assert 'getDeclaredMethod("doDialog").insertAt(4011,' in hook
+    assert guard in hook and "if (line != 4011) throw" in hook
+    assert "gd = ij.gui.GUI.newNonBlockingDialog(getStringArg()); return null;" in hook
+    assert hook.count("getStringArg()") == 1
+
+
+def test_report_keeps_the_complete_dialog_and_table_patch_marker():
+    note = ("preinit-ok hgd=null-label-skip-ok,text-areas-ok,dir-field-ok,image-choice-ok,"
+            "nonblocking-ok tables=functions-getRT-ok,lifecycle-ok rw=headless-tables-ok "
+            "rw=results-window-sync-ok")
+    result = ijc.parse_driver_output(_driver_output(patch=f"===PATCH {note}==="), "", 0)
+    row = ijc.compare(_spec(), _py({"a": "1"}), result)
+    assert row["classification"] == "MATCH_EXACT"
+    assert row["ij1_patch"] == note
 
 
 def test_the_driver_emulates_titled_tables_headless_by_default():

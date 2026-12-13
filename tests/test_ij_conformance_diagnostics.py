@@ -79,6 +79,8 @@ def test_other_error_diagnoses(case_id, reasons, bucket, source, explains):
      "overlay_text_window_observability", "TextWindow"),
     ("76_avi_hyperstack_overlay_export", ["png_bytes"],
      "compressed_avi_file_size", "encoded PNG-in-AVI file length"),
+    ("79_string_format_checksum_ij_utils", ["ver_ok"],
+     "runtime_version_check", "0.5.0"),
     ("141_exif_orientation_jpeg_pipeline", ["h6", "h8", "tl3_g", "tl6_b", "tl8_g", "w6", "w8"],
      "exif_reader_availability", "Exif_Reader"),
     ("150_concatenator_hyperstack_and_timestamp", ["m1", "m2"],
@@ -149,6 +151,32 @@ def test_known_error_with_additional_ij1_and_pyfiji_errors_is_mixed():
         bucket: {"count": 1, "case_ids": [case_id]}
         for bucket in ("channel_arranger_dialog", "unclassified", "pyfiji_error")
     }
+
+
+def test_gated_cells_selection_after_nonblocking_construction():
+    message = 'Macro Error: "GatedCells" table not found in line 33'
+    row = {"id": "62_nonblocking_dialog_cell_gating", "classification": "OTHER_ERROR",
+           "ij1_err": "IJ1_ERROR: stderr: " + message,
+           "ij1_error_reasons": ["stderr: " + message],
+           "ij1_stderr_head": message + '\nTable . setSelection ( 0 , 2 , "GatedCells" <)> ;'}
+    case, = analyze_raw_report({"rows": [row]})["diagnostics"]["cases"]
+    assert case["status"] == "table_selection_text_window"
+    finding, = case["findings"]
+    assert "Table.setSelection" in finding["explanation"]
+    assert "TextWindow" in finding["explanation"]
+
+
+def test_nonblocking_diagnostics_do_not_explain_unrelated_evidence():
+    rows = [
+        {"id": "62_nonblocking_dialog_cell_gating", "classification": "OTHER_ERROR",
+         "ij1_error_reasons": ['"Other" table not found']},
+        {"id": "79_string_format_checksum_ij_utils", "classification": "DIVERGENCE_BUG",
+         "diff_detail": ["ver_ok: py=1 ij1=0", "rem: py=2 ij1=3"]},
+    ]
+    selection, version = analyze_raw_report({"rows": rows})["diagnostics"]["cases"]
+    assert selection["status"] == "unclassified"
+    assert version["status"] == "mixed"
+    assert [f["bucket"] for f in version["findings"]] == ["runtime_version_check", "unclassified"]
 
 
 def test_verifier_failure_and_version_difference_are_independent():
