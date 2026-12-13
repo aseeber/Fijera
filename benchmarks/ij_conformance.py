@@ -30,9 +30,8 @@ null labels (GenericDialog.java:659), its ``getNextText``/``getNextImage`` read 
 options (``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
-emulates titled TextWindows: headless ``show(title)`` registers the table by title, and
-``Functions.getRT`` (patched through a ``LegacyInjector`` "after" callback, because
-``ij.macro.Functions`` is defined during preinit) looks titled and front tables up there.
+emulates TextWindows for show, measurement, activation, rename and close. A
+``LegacyInjector`` "after" callback patches ``Functions`` and ``IJ`` during preinit.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
 (``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
@@ -275,9 +274,11 @@ if (job.patch) {
     // LegacyEnvironment, disableInitializer, noPluginClassLoader,
     // suppressIJ1ScriptDiscovery, applyPatches) with an injector of our own. Its "after"
     // callbacks run inside injectHooks, on the patcher's CodeHacker, before loadClasses()
-    // defines the patched classes. The edit asks ResultsTable.getResultsTable(title) first.
+    // defines the patched classes. Use the same pool for the later ResultsTable definition
+    // so the callback can compile against its registry fields.
     var preinitDone = false;
-    if (job.fix_headless_tables !== false) {
+    var tablePool = null;
+    if (job.fix_results_window !== false && job.fix_headless_tables !== false) {
         var applying = false;
         try {
             var GE = Java.type("java.awt.GraphicsEnvironment");
@@ -296,22 +297,93 @@ if (job.patch) {
                     if (method.getName() !== "call") return null;
                     var hacker = args[0];
                     try {
-                        // CodeHacker is not public to Nashorn either: call it reflectively.
-                        var Str = java.lang.String.class;
-                        var insertTop = hacker.getClass().getMethod("insertAtTopOfMethod", Str, Str, Str);
-                        insertTop.setAccessible(true);
-                        insertTop.invoke(hacker, "ij.macro.Functions",
-                            "private ij.measure.ResultsTable getRT(java.lang.String title)",
+                        // Use CtMethods directly so every compilation failure reaches FAILED.
+                        var getCt = hacker.getClass().getDeclaredMethod("getClass", java.lang.String.class);
+                        getCt.setAccessible(true);
+                        var funcs = getCt.invoke(hacker, "ij.macro.Functions");
+                        var ij = getCt.invoke(hacker, "ij.IJ");
+                        tablePool = funcs.getClassPool();
+                        var rt = tablePool.get("ij.measure.ResultsTable");
+                        var field = Java.type("javassist.CtField");
+                        rt.addField(field.make(
+                            "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();", rt));
+                        rt.addField(field.make("public static ij.measure.ResultsTable _headlessFront;", rt));
+                        var str = tablePool.get("java.lang.String");
+                        var one = Java.to([str], "javassist.CtClass[]");
+                        var two = Java.to([str, str], "javassist.CtClass[]");
+                        funcs.getDeclaredMethod("getRT", one).insertBefore(
                             "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                            "  if ($1!=null && !$1.equals(\"Results\")) {" +
+                            "  if ($1!=null) {" +
                             "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
                             "    if (r!=null) return r;" +
-                            "  } else if ($1==null && interp.applyMacroTable==null) {" +
+                            "  } else if (interp.applyMacroTable==null) {" +
                             "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
                             "    if (r!=null) { currentTable = r; return r; }" +
                             "  }" +
                             "}");
-                        tablesNote = "tables=functions-getRT-ok";
+                        // Table.create reuses and resets an existing table without showing it.
+                        funcs.getDeclaredMethod("toFront", one).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
+                            "  if (r!=null) ij.measure.ResultsTable._headlessFront = r;" +
+                            "  return;" +
+                            "}");
+                        // Inside the non-image branch, after the TextWindow loop. Reuse IJ's
+                        // case-insensitive matcher and wildcard rules (Functions.java:3312-3377).
+                        // Bare close() and close("*") never reach this line.
+                        var closeLine = funcs.getDeclaredMethod("close").insertAt(3376,
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  java.util.Hashtable tables = ij.measure.ResultsTable._headlessTables;" +
+                            "  java.util.Iterator it = tables.keySet().iterator();" +
+                            "  while (it.hasNext()) {" +
+                            "    String key = (String)it.next();" +
+                            "    if (wm.match(key, pattern)) {" +
+                            "      Object r = tables.get(key);" +
+                            "      if (r==ij.measure.ResultsTable._headlessFront) {" +
+                            "        ij.measure.ResultsTable._headlessFront = null; currentTable = null;" +
+                            "      }" +
+                            "      if (r==currentTable) currentTable = null;" +
+                            "      if (r==unUpdatedTable) unUpdatedTable = null;" +
+                            "      if (key.equals(\"Results\")) {" +
+                            "        resultsPending = false; ij.plugin.filter.Analyzer.resetCounter();" +
+                            "      }" +
+                            "      it.remove();" +
+                            "    }" +
+                            "  }" +
+                            "}");
+                        if (closeLine != 3376) throw new Error("Functions.close line " + closeLine);
+                        // IJ.java:644-675 selects the front table, falling back to an open
+                        // Results window. A fresh Analyzer table alone is not an open window.
+                        ij.getDeclaredMethod("renameResults", one).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable._headlessFront;" +
+                            "  if (r==null) r = ij.measure.ResultsTable.getResultsTable(\"Results\");" +
+                            "  if (r!=null) ij.IJ.renameResults(r.getTitle(), $1);" +
+                            "  return;" +
+                            "}");
+                        // TextPanel.java:659-675 detaches Results before showing the same
+                        // rows under a new name. setResultsTable(null) creates a fresh table
+                        // (Analyzer.java:1047-1057); show("Results") adopts the reverse move.
+                        ij.getDeclaredMethod("renameResults", two).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  ij.measure.ResultsTable r = (ij.measure.ResultsTable)" +
+                            "    ij.measure.ResultsTable._headlessTables.remove($1);" +
+                            "  if (r==null) { ij.IJ.error(\"Rename\", \"\\\"\"+$1+\"\\\" not found\"); return; }" +
+                            "  if ($1.equals(\"Results\")) {" +
+                            "    ij.plugin.filter.Analyzer.setResultsTable(null);" +
+                            "    ij.plugin.filter.Analyzer.resetCounter();" +
+                            "  }" +
+                            "  r.show($2); return;" +
+                            "}");
+                        // Interpreter.java:2097-2098 would otherwise show a displaced
+                        // table again at macro exit, undoing a rename to Results.
+                        funcs.getDeclaredMethod("renameResults").insertAfter(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() && unUpdatedTable!=null) {" +
+                            "  String name = unUpdatedTable.getTitle();" +
+                            "  if (name!=null && ij.measure.ResultsTable._headlessTables.get(name)!=unUpdatedTable)" +
+                            "    unUpdatedTable = null;" +
+                            "}");
+                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
                     } catch (e) {
                         tablesNote = "tables=FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
@@ -363,34 +435,34 @@ if (job.patch) {
                 flc.invoke(loader, "ij.measure.ResultsTable") !== null) {
                 hgdNote += " rw=FAILED-already-loaded";
             } else {
-                var pool2 = new (Java.type("javassist.ClassPool"))(true);
-                pool2.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var pool2 = tablePool;
+                if (pool2==null) {
+                    pool2 = new (Java.type("javassist.ClassPool"))(true);
+                    pool2.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                }
                 var an = pool2.get("ij.plugin.filter.Analyzer");
-                an.getDeclaredMethod("displayResults").insertBefore("if (ij.IJ.getTextPanel()==null) return;");
                 var rtc = pool2.get("ij.measure.ResultsTable");
                 var sigS = Java.to([pool2.get("java.lang.String")], "javassist.CtClass[]");
+                // Measure writes through displayResults rather than show. Register the
+                // populated system table before skipping the TextPanel-dependent code.
+                an.getDeclaredMethod("displayResults").insertBefore(
+                    "if (ij.IJ.getTextPanel()==null) {" +
+                    (job.fix_headless_tables !== false ?
+                     "  if (rt==ij.plugin.filter.Analyzer.getResultsTable()) rt.show(\"Results\");" : "") +
+                    "  return; }");
                 rtc.getDeclaredMethod("show", sigS).insertBefore(
                     "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
                     "  if (this!=ij.plugin.filter.Analyzer.getResultsTable()) ij.plugin.filter.Analyzer.setResultsTable(this);" +
                     "  if (size()>0) ij.plugin.filter.Analyzer.setUnsavedMeasurements(true);" +
                     "  return;" +
                     "}");
-                // Headless TextWindow emulation, part 2 of 2 (see the getRT callback above):
-                // headless show(title) returns early (ResultsTable.java:1066-1067), so a
-                // titled table never became findable. Register it by title instead, and let
-                // getResultsTable(String) (:103-109) fall back to that registry when
-                // WindowManager has no such frame. The last table shown is the emulated front
-                // window: in batch mode a new TextWindow stays in front, and an untitled
-                // Table.set/Table.get (getRT(null), Functions.java:7642-7656) reads it.
-                // getActiveTable() (:112-120) returns it when WindowManager has no table.
+                // Part 2: register before the early returns above and at ResultsTable.java:1066.
+                // Keep the title on the object too, for Table.update and deferred show calls.
                 if (job.fix_headless_tables !== false) {
-                    var CtFieldRT = Java.type("javassist.CtField");
-                    rtc.addField(CtFieldRT.make(
-                        "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();", rtc));
-                    rtc.addField(CtFieldRT.make("public static ij.measure.ResultsTable _headlessFront;", rtc));
                     rtc.getDeclaredMethod("show", sigS).insertBefore(
-                        "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null && !$1.equals(\"Results\")) {" +
-                        "  title = $1; _headlessTables.put($1, this); _headlessFront = this; return;" +
+                        "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                        "  title = $1==null ? \"Results\" : $1;" +
+                        "  _headlessTables.put(title, this); _headlessFront = this;" +
                         "}");
                     rtc.getDeclaredMethod("getResultsTable", sigS).insertAfter(
                         "if ($_==null && $1!=null && java.awt.GraphicsEnvironment.isHeadless())" +
@@ -789,6 +861,9 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
     markers = []
     marker_errors = []
     for line in out.splitlines():
+        # Table.create("Results") calls showRowNumbers(false) (ResultsTable.java:888-890).
+        # HeadlessToolkit.beep writes BEL without a newline before the next metric or marker.
+        line = line.lstrip("\x07")
         s = line.strip()
         m = re.match(r"^===PATCH (.*)===$", s)
         if m:
