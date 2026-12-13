@@ -24,11 +24,15 @@ Three environment facts the driver works around, all measured:
     (Macro.java:74). ``IJ.redirectErrorMessages`` is not forced: redirected errors titled
     ``Open``/``Reader`` do not abort (IJ.java:845-848), so forcing it changes semantics.
 
-Three guarded javassist redefinitions mirror desktop IJ1 and are reported in
-``===PATCH ... hgd=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips null
-labels (GenericDialog.java:659), ``Analyzer.displayResults`` returns when there is no
-Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
-still adopts the table as the system table (ResultsTable.java:1093).
+Guarded javassist redefinitions mirror desktop IJ1 and are reported in
+``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
+null labels (GenericDialog.java:659), its ``getNextText``/``getNextImage`` read the macro
+options (``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
+is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
+still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
+emulates titled TextWindows: headless ``show(title)`` registers the table by title, and
+``Functions.getRT`` (patched through a ``LegacyInjector`` "after" callback, because
+``ij.macro.Functions`` is defined during preinit) looks titled and front tables up there.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
 (``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
@@ -188,27 +192,159 @@ if (job.patch) {
     // addCheckbox, including the null padding cells real GenericDialog.addCheckboxGroup
     // skips (GenericDialog.java:659). ParticleAnalyzer.showDialog passes labels[9]==null
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
-    if (job.fix_hgd !== false) {
+    // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
+    // only once, by the single hgd.toClass(...) below.
+    if (job.fix_hgd !== false || job.fix_hgd_text !== false || job.fix_hgd_image !== false) {
         try {
             var ClassPool = Java.type("javassist.ClassPool");
             var LoaderClassPath = Java.type("javassist.LoaderClassPath");
             var CtClass = Java.type("javassist.CtClass");
+            var CtField = Java.type("javassist.CtField");
             var pool = new ClassPool(true);
             pool.appendClassPath(new LoaderClassPath(loader));
             var hgd = pool.get("net.imagej.patcher.HeadlessGenericDialog");
-            var sig = Java.to([pool.get("java.lang.String"), CtClass.booleanType], "javassist.CtClass[]");
-            hgd.getDeclaredMethod("addCheckbox", sig).insertBefore("if ($1 == null || $1.length() == 0) return;");
+            var notes = [];
+            if (job.fix_hgd !== false) {
+                var sig = Java.to([pool.get("java.lang.String"), CtClass.booleanType], "javassist.CtClass[]");
+                hgd.getDeclaredMethod("addCheckbox", sig).insertBefore("if ($1 == null || $1.length() == 0) return;");
+                notes.push("null-label-skip-ok");
+            }
+            // ij1-patcher 1.2.6's getNextText ignores the macro options, so
+            // run("Convolve...", "text1=[...]") silently convolved with Convolver's
+            // built-in sum-0 kernel (Convolver.java:33, read at :99-102). Re-implement
+            // GenericDialog.getNextText (GenericDialog.java:1476-1489): text1 then text2,
+            // each the addTextAreas default (:828-851) overridden by Macro.getValue.
+            if (job.fix_hgd_text !== false) {
+                hgd.addField(CtField.make("private boolean _ijcHasText;", hgd));
+                hgd.addField(CtField.make("private String _ijcText1;", hgd));
+                hgd.addField(CtField.make("private String _ijcText2;", hgd));
+                hgd.addField(CtField.make("private int _ijcTextIndex;", hgd));
+                var sigTA = Java.to([pool.get("java.lang.String"), pool.get("java.lang.String"),
+                                     CtClass.intType, CtClass.intType], "javassist.CtClass[]");
+                hgd.getDeclaredMethod("addTextAreas", sigTA).insertBefore(
+                    "if (!_ijcHasText) { String t = $1;" +
+                    "  if (t!=null && t.endsWith(\"SCROLLBARS_BOTH\")) t = t.substring(0, t.length()-15);" +
+                    "  if (t!=null && t.endsWith(\"SCROLLBARS_VERTICAL_ONLY\")) t = t.substring(0, t.length()-24);" +
+                    "  _ijcHasText = true; _ijcText1 = t==null ? \"\" : t; _ijcText2 = $2; }");
+                hgd.getDeclaredMethod("getNextText").setBody(
+                    "{ String text = null; String o = ij.Macro.getOptions();" +
+                    "  if (_ijcTextIndex==0 && _ijcHasText) {" +
+                    "    text = _ijcText1; if (o!=null) text = ij.Macro.getValue(o, \"text1\", text);" +
+                    "  } else if (_ijcTextIndex==1 && _ijcText2!=null) {" +
+                    "    text = _ijcText2; if (o!=null) text = ij.Macro.getValue(o, \"text2\", text); }" +
+                    "  _ijcTextIndex++; return text; }");
+                notes.push("text-areas-ok");
+            }
+            // Same defect class for Dialog.addImageChoice/getImageChoice: the patcher's
+            // addImageChoice records no choice, so getNextImage returned null and the macro
+            // got "". GenericDialog.addImageChoice/getNextImage (:415-432) is a choice over
+            // the open image titles read through getNextChoiceIndex (:1402-1415).
+            if (job.fix_hgd_image !== false) {
+                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgLabels = new java.util.ArrayList();", hgd));
+                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgDefaults = new java.util.ArrayList();", hgd));
+                hgd.addField(CtField.make("private int _ijcImgIndex;", hgd));
+                var sigIC = Java.to([pool.get("java.lang.String"), pool.get("java.lang.String")], "javassist.CtClass[]");
+                hgd.getDeclaredMethod("addImageChoice", sigIC).insertBefore(
+                    "{ String d = $2; int[] ids = ij.WindowManager.getIDList();" +
+                    "  ij.ImagePlus first = (ids!=null && ids.length>0) ? ij.WindowManager.getImage(ids[0]) : null;" +
+                    "  if ((d==null || ij.WindowManager.getImage(d)==null) && first!=null) d = first.getTitle();" +
+                    "  _ijcImgLabels.add($1); _ijcImgDefaults.add(d); }");
+                hgd.getDeclaredMethod("getNextImage").setBody(
+                    "{ if (_ijcImgIndex>=_ijcImgLabels.size()) return null;" +
+                    "  String item = (String)_ijcImgDefaults.get(_ijcImgIndex);" +
+                    "  String o = ij.Macro.getOptions();" +
+                    "  if (o!=null) item = ij.Macro.getValue(o, (String)_ijcImgLabels.get(_ijcImgIndex), item);" +
+                    "  _ijcImgIndex++; return item==null ? null : ij.WindowManager.getImage(item); }");
+                notes.push("image-choice-ok");
+            }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
-            hgdNote = "null-label-skip-ok";
+            hgdNote = notes.join(",");
         } catch (e) {
             hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
-    try {
-        LegacyInjector.preinit(loader);
-        patchNote = "preinit-ok";
-    } catch (e) {
-        patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+    // Headless TextWindow emulation, part 1 of 2 (part 2 is the _headlessTables registry
+    // on ResultsTable below). This changes the conformance harness, not ImageJ itself.
+    // Functions.getRT(String) (Functions.java:7637-7669) finds a titled table only as a
+    // TextWindow in WindowManager and returns null for any title but "Results", so every
+    // Table.*(..., "Title") call errored '"Title" table not found' (:7626-7633).
+    // ij.macro.Functions is defined during preinit, too early for a javassist edit after
+    // it, so this re-does LegacyInjector.preinit(loader) step for step (new
+    // LegacyEnvironment, disableInitializer, noPluginClassLoader,
+    // suppressIJ1ScriptDiscovery, applyPatches) with an injector of our own. Its "after"
+    // callbacks run inside injectHooks, on the patcher's CodeHacker, before loadClasses()
+    // defines the patched classes. The edit asks ResultsTable.getResultsTable(title) first.
+    var preinitDone = false;
+    if (job.fix_headless_tables !== false) {
+        var applying = false;
+        try {
+            var GE = Java.type("java.awt.GraphicsEnvironment");
+            var LegacyEnvironment = Java.type("net.imagej.patcher.LegacyEnvironment");
+            var injector = new LegacyInjector();
+            var afterField = LegacyInjector.class.getDeclaredField("after");
+            afterField.setAccessible(true);
+            var tablesNote = "tables=FAILED-callback-not-run";
+            // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
+            // a java.lang.reflect.Proxy can.
+            var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
+            var Handler = Java.type("java.lang.reflect.InvocationHandler");
+            afterField.get(injector).add(java.lang.reflect.Proxy.newProxyInstance(loader,
+                Java.to([callbackIface], "java.lang.Class[]"), new Handler({
+                invoke: function (proxy, method, args) {
+                    if (method.getName() !== "call") return null;
+                    var hacker = args[0];
+                    try {
+                        // CodeHacker is not public to Nashorn either: call it reflectively.
+                        var Str = java.lang.String.class;
+                        var insertTop = hacker.getClass().getMethod("insertAtTopOfMethod", Str, Str, Str);
+                        insertTop.setAccessible(true);
+                        insertTop.invoke(hacker, "ij.macro.Functions",
+                            "private ij.measure.ResultsTable getRT(java.lang.String title)",
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  if ($1!=null && !$1.equals(\"Results\")) {" +
+                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
+                            "    if (r!=null) return r;" +
+                            "  } else if ($1==null && interp.applyMacroTable==null) {" +
+                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
+                            "    if (r!=null) { currentTable = r; return r; }" +
+                            "  }" +
+                            "}");
+                        tablesNote = "tables=functions-getRT-ok";
+                    } catch (e) {
+                        tablesNote = "tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+                    }
+                    return null;
+                }
+            })));
+            var leCtor = LegacyEnvironment.class.getDeclaredConstructor(
+                java.lang.ClassLoader.class, java.lang.Boolean.TYPE, LegacyInjector.class);
+            leCtor.setAccessible(true);
+            var env = leCtor.newInstance(loader, GE.isHeadless(), injector);
+            env.disableInitializer();
+            env.noPluginClassLoader();
+            env.suppressIJ1ScriptDiscovery();
+            applying = true;
+            env.applyPatches();
+            preinitDone = true;
+            patchNote = "preinit-ok";
+            hgdNote += " " + tablesNote;
+        } catch (e) {
+            // Before applyPatches nothing is defined yet, so plain preinit is still safe.
+            if (applying) {
+                preinitDone = true;
+                patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+            } else {
+                hgdNote += " tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+            }
+        }
+    }
+    if (!preinitDone) {
+        try {
+            LegacyInjector.preinit(loader);
+            patchNote = "preinit-ok";
+        } catch (e) {
+            patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+        }
     }
     // Emulate the desktop "Results" window. With no ImageJ frame IJ.getTextPanel() is
     // null forever (IJ.java:730-733), so Analyzer.displayResults' "delete rt rows added
@@ -237,6 +373,30 @@ if (job.patch) {
                     "  if (size()>0) ij.plugin.filter.Analyzer.setUnsavedMeasurements(true);" +
                     "  return;" +
                     "}");
+                // Headless TextWindow emulation, part 2 of 2 (see the getRT callback above):
+                // headless show(title) returns early (ResultsTable.java:1066-1067), so a
+                // titled table never became findable. Register it by title instead, and let
+                // getResultsTable(String) (:103-109) fall back to that registry when
+                // WindowManager has no such frame. The last table shown is the emulated front
+                // window: in batch mode a new TextWindow stays in front, and an untitled
+                // Table.set/Table.get (getRT(null), Functions.java:7642-7656) reads it.
+                // getActiveTable() (:112-120) returns it when WindowManager has no table.
+                if (job.fix_headless_tables !== false) {
+                    var CtFieldRT = Java.type("javassist.CtField");
+                    rtc.addField(CtFieldRT.make(
+                        "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();", rtc));
+                    rtc.addField(CtFieldRT.make("public static ij.measure.ResultsTable _headlessFront;", rtc));
+                    rtc.getDeclaredMethod("show", sigS).insertBefore(
+                        "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null && !$1.equals(\"Results\")) {" +
+                        "  title = $1; _headlessTables.put($1, this); _headlessFront = this; return;" +
+                        "}");
+                    rtc.getDeclaredMethod("getResultsTable", sigS).insertAfter(
+                        "if ($_==null && $1!=null && java.awt.GraphicsEnvironment.isHeadless())" +
+                        "  $_ = (ij.measure.ResultsTable)_headlessTables.get($1);");
+                    rtc.getDeclaredMethod("getActiveTable").insertAfter(
+                        "if ($_==null && java.awt.GraphicsEnvironment.isHeadless()) $_ = _headlessFront;");
+                    hgdNote += " rw=headless-tables-ok";
+                }
                 rtc.toClass(loader, LegacyInjector.class.getProtectionDomain());
                 an.toClass(loader, LegacyInjector.class.getProtectionDomain());
                 hgdNote += " rw=results-window-sync-ok";

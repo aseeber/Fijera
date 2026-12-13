@@ -11259,16 +11259,16 @@ close();
         setup=_setup_54,
         ijm=r'''
 setBatchMode(true);
-origDir = File.getDefaultDir();
+origDir = File.getDefaultDir;
 seqDir = "{WORKDIR}/zseq/";
 File.setDefaultDir(seqDir);
-curDir = File.getDefaultDir();
+curDir = File.getDefaultDir;
 File.openSequence(seqDir, "filter=slice_");
 ns = nSlices;
 Stack.getStatistics(vox, sMean, sMin, sMax, sStd);
 close();
 File.setDefaultDir(origDir);
-restoredDir = File.getDefaultDir();
+restoredDir = File.getDefaultDir;
 
 normSeq = replace(seqDir, "\\", "/");
 normCur = replace(curDir, "\\", "/");
@@ -11963,10 +11963,10 @@ print("METRIC stk_bil_mean=" + d2s(stkBilMean, 4));
         setup=_setup_69,
         ijm=r'''
 setBatchMode(true);
-origDir = File.getDefaultDir();
+origDir = File.getDefaultDir;
 batchDir = "{WORKDIR}/plate_default/";
 File.setDefaultDir(batchDir);
-activeDir = File.getDefaultDir();
+activeDir = File.getDefaultDir;
 IJ.redirectErrorMessages();
 
 files = getFileList(activeDir);
@@ -11992,7 +11992,7 @@ for (i = 0; i < files.length; i++) {
 csvPath = "{WORKDIR}/plate_default_qc.csv";
 Table.save(csvPath);
 File.setDefaultDir(origDir);
-restoredDir = File.getDefaultDir();
+restoredDir = File.getDefaultDir;
 
 normCur = replace(activeDir, "\\", "/");
 dirOk = 0;
@@ -13147,7 +13147,7 @@ print("METRIC f32_nan=" + d2s(f32Nan, 4));
         ijm=r'''
 setBatchMode(true);
 trimmed = trim("  PyFiji  ");
-ch = charAt(trimmed, 2);
+ch = trimmed.charAt(2);
 ver = getVersion();
 nanOk = isNaN(0 / 0);
 random("seed", 123);
@@ -13386,7 +13386,7 @@ Plot.setStyle(1, "red, yellow, 1, circle");
 Plot.setLimits(0, 10, 0, 200);
 Plot.setLimitsToFit();
 Plot.getLimits(fx0, fx1, fy0, fy1);
-nObj = Plot.objectCount();
+nObj = Plot.objectCount;
 Plot.show();
 run("Clear Results");
 Plot.showValues();
@@ -13980,7 +13980,6 @@ IJ.redirectErrorMessages();
 open("{WORKDIR}/bad_117.zip");
 logTxt = getInfo("log");
 hasRedir = (indexOf(logTxt, "Opener") >= 0);
-IJ.redirectErrorMessages(false);
 open("{WORKDIR}/good_117.tif");
 getStatistics(a, goodMean);
 close();
@@ -13989,7 +13988,7 @@ print("METRIC good_mean=" + d2s(goodMean, 3));
 ''',
         check=_check_117,
         fiji_compatible=False,
-        fiji_skip_reason="uses B32-3 IJ.redirectErrorMessages(false) overload",
+        fiji_skip_reason="exercises B32-3 IJ.redirectErrorMessages batch error capture",
     ),
     MacroSpec(
         id="118_ij_rename_results_table_lifecycle",
@@ -14275,9 +14274,9 @@ Plot.add("error bars", err);
 Plot.addLegend("Baseline\tTreated", "top-right transparent");
 Plot.setLimitsToFit();
 Plot.freeze(false);
-Plot.appendToStack();
+Plot.appendToStack;
 Plot.add("line", newArray(0, 2), newArray(1, 8), "Trend");
-Plot.appendToStack();
+Plot.appendToStack;
 Plot.show();
 stkSl = nSlices;
 frzW = getWidth();
@@ -15811,7 +15810,7 @@ Plot.show();
 
 Plot.getLimits(x0, x1, y0, y1Lim);
 Plot.getValues(vx, vy);
-nObj = Plot.objectCount();
+nObj = Plot.objectCount;
 run("Clear Results");
 Plot.showValues();
 nRes = nResults;

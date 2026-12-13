@@ -282,9 +282,9 @@ def test_macro_plot_builtins_b34():
     Plot.addLegend("C1\\tC2", "top-left");
     Plot.setLegend("S1\\tS2", "bottom-right transparent");
     Plot.freeze(false);
-    Plot.appendToStack();
+    Plot.appendToStack;
     Plot.add("line", newArray(0, 1), newArray(5, 1));
-    Plot.appendToStack();
+    Plot.appendToStack;
     Plot.show();
     """
     assert _run_macro(main_script, "") is None

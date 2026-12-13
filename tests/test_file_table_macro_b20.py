@@ -244,18 +244,19 @@ def test_file_last_dir_name_and_default_dir_builtins(tmp_path: pathlib.Path):
     open_dialog.set_last_name("plain")
     assert _run_macro_last("print(File.nameWithoutExtension);") == "plain"
 
-    # setDefaultDir / setDefaultDirectory and getDefaultDir (both with and without parens).
+    # setDefaultDir / setDefaultDirectory and getDefaultDir. 1.54p's `getDefaultDir` arm
+    # (`Functions.java:4399-4401`) takes no parens; `()` is rejected in
+    # `tests/test_macro_1_54p_fidelity.py`.
     d1 = str(tmp_path / "dir_one").replace("\\", "/")
     d2 = str(tmp_path / "dir_two").replace("\\", "/")
     out = _run_macro_last(
         f'File.setDefaultDir("{d1}");'
         'g1 = File.getDefaultDir;'
-        'g2 = File.getDefaultDir();'
         f'File.setDefaultDirectory("{d2}");'
-        'g3 = File.getDefaultDirectory();'
-        'print(g1 + "|" + g2 + "|" + g3);'
+        'g3 = File.getDefaultDirectory;'
+        'print(g1 + "|" + g3);'
     )
-    assert out == f"{d1}/|{d1}/|{d2}/"
+    assert out == f"{d1}/|{d2}/"
 
 
 # -- 5. File.openSequence ----------------------------------------------------------------

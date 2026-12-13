@@ -1700,7 +1700,7 @@ def do_file_pre_fold(func, name: str) -> tuple[bool, str | None]:
         open_dialog.set_default_directory(func.get_string_arg())
         return True, None
     if name.startswith("getDefaultDir"):                          # :4399-4401
-        func.interp.get_parens()                                  # consume optional `()`
+        # 1.54p consumes no parens here, so `File.getDefaultDir()` fails at the `)`.
         default_dir = open_dialog.get_default_directory()
         return True, default_dir if default_dir is not None else ""
     if name == "openSequence":                                    # :4402-4405, :4444-4453
@@ -1735,7 +1735,9 @@ def _open_file(func) -> str:
         ):
             func.interp.error("File exists and suffix is not '.txt', '.java', etc.")
     try:                                                          # :4526-4530
-        func.writer = open(path, "w", encoding="utf-8", errors="replace")
+        # `newline=""`: `print(f, s)` (`:3673-3677`) chooses the line ending itself —
+        # `writer.print` leaves a trailing `\n` raw — so the stream must not translate it.
+        func.writer = open(path, "w", encoding="utf-8", errors="replace", newline="")
     except OSError as e:                                          # :4531-4534
         func.interp.error(f'File open error \n"{e}"\n')
         return ""

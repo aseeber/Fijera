@@ -1004,16 +1004,16 @@ def _get_hash(alg: str, from_file: bool, path_or_string: str) -> str:
 
 
 def _ij_redirect_error_messages(func) -> None:
-    """`Functions.doIJ` `redirectErrorMessages` arm (`Functions.java:6689-6690`)."""
+    """`Functions.doIJ` `redirectErrorMessages` arm (`Functions.java:6689-6690`).
+
+    `interp.getParens(); IJ.redirectErrorMessages();` — 1.54p takes **no** argument, so
+    `IJ.redirectErrorMessages(false)` fails in `getRightParen` with `')' expected`
+    (`Interpreter.java:1340-1345`), and there is no macro-level way to switch it back off.
+    """
     from pyfiji.ij1.ij import IJ
 
-    redirect = True
-    if func.interp.next_token() == ord('('):
-        func.interp.get_left_paren()
-        if func.interp.next_token() != ord(')'):
-            redirect = bool(func.interp.get_expression())
-        func.interp.get_right_paren()
-    IJ.redirect_error_messages(redirect)                          # IJ.java:2400-2409
+    func.interp.get_parens()                                      # :6690
+    IJ.redirect_error_messages()                                  # IJ.java:2400-2409
 
 
 def _ij_rename_results(func) -> None:
@@ -1140,14 +1140,6 @@ def trim_(func) -> str:
     if func.interp.next_token() == ord('='):                      # :3933
         func.interp.error("'trim' is a reserved word")            # :3934
     return _java_trim(func.get_string_arg())                      # :3935
-
-
-def char_at(func) -> str:
-    """`Functions.charCodeAt`-style `charAt(s, index)` (`Functions.java:6646-6651`, `Interpreter.java:2000-2004`)."""
-    s = func.get_first_string()                                   # :6647
-    index = java_math.cast_int(func.get_last_arg())               # :6648
-    func.check_index(index, 0, len(s) - 1)                        # :6649
-    return s[index]
 
 
 def get_version(func) -> str:

@@ -363,6 +363,49 @@ def test_the_driver_keeps_the_hardened_w3_1_semantics():
     assert 'getDeclaredMethod("displayResults")' in js and 'getDeclaredMethod("show", sigS)' in js
 
 
+def test_the_driver_restores_the_dialog_values_the_headless_dialog_drops():
+    js = ijc._DRIVER_JS
+    # One hgd block, one toClass: a class can be defined only once.
+    assert js.count("hgd.toClass(loader") == 1
+    assert "job.fix_hgd !== false || job.fix_hgd_text !== false || job.fix_hgd_image !== false" in js
+    # Text areas (Convolve's text1=[...]): default on, keyed text1 then text2.
+    assert "if (job.fix_hgd_text !== false) {" in js
+    assert 'getDeclaredMethod("getNextText").setBody(' in js
+    assert 'ij.Macro.getValue(o, \\"text1\\", text)' in js and 'ij.Macro.getValue(o, \\"text2\\", text)' in js
+    assert "text-areas-ok" in js
+    # Image choices (Dialog.getImageChoice): default on, looked up by the choice's label.
+    assert "if (job.fix_hgd_image !== false) {" in js
+    assert 'getDeclaredMethod("addImageChoice", sigIC).insertBefore(' in js
+    assert 'getDeclaredMethod("getNextImage").setBody(' in js
+    assert "image-choice-ok" in js
+
+
+def test_the_driver_emulates_titled_tables_headless_by_default():
+    js = ijc._DRIVER_JS
+    # Default on: the callback preinit replaces the plain one only under the flag, and the
+    # plain LegacyInjector.preinit(loader) stays the fallback.
+    assert js.count("if (job.fix_headless_tables !== false) {") == 2
+    assert "LegacyInjector.preinit(loader);" in js and "if (!preinitDone) {" in js
+    # Functions.getRT is patched on the patcher's own CodeHacker, in an "after" callback,
+    # because ij.macro.Functions is already defined once preinit returns.
+    assert 'LegacyInjector.class.getDeclaredField("after")' in js
+    assert '"net.imagej.patcher.LegacyInjector$Callback"' in js and "java.lang.reflect.Proxy.newProxyInstance" in js
+    assert 'getMethod("insertAtTopOfMethod", Str, Str, Str)' in js
+    assert '"private ij.measure.ResultsTable getRT(java.lang.String title)"' in js
+    assert "ij.measure.ResultsTable.getResultsTable($1)" in js and "ij.measure.ResultsTable.getActiveTable()" in js
+    for step in ("env.disableInitializer();", "env.noPluginClassLoader();",
+                 "env.suppressIJ1ScriptDiscovery();", "env.applyPatches();"):
+        assert step in js
+    # The ResultsTable side: a title registry, filled by headless show(title).
+    assert "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();" in js
+    assert "_headlessTables.put($1, this); _headlessFront = this; return;" in js
+    assert 'getDeclaredMethod("getResultsTable", sigS).insertAfter(' in js
+    assert 'getDeclaredMethod("getActiveTable").insertAfter(' in js
+    assert "tables=functions-getRT-ok" in js and "rw=headless-tables-ok" in js
+    # An unrun callback is a reported failure, not a silent pass.
+    assert '"tables=FAILED-callback-not-run"' in js
+
+
 def test_run_jjs_is_headless_with_a_fake_home_and_tolerant_decoding(tmp_path, monkeypatch):
     seen = {}
 
