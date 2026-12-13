@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = REPO_ROOT / ".github/workflows/ij-conformance.yml"
 CORPUS = REPO_ROOT / "benchmarks/macro_corpus.py"
@@ -77,7 +76,7 @@ def test_portable_step_runs_proven_corpus_ids(workflow_steps):
         pytest.param(PORTABLE_IDS[:-1], 6, "MATCH_EXACT", "Expected 7 rows", id="missing-row"),
         pytest.param(PORTABLE_IDS, 6, "MATCH_EXACT", "reported 6", id="wrong-count"),
         pytest.param(PORTABLE_IDS[:-1] + PORTABLE_IDS[:1], 7, "MATCH_EXACT", "Duplicate spec IDs", id="duplicate"),
-        pytest.param(PORTABLE_IDS[:-1] + ("other",), 7, "MATCH_EXACT", "Spec IDs differ", id="wrong-id"),
+        pytest.param((*PORTABLE_IDS[:-1], "other"), 7, "MATCH_EXACT", "Spec IDs differ", id="wrong-id"),
         pytest.param(PORTABLE_IDS, 7, "MATCH_CLOSE", "Expected MATCH_EXACT", id="non-exact"),
     ],
 )

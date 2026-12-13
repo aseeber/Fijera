@@ -1019,19 +1019,25 @@ def compare_with_headless_fiji(
         manifest.write_text(json.dumps(jobs), encoding="utf-8")
 
         cmd = [
-            str(jjs_path),
+            str(pathlib.Path(jjs_path).resolve()),
             f"-J-Duser.home={root}",
             "-J-Djava.awt.headless=true",
             "-J-Dfile.encoding=UTF-8",
             "-cp",
-            str(ij_jar),
+            str(pathlib.Path(ij_jar).resolve()),
             str(driver_js),
             "--",
             str(manifest),
         ]
         t0 = time.perf_counter()
         proc = subprocess.run(
-            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120
+            cmd,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
         )
         jvm_total_ms = (time.perf_counter() - t0) * 1000.0
 

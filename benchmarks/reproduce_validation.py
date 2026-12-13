@@ -20,7 +20,12 @@ if __package__:
 else:
     import ij_conformance
 
-from pyfiji.bench_core import CONTRACT_SCHEMA_VERSION, OUTCOME_KINDS, PIN_FIELDS, validate_result_report
+from pyfiji.bench_core import (
+    CONTRACT_SCHEMA_VERSION,
+    OUTCOME_KINDS,
+    PIN_FIELDS,
+    validate_result_report,
+)
 
 _HOME_PATH = re.compile(
     r"(?:[/\\]+(?:users|home|documents and settings)[/\\]+|(?:^|\s)(?:~[/\\]|/root/))",

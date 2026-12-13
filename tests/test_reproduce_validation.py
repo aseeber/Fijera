@@ -102,7 +102,7 @@ def _write_evidence(directory, evidence):
         path.write_bytes(json.dumps(report).encode("utf-8") + b"\n")
         args.extend((f"--{name}", str(path)))
     out = directory / "manifest.json"
-    return args + ["--out", str(out)], out
+    return [*args, "--out", str(out)], out
 
 
 def test_manifest_is_deterministic_and_uses_saved_evidence(tmp_path, evidence):
