@@ -46,7 +46,7 @@ What each section is for:
    [#59](https://github.com/aseeber/PyFiji/issues/59) decides what to do about it.
 6. **The representation, through PyFiji's seam** (#57) — processor, palette and pixels per
    specimen, the PNG-versus-GIF transparency asymmetry against its opaque controls, and the
-   three shapes `awt_image` refuses by name because no specimen measures them.
+   refusal and malformed-input checks.
 """
 import pathlib
 import sys
@@ -620,8 +620,7 @@ def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
 
     **It was three and interlacing left** (batch 2026-12-09, W1-W3): the Adam7 path is
     measured in `jdk-decoders-w1.tsv` now, so what stands in its place below is a positive
-    control. 16-bit truecolour still refuses, and the shape of *that* message changed
-    without the verdict changing — it is measured-but-unreproduced rather than unknown.
+    control. A truncated truecolour header still has to fail as malformed input.
     """
     from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -650,12 +649,10 @@ def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
     assert np.asarray(laced.pixels).shape == (8, 8, 3)
     assert tuple(np.asarray(laced.pixels)[0, 0]) == (10, 20, 30)
 
-    # A colour-type/bit-depth pair no specimen covers — 16-bit truecolour. What `ImageIO`
-    # materialises it as is unmeasured here, and guessing `TYPE_USHORT_565_RGB` would be a
-    # guess that reached pixels.
+    # RGB16 is supported, but this IHDR has neither a CRC nor any image data.
     deep = tmp_path / "deep.png"
     deep.write_bytes(head + struct.pack(">IIBBBBB", 8, 8, 16, 2, 0, 0, 0))
-    with pytest.raises(NotTranscribed, match="colour type 2 at 16 bits"):
+    with pytest.raises(OSError):
         awt_image.read(deep)
 
     # And the fourth, which is a routing refusal rather than a coverage one: `create_image`
