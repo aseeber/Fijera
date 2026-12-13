@@ -238,7 +238,7 @@ def test_plot_create_add_styling_lines_text_limits_bounds_objects_show_getvalues
         "Plot.getLimits(lx0, lx1, ly0, ly1);"
         "Plot.setLimitsToFit();"
         "Plot.getLimits(fx0, fx1, fy0, fy1);"
-        "nobj = Plot.objectCount();"
+        "nobj = Plot.objectCount;"                       # Functions.java:2279-2280: no parens
         "nobj2 = Plot.getNumObjects;"
         "Plot.getFrameBounds(bx, by, bw, bh);"
         "Plot.show();"
