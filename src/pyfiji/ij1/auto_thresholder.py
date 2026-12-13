@@ -55,6 +55,7 @@ import math
 
 from pyfiji.ij1 import image_plus
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.java_math import int32
 
 #: `AutoThresholder.Method`, `:11-29` — the enum's constants **in declaration order**, which
 #: is the order `getMethods()` returns and therefore the order the drop-down lists. Java's
@@ -784,8 +785,9 @@ def moments(data) -> int:
         histo[i] = _jdiv(float(data[i]), total)
     for i in range(n):                                               # :820-824
         m1 += i * histo[i]                                           # :821
-        m2 += i * i * histo[i]                                       # :822
-        m3 += i * i * i * histo[i]                                   # :823
+        # Java multiplies the indices as signed ints before weighting by a double.
+        m2 += int32(i * i) * histo[i]                                # :822
+        m3 += int32(i * i * i) * histo[i]                            # :823
     cd = m0 * m2 - m1 * m1                                           # :830
     c0 = _jdiv(-m2 * m2 + m1 * m3, cd)                               # :831
     c1 = _jdiv(m0 * -m3 + m2 * m1, cd)                               # :832

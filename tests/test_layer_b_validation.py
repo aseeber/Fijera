@@ -1,9 +1,9 @@
-"""Analytical ground-truth and mathematical-invariant validation for all 10 Layer-B modules.
+"""12 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
-`timeseries`, `spectral`) against exact closed-form analytical ground truths and
-published mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
+`timeseries`, `spectral`, `analysis3d`, `registration`) against closed-form and brute-force
+ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ import math
 import numpy as np
 import pytest
 
+from pyfiji import api
 from pyfiji.ext import (
     analysis3d,
     colocalization,
@@ -21,6 +22,7 @@ from pyfiji.ext import (
     morphometry,
     optical_flow,
     pathology,
+    registration,
     smlm,
     spectral,
     timeseries,
@@ -727,6 +729,131 @@ class TestSpectralValidation:
         )
         assert np.allclose(e_map, 0.30, atol=1e-12)
         assert stats["mean"] == pytest.approx(0.30, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 11. 3D analysis (anisotropic distances, calibrated objects, watershed)
+# ---------------------------------------------------------------------------
+
+
+class TestAnalysis3DAnalytical:
+    def test_anisotropic_distances_to_nearest_background_voxel(self):
+        spacing = (2.5, 1.25, 0.5)
+        mask = np.ones((5, 7, 9), dtype=bool)
+        # Sparse background forces oblique distances across multiple slices.
+        background = np.array([(0, 1, 7), (2, 5, 2), (4, 0, 3), (4, 6, 8)])
+        mask[tuple(background.T)] = False
+        coords = np.indices(mask.shape).transpose(1, 2, 3, 0)
+        offsets = (coords[..., None, :] - background) * spacing
+        expected = np.linalg.norm(offsets, axis=-1).min(axis=-1)
+
+        distances = analysis3d.distance_transform_3d(mask, spacing=spacing)
+        np.testing.assert_allclose(distances, expected, rtol=1e-7, atol=0)
+
+    def test_cuboid_and_l_shaped_prism(self):
+        expected = np.zeros((8, 9, 12), dtype=np.int32)
+        expected[1:3, 1:4, 2:6] = 1
+        expected[4:7, 5:8, 8] = 2
+        expected[4:7, 7, 9:11] = 2
+
+        labels, count = analysis3d.label_objects_3d(expected > 0)
+        assert count == 2
+        np.testing.assert_array_equal(labels, expected)
+
+        # Each voxel occupies 0.75 µm³. Each L has five sites with y and x sums 32 and 43.
+        rows = analysis3d.measure_objects_3d(labels, spacing=(2.0, 0.75, 0.5), unit="um")
+        assert [row["label"] for row in rows] == [1, 2]
+        for row, voxels, centroid, bbox in (
+            (rows[0], 2 * 3 * 4, (1.5, 2, 3.5), (1, 1, 2, 3, 4, 6)),
+            (rows[1], 3 * 5, (5, 32 / 5, 43 / 5), (4, 5, 8, 7, 8, 11)),
+        ):
+            assert row["voxel_count"] == voxels
+            assert row["volume"] == voxels * 0.75
+            assert row["unit"] == "um"
+            assert (row["centroid_z"], row["centroid_y"], row["centroid_x"]) == centroid
+            assert row["bbox"] == bbox
+
+    @pytest.mark.parametrize("radius", [5.0, 5.5])
+    def test_watershed_splits_touching_spheres_at_bisector(self, radius):
+        z, y, x = np.mgrid[:15, :15, :25]
+        radial_sq = (z - 7) ** 2 + (y - 7) ** 2
+        left = radial_sq + (x - 7) ** 2 <= radius**2
+        right = radial_sq + (x - 17) ** 2 <= radius**2
+        mask = left | right
+
+        labels, count = analysis3d.watershed_3d(mask, min_distance=3.0)
+        assert count == 2
+        left_id, right_id = labels[7, 7, 7], labels[7, 7, 17]
+        assert {left_id, right_id} == {1, 2}
+        assert np.all(labels[~mask] == 0)
+        assert np.all(labels[mask & (x < 12)] == left_id)
+        assert np.all(labels[mask & (x > 12)] == right_id)
+        # The contact point or disk at x=12 belongs to the basins, with no zero ridge.
+        assert np.all(np.isin(labels[mask & (x == 12)], [left_id, right_id]))
+
+
+# ---------------------------------------------------------------------------
+# 12. Registration (Fourier translations, interpolation, physical displacement)
+# ---------------------------------------------------------------------------
+
+
+class TestRegistrationAnalytical:
+    @staticmethod
+    def _fourier_pair(dy, dx):
+        # Odd dimensions avoid a self-conjugate Nyquist bin for fractional shifts.
+        y, x = np.mgrid[:63, :75]
+        u, v = 2 * np.pi * y / 63, 2 * np.pi * x / 75
+        reference = 3 + np.cos(u) + np.sin(v) + 0.5 * np.cos(3 * u + 2 * v)
+        fy = np.fft.fftfreq(63)[:, None]
+        fx = np.fft.fftfreq(75)[None, :]
+        phase = np.exp(-2j * np.pi * (fy * dy + fx * dx))
+        moving = np.fft.ifft2(np.fft.fft2(reference) * phase).real
+        return reference, moving
+
+    def test_corrective_shift_and_linear_interpolation(self):
+        reference, moving = self._fourier_pair(2.25, -3.5)
+        correction = registration.estimate_shift(reference, moving, upsample_factor=40)
+        assert correction == pytest.approx((-2.25, 3.5), abs=0.5 / 40)
+        reverse = registration.estimate_shift(moving, reference, upsample_factor=40)
+        assert reverse == pytest.approx((2.25, -3.5), abs=0.5 / 40)
+
+        aligned = registration.apply_shift(moving, correction)
+        # Linear interpolation error per axis is bounded by max |f''| / 8.
+        # For these modes the sum is (5.5*(2π/63)² + 3*(2π/75)²)/8 < 0.01.
+        np.testing.assert_allclose(aligned[:-3, 4:], reference[:-3, 4:], atol=0.01, rtol=0)
+        assert np.all(aligned[-2:, :] == 0)
+        assert np.all(aligned[:, :3] == 0)
+
+    def test_stack_calibrated_displacement(self):
+        reference, moving = self._fourier_pair(-2.25, 3.5)
+        stack = api.from_numpy(np.stack([reference, moving]))
+        api.set_calibration(stack, pixel_height=0.4, pixel_width=0.2, unit="um")
+        aligned, shifts = registration.register_stack(stack, upsample_factor=40)
+        assert shifts[0] == (0.0, 0.0)
+        assert shifts[1] == pytest.approx((2.25, -3.5), abs=0.5 / 40)
+        cal = aligned.calibration
+        assert cal.get_unit() == "µm"
+        # Observed drift is the negative of the correction, in (y, x) order.
+        dy, dx = shifts[1]
+        drift_um = (-dy * cal.pixel_height, -dx * cal.pixel_width)
+        assert drift_um == pytest.approx((-0.9, 0.7))
+        anchor, corrected = api.to_numpy(aligned)
+        np.testing.assert_array_equal(anchor, reference.astype(np.float32))
+        np.testing.assert_allclose(corrected[3:, :-4], reference[3:, :-4], atol=0.01, rtol=0)
+        assert np.all(corrected[:2, :] == 0)
+        assert np.all(corrected[:, -3:] == 0)
+
+    def test_identity_and_constant_inputs(self):
+        reference = np.arange(15 * 17, dtype=np.float32).reshape(15, 17)
+        flat = np.full_like(reference, 42)
+        zero = (0.0, 0.0)
+        for a, b in ((reference, reference), (reference, flat), (flat, reference), (flat, flat)):
+            assert registration.estimate_shift(a, b) == zero
+        np.testing.assert_array_equal(registration.apply_shift(reference, zero), reference)
+        frames = np.stack([flat, flat, np.zeros_like(flat)])
+        aligned, shifts = registration.register_stack(api.from_numpy(frames))
+        assert shifts == [zero, zero, zero]
+        np.testing.assert_array_equal(api.to_numpy(aligned), frames)
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 Provides a clean, Pythonic facade over `pyfiji.ij1` for scripts, notebooks, and Layer-B
 plugins:
 
-  * `to_numpy` / `from_numpy`: zero-copy `ImagePlus` <-> NumPy conversion for 8-bit,
+  * `to_numpy` / `from_numpy`: view-based `ImagePlus` <-> NumPy conversion for 8-bit,
     16-bit, 32-bit float, RGB, stacks, and 5D `(T, Z, C, H, W)` hyperstacks.
   * `get_calibration` / `set_calibration`: physical pixel/time calibration and channel
     metadata inspection and updates.
@@ -305,19 +305,14 @@ def _planes_to_5d(imp: ImagePlus) -> np.ndarray:
 
 
 def _unpack_rgb_view(arr: np.ndarray) -> np.ndarray:
-    """View packed `0xFFRRGGBB` `uint32` array as `(..., 3)` `uint8` RGB without copying
-    when memory layout permits."""
-    if arr.dtype == np.uint32 and arr.strides[-1] == arr.itemsize:
-        bytes_view = arr.view(np.uint8).reshape(*arr.shape, 4)
-        if sys.byteorder == "little":
-            # Little-endian 0xAARRGGBB is [B, G, R, A] in memory -> slice [2, 1, 0] = [R, G, B].
-            return bytes_view[..., 2::-1]
-        return bytes_view[..., 1:4]
-    packed = np.asarray(arr, dtype=np.uint32)
-    r = ((packed >> 16) & 0xFF).astype(np.uint8)
-    g = ((packed >> 8) & 0xFF).astype(np.uint8)
-    b = (packed & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
+    """Expose the RGB bytes of each packed `0xFFRRGGBB` pixel as a trailing axis."""
+    # Only the last axis must be contiguous for a dtype view. Add a singleton
+    # pixel axis so even reversed or transposed columns retain their strides.
+    pixels = np.asarray(arr, dtype=np.uint32)
+    bytes_view = pixels[..., None].view(np.uint8)
+    if sys.byteorder == "little":  # B, G, R, A
+        return bytes_view[..., 2::-1]
+    return bytes_view[..., 1:4]  # A, R, G, B
 
 
 def to_numpy(
@@ -336,9 +331,12 @@ def to_numpy(
       * `COLOR_RGB` image -> appends a trailing channel axis of size 3 (`uint8` RGB):
         `(H, W, 3)`, `(N, H, W, 3)`, or `(T, Z, C, H, W, 3)` when `hyperstack=True`.
 
-    When `imp` is backed by `ArrayPlanes` and `copy=False`, the returned array shares
-    memory directly with `imp.planes.array` (zero-copy view). When `slice_index` (1-based)
-    is given, only that single plane is read (preserving O(1) lazy reads on virtual stacks).
+    With `copy=False`, `ArrayPlanes` yields a view, including for packed RGB. Flattening
+    T, Z, C (channel fastest) copies if their strides cannot form a single plane stride.
+    Use `hyperstack=True` to keep a view in that case. `copy=True` always isolates pixels.
+
+    A 1-based `slice_index` takes precedence over `hyperstack` and reads just that plane.
+    Otherwise virtual stacks are materialized in full.
     """
     if slice_index is not None:
         c, z, t = imp.position_from_index(int(slice_index))
@@ -384,7 +382,8 @@ def from_numpy(
     """Wrap a NumPy array into an `ImagePlus`.
 
     Supported dtypes and shapes:
-      * `uint8`, `uint16`, `float32`: wrapped directly (zero-copy for non-RGB arrays).
+      * Native `uint8`, `uint16`, `float32` grayscale arrays share storage, including
+        transposed, Fortran-order, sliced and reversed views. Conversions allocate.
       * `float64`, `float16`: converted explicitly to `float32` (`GRAY32`).
       * `bool`: converted explicitly to `uint8` (`0` / `255`, ImageJ binary convention).
       * Signed or wider integers (`int8`, `int16`, `int32`, `int64`, `uint32`, `uint64`):
@@ -392,7 +391,7 @@ def from_numpy(
         `uint32` is not misread as packed RGB.
       * When `rgb=True`: expects trailing axis of size 3 (or 4, taking RGB channels) with
         shape `(H, W, 3)`, `(N, H, W, 3)`, or `(T, Z, C, H, W, 3)` and packs into
-        `COLOR_RGB` `uint32` (`0xFFRRGGBB`).
+        a separate `COLOR_RGB` `uint32` buffer (`0xFFRRGGBB`, input alpha ignored).
       * When `rgb=False`: expects `(H, W)`, `(N, H, W)`, or `(T, Z, C, H, W)`.
 
     When `show=True`, displays `imp` through `imp.show()` if a display listener or batch
@@ -708,6 +707,12 @@ def _require_image_plus(imp: object) -> ImagePlus:
     return imp
 
 
+def _channel_name_counts(imp: ImagePlus) -> tuple[int, ...]:
+    """Allow one name per C plane, plus the legacy image or sample names for RGB."""
+    n_c = max(1, int(imp.n_channels))
+    return tuple(sorted({1, 3, n_c})) if imp.image_type == COLOR_RGB else (n_c,)
+
+
 def _resolve_channel_names(imp: ImagePlus) -> list[str]:
     """Return per-channel display names from `OME.ChannelNames`, labels, or defaults."""
     n_c = max(1, int(imp.n_channels))
@@ -716,8 +721,7 @@ def _resolve_channel_names(imp: ImagePlus) -> list[str]:
         prop = imp.get_property("OME.ChannelNames")
     if isinstance(prop, str) and prop.strip():
         parts = [p.strip() for p in prop.splitlines()]
-        valid_counts = (1, 3) if imp.image_type == COLOR_RGB else (n_c,)
-        if len(parts) in valid_counts and any(parts):
+        if len(parts) in _channel_name_counts(imp) and any(parts):
             return [p if p else f"Channel {i + 1}" for i, p in enumerate(parts)]
 
     labels = imp.slice_labels
@@ -839,15 +843,11 @@ def set_calibration(
         if not names:
             imp.set_prop("OME.ChannelNames", None)
         else:
-            valid_counts = (
-                (1, 3)
-                if imp.image_type == COLOR_RGB
-                else (max(1, int(imp.n_channels)),)
-            )
+            valid_counts = _channel_name_counts(imp)
             if len(names) not in valid_counts:
+                expected = " or ".join(map(str, valid_counts))
                 raise ValueError(
-                    f"channel_names has {len(names)} entries; expected "
-                    f"{'1 or 3' if imp.image_type == COLOR_RGB else valid_counts[0]}"
+                    f"channel_names has {len(names)} entries; expected {expected}"
                 )
             cleaned = [
                 str(name).strip() if name is not None and str(name).strip() else f"Channel {i + 1}"
@@ -1552,7 +1552,14 @@ def _resolve_array_and_calibration(
     spacing: tuple[float, ...] | None = None,
     unit: str | None = None,
 ) -> tuple[np.ndarray, tuple[float, ...] | None, str | None]:
+    """Resolve a scalar YX or ZYX image before stack flattening can erase axis labels."""
     if isinstance(obj, ImagePlus):
+        if obj.image_type == COLOR_RGB or obj.n_channels != 1 or obj.n_frames != 1:
+            raise ValueError(
+                "Object analysis requires a grayscale ImagePlus with one channel and one frame "
+                f"(got C={obj.n_channels}, T={obj.n_frames}, RGB={obj.image_type == COLOR_RGB}). "
+                "Select a scalar YX or ZYX array before analysis."
+            )
         arr = to_numpy(obj)
         cal_spacing, cal_unit = _calibration_spacing_and_unit(obj, arr.ndim)
         return (
@@ -1570,7 +1577,7 @@ def label_objects_3d(
     """Label 2D/3D connected components (`0` = background, `1..n_objects`)."""
     from pyfiji.ext.analysis3d import label_objects_3d as _label_objects_3d
 
-    arr = to_numpy(mask) if isinstance(mask, ImagePlus) else np.asarray(mask)
+    arr, _, _ = _resolve_array_and_calibration(mask)
     return _label_objects_3d(arr, connectivity=connectivity)
 
 
@@ -1619,7 +1626,11 @@ def analyze_objects_3d(
     is_labels: bool = False,
     show: bool = False,
 ) -> tuple[np.ndarray, list[dict[str, Any]]]:
-    """Segment (optional watershed) and measure 3D/2D objects, returning `(labels, rows)`."""
+    """Segment and measure 3D/2D objects, returning `(labels, rows)`.
+
+    Both mask and intensity images must be grayscale with one channel and one frame.
+    Explicit spacing and unit take precedence over mask and then intensity calibration.
+    """
     from pyfiji.ext import analysis3d as _analysis3d
 
     mask_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(

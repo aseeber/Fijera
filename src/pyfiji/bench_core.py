@@ -58,6 +58,7 @@ import contextlib
 import dataclasses
 import datetime
 import json
+import math
 import pathlib
 import re
 import subprocess
@@ -66,6 +67,7 @@ import tempfile
 import time
 import tracemalloc
 from collections.abc import Callable, Iterator
+from typing import Literal
 
 import numpy as np
 import tifffile
@@ -926,12 +928,56 @@ quit();
 
 @dataclasses.dataclass
 class FijiCompareRow:
+    """Match kind describes compared values only. Skips and failures have no match."""
+
     macro_id: str
     pyfiji_ms: float
     ij1_in_jvm_ms: float | None
     parity_ok: bool
     parity_detail: str
     skipped: bool = False
+    match_kind: Literal["exact", "tolerance"] | None = None
+
+
+def _parse_jjs_jobs(stdout: str, expected: set[str]) -> dict[str, tuple[list[str], float, str]]:
+    """Only trust measurements enclosed by one complete marker pair per requested job."""
+    jobs: dict[str, tuple[list[str], float, str]] = {}
+    current: str | None = None
+    lines: list[str] = []
+    for raw in stdout.splitlines():
+        line = raw.strip()
+        start = re.fullmatch(r"===JOB_START\s+([^\s=]+)===", line)
+        if start:
+            jid = start[1]
+            if current is not None:
+                raise ValueError(f"nested JOB_START {jid} inside {current}")
+            if jid not in expected or jid in jobs:
+                raise ValueError(f"unexpected or duplicate JOB_START {jid}")
+            current = jid
+            lines = []
+            continue
+        end = re.fullmatch(r"===JOB_END\s+([^\s=]+)\s+MS=([0-9]+(?:\.[0-9]+)?)\s+ERR=(.*)===", line)
+        if end:
+            jid, ms, error = end.groups()
+            if jid != current:
+                raise ValueError(f"unmatched JOB_END {jid} (open job: {current})")
+            elapsed = float(ms)
+            if not math.isfinite(elapsed):
+                raise ValueError(f"nonfinite timing for {jid}")
+            jobs[jid] = lines, elapsed, error.strip()
+            current = None
+            continue
+        if line.startswith("===JOB_"):
+            raise ValueError(f"malformed job marker: {line[:120]}")
+        if current is not None:
+            lines.append(line)
+        elif line.startswith("METRIC"):
+            raise ValueError(f"metric outside job: {line[:120]}")
+    if current is not None:
+        raise ValueError(f"missing JOB_END for {current}")
+    if missing := expected - jobs.keys():
+        raise ValueError(f"missing job output: {sorted(missing)}")
+    return jobs
 
 
 def compare_with_headless_fiji(
@@ -941,7 +987,11 @@ def compare_with_headless_fiji(
     jjs_path: pathlib.Path = DEFAULT_JJS,
     ij_jar: pathlib.Path = DEFAULT_IJ_JAR,
 ) -> tuple[list[FijiCompareRow], float | None, str | None]:
-    """Run pure-IJ1 compatible macros in headless ImageJ 1.54p and compare numeric parity + speed."""
+    """Compare printed metrics and timings against headless, unpatched ImageJ 1.54p.
+
+    Invalid job boundaries invalidate the run. Metric errors belong to the
+    individual job. Only unequal numeric values can use the absolute tolerance.
+    """
     if not jjs_path.exists() or not ij_jar.exists():
         return [], None, f"headless jjs or ij-1.54p.jar not found ({jjs_path}, {ij_jar})"
 
@@ -969,42 +1019,36 @@ def compare_with_headless_fiji(
         manifest.write_text(json.dumps(jobs), encoding="utf-8")
 
         cmd = [
-            str(jjs_path),
+            str(pathlib.Path(jjs_path).resolve()),
+            f"-J-Duser.home={root}",
             "-J-Djava.awt.headless=true",
+            "-J-Dfile.encoding=UTF-8",
             "-cp",
-            str(ij_jar),
+            str(pathlib.Path(ij_jar).resolve()),
             str(driver_js),
             "--",
             str(manifest),
         ]
         t0 = time.perf_counter()
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        proc = subprocess.run(
+            cmd,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
         jvm_total_ms = (time.perf_counter() - t0) * 1000.0
 
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout or "").strip()[:300]
             return [], jvm_total_ms, f"jjs exited {proc.returncode}: {err}"
 
-        # Parse per-job sections
-        job_lines: dict[str, list[str]] = {}
-        job_ms: dict[str, float] = {}
-        job_err: dict[str, str] = {}
-        cur_id: str | None = None
-        for line in proc.stdout.splitlines():
-            m_start = re.match(r"^===JOB_START\s+(\S+)===$", line.strip())
-            if m_start:
-                cur_id = m_start.group(1)
-                job_lines[cur_id] = []
-                continue
-            m_end = re.match(r"^===JOB_END\s+(\S+)\s+MS=([0-9.]+)\s+ERR=(.*)===$", line.strip())
-            if m_end:
-                jid = m_end.group(1)
-                job_ms[jid] = float(m_end.group(2))
-                job_err[jid] = m_end.group(3).strip()
-                cur_id = None
-                continue
-            if cur_id is not None:
-                job_lines[cur_id].append(line)
+        try:
+            output = _parse_jjs_jobs(proc.stdout, {s.id for s in compat})
+        except ValueError as exc:
+            return [], jvm_total_ms, f"invalid jjs output: {exc}"
 
         for s in specs:
             py_r = py_results[s.id]
@@ -1021,8 +1065,7 @@ def compare_with_headless_fiji(
                 )
                 continue
 
-            err = job_err.get(s.id, "missing job output")
-            ij_ms = job_ms.get(s.id)
+            lines, ij_ms, err = output[s.id]
             if err:
                 rows.append(
                     FijiCompareRow(
@@ -1035,8 +1078,12 @@ def compare_with_headless_fiji(
                 )
                 continue
 
-            ij_metrics = parse_metrics(job_lines.get(s.id, []))
-            diffs: list[str] = []
+            ij_metrics = parse_metrics(lines)
+            diffs = [f"py: {v}" for v in validate_metric_lines(py_r.logs)]
+            diffs.extend(f"ij1: {v}" for v in validate_metric_lines(lines))
+            if not math.isfinite(s.compare_tol) or s.compare_tol < 0:
+                diffs.append(f"invalid comparison tolerance: {s.compare_tol}")
+            within_tol: list[str] = []
             for k in s.compare_keys:
                 pv = py_r.metrics.get(k)
                 iv = ij_metrics.get(k)
@@ -1045,11 +1092,16 @@ def compare_with_headless_fiji(
                     continue
                 try:
                     pf, ivf = float(pv), float(iv)
-                    if abs(pf - ivf) > s.compare_tol:
-                        diffs.append(f"{k}: py={pf:g} vs ij1={ivf:g}")
                 except ValueError:
                     if pv != iv:
                         diffs.append(f"{k}: py={pv!r} vs ij1={iv!r}")
+                    continue
+                if not math.isfinite(pf) or not math.isfinite(ivf):
+                    diffs.append(f"{k}: nonfinite value py={pv} vs ij1={iv}")
+                elif abs(pf - ivf) > s.compare_tol:
+                    diffs.append(f"{k}: py={pv} vs ij1={iv}")
+                elif pf != ivf:
+                    within_tol.append(f"{k}: py={pv} vs ij1={iv}")
 
             if diffs:
                 rows.append(
@@ -1062,13 +1114,18 @@ def compare_with_headless_fiji(
                     )
                 )
             else:
+                count = len(s.compare_keys)
+                detail = f"exact parity ({count}/{count} metrics)"
+                if within_tol:
+                    detail = f"within tolerance ({s.compare_tol:g}): " + "; ".join(within_tol)
                 rows.append(
                     FijiCompareRow(
                         macro_id=s.id,
                         pyfiji_ms=py_r.wall_ms,
                         ij1_in_jvm_ms=ij_ms,
                         parity_ok=True,
-                        parity_detail=f"exact parity ({len(s.compare_keys)}/{len(s.compare_keys)} metrics)",
+                        parity_detail=detail,
+                        match_kind="tolerance" if within_tol else "exact",
                     )
                 )
 

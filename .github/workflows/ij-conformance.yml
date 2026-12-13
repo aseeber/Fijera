@@ -70,6 +70,49 @@ jobs:
               --core-subset --contract-out ij-conformance-report.json
           fi
 
+      - name: Run and assert the portable extended subset
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.full_sweep) }}
+        shell: bash
+        env:
+          PORTABLE_IDS: >-
+            15_batch_qc_summary_table,
+            25_recursion_functions_and_tables,
+            35_convolve_custom_kernel_laplacian,
+            52_dialog_image_choice_ratio,
+            73_overlay_rotate_and_transform,
+            117_ij_redirect_error_messages_capture,
+            118_ij_rename_results_table_lifecycle
+          PORTABLE_REPORT: ij-conformance-portable-rows.json
+        run: |
+          python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
+            --only "$PORTABLE_IDS" --out "$PORTABLE_REPORT"
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          expected = [spec_id.strip() for spec_id in os.environ["PORTABLE_IDS"].split(",")]
+          report = json.loads(Path(os.environ["PORTABLE_REPORT"]).read_text(encoding="utf-8"))
+          rows = report["rows"]
+          if len(rows) != len(expected) or report["n"] != len(rows):
+              raise SystemExit(f"Expected {len(expected)} rows, got {len(rows)} (reported {report['n']})")
+
+          ids = [row["id"] for row in rows]
+          if len(set(ids)) != len(ids):
+              raise SystemExit(f"Duplicate spec IDs in portable report: {ids}")
+          missing = set(expected) - set(ids)
+          unexpected = set(ids) - set(expected)
+          if missing or unexpected:
+              raise SystemExit(f"Spec IDs differ: missing={sorted(missing)}, unexpected={sorted(unexpected)}")
+
+          failures = {row["id"]: row["classification"] for row in rows
+                      if row["classification"] != "MATCH_EXACT"}
+          if failures:
+              raise SystemExit(f"Expected MATCH_EXACT for every portable spec: {failures}")
+          print(f"{len(rows)}/{len(expected)} portable specs MATCH_EXACT")
+          PY
+
       - name: Assert the report is a valid contract v1.0 result report
         if: always()
         run: |

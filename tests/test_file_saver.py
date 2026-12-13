@@ -522,16 +522,12 @@ def test_the_metadata_block_skips_a_stack_whose_labels_are_all_empty():
     assert tiff_encoder.TiffEncoder(fi2, little_endian=False).metadata_size > 0
 
 
-def test_write_chars_refuses_a_character_outside_the_bmp():
-    """`writeChars` counts UTF-16 code units and `getMetaDataSize` sizes with `length()*2`.
-
-    An astral character is two units to Java and one code point to Python, so the block
-    would be sized for one and written as two and every later offset would move. Refused
-    rather than mis-sized.
-    """
+def test_write_chars_writes_a_surrogate_pair_for_a_character_outside_the_bmp():
+    """TiffEncoder.java:539-554 writes both Java chars of U+1F600 in order."""
     encoder = tiff_encoder.TiffEncoder(_image().get_file_info(), little_endian=False)
-    with pytest.raises(NotTranscribed, match="outside the BMP"):
-        encoder._chars(io.BytesIO(), "a\U0001F600b")
+    out = io.BytesIO()
+    encoder._chars(out, "a\U0001F600b")
+    assert out.getvalue() == bytes.fromhex("0061 d83d de00 0062")
 
 
 def test_the_colour_map_puts_each_eight_bit_value_in_the_high_byte():

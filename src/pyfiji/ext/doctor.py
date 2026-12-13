@@ -84,13 +84,13 @@ CORE_EXTENSIONS = (
 #: that would add one. Bio-Formats reads these in Fiji; nothing here does.
 UNSUPPORTED_EXTENSIONS = (".vsi", ".oir", ".ims", ".svs", ".ndpi", ".lsm", ".sld")
 
-#: Optional-package backing for each vendor extension, as `pyfiji.ext.readers` uses it.
+#: Optional modules for each vendor extension, in reader preference order.
 _VENDOR_BACKENDS = {
-    ".nd2": "nd2",
-    ".czi": "czifile",
-    ".lif": "readlif",
-    ".ome.zarr": "zarr",
-    ".zarr": "zarr",
+    ".nd2": ("nd2",),
+    ".czi": ("pylibCZIrw.czi", "czifile"),
+    ".lif": ("readlif",),
+    ".ome.zarr": ("zarr",),
+    ".zarr": ("zarr",),
 }
 
 #: Cleanroom Layer-B commands that `ext.install()` registers into `executer.COMMANDS`.
@@ -98,63 +98,21 @@ _VENDOR_BACKENDS = {
 #: called `install()`.
 _EXT_COMMANDS = ("Auto Threshold", "Auto Local Threshold")
 
-_RUN_CALL = re.compile(
-    r'\brun\s*\(\s*"((?:[^"\\]|\\.)*)"\s*(?:,\s*"((?:[^"\\]|\\.)*)"\s*)?\)'
+#: Consume comments and strings as whole tokens before looking for call names.
+_MACRO_TOKEN = re.compile(
+    r'(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))'
+    r'''|(?P<string>"(?:[^"\\\n]|\\[^\n])*"|'(?:[^'\\\n]|\\[^\n])*')'''
+    r'''|["'][^\n]*|\w+|[^\s]''',
+    re.DOTALL,
 )
-_OPEN_CALL = re.compile(r'\bopen\s*\(\s*"((?:[^"\\]|\\.)*)"')
 _OPTION_PATH = re.compile(r'[^\s"=\[\]]+')
 
 
-def _strip_comments(text: str) -> str:
-    """Blank out `//` and `/* */` comments, keeping every byte position and newline.
-
-    Comment interiors become spaces rather than disappearing, so a finding's 1-based
-    line number is the line number in the user's own file. `//` inside a double-quoted
-    string literal is a path (`"http://..."`, `"C:\\\\x"`), not a comment, so the scan
-    tracks string state exactly as the macro tokenizer would.
-    """
-    out = list(text)
-    i, n = 0, len(text)
-    in_string: str | None = None
-    while i < n:
-        ch = text[i]
-        if in_string is not None:
-            if ch == "\\" and i + 1 < n:
-                i += 2
-                continue
-            if ch == in_string:
-                in_string = None
-            i += 1
-            continue
-        if ch in ('"', "'"):
-            in_string = ch
-            i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "/":
-            while i < n and text[i] != "\n":
-                out[i] = " "
-                i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
-            out[i] = out[i + 1] = " "
-            i += 2
-            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
-                if text[i] != "\n":
-                    out[i] = " "
-                i += 1
-            if i < n:
-                out[i] = " "
-                if i + 1 < n:
-                    out[i + 1] = " "
-                i += 2
-            continue
-        i += 1
-    return "".join(out)
-
-
-def _line_of(text: str, offset: int) -> int:
-    """1-based line number of a character offset."""
-    return text.count("\n", 0, offset) + 1
+def _literal_argument(tokens: Sequence[re.Match[str]], delimiters: str) -> str | None:
+    """Return the argument's source spelling when it is a single string token."""
+    if len(tokens) >= 2 and tokens[0].lastgroup == "string" and tokens[1][0] in delimiters:
+        return tokens[0][0][1:-1]
+    return None
 
 
 def _match_extension(path: str) -> str | None:
@@ -176,13 +134,14 @@ def _match_extension(path: str) -> str | None:
     return best
 
 
-def _backend_available(ext: str) -> bool:
-    module = _VENDOR_BACKENDS.get(ext)
-    if module is None:
-        return False
+def _backend_available(ext: str, module: str) -> bool:
     try:
+        if ext == ".czi":
+            # Match open_czi's import test, including a missing native dependency.
+            importlib.import_module(module)
+            return True
         return importlib.util.find_spec(module) is not None
-    except (ImportError, ValueError):                   # pragma: no cover - broken install
+    except (ImportError, ValueError):
         return False
 
 
@@ -194,16 +153,18 @@ def _classify_extension(ext: str | None, path: str) -> tuple[str, str]:
             f"no file extension recognised in {path!r}; "
             "Fijera dispatches on the extension, so this may fail at run time",
         )
-    if ext in _VENDOR_BACKENDS:
-        backend = _VENDOR_BACKENDS[ext]
-        if _backend_available(ext):
-            return (
-                "supported",
-                f"{ext} is read by pyfiji.ext.readers via the installed {backend!r} package",
-            )
+    if backends := _VENDOR_BACKENDS.get(ext):
+        for module in backends:
+            if _backend_available(ext, module):
+                package = module.partition(".")[0]
+                return (
+                    "supported",
+                    f"{ext} is read by pyfiji.ext.readers via the installed {package!r} package",
+                )
+        packages = " or ".join(repr(module.partition(".")[0]) for module in backends)
         return (
             "needs_extra",
-            f"{ext} needs the optional {backend!r} package: "
+            f"{ext} needs the optional {packages} package: "
             'pip install "fijera[formats]"',
         )
     if ext in UNSUPPORTED_EXTENSIONS:
@@ -292,36 +253,42 @@ def _classify_run(label: str, options: str | None) -> tuple[str, str]:
 
 
 def check_macro_text(text: str, *, source: str = "<macro>") -> dict[str, Any]:
-    """Statically classify every `run(...)` and literal `open(...)` in one macro.
+    """Statically classify `run(...)` and `open(...)` calls in one macro.
 
-    Returns `{"source", "findings", "counts", "ok"}`; `ok` is true when nothing in the
-    macro is a refusal, an external plugin or an unreadable format.
+    Returns `{"source", "findings", "counts", "ok"}`. `ok` requires every finding to
+    be supported. A dynamic call leaves compatibility unverified and makes `ok` false.
     """
-    stripped = _strip_comments(text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    tokens = [m for m in _MACRO_TOKEN.finditer(text) if m.lastgroup != "comment"]
     findings: list[dict[str, Any]] = []
-    for m in _RUN_CALL.finditer(stripped):
-        label, options = m.group(1), m.group(2)
-        status, message = _classify_run(label, options)
-        findings.append({
-            "line": _line_of(stripped, m.start()),
-            "kind": "run",
-            "target": label,
-            "options": options,
-            "status": status,
-            "message": message,
-        })
-    for m in _OPEN_CALL.finditer(stripped):
-        path = m.group(1)
-        ext = _match_extension(path)
-        status, message = _classify_extension(ext, path)
-        findings.append({
-            "line": _line_of(stripped, m.start()),
-            "kind": "open",
-            "target": path,
-            "extension": ext,
-            "status": status,
-            "message": message,
-        })
+    line, offset = 1, 0
+    for i, token in enumerate(tokens[:-1]):
+        kind = token[0]
+        if kind not in ("run", "open") or tokens[i + 1][0] != "(":
+            continue
+        if i and tokens[i - 1][0] == ".":
+            continue
+        line += text.count("\n", offset, token.start())
+        offset = token.start()
+        args = tokens[i + 2:i + 6]
+        target = _literal_argument(args, ",)")
+        finding = {"line": line, "kind": kind, "target": target}
+        if kind == "run":
+            has_options = len(args) >= 2 and args[1][0] == ","
+            options = _literal_argument(args[2:], ")") if has_options else None
+            finding["options"] = options
+            if target is not None and (not has_options or options is not None):
+                status, message = _classify_run(target, options)
+            else:
+                status, message = "dynamic", "run() needs a literal command and options for preflight"
+        else:
+            ext = _match_extension(target) if target is not None else None
+            finding["extension"] = ext
+            if target is not None:
+                status, message = _classify_extension(ext, target)
+            else:
+                status, message = "dynamic", "open() needs a literal path for preflight"
+        findings.append(dict(finding, status=status, message=message))
     findings.sort(key=lambda f: (f["line"], f["kind"]))
     counts: dict[str, int] = {}
     for f in findings:
@@ -360,6 +327,7 @@ def check_macro_files(paths: Sequence[str | pathlib.Path]) -> dict[str, Any]:
 
 _STATUS_LABEL = {
     "supported": "OK      ",
+    "dynamic": "DYNAMIC ",
     "refuses": "REFUSES ",
     "bioformats_plugin": "BIO-FMT ",
     "fiji_jar_plugin": "PLUGIN  ",
@@ -381,7 +349,8 @@ def format_doctor_text(report: dict[str, Any], *, prog: str = "fijera") -> str:
             lines.append("  (no run() or open() calls found)")
         for f in one["findings"]:
             tag = _STATUS_LABEL.get(f["status"], f["status"].upper())
-            lines.append(f"  line {f['line']:>4}  {tag}  {f['kind']}(\"{f['target']}\")")
+            args = "..." if f["target"] is None else f'"{f["target"]}"'
+            lines.append(f"  line {f['line']:>4}  {tag}  {f['kind']}({args})")
             lines.append(f"              {f['message']}")
         lines.append("")
     for err in report.get("errors", []):

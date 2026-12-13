@@ -2888,7 +2888,9 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **139 -> 99 with Batch 36 (2026-12-06, B36)**: -40 net refusing defs across `B36-1`..`B36-8` (preserving `#18` font/glyph, ADR 0001 `gui.scale`, ADR 0017 `get_group_color`, and `avi2index`/`oversized` refusals).
     # Batch 2026-12-06 (B37): 99 -> 90 (-9 net refusing defs across B37-1..B37-8).
     # Batch 2026-12-09 (W1-W3): 90 -> 87 (-3 net refusing defs across waves 0-3).
-    assert port_barrier.REFUSING_DEFS == 87
+    # Batch 2026-12-13 (travel-05-06..07-08, Waves 5-8): 87 -> 84 (-1 TIFF UTF-16 in 6.3, -1 FileInfoVirtualStack in 7.3, -1 avi_reader._refuse in 7.4).
+    # Batch 2026-12-13 (travel-09-10, Waves 9-10): 84 -> 83 (-1 short indexed PNG palette in 9.3).
+    assert port_barrier.REFUSING_DEFS == 83
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3214,7 +3216,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **20 -> 13 with Batch 36 (2026-12-06, B36)**: -7 net whole-body refusals retired across `B36-1`..`B36-8`.
     # **13 -> 11 with Batch 37 (2026-12-06, B37)**: -2 whole-body refusals retired (`PlotWindow._refuse_buttons`, `frame_commands._refuse`).
     # **11 -> 9 with Batch 2026-12-09 (W1-W3)**: -2 whole-body refusals retired across waves 0-3.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 9
+    # **9 -> 8 with Batch 2026-12-13 (travel-07-08, Waves 7-8)**: -1 whole-body refusal (`avi_reader._refuse` retired in 7.4).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 8
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

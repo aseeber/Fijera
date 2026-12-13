@@ -26,13 +26,14 @@ Three environment facts the driver works around, all measured:
 
 Guarded javassist redefinitions mirror desktop IJ1 and are reported in
 ``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
-null labels (GenericDialog.java:659), its ``getNextText``/``getNextImage`` read the macro
-options (``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
+null labels (GenericDialog.java:659), text areas and image choices read the macro options
+(``fix_hgd_text``/``fix_hgd_image``), and option-driven dialogs use the headless factory
+for nonblocking construction (``fix_hgd_nonblocking``) and register directory strings
+(``fix_hgd_dir_field``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
-emulates titled TextWindows: headless ``show(title)`` registers the table by title, and
-``Functions.getRT`` (patched through a ``LegacyInjector`` "after" callback, because
-``ij.macro.Functions`` is defined during preinit) looks titled and front tables up there.
+emulates TextWindows for show, measurement, activation, rename and close. A
+``LegacyInjector`` "after" callback patches ``GenericDialog``, ``Functions`` and ``IJ`` during preinit.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
 (``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
@@ -64,6 +65,7 @@ import contextlib
 import datetime
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -89,6 +91,7 @@ from pyfiji.bench_core import (
     DEFAULT_JJS,
     assert_no_pyside6_imported,
     parse_metrics,
+    validate_metric_lines,
     validate_result_report,
 )
 
@@ -194,7 +197,11 @@ if (job.patch) {
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
     // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
     // only once, by the single hgd.toClass(...) below.
-    if (job.fix_hgd !== false || job.fix_hgd_text !== false || job.fix_hgd_image !== false) {
+    var patchHgd = job.fix_hgd_dir_field !== false;
+    if (job.fix_hgd !== false || job.fix_hgd_text !== false) {
+        patchHgd = true;
+    }
+    if (patchHgd) {
         try {
             var ClassPool = Java.type("javassist.ClassPool");
             var LoaderClassPath = Java.type("javassist.LoaderClassPath");
@@ -235,33 +242,79 @@ if (job.patch) {
                     "  _ijcTextIndex++; return text; }");
                 notes.push("text-areas-ok");
             }
-            // Same defect class for Dialog.addImageChoice/getImageChoice: the patcher's
-            // addImageChoice records no choice, so getNextImage returned null and the macro
-            // got "". GenericDialog.addImageChoice/getNextImage (:415-432) is a choice over
-            // the open image titles read through getNextChoiceIndex (:1402-1415).
-            if (job.fix_hgd_image !== false) {
-                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgLabels = new java.util.ArrayList();", hgd));
-                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgDefaults = new java.util.ArrayList();", hgd));
-                hgd.addField(CtField.make("private int _ijcImgIndex;", hgd));
-                var sigIC = Java.to([pool.get("java.lang.String"), pool.get("java.lang.String")], "javassist.CtClass[]");
-                hgd.getDeclaredMethod("addImageChoice", sigIC).insertBefore(
-                    "{ String d = $2; int[] ids = ij.WindowManager.getIDList();" +
-                    "  ij.ImagePlus first = (ids!=null && ids.length>0) ? ij.WindowManager.getImage(ids[0]) : null;" +
-                    "  if ((d==null || ij.WindowManager.getImage(d)==null) && first!=null) d = first.getTitle();" +
-                    "  _ijcImgLabels.add($1); _ijcImgDefaults.add(d); }");
-                hgd.getDeclaredMethod("getNextImage").setBody(
-                    "{ if (_ijcImgIndex>=_ijcImgLabels.size()) return null;" +
-                    "  String item = (String)_ijcImgDefaults.get(_ijcImgIndex);" +
-                    "  String o = ij.Macro.getOptions();" +
-                    "  if (o!=null) item = ij.Macro.getValue(o, (String)_ijcImgLabels.get(_ijcImgIndex), item);" +
-                    "  _ijcImgIndex++; return item==null ? null : ij.WindowManager.getImage(item); }");
-                notes.push("image-choice-ok");
+            // GenericDialog.java:328-338 registers Dir before the headless return.
+            // FolderOpener reads it before Filter and Count (FolderOpener.java:609-618).
+            if (job.fix_hgd_dir_field !== false) {
+                var stringType = pool.get("java.lang.String");
+                var dirSig = Java.to([stringType, stringType], "javassist.CtClass[]");
+                hgd.getDeclaredMethod("addDirectoryField", dirSig).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  int columns = $2==null ? 25 : Math.min(60, Math.max(25, $2.length()));" +
+                    "  addStringField($1, ij.IJ.addSeparator($2), columns); return;" +
+                    "}");
+                notes.push("dir-field-ok");
             }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
             hgdNote = notes.join(",");
         } catch (e) {
             hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
         }
+    }
+    // Override the patcher's empty image-choice methods on GenericDialog itself. This
+    // keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
+    // numeric formatting and the stripped name if an &variable is unresolved.
+    function patchImageChoices(gd) {
+        var field = Java.type("javassist.CtField");
+        var method = Java.type("javassist.CtNewMethod");
+        // The patcher replaces java.awt.Dialog and both constructors call the
+        // headless superclass directly. Capture the title and options in each.
+        gd.addField(field.make("private String _ijcTitle;", gd));
+        var capture = "{ _ijcTitle = $1; macroOptions = ij.Macro.getOptions(); }";
+        gd.getConstructor("(Ljava/lang/String;)V").insertAfter(capture);
+        gd.getConstructor("(Ljava/lang/String;Ljava/awt/Frame;)V").insertAfter(capture);
+        // GenericDialog.java:415-426,759-775. A token stands in for each AWT Choice.
+        // Choice.select(String) picks the first match, leaving the first item selected
+        // when the supplied default is absent.
+        gd.addMethod(method.make(
+            "public void addImageChoice(String label, String initial) {" +
+            "  if (windowTitles==null) {" +
+            "    windowIDs = ij.WindowManager.getIDList();" +
+            "    if (windowIDs==null) windowIDs = new int[0];" +
+            "    windowTitles = new String[windowIDs.length];" +
+            "    for (int i=0; i<windowIDs.length; i++) {" +
+            "      ij.ImagePlus image = ij.WindowManager.getImage(windowIDs[i]);" +
+            "      windowTitles[i] = image==null ? \"\" : image.getTitle();" +
+            "    }" +
+            "    choice = new java.util.Vector();" +
+            "    defaultChoiceIndexes = new java.util.Vector();" +
+            "  }" +
+            "  Object key = new Object();" +
+            "  saveLabel(key, label);" +
+            "  choice.add(key);" +
+            "  int index = java.util.Arrays.asList((Object[])windowTitles).indexOf(initial);" +
+            "  defaultChoiceIndexes.add(Integer.valueOf(Math.max(0, index)));" +
+            "}", gd));
+        // GenericDialog.java:1402-1435,429-432. A bare string variable suppresses the
+        // error without a second select. IJ.error can abort before choiceIndex advances.
+        gd.addMethod(method.make(
+            "public ij.ImagePlus getNextImage() {" +
+            "  if (choice==null || choiceIndex>=choice.size() || windowIDs.length==0) return null;" +
+            "  String label = (String)labels.get(choice.elementAt(choiceIndex));" +
+            "  int index = ((Integer)defaultChoiceIndexes.elementAt(choiceIndex)).intValue();" +
+            "  if (macroOptions!=null) {" +
+            "    String item = ij.Macro.getValue(macroOptions, label, windowTitles[index]);" +
+            "    if (item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "    int selected = java.util.Arrays.asList((Object[])windowTitles).indexOf(item);" +
+            "    if (selected>=0) index = selected;" +
+            "    else {" +
+            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
+            "      if (interp==null || interp.getStringVariable(item)==null)" +
+            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
+            "    }" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return ij.WindowManager.getImage(windowIDs[index]);" +
+            "}", gd));
     }
     // Headless TextWindow emulation, part 1 of 2 (part 2 is the _headlessTables registry
     // on ResultsTable below). This changes the conformance harness, not ImageJ itself.
@@ -273,9 +326,16 @@ if (job.patch) {
     // LegacyEnvironment, disableInitializer, noPluginClassLoader,
     // suppressIJ1ScriptDiscovery, applyPatches) with an injector of our own. Its "after"
     // callbacks run inside injectHooks, on the patcher's CodeHacker, before loadClasses()
-    // defines the patched classes. The edit asks ResultsTable.getResultsTable(title) first.
+    // defines the patched classes. Use the same pool for the later ResultsTable definition
+    // so the callback can compile against its registry fields.
     var preinitDone = false;
-    if (job.fix_headless_tables !== false) {
+    var tablePool = null;
+    var patchTables = job.fix_results_window !== false && job.fix_headless_tables !== false;
+    var useCallback = job.fix_hgd_nonblocking !== false;
+    if (job.fix_hgd_image !== false || patchTables) {
+        useCallback = true;
+    }
+    if (useCallback) {
         var applying = false;
         try {
             var GE = Java.type("java.awt.GraphicsEnvironment");
@@ -283,7 +343,9 @@ if (job.patch) {
             var injector = new LegacyInjector();
             var afterField = LegacyInjector.class.getDeclaredField("after");
             afterField.setAccessible(true);
-            var tablesNote = "tables=FAILED-callback-not-run";
+            var imageNote = job.fix_hgd_image !== false ? ",image-choice-FAILED-callback-not-run" : "";
+            var nonblockingNote = job.fix_hgd_nonblocking !== false ? ",nonblocking-FAILED-callback-not-run" : "";
+            var tablesNote = patchTables ? "tables=FAILED-callback-not-run" : "";
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
             var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
@@ -294,24 +356,154 @@ if (job.patch) {
                     if (method.getName() !== "call") return null;
                     var hacker = args[0];
                     try {
-                        // CodeHacker is not public to Nashorn either: call it reflectively.
-                        var Str = java.lang.String.class;
-                        var insertTop = hacker.getClass().getMethod("insertAtTopOfMethod", Str, Str, Str);
-                        insertTop.setAccessible(true);
-                        insertTop.invoke(hacker, "ij.macro.Functions",
-                            "private ij.measure.ResultsTable getRT(java.lang.String title)",
+                        // Use CtMethods directly so every compilation failure reaches FAILED.
+                        var getCt = hacker.getClass().getDeclaredMethod("getClass", java.lang.String.class);
+                        getCt.setAccessible(true);
+                        if (job.fix_hgd_image !== false) {
+                            try {
+                                patchImageChoices(getCt.invoke(hacker, "ij.gui.GenericDialog"));
+                                imageNote = ",image-choice-ok";
+                            } catch (e) {
+                                imageNote = ",image-choice-FAILED " + String(e).replace(/\r?\n/g, " ");
+                            }
+                        }
+                        var funcs = getCt.invoke(hacker, "ij.macro.Functions");
+                        // Only the createNonBlocking constructor (Functions.java:4011).
+                        // GUI.java:273-278 chooses GenericDialog headlessly. Return before
+                        // the original constructor so getStringArg consumes the title once.
+                        if (job.fix_hgd_nonblocking !== false) {
+                            try {
+                                var line = funcs.getDeclaredMethod("doDialog").insertAt(4011,
+                                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                                    "  gd = ij.gui.GUI.newNonBlockingDialog(getStringArg()); return null;" +
+                                    "}");
+                                if (line != 4011) throw "unexpected doDialog insertion line " + line;
+                                nonblockingNote = ",nonblocking-ok";
+                            } catch (e) {
+                                nonblockingNote = ",nonblocking-FAILED " + String(e).replace(/\r?\n/g, " ");
+                            }
+                        }
+                        if (!patchTables) return null;
+                        var ij = getCt.invoke(hacker, "ij.IJ");
+                        tablePool = funcs.getClassPool();
+                        var rt = tablePool.get("ij.measure.ResultsTable");
+                        var field = Java.type("javassist.CtField");
+                        // WindowManager.getNonImageWindows() preserves opening order
+                        // (WindowManager.java:195-204). Showing an existing table keeps its slot.
+                        rt.addField(field.make(
+                            "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();", rt));
+                        rt.addField(field.make("public static ij.measure.ResultsTable _headlessFront;", rt));
+                        var str = tablePool.get("java.lang.String");
+                        var one = Java.to([str], "javassist.CtClass[]");
+                        var two = Java.to([str, str], "javassist.CtClass[]");
+                        // Functions.java:7637-7686. Keep applyMacroTable first, then front,
+                        // cached, Results, and finally the first surviving non-Log table.
+                        funcs.getDeclaredMethod("getRT", one).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                            "    ($1!=null || interp.applyMacroTable==null)) {" +
+                            "  ij.measure.ResultsTable r = null;" +
+                            "  if ($1==null) {" +
+                            "    r = ij.measure.ResultsTable.getActiveTable();" +
+                            "    if (r==null) r = currentTable;" +
+                            "  }" +
+                            "  String name = $1==null ? \"Results\" : $1;" +
+                            "  if (r==null) r = ij.measure.ResultsTable.getResultsTable(name);" +
+                            "  if (r==null && name.equals(\"Results\")) {" +
+                            "    java.util.Iterator it = ij.measure.ResultsTable._headlessTables.values().iterator();" +
+                            "    while (it.hasNext()) {" +
+                            "      ij.measure.ResultsTable t = (ij.measure.ResultsTable)it.next();" +
+                            "      if (!\"Log\".equals(t.getTitle())) { r = t; break; }" +
+                            "    }" +
+                            "  }" +
+                            "  if (r!=null) { currentTable = r; return r; }" +
+                            "}");
+                        // getResult and getValue("results.count") use a separate overload
+                        // (Functions.java:1300-1323). Leave nResults and error handling to IJ.
+                        var boolArg = Java.to([tablePool.get("boolean")], "javassist.CtClass[]");
+                        funcs.getDeclaredMethod("getResultsTable", boolArg).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                            "    ij.plugin.filter.Analyzer.getResultsTable().size()==0) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
+                            "  if (r!=null && r.size()>0) return r;" +
+                            "}");
+                        // Table.create reuses and resets an existing table without showing it.
+                        funcs.getDeclaredMethod("toFront", one).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
+                            "  if (r!=null) ij.measure.ResultsTable._headlessFront = r;" +
+                            "  return;" +
+                            "}");
+                        // Inside the non-image branch, after the TextWindow loop. Reuse IJ's
+                        // case-insensitive matcher and wildcard rules (Functions.java:3312-3377).
+                        // Bare close() and close("*") never reach this line.
+                        var closeLine = funcs.getDeclaredMethod("close").insertAt(3376,
                             "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                            "  if ($1!=null && !$1.equals(\"Results\")) {" +
-                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
-                            "    if (r!=null) return r;" +
-                            "  } else if ($1==null && interp.applyMacroTable==null) {" +
-                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
-                            "    if (r!=null) { currentTable = r; return r; }" +
+                            "  java.util.Map tables = ij.measure.ResultsTable._headlessTables;" +
+                            "  java.util.Iterator it = tables.keySet().iterator();" +
+                            "  while (it.hasNext()) {" +
+                            "    String key = (String)it.next();" +
+                            "    if (wm.match(key, pattern)) {" +
+                            "      Object r = tables.get(key);" +
+                            "      if (r==ij.measure.ResultsTable._headlessFront) {" +
+                            "        ij.measure.ResultsTable._headlessFront = null; currentTable = null;" +
+                            "      }" +
+                            "      if (r==currentTable) currentTable = null;" +
+                            "      if (r==unUpdatedTable) unUpdatedTable = null;" +
+                            "      if (key.equals(\"Results\")) {" +
+                            "        resultsPending = false; ij.plugin.filter.Analyzer.resetCounter();" +
+                            "      }" +
+                            "      it.remove();" +
+                            "    }" +
                             "  }" +
                             "}");
-                        tablesNote = "tables=functions-getRT-ok";
+                        if (closeLine != 3376) throw new Error("Functions.close line " + closeLine);
+                        // IJ.java:644-675 selects the front table, falling back to an open
+                        // Results window. A fresh Analyzer table alone is not an open window.
+                        ij.getDeclaredMethod("renameResults", one).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable._headlessFront;" +
+                            "  if (r==null) r = ij.measure.ResultsTable.getResultsTable(\"Results\");" +
+                            "  if (r!=null) ij.IJ.renameResults(r.getTitle(), $1);" +
+                            "  return;" +
+                            "}");
+                        // TextPanel.java:659-675 detaches Results before showing the same
+                        // rows under a new name. setResultsTable(null) creates a fresh table
+                        // (Analyzer.java:1047-1057); show("Results") adopts the reverse move.
+                        ij.getDeclaredMethod("renameResults", two).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                            "  java.util.Map tables = ij.measure.ResultsTable._headlessTables;" +
+                            "  ij.measure.ResultsTable r = (ij.measure.ResultsTable)tables.get($1);" +
+                            "  if (r==null) { ij.IJ.error(\"Rename\", \"\\\"\"+$1+\"\\\" not found\"); return; }" +
+                            // Only a move to Results disposes the source window
+                            // (TextPanel.java:667-675). Retitling keeps its original slot.
+                            "  if (!tables.containsKey($2) && !\"Results\".equals($2)) {" +
+                            "    java.util.LinkedHashMap renamed = new java.util.LinkedHashMap();" +
+                            "    java.util.Iterator it = tables.keySet().iterator();" +
+                            "    while (it.hasNext()) {" +
+                            "      String key = (String)it.next();" +
+                            "      renamed.put(key.equals($1) ? $2 : key, tables.get(key));" +
+                            "    }" +
+                            "    ij.measure.ResultsTable._headlessTables = renamed;" +
+                            "  } else if (!$1.equals($2)) tables.remove($1);" +
+                            "  if ($1.equals(\"Results\")) {" +
+                            "    ij.plugin.filter.Analyzer.setResultsTable(null);" +
+                            "    ij.plugin.filter.Analyzer.resetCounter();" +
+                            "  }" +
+                            "  r.show($2); return;" +
+                            "}");
+                        // Interpreter.java:2097-2098 would otherwise restore a displaced
+                        // table at macro exit after rename or Overlay.measure.
+                        var discardDisplaced =
+                            "if (java.awt.GraphicsEnvironment.isHeadless() && unUpdatedTable!=null) {" +
+                            "  String name = unUpdatedTable.getTitle();" +
+                            "  if (name!=null && ij.measure.ResultsTable._headlessTables.get(name)!=unUpdatedTable)" +
+                            "    unUpdatedTable = null;" +
+                            "}";
+                        funcs.getDeclaredMethod("renameResults").insertAfter(discardDisplaced);
+                        funcs.getDeclaredMethod("overlay").insertAfter(discardDisplaced);
+                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
                     } catch (e) {
-                        tablesNote = "tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
                     return null;
                 }
@@ -327,14 +519,15 @@ if (job.patch) {
             env.applyPatches();
             preinitDone = true;
             patchNote = "preinit-ok";
-            hgdNote += " " + tablesNote;
+            hgdNote += imageNote + nonblockingNote;
+            if (tablesNote) hgdNote += " " + tablesNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
             if (applying) {
                 preinitDone = true;
                 patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
             } else {
-                hgdNote += " tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+                hgdNote += " callback=FAILED " + String(e).replace(/\r?\n/g, " ");
             }
         }
     }
@@ -361,35 +554,43 @@ if (job.patch) {
                 flc.invoke(loader, "ij.measure.ResultsTable") !== null) {
                 hgdNote += " rw=FAILED-already-loaded";
             } else {
-                var pool2 = new (Java.type("javassist.ClassPool"))(true);
-                pool2.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var pool2 = tablePool;
+                if (pool2==null) {
+                    pool2 = new (Java.type("javassist.ClassPool"))(true);
+                    pool2.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                }
                 var an = pool2.get("ij.plugin.filter.Analyzer");
-                an.getDeclaredMethod("displayResults").insertBefore("if (ij.IJ.getTextPanel()==null) return;");
                 var rtc = pool2.get("ij.measure.ResultsTable");
                 var sigS = Java.to([pool2.get("java.lang.String")], "javassist.CtClass[]");
+                // IJ.write appends without raising an existing Results window
+                // (Analyzer.java:845-864). Only its first appearance takes focus.
+                an.getDeclaredMethod("displayResults").insertBefore(
+                    "if (ij.IJ.getTextPanel()==null) {" +
+                    (job.fix_headless_tables !== false ?
+                     "  if (rt==ij.plugin.filter.Analyzer.getResultsTable() &&" +
+                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" : "") +
+                    "  return; }");
                 rtc.getDeclaredMethod("show", sigS).insertBefore(
                     "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
                     "  if (this!=ij.plugin.filter.Analyzer.getResultsTable()) ij.plugin.filter.Analyzer.setResultsTable(this);" +
                     "  if (size()>0) ij.plugin.filter.Analyzer.setUnsavedMeasurements(true);" +
                     "  return;" +
                     "}");
-                // Headless TextWindow emulation, part 2 of 2 (see the getRT callback above):
-                // headless show(title) returns early (ResultsTable.java:1066-1067), so a
-                // titled table never became findable. Register it by title instead, and let
-                // getResultsTable(String) (:103-109) fall back to that registry when
-                // WindowManager has no such frame. The last table shown is the emulated front
-                // window: in batch mode a new TextWindow stays in front, and an untitled
-                // Table.set/Table.get (getRT(null), Functions.java:7642-7656) reads it.
-                // getActiveTable() (:112-120) returns it when WindowManager has no table.
+                // Part 2: register before the early returns above and at ResultsTable.java:1066.
+                // Keep the title on the object too, for Table.update and deferred show calls.
                 if (job.fix_headless_tables !== false) {
-                    var CtFieldRT = Java.type("javassist.CtField");
-                    rtc.addField(CtFieldRT.make(
-                        "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();", rtc));
-                    rtc.addField(CtFieldRT.make("public static ij.measure.ResultsTable _headlessFront;", rtc));
+                    rtc.addMethod(Java.type("javassist.CtNewMethod").make(
+                        "public void _headlessRegister(String name) {" +
+                        "  title = name==null ? \"Results\" : name;" +
+                        "  _headlessTables.put(title, this); _headlessFront = this;" +
+                        "}", rtc));
                     rtc.getDeclaredMethod("show", sigS).insertBefore(
-                        "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null && !$1.equals(\"Results\")) {" +
-                        "  title = $1; _headlessTables.put($1, this); _headlessFront = this; return;" +
-                        "}");
+                        "if (java.awt.GraphicsEnvironment.isHeadless()) _headlessRegister($1);");
+                    // Overlay.measure bypasses show (Functions.java:6867-6872). Check
+                    // before Analyzer converts a null detach into a fresh, hidden table.
+                    an.getDeclaredMethod("setResultsTable").insertBefore(
+                        "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null)" +
+                        "  $1._headlessRegister(\"Results\");");
                     rtc.getDeclaredMethod("getResultsTable", sigS).insertAfter(
                         "if ($_==null && $1!=null && java.awt.GraphicsEnvironment.isHeadless())" +
                         "  $_ = (ij.measure.ResultsTable)_headlessTables.get($1);");
@@ -781,41 +982,59 @@ def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
 
 
 def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bool = False) -> dict:
-    patch_note, job_ms, job_err = "", None, "no ===JOB_END=== marker"
+    patch_note, job_ms, job_err = "", None, ""
     diag: dict = {}
     body: list[str] = []
+    markers = []
+    marker_errors = []
     for line in out.splitlines():
+        # Table.create("Results") calls showRowNumbers(false) (ResultsTable.java:888-890).
+        # HeadlessToolkit.beep writes BEL without a newline before the next metric or marker.
+        line = line.lstrip("\x07")
         s = line.strip()
         m = re.match(r"^===PATCH (.*)===$", s)
         if m:
+            markers.append("PATCH")
             patch_note = m.group(1)
             continue
         m = re.match(r"^===JOB_DIAG (.*)===$", s)
         if m:
+            markers.append("JOB_DIAG")
             try:
                 diag = json.loads(m.group(1))
-            except ValueError as exc:
-                diag = {"diag_parse_error": f"{exc}: {m.group(1)[:200]}"}
+                if not isinstance(diag, dict):
+                    raise ValueError("expected a JSON object")
+            except (ValueError, RecursionError) as exc:
+                marker_errors.append(f"malformed ===JOB_DIAG===: {exc}")
+                diag = {}
             continue
-        m = re.match(r"^===JOB_END MS=([0-9.]+) ERR=(.*)===$", s)
+        m = re.match(r"^===JOB_END MS=([0-9]+(?:\.[0-9]+)?) ERR=(.*)===$", s)
         if m:
+            markers.append("JOB_END")
             job_ms, job_err = float(m.group(1)), m.group(2).strip()
+            if not math.isfinite(job_ms):
+                job_ms = None
             continue
+        if s.startswith(("===PATCH", "===JOB_DIAG", "===JOB_END")):
+            marker_errors.append(f"malformed driver marker: {s[:120]}")
         body.append(line)
+    expected = ["PATCH"] if dump_commands else ["PATCH", "JOB_DIAG", "JOB_END"]
+    if markers != expected:
+        marker_errors.append(f"expected driver markers {expected}, got {markers}")
     r = {
         "rc": rc, "patch": patch_note, "ms": job_ms, "err": job_err,
         "stdout_lines": body, "stderr": err.strip()[:4000],
+        "marker_errors": marker_errors, "dump_commands": dump_commands,
         "diag": diag,
         "ij_error_message": diag.get("ij_error_message"),
         "ij_log": diag.get("ij_log"),
         "interp_was_error": diag.get("interp_was_error"),
         "interp_error_message": diag.get("interp_error_message"),
     }
-    if not dump_commands:
-        r["error_reasons"] = ij1_error_reasons(r)
-        if r["error_reasons"] and not r["err"]:
-            # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
-            r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
+    r["error_reasons"] = _driver_errors(r) if dump_commands else ij1_error_reasons(r)
+    if r["error_reasons"] and not r["err"]:
+        # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
+        r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
     r["metrics"] = parse_metrics(body)
     return r
 
@@ -831,21 +1050,43 @@ _IJ1_ERR_TEXT = re.compile(
 )
 
 
+def _driver_errors(r: dict) -> list[str]:
+    """Infrastructure failures cannot serve as evidence of a macro abort."""
+    reasons = list(r.get("marker_errors", []))
+    if r.get("rc") != 0:
+        reasons.append(f"JVM exit code {r.get('rc')}")
+    patch = r.get("patch") or ""
+    if not patch:
+        reasons.append("no ===PATCH=== marker")
+    elif not re.match(r"preinit-ok hgd=\S+", patch) or "FAILED" in patch:
+        reasons.append(f"patch={patch!r}")
+    if r.get("dump_commands"):
+        return reasons
+    if r.get("ms") is None:
+        reasons.append("no valid ===JOB_END=== marker")
+    diag = r.get("diag") or {}
+    if not diag:
+        reasons.append("no ===JOB_DIAG=== marker")
+    elif (not isinstance(diag.get("interp_was_error"), bool)
+          or not isinstance(diag.get("exception"), str)
+          or any(k not in diag or not isinstance(diag[k], (str, type(None)))
+                 for k in ("ij_error_message", "ij_log", "interp_error_message"))
+          or any(str(v).startswith("DIAG-FAILED") for v in diag.values())):
+        reasons.append("invalid ===JOB_DIAG=== error fields")
+    return reasons
+
+
 def ij1_error_reasons(r: dict) -> list[str]:
     """Every piece of IJ1-side error evidence in one driver result. Empty = clean run."""
-    reasons: list[str] = []
+    reasons = _driver_errors(r)
     diag = r.get("diag") or {}
     if r.get("ij_error_message"):
         reasons.append(f"IJ.getErrorMessage()={r['ij_error_message']!r}")
-    if r.get("interp_was_error"):
+    if r.get("interp_was_error") or r.get("interp_error_message"):
         reasons.append(f"Interpreter.wasError() msg={r.get('interp_error_message')!r}")
     if diag.get("exception"):
         reasons.append(f"exception={diag['exception']!r}")
-    if r.get("patch") and "FAILED" in r["patch"]:
-        reasons.append(f"patch={r['patch']!r}")
-    if not diag and r.get("rc") != -9:
-        reasons.append("no ===JOB_DIAG=== marker")
-    log_lines = (r.get("ij_log") or "").splitlines()
+    log_lines = str(r.get("ij_log") or "").splitlines()
     for src, lines in (("stdout", r.get("stdout_lines") or []), ("log", log_lines),
                        ("stderr", (r.get("stderr") or "").splitlines())):
         for ln in lines:
@@ -928,6 +1169,8 @@ def scan_corpus(specs=None, core_cmds: set[str] | None = None,
 def dump_commands(engine: Engine) -> set[str]:
     r = run_jjs({"patch": True, "dump_commands": True, "extra_commands": engine.extra_commands,
                  "ijm_path": "", "timeout_ms": 1000}, engine, timeout_s=300)
+    if r["err"]:
+        raise ConformanceEnvError(r["err"])
     return {ln[7:].strip() for ln in r["stdout_lines"] if ln.startswith("===CMD ")}
 
 
@@ -976,9 +1219,21 @@ _ABSENT_PAT = re.compile(
 
 
 def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
-    """Classify one spec into one of ``CLASSIFICATIONS`` over all shared ``METRIC`` keys."""
+    """Agreement requires identical, nonempty key sets and valid output on both sides.
+
+    Nonfinite numbers always diverge, even two NaNs or infinities of the same sign.
+    Neither tolerance establishes agreement for a nonfinite measurement.
+    """
     py_m, ij_m = dict(py_r.metrics), dict(ij_r.get("metrics") or {})
     shared = sorted(set(py_m) & set(ij_m))
+    # parse_metrics keeps only the last value for a repeated key.
+    metric_errors = [
+        f"{side}: {issue}"
+        for side, lines in (("PyFiji", py_r.logs), ("IJ1", ij_r.get("stdout_lines") or []))
+        for issue in validate_metric_lines(lines)
+    ]
+    if not py_m or py_m.keys() != ij_m.keys():
+        metric_errors.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
     diffs_abs, diffs_rel, detail = [], [], []
     for k in shared:
         pv, iv = py_m[k], ij_m[k]
@@ -989,6 +1244,11 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
                 diffs_abs.append(k)
                 diffs_rel.append(k)
                 detail.append(f"{k}: py={pv!r} ij1={iv!r}")
+            continue
+        if not (math.isfinite(pf) and math.isfinite(ivf)):
+            diffs_abs.append(k)
+            diffs_rel.append(k)
+            detail.append(f"{k}: nonfinite metric py={pv!r} ij1={iv!r}")
             continue
         d = abs(pf - ivf)
         if d > ABS_TOL:
@@ -1004,19 +1264,18 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         # Static, and first: whatever IJ1 would print, it would run a different program.
         cls = NOT_ARBITRABLE
         detail.append("runMacro(*.py) Fijera-extension escape; real ImageJ cannot arbitrate")
-    elif err and err != "none":
+    elif _driver_errors(ij_r):
+        cls = "OTHER_ERROR"
+    elif err or ij_r.get("error_reasons"):
         if _AWT_PAT.search(blob):
             cls = "HEADLESS_STILL_BLOCKED"
         elif _ABSENT_PAT.search(blob):
             cls = "LAYER_B_OR_FIJI_EXT"
         else:
             cls = "OTHER_ERROR"
-    elif not ij_m:
-        cls = "OTHER_ERROR"
-        detail.append("IJ1 ran clean but emitted no METRIC lines")
-    elif not shared:
-        cls = "OTHER_ERROR"
-        detail.append(f"no shared metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
+    elif metric_errors:
+        cls = "DIVERGENCE_BUG"
+        detail[:0] = metric_errors
     elif not diffs_abs:
         cls = "MATCH_EXACT"
     elif not diffs_rel:
@@ -1037,7 +1296,7 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         "classification": cls,
         "ij1_err": err, "ij1_ms": ij_r.get("ms"), "ij1_rc": ij_r.get("rc"),
         "ij1_skipped": ij_r.get("skipped") or "",
-        "ij1_patch": (ij_r.get("patch") or "")[:160],
+        "ij1_patch": (ij_r.get("patch") or "")[:512],
         "ij1_error_message": ij_r.get("ij_error_message"),
         "ij1_interp_was_error": ij_r.get("interp_was_error"),
         "ij1_interp_error_message": ij_r.get("interp_error_message"),
@@ -1086,6 +1345,14 @@ def run_specs(specs, engine: Engine, workers: int = 4, keep_log: bool = False,
 
 # ===================================================================== canaries
 
+#: Pinned IJ1 1.54p reports these via IJ.error or Interpreter.abort. Macro_Runner
+#: tries to display a dialog when asked to run the Python file in headless mode.
+_CANARY_ERRORS = {
+    "canary_select_window": 'No window with the title "no_such_window" found.',
+    "canary_unknown_cmd": 'Unrecognized command: "No Such Command"',
+    "canary_runmacro_py": "Cannot instantiate headless dialog except in macro mode",
+}
+
 #: (name, macro, metric that must NOT appear if IJ1 aborts, must_error)
 CANARIES = (
     ("canary_select_window", 'selectWindow("no_such_window");\nprint("METRIC ok=1");\n', "ok", True),
@@ -1105,17 +1372,32 @@ def run_canaries(engine: Engine, **job_opts) -> tuple[list[dict], bool]:
         with tempfile.TemporaryDirectory(prefix=f"ij_conformance_{name}_") as td:
             wd = pathlib.Path(td)
             (wd / "x.py").write_text("import pyfiji.api\n", encoding="utf-8")
-            r = run_ij1_source(macro, wd, engine, name=name, **job_opts)
+            try:
+                r = run_ij1_source(macro, wd, engine, name=name, **job_opts)
+            except OSError as exc:
+                r = parse_driver_output("", str(exc), None)
+                r["err"] = f"DRIVER_CRASH {exc!r}"
         is_err = bool(r["err"])
+        log_lines = str(r.get("ij_log") or "").splitlines()
+        aborted = metric not in r["metrics"] and metric not in parse_metrics(log_lines)
+        # The driver either caught Macro.abort() or promoted reported IJ1 evidence
+        # to IJ1_ERROR. A timeout or unrelated JVM exception is never a canary hit.
+        passed = not must_error or (
+            aborted and not _driver_errors(r)
+            and r["err"].startswith(("IJ1_ERROR: ", "java.lang.RuntimeException: Macro canceled"))
+            and r["diag"]["exception"] in ("", "java.lang.RuntimeException: Macro canceled")
+            and _CANARY_ERRORS[name] in (r.get("ij_error_message"), r.get("interp_error_message"))
+            and not validate_metric_lines(r["stdout_lines"] + log_lines)
+        )
         row = {
             "name": name, "macro": macro, "must_error": must_error,
             "ij1_side_error": is_err,
-            "aborted_before_metric": metric not in r["metrics"],
+            "aborted_before_metric": aborted,
             "err": r["err"], "ij_error_message": r.get("ij_error_message"),
             "interp_error_message": r.get("interp_error_message"),
             "error_reasons": r.get("error_reasons"), "metrics": r["metrics"],
             "patch": r["patch"], "rc": r["rc"], "ms": r["ms"],
-            "pass": is_err if must_error else True,
+            "pass": passed,
         }
         ok &= row["pass"]
         rows.append(row)
@@ -1304,7 +1586,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.canaries:
                     canaries, ok = run_canaries(engine)
                     if not ok:
-                        print("[canary] HARD FAIL: a fatal canary ran clean")
+                        print("[canary] HARD FAIL: a fatal canary did not abort as expected")
                         rc = 1
                     else:
                         print(f"[canary] {sum(c['must_error'] for c in canaries)}/3 fatal canaries pass")

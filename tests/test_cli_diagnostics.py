@@ -320,6 +320,24 @@ MIXED_MACRO = (
     'run("No Such Command Anywhere");\n'
 )
 
+SCANNER_MACRO = (
+    """s = 'run("Missing"); open("ignored.vsi")';\n"""
+    r's = "run(\"Missing\"); open(\"ignored.vsi\")";' "\n"
+    r"""s = 'It\'s run("Missing")';""" "\n"
+    '// run("Missing");\n'
+    '/* a block comment\n'
+    '   run("Missing");\n'
+    '*/\n'
+    'run /* command */ (\n'
+    '''    'Gaussian Blur...', "sigma=2");\n'''
+    r'open("http://host/quoted\"name.tif", 1);' "\n"
+    'run(cmd);\n'
+    'open("a.tif" + suffix);\n'
+    'open(makePath("b.tif"));\n'
+    'run("Gaussian Blur...", "sigma=" + sigma);\n'
+    'File.open("out.txt");\n'
+)
+
 
 def _by_line(report):
     return {f["line"]: f for f in report["findings"]}
@@ -381,16 +399,67 @@ def test_doctor_does_not_strip_double_slash_inside_a_string_literal():
     assert report["findings"][0]["target"] == "http://host/img.tif"
 
 
-def test_doctor_never_mutates_the_command_registry():
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_doctor_scans_only_code_and_reports_dynamic_calls(newline):
     from pyfiji.ext import doctor
-    from pyfiji.ij1 import executer
 
-    before = dict(executer.COMMANDS)
-    doctor.check_macro_text(MIXED_MACRO)
+    report = doctor.check_macro_text(SCANNER_MACRO.replace("\n", newline), source="scanner.ijm")
 
-    assert executer.COMMANDS == before
-    for name in doctor.BIOFORMATS_COMMANDS:
-        assert name not in executer.COMMANDS
+    assert report["source"] == "scanner.ijm"
+    assert report["ok"] is False
+    assert report["counts"] == {"supported": 2, "dynamic": 4}
+    assert [(f["line"], f["kind"], f["status"], f["target"]) for f in report["findings"]] == [
+        (8, "run", "supported", "Gaussian Blur..."),
+        (10, "open", "supported", r'http://host/quoted\"name.tif'),
+        (11, "run", "dynamic", None),
+        (12, "open", "dynamic", None),
+        (13, "open", "dynamic", None),
+        (14, "run", "dynamic", "Gaussian Blur..."),
+    ]
+    rows = _by_line(report)
+    assert rows[8]["options"] == "sigma=2"
+    assert rows[10]["extension"] == ".tif"
+    assert rows[12]["extension"] is None
+    assert rows[14]["options"] is None
+    assert "DYNAMIC   open(...)" in doctor.format_doctor_text(report)
+
+
+@pytest.mark.parametrize(
+    ("importable", "backend", "expected_attempts"),
+    [
+        ({"pylibCZIrw.czi"}, "pylibCZIrw", ["pylibCZIrw.czi"]),
+        ({"czifile"}, "czifile", ["pylibCZIrw.czi", "czifile"]),
+        ({"pylibCZIrw.czi", "czifile"}, "pylibCZIrw", ["pylibCZIrw.czi"]),
+        ({"pylibCZIrw"}, None, ["pylibCZIrw.czi", "czifile"]),
+    ],
+)
+def test_doctor_czi_probes_reader_backends(monkeypatch, importable, backend, expected_attempts):
+    from pyfiji.ext import doctor
+
+    attempts = []
+    real_import = importlib.import_module
+
+    def import_backend(name, *args, **kwargs):
+        if name not in {"pylibCZIrw", "pylibCZIrw.czi", "czifile"}:
+            return real_import(name, *args, **kwargs)
+        attempts.append(name)
+        if name not in importable:
+            raise ImportError(name)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(importlib, "import_module", import_backend)
+    report = doctor.check_macro_text('open("stack.CZI");')
+
+    assert attempts == expected_attempts
+    (row,) = report["findings"]
+    assert row["extension"] == ".czi"
+    assert report["ok"] is (backend is not None)
+    if backend is None:
+        assert report["counts"] == {"needs_extra": 1}
+        assert "'pylibCZIrw' or 'czifile'" in row["message"]
+    else:
+        assert report["counts"] == {"supported": 1}
+        assert f"installed {backend!r} package" in row["message"]
 
 
 def test_doctor_refusal_rows_name_their_refusal_class():
@@ -453,14 +522,24 @@ def test_doctor_cli_missing_file_exits_1(tmp_path, capsys):
     assert "fijera: error:" in captured.err
 
 
-def test_doctor_subprocess_never_imports_pyside6(tmp_path):
+def test_doctor_subprocess_preserves_cold_registry_without_qt_imports(tmp_path):
     macro = tmp_path / "mixed.ijm"
-    macro.write_text(MIXED_MACRO, encoding="utf-8")
+    macro.write_text(MIXED_MACRO + 'open("stack.czi");\n', encoding="utf-8")
+    scanner = tmp_path / "scanner.ijm"
+    scanner.write_text(SCANNER_MACRO, encoding="utf-8")
+    argv = ["--no-prefs", "--doctor", str(macro), str(scanner), "--json"]
     probe = (
         "import sys\n"
+        "from pyfiji.ij1 import executer\n"
+        "registry = executer.COMMANDS\n"
+        "before = dict(registry)\n"
+        "assert before and 'Auto Threshold' not in before\n"
         "from pyfiji.__main__ import main\n"
-        "rc = main(['--no-prefs', '--doctor', " + repr(str(macro)) + "], prog='fijera')\n"
-        "qt = sorted(m for m in sys.modules if m.startswith('PySide6'))\n"
+        f"rc = main({argv!r}, prog='fijera')\n"
+        "from pyfiji.ext.doctor import BIOFORMATS_COMMANDS\n"
+        "assert executer.COMMANDS is registry and registry == before\n"
+        "assert not set(BIOFORMATS_COMMANDS).intersection(registry)\n"
+        "qt = sorted(m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.'))\n"
         "assert not qt, qt\n"
         "raise SystemExit(rc)\n"
     )
@@ -474,5 +553,21 @@ def test_doctor_subprocess_never_imports_pyside6(tmp_path):
     )
 
     assert proc.returncode == 0, proc.stderr
-    assert "TrackMate" in proc.stdout
-    assert "PLUGIN" in proc.stdout
+    report = json.loads(proc.stdout)
+    assert report["errors"] == []
+    assert report["ok"] is False
+    mixed_report, scanner_report = report["files"]
+    assert mixed_report["source"] == str(macro)
+    assert _by_line(mixed_report)[4]["target"] == "TrackMate"
+    czi = _by_line(mixed_report)[10]
+    assert czi["extension"] == ".czi"
+    assert czi["status"] in {"supported", "needs_extra"}
+    assert scanner_report["source"] == str(scanner)
+    assert scanner_report["ok"] is False
+    expected_counts = {
+        "bioformats_plugin": 2, "fiji_jar_plugin": 1, "unrecognized": 1,
+        "supported": 3, "dynamic": 4,
+    }
+    expected_counts[czi["status"]] = expected_counts.get(czi["status"], 0) + 1
+    assert report["counts"] == expected_counts
+    assert [f["line"] for f in scanner_report["findings"]] == [8, 10, 11, 12, 13, 14]

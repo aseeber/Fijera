@@ -4175,8 +4175,11 @@ MODULES = 385               # .py files under src/pyfiji that parse
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).
 # batch 2026-12-09 W1-W3: `REFUSING_DEFS` 90 -> 87 and `WHOLE_BODY_REFUSALS` 11 -> 9 as waves 1-3 retired `Roi.get_group_color`/`set_group`, `HyperStackMaker.label_hyperstack`, `ThresholdToSelection` `COLOR_256`, `NewImage.fill_noise_int`, the `awt_image` decoders, `Plot.make_high_resolution`, `RoiScaler.scaleText` and `ScaleBar`'s corner-RGB text; `MODULES` flat at 383; barrier census 1161/1796/10 (2967) -> 1165/1798/10 (2973).
-REFUSING_DEFS = 87          # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 9     # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-12-13 (travel-05-06, Waves 5-6): `REFUSING_DEFS` 87 -> 86 (retired non-BMP refusal in `tiff_encoder._metadata_bytes`, Brief 6.3); `MODULES` flat at 385; `WHOLE_BODY_REFUSALS` flat at 9; barrier census 1165/1799/10 (2974) -> 1164/1801/10 (2975) via `str.encode` by-name resolution.
+# Batch 2026-12-13 (travel-07-08, Waves 7-8): `REFUSING_DEFS` 86 -> 84 and `WHOLE_BODY_REFUSALS` 9 -> 8 (retired `file_info_virtual_stack.init` fallback refusal in Brief 7.3 and `avi_reader._refuse` whole-body helper in Brief 7.4); `MODULES` flat at 385; barrier census unchanged at 1164/1801/10.
+# Batch 2026-12-13 (travel-09-10, Waves 9-10): `REFUSING_DEFS` 84 -> 83 (retired `png_writer._palette` short indexed palette refusal in Brief 9.3); `MODULES` flat at 385; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1164/1801/10.
+REFUSING_DEFS = 83          # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 8     # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

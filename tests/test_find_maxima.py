@@ -1,6 +1,6 @@
 """PyFiji's maxima against ij1 1.54p's own, cell for cell.
 
-The reference is `docs/wayfinder/find-maxima-reference.tsv` — 1320 rows measured by
+The reference is `docs/wayfinder/find-maxima-reference.tsv` — 1472 rows measured by
 `tools/find_maxima_reference.js`, which drives `ij.plugin.filter.MaximumFinder` under
 the bundled JRE's `jjs` with **no Fiji running**. Findings in
 `docs/wayfinder/find-maxima.md` (#85).
@@ -15,13 +15,12 @@ Three tiers, failing differently on purpose, the arrangement
 - **Against nothing at all** — the rules a reimplementation gets wrong even with the
   reference in front of it: the float32 sort key, the static that leaks into a
   plugin's answer, and the empty-maxima branch that *inverts* the output.
-- **The named absences** — that the watershed half refuses rather than returning a
-  plausible mask, and that the two unanswerable oval rows are unanswerable for the
-  reason claimed.
+- **Segmentation and selections** — the watershed masks and the coordinates
+  retained by an active oval selection.
 
 **Why the specimen builders and not the TIFFs.** `--compare` reads the files, which
 also exercises the `tifffile` → `ij.io.Opener` round trip; this suite calls the
-builders, so a fresh checkout with no `build/` directory still asserts all 1024 cells.
+builders, so a fresh checkout with no `build/` directory still checks every row.
 The two are equivalent only because the round trip *is* the identity, which is what
 the `in_md5` column records and what the digest test below pins. If a reader wonders
 why both exist: the file path is how the reference was produced, and the array path
@@ -50,7 +49,7 @@ from pyfiji.ij1.roi import Roi
 
 REF = fms.read_reference()
 PLANES = {name: fms.BUILDERS[name]() for name in fms.SPECIMENS}
-CELLS = ("outcome", "out_md5", "nonzero", "npoints", "coords_md5")
+CELLS = ("outcome", "out_md5", "nonzero", "npoints", "coords_md5", "coords")
 
 
 def rows_for(specimen):
@@ -66,7 +65,7 @@ def test_the_builders_still_make_the_pixels_the_reference_measured():
 
     This is the provenance guard the whole suite rests on. The specimens are not
     committed — they are regenerated — so a generator edited after the reference ran
-    would silently re-baseline 1024 assertions against pixels ij1 never saw. The
+    would silently re-baseline the assertions against pixels ij1 never saw. The
     digest was computed by `find_maxima_reference.js` over the bytes
     `ip.getPixels()` handed it, not over the file, so agreement here also says the
     `tifffile` → `Opener` path is byte-exact for all three bit depths.
@@ -253,7 +252,7 @@ def test_an_unset_roi_is_the_whole_image_and_not_a_skipped_block():
 
 
 # ---------------------------------------------------------------------------
-# The named absences
+# Segmentation and selections
 # ---------------------------------------------------------------------------
 
 def test_every_segmented_row_the_reference_measured_is_now_asserted():
@@ -345,14 +344,8 @@ def _square_outline(x, y, w, h):
     return xs, ys, 4
 
 
-def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
-    """`Roi.contains`, Roi.java:1525-1527, and the two oval rows it cannot answer.
-
-    ij1's base `Roi.contains` tests the bounding rectangle; `OvalRoi` overrides it.
-    PyFiji has only the base, so the reference's `oval` rows are `NOT RUN` rather
-    than failures — and the point that separates them is asserted here so the gap is
-    a measured one pixel rather than a shrug.
-    """
+def test_rectangle_contains_uses_half_open_bounds():
+    """`Roi.contains`, Roi.java:1525-1527."""
     box = Roi(x=8, y=6, width=40, height=30)
     assert box.contains(9, 31)              # inside the box, outside the oval
     assert box.contains(8, 6)
@@ -360,10 +353,17 @@ def test_roi_contains_is_the_bounding_box_which_is_what_ij1s_base_class_does():
     assert not box.contains(48, 6)          # x + width is outside
     assert not Roi(x=0, y=0, width=0, height=5).contains(0, 0)
 
+
+def test_oval_selection_matches_ij1_coordinates_and_digests():
+    """MaximumFinder.java:764 rejects the peak at (9, 31) outside the ellipse."""
     oval_rows = [r for r in REF if r["setup"] == "oval"]
     assert len(oval_rows) == 8
-    assert all(fms.pyfiji_row(r, PLANES["peaks8"])["outcome"] == "NOT RUN"
-               for r in oval_rows)
+    assert {(r["tol"], r["excl"]) for r in oval_rows} == {
+        (tol, excl) for tol in ("0", "5", "25", "100") for excl in ("false", "true")
+    }
+    for row in oval_rows:
+        got = fms.pyfiji_row(row, PLANES[row["specimen"]])
+        assert got == {key: row[key] for key in CELLS}, (row["tol"], row["excl"])
 
 
 def test_the_oval_mask_is_analytic_and_the_polygon_mask_is_still_a_different_thing():

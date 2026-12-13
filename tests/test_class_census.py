@@ -326,7 +326,8 @@ def test_every_site_exists_and_matches_its_claims_pattern(census):
 
 def test_the_eight_roi_sites_are_the_measured_spread_not_the_tickets_four():
     """#152's body said four documents. Recording eight is the finding, not a detail."""
-    assert len(cc.CLAIMS["roi_subclasses"]["sites"]) == 8
+    # 8 -> 7 (batch/travel-11-12, Brief 8.1): tools/find_maxima_survey.py retired its obsolete oval skip comment.
+    assert len(cc.CLAIMS["roi_subclasses"]["sites"]) == 7
 
 
 def test_a_claim_whose_value_moves_names_every_site_that_quotes_it(census, monkeypatch):

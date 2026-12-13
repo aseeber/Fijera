@@ -329,7 +329,7 @@ def read_specimen(name):
 def pyfiji_row(row, plane):
     """Run PyFiji's `maximum_finder` for one reference row.
 
-    Returns the same four observables the reference records, or a `note` naming the
+    Returns the observables the reference records, or a `note` naming the
     branch that refused. Kept here rather than in the test so `--compare` and
     `tests/test_find_maxima.py` cannot drift apart on how a row is driven.
     """
@@ -345,20 +345,20 @@ def pyfiji_row(row, plane):
     strict = row["strict"] == "true"
     excl = row["excl"] == "true"
 
-    # `NOT RUN`, not a disagreement: the row's *precondition* cannot be built here.
-    # `analyzeAndMarkMaxima:764` asks `imp.getRoi().contains(x,y)`, and ij1's
-    # `OvalRoi` overrides `contains` where the base `Roi` answers for the bounding
-    # box. PyFiji has only the base — `roi.py` carries the rectangle and names the
-    # eleven subclasses as absent — so there is no object to hand the finder that would
-    # make this row's question meaningful. Published and counted per ADR 0014, which
-    # refuses to let a gap that removes rows read as agreement.
-    if row["setup"] == "oval":
-        return {"outcome": "NOT RUN", "note": "no OvalRoi: Roi.contains is the box"}
-
     previous = mfmod.EXCLUDE_ON_EDGES
     mfmod.EXCLUDE_ON_EDGES = row["static_excl"] == "true"
     try:
         finder = mfmod.MaximumFinder()
+        if row["setup"] in ("rect", "oval"):
+            from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+            from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi
+
+            # find_maxima scans the bounds, then filters coordinates by the active
+            # selection. POINT_SELECTION replaces it, so restore it for each row
+            # (find_maxima_reference.js:338-346).
+            imp = ImagePlus(row["specimen"], ArrayPlanes(plane))
+            imp.set_roi(Roi(*roi, type=OVAL if row["setup"] == "oval" else RECTANGLE))
+            finder.setup("", imp)
         if row["door"] == "getMaxima3":
             coords = finder.get_maxima(plane, tol, excl, roi=roi)
             out = None
@@ -381,14 +381,14 @@ def pyfiji_row(row, plane):
     else:
         observed["out_md5"] = digest(out)
         observed["nonzero"] = str(int((out != 0).sum()))
-    if coords is None:
-        observed["npoints"] = "0"
-        observed["coords_md5"] = "-"
-    else:
-        observed["npoints"] = str(len(coords))
-        text = "".join(f"{x},{y} " for x, y in coords)
-        observed["coords_md5"] = ("-" if not coords
-                                  else hashlib.md5(text.encode()).hexdigest())
+    # coordsOf records the first twelve pairs and hashes every pair with a trailing space.
+    pairs = [f"{x},{y}" for x, y in coords or ()]
+    observed["npoints"] = str(len(pairs))
+    observed["coords"] = " ".join(pairs[:12]) or "-"
+    if len(pairs) > 12:
+        observed["coords"] += " ..."
+    text = " ".join(pairs) + " "
+    observed["coords_md5"] = hashlib.md5(text.encode()).hexdigest() if pairs else "-"
     return observed
 
 
@@ -407,7 +407,7 @@ def compare():
             f"specimen digest disagrees with the reference for {sorted(stale)} — the "
             f"generator changed since the reference ran; re-run both steps")
 
-    fields = ("outcome", "out_md5", "nonzero", "npoints", "coords_md5")
+    fields = ("outcome", "out_md5", "nonzero", "npoints", "coords_md5", "coords")
     bad, skipped = [], collections.Counter()
     for r in rows:
         got = pyfiji_row(r, planes[r["specimen"]])

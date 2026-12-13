@@ -265,29 +265,10 @@ def test_fourcc_string_builds_four_nul_characters_for_an_uncompressed_bitmap():
     assert ars.unescape(ROWS["badbits"]["error"]).endswith("compression '\0\0\0\0'")
 
 
-# ---------------------------------------------------------------- what still refuses
-def test_every_named_arm_is_reached_by_a_real_specimen_or_says_why_not():
-    """`ARM_GAPS`' five entries, and which of them a file in this tree can reach.
-
-    **Two are driven and three are not**, and the two are derived here rather than spelled:
-    `imageio` by the 22 compressed rows of the reference, and `yuv` by the 8 the oracle
-    assembles byte by byte, because no `AVI_Writer` compression emits one. The other three
-    are named with the reason each has no specimen — an `indx` this repository cannot
-    produce (`AVI_Writer:426-432` overwrites its own signature with `'JUNK'`), four
-    gigabytes of AVI, and a `translate` that is the identity on every row here.
-
-    A first draft of this docstring said *four entries* and *the YUV layouts by none*, and
-    the assertions two lines below it said five and said `yuv` is driven. A docstring is the
-    one part of a test nothing checks.
-    """
-    # B36-7 transcribed compressed (`imageio`), YUV (`yuv`), and `VirtualStack.translate` (`hyperstack`);
-    # only `avi2index` and `oversized` remain in `ARM_GAPS`.
-    assert set(ar.ARM_GAPS) == {"avi2index", "oversized"}
+def test_all_demuxer_arms_and_reference_rows_are_available():
+    """Synthetic fixtures cover OpenDML indices and oversized AVI-1 offsets."""
+    assert ar.ARM_GAPS == {}
     assert GATED == []
-    with pytest.raises(NotTranscribed) as excinfo:
-        ar.AVI_Reader().read_avi2_index(0)
-    assert ar.ARM_GAPS["avi2index"] in str(excinfo.value)
-    assert "four gigabytes" in ar.ARM_GAPS["oversized"]
 
 
 def test_ij1s_y422_and_uynv_constants_hold_each_others_values():

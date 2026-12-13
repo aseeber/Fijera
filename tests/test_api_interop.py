@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import builtins
+import inspect
 import subprocess
 import sys
 import types
@@ -12,6 +13,7 @@ import pytest
 
 from pyfiji import api
 from pyfiji.ij1 import roi as roi_module, roi_manager
+from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
@@ -67,19 +69,10 @@ def _install_mock_xarray(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 # 1. __all__ & display-free guarantee
 # ---------------------------------------------------------------------------
 def test_api_all_exports_and_display_free_import() -> None:
-    expected = {
-        "get_calibration",
-        "set_calibration",
-        "labels_to_rois",
-        "rois_to_labels",
-        "to_napari_layer",
-        "from_napari_layer",
-        "to_xarray",
-        "from_xarray",
-    }
-    assert expected.issubset(set(api.__all__))
-    for name in expected:
-        assert callable(getattr(api, name))
+    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 157
+    assert set(api.__all__) == _PUBLIC_SIGNATURES.keys()
+    for name, expected in _PUBLIC_SIGNATURES.items():
+        assert str(inspect.signature(getattr(api, name))) == expected, name
 
     proc = subprocess.run(
         [
@@ -175,6 +168,36 @@ def test_get_and_set_calibration_across_shapes_and_units() -> None:
     cal_rgb = api.get_calibration(imp_rgb)
     assert cal_rgb["axes"] == "YXS"
     assert cal_rgb["scale"] == pytest.approx((0.7, 0.6, 1.0))
+
+
+@pytest.mark.parametrize("rgb", [False, True])
+def test_strided_hyperstack_calibration_survives_interop(monkeypatch, rgb):
+    _install_mock_xarray(monkeypatch)
+    fields = {
+        "pixel_width": 0.25,
+        "pixel_height": 0.5,
+        "pixel_depth": 2.5,
+        "unit": "mm",
+        "frame_interval": 7.5,
+        "time_unit": "min",
+    }
+    shape = (2, 3, 2, 4, 5, 3) if rgb else (2, 3, 2, 4, 5)
+    raw = np.arange(np.prod(shape)).astype(np.uint8).reshape(shape)[::-1, :, :, ::-1]
+    imp = api.from_numpy(raw, rgb=rgb, calibration=Calibration(**fields))
+    api.set_calibration(imp, channel_names=["first", "second"])
+    data, kwargs, _ = api.to_napari_layer(imp, hyperstack=True)
+    da = api.to_xarray(imp)
+    assert kwargs["scale"] == (7.5, 2.5, 1.0, 0.5, 0.25)
+    assert np.shares_memory(data, imp.planes.array)
+    assert np.shares_memory(da.values, imp.planes.array)
+    np.testing.assert_array_equal(da.coords["T"], [0, 7.5])
+    np.testing.assert_array_equal(da.coords["Z"], [0, 2.5, 5])
+    for image in (imp, api.from_napari_layer(data, kwargs), api.from_xarray(da)):
+        info = api.get_calibration(image)
+        assert {key: info[key] for key in fields} == fields
+        assert info["channel_names"] == ["first", "second"]
+        assert info["axes"] == ("TZCYXS" if rgb else "TZCYX")
+        np.testing.assert_array_equal(api.to_numpy(image, hyperstack=True), raw)
 
 
 def test_calibration_edge_cases_and_validation() -> None:
@@ -496,3 +519,166 @@ def test_to_xarray_and_from_xarray_round_trip_with_mock_xarray(
     bad_da = xr.DataArray(np.zeros((2, 3), dtype=np.uint8), dims=("A", "B"))
     with pytest.raises(ValueError, match="Unsupported xarray dimensions"):
         api.from_xarray(bad_da)
+
+
+# Public API at 13fb93d7. Keep the baseline independent of the module under test.
+# Each value is str(inspect.signature(...)), including defaults and annotations.
+_PUBLIC_SIGNATURES = {
+    "active_image": "() -> 'ImagePlus | None'",
+    "airy_psf": "(shape: 'tuple[int, ...]', *, wavelength_nm: 'float' = 520.0, na: 'float' = 1.4, pixel_size_nm: 'float' = 65.0, z_step_nm: 'float | None' = None, ri: 'float' = 1.515) -> 'np.ndarray'",
+    "analyze_morphology_3d": "(labels: 'np.ndarray | ImagePlus', intensity: 'np.ndarray | ImagePlus | None' = None, *, voxel_size: 'tuple[float, ...] | list[float]' = (1.0, 1.0, 1.0))",
+    "analyze_objects_3d": "(mask: 'ImagePlus | np.ndarray', intensity: 'ImagePlus | np.ndarray | None' = None, *, watershed: 'bool' = False, min_distance: 'float' = 2.0, connectivity: 'int | None' = None, spacing: 'tuple[float, ...] | None' = None, unit: 'str | None' = None, is_labels: 'bool' = False, show: 'bool' = False) -> 'tuple[np.ndarray, list[dict[str, Any]]]'",
+    "analyze_skeleton": "(skeleton_mask: 'np.ndarray | ImagePlus', *, pixel_size: 'float' = 1.0)",
+    "anisotropic_diffusion_2d": "(image: 'np.ndarray | ImagePlus', *, n_iter: 'int' = 15, kappa: 'float' = 20.0, gamma: 'float' = 0.15, option: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "anisotropy_mil": "(mask: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, ...] | list[float] | float | None' = None, n_orientations: 'int' = 26) -> 'dict[str, Any]'",
+    "anscombe_denoise": "(image: 'np.ndarray | ImagePlus', *, gain: 'float' = 1.0, read_noise: 'float' = 0.0, baseline: 'float' = 0.0, method: 'str' = 'nlm', h: 'float' = 1.0, sigma_spatial: 'float' = 1.5) -> 'np.ndarray | ImagePlus'",
+    "atrous_decompose_2d": "(image: 'np.ndarray | ImagePlus', *, scales: 'int' = 4) -> 'tuple[list[np.ndarray], np.ndarray]'",
+    "atrous_reconstruct_2d": "(details: 'Sequence[np.ndarray]', residual: 'np.ndarray') -> 'np.ndarray'",
+    "azimuthal_profile": "(image: 'np.ndarray | ImagePlus', *, center: 'tuple[float, float] | None' = None, r_min: 'float' = 0.0, r_max: 'float | None' = None, n_bins: 'int' = 36, degrees: 'bool' = True) -> 'tuple[np.ndarray, np.ndarray]'",
+    "bandpass_filter_2d": "(image: 'np.ndarray | ImagePlus', *, filter_large: 'float' = 40.0, filter_small: 'float' = 3.0, suppress_stripes: 'str' = 'none', tolerance_pct: 'float' = 5.0, autoscale: 'bool' = True, pad_mode: 'str' = 'reflect') -> 'np.ndarray | ImagePlus'",
+    "batch_process": "(input_dir: 'str | os.PathLike[str]', *, macro_path: 'str | os.PathLike[str] | None' = None, eval_code: 'str | None' = None, script_path: 'str | os.PathLike[str] | None' = None, pattern: 'str' = '*.tif*', recursive: 'bool' = False, out_dir: 'str | os.PathLike[str] | None' = None, virtual: 'bool' = False, continue_on_error: 'bool' = True) -> 'dict[str, Any]'",
+    "bilateral_filter_2d": "(image: 'np.ndarray | ImagePlus', *, sigma_spatial: 'float' = 2.0, sigma_range: 'float | None' = None, radius: 'int | None' = None) -> 'np.ndarray | ImagePlus'",
+    "build_kymograph": "(stack: 'np.ndarray | ImagePlus', points: 'Sequence[tuple[float, float]] | np.ndarray | Roi', *, line_width: 'int' = 1, step: 'float' = 1.0, summary: 'str' = 'mean', coord_order: 'str' = 'yx') -> 'np.ndarray | ImagePlus'",
+    "build_qc_montage": "(images: 'Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]', *, cols: 'int | None' = None, tile_size: 'int | tuple[int, int]' = 128, pad: 'int' = 4, normalize: 'bool' = True, bg: 'int' = 24) -> 'np.ndarray'",
+    "classifier_from_json": "(source: 'str | pathlib.Path')",
+    "classifier_to_json": "(model: 'Any', path: 'str | pathlib.Path | None' = None) -> 'str'",
+    "clear_border_3d": "(labels_or_mask: 'np.ndarray | ImagePlus', *, buffer_size: 'int' = 0) -> 'np.ndarray | ImagePlus'",
+    "closing_3d": "(volume: 'np.ndarray | ImagePlus', selem: 'np.ndarray | None' = None, *, radius: 'int' = 1, iterations: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "colocalize": "(ch1: 'ImagePlus | np.ndarray', ch2: 'ImagePlus | np.ndarray', *, mask: 'Any' = None, roi: 'Roi | None' = None, threshold1: 'float | None' = None, threshold2: 'float | None' = None, costes_randomizations: 'int' = 0, psf_radius: 'int | Sequence[int]' = 3, seed: 'int' = 0, joint_threshold: 'bool' = False)",
+    "compose_ortho_view": "(volume: 'np.ndarray | ImagePlus', *, position: 'tuple[int, int, int] | None' = None, gap: 'int' = 4, crosshair: 'bool' = True, isotropic: 'bool' = True, voxel_size: 'tuple[float, float, float] | None' = None, gap_value: 'float' = 0.0) -> 'np.ndarray | ImagePlus'",
+    "compute_dff": "(traces: 'np.ndarray | Sequence[float]', *, method: 'str' = 'rolling_percentile', window: 'int' = 31, percentile: 'float' = 15.0, baseline_frames: 'slice | int | Sequence[int] | np.ndarray | None' = None, smooth_f0_window: 'int' = 0, eps: 'float' = 1e-09, return_zscore: 'bool' = False) -> 'dict[str, np.ndarray]'",
+    "compute_fret_efficiency": "(channel_a: 'np.ndarray | ImagePlus', channel_b: 'np.ndarray | ImagePlus', *, mode: 'str' = 'acceptor_photobleaching', g_factor: 'float' = 1.0, mask: 'Any' = None, epsilon: 'float' = 1e-09) -> 'tuple[np.ndarray, dict[str, float]]'",
+    "compute_phasor": "(stack: 'np.ndarray | ImagePlus', *, harmonic: 'int' = 1, frequency_mhz: 'float | None' = 80.0, calibration_phase_rad: 'float' = 0.0, calibration_mod: 'float' = 1.0, background: 'float | np.ndarray' = 0.0, min_intensity: 'float' = 0.0, axis: 'int' = 0)",
+    "correct_bleaching": "(data: 'ImagePlus | np.ndarray', *, method: 'str' = 'exponential', offset: 'float' = 0.0, background: 'float' = 0.0, clip: 'bool' = True)",
+    "correct_bleedthrough": "(donor: 'np.ndarray | ImagePlus', acceptor: 'np.ndarray | ImagePlus', fret: 'np.ndarray | ImagePlus', *, donor_bt: 'float', acceptor_bt: 'float') -> 'np.ndarray'",
+    "correct_smlm_drift": "(emitters: 'Sequence[Any]', *, n_bins: 'int' = 5, pixel_size_hist: 'float' = 0.25, max_shift: 'float' = 10.0) -> 'tuple[list[Any], np.ndarray]'",
+    "correlate_traces": "(traces: 'np.ndarray | Sequence[float] | Sequence[Sequence[float]]', *, max_lag: 'int' = 0, demean: 'bool' = True) -> 'dict[str, np.ndarray]'",
+    "costes_threshold": "(ch1: 'ImagePlus | np.ndarray', ch2: 'ImagePlus | np.ndarray', mask: 'Any' = None) -> 'tuple[float, float, float, float]'",
+    "deconvolve_calcium_ar1": "(traces: 'np.ndarray | Sequence[float]', *, gamma: 'float | None' = None, decay_tau_frames: 'float | None' = None, lam: 'float' = 0.1, max_iter: 'int' = 200, nonneg: 'bool' = True) -> 'tuple[np.ndarray, np.ndarray]'",
+    "deconvolve_rl": "(image: 'np.ndarray | ImagePlus', psf: 'np.ndarray', *, iterations: 'int' = 15, damping: 'float' = 0.0, tv_weight: 'float' = 0.0, clip_nonneg: 'bool' = True, boundary: 'str' = 'reflect') -> 'np.ndarray | ImagePlus'",
+    "deconvolve_wiener": "(image: 'np.ndarray | ImagePlus', psf: 'np.ndarray', *, balance: 'float' = 0.01, boundary: 'str' = 'reflect') -> 'np.ndarray | ImagePlus'",
+    "deflicker_stack": "(data: 'ImagePlus | np.ndarray', *, mode: 'str' = 'multiplicative', smooth_window: 'int' = 5, robust: 'bool' = True) -> 'np.ndarray | ImagePlus'",
+    "depth_coded_projection": "(volume: 'np.ndarray | ImagePlus', *, colormap: 'str' = 'fire', mode: 'str' = 'max') -> 'np.ndarray | ImagePlus'",
+    "destripe_fourier_2d": "(image: 'np.ndarray | ImagePlus', *, angle_deg: 'float' = 0.0, sigma_perp: 'float' = 3.0, sigma_parallel: 'float' = 0.5, dc_protect: 'float' = 2.0, pad_mode: 'str' = 'reflect') -> 'np.ndarray | ImagePlus'",
+    "detect_spots": "(image: 'np.ndarray | ImagePlus', *, radius: 'float' = 2.0, threshold: 'float' = 0.0, method: 'str' = 'log', subpixel: 'bool' = True, min_separation: 'float | None' = None, is_3d: 'bool' = False)",
+    "detect_transients": "(traces: 'np.ndarray | Sequence[float]', *, onset_sigma: 'float' = 3.0, offset_sigma: 'float' = 1.0, min_duration: 'int' = 2, min_separation: 'int' = 2, frame_rate_hz: 'float' = 1.0)",
+    "dicts_to_results": "(rows: 'Iterable[Mapping[str, object]]', title: 'str' = 'Results', show: 'bool' = False) -> 'ResultsTable'",
+    "dilate_3d": "(volume: 'np.ndarray | ImagePlus', selem: 'np.ndarray | None' = None, *, radius: 'int' = 1, iterations: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "directionality_histogram": "(image_or_field: 'np.ndarray | ImagePlus | Any', *, n_bins: 'int' = 90, sigma: 'float' = 1.5, weight_by_coherency: 'bool' = True)",
+    "distance_transform_3d": "(mask: 'ImagePlus | np.ndarray', spacing: 'tuple[float, ...] | None' = None) -> 'np.ndarray'",
+    "erode_3d": "(volume: 'np.ndarray | ImagePlus', selem: 'np.ndarray | None' = None, *, radius: 'int' = 1, iterations: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "estimate_kymograph_velocities": "(kymograph: 'np.ndarray | ImagePlus', *, pixel_size: 'float' = 1.0, frame_interval: 'float' = 1.0, sigma: 'float' = 1.2, coherency_threshold: 'float' = 0.3)",
+    "estimate_rigid_transform": "(reference: 'Any', moving: 'Any', *, angle_range: 'tuple[float, float]' = (-30.0, 30.0), angle_step: 'float' = 1.0, refine: 'bool' = True) -> 'tuple[float, float, float, np.ndarray]'",
+    "estimate_shift": "(reference: 'ImagePlus | np.ndarray', moving: 'ImagePlus | np.ndarray', upsample_factor: 'int' = 10) -> 'tuple[float, ...]'",
+    "estimate_stain_vectors_macenko": "(image: 'np.ndarray | ImagePlus', *, white_level: 'float' = 255.0, od_threshold: 'float' = 0.15, alpha: 'float' = 1.0) -> 'np.ndarray'",
+    "euler_characteristic": "(mask: 'np.ndarray | ImagePlus', *, connectivity: 'int | None' = None) -> 'int'",
+    "export_qc_report": "(images_or_summary: 'ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any]', output_path: 'str | os.PathLike[str]', *, title: 'str' = 'PyFiji QC Report', include_montage: 'bool' = True, include_histograms: 'bool' = True, include_bids_json: 'bool' = False, images: 'Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None' = None, metadata: 'Mapping[str, Any] | None' = None) -> 'pathlib.Path'",
+    "export_report": "(path: 'str | os.PathLike[str]', *, images: 'Iterable[ImagePlus] | ImagePlus | None' = None, extra: 'Mapping[str, Any] | None' = None) -> 'pathlib.Path'",
+    "extended_depth_of_field": "(stack: 'np.ndarray | ImagePlus', *, method: 'str' = 'laplacian', window_size: 'int' = 5, temperature: 'float | None' = None, smooth_height_sigma: 'float' = 1.0) -> 'tuple[np.ndarray | ImagePlus, np.ndarray]'",
+    "extract_ortho_slices": "(volume: 'np.ndarray | ImagePlus', *, position: 'tuple[int, int, int] | None' = None, isotropic: 'bool' = False, voxel_size: 'tuple[float, float, float] | None' = None)",
+    "extract_pixel_features_2d": "(image: 'ImagePlus | np.ndarray', *, sigmas: 'Sequence[float]' = (1.0, 2.0, 4.0), features: 'Sequence[str]' = ('gaussian', 'gradient', 'laplacian', 'dog', 'hessian', 'structure')) -> 'tuple[np.ndarray, tuple[str, ...]]'",
+    "extract_pixel_features_3d": "(volume: 'ImagePlus | np.ndarray', *, sigmas: 'Sequence[float]' = (1.0, 2.0), features: 'Sequence[str]' = ('gaussian', 'gradient', 'laplacian', 'dog', 'hessian', 'structure')) -> 'tuple[np.ndarray, tuple[str, ...]]'",
+    "extract_roi_traces": "(data: 'ImagePlus | np.ndarray', rois: 'Sequence[Roi] | np.ndarray', *, neuropil_radius: 'int' = 0, neuropil_gap: 'int' = 2, neuropil_factor: 'float' = 0.7, statistic: 'str' = 'mean') -> 'dict[str, np.ndarray]'",
+    "fill_holes_3d": "(mask: 'np.ndarray | ImagePlus', *, connectivity: 'int' = 6) -> 'np.ndarray | ImagePlus'",
+    "fit_exponential_decay": "(times: 'Sequence[float] | np.ndarray', intensities: 'Sequence[float] | np.ndarray', *, components: 'int' = 1)",
+    "fit_frap_recovery": "(times: 'Sequence[float] | np.ndarray', intensities: 'Sequence[float] | np.ndarray', *, pre_bleach: 'float | None' = None)",
+    "fit_gaussian_emitter_2d": "(patch: 'np.ndarray', *, initial_sigma: 'float' = 1.3, method: 'str' = 'lsq', pixel_size: 'float' = 1.0, gain: 'float' = 1.0, offset: 'float' = 0.0, max_iter: 'int' = 30, frame: 'int' = 0)",
+    "flow_kinematics": "(flow: 'np.ndarray', *, pixel_size: 'float | tuple[float, float]' = 1.0, dt: 'float' = 1.0)",
+    "fourier_ring_correlation": "(source_a: 'Sequence[Any] | np.ndarray', source_b: 'Sequence[Any] | np.ndarray | None' = None, *, pixel_size: 'float' = 0.1, shape: 'tuple[int, int] | None' = None, threshold: 'float | str' = '1/7', seed: 'int' = 0)",
+    "fractal_lacunarity": "(mask: 'np.ndarray | ImagePlus', *, box_sizes: 'Sequence[int] | np.ndarray | None' = None, min_box: 'int' = 2, max_box: 'int | None' = None, num_scales: 'int' = 8)",
+    "frangi_vesselness": "(image: 'np.ndarray | ImagePlus', *, sigmas: 'float | Sequence[float]' = (1.0, 2.0, 3.0), alpha: 'float' = 0.5, beta: 'float' = 0.5, gamma: 'float | None' = None, black_ridges: 'bool' = False) -> 'np.ndarray | ImagePlus'",
+    "from_dataframe": "(df: 'Any', *, title: 'str' = 'Results') -> 'ResultsTable'",
+    "from_napari_layer": "(data: 'np.ndarray', metadata: 'Mapping[str, Any] | None' = None, *, title: 'str | None' = None) -> 'ImagePlus'",
+    "from_numpy": "(arr, title: 'str' = 'Untitled', *, rgb: 'bool' = False, calibration=None, show: 'bool' = False) -> 'ImagePlus'",
+    "from_xarray": "(da: 'Any', *, title: 'str | None' = None) -> 'ImagePlus'",
+    "gabor_filter_bank_2d": "(image: 'np.ndarray | ImagePlus', *, orientations: 'int' = 8, wavelengths: 'Sequence[float]' = (4.0, 8.0, 16.0), aspect_ratio: 'float' = 0.5, bandwidth: 'float' = 1.0) -> 'dict[str, np.ndarray]'",
+    "gaussian_filter_3d": "(volume: 'np.ndarray | ImagePlus', sigma: 'float | int | tuple[float, ...] | list[float]') -> 'np.ndarray | ImagePlus'",
+    "gaussian_psf": "(shape: 'tuple[int, ...]', sigma: 'float | tuple[float, ...] | list[float]') -> 'np.ndarray'",
+    "get_calibration": "(imp: 'ImagePlus') -> 'dict[str, Any]'",
+    "glcm_features": "(image: 'ImagePlus | np.ndarray', *, distances: 'Sequence[int]' = (1,), angles: 'Sequence[float]' = (0.0, 45.0, 90.0, 135.0), levels: 'int' = 32, symmetric: 'bool' = True, mask: 'ImagePlus | np.ndarray | None' = None) -> 'dict[str, float]'",
+    "label_objects_3d": "(mask: 'ImagePlus | np.ndarray', connectivity: 'int' = 26) -> 'tuple[np.ndarray, int]'",
+    "labels_to_rois": "(labels: 'np.ndarray', *, add_to_manager: 'bool' = False) -> 'list[Roi]'",
+    "link_tracks": "(spots: 'list[Any]', *, max_distance: 'float' = 10.0, max_gap_frames: 'int' = 0, max_gap_distance: 'float | None' = None, min_track_length: 'int' = 1)",
+    "list_samples": "() -> 'tuple[str, ...]'",
+    "load_pipeline": "(path_or_dict: 'str | os.PathLike[str] | Mapping[str, Any]') -> 'dict[str, Any]'",
+    "local_thickness_2d": "(mask: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, float] | list[float] | float | None' = None, min_radius: 'float' = 0.0) -> 'np.ndarray'",
+    "local_thickness_3d": "(volume: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, float, float] | list[float] | float | None' = None, min_radius: 'float' = 0.0) -> 'np.ndarray'",
+    "localize_emitters": "(data: 'np.ndarray | ImagePlus', *, sigma_psf: 'float' = 1.3, threshold: 'float | None' = None, threshold_factor: 'float' = 3.0, fit_radius: 'int' = 3, method: 'str' = 'lsq', pixel_size: 'float | None' = None, gain: 'float' = 1.0, offset: 'float' = 0.0) -> 'list[Any]'",
+    "macro_to_python": "(macro_code: 'str') -> 'str'",
+    "make_isotropic_3d": "(volume: 'np.ndarray | ImagePlus', *, voxel_size: 'tuple[float, float, float] | None' = None, target_voxel_size: 'float | None' = None, order: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "manders_coefficients": "(ch1: 'ImagePlus | np.ndarray', ch2: 'ImagePlus | np.ndarray', threshold1: 'float' = 0.0, threshold2: 'float' = 0.0, mask: 'Any' = None, *, joint_threshold: 'bool' = False) -> 'tuple[float, float]'",
+    "mask_to_roi": "(mask) -> 'Roi | None'",
+    "measure_nuc_cyto_ratio": "(signal_image: 'ImagePlus | np.ndarray', nuclei_labels: 'ImagePlus | np.ndarray', cytoplasm_labels: 'ImagePlus | np.ndarray', *, background: 'float' = 0.0) -> 'list[dict[str, float]]'",
+    "median_filter_3d": "(volume: 'np.ndarray | ImagePlus', size: 'int | tuple[int, ...] | list[int]' = 3) -> 'np.ndarray | ImagePlus'",
+    "merge_blinking_emitters": "(emitters: 'Sequence[Any]', *, max_distance: 'float' = 1.0, max_off_frames: 'int' = 1) -> 'list[Any]'",
+    "non_local_means_2d": "(image: 'np.ndarray | ImagePlus', *, patch_radius: 'int' = 2, search_radius: 'int' = 5, h: 'float | None' = None, sigma: 'float' = 0.0) -> 'np.ndarray | ImagePlus'",
+    "normalize_color_reinhard": "(source: 'np.ndarray | ImagePlus', reference: 'np.ndarray | ImagePlus', *, mask: 'np.ndarray | ImagePlus | tuple[Any, Any] | None' = None, return_image_plus: 'bool' = False) -> 'np.ndarray | ImagePlus'",
+    "normalize_stain_macenko": "(source: 'np.ndarray | ImagePlus', *, reference: 'np.ndarray | ImagePlus | None' = None, target_vectors: 'np.ndarray | Sequence[Sequence[float]] | None' = None, white_level: 'float' = 255.0, od_threshold: 'float' = 0.15, alpha: 'float' = 1.0, return_image_plus: 'bool' = False) -> 'np.ndarray | ImagePlus'",
+    "open_image": "(path: 'str | os.PathLike', *, virtual: 'bool' = False) -> 'ImagePlus'",
+    "opening_3d": "(volume: 'np.ndarray | ImagePlus', selem: 'np.ndarray | None' = None, *, radius: 'int' = 1, iterations: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "optical_density_to_rgb": "(od: 'np.ndarray', *, white_level: 'float' = 255.0, dtype: 'str | np.dtype' = 'uint8') -> 'np.ndarray'",
+    "optical_flow_hs": "(frame0: 'np.ndarray | ImagePlus', frame1: 'np.ndarray | ImagePlus', *, alpha: 'float' = 1.0, n_iter: 'int' = 100, tol: 'float' = 0.0001, sigma: 'float' = 1.0) -> 'np.ndarray'",
+    "optical_flow_lk": "(frame0: 'np.ndarray | ImagePlus', frame1: 'np.ndarray | ImagePlus', *, window_radius: 'int' = 4, sigma: 'float' = 1.0, tau: 'float' = 0.0001) -> 'np.ndarray'",
+    "optical_flow_pyramid": "(frame0: 'np.ndarray | ImagePlus', frame1: 'np.ndarray | ImagePlus', *, method: 'str' = 'lk', levels: 'int' = 3, window_radius: 'int' = 4, alpha: 'float' = 1.0, n_iter: 'int' = 50, warp_iters: 'int' = 3, sigma: 'float' = 1.0) -> 'np.ndarray'",
+    "pearson_r": "(ch1: 'ImagePlus | np.ndarray', ch2: 'ImagePlus | np.ndarray', mask: 'Any' = None) -> 'float'",
+    "piv_flow": "(frame0: 'np.ndarray | ImagePlus', frame1: 'np.ndarray | ImagePlus', *, block_size: 'int' = 16, overlap: 'int' = 8, search_radius: 'int | None' = None, upsample: 'bool' = True)",
+    "predict_object_classes": "(model: 'Any', table_or_rows: 'ResultsTable | Sequence[Mapping[str, Any]]', *, return_probabilities: 'bool' = False) -> 'np.ndarray | tuple[np.ndarray, np.ndarray]'",
+    "predict_pixel_labels": "(model: 'Any', image: 'ImagePlus | np.ndarray', *, min_confidence: 'float' = 0.0) -> 'np.ndarray'",
+    "predict_pixel_probabilities": "(model: 'Any', image: 'ImagePlus | np.ndarray', *, batch_rows: 'int | None' = None) -> 'np.ndarray'",
+    "project_volume_3d": "(volume: 'np.ndarray | ImagePlus', *, angle_deg: 'float' = 0.0, axis: 'str' = 'y', mode: 'str' = 'max', voxel_size: 'tuple[float, float, float] | None' = None, order: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "quantify_stain_hscore": "(image: 'np.ndarray | ImagePlus', nuclei_labels: 'np.ndarray | ImagePlus', *, stain: 'str' = 'H-DAB', target_stain_index: 'int' = 1, thresholds: 'tuple[float, float, float] | Sequence[float]' = (0.15, 0.35, 0.6), stain_matrix: 'np.ndarray | Sequence[Sequence[float]] | None' = None, white_level: 'float' = 255.0)",
+    "radial_profile": "(image: 'np.ndarray | ImagePlus', *, center: 'tuple[float, float] | None' = None, max_radius: 'float | None' = None, bin_width: 'float' = 1.0, pixel_size: 'float' = 1.0, statistic: 'str' = 'mean')",
+    "reconstruct_stain_rgb": "(stain_concentration: 'np.ndarray', stain_vector: 'np.ndarray | Sequence[float]', *, white_level: 'float' = 255.0) -> 'np.ndarray'",
+    "register_elastic_stack": "(stack: 'np.ndarray | ImagePlus', *, reference_index: 'int' = 0, method: 'str' = 'lk', levels: 'int' = 3, window_radius: 'int' = 4, alpha: 'float' = 1.0, mode: 'str' = 'reference') -> 'tuple[np.ndarray | ImagePlus, np.ndarray]'",
+    "register_python_extensions": "(funcs: 'Mapping[str, Any] | None' = None, *, plugin_name: 'str' = 'PythonExtensions', aliases: 'Sequence[str]' = ('Python', 'PyFiji', 'pyfiji', 'PythonExtension'))",
+    "register_rigid_stack": "(stack: 'Any', *, reference_index: 'int' = 0, angle_range: 'tuple[float, float]' = (-20.0, 20.0), angle_step: 'float' = 1.0) -> 'tuple[Any, list[tuple[float, float, float]]]'",
+    "register_stack": "(imp: 'ImagePlus', reference: 'str' = 'first', channel: 'int' = 1, upsample_factor: 'int' = 10, mode: 'str' = 'translation', *, show: 'bool' = False) -> 'tuple[ImagePlus, list[tuple[float, float]]]'",
+    "render_superres": "(emitters: 'Sequence[Any]', *, shape: 'tuple[int, int] | None' = None, pixel_size: 'float' = 0.1, mode: 'str' = 'gaussian', fixed_sigma: 'float | None' = None) -> 'np.ndarray'",
+    "resample_volume_3d": "(volume: 'np.ndarray | ImagePlus', *, scale_factors: 'tuple[float, float, float] | None' = None, output_shape: 'tuple[int, int, int] | None' = None, target_spacing: 'tuple[float, float, float] | None' = None, order: 'int' = 1, mode: 'str' = 'edge', cval: 'float' = 0.0) -> 'np.ndarray | ImagePlus'",
+    "reslice_oblique_3d": "(volume: 'np.ndarray | ImagePlus', *, origin: 'tuple[float, float, float]', normal: 'tuple[float, float, float]', output_shape: 'tuple[int, int]' = (64, 64), spacing: 'float' = 1.0, up_hint: 'tuple[float, float, float] | None' = None, order: 'int' = 1, cval: 'float' = 0.0) -> 'np.ndarray | ImagePlus'",
+    "results_to_dicts": "(rt: 'ResultsTable | None' = None) -> 'list[dict[str, float | str | None]]'",
+    "retrieve_phase_tie": "(below_focus: 'np.ndarray | ImagePlus', in_focus: 'np.ndarray | ImagePlus', above_focus: 'np.ndarray | ImagePlus', *, dz: 'float', wavelength_um: 'float' = 0.55, pixel_size_um: 'float' = 0.5, regularization: 'float' = 0.01, min_intensity: 'float' = 0.001) -> 'np.ndarray'",
+    "rgb_to_optical_density": "(image: 'np.ndarray | ImagePlus', *, white_level: 'float' = 255.0, eps: 'float' = 1.0) -> 'np.ndarray'",
+    "ripley_k": "(points: 'np.ndarray', radii: 'Sequence[float] | np.ndarray', *, bounds: 'tuple[float, float, float, float]') -> 'tuple[np.ndarray, np.ndarray]'",
+    "roi_to_mask": "(roi: 'Roi | None', shape: 'tuple[int, int]') -> 'np.ndarray'",
+    "rois_to_labels": "(rois: 'Iterable[Roi | None]', shape: 'tuple[int, int]') -> 'np.ndarray'",
+    "run": "(command: 'str', options: 'str' = '', imp: 'ImagePlus | None' = None)",
+    "run_fiji_python": "(code: 'str', *, arg: 'str' = '', extra_globals: 'Mapping[str, Any] | None' = None, params: 'Mapping[str, Any] | None' = None) -> 'dict[str, Any]'",
+    "run_pipeline": "(spec: 'str | os.PathLike[str] | Mapping[str, Any]', *, variables: 'Mapping[str, Any] | None' = None, dry_run: 'bool' = False, report_path: 'str | os.PathLike[str] | None' = None)",
+    "sample_image": "(name: 'str', *, show: 'bool' = False) -> 'ImagePlus'",
+    "save_mrc": "(imp_or_arr: 'ImagePlus | np.ndarray', path: 'str | os.PathLike[str]') -> 'pathlib.Path'",
+    "save_nifti": "(imp_or_arr: 'ImagePlus | np.ndarray', path: 'str | os.PathLike[str]', *, compress: 'bool | None' = None) -> 'pathlib.Path'",
+    "save_nrrd": "(imp_or_arr: 'ImagePlus | np.ndarray', path: 'str | os.PathLike[str]', *, encoding: 'str' = 'raw') -> 'pathlib.Path'",
+    "save_ome_tiff": "(imp: 'ImagePlus', path: 'str | os.PathLike[str]', *, compression: 'str | None' = None, channel_names: 'Iterable[str | None] | None' = None) -> 'pathlib.Path'",
+    "save_ome_zarr": "(imp: 'ImagePlus', path: 'str | os.PathLike[str]', *, levels: 'int' = 1, chunks: 'tuple[int, ...] | None' = None, channel_names: 'Sequence[str] | None' = None, overwrite: 'bool' = True) -> 'pathlib.Path'",
+    "segment_cytoplasm": "(nuclei_labels: 'ImagePlus | np.ndarray', cyto_image: 'ImagePlus | np.ndarray | None' = None, *, max_radius: 'float' = 15.0, threshold: 'float | None' = None, method: 'str' = 'voronoi') -> 'tuple[np.ndarray, np.ndarray]'",
+    "segment_nuclei": "(image: 'ImagePlus | np.ndarray', *, min_distance: 'int' = 5, threshold: 'float | None' = None, sigma: 'float' = 1.0, min_area: 'int' = 10, max_area: 'int | None' = None) -> 'np.ndarray'",
+    "segment_tissue_foreground": "(image: 'np.ndarray | ImagePlus', *, saturation_min: 'float' = 0.05, brightness_max: 'float' = 235.0, min_od: 'float' = 0.05, min_area: 'int' = 64) -> 'np.ndarray'",
+    "select_phasor_region": "(phasor: 'Any', *, center_g: 'float', center_s: 'float', radius: 'float') -> 'np.ndarray'",
+    "session_info": "() -> 'dict[str, Any]'",
+    "set_calibration": "(imp: 'ImagePlus', *, pixel_width: 'float | None' = None, pixel_height: 'float | None' = None, pixel_depth: 'float | None' = None, frame_interval: 'float | None' = None, unit: 'str | None' = None, time_unit: 'str | None' = None, channel_names: 'Iterable[str | None] | None' = None) -> 'ImagePlus'",
+    "shading_correction": "(image: 'np.ndarray | ImagePlus', *, flatfield: 'np.ndarray | None' = None, darkfield: 'np.ndarray | float | int | None' = None, poly_order: 'int | None' = 2, preserve_mean: 'bool' = True) -> 'np.ndarray | ImagePlus'",
+    "sholl_analysis": "(mask: 'np.ndarray | ImagePlus', *, origin: 'tuple[float, ...] | list[float] | None' = None, r_min: 'float | None' = None, r_max: 'float | None' = None, r_step: 'float' = 2.0, soma_radius: 'float' = 0.0, spacing: 'tuple[float, ...] | list[float] | float | None' = None)",
+    "show_overlay": "(imp: 'ImagePlus', rois_or_labels: 'Any', *, color: 'tuple[int, int, int] | None' = (255, 255, 0), stroke_width: 'float | None' = 1.0, clear: 'bool' = False) -> 'ImagePlus'",
+    "skeletonize_2d": "(binary_mask: 'np.ndarray | ImagePlus') -> 'np.ndarray'",
+    "stitch_grid": "(tile_grid: 'Sequence[Sequence[Any]]', *, overlap: 'float' = 0.15, compute_overlap: 'bool' = True, blend: 'str' = 'linear', upsample_factor: 'int' = 4)",
+    "structure_tensor_orientation": "(data: 'np.ndarray | ImagePlus', *, sigma: 'float' = 1.5, gradient_sigma: 'float' = 0.5, degrees: 'bool' = False)",
+    "to_dataframe": "(rt: 'ResultsTable | None' = None)",
+    "to_napari_layer": "(imp: 'ImagePlus', *, hyperstack: 'bool' = False) -> 'tuple[np.ndarray, dict[str, Any], str]'",
+    "to_numpy": "(imp: 'ImagePlus', *, copy: 'bool' = False, hyperstack: 'bool' = False, slice_index: 'int | None' = None) -> 'np.ndarray'",
+    "to_xarray": "(imp: 'ImagePlus', *, hyperstack: 'bool' = True)",
+    "tophat_3d": "(volume: 'np.ndarray | ImagePlus', selem: 'np.ndarray | None' = None, *, radius: 'int' = 1) -> 'np.ndarray | ImagePlus'",
+    "trabecular_metrics": "(volume: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, float, float] | list[float] | float | None' = None, roi_mask: 'np.ndarray | None' = None)",
+    "trace_filament": "(image: 'np.ndarray | ImagePlus', start: 'tuple[int, int]', end: 'tuple[int, int]', *, ridge_sigma: 'float' = 1.5, cost_power: 'float' = 2.0) -> 'tuple[np.ndarray, float]'",
+    "track_spots": "(image: 'np.ndarray | ImagePlus', *, radius: 'float' = 2.0, threshold: 'float' = 0.0, method: 'str' = 'log', max_distance: 'float' = 10.0, max_gap_frames: 'int' = 0, min_track_length: 'int' = 2, subpixel: 'bool' = True, is_3d: 'bool' = False)",
+    "train_object_classifier": "(table_or_rows: 'ResultsTable | Sequence[Mapping[str, Any]]', labels: 'Sequence[Any] | np.ndarray', *, feature_columns: 'Sequence[str] | None' = None, n_trees: 'int' = 30, max_depth: 'int' = 6, min_samples_leaf: 'int' = 2, seed: 'int' = 42)",
+    "train_pixel_classifier": "(image: 'ImagePlus | np.ndarray', labels: 'ImagePlus | np.ndarray | Mapping[str | int, Any]', *, sigmas: 'Sequence[float]' = (1.0, 2.0, 4.0), features: 'Sequence[str]' = ('gaussian', 'gradient', 'laplacian', 'dog', 'hessian', 'structure'), n_trees: 'int' = 25, max_depth: 'int' = 8, min_samples_leaf: 'int' = 5, max_samples_per_class: 'int | None' = 2000, class_names: 'Sequence[str] | Mapping[int, str] | None' = None, seed: 'int' = 42)",
+    "tubeness_filter": "(image: 'np.ndarray | ImagePlus', *, sigma: 'float' = 2.0) -> 'np.ndarray | ImagePlus'",
+    "unmix_spectral": "(stack: 'np.ndarray | ImagePlus', mixing_matrix: 'Any', *, method: 'str' = 'nnls', background: 'Any' = None, n_iter: 'int' = 200) -> 'tuple[np.ndarray | ImagePlus, float]'",
+    "unmix_stains": "(image: 'np.ndarray | ImagePlus', *, stain: 'str' = 'H&E', stain_matrix: 'np.ndarray | Sequence[Sequence[float]] | None' = None, white_level: 'float' = 255.0, nonneg: 'bool' = False)",
+    "validate_pipeline": "(spec: 'str | os.PathLike[str] | Mapping[str, Any]', *, variables: 'Mapping[str, Any] | None' = None) -> 'list[str]'",
+    "warp_affine_2d": "(image: 'np.ndarray', matrix: 'Any', *, output_shape: 'tuple[int, int] | None' = None, order: 'int' = 1, cval: 'float' = 0.0) -> 'np.ndarray'",
+    "warp_flow_2d": "(image: 'np.ndarray | ImagePlus', flow: 'np.ndarray', *, order: 'int' = 1, mode: 'str' = 'edge', cval: 'float' = 0.0) -> 'np.ndarray | ImagePlus'",
+    "watershed_3d": "(mask: 'ImagePlus | np.ndarray', min_distance: 'float' = 2.0, spacing: 'tuple[float, ...] | None' = None, connectivity: 'int' = 6) -> 'tuple[np.ndarray, int]'",
+    "wavelet_denoise_2d": "(image: 'np.ndarray | ImagePlus', *, scales: 'int' = 4, k_sigma: 'float' = 3.0, mode: 'str' = 'soft', preserve_scales: 'Sequence[int] | None' = None) -> 'np.ndarray | ImagePlus'",
+}

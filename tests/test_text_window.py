@@ -1906,10 +1906,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1744 -> 1796 (batch 2026-12-06, B38): +52 net (`1161/1796/10` over `2967` methods via `ext/scripting` proxy `by-name` widening).
     # 1796 -> 1798 (batch 2026-12-09, W1-W3): +2 net (`1165/1798/10` over `2973` methods).
     # 1798 -> 1799 (batch 2026-12-13, Wave 3 ij-conformance): +1 (`Functions._run_command` helper in W3-2b; `1165/1799/10` over `2974` methods).
+    # 1799 -> 1801 (batch 2026-12-13, travel-05-06 Waves 5-6): +2 (`TiffEncoder._metadata_bytes` + `_get_metadata_size` via `str.encode` by-name resolution in Brief 6.3; `1164/1801/10` over `2975` methods).
     # The call-graph population grew 2967 -> 2973 because waves 1-3 transcribed new
     # methods — `Roi.set_group`, `Plot.make_high_resolution`/`set_scale` among them — and
     # every one of the six arrived keyed on an ij1 `(class, method)` this census can see.
-    assert census["refuses"] == 1799, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 1801, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2528,7 +2529,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1194 -> 1213 (batch 2026-12-06, B37): +19 built (`port_barrier` census `1213/1744/10` over `2967`).
     # 1213 -> 1161 (batch 2026-12-06, B38): -52 built (`port_barrier` census `1161/1796/10` over `2967` via `ext/scripting` proxy `by-name` widening).
     # 1161 -> 1165 (batch 2026-12-09, W1-W3): +4 built (`port_barrier` census `1165/1798/10` over `2973`).
-    assert census["built"] == 1165, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 1165 -> 1164 (batch 2026-12-13, travel-05-06 Waves 5-6): -1 built (`TiffEncoder._get_metadata_size` via `str.encode` by-name resolution in Brief 6.3; `1164/1801/10` over `2975`).
+    assert census["built"] == 1164, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
