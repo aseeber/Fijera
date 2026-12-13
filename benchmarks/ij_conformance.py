@@ -601,6 +601,7 @@ def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
         cmd = [
             str(engine.jjs),
             "-J-Djava.awt.headless=true",
+            "-J-Dfile.encoding=UTF-8",
             f"-J-Duser.home={engine.fake_home}",
             "-J-Xmx1g",
             "-cp", str(engine.shim),

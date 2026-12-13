@@ -308,17 +308,16 @@ def _find_passthrough(exc: BaseException | None):
 
 
 _SHORTFALL_LOG_RE = re.compile(r"<<PyFiji: .*(not transcribed|No faithful form|reached something not transcribed)", re.I)
-_MISSING_FILE_RE = re.compile(r"^\s*(?:NotTranscribed:\s*)?([^:\n]+?):\s*getFileType returned unknown")
 
 
 def _env_or_error(exc: BaseException | None, logs: list[str], errs: list[str], workdir: pathlib.Path):
-    """Classify a run that hit a refusal: `("env_error"|"error", detail)` or `None`.
+    """Classify a run that hit a refusal: `("env_error", detail)` or `None`.
 
     Only a real `NotTranscribed` (a Fijera gap) is `env_error`; an ordinary macro error or
-    cancel is left for the caller to grade as `error`. A refusal that names an input file
-    which does not exist under the workdir is the candidate's mistake, not a Fijera gap,
-    so it is re-labelled `error` too.
+    cancel (including missing-file `open()` since Wave 3) is left for the caller to grade
+    as `error`.
     """
+    del workdir
     texts: list[str] = []
     if exc is not None and _is_not_transcribed(exc):
         texts.append(f"{type(exc).__name__}: {exc}")
@@ -327,11 +326,6 @@ def _env_or_error(exc: BaseException | None, logs: list[str], errs: list[str], w
     if not texts:
         return None
     first = texts[0]
-    m = _MISSING_FILE_RE.search(first.split("NotTranscribed:", 1)[-1]) or _MISSING_FILE_RE.search(first)
-    if m:
-        name = pathlib.PurePath(m.group(1).strip()).name
-        if name and not any(p.name == name for p in workdir.rglob("*")):
-            return "error", f"input not found: {name!r} does not exist under WORKDIR ({first[:200]})"
     return "env_error", (first if first.startswith("NotTranscribed") else f"NotTranscribed: {first}")[:320]
 
 
