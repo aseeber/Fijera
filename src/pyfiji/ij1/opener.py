@@ -1827,6 +1827,28 @@ def open(path=None):
         file_type = JAVA_OR_TEXT
     else:
         file_type = get_file_type(path)                   # :104-105
+        if file_type == UNKNOWN and not pathlib.Path(path).exists():
+            # ---- `case UNKNOWN`, Opener.java:154-170, for the one shape PyFiji can
+            # reach before `open_image` refuses it: a path with nothing on disk. ij1
+            # reports it as an `IJ.error("Opener", ...)`, never as a missing reader, and
+            # `open_image` would raise `NotTranscribed` for a file that does not exist.
+            #
+            #     File f = new File(path);
+            #     String msg = (f.exists()) ? "Format not supported ..." : "File not found:";
+            #     if (path.length()>64) path = (new File(path)).getName();
+            #     if (path.length()<=64) msg += " \n"+path;
+            #
+            # The `f.exists()` arm stays with `open_image`, whose `NotTranscribed` names
+            # the format gap. `IJ.wait(...)` at `:167` is an OS X thread-deadlock
+            # workaround and is omitted; so is the `openUsingPlugins` note (`:165-166`),
+            # a field this module does not carry; `error = true` (`:169`) is the field
+            # `open()`'s docstring already declines.
+            msg = "File not found:"                       # :156-158
+            display_path = pathlib.Path(path).name if len(path) > 64 else path  # :160-161
+            if len(display_path) <= 64:                   # :162
+                msg += " \n" + display_path               # :163
+            IJ.error("Opener", msg)                       # :168
+            return None
         imp = open_image(path)
     if imp is None and is_url:                            # :107-108
         return None
