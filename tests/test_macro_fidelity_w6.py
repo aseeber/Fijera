@@ -1,0 +1,42 @@
+"""Headless ImageJ expectations for rotated line bounds and redirected errors."""
+
+import pytest
+
+from benchmarks import macro_corpus as corpus
+from pyfiji.ij1.interpreter import Interpreter
+
+
+@pytest.fixture(autouse=True)
+def _isolate_runtime():
+    with corpus.isolated_pyfiji_runtime():
+        yield
+
+
+@pytest.mark.parametrize(("spec_id", "expected"), [
+    ("73_overlay_rotate_and_transform", {"lx": 34, "ly": 10, "lw": 0, "lh": 40}),
+    ("117_ij_redirect_error_messages_capture", {"has_redir": 0, "good_mean": 77}),
+])
+def test_corpus_matches_headless_imagej(spec_id, expected):
+    spec = next(spec for spec in corpus.MACROS if spec.id == spec_id)
+    result = corpus.run_single_macro(spec, measure_memory=False)
+    assert result.passed, result.detail
+    for key, value in expected.items():
+        assert float(result.metrics[key]) == value
+
+
+def test_redirect_captures_missing_file_error(tmp_path):
+    # Spec 117's ZIP has no local header and opens silently. A missing file raises an Opener error.
+    corpus.ensure_headless_pyfiji()
+    corpus.reset_pyfiji_state()
+    missing = (tmp_path / "missing.tif").as_posix()
+    Interpreter().run(f'''
+        setBatchMode(true);
+        print("\\\\Clear");
+        IJ.redirectErrorMessages();
+        open("{missing}");
+        logTxt = getInfo("log");
+        hasRedir = (indexOf(logTxt, "Opener: File not found") >= 0);
+        print("METRIC has_redir=" + hasRedir);
+    ''')
+    assert corpus._MACRO_ERRORS == []
+    assert corpus.parse_metrics(corpus._LOG_CAPTURE)["has_redir"] == "1"
