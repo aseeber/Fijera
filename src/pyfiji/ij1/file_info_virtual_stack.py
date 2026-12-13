@@ -81,11 +81,6 @@ those five turned out not to be work at all and one of the two is a finding:
 
 WHAT IS NOT TRANSCRIBED, AND WHY EACH IS NOT A STUB
 ===================================================
-* **The Bio-Formats fallback** (`:83-88`): an `IOException` from the decoder falls through
-  to `IJ.open(dir+name)`, which on the team's install is `loci.plugins`' door. Refused by
-  name — ADR 0018 §2 is why a row does not refuse in another project's name — and
-  reachable only for a path that exists as a file and cannot be read, which no committed
-  cell is.
 * **`IJ.debugMode`'s three arms** (`:79`, `:93-94`, `:205-209`): a `debugInfo` string
   `ij1/file_info.py:290-294` deliberately does not carry, and a per-slice timing log.
 * **`sliceNumber`** (`:214-215`), the RGB48 arm of `getProcessor`. Same field, same
@@ -107,6 +102,7 @@ import copy
 import os
 import pathlib
 import threading
+from contextvars import ContextVar
 
 import numpy as np
 
@@ -114,7 +110,6 @@ from pyfiji.ij1 import composite_image, file_info as fi_module, opener as opener
 from pyfiji.ij1.file_opener import FileOpener
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.open_dialog import OpenDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.virtual_stack import TYPE_FOR_BIT_DEPTH, VirtualStack
 
 #: `IJ.error`'s title on both of this class's messages, `:75` and `:90`. Not the row's label
@@ -134,16 +129,8 @@ NOT_A_TIFF_STACK = "This does not appear to be a TIFF stack"
 #: dialog with the same title from a static entry point no menu row uses.
 DIALOG_TITLE = "Open TIFF"
 
-#: `:83-88`'s arm, refused by name. **Not a mechanism this row waits on** — the row runs —
-#: so it carries no `MENU_GAPS` entry and `tests/test_command_registry.py`'s disjointness
-#: test never sees it. It is reachable: a path that exists and cannot be read as a TIFF at
-#: the OS level takes it, which `OpenDialog` will supply on request.
-BIO_FORMATS_SENTENCE = (
-    "IJ.open(dir+name), which FileInfoVirtualStack.init:83-88 falls through to when the "
-    "decoder throws an IOException. On the team's install that is loci.plugins' "
-    "HandleExtraFileTypes hook and on a vanilla ij1 it is Opener.open's own "
-    "\"File not found\" -- two different behaviours behind one statement, and ADR 0018 "
-    "section 2 is why a row does not refuse in another project's name")
+# An opener can dispatch back to a new stack. Guard only paths in this call chain.
+_FALLBACK_PATHS: ContextVar[tuple[str, ...]] = ContextVar("fallback_paths", default=())
 
 
 def is_zip(name):
@@ -305,11 +292,9 @@ class FileInfoVirtualStack(VirtualStack):
             catch (IOException e) { dir = IJ.addSeparator(dir); IJ.open(dir+name); return; }
             if (info==null || info.length==0) { IJ.error(...); return; }
 
-        **`info` is left null by all three early exits and `run:66` reads it**, which is why
-        a `.zip` name, an unreadable file and a non-TIFF all end with a message and no
-        window rather than with an exception. `opener.get_tiff_info` answers the `null`
-        with `None` and ij1's `IOException` with an `OSError`; its docstring is where the
-        two exits are told apart.
+        FileInfoVirtualStack.java:81-91 delegates decoder I/O failures to `IJ.open`.
+        That call handles display or error reporting itself. A readable non-TIFF
+        yields `None` from the decoder and gets the virtual stack error below.
         """
         from pyfiji.ij1.ij import IJ, add_separator
 
@@ -319,10 +304,19 @@ class FileInfoVirtualStack(VirtualStack):
         IJ.show_status("Decoding TIFF header...")             # :80
         try:
             self.info = opener_module.get_tiff_info(directory, name)   # :82
-        except OSError as exc:                                # :83
-            add_separator(directory)                          # :85
-            raise NotTranscribed(
-                f"PyFiji has no {BIO_FORMATS_SENTENCE} yet") from exc   # :86
+        except OSError:                                       # :83
+            self.info = None
+            path = (add_separator(directory) or "") + name    # :85-86
+            key = os.path.normcase(os.path.abspath(path))
+            active = _FALLBACK_PATHS.get()
+            if key in active:
+                return
+            token = _FALLBACK_PATHS.set((*active, key))
+            try:
+                IJ.open(path)                                 # :86
+            finally:
+                _FALLBACK_PATHS.reset(token)
+            return                                            # :87
         if not self.info:                                     # :89
             self.info = None
             IJ.error(ERROR_TITLE, NOT_A_TIFF_STACK)           # :90
