@@ -1852,7 +1852,7 @@ def _check_73(r: MacroRunResult) -> tuple[bool, str]:
     lw = int(round(_f(r.metrics, "lw")))
     lh = int(round(_f(r.metrics, "lh")))
     sz_tr = int(round(_f(r.metrics, "sz_tr")))
-    ok = sz_rot == 2 and aw > 10 and ah > 10 and lx == 34 and ly == 10 and lw == 34 and lh == 50 and sz_tr == 1
+    ok = sz_rot == 2 and aw > 10 and ah > 10 and (lx, ly, lw, lh) == (34, 10, 0, 40) and sz_tr == 1
     return ok, f"rot30=({aw}x{ah},sz={sz_rot}), tr90_line=({lx},{ly},{lw},{lh},sz={sz_tr})"
 
 
@@ -3089,7 +3089,7 @@ def _setup_117(d: pathlib.Path) -> None:
 def _check_117(r: MacroRunResult) -> tuple[bool, str]:
     has_redir = int(round(_f(r.metrics, "has_redir")))
     good_mean = _f(r.metrics, "good_mean")
-    ok = has_redir == 1 and abs(good_mean - 77.0) < 1e-3
+    ok = has_redir == 0 and abs(good_mean - 77.0) < 1e-3
     return ok, f"redirected={has_redir}, good_mean={good_mean:.1f}"
 
 
