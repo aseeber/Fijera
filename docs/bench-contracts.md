@@ -404,3 +404,127 @@ A v1.0 validator rejects a report that:
 10. Carries a `schema_version` other than `"1.0"` while claiming to be a v1.0 report.
 
 Unknown *extra* top-level or row keys are **not** in this list: they are tolerated, by design.
+
+## ImageJ conformance outputs
+
+[`ij_conformance.py`](../benchmarks/ij_conformance.py) can write a raw report with
+`--out` and a v1.0 result report with `--contract-out` from the same sweep.
+
+### Raw report (`--out`)
+
+| Field | Contents |
+| --- | --- |
+| `n` | Number of selected macro rows. |
+| `classification_counts` | Counts keyed by observed classification. An omitted classification has zero rows. |
+| `rows` | One row per selected macro, in selection order. |
+| `canaries` | Array of canary and probe records, or `null` when `--canaries` was omitted. Each record includes `name`, `must_error`, `pass` and the recorded error and abort evidence. |
+
+A raw row identifies the macro with `id`, `category` and `title`. It records its
+`classification`, `fiji_compatible` and `not_arbitrable_fijera_ext` flags, and both
+metric dictionaries (`py_metrics` and `ij1_metrics`) with string values. The fields
+`n_shared_metrics`, `py_only_metrics`, `ij1_only_metrics`, `n_diff_abs`, `n_diff_rel`
+and `diff_detail` describe the comparison. The `ij1_*` fields record JVM timings,
+exit status, patch status, skip reason and error evidence. `pyfiji_ms` and
+`pyfiji_errors` record Fijera timing and errors. `--keep-log` adds `ij1_stdout_lines`
+and `ij1_log`. A canary-only invocation writes just `canaries`. A scan-only invocation
+writes the static census.
+
+### Grading and calibration
+
+A match requires clean execution, a valid driver protocol, and identical, nonempty
+metric key sets. The harness checks the original lines on both sides for malformed
+`METRIC` records and conflicting duplicate values before accepting the parsed metrics.
+Identical repeated values are allowed. String metrics must match character for character
+after parsing. Nonfinite numbers always diverge, including two NaNs or infinities.
+
+For finite numeric values `p` from Fijera and `i` from ImageJ, the harness computes
+the absolute difference `d = abs(p - i)`. The absolute threshold is `0.001`, the
+default `MacroSpec.compare_tol`. For differences that exceed it, the harness checks
+`d / max(abs(p), abs(i), 1e-12)` against a relative threshold of `0.01` (1%). The
+maximum magnitude gives the same scale regardless of engine order. The absolute
+threshold covers small differences near zero and the denominator has a positive floor.
+
+- `MATCH_EXACT` means every numeric difference is at or below the absolute threshold,
+  with all string metrics equal. The name includes sub-threshold numeric differences.
+- `MATCH_CLOSE` means at least one numeric difference exceeds the absolute threshold
+  and each such difference is at or below the relative threshold.
+- `DIVERGENCE_BUG` covers differences outside both thresholds, unequal strings,
+  nonfinite metrics, or an invalid metric set on otherwise clean runs.
+
+For example, numeric values `0.0005` and `0` yield an exact match, `100` and `100.5`
+yield a close match, and `100` and `102` diverge, assuming all other metrics match.
+Wave 11 recorded zero `MATCH_CLOSE` rows with these thresholds. The unpatched
+`macro_corpus.py --compare-fiji` check uses its own exact and per-spec tolerance
+rules. The conformance CLI uses fixed thresholds. The manifest's `--abs-tol` and
+`--rel-tol` options record the calibration of the supplied evidence.
+
+### Contract report (`--contract-out`)
+
+The harness validates the result report with `validate_result_report`. It includes
+the v1.0 pins, `reference_engine`, `n`, `classification_counts`, `tiers_summary`,
+`tiers`, `engine_disagreement_rate`, `self_judging_disclosure` and `results`.
+When `--canaries` is present, it also includes a reduced `canaries` array with
+`name`, `must_error`, `ij1_side_error`, `aborted_before_metric`, `pass` and `err`.
+The CLI hashes the selected spec IDs and macro sources in ID order for `template_hash`.
+
+Each raw `id` becomes a `template_id` with `seed` set to `0`. Fijera metrics become
+`metrics`. The row also carries `ij1_metrics`, `classification`, `conformance_outcome`,
+`diff_detail`, `ij1_err`, `ij1_ms` and `pyfiji_ms`. The labels map as follows.
+
+| Raw `classification` | Contract `outcome` | `conformance_outcome` |
+| --- | --- | --- |
+| `MATCH_EXACT`, `MATCH_CLOSE` | `pass` | `pass` |
+| `DIVERGENCE_BUG` | `wrong` | `wrong` |
+| `NOT_ARBITRABLE_FIJERA_EXT`, `LAYER_B_OR_FIJI_EXT`, `HEADLESS_STILL_BLOCKED` | `blocked` | `skipped` |
+| `OTHER_ERROR` | `error` | `timeout` when `ij1_err` contains `TIMEOUT`, otherwise `error` |
+
+`tiers_summary` reports counts and percentages over all `n` rows for
+`imagej_verified` (both match classes), `fijera_ext` (Fijera-only rows) and
+`blocked_or_other` (the remaining rows). The `tiers.imagej-verified` population is
+the sum of both match classes and `DIVERGENCE_BUG`. Its pass rate divides matches by
+that comparable population. `engine_disagreement_rate` divides divergences by the
+same population. The remaining rows are recorded under `tiers.fijera-trusted` with
+zero passes and carry no ImageJ verdict.
+
+### Diagnostic annotations
+
+[`ij_conformance_diagnostics.py`](../benchmarks/ij_conformance_diagnostics.py) reads
+the raw report and prints grouped findings. With `--json-out`, it copies the report
+and adds a top-level `diagnostics` object. The original rows, classifications,
+canaries and denominators are preserved.
+
+- `diagnostics.cases` holds one case per `OTHER_ERROR` or `DIVERGENCE_BUG` row in raw
+  report order. Each case has `id`, its original `classification`, a `status`, copied
+  `evidence` fields and `findings`. Each finding has a `bucket`, `source` and
+  `explanation`. A case with more than one bucket has `status` set to `mixed`.
+  `unclassified` marks evidence outside known signatures and `missing_evidence`
+  marks cases without enough evidence to assign a cause.
+- `diagnostics.summary` provides a `count` and `groups` keyed by each of the two raw
+  classifications. The classification count includes each case once. Each bucket
+  within `groups` records its own `count` and `case_ids`, so a case can contribute to
+  several bucket counts.
+
+## Reproducibility manifest
+
+[`reproduce_validation.py`](../benchmarks/reproduce_validation.py) validates seven
+saved public JSON reports offline. It checks row identities and aggregates, applies
+`validate_result_report` to the contract reports, and checks that raw conformance
+IDs and mapped outcomes agree with the conformance contract. The manifest describes
+the evidence inputs, including the SHA-256 of each file's original bytes.
+
+| Field | Contents |
+| --- | --- |
+| `schema_version` | Manifest format version, currently `"1.0"`. |
+| `source_sha` | Lowercase full hexadecimal Git commit SHA of the evidence source. |
+| `classpath_profile` | Name of the ImageJ classpath used for conformance, such as `local-fiji-548-jars`. |
+| `macro_template_hash` | `template_hash` copied from the conformance contract. |
+| `numeric_tolerances` | Finite, nonnegative `absolute` and `relative` values supplied by the caller or taken from the harness defaults. |
+| `artifacts` | Summaries keyed by `workflows`, `macros`, `scripts`, `api`, `conformance_raw`, `conformance_contract` and `ci_audit`. Every entry has `sha256`. |
+
+The workflow, corpus and conformance summaries carry `total`, `counts` and `skips`.
+Workflow evidence includes `evidence_date`. The macro summary includes `fiji_compare`
+when comparison rows were supplied. Scripts and API record `display_free`. The API
+summary also has `suite`, `total` and `skips`. The conformance summaries include
+`canaries`, and the contract summary carries the pin quintuple. `ci_audit` records
+audit-level pins, `ok`, gate totals and nested results for the public reference,
+stressors and cheater controls. See the [reproduction commands](../benchmarks/README.md#build-the-reproducibility-manifest).

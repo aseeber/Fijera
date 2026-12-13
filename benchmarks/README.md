@@ -98,6 +98,8 @@ Run these from the repository root with the virtual environment active. (Inside 
 `git worktree`, also point `PYTHONPATH` at the worktree's `src/` — see
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).)
 
+For the patched ImageJ comparison, see [Headless Dual-Engine Conformance](#headless-dual-engine-conformance).
+
 Run the full 240-macro PyFiji benchmark:
 
 ```bash
@@ -334,38 +336,139 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `TextWindow` (`Results` / `Table.create`), or use Fiji Layer-B extensions (`Auto Threshold`,
   `OME-TIFF...`).
 
-The 13 / 13 above is the **unpatched** oracle. The dual-engine harness below is a separate,
-**patched** oracle, and its numbers must not be read as agreement with unmodified ImageJ.
+The table above records the earlier unpatched comparison. The frozen Wave 11 unpatched run
+recorded **14 / 14 exact**, with zero tolerance-only matches or failures. Reproduce that
+comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
+using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
 
-## Headless Dual-Engine Conformance (ij_conformance.py)
+## Headless Dual-Engine Conformance
 
-[`ij_conformance.py`](ij_conformance.py) runs every corpus spec twice, once in Fijera and once
-in a headless (`-Djava.awt.headless=true`) ImageJ 1.54p on Nashorn, one JVM per macro, and
-sorts each spec into one of seven classifications by comparing the two `METRIC` sets.
+[`ij_conformance.py`](ij_conformance.py) executes each selected macro in Fijera and uses
+one headless ImageJ 1.54p JVM per reference run. Fijera-only macros are classified from
+their source and skip the JVM by default. Results describe agreement with the patched
+reference engine named `ij-1.54p+ij1-patcher-1.2.6` in the contract report.
 
-**Disclosure: the reference engine is patched.** The unmodified `ij-1.54p.jar` bytes are
-patched in-process at class-load time by Fiji's own `ij1-patcher-1.2.6`
-(`net.imagej.patcher.LegacyInjector`), plus six guarded javassist redefinitions documented
-in the harness docstring and reported on every run (`HeadlessGenericDialog.addCheckbox`
-null labels, `HeadlessGenericDialog.getNextText` and `addImageChoice`/`getNextImage`
-macro-option lookups, `Analyzer.displayResults` with no Results text panel, headless
-`ResultsTable.show("Results")` adopting the system table, and a headless titled-table
-registry across `ResultsTable` and `Functions.getRT`). The contract report names the
-engine `ij-1.54p+ij1-patcher-1.2.6`.
+### Reproduce the portable CI run
 
-| Run | Result | Command |
-| --- | --- | --- |
-| Full local run (every jar of a local Fiji install on the classpath) | **106 / 240 `MATCH_EXACT`** (`44.2%` of 240; `58.6%` of the 181 arbitrable); 59 `NOT_ARBITRABLE_FIJERA_EXT`, 39 `HEADLESS_STILL_BLOCKED`, 18 `OTHER_ERROR`, 11 `LAYER_B_OR_FIJI_EXT`, 7 `DIVERGENCE_BUG`; 3 / 3 fatal canaries | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
-| Core-3-jar CI subset (`ij-1.54p`, `ij1-patcher-1.2.6`, `javassist-3.30.2-GA`, SHA-256 pinned) | **10 / 10 `MATCH_EXACT`**; 3 / 3 fatal canaries | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
+Install Fijera from the checkout with `python -m pip install -e .`. Use a Zulu JDK 8
+with Nashorn `jjs` on `PATH`, as CI does, or pass `--jjs` with the full path to its
+executable. The harness sets `-Djava.awt.headless=true` and uses a temporary JVM home.
+`--fetch-jars` downloads `ij-1.54p.jar`, `ij1-patcher-1.2.6.jar` and
+`javassist-3.30.2-GA.jar` from SciJava Maven. All three digests are checked at startup.
 
-- **Emulated in the harness:** `GenericDialog` (through `ij1-patcher`'s headless dialog, fed from
-  macro options, including text areas and image choices) and headless `"Results"` / named
-  `ResultsTable` windows.
-- **Still blocked:** `RoiManager`, `PlugInFrame` and other `java.awt.Frame` windows
-  (`HeadlessException`, `28` of the `39` `HEADLESS_STILL_BLOCKED` specs).
-- **CI:** [`.github/workflows/ij-conformance.yml`](../.github/workflows/ij-conformance.yml)
-  fetches the three pinned jars with `--fetch-jars`, then runs the canaries and the core subset
-  with `--core-only`; a manual dispatch can run all 240 specs on the same three jars.
+```bash
+python benchmarks/ij_conformance.py --fetch-jars .ij-jars
+python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --canaries \
+  --core-subset --out ij-core.json --contract-out ij-core-contract.json
+portable_ids=15_batch_qc_summary_table,25_recursion_functions_and_tables,35_convolve_custom_kernel_laplacian
+portable_ids+=,52_dialog_image_choice_ratio,73_overlay_rotate_and_transform
+portable_ids+=,117_ij_redirect_error_messages_capture,118_ij_rename_results_table_lifecycle
+python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
+  --only "$portable_ids" --out ij-conformance-portable-rows.json
+```
+
+`--core-only` controls the classpath. `--core-subset` selects the ten built-in specs
+and requires `MATCH_EXACT` on all ten. `--only` selects comma-separated spec IDs and
+rejects unknown IDs. The [CI workflow](../.github/workflows/ij-conformance.yml) also
+checks the seven `--only` rows for exact matches and verifies their IDs, for **17
+portable CI specs** across the two selections. A manual CI dispatch can use `--full`
+to run all 240 specs with the same three jars.
+
+### Reproduce the full local-Fiji comparison
+
+Use the same pinned core jars plus the additional jars from a local Fiji installation's
+`jars/` and `plugins/` directories. Set `FIJI_DIR` to that installation and keep it
+read-only. The frozen run used the `local-fiji-548-jars` classpath profile. The
+following commands produce the two reports and annotate the saved raw report offline.
+
+```bash
+python benchmarks/ij_conformance.py --fiji-dir "$FIJI_DIR" --jars-dir .ij-jars \
+  --canaries --full --workers 4 --release-date 2026-12-13 \
+  --out ij-raw.json --contract-out ij-contract.json
+python benchmarks/ij_conformance_diagnostics.py --raw ij-raw.json --json-out ij-diagnostics.json
+```
+
+`--keep-log` captures ImageJ stdout and its log in raw rows for investigation. The
+full sweep reports every classification and validates the result contract. Its exit
+status checks the requested canaries and contract validation. Read the rows for the
+actual agreement and failures.
+
+### Reference patches and grading
+
+`LegacyInjector` from `ij1-patcher` patches ImageJ classes as they load. The harness
+adds guarded Javassist patches and records their status in `===PATCH ...===`.
+
+| Driver guard | Headless behavior |
+| --- | --- |
+| `fix_hgd` | `HeadlessGenericDialog.addCheckbox` skips null labels. |
+| `fix_hgd_text` | Text areas use the macro options for `text1` and `text2`, with the dialog fields as defaults. |
+| `fix_hgd_image` | `addImageChoice` and `getNextImage` resolve images from macro options. |
+| `fix_hgd_nonblocking` | Option-driven `Dialog.createNonBlocking` uses the headless dialog factory. |
+| `fix_hgd_dir_field` | `addDirectoryField` registers directory values as macro-option strings. |
+| `fix_results_window` | `Analyzer.displayResults` returns when there is no Results text panel, and `ResultsTable.show("Results")` adopts the system table. |
+| `fix_headless_tables` | The titled-table registry supports showing, measuring, activating, renaming and closing tables, including macro lookup through `Functions.getRT`. |
+
+The grader requires a clean driver protocol, successful patches, and clean engine
+execution before awarding a match. A nonzero JVM exit, timeout, missing or malformed
+driver marker, or failed patch produces `OTHER_ERROR`. The grader checks the ImageJ
+error message, interpreter state, exception, stdout, stderr and log even when the JVM
+exits successfully. Recognized headless window failures such as `RoiManager` and
+`PlugInFrame`, and recognized unavailable commands or extensions, get their own
+classifications. Agreement requires identical, nonempty metric key sets, valid
+`METRIC` lines, consistent duplicates, and finite numbers. Three fatal canaries must
+produce their expected ImageJ errors and abort before printing their sentinel metrics.
+Two additional probes record behavior. See the
+[output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
+
+### Frozen Wave 11 results (2026-12-13)
+
+The local-Fiji raw report contained 240 rows, with **111 exact matches** and zero close
+matches. The agreement rate among the 117 comparable rows was **111 / 117 (94.87%)**.
+
+| Raw classification | Rows | Contract outcome |
+| --- | ---: | --- |
+| `MATCH_EXACT` | 111 | `pass` |
+| `MATCH_CLOSE` | 0 | `pass` |
+| `DIVERGENCE_BUG` | 6 | `wrong` |
+| `HEADLESS_STILL_BLOCKED` | 39 | `blocked` |
+| `LAYER_B_OR_FIJI_EXT` | 11 | `blocked` |
+| `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
+| `OTHER_ERROR` | 14 | `error` |
+
+The contract recorded 111 passes, 6 wrong, 109 blocked and 14 errors. Both the full
+local run and the frozen core run passed all three fatal canaries and recorded two
+probes, for five `pass` entries each. The frozen core run had **10 / 10 exact** matches.
+Diagnostics annotate the six divergences and fourteen errors without changing their
+classifications or any denominator.
+
+The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
+scripts**, **22 display-free API benchmarks**, and **248 passing workflow steps out of
+252 total** (one deliberate refusal, one needs-network step and two ungraded steps).
+The public CI audit passed **17 / 17 gates**, including 60 / 60 reference instances.
+
+### Build the reproducibility manifest
+
+Produce the remaining public reports from the repository root. Use the full commit SHA
+of the checkout that produced the evidence. Supply the observed classpath profile
+as `CLASSPATH_PROFILE` (`local-fiji-548-jars` for the frozen evidence).
+
+```bash
+python workflows/run.py --out-dir validation-workflows
+python benchmarks/macro_corpus.py --no-mem --json macros.json
+python benchmarks/python_script_corpus.py --out scripts.json
+python benchmarks/api_bench.py --suite all --json api.json
+python -m benchmarks.fijera_bench.runner --mode ci-audit --out ci-audit.json
+python benchmarks/reproduce_validation.py \
+  --workflows validation-workflows/scoreboard.json --macros macros.json \
+  --scripts scripts.json --api api.json --ci-audit ci-audit.json \
+  --conformance-raw ij-raw.json --conformance-contract ij-contract.json \
+  --source-sha "$(git rev-parse HEAD)" --classpath-profile "$CLASSPATH_PROFILE" \
+  --abs-tol 0.001 --rel-tol 0.01 --out manifest.json
+```
+
+The validator reads the saved JSON offline, checks counts and the correspondence
+between conformance rows, and records SHA-256 digests of the input files. See the
+[manifest fields](../docs/bench-contracts.md#reproducibility-manifest).
 
 ## IJ1 Macro Engine Bugs Fixed From This Corpus
 
