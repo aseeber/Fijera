@@ -26,12 +26,12 @@ Three environment facts the driver works around, all measured:
 
 Guarded javassist redefinitions mirror desktop IJ1 and are reported in
 ``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
-null labels (GenericDialog.java:659), its ``getNextText``/``getNextImage`` read the macro
-options (``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
+null labels (GenericDialog.java:659), text areas and image choices read the macro options
+(``fix_hgd_text``/``fix_hgd_image``), ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
 emulates TextWindows for show, measurement, activation, rename and close. A
-``LegacyInjector`` "after" callback patches ``Functions`` and ``IJ`` during preinit.
+``LegacyInjector`` "after" callback patches ``GenericDialog``, ``Functions`` and ``IJ`` during preinit.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
 (``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
@@ -195,7 +195,7 @@ if (job.patch) {
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
     // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
     // only once, by the single hgd.toClass(...) below.
-    if (job.fix_hgd !== false || job.fix_hgd_text !== false || job.fix_hgd_image !== false) {
+    if (job.fix_hgd !== false || job.fix_hgd_text !== false) {
         try {
             var ClassPool = Java.type("javassist.ClassPool");
             var LoaderClassPath = Java.type("javassist.LoaderClassPath");
@@ -236,33 +236,67 @@ if (job.patch) {
                     "  _ijcTextIndex++; return text; }");
                 notes.push("text-areas-ok");
             }
-            // Same defect class for Dialog.addImageChoice/getImageChoice: the patcher's
-            // addImageChoice records no choice, so getNextImage returned null and the macro
-            // got "". GenericDialog.addImageChoice/getNextImage (:415-432) is a choice over
-            // the open image titles read through getNextChoiceIndex (:1402-1415).
-            if (job.fix_hgd_image !== false) {
-                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgLabels = new java.util.ArrayList();", hgd));
-                hgd.addField(CtField.make("private java.util.ArrayList _ijcImgDefaults = new java.util.ArrayList();", hgd));
-                hgd.addField(CtField.make("private int _ijcImgIndex;", hgd));
-                var sigIC = Java.to([pool.get("java.lang.String"), pool.get("java.lang.String")], "javassist.CtClass[]");
-                hgd.getDeclaredMethod("addImageChoice", sigIC).insertBefore(
-                    "{ String d = $2; int[] ids = ij.WindowManager.getIDList();" +
-                    "  ij.ImagePlus first = (ids!=null && ids.length>0) ? ij.WindowManager.getImage(ids[0]) : null;" +
-                    "  if ((d==null || ij.WindowManager.getImage(d)==null) && first!=null) d = first.getTitle();" +
-                    "  _ijcImgLabels.add($1); _ijcImgDefaults.add(d); }");
-                hgd.getDeclaredMethod("getNextImage").setBody(
-                    "{ if (_ijcImgIndex>=_ijcImgLabels.size()) return null;" +
-                    "  String item = (String)_ijcImgDefaults.get(_ijcImgIndex);" +
-                    "  String o = ij.Macro.getOptions();" +
-                    "  if (o!=null) item = ij.Macro.getValue(o, (String)_ijcImgLabels.get(_ijcImgIndex), item);" +
-                    "  _ijcImgIndex++; return item==null ? null : ij.WindowManager.getImage(item); }");
-                notes.push("image-choice-ok");
-            }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
             hgdNote = notes.join(",");
         } catch (e) {
             hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
         }
+    }
+    // Override the patcher's empty image-choice methods on GenericDialog itself. This
+    // keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
+    // numeric formatting and the stripped name if an &variable is unresolved.
+    function patchImageChoices(gd) {
+        var field = Java.type("javassist.CtField");
+        var method = Java.type("javassist.CtNewMethod");
+        // The patcher replaces java.awt.Dialog and both constructors call the
+        // headless superclass directly. Capture the title and options in each.
+        gd.addField(field.make("private String _ijcTitle;", gd));
+        var capture = "{ _ijcTitle = $1; macroOptions = ij.Macro.getOptions(); }";
+        gd.getConstructor("(Ljava/lang/String;)V").insertAfter(capture);
+        gd.getConstructor("(Ljava/lang/String;Ljava/awt/Frame;)V").insertAfter(capture);
+        // GenericDialog.java:415-426,759-775. A token stands in for each AWT Choice.
+        // Choice.select(String) picks the first match, leaving the first item selected
+        // when the supplied default is absent.
+        gd.addMethod(method.make(
+            "public void addImageChoice(String label, String initial) {" +
+            "  if (windowTitles==null) {" +
+            "    windowIDs = ij.WindowManager.getIDList();" +
+            "    if (windowIDs==null) windowIDs = new int[0];" +
+            "    windowTitles = new String[windowIDs.length];" +
+            "    for (int i=0; i<windowIDs.length; i++) {" +
+            "      ij.ImagePlus image = ij.WindowManager.getImage(windowIDs[i]);" +
+            "      windowTitles[i] = image==null ? \"\" : image.getTitle();" +
+            "    }" +
+            "    choice = new java.util.Vector();" +
+            "    defaultChoiceIndexes = new java.util.Vector();" +
+            "  }" +
+            "  Object key = new Object();" +
+            "  saveLabel(key, label);" +
+            "  choice.add(key);" +
+            "  int index = java.util.Arrays.asList((Object[])windowTitles).indexOf(initial);" +
+            "  defaultChoiceIndexes.add(Integer.valueOf(Math.max(0, index)));" +
+            "}", gd));
+        // GenericDialog.java:1402-1435,429-432. A bare string variable suppresses the
+        // error without a second select. IJ.error can abort before choiceIndex advances.
+        gd.addMethod(method.make(
+            "public ij.ImagePlus getNextImage() {" +
+            "  if (choice==null || choiceIndex>=choice.size() || windowIDs.length==0) return null;" +
+            "  String label = (String)labels.get(choice.elementAt(choiceIndex));" +
+            "  int index = ((Integer)defaultChoiceIndexes.elementAt(choiceIndex)).intValue();" +
+            "  if (macroOptions!=null) {" +
+            "    String item = ij.Macro.getValue(macroOptions, label, windowTitles[index]);" +
+            "    if (item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "    int selected = java.util.Arrays.asList((Object[])windowTitles).indexOf(item);" +
+            "    if (selected>=0) index = selected;" +
+            "    else {" +
+            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
+            "      if (interp==null || interp.getStringVariable(item)==null)" +
+            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
+            "    }" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return ij.WindowManager.getImage(windowIDs[index]);" +
+            "}", gd));
     }
     // Headless TextWindow emulation, part 1 of 2 (part 2 is the _headlessTables registry
     // on ResultsTable below). This changes the conformance harness, not ImageJ itself.
@@ -278,7 +312,8 @@ if (job.patch) {
     // so the callback can compile against its registry fields.
     var preinitDone = false;
     var tablePool = null;
-    if (job.fix_results_window !== false && job.fix_headless_tables !== false) {
+    var patchTables = job.fix_results_window !== false && job.fix_headless_tables !== false;
+    if (job.fix_hgd_image !== false || patchTables) {
         var applying = false;
         try {
             var GE = Java.type("java.awt.GraphicsEnvironment");
@@ -286,7 +321,8 @@ if (job.patch) {
             var injector = new LegacyInjector();
             var afterField = LegacyInjector.class.getDeclaredField("after");
             afterField.setAccessible(true);
-            var tablesNote = "tables=FAILED-callback-not-run";
+            var imageNote = job.fix_hgd_image !== false ? ",image-choice-FAILED-callback-not-run" : "";
+            var tablesNote = patchTables ? "tables=FAILED-callback-not-run" : "";
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
             var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
@@ -300,6 +336,15 @@ if (job.patch) {
                         // Use CtMethods directly so every compilation failure reaches FAILED.
                         var getCt = hacker.getClass().getDeclaredMethod("getClass", java.lang.String.class);
                         getCt.setAccessible(true);
+                        if (job.fix_hgd_image !== false) {
+                            try {
+                                patchImageChoices(getCt.invoke(hacker, "ij.gui.GenericDialog"));
+                                imageNote = ",image-choice-ok";
+                            } catch (e) {
+                                imageNote = ",image-choice-FAILED " + String(e).replace(/\r?\n/g, " ");
+                            }
+                        }
+                        if (!patchTables) return null;
                         var funcs = getCt.invoke(hacker, "ij.macro.Functions");
                         var ij = getCt.invoke(hacker, "ij.IJ");
                         tablePool = funcs.getClassPool();
@@ -420,7 +465,7 @@ if (job.patch) {
                         funcs.getDeclaredMethod("overlay").insertAfter(discardDisplaced);
                         tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
                     } catch (e) {
-                        tablesNote = "tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
                     return null;
                 }
@@ -436,14 +481,15 @@ if (job.patch) {
             env.applyPatches();
             preinitDone = true;
             patchNote = "preinit-ok";
-            hgdNote += " " + tablesNote;
+            hgdNote += imageNote;
+            if (tablesNote) hgdNote += " " + tablesNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
             if (applying) {
                 preinitDone = true;
                 patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
             } else {
-                hgdNote += " tables=FAILED " + String(e).replace(/\r?\n/g, " ");
+                hgdNote += " callback=FAILED " + String(e).replace(/\r?\n/g, " ");
             }
         }
     }
