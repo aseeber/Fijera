@@ -32,7 +32,7 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -172,7 +172,7 @@ def _normalize_axes_to_tzcyx(
     arr: np.ndarray,
     axes: str | list[str] | tuple[str, ...] | None,
 ) -> tuple[np.ndarray, bool]:
-    """Reorder an array into canonical `(nT, nZ, nC, H, W)` (or `(nT, nZ, 1, H, W, 3)` RGB).
+    """Reorder an array into canonical `(nT, nZ, nC, H, W)` with optional RGB samples last.
 
     Returns `(canonical_array, is_rgb_samples)`.
     """
@@ -191,53 +191,43 @@ def _normalize_axes_to_tzcyx(
             return arr, False
         raise ValueError(f"Unsupported array dimensionality {arr.ndim} for shape {arr.shape}")
 
-    axis_list = [a.upper() for a in (list(axes) if isinstance(axes, str) else axes)]
-    if len(axis_list) != arr.ndim:
-        return _normalize_axes_to_tzcyx(arr, None)
+    if len(axes) != arr.ndim:
+        raise ValueError(
+            f"Expected one label per dimension, got axes {axes!r} for shape {arr.shape}"
+        )
 
-    # Squeeze non-spatial singleton axes (e.g. CZI's B, V, H, I, R, M, 0).
-    keep_indices = []
-    keep_axes = []
-    for idx, ax in enumerate(axis_list):
-        if ax in ("T", "Z", "C", "Y", "X"):
-            keep_indices.append(idx)
-            keep_axes.append(ax)
-        elif ax in ("S", "0") and arr.shape[idx] == 3 and arr.dtype == np.uint8:
-            keep_indices.append(idx)
-            keep_axes.append("S")
-        elif arr.shape[idx] == 1:
+    # Only non-singleton axes carry independent coordinates. Reinsert missing
+    # canonical dimensions below, including singleton spatial dimensions.
+    sizes: dict[str, int] = {}
+    for label, size in zip(axes, arr.shape, strict=True):
+        if size == 1:
             continue
-        else:
-            # Fold any extra non-singleton dimension (e.g. scene/mosaic) into T if T absent,
-            # else Z, else squeeze-error.
-            if "T" not in keep_axes:
-                keep_indices.append(idx)
-                keep_axes.append("T")
-            elif "Z" not in keep_axes:
-                keep_indices.append(idx)
-                keep_axes.append("Z")
-            else:
-                # Take index 0 of excess extra dimension rather than crashing.
-                arr = np.take(arr, 0, axis=idx)
-                return _normalize_axes_to_tzcyx(
-                    arr, axis_list[:idx] + axis_list[idx + 1:]
+        ax = "S" if label == "0" else label.upper()
+        if ax in sizes:
+            raise ValueError(
+                f"Found duplicate non-singleton axis {ax!r} in {axes!r} for shape {arr.shape}. "
+                "Specify a unique label for each dimension."
+            )
+        if ax == "S":
+            if size != 3 or arr.dtype != np.uint8:
+                raise ValueError(
+                    f"Sample axis {label!r} has size {size} and dtype {arr.dtype}. "
+                    "RGB requires three uint8 samples per pixel."
                 )
+        elif ax not in ("T", "Z", "C", "Y", "X"):
+            raise ValueError(
+                f"Unsupported axis {label!r} of size {size} in {axes!r} for shape {arr.shape}. "
+                "Select a single position on this axis before opening."
+            )
+        sizes[ax] = size
 
-    # Drop squeezed axes cleanly.
-    drop_axes = tuple(i for i in range(arr.ndim) if i not in keep_indices)
-    if drop_axes:
-        arr = np.squeeze(arr, axis=drop_axes)
-
-    has_rgb = "S" in keep_axes
-    target_order = ["T", "Z", "C", "Y", "X"] + (["S"] if has_rgb else [])
-    for ax in target_order:
-        if ax not in keep_axes:
-            arr = np.expand_dims(arr, axis=0)
-            keep_axes.insert(0, ax)
-
-    perm = [keep_axes.index(ax) for ax in target_order]
-    arr = np.transpose(arr, perm)
-    return np.ascontiguousarray(arr), has_rgb
+    has_rgb = "S" in sizes
+    target = "TZCYXS" if has_rgb else "TZCYX"
+    present = list(sizes)
+    perm = [present.index(ax) for ax in target if ax in sizes]
+    shape = tuple(sizes.get(ax, 1) for ax in target)
+    canonical = arr.squeeze().transpose(perm).reshape(shape)
+    return np.ascontiguousarray(canonical), has_rgb
 
 
 def _apply_channel_names(imp: ImagePlus, channel_names: list[str | None] | tuple[str | None, ...]) -> None:
@@ -1221,8 +1211,13 @@ def open_nd2(path: pathlib.Path) -> ImagePlus:
         with nd2_file_cls(str(path)) as f:
             arr = np.asarray(f.asarray())
             sizes = getattr(f, "sizes", None)
-            if isinstance(sizes, dict) and len(sizes) == arr.ndim:
-                axes = list(sizes.keys())
+            if sizes is not None:
+                if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
+                    raise ValueError(
+                        f"ND2 axis sizes {sizes!r} do not match array shape {arr.shape}. "
+                        "Check the ND2 dimension metadata."
+                    )
+                axes = list(sizes)
             voxel_fn = getattr(f, "voxel_size", None)
             if callable(voxel_fn):
                 vs = voxel_fn()
@@ -1275,6 +1270,79 @@ def _czi_pixel_sizes_from_xml(meta_xml: str | None) -> tuple[float | None, float
     return (scales.get("X"), scales.get("Y"), scales.get("Z"))
 
 
+def _read_tzc_planes(
+    shape: tuple[int, int, int],
+    read_plane: Callable[[int, int, int], Any],
+) -> tuple[np.ndarray, str]:
+    """Assemble a stack from a backend that returns one YX or YXS plane per call."""
+    stack = None
+    for index in np.ndindex(shape):
+        plane = np.asarray(read_plane(*index))
+        if stack is None:
+            if plane.ndim != 2 and not (plane.ndim == 3 and plane.shape[-1] in (1, 3)):
+                raise ValueError(
+                    f"Unexpected plane shape {plane.shape}. Expected YX or YXS with 1 or 3 samples."
+                )
+            stack = np.empty(shape + plane.shape, dtype=plane.dtype)
+        elif plane.shape != stack.shape[3:] or plane.dtype != stack.dtype:
+            raise ValueError(
+                f"Inconsistent plane at TZC {index}: got {plane.shape} {plane.dtype}, "
+                f"expected {stack.shape[3:]} {stack.dtype}"
+            )
+        stack[index] = plane
+    if stack is None:
+        raise ValueError(f"Expected at least one plane for TZC shape {shape}")
+    return stack, "TZCYXS" if stack.ndim == 6 else "TZCYX"
+
+
+def _read_pylibczi(doc: Any) -> tuple[np.ndarray, str]:
+    """pylibCZIrw.read() defaults to the minimum coordinate on every plane axis."""
+    scenes = getattr(doc, "scenes_bounding_rectangle", {})
+    if len(scenes) > 1:
+        raise ValueError(f"CZI contains {len(scenes)} scenes. Select a single scene before opening.")
+
+    bounds = getattr(doc, "total_bounding_box", {})
+    for ax, (start, stop) in bounds.items():
+        if ax not in ("T", "Z", "C", "Y", "X") and stop - start != 1:
+            raise ValueError(
+                f"Unsupported CZI axis {ax!r} of size {stop - start}. "
+                "Select a single position on this axis before opening."
+            )
+
+    times, slices, channels = (range(*bounds.get(ax, (0, 1))) for ax in "TZC")
+    shape = (len(times), len(slices), len(channels))
+
+    def read_plane(t: int, z: int, c: int) -> np.ndarray:
+        if shape == (1, 1, 1):
+            return doc.read()
+        return doc.read(plane={"T": times[t], "Z": slices[z], "C": channels[c]})
+
+    arr, axes = _read_tzc_planes(shape, read_plane)
+    if axes.endswith("S") and arr.shape[-1] == 3:
+        # pylibCZIrw returns BGR, whereas pack_rgb expects RGB.
+        arr = arr[..., ::-1]
+    return arr, axes
+
+
+def _read_czifile(cf: Any) -> tuple[np.ndarray, list[str]]:
+    scenes = getattr(cf, "scenes", None)
+    if scenes is not None:
+        # The scene API separates scenes from the S (color samples) axis.
+        if len(scenes) != 1:
+            raise ValueError(f"CZI contains {len(scenes)} scenes. Select a single scene before opening.")
+        scene = next(iter(scenes.values()))
+        return np.asarray(scene.asarray()), list(scene.dims)
+
+    # The original file API labels scenes S and interleaved samples 0.
+    arr = np.asarray(cf.asarray())
+    axes = getattr(cf, "axes", None)
+    if axes is None:
+        if arr.ndim != 2:
+            raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
+        axes = "YX"
+    return arr, ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+
+
 def open_czi(path: pathlib.Path) -> ImagePlus:
     """Open a Zeiss `.czi` file via `pylibCZIrw` or `czifile`."""
     pyczi = None
@@ -1291,21 +1359,18 @@ def open_czi(path: pathlib.Path) -> ImagePlus:
             ) from exc
 
     path = pathlib.Path(path)
-    axes: str | list[str] | None = None
+    axes: str | list[str]
     pixel_sizes = None
 
     if pyczi is not None:
         with pyczi.open_czi(str(path)) as doc:
-            arr = np.asarray(doc.read())
+            arr, axes = _read_pylibczi(doc)
             meta = getattr(doc, "raw_metadata", None)
             if isinstance(meta, str):
                 pixel_sizes = _czi_pixel_sizes_from_xml(meta)
     else:
         with czifile.CziFile(str(path)) as cf:
-            arr = np.asarray(cf.asarray())
-            raw_axes = getattr(cf, "axes", None)
-            if isinstance(raw_axes, str):
-                axes = raw_axes
+            arr, axes = _read_czifile(cf)
             meta_fn = getattr(cf, "metadata", None)
             if callable(meta_fn):
                 pixel_sizes = _czi_pixel_sizes_from_xml(meta_fn())
@@ -1336,23 +1401,27 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
 
     path = pathlib.Path(path)
     lif = lif_cls(str(path))
+    n_images = getattr(lif, "num_images", None)
+    if n_images is None and hasattr(lif, "image_list"):
+        n_images = len(lif.image_list)
+    if n_images is not None and n_images != 1:
+        raise ValueError(f"LIF contains {n_images} images. Select a single image before opening.")
     img = lif.get_image(0)
     dims = getattr(img, "dims", None)
+    if getattr(dims, "m", 1) != 1:
+        raise ValueError(f"LIF contains {dims.m} mosaic tiles. Select a single tile before opening.")
+    # readlif.get_frame addresses X/Y, Z and time (dimension IDs 1..4).
+    for dim, size in getattr(img, "dims_n", {}).items():
+        if dim not in (1, 2, 3, 4) and size != 1:
+            raise ValueError(
+                f"Unsupported LIF dimension {dim} of size {size}. "
+                "Select a single position on this dimension before opening."
+            )
     n_z = max(1, int(getattr(dims, "z", 1)))
     n_t = max(1, int(getattr(dims, "t", 1)))
     n_c = max(1, int(getattr(img, "channels", 1)))
 
-    planes = []
-    for t in range(n_t):
-        z_planes = []
-        for z in range(n_z):
-            c_planes = []
-            for c in range(n_c):
-                frame = img.get_frame(z=z, t=t, c=c)
-                c_planes.append(np.asarray(frame))
-            z_planes.append(np.stack(c_planes, axis=0))
-        planes.append(np.stack(z_planes, axis=0))
-    arr = np.stack(planes, axis=0)  # (nT, nZ, nC, H, W)
+    arr, axes = _read_tzc_planes((n_t, n_z, n_c), lambda t, z, c: img.get_frame(z=z, t=t, c=c))
 
     pixel_sizes = None
     scale = getattr(img, "scale", None)
@@ -1372,7 +1441,7 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
         path.name,
         arr,
         path=path,
-        axes=["T", "Z", "C", "Y", "X"],
+        axes=axes,
         pixel_sizes=pixel_sizes,
         unit="µm" if pixel_sizes is not None else None,
     )
@@ -1427,8 +1496,8 @@ def _extract_ngff_metadata(
                 ds_path = ds_entry.get("path")
         elif level != 0:
             raise ValueError(f"Requested OME-Zarr pyramid level {level}, but no datasets are declared")
-        raw_axes = ms.get("axes") or []
-        if raw_axes:
+        raw_axes = ms.get("axes")
+        if raw_axes is not None:
             axes_names = []
             axis_units: dict[str, str] = {}
             for ax in raw_axes:

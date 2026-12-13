@@ -292,6 +292,13 @@ def test_open_npz_via_open_image_and_ij_open(tmp_path: pathlib.Path) -> None:
     assert np.array_equal(imp2.planes.plane(0, 0, 0), volume[0])
 
 
+def test_open_image_propagates_npz_axis_errors(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / "mislabelled.npz"
+    np.savez(path, data=np.zeros((2, 5, 7), np.uint8), __pyfiji_axes__=["Y", "X"])
+    with pytest.raises(ValueError, match="axes.*shape"):
+        opener.open_image(path)
+
+
 def test_open_bmp_and_webp_grayscale_rgb_and_multiframe(tmp_path: pathlib.Path) -> None:
     # 1. Grayscale BMP
     bmp_gray = tmp_path / "gray.bmp"
