@@ -17,7 +17,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:      # same bootstrap as workflows/run.py:40-45
     sys.path.insert(0, str(REPO_ROOT))
 
-from workflows import run as _run  # noqa: E402
+from workflows import run as _run
 
 NEEDS_NETWORK = [("1", 0)]
 UNGRADED = [("3", 12), ("3", 20)]

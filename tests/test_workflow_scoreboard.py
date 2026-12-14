@@ -6,8 +6,7 @@ import json
 
 import pytest
 
-from workflows import run as wrun
-from workflows import validate_scoreboard as vs
+from workflows import run as wrun, validate_scoreboard as vs
 
 REFUSAL = ("page 1 uses TIFF compression 7, which ij1 does not read either "
            "(ImageReader.java:946-952 handles PackBits, LZW and Deflate only)")
