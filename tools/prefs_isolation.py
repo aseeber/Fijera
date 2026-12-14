@@ -6,7 +6,20 @@ the instrument is a *launcher*, not a script.
 
     .venv/Scripts/python.exe tools/prefs_isolation.py --measure   # six JVMs, ~4 s
     .venv/Scripts/python.exe tools/prefs_isolation.py --compare   # against the committed table
-    .venv/Scripts/python.exe tools/prefs_isolation.py --check     # --compare, plus the footgun
+    .venv/Scripts/python.exe tools/prefs_isolation.py --check     # offline: footgun + table shape
+    .venv/Scripts/python.exe tools/prefs_isolation.py --check --live-jjs   # ...plus --compare
+
+`--check` on its own launches nothing: it runs the footgun check and validates the committed
+table's shape (every condition x arm present, no probe row carrying an error), then prints
+`DECLINED jjs` -- an omission, not a pass. `--live-jjs` (or `PYFIJI_LIVE_FIJI=1`) restores the
+six-JVM re-measurement. Every `jjs` this launches is headless, UTF-8, and pointed at a
+disposable `user.home` under `build/`, so no probe reads or writes `~/.imagej/IJ_Prefs.txt`.
+
+**Headless costs the witnesses.** The command-table getter at `ij/Menus.java:1342-1345` calls
+`IJ.init()` -- and so `Prefs.load` -- only when the JVM is *not* headless, so a headless probe resolves
+which rung wins (`prefs_dir`, `custom_prefs_path`) but loads no file: `marker`, `options`, the two
+bits and `ij_prefs_size` read as defaults. The committed table was taken without headless, so a
+live `--compare` disagrees with it on those cells until the probe loads the file itself.
 
 THREE CONDITIONS x TWO ARMS, AND THE CONTROL IS THE POINT
 ---------------------------------------------------------
@@ -72,6 +85,13 @@ LAUNCH_CONDITIONS = ("planted", "repo")
 
 HEADER = ("condition", "arm", "key", "value")
 
+#: `tools/check_sweep.py` reads this (#228).
+DECLINES = ("jjs: six headless jjs probes against real desktop prefs -- pass --live-jjs or set PYFIJI_LIVE_FIJI=1",)
+
+def default_home() -> pathlib.Path:
+    """The disposable `user.home` every probe gets unless told otherwise -- gitignored `build/`."""
+    return WORK / "_home"
+
 
 def cwd_for(condition: str) -> pathlib.Path:
     """The working directory each condition runs in.
@@ -99,18 +119,34 @@ def stage() -> None:
             prefs.unlink(missing_ok=True)
 
 
-def probe(condition: str, arm: str) -> dict[str, str]:
-    """One JVM: `jjs` in `cwd_for(condition)`, answering one arm.
+def probe_argv(arm: str, out: pathlib.Path, home: pathlib.Path) -> list[str]:
+    """The `jjs` command line for one arm: headless, UTF-8, and a disposable `user.home`.
 
     `-cp` carries exactly one jar, because Nashorn hands the whole string to `Paths.get` and a
     second one dies with `Illegal char <:>` (#84, measuring.md §3). Nothing here needs a second.
     """
+    return [str(JRE / "bin" / "jjs.exe"),
+            "-J-Djava.awt.headless=true",
+            "-J-Dfile.encoding=UTF-8",
+            f"-J-Duser.home={home}",
+            "-cp", str(IJ_JAR), str(PROBE),
+            "--", arm, str(out).replace("\\", "/")]
+
+
+def probe(condition: str, arm: str, *,
+          home_dir: pathlib.Path | None = None) -> dict[str, str]:
+    """One JVM: `jjs` in `cwd_for(condition)`, answering one arm.
+
+    `user.home` is `home_dir`, or `default_home()` when none is given -- never the real one, so
+    the home rung reads a file this process controls and `~/.imagej/IJ_Prefs.txt` is untouched.
+    """
     cwd = cwd_for(condition)
+    home = default_home() if home_dir is None else home_dir
+    home.mkdir(parents=True, exist_ok=True)
     out = WORK / f"{condition}-{arm}.tsv"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
-    argv = [str(JRE / "bin" / "jjs.exe"), "-cp", str(IJ_JAR), str(PROBE),
-            "--", arm, str(out).replace("\\", "/")]
+    argv = probe_argv(arm, out, home)
     done = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=120)
     if not out.exists():
         raise SystemExit(f"{condition}/{arm}: the probe wrote nothing\n"
@@ -273,16 +309,42 @@ def compare() -> int:
     return bad
 
 
+def reference_findings() -> list[str]:
+    """The committed table's shape, checked without launching anything.
+
+    Every `CONDITIONS x ARMS` pair must have rows, every row must have four cells, and no probe
+    row may carry an error -- the offline half of `--check`, which is what a sweep can afford.
+    """
+    try:
+        rows = read_reference()
+    except SystemExit as exc:
+        return [str(exc)]
+    findings = [f"malformed row: {r!r}" for r in rows if len(r) != len(HEADER)]
+    good = [r for r in rows if len(r) == len(HEADER)]
+    present = {(c, a) for c, a, _, _ in good}
+    for condition, _ in CONDITIONS:
+        for arm in ARMS:
+            if (condition, arm) not in present:
+                findings.append(f"{condition}/{arm}: no committed rows -- run --measure")
+    findings += [f"{c}/{a}: committed error {v!r}" for c, a, k, v in good
+                 if k == "error" and v != "<none>"]
+    return findings
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--measure", action="store_true", help="take the six jjs readings, ~4 s")
     ap.add_argument("--measure-launch", action="store_true",
                     help="take the two launch readings — two real Fijis, ~80 s")
     ap.add_argument("--compare", action="store_true", help="re-measure the jjs arms and diff")
-    ap.add_argument("--check", action="store_true", help="--compare, plus the footgun check")
+    ap.add_argument("--check", action="store_true",
+                    help="footgun + committed-table shape, offline; --compare too with --live-jjs")
+    ap.add_argument("--live-jjs", action="store_true",
+                    help="re-measure the six jjs arms (what --compare does); also PYFIJI_LIVE_FIJI=1")
     args = ap.parse_args(argv)
-    if not (args.measure or args.measure_launch or args.compare or args.check):
-        ap.error("one of --measure, --measure-launch, --compare, --check")
+    if not (args.measure or args.measure_launch or args.compare or args.check or args.live_jjs):
+        ap.error("one of --measure, --measure-launch, --compare, --check, --live-jjs")
+    live = args.live_jjs or os.environ.get("PYFIJI_LIVE_FIJI") == "1"
 
     findings = footgun_findings()
     for line in findings:
@@ -305,7 +367,16 @@ def main(argv=None) -> int:
         write(rows, keep_arms=ARMS)
         print(f"wrote {len(rows)} launch cells to {REFERENCE.relative_to(REPO)}")
         report(rows)
-    bad = compare() if (args.compare or args.check) else 0
+    bad = 0
+    if args.check:
+        shape = reference_findings()
+        for line in shape:
+            print(f"REFERENCE: {line}")
+        bad += len(shape)
+    if args.compare or args.live_jjs or (args.check and live):
+        bad += compare()
+    elif args.check:
+        print("DECLINED jjs: not run -- pass --live-jjs or set PYFIJI_LIVE_FIJI=1")
     if args.check and findings:
         return 1
     return 1 if bad else 0

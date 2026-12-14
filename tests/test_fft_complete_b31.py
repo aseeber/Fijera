@@ -161,25 +161,15 @@ def test_color_processor_get_and_set_brightness_matches_ij1_reference():
         )
 
 
-def test_color_processor_brightness_matches_live_jjs_oracle(tmp_path):
-    if not (JJS_EXE.exists() and IJ_JAR.exists()):
-        return
-    px = np.array(
-        [
-            [
-                0xFF102030, 0xFFFE8001, 0x004080C0, 0xFF7F7F7F,
-            ],
-            [
-                0xFF000000, 0xFFFFFFFF, 0xFF010203, 0xFFC86432,
-            ],
-        ],
-        dtype=np.uint32,
-    )
-    new_b = np.array(
-        [[-0.25, 0.125, 0.875, 0.0], [1.0, 1.25, 0.5, 0.6]],
-        dtype=np.float32,
-    )
+def _brightness_oracle(tmp_path, px, new_b):
+    """Run the ColorProcessor brightness oracle under contained `jjs`; return its JSON.
+
+    Headless, UTF-8, a disposable `user.home` and `cwd` both under `tmp_path`, so the JVM can
+    neither open a window nor read `~/.imagej/IJ_Prefs.txt` or an `IJ_Prefs.txt` in the caller's cwd.
+    """
     js_path = tmp_path / "brightness_oracle.js"
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
     js_path.write_text(
         "\n".join(
             [
@@ -202,12 +192,62 @@ def test_color_processor_brightness_matches_live_jjs_oracle(tmp_path):
         encoding="utf-8",
     )
     res = subprocess.run(
-        [str(JJS_EXE), "-J-Djava.awt.headless=true", "-cp", str(IJ_JAR), str(js_path)],
+        [
+            str(JJS_EXE),
+            "-J-Djava.awt.headless=true",
+            "-J-Dfile.encoding=UTF-8",
+            f"-J-Duser.home={home}",
+            "-cp",
+            str(IJ_JAR),
+            str(js_path),
+        ],
+        cwd=str(tmp_path),
         capture_output=True,
         text=True,
         check=True,
+        timeout=300,
     )
-    oracle = json.loads(res.stdout.strip().splitlines()[-1])
+    return json.loads(res.stdout.strip().splitlines()[-1])
+
+
+_ORACLE_PX = np.array(
+    [
+        [0xFF102030, 0xFFFE8001, 0x004080C0, 0xFF7F7F7F],
+        [0xFF000000, 0xFFFFFFFF, 0xFF010203, 0xFFC86432],
+    ],
+    dtype=np.uint32,
+)
+_ORACLE_NEW_B = np.array(
+    [[-0.25, 0.125, 0.875, 0.0], [1.0, 1.25, 0.5, 0.6]],
+    dtype=np.float32,
+)
+
+
+def test_the_brightness_oracle_runs_contained(tmp_path, monkeypatch):
+    """The oracle's command line, asserted offline: no window, no real home, no caller cwd."""
+    seen = []
+
+    def fake_run(argv, **kwargs):
+        seen.append((list(argv), kwargs))
+        return subprocess.CompletedProcess(argv, 0, '{"b": [1], "c": [2]}\n', "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert _brightness_oracle(tmp_path, _ORACLE_PX, _ORACLE_NEW_B) == {"b": [1], "c": [2]}
+    [(argv, kwargs)] = seen
+    flags = argv[1:argv.index("-cp")]
+    assert "-J-Djava.awt.headless=true" in flags
+    assert "-J-Dfile.encoding=UTF-8" in flags
+    assert f"-J-Duser.home={tmp_path / 'home'}" in flags
+    assert pathlib.Path(argv[0]) == JJS_EXE
+    assert kwargs["cwd"] == str(tmp_path)
+
+
+@pytest.mark.fiji_live
+def test_color_processor_brightness_matches_live_jjs_oracle(tmp_path):
+    if not (JJS_EXE.exists() and IJ_JAR.exists()):
+        pytest.skip(f"no jjs at {JJS_EXE} or no {IJ_JAR.name}")
+    oracle = _brightness_oracle(tmp_path, _ORACLE_PX, _ORACLE_NEW_B)
+    px, new_b = _ORACLE_PX, _ORACLE_NEW_B
     plane = Plane(px, COLOR_RGB)
     np.testing.assert_array_equal(
         color_processor.get_brightness(plane).pixels.ravel(),

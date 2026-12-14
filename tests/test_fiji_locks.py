@@ -558,14 +558,180 @@ def test_the_planted_specimen_is_never_written_where_it_could_be_committed():
     assert pi.cwd_for("repo") == REPO
 
 
-def test_compare_re_measures_the_jjs_arms_and_agrees():
-    """The whole `jjs` half, re-taken live in six JVMs. ~4 s, and it is the reference tier.
+def _fake_jjs(seen):
+    """A `subprocess.run` that records the call and writes the probe's output file itself."""
+    def run(argv, **kwargs):
+        seen.append((list(argv), kwargs))
+        pathlib.Path(argv[-1]).write_text("prefs_dir\tsomewhere\n", encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    return run
 
-    Skips rather than fails without the install: the reference is committed, the Fiji is not.
+
+def _no_process(*args, **kwargs):
+    raise AssertionError(f"an offline --check started a process: {args[:1]}")
+
+
+def test_every_probe_is_headless_utf8_and_given_a_disposable_home(tmp_path, monkeypatch):
+    """The containment, asserted on the command line rather than trusted to a docstring.
+
+    A `jjs` without `-Duser.home` reads the real `~/.imagej/IJ_Prefs.txt` on the home rung, and
+    one without `java.awt.headless` is a desktop process. The working directory is still the
+    condition's own -- `cwd` is the variable under test, so containment must not move it.
     """
-    if not pi.JRE.exists():
-        pytest.skip(f"no bundled JRE at {pi.JRE}")
+    monkeypatch.setattr(pi, "WORK", tmp_path / "work")
+    seen = []
+    monkeypatch.setattr(pi.subprocess, "run", _fake_jjs(seen))
+    explicit = tmp_path / "chosen-home"
+    assert pi.probe("planted", "early") == {"prefs_dir": "somewhere"}
+    pi.probe("bare", "late", home_dir=explicit)
+    pi.probe("repo", "early")
+    homes = []
+    for (argv, kwargs), condition in zip(seen, ("planted", "bare", "repo"), strict=True):
+        flags = argv[1:argv.index("-cp")]
+        assert "-J-Djava.awt.headless=true" in flags
+        assert "-J-Dfile.encoding=UTF-8" in flags
+        home = [f.split("=", 1)[1] for f in flags if f.startswith("-J-Duser.home=")]
+        assert len(home) == 1, flags
+        assert pathlib.Path(home[0]) != pathlib.Path.home(), "the real home is the thing contained"
+        homes.append(home[0])
+        assert kwargs["cwd"] == str(pi.cwd_for(condition))
+    assert homes == [str(pi.default_home()), str(explicit), str(pi.default_home())]
+    assert pi.default_home().is_relative_to(tmp_path / "work"), "the default lives under WORK"
+    assert seen[2][1]["cwd"] == str(REPO)
+
+
+def test_the_bare_check_declines_jjs_and_launches_nothing(monkeypatch, capsys):
+    """An unattended sweep runs `--check`; it gets the footgun and the table's shape, and an
+    announced omission in place of six JVMs."""
+    monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    monkeypatch.setattr(pi.subprocess, "run", _no_process)
+    monkeypatch.setattr(pi, "probe", _no_process)
+    monkeypatch.setattr(pi, "footgun_findings", lambda: [])
+    assert pi.main(["--check"]) == 0
+    out = capsys.readouterr().out
+    assert "DECLINED jjs: not run -- pass --live-jjs or set PYFIJI_LIVE_FIJI=1" in out
+    assert "jjs" in dict(entry.split(":", 1) for entry in pi.DECLINES)
+
+
+def test_the_bare_check_still_fails_on_a_footgun(monkeypatch, capsys):
+    """Declining the re-measurement is not declining the guard: a stray `IJ_Prefs.txt` is red."""
+    monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    monkeypatch.setattr(pi, "probe", _no_process)
+    monkeypatch.setattr(pi, "footgun_findings",
+                        lambda: ["X:\\IJ_Prefs.txt exists -- it captures every instrument"])
+    assert pi.main(["--check"]) == 1
+    out = capsys.readouterr().out
+    assert "FOOTGUN: X:\\IJ_Prefs.txt exists" in out
+    assert "DECLINED jjs" in out
+
+
+@pytest.mark.parametrize("damage, expect", [
+    (lambda lines: [ln for ln in lines if not ln.startswith("bare\tlate\t")],
+     "bare/late: no committed rows"),
+    (lambda lines: [ln.replace("\terror\t<none>", "\terror\tboom") if ln.startswith("repo\tearly")
+                    else ln for ln in lines], "repo/early: committed error 'boom'"),
+    (lambda lines: [*lines, "planted\tearly\tmarker"], "malformed row"),
+], ids=["missing-pair", "error-row", "corrupt-row"])
+def test_the_bare_check_still_fails_on_a_damaged_committed_table(
+        tmp_path, monkeypatch, capsys, damage, expect):
+    monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    monkeypatch.setattr(pi, "probe", _no_process)
+    monkeypatch.setattr(pi, "footgun_findings", lambda: [])
+    ref = tmp_path / "prefs-isolation.tsv"
+    lines = pi.REFERENCE.read_text(encoding="utf-8").splitlines()
+    ref.write_text("\n".join(damage(lines)) + "\n", encoding="utf-8")
+    monkeypatch.setattr(pi, "REFERENCE", ref)
+    assert pi.main(["--check"]) == 1
+    out = capsys.readouterr().out
+    assert expect in out
+    assert "DECLINED jjs" in out
+
+
+def test_the_bare_check_fails_when_the_committed_table_is_missing(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    monkeypatch.setattr(pi, "footgun_findings", lambda: [])
+    monkeypatch.setattr(pi, "REFERENCE", tmp_path / "absent.tsv")
+    assert pi.main(["--check"]) == 1
+    assert "no reference at" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv, env", [
+    (["--check", "--live-jjs"], None),
+    (["--check"], "1"),
+    (["--compare"], None),
+], ids=["flag", "env", "compare"])
+def test_every_live_opt_in_reaches_compare_and_declines_nothing(monkeypatch, capsys, argv, env):
+    if env is None:
+        monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    else:
+        monkeypatch.setenv("PYFIJI_LIVE_FIJI", env)
+    monkeypatch.setattr(pi, "footgun_findings", lambda: [])
+    called = []
+    monkeypatch.setattr(pi, "compare", lambda: called.append(True) or 0)
+    assert pi.main(argv) == 0
+    assert called == [True]
+    assert "DECLINED" not in capsys.readouterr().out
+
+
+@pytest.mark.fiji_live
+@pytest.mark.xfail(strict=True, reason=(
+    "headless jjs loads no IJ_Prefs.txt (ij/Menus.java:1343 skips IJ.init when headless), so the "
+    "22 content cells the committed non-headless table holds read as defaults -- measured "
+    "2026-12-14; flips to a pass once prefs_isolation.js loads the file itself"))
+def test_compare_re_measures_the_jjs_arms_and_agrees():
+    """The whole `jjs` half, re-taken live in six contained JVMs. ~4 s, and it is the reference tier.
+
+    Skips rather than fails without the install: the reference is committed, the Fiji is not. And
+    skips in another checkout, because `cwd` names the checkout the reading was taken in.
+    """
+    if not (pi.JRE.exists() and pi.IJ_JAR.exists()):
+        pytest.skip(f"no bundled JRE at {pi.JRE} or no {pi.IJ_JAR.name}")
+    if rows()[("repo", "early", "cwd")] != str(REPO):
+        pytest.skip(f"the committed reading was taken in {rows()[('repo', 'early', 'cwd')]}, "
+                    f"not this checkout ({REPO}); the isolated probe below covers it here")
     done = subprocess.run([sys.executable, str(REPO / "tools" / "prefs_isolation.py"), "--compare"],
                           cwd=str(REPO), capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "0 disagreeing" in done.stdout
+
+
+@pytest.mark.fiji_live
+def test_a_live_contained_probe_picks_the_rung_and_loads_no_preferences(tmp_path, monkeypatch):
+    """Real headless `jjs`, every directory it can see under `tmp_path`: both rungs, both arms.
+
+    The disposable home is `WORK` itself, so the probe's own redaction is the witness that
+    `-Duser.home` was honoured: a `bare` cwd of `<home>\\bare` can only mean `user.home` was
+    `WORK`, never `~`. Asserted against each probe's own cwd rather than the committed table, so
+    a worktree is not a red.
+
+    And the finding the containment costs, pinned so it cannot pass silently: under headless no
+    preferences file is *loaded* at all (`ij/Menus.java:1343`), even the planted one -- the rung
+    is still chosen, but the marker and the key count read as nothing.
+    """
+    if not (pi.JRE.exists() and pi.IJ_JAR.exists()):
+        pytest.skip(f"no bundled JRE at {pi.JRE} or no {pi.IJ_JAR.name}")
+    real = pathlib.Path.home() / ".imagej" / "IJ_Prefs.txt"
+    stamp = real.stat().st_mtime_ns if real.exists() else None
+    monkeypatch.setattr(pi, "WORK", tmp_path / "work")
+    home = pi.WORK
+    pi.stage()
+    (home / ".imagej").mkdir()
+    (home / ".imagej" / "IJ_Prefs.txt").write_text(
+        "#fixture\n.pyfiji.probe149=home-fixture\n", encoding="utf-8")
+    for arm in pi.ARMS:
+        bare = pi.probe("bare", arm, home_dir=home)
+        assert bare["error"] == "<none>", bare
+        assert bare["cwd"] == "<home>\\bare", "user.home was not the disposable directory"
+        assert bare["planted_in_cwd"] == "false"
+        assert bare["prefs_dir"] == "<home>\\.imagej"
+        assert bare["custom_prefs_path"] == "null"
+        planted = pi.probe("planted", arm, home_dir=home)
+        assert planted["error"] == "<none>", planted
+        assert planted["cwd"] == "<home>\\planted"
+        assert planted["planted_in_cwd"] == "true"
+        assert planted["prefs_dir"] == "<home>\\planted"
+        assert planted["custom_prefs_path"] == "<home>\\planted/IJ_Prefs.txt"
+        for reading in (bare, planted):
+            assert (reading["ij_prefs_size"], reading["marker"], reading["options"]) == (
+                "0", "<absent>", "<absent>"), "headless now loads preferences: revisit the xfail"
+    assert (real.stat().st_mtime_ns if real.exists() else None) == stamp
