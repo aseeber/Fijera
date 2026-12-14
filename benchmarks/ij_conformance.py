@@ -28,8 +28,10 @@ Guarded javassist redefinitions mirror desktop IJ1 and are reported in
 ``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
 null labels (GenericDialog.java:659), text areas and image choices read the macro options
 (``fix_hgd_text``/``fix_hgd_image``), and option-driven dialogs use the headless factory
-for nonblocking construction (``fix_hgd_nonblocking``) and register directory strings
-(``fix_hgd_dir_field``). ``Analyzer.displayResults`` returns when there
+for nonblocking construction (``fix_hgd_nonblocking``) and register directory and file strings
+(``fix_hgd_dir_field``/``fix_hgd_file_field``). ``ChannelArranger`` and ``AVI_Reader`` skip
+their AWT field wiring when the headless dialog has no field (``fix_command_dialogs``,
+``cmd=...``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
 emulates TextWindows for show, measurement, activation, rename and close. A
@@ -199,7 +201,7 @@ if (job.patch) {
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
     // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
     // only once, by the single hgd.toClass(...) below.
-    var patchHgd = job.fix_hgd_dir_field !== false;
+    var patchHgd = job.fix_hgd_dir_field !== false || job.fix_hgd_file_field !== false;
     if (job.fix_hgd !== false || job.fix_hgd_text !== false) {
         patchHgd = true;
     }
@@ -255,6 +257,23 @@ if (job.patch) {
                     "  addStringField($1, ij.IJ.addSeparator($2), columns); return;" +
                     "}");
                 notes.push("dir-field-ok");
+            }
+            // GenericDialog.java:361-370 registers the path as a string field before
+            // the headless return; the patcher's addFileField drops it, so AVI_Reader's
+            // getNextString (AVI_Reader.java:533) read past an empty list.
+            if (job.fix_hgd_file_field !== false) {
+                var strT = pool.get("java.lang.String");
+                hgd.getDeclaredMethod("addFileField", Java.to([strT, strT], "javassist.CtClass[]")).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  int columns = $2!=null ? Math.max($2.length(), 25) : 25;" +
+                    "  if (columns>60) columns = 60;" +
+                    "  addStringField($1, $2, columns); return;" +
+                    "}");
+                hgd.getDeclaredMethod("addFileField", Java.to([strT, strT, CtClass.intType], "javassist.CtClass[]")).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  addStringField($1, $2, $3); return;" +
+                    "}");
+                notes.push("file-field-ok");
             }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
             hgdNote = notes.join(",");
@@ -633,6 +652,68 @@ if (job.patch) {
             patchNote = "preinit-ok";
         } catch (e) {
             patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+        }
+    }
+    // Command dialogs that reach into the AWT fields of their GenericDialog. The
+    // patcher's HeadlessGenericDialog returns null from getStringFields and
+    // getNumericFields, so the field wiring alone NPE'd before showDialog. Each guard
+    // fires only on a null field in a headless JVM and is scoped to one method; macro
+    // option parsing, validation and the command's real work run unchanged.
+    if (job.fix_command_dialogs !== false) {
+        try {
+            var CL2 = Java.type("java.lang.ClassLoader");
+            var flc2 = CL2.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc2.setAccessible(true);
+            if (flc2.invoke(loader, "ij.plugin.ChannelArranger") !== null ||
+                flc2.invoke(loader, "ij.plugin.AVI_Reader") !== null) {
+                hgdNote += " cmd=FAILED-already-loaded";
+            } else {
+                var cmdPool = new (Java.type("javassist.ClassPool"))(true);
+                cmdPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var MethodCall = Java.type("javassist.expr.MethodCall");
+                var Editor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var headless = "java.awt.GraphicsEnvironment.isHeadless()";
+                // Each table maps "Class.method" -> replacement for one call site kind.
+                function guardCalls(method, table) {
+                    var hits = {};
+                    method.instrument(new Editor({
+                        edit: function (m) {
+                            if (!(m instanceof MethodCall)) return;
+                            var key = m.getClassName() + "." + m.getMethodName();
+                            if (table[key] === undefined) return;
+                            m.replace(table[key]);
+                            hits[key] = (hits[key] || 0) + 1;
+                        }
+                    }));
+                    for (var k in table)
+                        if (!hits[k]) throw new Error(method.getLongName() + " has no call to " + k);
+                }
+                // ChannelArranger.java:37-47. The thumbnails canvas and panel construct
+                // headlessly; the order field is a null element of a null Vector.
+                var ca = cmdPool.get("ij.plugin.ChannelArranger");
+                guardCalls(ca.getDeclaredMethod("run", Java.to([cmdPool.get("java.lang.String")], "javassist.CtClass[]")), {
+                    "java.util.Vector.elementAt":
+                        "if (" + headless + " && ($0==null || $1>=$0.size())) $_ = null; else $_ = $proceed($$);",
+                    "java.awt.TextField.addTextListener":
+                        "if (!(" + headless + " && $0==null)) $proceed($$);"
+                });
+                // AVI_Reader.java:525-527,544-546. An empty Last field reads as "0"
+                // (reading to the end); with no field the dialog's own default stands.
+                var avi = cmdPool.get("ij.plugin.AVI_Reader");
+                guardCalls(avi.getDeclaredMethod("showDialog"), {
+                    "java.util.Vector.lastElement":
+                        "if (" + headless + " && ($0==null || $0.isEmpty())) $_ = null; else $_ = $proceed($$);",
+                    "java.awt.TextField.setText":
+                        "if (!(" + headless + " && $0==null)) $proceed($$);",
+                    "java.awt.TextField.getText":
+                        "if (" + headless + " && $0==null) $_ = \"0\"; else $_ = $proceed($$);"
+                });
+                ca.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                avi.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " cmd=channel-arranger-ok,avi-reader-ok";
+            }
+        } catch (e) {
+            hgdNote += " cmd=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
     // Emulate the desktop "Results" window. With no ImageJ frame IJ.getTextPanel() is
