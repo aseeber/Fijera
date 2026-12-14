@@ -23,6 +23,7 @@ from pyfiji.ext import (
     optical_flow,
     pathology,
     registration,
+    segmentation,
     smlm,
     spectral,
     timeseries,
@@ -854,6 +855,196 @@ class TestRegistrationAnalytical:
         aligned, shifts = registration.register_stack(api.from_numpy(frames))
         assert shifts == [zero, zero, zero]
         np.testing.assert_array_equal(api.to_numpy(aligned), frames)
+
+
+# ---------------------------------------------------------------------------
+# 13. Segmentation (point statistics, GLCM invariants, label expansion)
+# ---------------------------------------------------------------------------
+
+_RIPLEY_BOUNDS = (0.0, 100.0, 0.0, 150.0)
+
+
+def _ripley_points(n_inside, n_outside, seed):
+    """Uniform points in `_RIPLEY_BOUNDS` plus decoys strictly outside the window."""
+    rng = np.random.default_rng(seed)
+    inside = rng.uniform((0.0, 0.0), (100.0, 150.0), size=(n_inside, 2))
+    outside = np.concatenate(
+        [
+            np.column_stack([rng.uniform(100.5, 140.0, n_outside // 2), rng.uniform(0, 150, n_outside // 2)]),
+            np.column_stack([rng.uniform(0, 100, n_outside - n_outside // 2), rng.uniform(-30.0, -0.5, n_outside - n_outside // 2)]),
+        ]
+    )
+    pts = np.concatenate([inside, outside])
+    return pts[rng.permutation(len(pts))], inside
+
+
+def _brute_ripley_k(pts, radii, bounds):
+    """Independent O(N^2) reduced-sample (border) estimator of Ripley's K."""
+    y0, y1, x0, x1 = bounds
+    keep = (pts[:, 0] >= y0) & (pts[:, 0] <= y1) & (pts[:, 1] >= x0) & (pts[:, 1] <= x1)
+    p = pts[keep]
+    n = len(p)
+    area = (y1 - y0) * (x1 - x0)
+    out = []
+    for r in radii:
+        if n < 2 or r == 0.0:
+            out.append(0.0)
+            continue
+        border = np.minimum.reduce([p[:, 0] - y0, y1 - p[:, 0], p[:, 1] - x0, x1 - p[:, 1]])
+        focal = np.flatnonzero(border >= r)
+        if focal.size == 0:
+            out.append(math.nan)
+            continue
+        pairs = 0
+        for i in focal:
+            d = np.hypot(p[:, 0] - p[i, 0], p[:, 1] - p[i, 1])
+            d[i] = np.inf
+            pairs += int(np.count_nonzero(d <= r))
+        out.append(area * pairs / ((n - 1) * focal.size))
+    return np.array(out)
+
+
+class TestSegmentationAnalytical:
+    def test_ripley_k_hand_computed_window_and_edge_cases(self):
+        bounds = (0.0, 10.0, 0.0, 10.0)
+        pts = np.array([(5.0, 5.0), (5.0, 6.5), (9.5, 9.5), (50.0, 50.0)])
+        radii = [0.0, 0.4, 1.6, 6.0]
+        k, l_minus_r = segmentation.ripley_k(pts, radii, bounds=bounds)
+        # r=1.6: focal = the two central points (edge distance 5, 3.5), each sees the other:
+        # K = 100 * 2 / ((3 - 1) * 2) = 50. r=0.4: all 3 focal, no pairs. r=6: nobody is focal.
+        assert k[0] == 0.0 and k[1] == 0.0
+        assert k[2] == pytest.approx(50.0, abs=1e-12)
+        assert math.isnan(k[3]) and math.isnan(l_minus_r[3])
+        assert l_minus_r[2] == pytest.approx(math.sqrt(50.0 / math.pi) - 1.6, abs=1e-12)
+
+        # Fewer than two in-window points -> zeros and L - r = -r, even with outside decoys.
+        k1, l1 = segmentation.ripley_k(pts[[0, 3]], radii, bounds=bounds)
+        np.testing.assert_array_equal(k1, np.zeros(4))
+        np.testing.assert_array_equal(l1, -np.asarray(radii))
+        empty_k, empty_l = segmentation.ripley_k(pts, [], bounds=bounds)
+        assert empty_k.size == 0 and empty_l.size == 0
+
+    @pytest.mark.parametrize("n_inside", [300, 2048, 2049, 2300])
+    def test_ripley_k_matches_bruteforce_across_the_large_n_switch(self, n_inside):
+        # n_inside > 2048 exercises the chunked path that must agree with the dense one.
+        pts, _ = _ripley_points(n_inside, 40, seed=n_inside)
+        radii = np.array([0.0, 1.0, 2.5, 6.0, 12.0, 49.0, 60.0])
+        expected = _brute_ripley_k(pts, radii, _RIPLEY_BOUNDS)
+        k, l_minus_r = segmentation.ripley_k(pts, radii, bounds=_RIPLEY_BOUNDS)
+        assert k[0] == 0.0
+        assert np.isfinite(k[1:6]).all() and math.isnan(k[6])  # 60 > half the 100-high window
+        np.testing.assert_allclose(k, expected, rtol=1e-12, atol=0, equal_nan=True)
+        finite = np.isfinite(k)
+        np.testing.assert_allclose(
+            l_minus_r[finite], np.sqrt(k[finite] / np.pi) - radii[finite], rtol=1e-12, atol=1e-12
+        )
+        # Dropping the outside decoys must not change anything.
+        _, inside_only = _ripley_points(n_inside, 40, seed=n_inside)
+        k_inside, _ = segmentation.ripley_k(inside_only, radii, bounds=_RIPLEY_BOUNDS)
+        np.testing.assert_array_equal(k_inside, k)
+
+    def test_nearest_neighbor_distances_large_n_matches_bruteforce(self):
+        pts, _ = _ripley_points(2300, 0, seed=7)
+        expected = np.empty(len(pts))
+        for i in range(len(pts)):
+            d = np.hypot(pts[:, 0] - pts[i, 0], pts[:, 1] - pts[i, 1])
+            d[i] = np.inf
+            expected[i] = d.min()
+        got = segmentation.nearest_neighbor_distances(pts)
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=0)
+        assert segmentation.nearest_neighbor_distances(np.empty((0, 2))).shape == (0,)
+        assert segmentation.nearest_neighbor_distances([[3.0, 4.0]]).tolist() == [math.inf]
+        np.testing.assert_array_equal(
+            segmentation.nearest_neighbor_distances([[0.0, 0.0], [3.0, 4.0]]), [5.0, 5.0]
+        )
+
+    def test_clark_evans_index_donnelly_reference(self):
+        pts, inside = _ripley_points(2300, 60, seed=11)
+        y0, y1, x0, x1 = _RIPLEY_BOUNDS
+        n = len(inside)
+        nn = np.array(
+            [
+                np.delete(np.hypot(inside[:, 0] - p[0], inside[:, 1] - p[1]), i).min()
+                for i, p in enumerate(inside)
+            ]
+        )
+        area, perimeter = (y1 - y0) * (x1 - x0), 2 * ((y1 - y0) + (x1 - x0))
+        expected_dist = 0.5 * math.sqrt(area / n) + (0.0514 + 0.0412 / math.sqrt(n)) * perimeter / n
+        expected = nn.mean() / expected_dist
+        got = segmentation.clark_evans_index(pts, bounds=_RIPLEY_BOUNDS)
+        assert got == pytest.approx(expected, rel=1e-12)
+        # Uniform random (CSR) is near 1; the decoys outside the window are dropped first.
+        assert 0.95 < got < 1.05
+        assert math.isnan(segmentation.clark_evans_index(pts[:1], bounds=_RIPLEY_BOUNDS))
+        assert math.isnan(
+            segmentation.clark_evans_index(np.array([[5.0, 5.0], [500.0, 5.0]]), bounds=_RIPLEY_BOUNDS)
+        )
+
+    def test_glcm_checkerboard_is_entirely_off_diagonal(self):
+        yy, xx = np.mgrid[:16, :16]
+        board = ((yy + xx) % 2).astype(np.float64)
+        # levels=2: horizontal/vertical neighbours always differ -> p = [[0, .5], [.5, 0]].
+        axial = segmentation.glcm_features(board, distances=(1,), angles=(0.0, 90.0), levels=2)
+        assert axial["contrast"] == pytest.approx(1.0, abs=1e-12)
+        assert axial["dissimilarity"] == pytest.approx(1.0, abs=1e-12)
+        assert axial["homogeneity"] == pytest.approx(0.5, abs=1e-12)
+        assert axial["asm"] == pytest.approx(0.5, abs=1e-12)
+        assert axial["energy"] == pytest.approx(math.sqrt(0.5), abs=1e-12)
+        assert axial["entropy"] == pytest.approx(math.log(2.0), abs=1e-12)
+        assert axial["correlation"] == pytest.approx(-1.0, abs=1e-12)
+        # With 32 levels the two populated bins are 0 and 31: contrast 31^2, dissimilarity 31.
+        wide = segmentation.glcm_features(board, distances=(1,), angles=(0.0, 90.0), levels=32)
+        assert wide["contrast"] == pytest.approx(31.0**2, abs=1e-9)
+        assert wide["dissimilarity"] == pytest.approx(31.0, abs=1e-12)
+        assert wide["homogeneity"] == pytest.approx(1.0 / (1.0 + 31.0**2), abs=1e-12)
+        # Diagonal neighbours (45/135 deg) and distance 2 share parity -> purely diagonal GLCM.
+        for kwargs in ({"distances": (1,), "angles": (45.0, 135.0)}, {"distances": (2,), "angles": (0.0, 90.0)}):
+            same = segmentation.glcm_features(board, levels=2, **kwargs)
+            assert same["contrast"] == 0.0 and same["dissimilarity"] == 0.0
+            assert same["homogeneity"] == pytest.approx(1.0, abs=1e-12)
+            assert same["correlation"] == pytest.approx(1.0, abs=1e-12)
+
+    def test_glcm_constant_image_closed_form(self):
+        feats = segmentation.glcm_features(np.full((9, 11), 7.0))
+        assert feats == {
+            "contrast": 0.0,
+            "dissimilarity": 0.0,
+            "homogeneity": 1.0,
+            "asm": 1.0,
+            "energy": 1.0,
+            "correlation": 1.0,
+            "entropy": 0.0,
+        }
+
+    @pytest.mark.parametrize(
+        ("shape", "seeds"),
+        [((11, 21), ((5, 3), (5, 17))), ((21, 11), ((3, 5), (17, 5)))],
+    )
+    @pytest.mark.parametrize("distance", [4.0, 8.0, math.inf])
+    def test_expand_labels_splits_two_seeds_on_the_bisector(self, shape, seeds, distance):
+        labels = np.zeros(shape, dtype=np.int32)
+        labels[seeds[0]], labels[seeds[1]] = 1, 2
+        grid = np.indices(shape).reshape(2, -1).T
+        d1 = np.hypot(*(grid - np.array(seeds[0])).T).reshape(shape)
+        d2 = np.hypot(*(grid - np.array(seeds[1])).T).reshape(shape)
+        axis = int(np.argmax(np.abs(np.subtract(*seeds))))
+        mid = (seeds[0][axis] + seeds[1][axis]) // 2
+        coord = np.indices(shape)[axis]
+
+        expanded = segmentation.expand_labels(labels, distance=distance)
+        assert expanded.dtype == np.int32
+        assert expanded[seeds[0]] == 1 and expanded[seeds[1]] == 2
+        np.testing.assert_array_equal(d1 == d2, coord == mid)  # the bisector is the tie set
+        assert np.all(expanded[coord < mid][d1[coord < mid] <= distance] == 1)
+        assert np.all(expanded[coord > mid][d2[coord > mid] <= distance] == 2)
+        assert np.all(expanded[coord < mid][d1[coord < mid] > distance] == 0)
+        assert np.all(expanded[coord > mid][d2[coord > mid] > distance] == 0)
+        tie = (coord == mid) & (np.minimum(d1, d2) <= distance)
+        assert np.all(np.isin(expanded[tie], [1, 2]))
+        assert np.all(expanded[(coord == mid) & ~tie] == 0)
+        # An all-True mask takes the same exact-Voronoi path.
+        masked = segmentation.expand_labels(labels, distance=distance, mask=np.ones(shape, bool))
+        np.testing.assert_array_equal(masked, expanded)
 
 
 # ---------------------------------------------------------------------------
