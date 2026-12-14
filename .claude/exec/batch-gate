@@ -5,19 +5,16 @@
 #   e.g. bash F:/PyFiji/.claude/exec/batch-gate F:/PyFiji/.claude/worktrees/batch-2026-11-20 \
 #                                             F:/PyFiji/.scratch/batch-2026-11-20-gate
 #
-# It takes about two hours (2026-11-12: pytest 86 min, check_sweep 6, check_clauses 31,
-# redaction_sweep 4 s), so start it where it outlives your conversation: a Terminal tab, with
-# Git Bash's full path ("C:\Program Files\Git\bin\bash.exe"; a bare `bash` on PATH may be WSL).
-# Watch only <output folder>/summary.txt: it ends with a line DONE.
-#
 # Runs, in the worktree, through .claude/exec/py:
-#   pytest -q -rf, with tests/test_launch_provenance.py ignored (it drives jjs against the
-#     Fiji install and has stalled for over an hour);
+#   pytest -q -rfE (with tests/test_launch_provenance.py ignored) and explicit
+#     batch_gate_report ledger + phase timing plugin;
 #   tools/check_sweep.py --check, tools/check_clauses.py --check, tools/redaction_sweep.py --check.
-# Each step has a wall-clock cap so no step can hang the close.
+# Each step has a wall-clock cap so no step can hang the close. Set BATCH_GATE_PYTEST_CAP
+# (default 7200) to override the pytest timeout in seconds.
 #
-# Afterwards <output folder>/unexpected-reds.txt lists pytest reds that are in neither
-# .claude/ralph/known-red.txt nor .claude/exec/worktree-known-red.txt. Those are the batch's.
+# Reconciles pytest-ledger.jsonl, pytest-phase-timings.json, pytest.log, and known-red lists
+# into pytest-completion.json, gate-verdict.json, unexpected-reds.txt, and summary.txt.
+# Exits 0 only on PASS or PASS_WITH_KNOWN_REDS; exits nonzero on FAIL or INCOMPLETE.
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,31 +23,58 @@ mkdir -p "$out"
 cd "$wt" || { echo "batch-gate: no worktree at $wt" >&2; exit 2; }
 py="bash $here/py"
 
+if command -v cygpath >/dev/null 2>&1; then
+    here_win="$(cygpath -w "$here")"
+    out_win="$(cygpath -w "$out")"
+else
+    here_win="$here"
+    out_win="$out"
+fi
+
+pytest_cap="${BATCH_GATE_PYTEST_CAP:-7200}"
+
 step() {  # name cap_seconds command...
     local name="$1" cap="$2"; shift 2
     local t0; t0=$(date +%s)
     echo "$(date -Iseconds) start $name" >> "$out/timeline.txt"
-    timeout "$cap" "$@" > "$out/$name.log" 2>&1
+    timeout --kill-after=30 "$cap" "$@" > "$out/$name.log" 2>&1
     local rc=$?
     local t1; t1=$(date +%s)
-    echo "$(date -Iseconds) end $name rc=$rc secs=$((t1 - t0))" >> "$out/timeline.txt"
-    echo "$name rc=$rc secs=$((t1 - t0))" >> "$out/summary.txt"
+    local secs=$((t1 - t0))
+    echo "$(date -Iseconds) end $name rc=$rc secs=$secs" >> "$out/timeline.txt"
+    echo "$name rc=$rc secs=$secs" >> "$out/summary.txt"
+    printf '%s\t%s\t%s\n' "$name" "$rc" "$secs" >> "$out/steps.tsv"
+    return "$rc"
 }
 
-: > "$out/summary.txt"; : > "$out/timeline.txt"
+: > "$out/summary.txt"; : > "$out/timeline.txt"; : > "$out/steps.tsv"
 echo "head $(git rev-parse HEAD)" >> "$out/summary.txt"
 T0=$(date +%s)
 
-step pytest 7200 $py -m pytest -q -rf -p no:cacheprovider --ignore=tests/test_launch_provenance.py
-step check_sweep 3600 $py tools/check_sweep.py --check
-step check_clauses 5400 $py tools/check_clauses.py --check
-step redaction_sweep 1800 $py tools/redaction_sweep.py --check
+export BATCH_GATE_OUT="$out_win"
+export BATCH_GATE_DEADLINE_EPOCH="$(( $(date +%s) + pytest_cap ))"
+step pytest "$pytest_cap" $py -c \
+    "import sys, pytest; sys.path.insert(0, sys.argv[1]); raise SystemExit(pytest.main(sys.argv[2:]))" \
+    "$here_win" -q -rfE -p no:cacheprovider -p batch_gate_report \
+    --ignore=tests/test_launch_provenance.py tests/
+pytest_rc=$?
+unset BATCH_GATE_OUT BATCH_GATE_DEADLINE_EPOCH
+
+if [ "$pytest_rc" -eq 124 ] || [ "$pytest_rc" -eq 137 ]; then
+    $py "$here_win/batch_gate_report.py" --kill-orphan "$out_win" >> "$out/timeline.txt" 2>&1 || true
+fi
+
+step check_sweep 3600 $py tools/check_sweep.py --check || true
+step check_clauses 5400 $py tools/check_clauses.py --check || true
+step redaction_sweep 1800 $py tools/redaction_sweep.py --check || true
 
 echo "total secs=$(( $(date +%s) - T0 ))" >> "$out/summary.txt"
-grep -E '^(FAILED|ERROR) ' "$out/pytest.log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u > "$out/pytest-failed.txt"
-cat "$here/../ralph/known-red.txt" "$here/worktree-known-red.txt" 2>/dev/null \
-    | grep -vE '^\s*(#|$)' | sed -E 's/[[:space:]].*//' | sort -u > "$out/known-red-all.txt"
-comm -23 "$out/pytest-failed.txt" "$out/known-red-all.txt" > "$out/unexpected-reds.txt"
-echo "unexpected pytest reds: $(wc -l < "$out/unexpected-reds.txt") (listed in unexpected-reds.txt)" >> "$out/summary.txt"
-tail -n 1 "$out/pytest.log" >> "$out/summary.txt"
+
+$py "$here_win/batch_gate_report.py" --reconcile "$out_win" \
+    --pytest-cap "$pytest_cap" \
+    --known-red "$here_win/../ralph/known-red.txt" \
+    --known-red "$here_win/worktree-known-red.txt" >> "$out/summary.txt"
+gate_rc=$?
+
 echo "DONE" >> "$out/summary.txt"
+exit "$gate_rc"
