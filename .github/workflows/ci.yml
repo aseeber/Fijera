@@ -74,31 +74,7 @@ jobs:
           fi
           wf_out="$(mktemp -d)"
           python workflows/run.py --out-dir "${wf_out}"
-          python - "${wf_out}" <<'PY'
-          import collections
-          import json
-          import pathlib
-          import sys
-
-          sb = pathlib.Path(sys.argv[1]) / "scoreboard.json"
-          if not sb.is_file():
-              raise SystemExit(f"missing {sb}")
-          data = json.loads(sb.read_text(encoding="utf-8"))
-          steps = data.get("steps", [])
-          counts = collections.Counter(r.get("outcome") for r in steps)
-          wrong = counts.get("wrong", 0)
-          error = counts.get("error", 0)
-          absent = counts.get("absent", 0)
-          passed = counts.get("pass", 0)
-          print(
-              f"workflows: {passed} pass, {wrong} wrong, {error} error, "
-              f"{absent} absent, {counts.get('refused', 0)} refused ({len(steps)} total)"
-          )
-          if wrong != 0 or error != 0 or absent != 0:
-              raise SystemExit(
-                  f"workflow gate failed: {wrong} wrong, {error} error, {absent} absent"
-              )
-          PY
+          python workflows/validate_scoreboard.py "${wf_out}/scoreboard.json"
 
       - name: Run pre-release verification gate
         shell: bash
