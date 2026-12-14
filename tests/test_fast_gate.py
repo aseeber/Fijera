@@ -61,6 +61,7 @@ def test_fast_gate_script_exists_uses_lf_and_parses_cleanly():
     text = raw.decode("utf-8")
     assert text.startswith("#!/usr/bin/env bash\n")
     assert "workflows/run.py" in text
+    assert "workflows/validate_scoreboard.py" in text
     assert "tests/test_provenance.py" in text
 
     # Prefer a real `bash -n`. Git Bash cannot start in some restricted environments
