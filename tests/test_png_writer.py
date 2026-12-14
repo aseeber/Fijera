@@ -671,3 +671,142 @@ def test_every_file_this_port_writes_is_one_pillow_reads_back_to_the_same_pixels
         back = np.asarray(decoded.convert("RGBA"))
         assert back.shape == (case[3], case[2], 4), case
         assert back[:, :, :3].any(), case
+
+
+# ------------------------------------------- identity-ramp palettes (JDK 8u322, measured)
+def _identity(size):
+    return np.column_stack([np.arange(size)] * 3).astype(np.uint8)
+
+
+def _two_rows(size):
+    last = size - 1
+    return np.array([[0, 1, last, 0, last, 1, 0], [last, 1, 0, 1, 0, last, 1]], dtype=np.uint8)
+
+
+def _ramp_grid(size):
+    return np.array([[(x + 3 * y) % size for x in range(16)] for y in range(16)], dtype=np.uint8)
+
+
+def _color256_probe():
+    packed = np.zeros((2, 7), dtype=np.uint32)
+    for y in range(2):
+        for x in range(7):
+            packed[y, x] = ((x * 37) << 16) | ((y * 91 + x) << 8) | (x * 11)
+    return packed
+
+
+#: Bundled JDK 8u322 `ImageIO.write` over an `IndexColorModel(8, size, ...)` BufferedImage built
+#: on the 256-entry default ramp's sample model, as ByteProcessor.createBufferedImage does.
+#: (name, size, pixels, transparent, IHDR colour type, sha256)
+_JDK_IDENTITY = {
+    "id2": (2, "small", -1, 0, "6da42102e1f09bb53d99e09611dd45a849a4484435c6d7b63084303c8f3400f9"),
+    "id4": (4, "small", -1, 0, "349427cad3b0f6c4367014009b9f9da573bc6548c7a8b9cbae88d069363c63ec"),
+    "id16": (16, "small", -1, 0, "52653a61c6756985ed1db7c93b6458449651cc65089bb19fa29f88b4910e6739"),
+    "id17": (17, "small", -1, 0, "b7b925e66bdcbb3642678ca09d587272a3cfa9c79c63d083eb88bac6680e977d"),
+    "id255": (255, "small", -1, 0, "c5e613bfd86a5b2a457015008203d52792e3c38a4176a628aace592cf6be1856"),
+    "id256": (256, "small", -1, 0, "85d52c9bf4a4fefe1cd3a3590de444a45263f528bd8e41e1d21cd0f11cab2a78"),
+    # a pixel value at or beyond len(palette) is written as the same raw sample
+    "id16_oor": (16, "oor", -1, 0, "b871bdecbf76d370b14b7a117b3441daf3996f073e989f492fa10e07c3abdade"),
+    "id255_oor": (255, "oor", -1, 0, "e7d1d8c604c06ef072dd8cf0b07e8a7b4c7ada4615a9eca21bc0c8f1be317ebe"),
+}
+
+
+def _identity_pixels(size, shape):
+    pixels = _two_rows(size)
+    if shape == "oor":
+        pixels[1, 6] = 255
+    return pixels
+
+
+@pytest.mark.parametrize("name", sorted(_JDK_IDENTITY))
+def test_an_opaque_identity_ramp_is_a_greyscale_png_like_the_jdks(name):
+    size, shape, transparent, colour_type, sha = _JDK_IDENTITY[name]
+    blob = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, _identity_pixels(size, shape),
+                                        _identity(size), transparent))
+    assert blob[24:26] == bytes([8, colour_type])
+    assert b"PLTE" not in blob and b"tRNS" not in blob
+    assert hashlib.sha256(blob).hexdigest() == sha
+
+
+@pytest.mark.parametrize("name,palette,sha", [
+    ("rev16", (15 - np.arange(16)), "db34fff961abccb6fb02796ddb898bf8d39f7081937edaf06ccf961fe5357b60"),
+    ("stretch16", np.arange(16) * 17, "7b4c00fd26f1509f6953a10ca2e5e3d9c251043d1a9e18ff39fb4f6b0407fc82"),
+])
+def test_a_non_identity_grey_ramp_stays_a_palette_png(name, palette, sha):
+    colours = np.column_stack([palette] * 3).astype(np.uint8)
+    blob = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, _ramp_grid(16), colours))
+    assert blob[24:26] == bytes([8, 3])
+    assert _chunk_data(blob, b"PLTE") == colours.tobytes()
+    assert hashlib.sha256(blob).hexdigest() == sha
+
+
+def test_a_transparent_identity_ramp_stays_on_the_palette_path():
+    """The JDK writes these as colour type 4 (grey + alpha), which this encoder has no kind for.
+
+    Measured sha256 of the JDK's file for a 16-entry identity map with `transparent=1` over the
+    16x16 ramp grid is `83d7a073...ffe44` (IHDR colour type 4); the brief for this change
+    promotes only the opaque case, so the transparent one is pinned here as the known
+    difference and not as parity.
+    """
+    blob = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, _ramp_grid(16), _identity(16), 1))
+    assert blob[24:26] == bytes([8, 3])
+    assert _chunk_data(blob, b"tRNS") == b"\x00"
+
+
+def test_color_256_control_is_an_rgb_png_like_the_jdks():
+    blob = enc.encode(enc.BufferedImage(enc.TYPE_INT_RGB, _color256_probe()))
+    assert blob[24:26] == bytes([8, 2])
+    assert hashlib.sha256(blob).hexdigest() == (
+        "cab816466cf4d0984bc43b014d61c13b18a09bcaa07ea9297ef2959ad1b38267")
+
+
+_LIVE_JS = """
+var BI=Java.type("java.awt.image.BufferedImage"),ICM=Java.type("java.awt.image.IndexColorModel"),
+ Raster=Java.type("java.awt.image.Raster"),DBB=Java.type("java.awt.image.DataBufferByte"),
+ IO=Java.type("javax.imageio.ImageIO"),File=Java.type("java.io.File"),BA=Java.type("byte[]");
+var cases=%s; var out=%s;
+function arr(a){var b=new BA(a.length);for(var i=0;i<a.length;i++)b[i]=a[i];return b;}
+var ident=[];for(var i=0;i<256;i++)ident.push(i);
+var def=new ICM(8,256,arr(ident),arr(ident),arr(ident));
+for (var k in cases){var c=cases[k];var h=c.px.length,w=c.px[0].length;var n=c.pal.length;
+ var r=[],g=[],b=[];for(var i=0;i<n;i++){r.push(c.pal[i]);g.push(c.pal[i]);b.push(c.pal[i]);}
+ var flat=[];for(var y=0;y<h;y++)for(var x=0;x<w;x++)flat.push(c.px[y][x]);
+ var sm=def.createCompatibleWritableRaster(1,1).getSampleModel().createCompatibleSampleModel(w,h);
+ var ras=Raster.createWritableRaster(sm,new DBB(arr(flat),w*h,0),null);
+ var cm=new ICM(8,n,arr(r),arr(g),arr(b));
+ IO.write(new BI(cm,ras,false,null),"png",new File(out+"/"+k+".png"));}
+"""
+
+
+@pytest.mark.fiji_live
+def test_live_jdk_imageio_agrees_with_the_identity_ramp_rule(tmp_path):
+    """Direct comparison against the bundled JDK 8u322, headless, in a scratch home and cwd."""
+    import json
+    import subprocess
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "benchmarks"))
+    import ij_conformance as ic
+
+    try:
+        exe = ic.resolve_jjs()
+    except Exception as exc:  # no Fiji on this machine
+        pytest.skip(f"no bundled JDK: {exc}")
+    cases = {}
+    for size in (2, 4, 16, 17, 255, 256):
+        cases[f"id{size}"] = dict(pal=list(range(size)), px=_two_rows(size).tolist())
+    cases["id16_oor"] = dict(pal=list(range(16)), px=_identity_pixels(16, "oor").tolist())
+    cases["rev16"] = dict(pal=[15 - i for i in range(16)], px=_ramp_grid(16).tolist())
+    cases["id256_ramp"] = dict(pal=list(range(256)), px=_ramp_grid(256).tolist())
+    out, home, cwd = tmp_path / "out", tmp_path / "home", tmp_path / "cwd"
+    for d in (out, home, cwd):
+        d.mkdir()
+    script = tmp_path / "live.js"
+    script.write_text(_LIVE_JS % (json.dumps(cases), json.dumps(out.as_posix())), encoding="utf-8")
+    subprocess.run([str(exe), "-J-Djava.awt.headless=true", f"-J-Duser.home={home}",
+                    "-J-Dfile.encoding=UTF-8", str(script)],
+                   cwd=str(cwd), check=True, capture_output=True, timeout=300)
+    for name, case in cases.items():
+        palette = np.column_stack([case["pal"]] * 3).astype(np.uint8)
+        mine = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL,
+                                            np.array(case["px"], dtype=np.uint8), palette))
+        assert mine == (out / f"{name}.png").read_bytes(), name

@@ -194,6 +194,10 @@ def encode(image: BufferedImage) -> bytes:
             f"measured are {', '.join(sorted(IHDR_FOR))} (docs/wayfinder/png-reference.tsv), "
             f"which is every type ij.plugin.PNG_Writer constructs")
     colour_type, bit_depth = IHDR_FOR[image.kind]
+    if colour_type == 3 and _is_opaque_identity_ramp(image):
+        # Measured on bundled JDK 8u322: an opaque `palette[i] == (i, i, i)` map of any length
+        # is written as 8-bit greyscale (colour type 0, no PLTE) with the raw indices as samples.
+        colour_type = 0
     height, width = int(image.pixels.shape[0]), int(image.pixels.shape[1])
 
     chunks = [_ihdr(width, height, bit_depth, colour_type)]
@@ -211,6 +215,23 @@ def encode(image: BufferedImage) -> bytes:
         chunks.append(_chunk(b"IDAT", stream[start:start + IDAT_CHUNK]))
     chunks.append(_chunk(b"IEND", b""))
     return SIGNATURE + b"".join(chunks)
+
+
+def _is_opaque_identity_ramp(image: BufferedImage) -> bool:
+    """True for an untransparent palette whose entry `i` is `(i, i, i)` — the JDK's grey case.
+
+    A transparent entry (`transparent >= 0`) is left on the palette path, and so is every
+    non-identity grey ramp; both measured as colour type 3 or 4 and neither is promoted here.
+    """
+    palette = image.palette
+    if palette is None or int(image.transparent) >= 0:
+        return False
+    palette = np.asarray(palette)
+    if palette.ndim != 2 or palette.shape[1] != 3 or not 1 <= len(palette) <= 256:
+        return False
+    ramp = np.arange(len(palette))
+    return bool(np.array_equal(palette[:, 0], ramp) and np.array_equal(palette[:, 1], ramp)
+                and np.array_equal(palette[:, 2], ramp))
 
 
 def _chunk(kind: bytes, data: bytes) -> bytes:
