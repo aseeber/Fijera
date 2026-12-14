@@ -114,10 +114,10 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
         assert pkg in text, f"ci.yml missing Ubuntu dependency {pkg}"
     assert "QT_QPA_PLATFORM=offscreen" in text
 
-    # Workflow scoreboard check (0 wrong, 0 error, 0 absent) + Tier-1 fast pytest suite
+    # Workflow scoreboard check delegated to the strict validator + Tier-1 fast pytest suite
     assert "workflows/run.py" in text
-    for outcome in ("wrong", "error", "absent"):
-        assert outcome in text
+    assert "workflows/validate_scoreboard.py" in text
+    assert "wrong != 0 or error != 0 or absent != 0" not in text
     for test_path in EXPECTED_TIER1_FAST_TESTS:
         assert test_path in text, f"ci.yml missing Tier-1 fast test {test_path}"
 
