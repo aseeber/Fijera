@@ -17,6 +17,7 @@ import pytest
 from pyfiji import api
 from pyfiji.ext import (
     analysis3d,
+    classify,
     colocalization,
     deconvolution,
     denoise,
@@ -2322,6 +2323,306 @@ def test_scipy_profiling_gaussian_smoothing_and_radial_means_match_ndimage():
     labels = np.where(labels < 0, 0, np.minimum(labels, 14) + 1)
     expected = ndimage.mean(values, labels=labels, index=np.arange(1, 16))
     np.testing.assert_allclose(res.profile, expected, rtol=0, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 20. Classify (feature bank, forest evaluation, metrics, JSON round trip)
+# ---------------------------------------------------------------------------
+
+
+def _discrete_gaussian_kernel(sigma):
+    """Normalised Gaussian taps `exp(-i^2 / 2 sigma^2)` for `|i| <= ceil(3 sigma)` (classify's)."""
+    rad = max(1, int(math.ceil(3.0 * sigma)))
+    offsets = np.arange(-rad, rad + 1, dtype=np.float64)
+    taps = np.exp(-0.5 * (offsets / sigma) ** 2)
+    return offsets, taps / taps.sum()
+
+
+# Hand-built CART tree, all probabilities dyadic: root splits on feature 1 at 0.5; its right child
+# splits on feature 0 at -0.25. Rows with `f <= threshold` go left (inclusive).
+_BRANCHED_TREE = {
+    "feature": [1, -1, 0, -1, -1],
+    "threshold": [0.5, 0.0, -0.25, 0.0, 0.0],
+    "left": [1, -1, 3, -1, -1],
+    "right": [2, -1, 4, -1, -1],
+    "probs": [[0.5, 0.5], [1.0, 0.0], [0.5, 0.5], [0.75, 0.25], [0.0, 1.0]],
+}
+_LEAF_TREE = {
+    "feature": [-1],
+    "threshold": [0.0],
+    "left": [-1],
+    "right": [-1],
+    "probs": [[0.25, 0.75]],
+}
+
+
+class TestClassifyValidation:
+    def test_reflect_indices_are_mirror_without_edge_repeat(self):
+        np.testing.assert_array_equal(classify._reflect_indices(4, 2), [2, 1, 0, 1, 2, 3, 2, 1])
+        # Pads longer than the axis keep reflecting back and forth with period 2 (n - 1).
+        np.testing.assert_array_equal(
+            classify._reflect_indices(3, 5), [1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1]
+        )
+        np.testing.assert_array_equal(classify._reflect_indices(1, 2), [0, 0, 0, 0, 0])
+        # numpy's "reflect" padding is the same mirror.
+        base = np.arange(6)
+        np.testing.assert_array_equal(
+            base[classify._reflect_indices(6, 3)], np.pad(base, 3, mode="reflect")
+        )
+
+    def test_central_and_second_differences_with_reflection(self):
+        values = np.array([1.0, 4.0, 9.0, 16.0])
+        # Padded with mirror: [4, 1, 4, 9, 16, 9].
+        np.testing.assert_array_equal(classify._central_diff_axis(values, 0), [0.0, 4.0, 6.0, 0.0])
+        np.testing.assert_array_equal(
+            classify._second_diff_axis(values, 0), [6.0, 2.0, 2.0, -14.0]
+        )
+        # Single-sample axes have no neighbours.
+        np.testing.assert_array_equal(classify._central_diff_axis(np.array([5.0]), 0), [0.0])
+        np.testing.assert_array_equal(classify._second_diff_axis(np.array([5.0]), 0), [0.0])
+        # The axis argument is honoured on a 2D array.
+        grid = np.tile(values, (3, 1))
+        np.testing.assert_array_equal(
+            classify._second_diff_axis(grid, 1), np.tile([6.0, 2.0, 2.0, -14.0], (3, 1))
+        )
+        np.testing.assert_array_equal(classify._second_diff_axis(grid, 0), np.zeros((3, 4)))
+
+    def test_gaussian_blur_is_normalised_separable_and_sigma_zero_is_identity(self):
+        rng = np.random.default_rng(20)
+        image = rng.normal(0.0, 1.0, (9, 11))
+        same = classify._gaussian_blur_nd(image, 0)
+        np.testing.assert_array_equal(same, image)
+        assert same is not image  # a copy, never an alias
+
+        # Impulse response far from the borders is the outer product of the normalised taps.
+        impulse = np.zeros((21, 21))
+        impulse[10, 10] = 1.0
+        offsets, taps = _discrete_gaussian_kernel(1.0)
+        rad = len(offsets) // 2
+        blurred = classify._gaussian_blur_nd(impulse, 1.0)
+        np.testing.assert_allclose(
+            blurred[10 - rad : 11 + rad, 10 - rad : 11 + rad], np.outer(taps, taps), atol=1e-15
+        )
+        assert float(blurred.sum()) == pytest.approx(1.0, abs=1e-12)
+
+        # Constants are preserved at the borders too (mirror reflection, unit-sum kernel).
+        np.testing.assert_allclose(
+            classify._gaussian_blur_nd(np.full((7, 5), 3.5), 2.0), 3.5, rtol=0, atol=1e-12
+        )
+
+    def test_sigma_validation_rejects_non_positive_and_malformed(self):
+        for bad in ([0.0], [-1.0], [1.0, 0.0], [float("nan")], [float("inf")], [True], ["1"], [], "1"):
+            with pytest.raises(ValueError):
+                classify._validate_sigmas(bad)
+        assert classify._validate_sigmas([1, 2.5, np.float32(4.0)]) == (1.0, 2.5, 4.0)
+        with pytest.raises(ValueError):
+            classify.extract_pixel_features_2d(np.zeros((8, 8)), sigmas=[0])
+        with pytest.raises(ValueError):
+            classify.extract_pixel_features_2d(np.zeros((8, 8)), features=["bogus"])
+
+    def test_quadratic_surface_features_are_exact(self):
+        # f = a y^2/2 + b y x + c x^2/2. A mirror-boundary Gaussian leaves the interior Hessian
+        # untouched and raises the surface by (a + c)/2 * v (v = discrete kernel variance), so
+        # the second differences give a, c, the mixed central difference gives b: exactly.
+        a, b, c = 2.0, 1.0, -1.0
+        surface = _quadratic_2d(a, b, c, shape=(48, 48))
+        sigmas = (1.0, 2.0)
+        stack, names = classify.extract_pixel_features_2d(
+            surface, sigmas=sigmas, features=("gaussian", "laplacian", "hessian")
+        )
+        assert stack.dtype == np.float32 and stack.shape == (8, 48, 48)
+        assert names == (
+            "gaussian_s1", "laplacian_s1", "hessian_l1_s1", "hessian_l2_s1",
+            "gaussian_s2", "laplacian_s2", "hessian_l1_s2", "hessian_l2_s2",
+        )  # fmt: skip
+        inner = (slice(10, -10), slice(10, -10))
+        half_trace, radius = 0.5 * (a + c), math.hypot(0.5 * (a - c), b)
+        for k, sigma in enumerate(sigmas):
+            gauss, lap, l1, l2 = stack[4 * k : 4 * k + 4]
+            s2 = sigma * sigma
+            offsets, taps = _discrete_gaussian_kernel(sigma)
+            variance = float(np.sum(taps * offsets**2))
+            np.testing.assert_allclose(
+                gauss[inner], (surface + 0.5 * (a + c) * variance)[inner], rtol=0, atol=2e-3
+            )
+            np.testing.assert_allclose(lap[inner], s2 * (a + c), rtol=0, atol=1e-5)
+            # Eigenvalues of s^2 [[a, b], [b, c]], ordered l1 >= l2.
+            np.testing.assert_allclose(l1[inner], s2 * (half_trace + radius), rtol=0, atol=1e-5)
+            np.testing.assert_allclose(l2[inner], s2 * (half_trace - radius), rtol=0, atol=1e-5)
+            assert np.all(l1 >= l2)
+
+    def test_linear_ramp_gradient_and_constant_image_features(self):
+        yy, xx = np.mgrid[0:40, 0:40].astype(np.float64)
+        stack, names = classify.extract_pixel_features_2d(
+            3.0 * xx + 4.0 * yy, sigmas=(1.0,), features=("gradient",)
+        )
+        assert names == ("gradient_s1",)
+        np.testing.assert_allclose(stack[0][8:-8, 8:-8], 5.0, rtol=0, atol=1e-4)
+
+        flat, flat_names = classify.extract_pixel_features_2d(np.full((24, 24), 6.0), sigmas=(1.0,))
+        assert flat_names[0] == "gaussian_s1"
+        for name, plane in zip(flat_names, flat, strict=True):
+            expected = 6.0 if name.startswith("gaussian") else 0.0
+            np.testing.assert_allclose(plane, expected, rtol=0, atol=1e-6, err_msg=name)
+
+    def test_compute_metrics_with_unequal_and_absent_classes(self):
+        # Class 2 never occurs and is never predicted: its F1 and IoU are 0/0 -> 0.0 (counted
+        # in the macro average over all three classes).
+        y_true = np.array([0, 0, 0, 0, 0, 1, 1, 1])
+        y_pred = np.array([0, 0, 0, 0, 1, 1, 1, 0])
+        metrics = classify._compute_metrics(
+            y_true, y_pred, 3, 0.5, ("fa", "fb"), np.array([1.0, 3.0])
+        )
+        np.testing.assert_array_equal(metrics.confusion_matrix, [[4, 1, 0], [1, 2, 0], [0, 0, 0]])
+        assert metrics.accuracy == pytest.approx(6.0 / 8.0, abs=1e-15)
+        # class 0: tp 4, fp 1, fn 1; class 1: tp 2, fp 1, fn 1.
+        assert metrics.macro_f1 == pytest.approx((8.0 / 10.0 + 4.0 / 6.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.mean_iou == pytest.approx((4.0 / 6.0 + 2.0 / 4.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.oob_accuracy == 0.5
+        assert metrics.feature_importances == {"fa": 0.25, "fb": 0.75}
+
+        # A class that is predicted but absent from the truth has tp = 0 -> F1 = IoU = 0.
+        metrics = classify._compute_metrics(
+            np.array([0, 0, 1, 1]), np.array([0, 2, 1, 1]), 3, None, ("f",), np.zeros(1)
+        )
+        np.testing.assert_array_equal(metrics.confusion_matrix, [[1, 0, 1], [0, 2, 0], [0, 0, 0]])
+        assert metrics.accuracy == 0.75
+        assert metrics.macro_f1 == pytest.approx((2.0 / 3.0 + 1.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.mean_iou == pytest.approx((0.5 + 1.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.oob_accuracy is None
+        assert metrics.feature_importances == {"f": 0.0}  # zero raw importance stays zero
+
+        empty = classify._compute_metrics(
+            np.array([], dtype=np.int64), np.array([], dtype=np.int64), 2, None, ("f",), np.zeros(1)
+        )
+        assert empty.accuracy == 0.0 and empty.macro_f1 == 0.0 and empty.mean_iou == 0.0
+        np.testing.assert_array_equal(empty.confusion_matrix, np.zeros((2, 2)))
+
+    def test_evaluate_tree_exact_dyadic_leaves(self):
+        # Leaf-only tree: every sample receives the root probabilities.
+        rows = np.array([[0.0, 5.0, -3.0], [1.0, -1.0, 2.0]])
+        np.testing.assert_array_equal(
+            classify._evaluate_tree(_LEAF_TREE, rows), np.tile([0.25, 0.75], (3, 1))
+        )
+        # Columns are (f0, f1) per sample.
+        rows = np.array(
+            [
+                [9.0, -0.25, 0.0, -1.0, 0.0],  # f0
+                [0.5, 0.75, 0.75, 0.25, -7.0],  # f1
+            ]
+        )
+        # f1 <= 0.5 -> leaf 1 (equality goes left); else f0 <= -0.25 -> leaf 3, otherwise leaf 4.
+        expected = [[1.0, 0.0], [0.75, 0.25], [0.0, 1.0], [1.0, 0.0], [1.0, 0.0]]
+        np.testing.assert_array_equal(classify._evaluate_tree(_BRANCHED_TREE, rows), expected)
+        assert classify._evaluate_tree(_BRANCHED_TREE, np.empty((2, 0))).shape == (0, 2)
+
+    def test_evaluate_forest_averages_trees_and_rows_sum_to_one(self):
+        rows = np.array([[0.0, -0.25, 3.0], [0.9, 0.9, 0.1]])
+        forest = classify._evaluate_forest([_LEAF_TREE, _BRANCHED_TREE], rows)
+        assert forest.dtype == np.float32 and forest.shape == (3, 2)
+        # Branched tree gives leaf 4 = [0, 1], leaf 3 = [.75, .25], leaf 1 = [1, 0] on the rows.
+        expected = 0.5 * (np.array([[0.25, 0.75]] * 3) + [[0.0, 1.0], [0.75, 0.25], [1.0, 0.0]])
+        np.testing.assert_array_equal(forest, expected.astype(np.float32))
+        np.testing.assert_allclose(forest.sum(axis=1), 1.0, atol=1e-6)
+        assert classify._evaluate_forest([_LEAF_TREE], np.empty((2, 0))).shape == (0, 2)
+        with pytest.raises(ValueError):
+            classify._evaluate_forest([], rows)
+
+        # A forest trained from scratch also yields float32 rows summing to 1.
+        rng = np.random.default_rng(3)
+        x = np.stack([np.linspace(-1.0, 1.0, 40), rng.normal(0.0, 1.0, 40)], axis=1)
+        y = (x[:, 0] > 0.0).astype(np.int32)
+        trees, metrics = classify._train_random_forest(
+            x, y, 2, ("f0", "f1"), n_trees=7, max_depth=4, min_samples_leaf=1, seed=11
+        )
+        probs = classify._evaluate_forest(trees, np.ascontiguousarray(x.T))
+        np.testing.assert_allclose(probs.sum(axis=1), 1.0, atol=1e-6)
+        assert int(metrics.confusion_matrix.sum()) == 40
+        assert metrics.accuracy == pytest.approx(float(np.trace(metrics.confusion_matrix)) / 40.0)
+        assert metrics.accuracy >= 0.9
+        assert sum(metrics.feature_importances.values()) == pytest.approx(1.0, abs=1e-12)
+        assert metrics.feature_importances["f0"] > metrics.feature_importances["f1"]
+
+    def test_classifier_json_round_trip_is_exact(self):
+        # Pixel model built by hand around the dyadic trees and a computed metrics record.
+        metrics = classify._compute_metrics(
+            np.array([0, 0, 1, 1]), np.array([0, 1, 1, 1]), 2, 0.75, ("f0", "f1"), np.array([1.0, 1.0])
+        )
+        pixel = classify.PixelClassifierModel(
+            trees=[_LEAF_TREE, _BRANCHED_TREE],
+            classes=(1, 2),
+            class_names=("bg", "fg"),
+            feature_names=("f0", "f1"),
+            sigmas=(1.0, 2.5),
+            features=("gaussian", "hessian"),
+            ndim=2,
+            metrics=metrics,
+            seed=7,
+        )
+        text = classify.classifier_to_json(pixel)
+        loaded = classify.classifier_from_json(text)
+        assert isinstance(loaded, classify.PixelClassifierModel)
+        assert loaded.trees == pixel.trees
+        assert (loaded.classes, loaded.class_names, loaded.feature_names) == (
+            pixel.classes, pixel.class_names, pixel.feature_names,
+        )  # fmt: skip
+        assert (loaded.sigmas, loaded.features, loaded.ndim, loaded.seed) == (
+            pixel.sigmas, pixel.features, 2, 7,
+        )  # fmt: skip
+        assert loaded.metrics.accuracy == metrics.accuracy
+        assert loaded.metrics.oob_accuracy == 0.75
+        np.testing.assert_array_equal(loaded.metrics.confusion_matrix, metrics.confusion_matrix)
+        assert loaded.metrics.feature_importances == metrics.feature_importances
+        assert classify.classifier_to_json(loaded) == text  # text-level fixed point
+
+        rng = np.random.default_rng(1)
+        rows = rng.normal(0.0, 1.0, (2, 50))
+        np.testing.assert_array_equal(
+            classify._evaluate_forest(loaded.trees, rows),
+            classify._evaluate_forest(pixel.trees, rows),
+        )
+
+    def test_object_classifier_prediction_survives_json_round_trip(self, tmp_path):
+        rng = np.random.default_rng(8)
+        area = np.concatenate([rng.normal(20.0, 2.0, 30), rng.normal(60.0, 2.0, 30)])
+        circ = rng.uniform(0.0, 1.0, 60)
+        rows = [{"Area": float(a), "Circ": float(c)} for a, c in zip(area, circ, strict=True)]
+        labels = ["small"] * 30 + ["large"] * 30
+        model = classify.train_object_classifier(rows, labels, n_trees=9, seed=5)
+        assert model.classes == ("large", "small")  # sorted class order
+        before, before_probs = classify.predict_object_classes(
+            model, rows, return_probabilities=True
+        )
+        assert float(np.mean(before == np.array(labels))) >= 0.95
+        np.testing.assert_allclose(before_probs.sum(axis=1), 1.0, atol=1e-6)
+
+        path = tmp_path / "object_model.json"
+        text = classify.classifier_to_json(model, path)
+        assert path.read_text(encoding="utf-8") == text
+        for source in (text, str(path), path):
+            loaded = classify.classifier_from_json(source)
+            assert isinstance(loaded, classify.ObjectClassifierModel)
+            after, after_probs = classify.predict_object_classes(
+                loaded, rows, return_probabilities=True
+            )
+            np.testing.assert_array_equal(after, before)
+            np.testing.assert_array_equal(after_probs, before_probs)  # bitwise float32
+        with pytest.raises(TypeError):
+            classify.classifier_to_json("not a model")
+        with pytest.raises(ValueError):
+            classify.classifier_from_json('{"version": 1}')
+
+
+def test_scipy_classify_gaussian_reflection():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(21)
+    image = rng.normal(0.0, 1.0, (17, 13))
+    # Integer sigma: ceil(3 sigma) == int(3 sigma + 0.5) == scipy's radius at truncate=3, and
+    # scipy's "mirror" mode is the same edge-excluding reflection as `_reflect_indices`.
+    for sigma in (1, 2):
+        ours = classify._gaussian_blur_nd(image, float(sigma))
+        theirs = ndimage.gaussian_filter(image, sigma, mode="mirror", truncate=3.0)
+        np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-12)
 
 
 # ---------------------------------------------------------------------------
