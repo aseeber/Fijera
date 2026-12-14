@@ -5,6 +5,25 @@ All notable changes to Fijera (formerly PyFiji) are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Pre-release engineering after `0.5.0` (Waves 13–19); the version stays `0.5.0`.
+
+### Added
+
+- **Conformance and CI:** `batch-gate` ledger with `pytest-completion.json`, `gate-verdict.json` and phase timings; shared `workflows/validate_scoreboard.py`; portable 3-jar CI conformance grown `17 -> 50 -> 108` `MATCH_EXACT` specs; Tier-1 CI matrix grown `153 -> 172 -> 200` files plus an isolated `formats-zarr` job (`zarr` 2 and 3).
+- **Formats, I/O and memory:** CZI and Zarr v2/v3 readers (`dimension_names`, atomic staging), RGB16 and grayscale PNG parity, numeric TIFF `int16` / `int32` / `uint32` / bilevel, JDK 8u322 ZIP64 parity retiring `ZipOutputStream` refusals (`83 -> 81` `NotTranscribed` defs), and a 2D-tiled `segmentation.py`.
+- **Layer B, CLI and packaging:** analytical validation suites grown `12 -> 21`, batch safety and QC thumbnails, pipeline provenance, `--doctor` Zarr checks and `fijera._alias`, `fijera[...]` install hints, `python_script_corpus` memory pass and `api_bench --scaling`, wheel / one-folder / license checks.
+
+### Changed
+
+- Patched headless conformance `111 -> 117/240` `MATCH_EXACT` after `GenericDialog`, `ChannelArranger`, `AVI_Reader`, `ResultsTable` and `Calibrator` fixes; `ij_conformance.py` now fails closed and runs in a headless containment.
+- Unpatched oracle parity now covers `14/14` selected macros.
+
+### Fixed
+
+- Wave 13/15 TIFF and PNG decoder digests verified headless against ImageJ.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
