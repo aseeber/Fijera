@@ -49,6 +49,35 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_bench_core.py",
     "tests/test_ij_conformance.py",
     "tests/test_virtual_stack.py",
+    # Admitted in Stage 2 (W19.3): fast pure-Python files measured at <~3s each.
+    "tests/test_png_writer.py",
+    "tests/test_tiff_numeric_w15.py",
+    "tests/test_zip_output_stream.py",
+    "tests/test_workflow_scoreboard.py",
+    "tests/test_fijera_alias_order.py",
+    "tests/test_ij_command_dialogs.py",
+    "tests/test_ij_calibration_options.py",
+    "tests/test_zarr_reader_integrity.py",
+    "tests/test_commands.py",
+    "tests/test_composite_image.py",
+    "tests/test_dicom.py",
+    "tests/test_fft.py",
+    "tests/test_fitter.py",
+    "tests/test_generic_dialog.py",
+    "tests/test_hyper_stack_maker.py",
+    "tests/test_lut_loader.py",
+    "tests/test_memory_monitor.py",
+    "tests/test_non_blocking_dialogs.py",
+    "tests/test_prefs.py",
+    "tests/test_results_table.py",
+    "tests/test_roi.py",
+    "tests/test_roi_decoder.py",
+    "tests/test_toolbar.py",
+    "tests/test_undo.py",
+    "tests/test_opener_missing_file.py",
+    "tests/test_unknown_run_command.py",
+    "tests/test_macro_1_54p_fidelity.py",
+    "tests/test_clipboard.py",
 )
 
 
@@ -151,7 +180,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 172, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 200, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
@@ -284,3 +313,22 @@ def test_ui_fonts_cross_platform_fallback_chain_and_resolution(tmp_path: pathlib
             live_resolved,
             *[fam for fam in ui_fonts.fallback_families() if fam != live_resolved],
         ]
+
+
+def test_formats_zarr_job_and_bare_tier1_install_purity() -> None:
+    """`formats-zarr` covers zarr 2 and 3; the ordinary test/headless jobs never install optional readers."""
+    text = CI_WORKFLOW.read_text(encoding="utf-8")
+    start = text.index("\n  formats-zarr:\n")
+    end = text.index("\n  packaging:\n")
+    zarr_job = text[start:end]
+    assert '"zarr>=2.16,<3"' in zarr_job and '"zarr>=3,<4"' in zarr_job
+    assert "fail-fast: false" in zarr_job
+    assert 'pip install "${{ matrix.zarr-spec }}"' in zarr_job
+    assert "tests/test_ome_zarr_writer.py" in zarr_job
+    assert "tests/test_zarr_reader_integrity.py" in zarr_job
+    test_job = text[text.index("\n  test:\n"):start]
+    headless_job = text[text.index("\n  headless:\n"):]
+    for job in (test_job, headless_job):
+        for line in job.splitlines():
+            if "pip install" in line:
+                assert not re.search(r"\b(zarr|nd2|czifile|readlif)\b", line), line
