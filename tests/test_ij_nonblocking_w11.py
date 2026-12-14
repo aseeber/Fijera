@@ -112,7 +112,8 @@ def test_dialog_corpus_preserves_table_and_version_failures(runner):
     for row in rows:
         assert "dir-field-ok" in row["ij1_patch"] and "nonblocking-ok" in row["ij1_patch"]
         assert "lifecycle-ok,selection-ok" in row["ij1_patch"]
-        assert row["ij1_patch"].endswith("rw=results-window-sync-ok")
+        assert "rw=results-window-sync-ok" in row["ij1_patch"]
+        assert "FAILED" not in row["ij1_patch"]
     gating, version, folder = rows
     assert gating["classification"] == "MATCH_EXACT" and gating["n_shared_metrics"] == 8
     assert gating["ij1_metrics"] == {

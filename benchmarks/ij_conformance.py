@@ -31,7 +31,8 @@ null labels (GenericDialog.java:659), text areas and image choices read the macr
 for nonblocking construction (``fix_hgd_nonblocking``) and register directory and file strings
 (``fix_hgd_dir_field``/``fix_hgd_file_field``). ``ChannelArranger`` and ``AVI_Reader`` skip
 their AWT field wiring when the headless dialog has no field (``fix_command_dialogs``,
-``cmd=...``). ``Analyzer.displayResults`` returns when there
+``cmd=...``); ``Calibrator`` skips its Open/Save button panel (``fix_calibrator_panel``,
+``cal=...``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
 emulates TextWindows for show, measurement, activation, rename and close, and
@@ -887,6 +888,52 @@ if (job.patch) {
             }
         } catch (e) {
             hgdNote += " rw=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
+    // Analyze>Calibrate... builds its Open.../Save... button panel before the dialog
+    // reads any option (Calibrator.java:100,123-133); new Panel() throws HeadlessException.
+    // Headless only, the panel is null and never added. The macro option reads
+    // (Calibrator.java:109-114) and calibrate(imp) (Calibrator.java:137) are untouched.
+    if (job.fix_calibrator_panel !== false) {
+        try {
+            var CL3 = Java.type("java.lang.ClassLoader");
+            var flc3 = CL3.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc3.setAccessible(true);
+            if (flc3.invoke(loader, "ij.plugin.filter.Calibrator") !== null) {
+                hgdNote += " cal=FAILED-already-loaded";
+            } else {
+                var calPool = new (Java.type("javassist.ClassPool"))(true);
+                calPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var CalCall = Java.type("javassist.expr.MethodCall");
+                var CalEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var calHeadless = "java.awt.GraphicsEnvironment.isHeadless()";
+                // "Class.method" -> replacement; a call site that has gone is an error.
+                var guardCalibratorCalls = function (method, table) {
+                    var hits = {};
+                    method.instrument(new CalEditor({
+                        edit: function (m) {
+                            if (!(m instanceof CalCall)) return;
+                            var key = m.getClassName() + "." + m.getMethodName();
+                            if (table[key] === undefined) return;
+                            m.replace(table[key]);
+                            hits[key] = (hits[key] || 0) + 1;
+                        }
+                    }));
+                    for (var k in table)
+                        if (!hits[k]) throw new Error(method.getLongName() + " has no call to " + k);
+                };
+                var calc = calPool.get("ij.plugin.filter.Calibrator");
+                guardCalibratorCalls(calc.getDeclaredMethod("showDialog", Java.to([calPool.get("ij.ImagePlus")], "javassist.CtClass[]")), {
+                    "ij.plugin.filter.Calibrator.makeButtonPanel":
+                        "if (" + calHeadless + ") $_ = null; else $_ = $proceed($$);",
+                    "ij.gui.GenericDialog.addPanel":
+                        "if (!(" + calHeadless + " && $1==null)) $proceed($$);"
+                });
+                calc.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " cal=calibrator-ok";
+            }
+        } catch (e) {
+            hgdNote += " cal=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
 }
