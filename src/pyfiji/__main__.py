@@ -365,9 +365,29 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
     return 0                                                     # ImageJ.java:798
 
 
+#: Domain errors a headless run reports as `prog: error: ...` with exit 1. `OSError`
+#: already covers `FileNotFoundError` and `NotADirectoryError`; `batch.py` and
+#: `pipeline.py` raise `RuntimeError`. Programmer bugs (`TypeError`, `KeyError`,
+#: `AttributeError`) are deliberately not here and keep their traceback.
+_EXPECTED_RUN_ERRORS = (OSError, ValueError, RuntimeError)
+
+#: Defaults for the `--batch-folder` options whose argparse default is `None`, so that
+#: "supplied" can be told from "defaulted" however the flag was abbreviated.
+_BATCH_FOLDER_DEFAULTS = {
+    "pattern": "*.tif*",
+    "pyramid_levels": 1,
+    "zarr_format": 2,
+    "downsample_mode": "mean",
+}
+
+
 def _run_batch_folder(args, *, prog: str = "pyfiji"):
     """Run `--batch-folder` headlessly across a directory without Qt."""
     from pyfiji.ext.batch import format_batch_text, run_batch_folder
+
+    def _opt(name):
+        value = getattr(args, name)
+        return _BATCH_FOLDER_DEFAULTS[name] if value is None else value
 
     macro_path = None
     macro_arg = None
@@ -382,7 +402,7 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
             eval_code=args.eval,
             run_command=args.run,
             macro_arg=macro_arg,
-            pattern=args.pattern,
+            pattern=_opt("pattern"),
             recursive=args.recursive,
             out_dir=args.out_dir,
             virtual=args.virtual,
@@ -392,11 +412,11 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
             report_path=args.report,
             qc_report_path=args.qc_report,
             output_format=args.output_format,
-            pyramid_levels=args.pyramid_levels,
-            zarr_format=args.zarr_format,
-            downsample_mode=args.downsample_mode,
+            pyramid_levels=_opt("pyramid_levels"),
+            zarr_format=_opt("zarr_format"),
+            downsample_mode=_opt("downsample_mode"),
         )
-    except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
+    except _EXPECTED_RUN_ERRORS as exc:
         print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1
 
@@ -421,7 +441,7 @@ def _run_pipeline_cli(args, *, prog: str = "pyfiji"):
             dry_run=args.dry_run,
             report_path=args.report,
         )
-    except (FileNotFoundError, NotADirectoryError, ValueError, RuntimeError, OSError) as exc:
+    except _EXPECTED_RUN_ERRORS as exc:
         print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1
 
@@ -465,7 +485,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="run a declarative JSON or YAML pipeline headless and exit")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override a pipeline variable for --pipeline (repeatable)")
-    ap.add_argument("--pattern", default="*.tif*", metavar="GLOB",
+    ap.add_argument("--pattern", default=None, metavar="GLOB",
                     help="comma-separated glob pattern(s) for --batch-folder (default: *.tif*)")
     ap.add_argument("--recursive", action="store_true",
                     help="recurse into subdirectories with --batch-folder")
@@ -485,11 +505,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="write an HTML QC report for --batch-folder or --inspect to PATH")
     ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
                     help="optional export format for --batch-folder (ome-zarr, ome-tiff, tiff, png)")
-    ap.add_argument("--pyramid-levels", type=int, default=1, metavar="N",
+    ap.add_argument("--pyramid-levels", type=int, default=None, metavar="N",
                     help="number of multiscale pyramid levels for OME-Zarr output (default: 1)")
-    ap.add_argument("--zarr-format", type=int, default=2, choices=(2, 3), metavar="VER",
+    ap.add_argument("--zarr-format", type=int, default=None, choices=(2, 3), metavar="VER",
                     help="Zarr format version for OME-Zarr output: 2 (v0.4) or 3 (v0.5) (default: 2)")
-    ap.add_argument("--downsample-mode", default="mean", choices=("mean", "max"),
+    ap.add_argument("--downsample-mode", default=None, choices=("mean", "max"),
                     help="2x pyramid downsampling mode for OME-Zarr output (default: mean)")
     ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
                     help="run a macro or script after startup (SCRIPT [ARG])")
@@ -513,6 +533,54 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         ap.error("--pipeline cannot be combined with --batch or --batch-folder")
     if args.qc_report is not None and args.inspect is None and args.batch_folder is None:
         ap.error("--qc-report requires --batch-folder or --inspect")
+    if args.batch_folder is None:
+        orphaned = [
+            flag
+            for flag, given in (
+                ("--pattern", args.pattern is not None),
+                ("--recursive", args.recursive),
+                ("--out-dir", args.out_dir is not None),
+                ("--virtual", args.virtual),
+                ("--fail-fast", args.fail_fast),
+                ("--resume", args.resume),
+                ("--output-format", args.output_format is not None),
+                ("--pyramid-levels", args.pyramid_levels is not None),
+                ("--zarr-format", args.zarr_format is not None),
+                ("--downsample-mode", args.downsample_mode is not None),
+            )
+            if given
+        ]
+        if orphaned:
+            ap.error(f"{', '.join(orphaned)} requires --batch-folder")
+        if args.pipeline is None:
+            if args.report is not None:
+                ap.error("--report requires --batch-folder or --pipeline")
+            if args.dry_run:
+                ap.error("--dry-run requires --batch-folder or --pipeline")
+    diagnostics = [
+        flag
+        for flag, given in (
+            ("--info", args.info),
+            ("--list-plugins", args.list_plugins),
+            ("--inspect", args.inspect is not None),
+            ("--doctor", args.doctor is not None),
+        )
+        if given
+    ]
+    executions = [
+        flag
+        for flag, given in (
+            ("--batch", args.batch is not None),
+            ("--batch-folder", args.batch_folder is not None),
+            ("--pipeline", args.pipeline is not None),
+            ("--macro", args.macro is not None),
+            ("--eval", args.eval is not None),
+            ("--run", args.run is not None),
+        )
+        if given
+    ]
+    if diagnostics and executions:
+        ap.error(f"{diagnostics[0]} cannot be combined with {', '.join(executions)}")
     if args.info:
         info = collect_info(ijpath=args.ijpath)
         print(json.dumps(info, indent=2) if args.json else format_info_text(info, brand=brand, prog=prog))
