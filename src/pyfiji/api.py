@@ -2595,6 +2595,7 @@ def run_pipeline(
     variables: Mapping[str, Any] | None = None,
     dry_run: bool = False,
     report_path: str | os.PathLike[str] | None = None,
+    release_intermediates: bool = False,
 ):
     """Validate and execute a declarative pipeline headlessly."""
     from pyfiji.ext.pipeline import run_pipeline as _run_pipeline
@@ -2604,6 +2605,7 @@ def run_pipeline(
         variables=variables,
         dry_run=dry_run,
         report_path=report_path,
+        release_intermediates=release_intermediates,
     )
 
 

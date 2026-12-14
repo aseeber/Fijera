@@ -644,7 +644,7 @@ _PUBLIC_SIGNATURES = {
     "rois_to_labels": "(rois: 'Iterable[Roi | None]', shape: 'tuple[int, int]') -> 'np.ndarray'",
     "run": "(command: 'str', options: 'str' = '', imp: 'ImagePlus | None' = None)",
     "run_fiji_python": "(code: 'str', *, arg: 'str' = '', extra_globals: 'Mapping[str, Any] | None' = None, params: 'Mapping[str, Any] | None' = None) -> 'dict[str, Any]'",
-    "run_pipeline": "(spec: 'str | os.PathLike[str] | Mapping[str, Any]', *, variables: 'Mapping[str, Any] | None' = None, dry_run: 'bool' = False, report_path: 'str | os.PathLike[str] | None' = None)",
+    "run_pipeline": "(spec: 'str | os.PathLike[str] | Mapping[str, Any]', *, variables: 'Mapping[str, Any] | None' = None, dry_run: 'bool' = False, report_path: 'str | os.PathLike[str] | None' = None, release_intermediates: 'bool' = False)",
     "sample_image": "(name: 'str', *, show: 'bool' = False) -> 'ImagePlus'",
     "save_mrc": "(imp_or_arr: 'ImagePlus | np.ndarray', path: 'str | os.PathLike[str]') -> 'pathlib.Path'",
     "save_nifti": "(imp_or_arr: 'ImagePlus | np.ndarray', path: 'str | os.PathLike[str]', *, compress: 'bool | None' = None) -> 'pathlib.Path'",
