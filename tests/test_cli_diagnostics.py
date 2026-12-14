@@ -571,3 +571,172 @@ def test_doctor_subprocess_preserves_cold_registry_without_qt_imports(tmp_path):
     expected_counts[czi["status"]] = expected_counts.get(czi["status"], 0) + 1
     assert report["counts"] == expected_counts
     assert [f["line"] for f in scanner_report["findings"]] == [8, 10, 11, 12, 13, 14]
+
+
+@pytest.mark.parametrize("zarr_present", [False, True])
+@pytest.mark.parametrize("name", ["store.ome.zarr", "store.zarr", "STORE.OME.ZARR"])
+def test_doctor_zarr_is_natively_supported_with_or_without_the_zarr_package(
+    monkeypatch, name, zarr_present
+):
+    from pyfiji.ext import doctor
+
+    monkeypatch.setattr(doctor, "_backend_available", lambda ext, module: zarr_present)
+    report = doctor.check_macro_text(f'open("{name}");')
+
+    (row,) = report["findings"]
+    assert row["status"] == "supported"
+    assert "built-in pure-Python OME-Zarr" in row["message"]
+    assert "needs_extra" not in report["counts"]
+    assert report["ok"] is True
+
+
+def test_doctor_vendor_formats_still_need_their_extra(monkeypatch):
+    from pyfiji.ext import doctor
+
+    monkeypatch.setattr(doctor, "_backend_available", lambda ext, module: False)
+    report = doctor.check_macro_text('open("a.nd2");\nopen("b.lif");\nopen("c.czi");\n')
+
+    assert report["counts"] == {"needs_extra": 3}
+    assert report["ok"] is False
+
+
+@pytest.mark.parametrize(
+    "argv, flags",
+    [
+        (["--pattern", "*.npy"], "--pattern"),
+        (["--pat", "*.npy"], "--pattern"),
+        (["--recursive"], "--recursive"),
+        (["--out-dir", "x"], "--out-dir"),
+        (["--virtual"], "--virtual"),
+        (["--fail-fast"], "--fail-fast"),
+        (["--resume"], "--resume"),
+        (["--output-format", "tiff"], "--output-format"),
+        (["--out-format", "tiff"], "--output-format"),
+        (["--pyramid-levels", "1"], "--pyramid-levels"),
+        (["--pyr", "1"], "--pyramid-levels"),
+        (["--zarr-format", "2"], "--zarr-format"),
+        (["--downsample-mode", "mean"], "--downsample-mode"),
+        (["--eval", "1;", "--recursive", "--virtual"], "--recursive, --virtual"),
+    ],
+)
+def test_batch_folder_options_are_rejected_without_batch_folder(argv, flags, capsys):
+    with pytest.raises(SystemExit) as exc:
+        entry.main(["--no-prefs", *argv])
+
+    assert exc.value.code == 2
+    assert f"{flags} requires --batch-folder" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", [["--report", "r.json"], ["--dry-run"]])
+def test_report_and_dry_run_need_batch_folder_or_pipeline(flag, capsys):
+    with pytest.raises(SystemExit) as exc:
+        entry.main(["--no-prefs", "--eval", "1;", *flag])
+
+    assert exc.value.code == 2
+    assert f"{flag[0]} requires --batch-folder or --pipeline" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("diag", [["--info"], ["--list-plugins"], ["--doctor", "m.ijm"]])
+@pytest.mark.parametrize(
+    "execution",
+    [["--eval", "1;"], ["--run", "Invert"], ["--macro", "m.ijm"], ["--batch", "m.ijm"],
+     ["--pipeline", "p.json"], ["--batch-folder", ".", "--eval", "1;"]],
+)
+def test_diagnostics_cannot_combine_with_execution_modes(diag, execution, capsys):
+    with pytest.raises(SystemExit) as exc:
+        entry.main(["--no-prefs", *diag, *execution])
+
+    assert exc.value.code == 2
+    assert "cannot be combined with" in capsys.readouterr().err
+
+
+def test_inspect_cannot_combine_with_execution_modes(capsys):
+    with pytest.raises(SystemExit) as exc:
+        entry.main(["--no-prefs", "--inspect", "x.tif", "--eval", "1;"])
+
+    assert exc.value.code == 2
+    assert "--inspect cannot be combined with --eval" in capsys.readouterr().err
+
+
+def test_valid_flag_combinations_still_parse(tmp_path, capsys):
+    macro = tmp_path / "clean.ijm"
+    macro.write_text(CLEAN_MACRO, encoding="utf-8")
+
+    # Diagnostics keep their companions: --json, --no-prefs, --ijpath, --qc-report.
+    assert entry.main(["--no-prefs", "--ijpath", str(tmp_path), "--info", "--json"]) == 0
+    json.loads(capsys.readouterr().out)
+    assert entry.main(["--no-prefs", "--doctor", str(macro), "--json"]) == 0
+    capsys.readouterr()
+
+
+def test_batch_folder_defaults_resolve_when_flags_are_omitted(monkeypatch, tmp_path):
+    import pyfiji.ext.batch as batch
+
+    seen = {}
+
+    def fake_run_batch_folder(folder, **kwargs):
+        seen.update(kwargs)
+        return {"failed": 0, "files": [], "succeeded": 0, "total": 0}
+
+    monkeypatch.setattr(batch, "run_batch_folder", fake_run_batch_folder)
+    monkeypatch.setattr(batch, "format_batch_text", lambda summary: "ok")
+
+    assert entry.main(["--no-prefs", "--batch-folder", str(tmp_path), "--eval", "1;"]) == 0
+    assert seen["pattern"] == "*.tif*"
+    assert seen["pyramid_levels"] == 1
+    assert seen["zarr_format"] == 2
+    assert seen["downsample_mode"] == "mean"
+
+    seen.clear()
+    argv = [
+        "--no-prefs", "--batch-folder", str(tmp_path), "--output-format", "ome-zarr",
+        "--pattern", "*.npy", "--pyramid-levels", "3", "--zarr-format", "3",
+        "--downsample-mode", "max", "--dry-run",
+    ]
+    assert entry.main(argv) == 0
+    assert seen["pattern"] == "*.npy"
+    assert seen["pyramid_levels"] == 3
+    assert seen["zarr_format"] == 3
+    assert seen["downsample_mode"] == "max"
+    assert seen["dry_run"] is True
+
+
+@pytest.mark.parametrize("exc_type", [RuntimeError, OSError, FileNotFoundError, ValueError])
+def test_batch_folder_and_pipeline_normalise_expected_domain_errors(
+    monkeypatch, tmp_path, capsys, exc_type
+):
+    import pyfiji.ext.batch as batch
+    import pyfiji.ext.pipeline as pipeline
+
+    def boom(*args, **kwargs):
+        raise exc_type("domain failure")
+
+    monkeypatch.setattr(batch, "run_batch_folder", boom)
+    monkeypatch.setattr(pipeline, "run_pipeline", boom)
+
+    rc = entry.main(["--no-prefs", "--batch-folder", str(tmp_path), "--eval", "1;"], prog="fijera")
+    assert rc == 1
+    assert "fijera: error: domain failure" in capsys.readouterr().err
+
+    rc = entry.main(["--no-prefs", "--pipeline", str(tmp_path / "p.json")], prog="fijera")
+    assert rc == 1
+    assert "fijera: error: domain failure" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("exc_type", [TypeError, KeyError, AttributeError])
+def test_batch_folder_and_pipeline_do_not_swallow_programmer_errors(
+    monkeypatch, tmp_path, exc_type
+):
+    import pyfiji.ext.batch as batch
+    import pyfiji.ext.pipeline as pipeline
+
+    def boom(*args, **kwargs):
+        raise exc_type("bug")
+
+    monkeypatch.setattr(batch, "run_batch_folder", boom)
+    monkeypatch.setattr(pipeline, "run_pipeline", boom)
+
+    with pytest.raises(exc_type):
+        entry.main(["--no-prefs", "--batch-folder", str(tmp_path), "--eval", "1;"])
+    with pytest.raises(exc_type):
+        entry.main(["--no-prefs", "--pipeline", str(tmp_path / "p.json")])

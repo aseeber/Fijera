@@ -53,16 +53,23 @@ class _AliasModule(types.ModuleType):
         if name in _OWN_ATTRS:
             raise AttributeError(name)
         target = self._load()
-        try:
-            return getattr(target, name)
-        except AttributeError:
-            pass
+        missing = object()
+        value = getattr(target, name, missing)
+        # A canonical attribute that is not a module (a function or class that happens
+        # to share a submodule's name) is the answer, exactly as it is on `pyfiji.*`.
+        if value is not missing and not isinstance(value, types.ModuleType):
+            return value
+        # Otherwise a real submodule must come back as the `fijera.*` alias — never the
+        # raw `pyfiji.*` module that an earlier `import pyfiji.<root>.<child>` left bound
+        # on the canonical package — so identity does not depend on import order.
         if object.__getattribute__(self, "__spec__").submodule_search_locations is not None:
             alias_name = object.__getattribute__(self, "__name__")
             sub_alias = f"{alias_name}.{name}"
             target_sub = f"{object.__getattribute__(self, '_target_name')}.{name}"
-            if importlib.util.find_spec(target_sub) is not None:
+            if sub_alias in sys.modules or importlib.util.find_spec(target_sub) is not None:
                 return importlib.import_module(sub_alias)
+        if value is not missing:
+            return value
         raise AttributeError(
             f"module {object.__getattribute__(self, '__name__')!r} has no attribute {name!r}"
         )

@@ -89,9 +89,12 @@ _VENDOR_BACKENDS = {
     ".nd2": ("nd2",),
     ".czi": ("pylibCZIrw.czi", "czifile"),
     ".lif": ("readlif",),
-    ".ome.zarr": ("zarr",),
-    ".zarr": ("zarr",),
 }
+
+#: OME-Zarr stores have a built-in pure-Python reader and writer (`ext/readers.py`,
+#: `ext/zarr_writer.py`), so they never need an extra; the optional `zarr` package only
+#: adds external compressors.
+_NATIVE_ZARR_EXTENSIONS = (".ome.zarr", ".zarr")
 
 #: Cleanroom Layer-B commands that `ext.install()` registers into `executer.COMMANDS`.
 #: Named here because `--doctor` must answer the same from a cold process that never
@@ -118,7 +121,12 @@ def _literal_argument(tokens: Sequence[re.Match[str]], delimiters: str) -> str |
 def _match_extension(path: str) -> str | None:
     """Longest known extension that `path` ends with, lowercased, or `None`."""
     low = path.lower()
-    known = set(CORE_EXTENSIONS) | set(_VENDOR_BACKENDS) | set(UNSUPPORTED_EXTENSIONS)
+    known = (
+        set(CORE_EXTENSIONS)
+        | set(_VENDOR_BACKENDS)
+        | set(_NATIVE_ZARR_EXTENSIONS)
+        | set(UNSUPPORTED_EXTENSIONS)
+    )
     try:
         from pyfiji.ext import readers
 
@@ -152,6 +160,13 @@ def _classify_extension(ext: str | None, path: str) -> tuple[str, str]:
             "unrecognized",
             f"no file extension recognised in {path!r}; "
             "Fijera dispatches on the extension, so this may fail at run time",
+        )
+    if ext in _NATIVE_ZARR_EXTENSIONS:
+        return (
+            "supported",
+            f"{ext} is read and written by the built-in pure-Python OME-Zarr "
+            "reader/writer for supported codecs (optional 'zarr' package adds "
+            "extra external compressors)",
         )
     if backends := _VENDOR_BACKENDS.get(ext):
         for module in backends:
