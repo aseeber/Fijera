@@ -484,7 +484,11 @@ def test_a_deflated_size_at_the_boundary_widens_the_descriptor(size):
     stream._deflater = _Drained()
     stream._uncompressed, stream._compressed, stream._crc = size, csize, crc
     stream.finish()
+    plain = io.BytesIO()
+    plain_s = zos.ZipOutputStream(plain)
+    plain_s.put_next_entry(stamped("d.tif"))
     blob = buf.getvalue()
+    assert blob[:35] == plain.getvalue()[:35]
     assert blob[35:].hex() == tail
     assert ext + len(blob) - 35 == length
 
