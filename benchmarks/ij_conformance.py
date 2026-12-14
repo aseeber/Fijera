@@ -262,23 +262,139 @@ if (job.patch) {
             hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
-    // Override the patcher's empty image-choice methods on GenericDialog itself. This
-    // keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
+    // Override the patcher's choice and image-choice methods on GenericDialog itself.
+    // This keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
     // numeric formatting and the stripped name if an &variable is unresolved.
+    //
+    // The patcher's HeadlessGenericDialog keeps its own choice list and index and looks
+    // each value up by its raw label, so IJ1's one per-dialog label sequence was lost: a
+    // second "Name" field read name= instead of name_0=. Every labelled field below
+    // allocates its key through saveLabel in add order, as IJ1 does, and every popup
+    // (plain, enum, image) shares one choice Vector and one choiceIndex.
     function patchImageChoices(gd) {
         var field = Java.type("javassist.CtField");
         var method = Java.type("javassist.CtNewMethod");
         // The patcher replaces java.awt.Dialog and both constructors call the
         // headless superclass directly. Capture the title and options in each.
         gd.addField(field.make("private String _ijcTitle;", gd));
+        gd.addField(field.make("private int _ijcRadioGroups;", gd));
         var capture = "{ _ijcTitle = $1; macroOptions = ij.Macro.getOptions(); }";
         gd.getConstructor("(Ljava/lang/String;)V").insertAfter(capture);
         gd.getConstructor("(Ljava/lang/String;Ljava/awt/Frame;)V").insertAfter(capture);
-        // GenericDialog.java:415-426,759-775. A token stands in for each AWT Choice.
-        // Choice.select(String) picks the first match, leaving the first item selected
-        // when the supplied default is absent.
+        // The key saveLabel stored: trimmed, trimKey'd, and _0, _1, ... if taken.
         gd.addMethod(method.make(
-            "public void addImageChoice(String label, String initial) {" +
+            "private String _ijcKey(String label) {" +
+            "  Object key = new Object();" +
+            "  saveLabel(key, label);" +
+            "  return (String)labels.get(key);" +
+            "}", gd));
+        // Fields the patcher reads at add time take the allocated key in place of the
+        // label. Each overload not listed here forwards to one of these.
+        gd.addMethod(method.make(
+            "public void addStringField(String label, String defaultText) {" +
+            "  super.addStringField(label==null ? label : _ijcKey(label), defaultText);" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addNumericField(String label, double defaultValue) {" +
+            "  super.addNumericField(label==null ? label : _ijcKey(label), defaultValue);" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addSlider(String label, double min, double max, double defaultValue) {" +
+            "  super.addSlider(label==null ? label : _ijcKey(label), min, max, defaultValue);" +
+            "}", gd));
+        // addCheckboxGroup forwards each cell here. IJ1 saves no label for the null and
+        // empty padding cells (:659-664), so they leave the sequence alone.
+        gd.addMethod(method.make(
+            "public void addCheckbox(String label, boolean defaultValue) {" +
+            "  if (label==null || label.length()==0) super.addCheckbox(label, defaultValue);" +
+            "  else super.addCheckbox(_ijcKey(label), defaultValue);" +
+            "}", gd));
+        // GenericDialog.java:709-728 names an unlabelled group rbg1, rbg2, ...
+        gd.addMethod(method.make(
+            "public void addRadioButtonGroup(String label, String[] items, int rows, int columns, String defaultItem) {" +
+            "  _ijcRadioGroups++;" +
+            "  if (label==null || label.equals(\"\")) label = \"rbg\"+_ijcRadioGroups;" +
+            "  super.addRadioButtonGroup(_ijcKey(label), items, rows, columns, defaultItem);" +
+            "}", gd));
+        // GenericDialog.java:736-776. A two-element token stands in for each AWT Choice:
+        // a copy of the items and the selected index. Choice.select(String) picks the
+        // first match and leaves the selection alone when there is none.
+        gd.addMethod(method.make(
+            "private int _ijcSelect(String[] items, String item) {" +
+            "  for (int i=0; i<items.length; i++)" +
+            "    if (items[i]!=null && items[i].equals(item)) return i;" +
+            "  return -1;" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addChoice(String label, String[] items, String defaultItem) {" +
+            "  if (choice==null) choice = new java.util.Vector(4);" +
+            "  if (defaultChoiceIndexes==null) defaultChoiceIndexes = new java.util.Vector(4);" +
+            "  String[] copy = new String[items.length];" +
+            "  System.arraycopy(items, 0, copy, 0, items.length);" +
+            "  int index = copy.length==0 ? -1 : 0;" +
+            "  if (defaultItem!=null && _ijcSelect(copy, defaultItem)>=0) index = _ijcSelect(copy, defaultItem);" +
+            "  int[] selected = new int[1];" +
+            "  selected[0] = index;" +
+            "  Object[] token = new Object[2];" +
+            "  token[0] = copy;" +
+            "  token[1] = selected;" +
+            "  choice.addElement(token);" +
+            "  defaultChoiceIndexes.addElement(Integer.valueOf(index));" +
+            "  saveLabel(token, label);" +
+            "}", gd));
+        // GenericDialog.java:1384-1399. The macro value comes back unchecked.
+        gd.addMethod(method.make(
+            "public String getNextChoice() {" +
+            "  if (choice==null) return \"\";" +
+            "  Object[] token = (Object[])choice.elementAt(choiceIndex);" +
+            "  String[] items = (String[])token[0];" +
+            "  int index = ((int[])token[1])[0];" +
+            "  String item = index<0 ? null : items[index];" +
+            "  if (macroOptions!=null) {" +
+            "    item = ij.Macro.getValue(macroOptions, (String)labels.get(token), item);" +
+            "    if (item!=null && item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return item;" +
+            "}", gd));
+        // GenericDialog.java:1402-1436. A bare string variable suppresses the error
+        // without a second select. IJ.error can abort before choiceIndex advances.
+        gd.addMethod(method.make(
+            "public int getNextChoiceIndex() {" +
+            "  if (choice==null) return -1;" +
+            "  Object[] token = (Object[])choice.elementAt(choiceIndex);" +
+            "  String[] items = (String[])token[0];" +
+            "  int[] selected = (int[])token[1];" +
+            "  int index = selected[0];" +
+            "  if (macroOptions!=null) {" +
+            "    String label = (String)labels.get(token);" +
+            "    String oldItem = index<0 ? null : items[index];" +
+            "    int oldIndex = index;" +
+            "    String item = ij.Macro.getValue(macroOptions, label, oldItem);" +
+            "    if (item!=null && item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "    if (_ijcSelect(items, item)>=0) selected[0] = _ijcSelect(items, item);" +
+            "    index = selected[0];" +
+            "    if (index==oldIndex && item!=null && !item.equals(oldItem)) {" +
+            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
+            "      if (interp==null || interp.getStringVariable(item)==null)" +
+            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
+            "    }" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return index;" +
+            "}", gd));
+        // The patcher's showDialog resets its own counters before and after it calls a
+        // DialogListener, through a package-private resetCounters this class can neither
+        // override nor call. Reset the shared choice index at the same two points.
+        gd.addMethod(method.make(
+            "public void showDialog() {" +
+            "  choiceIndex = 0;" +
+            "  super.showDialog();" +
+            "  choiceIndex = 0;" +
+            "}", gd));
+        // GenericDialog.java:415-432: one window snapshot per dialog, then a plain choice.
+        gd.addMethod(method.make(
+            "public void addImageChoice(String label, String defaultImage) {" +
             "  if (windowTitles==null) {" +
             "    windowIDs = ij.WindowManager.getIDList();" +
             "    if (windowIDs==null) windowIDs = new int[0];" +
@@ -287,35 +403,13 @@ if (job.patch) {
             "      ij.ImagePlus image = ij.WindowManager.getImage(windowIDs[i]);" +
             "      windowTitles[i] = image==null ? \"\" : image.getTitle();" +
             "    }" +
-            "    choice = new java.util.Vector();" +
-            "    defaultChoiceIndexes = new java.util.Vector();" +
             "  }" +
-            "  Object key = new Object();" +
-            "  saveLabel(key, label);" +
-            "  choice.add(key);" +
-            "  int index = java.util.Arrays.asList((Object[])windowTitles).indexOf(initial);" +
-            "  defaultChoiceIndexes.add(Integer.valueOf(Math.max(0, index)));" +
+            "  addChoice(label, windowTitles, defaultImage);" +
             "}", gd));
-        // GenericDialog.java:1402-1435,429-432. A bare string variable suppresses the
-        // error without a second select. IJ.error can abort before choiceIndex advances.
         gd.addMethod(method.make(
             "public ij.ImagePlus getNextImage() {" +
-            "  if (choice==null || choiceIndex>=choice.size() || windowIDs.length==0) return null;" +
-            "  String label = (String)labels.get(choice.elementAt(choiceIndex));" +
-            "  int index = ((Integer)defaultChoiceIndexes.elementAt(choiceIndex)).intValue();" +
-            "  if (macroOptions!=null) {" +
-            "    String item = ij.Macro.getValue(macroOptions, label, windowTitles[index]);" +
-            "    if (item.startsWith(\"&\")) item = getChoiceVariable(item);" +
-            "    int selected = java.util.Arrays.asList((Object[])windowTitles).indexOf(item);" +
-            "    if (selected>=0) index = selected;" +
-            "    else {" +
-            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
-            "      if (interp==null || interp.getStringVariable(item)==null)" +
-            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
-            "    }" +
-            "  }" +
-            "  choiceIndex++;" +
-            "  return ij.WindowManager.getImage(windowIDs[index]);" +
+            "  int index = getNextChoiceIndex();" +
+            "  return index<0 ? null : ij.WindowManager.getImage(windowIDs[index]);" +
             "}", gd));
     }
     // Headless TextWindow emulation, part 1 of 2 (part 2 is the _headlessTables registry
