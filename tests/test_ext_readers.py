@@ -111,7 +111,7 @@ def test_lzw_missing_imagecodecs_error_includes_pip_install_hint(
     with pytest.raises(opener.CompressionNotAvailable) as exc_info:
         opener.refuse_compression(opener.TIFF_LZW, 1)
     assert issubclass(opener.CompressionNotAvailable, opener.NotTranscribed)
-    assert 'pip install "pyfiji[codecs]"' in str(exc_info.value)
+    assert 'pip install "fijera[codecs]"' in str(exc_info.value)
 
 
 # ---------------------------------------------------------------------------
@@ -620,7 +620,7 @@ def test_vendor_formats_raise_helpful_install_message_when_package_absent(
         opener.open_image(target)
 
     msg = str(exc_info.value)
-    assert 'pip install "pyfiji[formats]"' in msg
+    assert 'pip install "fijera[formats]"' in msg
     assert expected_pkg in msg
 
 

@@ -8,7 +8,7 @@ This module sits on the extension side of PyFiji's one-way import boundary:
    `IJ.openImage()`, `FolderOpener`, and CLI `--open` to open:
    - Built-in formats (using baseline dependencies `numpy` and `Pillow`):
      `.npy`, `.npz`, `.bmp`, `.dib`, `.webp`
-   - Optional vendor microscope formats (lazy-imported; install `pyfiji[formats]`):
+   - Optional vendor microscope formats (lazy-imported; install `fijera[formats]`):
      `.nd2` (Nikon via `nd2`), `.czi` (Zeiss via `pylibCZIrw` or `czifile`),
      `.lif` (Leica via `readlif`), `.ome.zarr` / `.zarr` (OME-NGFF via `zarr`).
 2. `enrich_ome_tiff` into `opener.register_tiff_postprocessor(...)`, populating
@@ -147,7 +147,7 @@ def _missing_format_error(ext: str, package_hint: str, pip_pkg: str) -> ImportEr
     return ImportError(
         f"Opening {ext} files requires the optional {package_hint} package, which is "
         f'not installed. Install all optional microscope format readers with:\n'
-        f'    pip install "pyfiji[formats]"\n'
+        f'    pip install "fijera[formats]"\n'
         f"Or install just this backend with:\n"
         f"    pip install {pip_pkg}"
     )
