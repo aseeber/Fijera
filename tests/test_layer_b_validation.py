@@ -1,8 +1,9 @@
-"""12 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""15 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
-`timeseries`, `spectral`, `analysis3d`, `registration`) against closed-form and brute-force
+`timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
+`volumes`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -19,14 +20,17 @@ from pyfiji.ext import (
     colocalization,
     deconvolution,
     fourier,
+    morphology3d,
     morphometry,
     optical_flow,
     pathology,
     registration,
+    segmentation,
     smlm,
     spectral,
     timeseries,
     tracking,
+    volumes,
 )
 
 # ---------------------------------------------------------------------------
@@ -854,6 +858,572 @@ class TestRegistrationAnalytical:
         aligned, shifts = registration.register_stack(api.from_numpy(frames))
         assert shifts == [zero, zero, zero]
         np.testing.assert_array_equal(api.to_numpy(aligned), frames)
+
+
+# ---------------------------------------------------------------------------
+# 13. Segmentation (point statistics, GLCM invariants, label expansion)
+# ---------------------------------------------------------------------------
+
+_RIPLEY_BOUNDS = (0.0, 100.0, 0.0, 150.0)
+
+
+def _ripley_points(n_inside, n_outside, seed):
+    """Uniform points in `_RIPLEY_BOUNDS` plus decoys strictly outside the window."""
+    rng = np.random.default_rng(seed)
+    inside = rng.uniform((0.0, 0.0), (100.0, 150.0), size=(n_inside, 2))
+    outside = np.concatenate(
+        [
+            np.column_stack([rng.uniform(100.5, 140.0, n_outside // 2), rng.uniform(0, 150, n_outside // 2)]),
+            np.column_stack([rng.uniform(0, 100, n_outside - n_outside // 2), rng.uniform(-30.0, -0.5, n_outside - n_outside // 2)]),
+        ]
+    )
+    pts = np.concatenate([inside, outside])
+    return pts[rng.permutation(len(pts))], inside
+
+
+def _brute_ripley_k(pts, radii, bounds):
+    """Independent O(N^2) reduced-sample (border) estimator of Ripley's K."""
+    y0, y1, x0, x1 = bounds
+    keep = (pts[:, 0] >= y0) & (pts[:, 0] <= y1) & (pts[:, 1] >= x0) & (pts[:, 1] <= x1)
+    p = pts[keep]
+    n = len(p)
+    area = (y1 - y0) * (x1 - x0)
+    out = []
+    for r in radii:
+        if n < 2 or r == 0.0:
+            out.append(0.0)
+            continue
+        border = np.minimum.reduce([p[:, 0] - y0, y1 - p[:, 0], p[:, 1] - x0, x1 - p[:, 1]])
+        focal = np.flatnonzero(border >= r)
+        if focal.size == 0:
+            out.append(math.nan)
+            continue
+        pairs = 0
+        for i in focal:
+            d = np.hypot(p[:, 0] - p[i, 0], p[:, 1] - p[i, 1])
+            d[i] = np.inf
+            pairs += int(np.count_nonzero(d <= r))
+        out.append(area * pairs / ((n - 1) * focal.size))
+    return np.array(out)
+
+
+class TestSegmentationAnalytical:
+    def test_ripley_k_hand_computed_window_and_edge_cases(self):
+        bounds = (0.0, 10.0, 0.0, 10.0)
+        pts = np.array([(5.0, 5.0), (5.0, 6.5), (9.5, 9.5), (50.0, 50.0)])
+        radii = [0.0, 0.4, 1.6, 6.0]
+        k, l_minus_r = segmentation.ripley_k(pts, radii, bounds=bounds)
+        # r=1.6: focal = the two central points (edge distance 5, 3.5), each sees the other:
+        # K = 100 * 2 / ((3 - 1) * 2) = 50. r=0.4: all 3 focal, no pairs. r=6: nobody is focal.
+        assert k[0] == 0.0 and k[1] == 0.0
+        assert k[2] == pytest.approx(50.0, abs=1e-12)
+        assert math.isnan(k[3]) and math.isnan(l_minus_r[3])
+        assert l_minus_r[2] == pytest.approx(math.sqrt(50.0 / math.pi) - 1.6, abs=1e-12)
+
+        # Fewer than two in-window points -> zeros and L - r = -r, even with outside decoys.
+        k1, l1 = segmentation.ripley_k(pts[[0, 3]], radii, bounds=bounds)
+        np.testing.assert_array_equal(k1, np.zeros(4))
+        np.testing.assert_array_equal(l1, -np.asarray(radii))
+        empty_k, empty_l = segmentation.ripley_k(pts, [], bounds=bounds)
+        assert empty_k.size == 0 and empty_l.size == 0
+
+    @pytest.mark.parametrize("n_inside", [300, 2048, 2049, 2300])
+    def test_ripley_k_matches_bruteforce_across_the_large_n_switch(self, n_inside):
+        # n_inside > 2048 exercises the chunked path that must agree with the dense one.
+        pts, _ = _ripley_points(n_inside, 40, seed=n_inside)
+        radii = np.array([0.0, 1.0, 2.5, 6.0, 12.0, 49.0, 60.0])
+        expected = _brute_ripley_k(pts, radii, _RIPLEY_BOUNDS)
+        k, l_minus_r = segmentation.ripley_k(pts, radii, bounds=_RIPLEY_BOUNDS)
+        assert k[0] == 0.0
+        assert np.isfinite(k[1:6]).all() and math.isnan(k[6])  # 60 > half the 100-high window
+        np.testing.assert_allclose(k, expected, rtol=1e-12, atol=0, equal_nan=True)
+        finite = np.isfinite(k)
+        np.testing.assert_allclose(
+            l_minus_r[finite], np.sqrt(k[finite] / np.pi) - radii[finite], rtol=1e-12, atol=1e-12
+        )
+        # Dropping the outside decoys must not change anything.
+        _, inside_only = _ripley_points(n_inside, 40, seed=n_inside)
+        k_inside, _ = segmentation.ripley_k(inside_only, radii, bounds=_RIPLEY_BOUNDS)
+        np.testing.assert_array_equal(k_inside, k)
+
+    def test_nearest_neighbor_distances_large_n_matches_bruteforce(self):
+        pts, _ = _ripley_points(2300, 0, seed=7)
+        expected = np.empty(len(pts))
+        for i in range(len(pts)):
+            d = np.hypot(pts[:, 0] - pts[i, 0], pts[:, 1] - pts[i, 1])
+            d[i] = np.inf
+            expected[i] = d.min()
+        got = segmentation.nearest_neighbor_distances(pts)
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=0)
+        assert segmentation.nearest_neighbor_distances(np.empty((0, 2))).shape == (0,)
+        assert segmentation.nearest_neighbor_distances([[3.0, 4.0]]).tolist() == [math.inf]
+        np.testing.assert_array_equal(
+            segmentation.nearest_neighbor_distances([[0.0, 0.0], [3.0, 4.0]]), [5.0, 5.0]
+        )
+
+    def test_clark_evans_index_donnelly_reference(self):
+        pts, inside = _ripley_points(2300, 60, seed=11)
+        y0, y1, x0, x1 = _RIPLEY_BOUNDS
+        n = len(inside)
+        nn = np.array(
+            [
+                np.delete(np.hypot(inside[:, 0] - p[0], inside[:, 1] - p[1]), i).min()
+                for i, p in enumerate(inside)
+            ]
+        )
+        area, perimeter = (y1 - y0) * (x1 - x0), 2 * ((y1 - y0) + (x1 - x0))
+        expected_dist = 0.5 * math.sqrt(area / n) + (0.0514 + 0.0412 / math.sqrt(n)) * perimeter / n
+        expected = nn.mean() / expected_dist
+        got = segmentation.clark_evans_index(pts, bounds=_RIPLEY_BOUNDS)
+        assert got == pytest.approx(expected, rel=1e-12)
+        # Uniform random (CSR) is near 1; the decoys outside the window are dropped first.
+        assert 0.95 < got < 1.05
+        assert math.isnan(segmentation.clark_evans_index(pts[:1], bounds=_RIPLEY_BOUNDS))
+        assert math.isnan(
+            segmentation.clark_evans_index(np.array([[5.0, 5.0], [500.0, 5.0]]), bounds=_RIPLEY_BOUNDS)
+        )
+
+    def test_glcm_checkerboard_is_entirely_off_diagonal(self):
+        yy, xx = np.mgrid[:16, :16]
+        board = ((yy + xx) % 2).astype(np.float64)
+        # levels=2: horizontal/vertical neighbours always differ -> p = [[0, .5], [.5, 0]].
+        axial = segmentation.glcm_features(board, distances=(1,), angles=(0.0, 90.0), levels=2)
+        assert axial["contrast"] == pytest.approx(1.0, abs=1e-12)
+        assert axial["dissimilarity"] == pytest.approx(1.0, abs=1e-12)
+        assert axial["homogeneity"] == pytest.approx(0.5, abs=1e-12)
+        assert axial["asm"] == pytest.approx(0.5, abs=1e-12)
+        assert axial["energy"] == pytest.approx(math.sqrt(0.5), abs=1e-12)
+        assert axial["entropy"] == pytest.approx(math.log(2.0), abs=1e-12)
+        assert axial["correlation"] == pytest.approx(-1.0, abs=1e-12)
+        # With 32 levels the two populated bins are 0 and 31: contrast 31^2, dissimilarity 31.
+        wide = segmentation.glcm_features(board, distances=(1,), angles=(0.0, 90.0), levels=32)
+        assert wide["contrast"] == pytest.approx(31.0**2, abs=1e-9)
+        assert wide["dissimilarity"] == pytest.approx(31.0, abs=1e-12)
+        assert wide["homogeneity"] == pytest.approx(1.0 / (1.0 + 31.0**2), abs=1e-12)
+        # Diagonal neighbours (45/135 deg) and distance 2 share parity -> purely diagonal GLCM.
+        for kwargs in ({"distances": (1,), "angles": (45.0, 135.0)}, {"distances": (2,), "angles": (0.0, 90.0)}):
+            same = segmentation.glcm_features(board, levels=2, **kwargs)
+            assert same["contrast"] == 0.0 and same["dissimilarity"] == 0.0
+            assert same["homogeneity"] == pytest.approx(1.0, abs=1e-12)
+            assert same["correlation"] == pytest.approx(1.0, abs=1e-12)
+
+    def test_glcm_constant_image_closed_form(self):
+        feats = segmentation.glcm_features(np.full((9, 11), 7.0))
+        assert feats == {
+            "contrast": 0.0,
+            "dissimilarity": 0.0,
+            "homogeneity": 1.0,
+            "asm": 1.0,
+            "energy": 1.0,
+            "correlation": 1.0,
+            "entropy": 0.0,
+        }
+
+    @pytest.mark.parametrize(
+        ("shape", "seeds"),
+        [((11, 21), ((5, 3), (5, 17))), ((21, 11), ((3, 5), (17, 5)))],
+    )
+    @pytest.mark.parametrize("distance", [4.0, 8.0, math.inf])
+    def test_expand_labels_splits_two_seeds_on_the_bisector(self, shape, seeds, distance):
+        labels = np.zeros(shape, dtype=np.int32)
+        labels[seeds[0]], labels[seeds[1]] = 1, 2
+        grid = np.indices(shape).reshape(2, -1).T
+        d1 = np.hypot(*(grid - np.array(seeds[0])).T).reshape(shape)
+        d2 = np.hypot(*(grid - np.array(seeds[1])).T).reshape(shape)
+        axis = int(np.argmax(np.abs(np.subtract(*seeds))))
+        mid = (seeds[0][axis] + seeds[1][axis]) // 2
+        coord = np.indices(shape)[axis]
+
+        expanded = segmentation.expand_labels(labels, distance=distance)
+        assert expanded.dtype == np.int32
+        assert expanded[seeds[0]] == 1 and expanded[seeds[1]] == 2
+        np.testing.assert_array_equal(d1 == d2, coord == mid)  # the bisector is the tie set
+        assert np.all(expanded[coord < mid][d1[coord < mid] <= distance] == 1)
+        assert np.all(expanded[coord > mid][d2[coord > mid] <= distance] == 2)
+        assert np.all(expanded[coord < mid][d1[coord < mid] > distance] == 0)
+        assert np.all(expanded[coord > mid][d2[coord > mid] > distance] == 0)
+        tie = (coord == mid) & (np.minimum(d1, d2) <= distance)
+        assert np.all(np.isin(expanded[tie], [1, 2]))
+        assert np.all(expanded[(coord == mid) & ~tie] == 0)
+        # An all-True mask takes the same exact-Voronoi path.
+        masked = segmentation.expand_labels(labels, distance=distance, mask=np.ones(shape, bool))
+        np.testing.assert_array_equal(masked, expanded)
+
+
+# ---------------------------------------------------------------------------
+# 14. Morphology 3D (structuring elements, gradients, surface area, open/close)
+# ---------------------------------------------------------------------------
+
+
+class TestMorphology3DAnalytical:
+    @pytest.mark.parametrize(("radius", "count"), [(0, 1), (1, 7), (2, 33), (3, 123), (4, 257)])
+    def test_ball_selem_is_the_exact_lattice_ball(self, radius, count):
+        ball = morphology3d.ball_selem(radius)
+        side = 2 * radius + 1
+        assert ball.shape == (side,) * 3 and ball.dtype == np.dtype(bool)
+        assert int(ball.sum()) == count  # Gauss-circle-problem counts of lattice points in a ball
+        z, y, x = np.indices(ball.shape) - radius
+        np.testing.assert_array_equal(ball, z * z + y * y + x * x <= radius * radius)
+        for axis in range(3):  # inversion and axis-flip symmetric
+            np.testing.assert_array_equal(ball, np.flip(ball, axis=axis))
+
+    @pytest.mark.parametrize("radii", [(2, 3, 4), (4, 1, 2), (0, 2, 3), (3, 3, 3), (1, 0, 0)])
+    def test_ellipsoid_selem_matches_integer_reference(self, radii):
+        rz, ry, rx = radii
+        ellipsoid = morphology3d.ellipsoid_selem(rz, ry, rx)
+        assert ellipsoid.shape == (2 * rz + 1, 2 * ry + 1, 2 * rx + 1)
+        z, y, x = np.indices(ellipsoid.shape)
+        z, y, x = z - rz, y - ry, x - rx
+        # (z/rz)^2 + (y/ry)^2 + (x/rx)^2 <= 1 cleared of denominators; a zero radius
+        # collapses its axis to the single central plane.
+        rzz, ryy, rxx = (max(r, 1) for r in radii)
+        lhs = (z * ryy * rxx) ** 2 + (y * rzz * rxx) ** 2 + (x * rzz * ryy) ** 2
+        expected = lhs <= (rzz * ryy * rxx) ** 2
+        for axis, r in enumerate(radii):
+            if r == 0:
+                expected &= np.indices(ellipsoid.shape)[axis] == 0
+        np.testing.assert_array_equal(ellipsoid, expected)
+        for axis, r in enumerate(radii):  # the semi-axis end points are the extreme voxels
+            tip = [rz, ry, rx]
+            tip[axis] += r
+            assert ellipsoid[tuple(tip)]
+        np.testing.assert_array_equal(
+            morphology3d.ellipsoid_selem(3, 3, 3), morphology3d.ball_selem(3)
+        )
+
+    @pytest.mark.parametrize("voxel_size", [(1.0, 1.0, 1.0), (3.0, 0.5, 1.25), (0.2, 4.0, 2.0)])
+    def test_gradient_magnitude_of_linear_field_is_constant(self, voxel_size):
+        vz, vy, vx = voxel_size
+        a, b, c = 2.0, -3.0, 0.5
+        z, y, x = np.indices((7, 9, 11)).astype(np.float64)
+        # Physical-coordinate plane f = a*Z + b*Y + c*X sampled at Z = z*vz, ...; central and
+        # one-sided differences are both exact for a linear field, borders included.
+        field = a * z * vz + b * y * vy + c * x * vx
+        got = morphology3d.gradient_magnitude_3d(field, voxel_size=voxel_size)
+        np.testing.assert_allclose(got, math.sqrt(a * a + b * b + c * c), rtol=1e-12, atol=0)
+        # In index space the same field has gradient (a*vz/vz, ...) scaled by 1/spacing.
+        index_field = a * z + b * y + c * x
+        indexed = morphology3d.gradient_magnitude_3d(index_field, voxel_size=voxel_size)
+        expected = math.sqrt((a / vz) ** 2 + (b / vy) ** 2 + (c / vx) ** 2)
+        np.testing.assert_allclose(indexed, expected, rtol=1e-12, atol=0)
+        np.testing.assert_array_equal(
+            morphology3d.gradient_magnitude_3d(np.full((4, 5, 6), 9.0)), np.zeros((4, 5, 6))
+        )
+
+    def test_surface_area_and_sphericity_scale_exactly(self):
+        mask = np.zeros((9, 10, 11), dtype=bool)
+        mask[2:5, 3:8, 1:7] = True  # 3 x 5 x 6 voxel box
+        nz, ny, nx = 3, 5, 6
+        voxel = (1.5, 0.75, 2.0)
+        vz, vy, vx = voxel
+        expected = 2 * (ny * nx * vy * vx + nz * nx * vz * vx + nz * ny * vz * vy)
+        area = morphology3d.surface_area_3d(mask, voxel_size=voxel)
+        assert area == pytest.approx(expected, rel=1e-14)
+        volume = nz * ny * nx * vz * vy * vx
+        for k in (0.5, 2.0, 7.0):
+            scaled = morphology3d.surface_area_3d(mask, voxel_size=tuple(k * v for v in voxel))
+            assert scaled == pytest.approx(k * k * area, rel=1e-12)  # S ~ k^2
+            psi = morphology3d.sphericity_3d(volume, area)
+            assert morphology3d.sphericity_3d(k**3 * volume, scaled) == pytest.approx(psi, rel=1e-12)
+
+        # Voxel replication by an integer k multiplies every face by k^2 and the volume by k^3.
+        cube = np.zeros((6, 6, 6), dtype=bool)
+        cube[1:5, 1:5, 1:5] = True
+        base = morphology3d.surface_area_3d(cube)
+        assert base == 6 * 4 * 4
+        for k in (2, 3):
+            big = np.kron(cube, np.ones((k, k, k), dtype=bool))
+            assert morphology3d.surface_area_3d(big) == k * k * base
+        # A cube's Wadell sphericity is (pi / 6)^(1/3), independent of its side length.
+        for side in (1, 4, 9):
+            assert morphology3d.sphericity_3d(side**3, 6 * side**2) == pytest.approx(
+                (math.pi / 6.0) ** (1.0 / 3.0), rel=1e-14
+            )
+        assert morphology3d.sphericity_3d(0.0, 10.0) == 0.0
+        assert morphology3d.sphericity_3d(10.0, 0.0) == 0.0
+
+    def test_surface_area_of_labels_counts_shared_faces_for_each_label(self):
+        labels = np.zeros((4, 4, 8), dtype=np.int32)
+        labels[1:3, 1:3, 1:3] = 1  # touching 2x2x2 cubes along x
+        labels[1:3, 1:3, 3:5] = 2
+        labels[0, 0, 7] = 3  # isolated single voxel
+        areas = morphology3d.surface_area_3d(labels, voxel_size=(2.0, 1.0, 1.0))
+        # 2x2x2 cube with voxel (2, 1, 1): z faces 2*4 * (1*1), y faces 2*4 * (2*1), x faces 2*4 * (2*1).
+        cube_area = 8 * 1.0 + 8 * 2.0 + 8 * 2.0
+        assert areas == {1: cube_area, 2: cube_area, 3: 2 * (1.0 + 2.0 + 2.0)}
+        union = morphology3d.surface_area_3d(labels[..., :6] > 0, voxel_size=(2.0, 1.0, 1.0))
+        assert union == 2 * (8 * 1.0 + 8 * 2.0 + 4 * 2.0)  # the shared 2x2 face is interior
+
+    @pytest.mark.parametrize("kind", ["binary", "uint8", "float"])
+    @pytest.mark.parametrize("selem_name", ["ball1", "ball2", "ellipsoid"])
+    def test_opening_closing_idempotent_and_ordered(self, kind, selem_name):
+        rng = np.random.default_rng(2024)
+        raw = rng.random((9, 12, 13))
+        volume = {
+            "binary": raw > 0.55,
+            "uint8": (raw * 255).astype(np.uint8),
+            "float": raw * 3.0 - 1.0,
+        }[kind]
+        selem = {
+            "ball1": morphology3d.ball_selem(1),
+            "ball2": morphology3d.ball_selem(2),
+            "ellipsoid": morphology3d.ellipsoid_selem(1, 2, 3),
+        }[selem_name]
+        opened = morphology3d.opening_3d(volume, selem)
+        closed = morphology3d.closing_3d(volume, selem)
+        assert opened.dtype == volume.dtype and closed.dtype == volume.dtype
+        assert np.all(opened <= volume) and np.all(volume <= closed)  # anti-extensive / extensive
+        np.testing.assert_array_equal(morphology3d.opening_3d(opened, selem), opened)
+        np.testing.assert_array_equal(morphology3d.closing_3d(closed, selem), closed)
+        # Erosion shrinks and dilation grows, so opening <= dilation and closing >= erosion.
+        eroded = morphology3d.erode_3d(volume, selem)
+        dilated = morphology3d.dilate_3d(volume, selem)
+        assert np.all(eroded <= opened) and np.all(closed <= dilated)
+
+
+# ---------------------------------------------------------------------------
+# 15. Volumes (affine resampling, oblique reslice, projections) and external cross-checks
+# ---------------------------------------------------------------------------
+
+
+def _voxel_centre_coords(in_size, out_size):
+    """Input-index coordinate of each output voxel centre, as `resample_volume_3d` maps them."""
+    return (np.arange(out_size) + 0.5) * (in_size / out_size) - 0.5
+
+
+class TestVolumesAnalytical:
+    @pytest.mark.parametrize("out_shape", [(4, 5, 7), (9, 12, 15), (13, 4, 20)])
+    def test_resample_reproduces_a_linear_field_exactly(self, out_shape):
+        a, b, c, d = 1.5, -2.0, 0.25, 3.0
+        z, y, x = np.indices((9, 12, 15)).astype(np.float64)
+        volume = a * z + b * y + c * x + d
+        zc, yc, xc = (
+            _voxel_centre_coords(n, m) for n, m in zip(volume.shape, out_shape, strict=True)
+        )
+        # Edge mode clamps coordinates into [0, n - 1]; trilinear is exact for an affine field.
+        zc, yc, xc = (
+            np.clip(v, 0, n - 1)[sl]
+            for v, n, sl in zip(
+                (zc, yc, xc),
+                volume.shape,
+                ((slice(None), None, None), (None, slice(None), None), (None, None, slice(None))),
+                strict=True,
+            )
+        )
+        expected = a * zc + b * yc + c * xc + d
+        got = volumes.resample_volume_3d(volume, output_shape=out_shape)
+        assert got.shape == out_shape and got.dtype == volume.dtype
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
+
+    def test_resample_identity_and_exact_integer_decimation(self):
+        rng = np.random.default_rng(5)
+        volume = rng.random((6, 7, 8)).astype(np.float32)
+        for kwargs in ({"output_shape": (6, 7, 8)}, {"scale_factors": (1.0, 1.0, 1.0)}):
+            same = volumes.resample_volume_3d(volume, **kwargs)
+            np.testing.assert_array_equal(same, volume)
+            assert same is not volume and same.dtype == volume.dtype
+        # Halving an even grid samples at half-integer coordinates: mean of each 2-neighbourhood.
+        halved = volumes.resample_volume_3d(volume[:, :6, :8].astype(np.float64), scale_factors=(1, 0.5, 0.5))
+        axis_mean = volume[:, :6, :8].astype(np.float64)
+        axis_mean = 0.5 * (axis_mean[:, 0::2] + axis_mean[:, 1::2])
+        axis_mean = 0.5 * (axis_mean[:, :, 0::2] + axis_mean[:, :, 1::2])
+        np.testing.assert_allclose(halved, axis_mean, rtol=1e-12, atol=1e-12)
+
+    @pytest.mark.parametrize(
+        "normal", [(1.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 2.0, -0.5), (-3.0, 1.0, 4.0)]
+    )
+    @pytest.mark.parametrize("up_hint", [None, (0.3, -1.0, 0.2)])
+    def test_reslice_oblique_is_a_rigid_orthonormal_right_handed_frame(self, normal, up_hint):
+        n_vox = 41
+        zf, yf, xf = np.indices((n_vox,) * 3).astype(np.float64)
+        origin, spacing, shape = (20.0, 19.5, 20.5), 0.75, (9, 11)
+        planes = [
+            volumes.reslice_oblique_3d(
+                f, origin=origin, normal=normal, output_shape=shape, spacing=spacing, up_hint=up_hint
+            )
+            for f in (zf, yf, xf)
+        ]
+        positions = np.stack(planes, axis=-1)  # (H, W, 3) sampled (z, y, x) of every pixel
+        centre = positions[shape[0] // 2, shape[1] // 2]
+        np.testing.assert_allclose(centre, origin, atol=1e-12)
+        u_row = (positions[1:, :, :] - positions[:-1, :, :]) / spacing
+        u_col = (positions[:, 1:, :] - positions[:, :-1, :]) / spacing
+        # Each pixel step is the same unit vector: a rigid, shear- and scale-free lattice.
+        np.testing.assert_allclose(u_row, np.broadcast_to(u_row[0, 0], u_row.shape), atol=1e-12)
+        np.testing.assert_allclose(u_col, np.broadcast_to(u_col[0, 0], u_col.shape), atol=1e-12)
+        r, c, n = u_row[0, 0], u_col[0, 0], np.asarray(normal) / np.linalg.norm(normal)
+        assert np.linalg.norm(r) == pytest.approx(1.0, abs=1e-12)
+        assert np.linalg.norm(c) == pytest.approx(1.0, abs=1e-12)
+        assert np.dot(r, c) == pytest.approx(0.0, abs=1e-12)
+        assert np.dot(r, n) == pytest.approx(0.0, abs=1e-12)
+        assert np.dot(c, n) == pytest.approx(0.0, abs=1e-12)
+        np.testing.assert_allclose(np.cross(r, c), n, atol=1e-12)  # n = u_row x u_col
+        np.testing.assert_allclose(np.cross(n, r), c, atol=1e-12)  # u_col = n x u_row
+
+    def test_reslice_oblique_of_a_plane_field(self):
+        n_vox = 41
+        a, b, c = 2.0, -1.0, 0.5
+        zf, yf, xf = np.indices((n_vox,) * 3).astype(np.float64)
+        volume = a * zf + b * yf + c * xf
+        origin = (20.0, 20.0, 20.0)
+        along = volumes.reslice_oblique_3d(volume, origin=origin, normal=(a, b, c), output_shape=(7, 9))
+        np.testing.assert_allclose(along, a * 20 + b * 20 + c * 20, atol=1e-10)  # level set
+        # Normal perpendicular to the gradient: in-plane gradient magnitude equals |grad f|.
+        normal = np.cross((a, b, c), (0.0, 0.0, 1.0))
+        plane = volumes.reslice_oblique_3d(volume, origin=origin, normal=normal, output_shape=(9, 9))
+        gy, gx = np.gradient(plane)
+        np.testing.assert_allclose(np.hypot(gy, gx), np.sqrt(a * a + b * b + c * c), atol=1e-10)
+
+    def test_project_volume_closed_form_sum_mean_min_max(self):
+        z, y, x = np.indices((5, 4, 6))
+        volume = (3 * z + 100 * y + x).astype(np.float64)  # strictly increasing along z
+        expected = {
+            "max": volume[-1],
+            "min": volume[0],
+            "sum": 5 * (100 * y[0] + x[0]) + 3 * (0 + 1 + 2 + 3 + 4),
+            "mean": (100 * y[0] + x[0]) + 3 * 2.0,
+        }
+        for mode, want in expected.items():
+            for angle in (0.0, 360.0):
+                got = volumes.project_volume_3d(volume, angle_deg=angle, mode=mode)
+                np.testing.assert_array_equal(got, want)
+        std = volumes.project_volume_3d(volume, mode="std")
+        np.testing.assert_allclose(std, 3.0 * math.sqrt(2.0), rtol=1e-12)  # population std of 0..4
+
+    @pytest.mark.parametrize("mode", ["max", "min", "sum", "mean"])
+    @pytest.mark.parametrize("axis", ["x", "y", "z"])
+    def test_project_volume_quarter_turn_matches_axis_reduction(self, axis, mode):
+        rng = np.random.default_rng(99)
+        volume = rng.integers(1, 200, size=(6, 6, 6)).astype(np.float64)
+        reduce = {"max": np.max, "min": np.min, "sum": np.sum, "mean": np.mean}[mode]
+        # +90 deg about an axis maps the viewing ray onto a lattice axis of the volume:
+        # x -> rays run along y; y -> along x (transposed); z -> along z (flipped, transposed).
+        want = {
+            "x": reduce(volume, axis=1),
+            "y": reduce(volume, axis=2).T,
+            "z": reduce(volume, axis=0).T[::-1],
+        }[axis]
+        got = volumes.project_volume_3d(volume, angle_deg=90.0, axis=axis, mode=mode)
+        np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# Optional external cross-checks for suites 13-15
+# ---------------------------------------------------------------------------
+
+
+def test_scipy_nearest_neighbor_distances_match_ckdtree():
+    spatial = pytest.importorskip("scipy.spatial")
+    rng = np.random.default_rng(31)
+    pts = rng.uniform(0.0, 500.0, size=(1500, 2))
+    expected = spatial.cKDTree(pts).query(pts, k=2)[0][:, 1]
+    np.testing.assert_allclose(
+        segmentation.nearest_neighbor_distances(pts), expected, rtol=1e-12, atol=0
+    )
+
+
+def test_skimage_glcm_features_match_graycomatrix():
+    feature = pytest.importorskip("skimage.feature")
+    levels = 8
+    rng = np.random.default_rng(17)
+    image = rng.integers(0, levels, size=(24, 31)).astype(np.uint8)
+    image[0, 0], image[0, 1] = 0, levels - 1  # span the full range so quantization is identity
+    for distances in ((1,), (1, 2)):
+        angles = (0.0, 45.0, 90.0, 135.0)
+        ours = segmentation.glcm_features(
+            image, distances=distances, angles=angles, levels=levels
+        )
+        glcm = feature.graycomatrix(
+            image,
+            distances=list(distances),
+            angles=[math.radians(a) for a in angles],
+            levels=levels,
+            symmetric=True,
+            normed=True,
+        )
+        for ours_key, sk_key in (
+            ("contrast", "contrast"),
+            ("dissimilarity", "dissimilarity"),
+            ("homogeneity", "homogeneity"),
+            ("asm", "ASM"),
+            ("energy", "energy"),
+            ("correlation", "correlation"),
+        ):
+            expected = float(np.mean(feature.graycoprops(glcm, sk_key)))
+            assert ours[ours_key] == pytest.approx(expected, rel=1e-9, abs=1e-12), ours_key
+
+
+def test_scipy_morphology3d_matches_ndimage_morphology():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(8)
+    selems = [
+        morphology3d.ball_selem(2),
+        morphology3d.cross_selem(18),
+        np.array(rng.random((3, 3, 3)) > 0.4) | np.eye(3, dtype=bool)[None, :, :],  # asymmetric
+    ]
+    grey = rng.random((10, 11, 12))
+    mask = np.zeros((16, 17, 18), dtype=bool)  # interior blobs: scipy's border_value=0 is moot
+    mask[4:12, 4:13, 4:14] = rng.random((8, 9, 10)) > 0.3
+    for selem in selems:
+        # Binary operators on a volume that keeps >= 3 background voxels from every face.
+        for ours, theirs in (
+            (morphology3d.erode_3d, ndimage.binary_erosion),
+            (morphology3d.dilate_3d, ndimage.binary_dilation),
+            (morphology3d.opening_3d, ndimage.binary_opening),
+            (morphology3d.closing_3d, ndimage.binary_closing),
+        ):
+            np.testing.assert_array_equal(ours(mask, selem), theirs(mask, structure=selem))
+        # Grayscale erosion/dilation with edge replication equal `mode="nearest"` exactly.
+        np.testing.assert_array_equal(
+            morphology3d.erode_3d(grey, selem), ndimage.grey_erosion(grey, footprint=selem, mode="nearest")
+        )
+        np.testing.assert_array_equal(
+            morphology3d.dilate_3d(grey, selem), ndimage.grey_dilation(grey, footprint=selem, mode="nearest")
+        )
+
+
+def test_skimage_morphology3d_ball_and_binary_opening_match():
+    sk_morph = pytest.importorskip("skimage.morphology")
+    rng = np.random.default_rng(12)
+    for radius in (1, 2, 3):
+        np.testing.assert_array_equal(
+            morphology3d.ball_selem(radius), np.asarray(sk_morph.ball(radius), dtype=bool)
+        )
+    mask = np.zeros((15, 16, 17), dtype=bool)
+    mask[3:12, 3:13, 3:14] = rng.random((9, 10, 11)) > 0.25
+    footprint = morphology3d.ball_selem(1)
+    np.testing.assert_array_equal(
+        morphology3d.opening_3d(mask, footprint), sk_morph.opening(mask, footprint)
+    )
+    np.testing.assert_array_equal(
+        morphology3d.closing_3d(mask, footprint), sk_morph.closing(mask, footprint)
+    )
+
+
+@pytest.mark.parametrize("mode", ["constant", "edge", "nearest", "wrap", "reflect", "mirror"])
+def test_scipy_resample_volume_3d_border_modes_match_map_coordinates(mode):
+    ndimage = pytest.importorskip("scipy.ndimage")
+    # volumes._map_1d_indices -> scipy boundary mode: edge/nearest share one scipy mode.
+    scipy_mode = {
+        "constant": "grid-constant",
+        "edge": "nearest",
+        "nearest": "nearest",
+        "wrap": "grid-wrap",
+        "reflect": "reflect",
+        "mirror": "mirror",
+    }[mode]
+    rng = np.random.default_rng(3)
+    volume = rng.random((5, 6, 7))
+    for out_shape in ((11, 4, 9), (13, 15, 3)):  # mixed and fully-up/down sampled axes
+        coords = np.meshgrid(
+            *(_voxel_centre_coords(n, m) for n, m in zip(volume.shape, out_shape, strict=True)),
+            indexing="ij",
+        )
+        expected = ndimage.map_coordinates(
+            volume, coords, order=1, mode=scipy_mode, cval=-2.5, prefilter=False
+        )
+        got = volumes.resample_volume_3d(volume, output_shape=out_shape, mode=mode, cval=-2.5)
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
 
 
 # ---------------------------------------------------------------------------

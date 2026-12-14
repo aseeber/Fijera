@@ -522,3 +522,137 @@ def test_cli_pipeline_set_report_json_and_zero_pyside6(tmp_path: pathlib.Path) -
         timeout=60,
     )
     assert qt_proc.returncode == 0, qt_proc.stderr or qt_proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# 15.5a: graph & execution integrity
+# ---------------------------------------------------------------------------
+
+
+def _chain_steps() -> dict:
+    pipeline.register_step("mk_src", lambda: {"field": 5})
+    pipeline.register_step("passthrough", lambda value: value)
+    return {
+        "steps": [
+            {"id": "src", "op": "mk_src", "output": "alias_src"},
+            {"id": "mid", "op": "passthrough", "inputs": {"value": "${alias_src}"}},
+            {"id": "end", "op": "passthrough", "inputs": {"value": "${mid}"}},
+        ]
+    }
+
+
+def test_duplicate_symbolic_outputs_and_alias_step_id_collisions_rejected() -> None:
+    dup_alias = {
+        "steps": [
+            {"id": "a", "op": "api.sample_image", "params": {"name": "blobs"}, "output": "img"},
+            {"id": "b", "op": "api.sample_image", "params": {"name": "blobs"}, "output": "img"},
+        ]
+    }
+    assert any("img" in e and "output" in e for e in pipeline.validate_pipeline(dup_alias))
+    with pytest.raises(ValueError, match="Invalid pipeline"):
+        pipeline.run_pipeline(dup_alias, dry_run=True)
+
+    collide = {
+        "steps": [
+            {"id": "a", "op": "api.sample_image", "params": {"name": "blobs"}, "output": "b"},
+            {"id": "b", "op": "api.sample_image", "params": {"name": "blobs"}},
+        ]
+    }
+    assert any("'b'" in e and "output" in e for e in pipeline.validate_pipeline(collide))
+    with pytest.raises(ValueError, match="Invalid pipeline"):
+        pipeline.run_pipeline(collide, dry_run=True)
+
+    # An output naming its own step is still fine.
+    own = {"steps": [{"id": "a", "op": "api.sample_image", "params": {"name": "blobs"}, "output": "a"}]}
+    assert pipeline.validate_pipeline(own) == []
+
+
+def test_step_bindings_take_precedence_over_variables_statically_and_at_runtime() -> None:
+    steps = [
+        {"id": "user", "op": "passthrough", "inputs": {"value": "${a.field}"}},
+        {"id": "a", "op": "mk_src"},
+    ]
+    deps, errs = pipeline._build_dependency_graph(steps, {"user", "a"}, {}, {"a"})
+    assert errs == []
+    assert deps["user"] == {"a"}
+
+    # Aliases get the same treatment as step ids.
+    alias_steps = [
+        {"id": "user", "op": "passthrough", "inputs": {"value": "${alias_a.field}"}},
+        {"id": "a", "op": "mk_src", "output": "alias_a"},
+    ]
+    deps, _ = pipeline._build_dependency_graph(alias_steps, {"user", "a"}, {"alias_a": "a"}, {"alias_a"})
+    assert deps["user"] == {"a"}
+
+    # Runtime agrees: the step runs first even though a variable of the same name exists.
+    pipeline.register_step("mk_src", lambda: {"field": 5})
+    pipeline.register_step("passthrough", lambda value: value)
+    spec = {"variables": {"a": {"field": 1}}, "steps": steps}
+    res = pipeline.run_pipeline(spec)
+    assert res.outputs["user"] == 5
+
+
+def test_input_checksums_cover_zarr_stores_but_not_plain_directories(tmp_path: pathlib.Path) -> None:
+    store = tmp_path / "in.ome.zarr"
+    (store / "0" / "c" / "0").mkdir(parents=True)
+    (store / "zarr.json").write_text("{}", encoding="utf-8")
+    chunk = store / "0" / "c" / "0" / "0"
+    chunk.write_bytes(b"\x01\x02\x03\x04")
+    bare = tmp_path / "bare_store"  # no .zarr suffix; recognised by its metadata file
+    bare.mkdir()
+    (bare / ".zarray").write_text("{}", encoding="utf-8")
+    plain = tmp_path / "plain_dir"
+    plain.mkdir()
+    (plain / "a.txt").write_text("hello", encoding="utf-8")
+
+    spec = {
+        "steps": [
+            {"id": "load", "op": "open", "params": {"path": str(store)}},
+            {"id": "load2", "op": "open", "params": {"path": str(bare)}},
+            {"id": "load3", "op": "open", "params": {"path": str(plain)}},
+        ]
+    }
+    first = pipeline.run_pipeline(spec, dry_run=True).provenance["input_checksums"]
+    assert str(store) in first and str(bare) in first
+    assert str(plain) not in first
+
+    chunk.write_bytes(b"\x01\x02\x03\x05")
+    second = pipeline.run_pipeline(spec, dry_run=True).provenance["input_checksums"]
+    assert second[str(store)] != first[str(store)]
+    assert second[str(bare)] == first[str(bare)]
+
+
+def test_failed_step_persists_partial_report_and_reraises_original(tmp_path: pathlib.Path) -> None:
+    def boom() -> None:
+        raise RuntimeError("kaput")
+
+    pipeline.register_step("ok_step", lambda: 1)
+    pipeline.register_step("boom", boom)
+    spec = {"name": "partial", "steps": [{"id": "first", "op": "ok_step"}, {"id": "bad", "op": "boom"}]}
+    report = tmp_path / "reports" / "fail.json"
+
+    with pytest.raises(RuntimeError, match="kaput"):
+        pipeline.run_pipeline(spec, report_path=report)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert [s["status"] for s in data["steps"]] == ["ok", "error"]
+    assert data["steps"][1]["error"] == "kaput"
+    assert data["steps"][1]["elapsed_ms"] >= 0.0
+    assert data["outputs"]["first"] == 1
+    assert data["elapsed_ms"] >= 0.0
+    assert "input_checksums" in data["provenance"]
+
+    # An unwritable report path never masks the step's own exception.
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a dir", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="kaput"):
+        pipeline.run_pipeline(spec, report_path=blocker / "fail.json")
+
+
+def test_release_intermediates_is_opt_in() -> None:
+    kept = pipeline.run_pipeline(_chain_steps())
+    assert set(kept.outputs) == {"src", "alias_src", "mid", "end"}
+
+    released = pipeline.run_pipeline(_chain_steps(), release_intermediates=True)
+    assert set(released.outputs) == {"end"}
+    assert released.outputs["end"] == {"field": 5}
+    assert [s["status"] for s in released.steps] == ["ok", "ok", "ok"]
