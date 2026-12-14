@@ -34,7 +34,9 @@ their AWT field wiring when the headless dialog has no field (``fix_command_dial
 ``cmd=...``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
-emulates TextWindows for show, measurement, activation, rename and close. A
+emulates TextWindows for show, measurement, activation, rename and close, and
+``fix_table_selection`` reads their row selection for ``Table.setSelection`` and its
+getters (TextPanel.java:923-941), keyed by table identity. A
 ``LegacyInjector`` "after" callback patches ``GenericDialog``, ``Functions`` and ``IJ`` during preinit.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
@@ -508,6 +510,70 @@ if (job.patch) {
                         rt.addField(field.make(
                             "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();", rt));
                         rt.addField(field.make("public static ij.measure.ResultsTable _headlessFront;", rt));
+                        // Each emulated TextWindow's TextPanel state, keyed by the identity of
+                        // the table registered for it: {selStart, selEnd, iRowCount} and the
+                        // labels of its last setColumnHeadings (TextPanel.java:50,124-145). A
+                        // closed or replaced table drops its entry, so a reused title starts at
+                        // (-1, -1). iRowCount counts the rows the window last displayed, which
+                        // Table.set and Table.reset leave alone until the next show.
+                        rt.addField(field.make(
+                            "public static java.util.IdentityHashMap _headlessPanels = new java.util.IdentityHashMap();", rt));
+                        rt.addField(field.make(
+                            "public static java.util.IdentityHashMap _headlessHeadings = new java.util.IdentityHashMap();", rt));
+                        var newMethod = Java.type("javassist.CtNewMethod");
+                        [
+                            "public int[] _headlessPanel() {" +
+                            "  int[] p = (int[])_headlessPanels.get(this);" +
+                            "  if (p==null) { p = new int[3]; p[0] = -1; p[1] = -1; _headlessPanels.put(this, p); }" +
+                            "  return p;" +
+                            "}",
+                            // ResultsTable.java:1078-1131. Every show resets the panel through
+                            // setColumnHeadings, except one more row on the system table,
+                            // which the Results window appends (:1086-1091).
+                            "public void _headlessShowPanel(String name) {" +
+                            "  String n = name==null ? \"Results\" : name;" +
+                            "  Object old = _headlessTables.get(n);" +
+                            "  if (old!=null && old!=this) { _headlessPanels.remove(old); _headlessHeadings.remove(old); }" +
+                            "  String h = getColumnHeadings();" +
+                            "  int[] p = (int[])_headlessPanels.get(this);" +
+                            "  if (old==this && p!=null && n.equals(\"Results\") && p[2]>0 && p[2]==size()-1" +
+                            "      && getResultsTable()==this && h.equals(_headlessHeadings.get(this))) {" +
+                            "    p[2] = size(); return;" +
+                            "  }" +
+                            "  p = _headlessPanel(); p[0] = -1; p[1] = -1; p[2] = size();" +
+                            "  _headlessHeadings.put(this, h);" +
+                            "}",
+                            // TextPanel.java:923-930.
+                            "public void _headlessResetSelection() {" +
+                            "  int[] p = _headlessPanel(); p[0] = -1; p[1] = -1;" +
+                            "}",
+                            // TextPanel.java:933-941, clamping to the displayed rows. With none,
+                            // both ends land on -1.
+                            "public void _headlessSetSelection(int startLine, int endLine) {" +
+                            "  int[] p = _headlessPanel();" +
+                            "  int rowCount = p[2];" +
+                            "  if (startLine>endLine) endLine = startLine;" +
+                            "  if (startLine<0) startLine = 0;" +
+                            "  if (endLine<0) endLine = 0;" +
+                            "  if (startLine>=rowCount) startLine = rowCount-1;" +
+                            "  if (endLine>=rowCount) endLine = rowCount-1;" +
+                            "  p[0] = startLine; p[1] = endLine;" +
+                            "}",
+                            // TextPanel.java:1127-1135.
+                            "public int _headlessSelectionStart() { int[] p = _headlessPanel(); return p[0]; }",
+                            "public int _headlessSelectionEnd() { int[] p = _headlessPanel(); return p[1]; }",
+                            // TextPanel.java:898-903, through Analyzer.resetCounter (:958).
+                            "public void _headlessClearPanel() {" +
+                            "  int[] p = _headlessPanel(); p[0] = -1; p[1] = -1; p[2] = 0;" +
+                            "}",
+                            // Analyzer.java:848-864: the first row resets the headings, and
+                            // each Measure appends one line to the Results window.
+                            "public void _headlessAppendRow() {" +
+                            "  int[] p = _headlessPanel();" +
+                            "  if (size()==1) { p[0] = -1; p[1] = -1; _headlessHeadings.put(this, getColumnHeadings()); }" +
+                            "  p[2] = size();" +
+                            "}"
+                        ].forEach(function (src) { rt.addMethod(newMethod.make(src, rt)); });
                         var str = tablePool.get("java.lang.String");
                         var one = Java.to([str], "javassist.CtClass[]");
                         var two = Java.to([str, str], "javassist.CtClass[]");
@@ -567,11 +633,44 @@ if (job.patch) {
                             "      if (key.equals(\"Results\")) {" +
                             "        resultsPending = false; ij.plugin.filter.Analyzer.resetCounter();" +
                             "      }" +
+                            // The disposed TextPanel takes its selection with it.
+                            "      ij.measure.ResultsTable._headlessPanels.remove(r);" +
+                            "      ij.measure.ResultsTable._headlessHeadings.remove(r);" +
                             "      it.remove();" +
                             "    }" +
                             "  }" +
                             "}");
                         if (closeLine != 3376) throw new Error("Functions.close line " + closeLine);
+                        // Functions.java:7342,7359,7372: each Table.*Selection call looks for a
+                        // TextWindow titled rt.getTitle(). Read the emulated window there and
+                        // return; with none, IJ1's own branch errors (:7351,:7378) or returns
+                        // -1 (:7365).
+                        var selectionNote = "";
+                        if (job.fix_table_selection !== false) {
+                            var findWindow =
+                                "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                                "    ij.measure.ResultsTable._headlessTables.get(title)!=null) {" +
+                                "  ij.measure.ResultsTable w =" +
+                                "    (ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(title);";
+                            var selectionHooks = [
+                                ["setSelection", 7342, findWindow +
+                                 "  if (from==-1 && to==-1) w._headlessResetSelection();" +
+                                 "  else w._headlessSetSelection((int)from, (int)to);" +
+                                 "  return null;" +
+                                 "}"],
+                                ["getSelectionStart", 7359, findWindow +
+                                 "  return new ij.macro.Variable((double)w._headlessSelectionStart());" +
+                                 "}"],
+                                ["getSelectionEnd", 7372, findWindow +
+                                 "  return new ij.macro.Variable((double)w._headlessSelectionEnd());" +
+                                 "}"]
+                            ];
+                            selectionHooks.forEach(function (hook) {
+                                var at = funcs.getDeclaredMethod(hook[0]).insertAt(hook[1], hook[2]);
+                                if (at != hook[1]) throw new Error("Functions." + hook[0] + " line " + at);
+                            });
+                            selectionNote = ",selection-ok";
+                        }
                         // IJ.java:644-675 selects the front table, falling back to an open
                         // Results window. A fresh Analyzer table alone is not an open window.
                         ij.getDeclaredMethod("renameResults", one).insertBefore(
@@ -616,7 +715,7 @@ if (job.patch) {
                             "}";
                         funcs.getDeclaredMethod("renameResults").insertAfter(discardDisplaced);
                         funcs.getDeclaredMethod("overlay").insertAfter(discardDisplaced);
-                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
+                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok" + selectionNote;
                     } catch (e) {
                         tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
@@ -745,7 +844,8 @@ if (job.patch) {
                     "if (ij.IJ.getTextPanel()==null) {" +
                     (job.fix_headless_tables !== false ?
                      "  if (rt==ij.plugin.filter.Analyzer.getResultsTable() &&" +
-                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" : "") +
+                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" +
+                     "  else if (ij.measure.ResultsTable._headlessTables.get(\"Results\")==rt) rt._headlessAppendRow();" : "") +
                     "  return; }");
                 rtc.getDeclaredMethod("show", sigS).insertBefore(
                     "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
@@ -758,6 +858,7 @@ if (job.patch) {
                 if (job.fix_headless_tables !== false) {
                     rtc.addMethod(Java.type("javassist.CtNewMethod").make(
                         "public void _headlessRegister(String name) {" +
+                        "  _headlessShowPanel(name);" +
                         "  title = name==null ? \"Results\" : name;" +
                         "  _headlessTables.put(title, this); _headlessFront = this;" +
                         "}", rtc));
@@ -773,6 +874,11 @@ if (job.patch) {
                         "  $_ = (ij.measure.ResultsTable)_headlessTables.get($1);");
                     rtc.getDeclaredMethod("getActiveTable").insertAfter(
                         "if ($_==null && java.awt.GraphicsEnvironment.isHeadless()) $_ = _headlessFront;");
+                    // Analyzer.java:955-958 clears an open Results window with the counter.
+                    an.getDeclaredMethod("resetCounter").insertAfter(
+                        "if ($_ && java.awt.GraphicsEnvironment.isHeadless() &&" +
+                        "    ij.measure.ResultsTable._headlessTables.get(\"Results\")!=null)" +
+                        "  ((ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(\"Results\"))._headlessClearPanel();");
                     hgdNote += " rw=headless-tables-ok";
                 }
                 rtc.toClass(loader, LegacyInjector.class.getProtectionDomain());
