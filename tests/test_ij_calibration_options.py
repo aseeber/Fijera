@@ -199,6 +199,14 @@ def test_global_straight_line_calibration_matches_exactly(engine):
 def test_corpus_calibration_specs_match_exactly(engine):
     assert _dual(_spec("112_calibrate_od_curve_measure"), engine) == {
         "m50": "0.4585", "m150": "1.3987", "unit": "OD"}
+    assert _dual(_spec("138_global_calibration_scale_and_od"), engine) == {
+        "unit_b": "\u00b5m", "pw_b": "0.2500", "mean_b": "1.5000",
+        "unit_c": "\u00b5m", "pw_c": "0.2500", "mean_c": "2.0000",
+    }
+    assert _dual(_spec("169_spatial_density_calibration_figure_panel"), engine) == {
+        "area_um2": "120.000", "od_mean": "2.000", "intden": "240.000",
+        "flat_bd": "24", "sb_ok": "1",
+    }
 
 
 @pytest.mark.fiji_live
