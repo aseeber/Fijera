@@ -50,11 +50,19 @@ def validate_scoreboard_data(data) -> list[str]:
     errs: list[str] = []
     rows: dict = {}
     for n, r in enumerate(steps):
-        try:
-            key = (str(r["wf"]), int(r["idx"]))
-        except (TypeError, KeyError, ValueError):
+        if not isinstance(r, dict) or "wf" not in r or "idx" not in r:
             errs.append(f"row {n}: no usable wf/idx")
             continue
+        raw_wf, raw_idx = r["wf"], r["idx"]
+        if (
+            not isinstance(raw_wf, str)
+            or not raw_wf
+            or not isinstance(raw_idx, int)
+            or isinstance(raw_idx, bool)
+        ):
+            errs.append(f"row {n}: no usable wf/idx")
+            continue
+        key = (raw_wf, raw_idx)
         if key in rows:
             errs.append(f"duplicate step {_fmt(key)}")
             continue

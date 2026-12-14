@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -22,7 +26,6 @@ def _baseline():
             oc = "ungraded"
         elif (w, i) == vs.REFUSED:
             oc, msg = "refused", REFUSAL
-            name = "specimen compr/jpeg.tif: open"
         rows.append(dict(wf=w, idx=i, name=name, outcome=oc, observed="", message=msg))
     return {"steps": rows}
 
@@ -34,6 +37,7 @@ def _row(data, wf, idx):
 def test_baseline_is_valid_and_derived():
     data = _baseline()
     assert vs.validate_scoreboard_data(data) == []
+    assert vs.REFUSED_NAME in _row(data, *vs.REFUSED)["name"].lower()
     defs = wrun._import_defs()
     assert len(data["steps"]) == sum(len(wrun.step_names(w)) for w in defs.WORKFLOWS)
     assert any(r["wf"] == "7L" for r in data["steps"])
@@ -54,11 +58,40 @@ def test_file_and_main(tmp_path, capsys):
     assert "2.0" in capsys.readouterr().err
 
 
-def test_unreadable_file(tmp_path):
-    assert vs.validate_scoreboard_file(tmp_path / "nope.json")
-    p = tmp_path / "bad.json"
-    p.write_text("{", encoding="utf-8")
-    assert vs.validate_scoreboard_file(p)
+def test_unreadable_file_and_cli_exit_codes(tmp_path, capsys):
+    missing = tmp_path / "nope.json"
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{", encoding="utf-8")
+    assert any("nope.json" in e for e in vs.validate_scoreboard_file(missing))
+    assert any("bad.json" in e for e in vs.validate_scoreboard_file(bad_json))
+
+    assert vs.main([]) == 2
+    assert vs.main(["a", "b"]) == 2
+    assert vs.main([str(missing)]) == 1
+    assert vs.main([str(bad_json)]) == 1
+    capsys.readouterr()
+
+    p = tmp_path / "sb.json"
+    p.write_text(json.dumps(_baseline()), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    script = pathlib.Path(vs.__file__).resolve()
+    proc = subprocess.run(
+        [sys.executable, str(script), str(p)],
+        cwd=str(tmp_path),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert "workflows: " in proc.stdout
+
+
+@pytest.mark.parametrize("bad_row", ["not-a-dict", {}, {"wf": "1"}, {"wf": "1", "idx": True}, {"wf": "1", "idx": 1.5}, {"wf": 1, "idx": 0}])
+def test_malformed_step_row_rejected(bad_row):
+    d = _baseline()
+    d["steps"][0] = bad_row
+    assert any("no usable wf/idx" in e for e in vs.validate_scoreboard_data(d))
 
 
 @pytest.mark.parametrize("data", [{}, [], {"steps": {}}, {"steps": "x"}])
@@ -109,6 +142,9 @@ def test_refused_at_wrong_id():
 def test_refused_9_35_needs_compression_7_message():
     d = _baseline()
     _row(d, "9", 35)["message"] = "something else was refused"
+    assert any("9.35" in e and "compression 7" in e for e in vs.validate_scoreboard_data(d))
+    d = _baseline()
+    _row(d, "9", 35)["message"] = "TIFF compression 7 not supported"
     assert any("9.35" in e and "compression 7" in e for e in vs.validate_scoreboard_data(d))
     d = _baseline()
     _row(d, "9", 35)["name"] = "specimen other.tif: open"
