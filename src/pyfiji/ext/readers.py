@@ -1295,6 +1295,95 @@ def _read_tzc_planes(
     return stack, "TZCYXS" if stack.ndim == 6 else "TZCYX"
 
 
+_CZI_SUBBLOCK_APIS = ("filtered_subblock_directory", "subblock_directory", "subblocks", "subblock_metadata")
+
+
+def _czi_field(entry: Any, name: str, default: Any = None) -> Any:
+    return entry.get(name, default) if isinstance(entry, Mapping) else getattr(entry, name, default)
+
+
+def _czi_subblock(entry: Any) -> tuple[dict[str, int], tuple[int, ...], bool]:
+    """Normalize one czifile DirectoryEntryDV or libCZI SubBlockInfo-like record."""
+    entry = _czi_field(entry, "directory_entry", entry)
+    dims = _czi_field(entry, "dimension_entries")
+    if dims is not None:  # czifile: one DimensionEntryDV1 per axis
+        coords: dict[str, int] = {}
+        sizes: dict[str, tuple[int, int]] = {}
+        for dim in dims:
+            ax = _czi_field(dim, "dimension")
+            ax = (ax.decode() if isinstance(ax, bytes) else str(ax)).strip().upper()
+            start, size = int(_czi_field(dim, "start")), int(_czi_field(dim, "size", 1))
+            coords[ax] = start
+            sizes[ax] = (size, int(_czi_field(dim, "stored_size", size)))
+        if "X" not in sizes or "Y" not in sizes:
+            raise ValueError(f"CZI subblock lacks an X/Y extent: {sorted(coords)}. The file may be corrupt.")
+        rect = (coords.pop("X"), coords.pop("Y"), sizes["X"][0], sizes["Y"][0])
+        stored = (sizes["X"][1], sizes["Y"][1])
+    else:  # libCZI SubBlockInfo: coordinate, logical_rect, physical_size, m_index
+        raw = _czi_field(entry, "coordinate")
+        rect_raw = _czi_field(entry, "logical_rect")
+        if not isinstance(raw, Mapping) or rect_raw is None:
+            raise ValueError(f"Unrecognised CZI subblock record {entry!r}. The file may be corrupt.")
+        coords = {str(ax).upper(): int(v) for ax, v in raw.items()}
+        rect = tuple(int(v) for v in rect_raw)
+        stored = tuple(int(v) for v in _czi_field(entry, "physical_size", rect[2:]))
+        if _czi_field(entry, "m_index") is not None:
+            coords["M"] = int(_czi_field(entry, "m_index"))
+    pyramid = bool(_czi_field(entry, "pyramid_type", 0)) or stored[0] < rect[2] or stored[1] < rect[3]
+    return coords, rect, pyramid
+
+
+def _czi_tzc_ranges(*sources: Any, bounds: Mapping[str, Any] | None = None) -> tuple[range, range, range]:
+    """Enumerate and validate full-resolution subblocks before any pixels are decoded."""
+    entries = None
+    for source, api in itertools.product(sources, _CZI_SUBBLOCK_APIS):
+        entries = getattr(source, api, None)
+        if entries is not None:
+            entries = list(entries() if callable(entries) else entries)
+            break
+    if entries is None:
+        raise ValueError("CZI backend exposes no subblock directory; cannot verify planes before reading.")
+    blocks = [(c, r) for c, r, pyramid in map(_czi_subblock, entries) if not pyramid]
+    if not blocks:
+        raise ValueError("CZI contains no full-resolution subblocks. The file may be corrupt.")
+
+    for ax in sorted({ax for coords, _ in blocks for ax in coords} - set("TZC0")):
+        values = {coords.get(ax, 0) for coords, _ in blocks}
+        if ax == "S" and len(values) > 1:
+            raise ValueError(f"CZI contains {len(values)} scenes. Select a single scene before opening.")
+        if ax == "M" and len(values) > 1:
+            raise ValueError(f"CZI is a mosaic of {len(values)} tiles (M). Stitch or select one tile first.")
+        if len(values) > 1:
+            raise ValueError(
+                f"Unsupported CZI axis {ax!r} of size {len(values)}. "
+                "Select a single position on this axis before opening."
+            )
+    rects = {rect for _, rect in blocks}
+    if len(rects) > 1:
+        raise ValueError(f"CZI is a mosaic of {len(rects)} distinct XY regions. Stitch or select one tile first.")
+
+    seen: set[tuple[int, int, int]] = set()
+    for coords, _ in blocks:
+        key = tuple(coords.get(ax, 0) for ax in "TZC")
+        if key in seen:
+            raise ValueError(f"CZI has duplicate subblocks at T, Z, C = {key}. The file may be corrupt.")
+        seen.add(key)
+    ranges = []
+    for i, ax in enumerate("TZC"):
+        values = [key[i] for key in seen]
+        axis_range = range(min(values), max(values) + 1)
+        if bounds and ax in bounds and tuple(bounds[ax]) != (axis_range.start, axis_range.stop):
+            raise ValueError(f"CZI {ax} bounds {tuple(bounds[ax])} disagree with acquired subblocks {axis_range}.")
+        ranges.append(axis_range)
+    missing = [key for key in itertools.product(*ranges) if key not in seen]
+    if missing:
+        raise ValueError(
+            f"CZI acquisition is sparse: {len(missing)} T, Z, C plane(s) were never acquired, "
+            f"first {missing[0]}. The acquisition may have been interrupted."
+        )
+    return ranges[0], ranges[1], ranges[2]
+
+
 def _read_pylibczi(doc: Any) -> tuple[np.ndarray, str]:
     """pylibCZIrw.read() defaults to the minimum coordinate on every plane axis."""
     scenes = getattr(doc, "scenes_bounding_rectangle", {})
@@ -1309,7 +1398,8 @@ def _read_pylibczi(doc: Any) -> tuple[np.ndarray, str]:
                 "Select a single position on this axis before opening."
             )
 
-    times, slices, channels = (range(*bounds.get(ax, (0, 1))) for ax in "TZC")
+    # read() zero-fills planes and composites tiles, so the subblocks are the evidence.
+    times, slices, channels = _czi_tzc_ranges(doc, bounds=bounds)
     shape = (len(times), len(slices), len(channels))
 
     def read_plane(t: int, z: int, c: int) -> np.ndarray:
@@ -1331,16 +1421,23 @@ def _read_czifile(cf: Any) -> tuple[np.ndarray, list[str]]:
         if len(scenes) != 1:
             raise ValueError(f"CZI contains {len(scenes)} scenes. Select a single scene before opening.")
         scene = next(iter(scenes.values()))
-        return np.asarray(scene.asarray()), list(scene.dims)
-
-    # The original file API labels scenes S and interleaved samples 0.
-    arr = np.asarray(cf.asarray())
-    axes = getattr(cf, "axes", None)
-    if axes is None:
-        if arr.ndim != 2:
-            raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
-        axes = "YX"
-    return arr, ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+        ranges = _czi_tzc_ranges(scene, cf)
+        arr, axes = np.asarray(scene.asarray()), list(scene.dims)
+    else:
+        # The original file API labels scenes S and interleaved samples 0.
+        ranges = _czi_tzc_ranges(cf)
+        arr = np.asarray(cf.asarray())
+        axes = getattr(cf, "axes", None)
+        if axes is None:
+            if arr.ndim != 2:
+                raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
+            axes = "YX"
+        axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+    for ax, axis_range in zip("TZC", ranges, strict=True):
+        size = arr.shape[axes.index(ax)] if ax in axes else 1
+        if size != len(axis_range):
+            raise ValueError(f"CZI decoded {ax} size {size} disagrees with {len(axis_range)} acquired subblock(s).")
+    return arr, axes
 
 
 def open_czi(path: pathlib.Path) -> ImagePlus:

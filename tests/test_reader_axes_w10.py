@@ -98,24 +98,89 @@ def test_nd2_mismatched_metadata(monkeypatch, sizes):
         readers.open_nd2(Path("bad.nd2"))
 
 
+def _entry(x=0, y=0, w=7, h=5, stored=None, pyramid=0, **coords):
+    """A czifile DirectoryEntryDV: one DimensionEntryDV1 per axis; X/Y carry the rectangle."""
+    sw, sh = stored or (w, h)
+    dims = [SimpleNamespace(dimension=ax, start=v, size=1, stored_size=1) for ax, v in coords.items()]
+    dims += [
+        SimpleNamespace(dimension="X", start=x, size=w, stored_size=sw),
+        SimpleNamespace(dimension="Y", start=y, size=h, stored_size=sh),
+    ]
+    return SimpleNamespace(dimension_entries=dims, pyramid_type=pyramid)
+
+
+def _info(t=0, z=0, c=0, rect=(0, 0, 7, 5), **fields):
+    """A libCZI SubBlockInfo record as pylibCZIrw-style metadata."""
+    coordinate = {"T": t, "Z": z, "C": c, **fields.pop("coordinate", {})}
+    return {"coordinate": coordinate, "logical_rect": rect, "physical_size": rect[2:], **fields}
+
+
+def _grid(ts, zs, cs, **fields):
+    return [_info(t, z, c, **fields) for t in ts for z in zs for c in cs]
+
+
+def _must_not_decode(*_args, **_kwargs):
+    raise AssertionError("pixels were decoded before the subblocks were validated")
+
+
 def test_czifile_scene_and_sample_axes_are_different(monkeypatch):
     source = np.full((1, 5, 7, 3), [1, 2, 3], dtype=np.uint8)
-    file = SimpleNamespace(axes="SYX0", asarray=lambda: source)
+    file = SimpleNamespace(axes="SYX0", asarray=lambda: source, subblock_directory=[_entry(S=0)])
     monkeypatch.setitem(sys.modules, "pylibCZIrw.czi", None)
     monkeypatch.setitem(sys.modules, "czifile", SimpleNamespace(CziFile=lambda _: nullcontext(file)))
     imp = readers.open_czi(Path("rgb.czi"))
     assert imp.image_type == COLOR_RGB
     assert np.all(imp.plane() == 0xFF010203)
 
-    source = np.zeros((3, 5, 7, 1), np.uint8)
-    with pytest.raises(ValueError, match=r"scene.*3"):
+    file.asarray = _must_not_decode
+    file.subblock_directory = [_entry(S=s) for s in range(3)]
+    with pytest.raises(ValueError, match="3 scenes"):
         readers.open_czi(Path("scenes.czi"))
+
+
+@pytest.mark.parametrize(
+    "directory,reason",
+    [
+        ([_entry(M=0), _entry(M=1, x=7)], "mosaic of 2 tiles"),
+        ([_entry(), _entry(x=6)], "2 distinct XY regions"),
+        ([_entry(C=0), _entry(C=0)], r"duplicate.*\(0, 0, 0\)"),
+        ([_entry(Z=0), _entry(Z=2)], r"sparse.*\(0, 1, 0\)"),
+        ([_entry(H=0), _entry(H=1)], "'H' of size 2"),
+        ([_entry(pyramid=1), _entry(stored=(3, 2))], "no full-resolution"),
+        ([], "no full-resolution"),
+        (None, "no subblock directory"),
+    ],
+)
+def test_czifile_subblocks_validated_before_decoding(monkeypatch, directory, reason):
+    file = SimpleNamespace(axes="ZCYX", asarray=_must_not_decode)
+    if directory is not None:
+        file.filtered_subblock_directory = directory
+    monkeypatch.setitem(sys.modules, "pylibCZIrw.czi", None)
+    monkeypatch.setitem(sys.modules, "czifile", SimpleNamespace(CziFile=lambda _: nullcontext(file)))
+    with pytest.raises(ValueError, match=reason):
+        readers.open_czi(Path("bad.czi"))
+
+
+def test_czifile_segments_skip_pyramid_levels_and_check_decoded_shape(monkeypatch):
+    expected = _pixels(t=1, z=2, c=1)
+    full = [_entry(x=-40, y=90, Z=z, M=0) for z in range(2)]
+    # Downsampled copies overlap the same plane and a wider rectangle; neither counts.
+    pyramid = [_entry(x=-40, y=90, w=14, h=10, stored=(7, 5), Z=0, M=0), _entry(pyramid=2, Z=5)]
+    segments = [SimpleNamespace(directory_entry=e) for e in full + pyramid]
+    file = SimpleNamespace(axes="ZYX", asarray=lambda: expected[0, :, 0], subblocks=lambda: iter(segments))
+    monkeypatch.setitem(sys.modules, "pylibCZIrw.czi", None)
+    monkeypatch.setitem(sys.modules, "czifile", SimpleNamespace(CziFile=lambda _: nullcontext(file)))
+    _check_planes(readers.open_czi(Path("pyramid.czi")), expected)
+
+    file.asarray = lambda: expected[0, :1, 0]
+    with pytest.raises(ValueError, match="decoded Z size 1 disagrees with 2"):
+        readers.open_czi(Path("short.czi"))
 
 
 def test_czifile_separate_scene_api(monkeypatch):
     source = np.full((5, 7, 3), [1, 2, 3], dtype=np.uint8)
     scene = SimpleNamespace(dims=("Y", "X", "S"), asarray=lambda: source)
-    file = SimpleNamespace(scenes={4: scene})
+    file = SimpleNamespace(scenes={4: scene}, filtered_subblock_directory=[_entry(S=4)])
     monkeypatch.setitem(sys.modules, "pylibCZIrw.czi", None)
     monkeypatch.setitem(sys.modules, "czifile", SimpleNamespace(CziFile=lambda _: nullcontext(file)))
     imp = readers.open_czi(Path("single.czi"))
@@ -145,13 +210,55 @@ def test_pylibczi_reads_each_plane_at_its_coordinates(monkeypatch):
         read=read,
         scenes_bounding_rectangle={0: (0, 0, 7, 5)},
         total_bounding_box={"T": (1, 3), "C": (0, 4), "Z": (-1, 2), "B": (0, 1)},
+        subblock_metadata=_grid(range(1, 3), range(-1, 2), range(4), coordinate={"B": 0}),
     )
     _check_planes(readers.open_czi(Path("volume.czi")), expected)
 
 
+def test_pylibczi_keeps_acquired_zero_planes_and_skips_pyramids(monkeypatch):
+    expected = _pixels(t=2, z=1, c=1)
+    expected[1] = 0  # acquired, genuinely dark
+    blocks = _grid(range(5, 7), [0], [2], rect=(100, 200, 7, 5), m_index=0)
+    blocks += [
+        _info(5, 0, 2, rect=(100, 200, 14, 10), physical_size=(7, 5), m_index=0),
+        _info(9, 0, 2, rect=(0, 0, 7, 5), pyramid_type=1),
+    ]
+    _mock_pylibczi(
+        monkeypatch,
+        read=lambda *, plane: expected[plane["T"] - 5, 0, 0],
+        total_bounding_box={"T": (5, 7), "C": (2, 3), "X": (100, 107), "Y": (200, 205)},
+        subblock_metadata=lambda: iter(blocks),
+    )
+    _check_planes(readers.open_czi(Path("dark.czi")), expected)
+
+
+@pytest.mark.parametrize(
+    "blocks,bounds,reason",
+    [
+        (_grid([0], [0], [0], m_index=0) + _grid([0], [0], [0], m_index=1), {}, "mosaic of 2 tiles"),
+        ([_info(rect=(0, 0, 7, 5)), _info(c=1, rect=(4, 0, 7, 5))], {}, "2 distinct XY regions"),
+        ([*_grid([0], [0], range(2)), _info(c=1)], {}, r"duplicate.*\(0, 0, 1\)"),
+        (_grid(range(2), [0], range(2))[:-1], {}, r"sparse.*1 T, Z, C.*\(1, 0, 1\)"),
+        (_grid(range(2), [0], [0]), {"T": (0, 3)}, r"T bounds \(0, 3\) disagree"),
+        ([_info(coordinate={"R": r}) for r in range(2)], {}, "'R' of size 2"),
+        ([_info(coordinate={"I": 0}), _info(t=1, coordinate={"I": 1})], {}, "'I' of size 2"),
+    ],
+)
+def test_pylibczi_subblocks_validated_before_read(monkeypatch, blocks, bounds, reason):
+    _mock_pylibczi(monkeypatch, read=_must_not_decode, total_bounding_box=bounds, subblock_metadata=blocks)
+    with pytest.raises(ValueError, match=reason):
+        readers.open_czi(Path("bad.czi"))
+
+
+def test_pylibczi_without_subblock_api_fails_closed(monkeypatch):
+    _mock_pylibczi(monkeypatch, read=_must_not_decode, total_bounding_box={"T": (0, 2)})
+    with pytest.raises(ValueError, match="no subblock directory"):
+        readers.open_czi(Path("opaque.czi"))
+
+
 def test_pylibczi_unlabelled_plane_geometry(monkeypatch):
     source = np.full((5, 7, 3), [1, 2, 3], dtype=np.uint8)
-    _mock_pylibczi(monkeypatch, read=lambda: source)
+    _mock_pylibczi(monkeypatch, read=lambda: source, subblock_metadata=[_info()])
     imp = readers.open_czi(Path("bgr.czi"))
     assert imp.image_type == COLOR_RGB
     assert (imp.height, imp.width) == (5, 7)

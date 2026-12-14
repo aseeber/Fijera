@@ -432,9 +432,21 @@ def test_vendor_czi_with_mocked_backend_and_zisrawfile_magic(
     # Shape (B=1, C=2, Z=3, Y=5, X=7, 0=1)
     synthetic = np.arange(1 * 2 * 3 * 5 * 7 * 1, dtype=np.uint16).reshape(1, 2, 3, 5, 7, 1)
 
+    def _entry(c: int, z: int) -> types.SimpleNamespace:
+        # czifile DirectoryEntryDV: one DimensionEntryDV1 per axis, X/Y carry the rectangle.
+        extents = {"B": (0, 1), "C": (c, 1), "Z": (z, 1), "M": (0, 1), "Y": (0, 5), "X": (0, 7)}
+        dims = [
+            types.SimpleNamespace(dimension=ax, start=start, size=size, stored_size=size)
+            for ax, (start, size) in extents.items()
+        ]
+        return types.SimpleNamespace(dimension_entries=dims, pyramid_type=0)
+
+    directory = [_entry(c, z) for c in range(2) for z in range(3)]
+
     class _FakeCziFile:
         def __init__(self, path: str) -> None:
             self.axes = "BCZYX0"
+            self.filtered_subblock_directory = list(directory)
 
         def __enter__(self) -> _FakeCziFile:
             return self
@@ -469,6 +481,11 @@ def test_vendor_czi_with_mocked_backend_and_zisrawfile_magic(
     assert imp.calibration.pixel_depth == pytest.approx(1.0)
     assert imp.calibration.unit == "µm"
     assert np.array_equal(imp.planes.plane(0, 2, 1), synthetic[0, 1, 2, :, :, 0])
+
+    # czifile.asarray() zero-fills planes that were never acquired; refuse before decoding.
+    del directory[4]
+    with pytest.raises(ValueError, match=r"sparse.*\(0, 1, 1\)"):
+        readers.open_czi(czi_path)
 
 
 def test_vendor_lif_with_mocked_backend(
