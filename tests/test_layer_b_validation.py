@@ -26,6 +26,7 @@ from pyfiji.ext import (
     morphometry,
     optical_flow,
     pathology,
+    profiling,
     registration,
     segmentation,
     smlm,
@@ -2004,6 +2005,323 @@ def test_skimage_diamond_annulus_skeleton_topology_matches():
     assert int(sk_measure.euler_number(loop, connectivity=2)) == morphometry.euler_characteristic(
         loop, connectivity=8
     )
+
+
+# ---------------------------------------------------------------------------
+# 19. Profiling (radial / azimuthal profiles, structure-tensor orientation)
+# ---------------------------------------------------------------------------
+
+
+def _squared_distance_image(size, centre):
+    """Integer image whose value is the squared distance `dy^2 + dx^2` from an integer centre."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    return ((yy - centre) ** 2 + (xx - centre) ** 2).astype(np.float64)
+
+
+def _fiber_ramp_2d(angle_deg, size=41):
+    """Linear ramp constant along the fiber direction `(cos a, -sin a)` in `(x, y)` (y down)."""
+    a = math.radians(angle_deg)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+    return xx * math.sin(a) + yy * math.cos(a)
+
+
+def _fiber_plane_wave_3d(axis_waves, size=32, period=8.0):
+    """Sum of unit plane waves, one per `(z, y, x)` weight triple: constant along the null axis."""
+    z, y, x = np.mgrid[0:size, 0:size, 0:size].astype(np.float64)
+    k = 2.0 * math.pi / period
+    out = np.zeros((size, size, size), dtype=np.float64)
+    for wz, wy, wx in axis_waves:
+        out += np.sin(k * (wz * z + wy * y + wx * x))
+    return out
+
+
+_PROFILE_INTERIOR_2D = (slice(10, -10), slice(10, -10))
+_PROFILE_INTERIOR_3D = (slice(10, 22), slice(10, 22), slice(10, 22))
+
+
+class TestProfilingValidation:
+    def test_radial_profile_exact_ring_counts_and_statistics(self):
+        # 5x5 image, value = d^2 at integer centre (2, 2); max_radius=2 is an exact multiple of
+        # bin_width=1, so the rightmost boundary r == 2 stays in the last bin: bins [0,1) and [1,2].
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.0, bin_width=1.0)
+        np.testing.assert_allclose(res.radii, [0.5, 1.5], atol=0.0)
+        np.testing.assert_array_equal(res.counts, [1, 12])
+        # Bin 1 holds d^2 = 1 (x4), 2 (x4) and 4 (x4): mean 7/3, E[v^2] = 7 -> std = sqrt(14)/3.
+        np.testing.assert_allclose(res.profile, [0.0, 7.0 / 3.0], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(res.std, [0.0, math.sqrt(14.0) / 3.0], rtol=0, atol=1e-12)
+
+        for statistic, expected in (
+            ("mean", [0.0, 7.0 / 3.0]),
+            ("sum", [0.0, 28.0]),
+            ("max", [0.0, 4.0]),
+            ("median", [0.0, 2.0]),
+        ):
+            got = profiling.radial_profile(
+                image, center=(2.0, 2.0), max_radius=2.0, statistic=statistic
+            )
+            np.testing.assert_allclose(got.profile, expected, rtol=0, atol=1e-12)
+            np.testing.assert_array_equal(got.counts, [1, 12])
+
+    def test_radial_profile_pixel_size_scales_radii_only(self):
+        image = _squared_distance_image(5, 2)
+        base = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.0)
+        scaled = profiling.radial_profile(
+            image, center=(2.0, 2.0), max_radius=2.0, pixel_size=2.5
+        )
+        np.testing.assert_allclose(scaled.radii, [1.25, 3.75], atol=1e-12)
+        np.testing.assert_array_equal(scaled.counts, base.counts)
+        np.testing.assert_array_equal(scaled.profile, base.profile)
+
+    def test_radial_profile_half_pixel_bins_and_empty_bins(self):
+        # bin_width = 0.5, max_radius = 2 (exact multiple) -> 4 bins [0,.5) [.5,1) [1,1.5) [1.5,2].
+        # r = 0 -> bin 0; r = 1 and sqrt(2) -> bin 2; r = 2 -> bin 4 clipped into the last bin.
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(
+            image, center=(2.0, 2.0), max_radius=2.0, bin_width=0.5
+        )
+        np.testing.assert_allclose(res.radii, [0.25, 0.75, 1.25, 1.75], atol=1e-12)
+        np.testing.assert_array_equal(res.counts, [1, 0, 8, 4])
+        # The empty bin reports 0.0; bin 2 = (4*1 + 4*2)/8, bin 3 = d^2 = 4.
+        np.testing.assert_allclose(res.profile, [0.0, 0.0, 1.5, 4.0], rtol=0, atol=1e-12)
+
+    def test_radial_profile_non_multiple_radius_and_default_centre(self):
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.5)
+        # n_bins = floor(2.5) + 1 = 3: r = 0 | r = 1, sqrt2 (8) | r = 2, sqrt5 (12) ; sqrt8 excluded.
+        np.testing.assert_allclose(res.radii, [0.5, 1.5, 2.5], atol=1e-12)
+        np.testing.assert_array_equal(res.counts, [1, 8, 12])
+
+        # Default centre of a 4x4 image is (1.5, 1.5): 4 pixels at sqrt(.5), 8 at sqrt(2.5),
+        # 4 at sqrt(4.5); the default max radius sqrt(4.5) covers every pixel.
+        flat = profiling.radial_profile(np.ones((4, 4)))
+        np.testing.assert_array_equal(flat.counts, [4, 8, 4])
+        np.testing.assert_allclose(flat.profile, [1.0, 1.0, 1.0], atol=1e-12)
+        np.testing.assert_allclose(flat.std, [0.0, 0.0, 0.0], atol=1e-12)
+
+    def test_radial_profile_rejects_invalid_arguments(self):
+        image = np.ones((5, 5))
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, statistic="mode")
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, bin_width=0.0)
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, pixel_size=-1.0)
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, max_radius=0.0)
+
+    def test_azimuthal_profile_quadrant_sector_means(self):
+        # 4x4 image, centre (1.5, 1.5): every pixel is off both axes, so each of the 4 sectors is
+        # one quadrant. Sectors run counter-clockwise from +x with screen y down: bin 0 = up-right.
+        image = np.zeros((4, 4))
+        quadrants = {
+            0: (slice(0, 2), slice(2, 4), 10.0),  # up-right
+            1: (slice(0, 2), slice(0, 2), 20.0),  # up-left
+            2: (slice(2, 4), slice(0, 2), 30.0),  # down-left
+            3: (slice(2, 4), slice(2, 4), 40.0),  # down-right
+        }
+        for rows, cols, base in quadrants.values():
+            # inner pixel 100, two middle pixels `base`, outer pixel 1000 (by ring distance).
+            image[rows, cols] = base
+        image[1, 2] = 100.0
+        image[0, 3] = 1000.0  # up-right
+        image[1, 1] = 100.0
+        image[0, 0] = 1000.0  # up-left
+        image[2, 1] = 100.0
+        image[3, 0] = 1000.0  # down-left
+        image[2, 2] = 100.0
+        image[3, 3] = 1000.0  # down-right
+
+        angles, intensities = profiling.azimuthal_profile(image, n_bins=4)
+        np.testing.assert_allclose(angles, [45.0, 135.0, 225.0, 315.0], atol=1e-12)
+        # (100 + 2 base + 1000) / 4 = 275 + base / 2
+        np.testing.assert_allclose(intensities, [280.0, 285.0, 290.0, 295.0], rtol=0, atol=1e-12)
+
+        # Radii in [1, 2] keep only the middle ring r = sqrt(2.5) -> exactly the quadrant base.
+        _, ring = profiling.azimuthal_profile(image, n_bins=4, r_min=1.0, r_max=2.0)
+        np.testing.assert_allclose(ring, [10.0, 20.0, 30.0, 40.0], rtol=0, atol=1e-12)
+
+        # Radians: sector centres are (k + 1/2) * pi/2.
+        angles_rad, _ = profiling.azimuthal_profile(image, n_bins=4, degrees=False)
+        np.testing.assert_allclose(
+            angles_rad, np.array([0.25, 0.75, 1.25, 1.75]) * math.pi, atol=1e-12
+        )
+
+    def test_azimuthal_profile_rejects_invalid_arguments(self):
+        image = np.ones((4, 4))
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, n_bins=0)
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, n_bins=2.5)
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, r_min=2.0, r_max=1.0)
+
+    @pytest.mark.parametrize("angle_deg", [30.0, -45.0, 35.0, 0.0])
+    def test_structure_tensor_ramp_orientation_is_exact(self, angle_deg):
+        # A linear ramp has a constant gradient, so the smoothed tensor is the exact outer
+        # product (away from the edge-replicated border): orientation = fiber angle, coherency 1,
+        # energy = |grad|^2 = sin^2 + cos^2 = 1.
+        res = profiling.structure_tensor_orientation(_fiber_ramp_2d(angle_deg), degrees=True)
+        assert res.elevation is None
+        inner = _PROFILE_INTERIOR_2D
+        np.testing.assert_allclose(res.orientation[inner], angle_deg, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(res.coherency[inner], 1.0, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(res.energy[inner], 1.0, rtol=0, atol=1e-9)
+
+    def test_structure_tensor_horizontal_and_vertical_fibers(self):
+        yy, xx = np.mgrid[0:41, 0:41].astype(np.float64)
+        inner = _PROFILE_INTERIOR_2D
+        horizontal = profiling.structure_tensor_orientation(
+            np.sin(2.0 * np.pi * yy / 8.0), degrees=True
+        )
+        np.testing.assert_allclose(horizontal.orientation[inner], 0.0, atol=1e-9)
+        vertical = profiling.structure_tensor_orientation(
+            np.sin(2.0 * np.pi * xx / 8.0), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(vertical.orientation[inner]), 90.0, atol=1e-9)
+        for res in (horizontal, vertical):
+            assert np.all(res.coherency[inner] > 1.0 - 1e-9)
+
+        # Radians are the default unit: pi/2 for vertical fibers.
+        rad = profiling.structure_tensor_orientation(np.sin(2.0 * np.pi * xx / 8.0))
+        np.testing.assert_allclose(np.abs(rad.orientation[inner]), 0.5 * math.pi, atol=1e-9)
+
+    def test_structure_tensor_coherency_bounds_and_constant_image(self):
+        rng = np.random.default_rng(5)
+        noisy = profiling.structure_tensor_orientation(rng.normal(0.0, 1.0, (32, 32)))
+        assert np.all(noisy.coherency >= 0.0) and np.all(noisy.coherency <= 1.0)
+        assert np.all(noisy.energy >= 0.0)
+        assert float(noisy.coherency.mean()) < 0.5  # isotropic noise is weakly coherent
+        assert np.all(np.abs(noisy.orientation) <= 0.5 * math.pi + 1e-12)
+
+        for shape in ((12, 14), (6, 7, 8)):
+            flat = profiling.structure_tensor_orientation(np.full(shape, 7.0))
+            for field in (flat.orientation, flat.coherency, flat.energy):
+                np.testing.assert_array_equal(field, np.zeros(shape))
+            if len(shape) == 3:
+                np.testing.assert_array_equal(flat.elevation, np.zeros(shape))
+            else:
+                assert flat.elevation is None
+
+    def test_structure_tensor_3d_fiber_axes(self):
+        inner = _PROFILE_INTERIOR_3D
+        # Fibers along x (constant in x): sheets varying in y and z -> azimuth 0, elevation 0.
+        along_x = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(1, 0, 0), (0, 1, 0)]), degrees=True
+        )
+        np.testing.assert_allclose(along_x.orientation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_x.elevation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_x.coherency[inner], 1.0, atol=1e-6)
+
+        # Fibers along y: in-plane azimuth +-90 degrees, elevation 0.
+        along_y = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(1, 0, 0), (0, 0, 1)]), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(along_y.orientation[inner]), 90.0, atol=1e-6)
+        np.testing.assert_allclose(along_y.elevation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_y.coherency[inner], 1.0, atol=1e-6)
+
+        # Fibers along z: elevation +-90 degrees (azimuth is undefined there).
+        along_z = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(0, 1, 0), (0, 0, 1)]), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(along_z.elevation[inner]), 90.0, atol=1e-6)
+        np.testing.assert_allclose(along_z.coherency[inner], 1.0, atol=1e-6)
+
+        # In-plane fibers at +30 deg (direction (cos30, -sin30, 0) in (x, y, z)): the tensor of
+        # the sampled waves is only approximately isotropic, so allow one degree.
+        c30, s30 = math.cos(math.radians(30.0)), 0.5
+        tilted = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(0, c30, s30), (1, 0, 0)]), degrees=True
+        )
+        np.testing.assert_allclose(tilted.orientation[inner], 30.0, atol=1.0)
+        np.testing.assert_allclose(tilted.elevation[inner], 0.0, atol=1e-6)
+
+    def test_directionality_histogram_hand_built_fields(self):
+        shape = (2, 2)
+        # All fibers at +30 deg: one-hot histogram in the [30, 50) bin of 9 bins of 20 degrees.
+        uniform = profiling.OrientationField(
+            orientation=np.full(shape, math.radians(30.0)),
+            coherency=np.ones(shape),
+            energy=np.ones(shape),
+        )
+        res = profiling.directionality_histogram(uniform, n_bins=9)
+        np.testing.assert_allclose(res.angles_deg, -90.0 + 20.0 * (np.arange(9) + 0.5), atol=1e-12)
+        expected = np.zeros(9)
+        expected[6] = 1.0
+        np.testing.assert_allclose(res.histogram, expected, atol=1e-12)
+        assert res.dominant_angle_deg == pytest.approx(30.0, abs=1e-9)
+        assert res.order_parameter == pytest.approx(1.0, abs=1e-12)
+        assert res.dispersion_deg == pytest.approx(0.0, abs=1e-6)
+
+        # Orthogonal fibers (0 and 90 degrees) of equal weight cancel: order 0, dispersion
+        # sqrt(0.5) * 90 degrees about the (default 0) dominant angle.
+        crossed = profiling.OrientationField(
+            orientation=np.radians([[0.0, 90.0], [0.0, 90.0]]),
+            coherency=np.ones(shape),
+            energy=np.ones(shape),
+        )
+        res = profiling.directionality_histogram(crossed, n_bins=6)
+        assert res.order_parameter == pytest.approx(0.0, abs=1e-12)
+        assert res.dominant_angle_deg == 0.0
+        assert res.dispersion_deg == pytest.approx(90.0 / math.sqrt(2.0), abs=1e-9)
+        # +90 wraps to -90: 6 bins of 30 degrees put -90 in bin 0 and 0 in bin 3.
+        np.testing.assert_allclose(res.histogram, [0.5, 0, 0, 0.5, 0, 0], atol=1e-12)
+
+    def test_directionality_histogram_coherency_weighting(self):
+        # Fibers at 0 and 45 deg with coherency 1 and 1/2, unit energy: weights 2/3 and 1/3.
+        field = profiling.OrientationField(
+            orientation=np.radians([0.0, 45.0]),
+            coherency=np.array([1.0, 0.5]),
+            energy=np.array([1.0, 1.0]),
+        )
+        res = profiling.directionality_histogram(field, n_bins=6)
+        np.testing.assert_allclose(res.angles_deg, [-75, -45, -15, 15, 45, 75], atol=1e-12)
+        np.testing.assert_allclose(
+            res.histogram, [0, 0, 0, 2.0 / 3.0, 1.0 / 3.0, 0], rtol=0, atol=1e-12
+        )
+        # Nematic order: c2 = 2/3 cos(0) + 1/3 cos(90), s2 = 1/3 sin(90).
+        assert res.order_parameter == pytest.approx(math.hypot(2.0 / 3.0, 1.0 / 3.0), abs=1e-12)
+        assert res.dominant_angle_deg == pytest.approx(
+            math.degrees(0.5 * math.atan2(1.0 / 3.0, 2.0 / 3.0)), abs=1e-9
+        )
+        unweighted = profiling.directionality_histogram(field, n_bins=6, weight_by_coherency=False)
+        np.testing.assert_allclose(unweighted.histogram, [0, 0, 0, 0.5, 0.5, 0], atol=1e-12)
+
+    def test_directionality_histogram_from_image_and_empty_weight(self):
+        yy, _ = np.mgrid[0:41, 0:41].astype(np.float64)
+        res = profiling.directionality_histogram(np.sin(2.0 * np.pi * yy / 8.0), n_bins=90)
+        assert float(res.histogram.sum()) == pytest.approx(1.0, abs=1e-12)
+        assert res.order_parameter == pytest.approx(1.0, abs=1e-9)
+        assert res.dominant_angle_deg == pytest.approx(0.0, abs=1e-6)
+        # Horizontal fibers fall on the 0-degree edge between bins 44 and 45.
+        assert float(res.histogram[44] + res.histogram[45]) == pytest.approx(1.0, abs=1e-12)
+
+        blank = profiling.directionality_histogram(np.full((9, 9), 3.0), n_bins=12)
+        np.testing.assert_array_equal(blank.histogram, np.zeros(12))
+        assert (blank.dominant_angle_deg, blank.dispersion_deg, blank.order_parameter) == (0.0, 0.0, 0.0)
+
+
+def test_scipy_profiling_gaussian_smoothing_and_radial_means_match_ndimage():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(19)
+    image = rng.normal(0.0, 1.0, (40, 40))
+    # sigma = 2: ceil(4 sigma) == int(4 sigma + 0.5) == 8, so the kernels coincide; both
+    # normalise to unit sum and replicate the edge pixels ("nearest").
+    ours = profiling._gaussian_smooth(image, 2.0)
+    theirs = ndimage.gaussian_filter(image, 2.0, mode="nearest", truncate=4.0)
+    np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-12)
+
+    # Radial means about an integer centre equal ndimage.mean over floor(distance) labels.
+    yy, xx = np.mgrid[0:41, 0:41]
+    dist = np.hypot(yy - 20.0, xx - 20.0)
+    values = rng.normal(5.0, 2.0, (41, 41))
+    res = profiling.radial_profile(values, center=(20.0, 20.0), max_radius=15.0)
+    labels = np.floor(dist).astype(int)
+    labels[dist > 15.0] = -1
+    labels = np.where(labels < 0, 0, np.minimum(labels, 14) + 1)
+    expected = ndimage.mean(values, labels=labels, index=np.arange(1, 16))
+    np.testing.assert_allclose(res.profile, expected, rtol=0, atol=1e-12)
 
 
 # ---------------------------------------------------------------------------
