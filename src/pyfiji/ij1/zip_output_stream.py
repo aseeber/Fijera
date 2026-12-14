@@ -88,21 +88,43 @@ run rather than of a collision. So the cell is graded whole, digest included, by
 `tests/test_zip_output_stream.py`, and `sampled-cells.tsv:6`'s ruling that it is *a coin* is
 true of a re-drive and no longer true of a comparison.
 
-NOT TRANSCRIBED, and each is a `NotTranscribed` below rather than a silence:
+ZIP64, MEASURED ON JDK 8u322 RATHER THAN ON A 4 GiB FILE
+========================================================
+A `TiffEncoder` stack can pass 4 GiB, so the zip64 records are written, and every one of them
+was read off the bundled JRE (`zulu8.60.0.21`, 8u322) under headless `jjs` with no large file
+anywhere: the JDK stream wrote into a `ByteArrayOutputStream` while reflection set its private
+`written` counter (and the `CRC32`'s private `crc` for a `STORED` entry) to the boundary being
+asked about. The bytes are committed as hex in `tests/test_zip_output_stream.py`, which
+rebuilds each through this module with the same synthetic counter. The rules, all of them
+`>=` and not `>`:
 
-* **Zip64**. An entry at or past 4 GiB needs the zip64 extra field and a different end record.
-  `TiffEncoder` can produce one; what it cannot do is produce one this tree has a reference
-  for.
+* An entry whose `size` or `csize` is `>= 0xffffffff` and whose sizes are in the local header
+  (no data descriptor) writes version 45, `0xffffffff` twice, and a 20-byte zip64 extra
+  (`0x0001`, 16, `size`, `csize`). A data-descriptor entry's local header never changes; its
+  descriptor widens to two 8-byte sizes instead.
+* A central record widens field by field: each of `csize`, `size` and the local-header offset
+  that is `>= 0xffffffff` is written `0xffffffff` and appended, as 8 bytes, to a `0x0001` extra
+  in the order **size, csize, offset**; any one of them makes both version shorts 45.
+* The end record is preceded by a zip64 end record (`0x06064b50`) and its locator
+  (`0x07064b50`) when the directory's offset or length is `>= 0xffffffff` **or the entry count
+  is `>= 0xffff`** — 65,535 entries already, not 65,536 — and the plain record then carries
+  `0xffff` for the count and `0xffffffff` for each wide field.
+
+Ordinary archives are untouched: every branch above is taken only at a boundary no measured
+specimen comes near, and below it the bytes are the six references' bit for bit.
+
+NOT TRANSCRIBED:
+
 * **Entry comments, extra fields and the archive comment.** All three are empty in every
   measured archive, and `ZipEntry.setComment`/`setExtra` have no caller in `FileSaver`.
+* **`jdk.util.zip.inhibitZip64`**, the system property that suppresses the count-only zip64
+  end record. It is unset in Fiji, and unset is what is written here.
 """
 from __future__ import annotations
 
 import struct
 import time
 import zlib
-
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ZipEntry.STORED` and `ZipEntry.DEFLATED`. The second is `ZipOutputStream`'s default
 #: method and the only one `saveAsZip` ever selects.
@@ -135,8 +157,27 @@ VERSION_DEFLATED = 20
 #: express. Anything older is clamped to it rather than wrapping.
 DOSTIME_BEFORE_1980 = (1 << 21) | (1 << 16)
 
-#: A 32-bit field's ceiling. Past it the format needs zip64, which is refused.
+#: A 32-bit field's ceiling, and the value written in its place once a size or offset reaches
+#: it. **Reaches**, measured: `0xfffffffe` is written plainly and `0xffffffff` itself already
+#: moves to the zip64 extra.
 ZIP64_MAGICVAL = 0xFFFFFFFF
+#: The entry-count ceiling of the plain end record; 65,535 entries already take zip64.
+ZIP64_MAGICCOUNT = 0xFFFF
+#: The zip64 extended-information extra field's header id.
+ZIP64_EXTID = 0x0001
+#: The zip64 end record and its locator, read off the measured archives.
+ZIP64_ENDSIG = 0x06064B50
+ZIP64_LOCSIG = 0x07064B50
+#: The zip64 end record's fixed length; its own size field is this less the 12 bytes of
+#: signature and size field, and is measured as 44.
+ZIP64_ENDHDR = 56
+#: "Version needed" 4.5, written on every record that carries zip64 data.
+VERSION_ZIP64 = 45
+
+
+class ZipException(OSError):
+    """`java.util.zip.ZipException`, which is an `IOException` — so `FileSaver.saveAsZip`'s
+    `catch (IOException e)` would catch it, as `file_saver`'s `except OSError` does."""
 
 
 def java_to_dos_time(millis: float) -> int:
@@ -206,6 +247,31 @@ class ZipEntry:
         and is not modelled."""
         self.xdostime = java_to_dos_time(millis)
 
+    # The four setters below are measured on 8u322 (`tests/test_zip_output_stream.py`'s
+    # `MEASURED_REFUSALS`): each refusal is an `IllegalArgumentException`, here `ValueError`.
+    def set_method(self, method: int) -> None:
+        """`ZipEntry.setMethod(int)` — only `STORED` and `DEFLATED`."""
+        if method not in (STORED, DEFLATED):
+            raise ValueError("invalid compression method")
+        self.method = method
+
+    def set_size(self, size: int) -> None:
+        """`ZipEntry.setSize(long)`. Negative refuses; 4 GiB and past do **not** — JDK 8
+        accepts any non-negative `long` and leaves the width to the writer's zip64 records."""
+        if size < 0:
+            raise ValueError("invalid entry size")
+        self.size = size
+
+    def set_compressed_size(self, csize: int) -> None:
+        """`ZipEntry.setCompressedSize(long)`, which checks nothing."""
+        self.csize = csize
+
+    def set_crc(self, crc: int) -> None:
+        """`ZipEntry.setCrc(long)` — an unsigned 32-bit value or a refusal."""
+        if crc < 0 or crc > 0xFFFFFFFF:
+            raise ValueError("invalid entry crc-32")
+        self.crc = crc
+
     def __repr__(self):
         return f"ZipEntry({self.name!r})"
 
@@ -240,7 +306,8 @@ class ZipOutputStream:
         self.method = DEFLATED
 
     def set_method(self, method: int) -> None:
-        """`ZipOutputStream.setMethod(int)` — default compression method for entries."""
+        """`ZipOutputStream.setMethod(int)` — default compression method for entries.
+        Measured: anything else is `IllegalArgumentException("invalid compression method")`."""
         if method not in (STORED, DEFLATED):
             raise ValueError("invalid compression method")
         self.method = method
@@ -271,8 +338,6 @@ class ZipOutputStream:
                 )
             if entry.size == -1 or entry.crc == -1:
                 raise ValueError("STORED entry missing size, compressed size, or crc-32")
-            if entry.size > ZIP64_MAGICVAL or entry.csize > ZIP64_MAGICVAL:
-                self._refuse_zip64(entry)
             entry.flag = EFS
             self._deflater = None
         elif entry.method == DEFLATED:
@@ -282,9 +347,9 @@ class ZipOutputStream:
             entry.flag |= EFS
             self._deflater = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
         else:
-            raise NotTranscribed(
-                f"java.util.zip.ZipOutputStream with method {entry.method!r}: only STORED "
-                "and DEFLATED are transcribed")
+            # Measured: an entry whose method field holds anything else (reachable in the JDK
+            # only by reflection, since `setMethod` refuses first) is a `ZipException`.
+            raise ZipException("unsupported compression method")
         offset = self.written
         self._write_loc(entry)
         self.current = (entry, offset)
@@ -327,7 +392,6 @@ class ZipOutputStream:
                     f"invalid entry crc-32 (expected {entry.crc:#x} "
                     f"but got {self._crc & 0xFFFFFFFF:#x})"
                 )
-            self._refuse_zip64(entry)
         else:
             tail = self._deflater.flush()
             if tail:
@@ -336,7 +400,6 @@ class ZipOutputStream:
             entry.crc = self._crc & 0xFFFFFFFF
             entry.size = self._uncompressed
             entry.csize = self._compressed
-            self._refuse_zip64(entry)
             self._write_ext(entry)
         self.entries.append(self.current)
         self.current = None
@@ -372,39 +435,81 @@ class ZipOutputStream:
     def _write_loc(self, entry) -> None:
         name = self._name_bytes(entry)
         version = VERSION_STORED if entry.method == STORED else VERSION_DEFLATED
+        if entry.flag & HAS_DATA_DESCRIPTOR:
+            # The sizes follow the data, so the header has no width to outgrow: measured
+            # unchanged on a 4 GiB DEFLATED entry.
+            self._emit(struct.pack(
+                "<IHHHIIIIHH", LOCSIG, version, entry.flag, entry.method,
+                entry.xdostime & 0xFFFFFFFF, 0, 0, 0, len(name), 0))
+            self._emit(name)
+            return
+        # Sizes in the header: `>= 0xffffffff` on either moves both to a 20-byte zip64 extra
+        # (id, 16, size, csize) and the version to 45 — the `stored ffffffff` measurement.
+        zip64 = entry.csize >= ZIP64_MAGICVAL or entry.size >= ZIP64_MAGICVAL
+        if zip64:
+            self._emit(struct.pack(
+                "<IHHHIIIIHH", LOCSIG, VERSION_ZIP64, entry.flag, entry.method,
+                entry.xdostime & 0xFFFFFFFF, entry.crc, ZIP64_MAGICVAL, ZIP64_MAGICVAL,
+                len(name), 20))
+            self._emit(name)
+            self._emit(struct.pack("<HHQQ", ZIP64_EXTID, 16, entry.size, entry.csize))
+            return
         self._emit(struct.pack(
             "<IHHHIIIIHH", LOCSIG, version, entry.flag, entry.method,
-            entry.xdostime & 0xFFFFFFFF,
-            0 if entry.flag & HAS_DATA_DESCRIPTOR else entry.crc,
-            0 if entry.flag & HAS_DATA_DESCRIPTOR else entry.csize,
-            0 if entry.flag & HAS_DATA_DESCRIPTOR else entry.size,
-            len(name), 0))
+            entry.xdostime & 0xFFFFFFFF, entry.crc, entry.csize, entry.size, len(name), 0))
         self._emit(name)
 
     def _write_ext(self, entry) -> None:
         if not entry.flag & HAS_DATA_DESCRIPTOR:
+            return
+        if entry.csize >= ZIP64_MAGICVAL or entry.size >= ZIP64_MAGICVAL:
+            # Measured on a 0xffffffff-byte DEFLATED entry: 24 bytes, both sizes 8 wide.
+            self._emit(struct.pack("<IIQQ", EXTSIG, entry.crc, entry.csize, entry.size))
             return
         self._emit(struct.pack("<IIII", EXTSIG, entry.crc, entry.csize, entry.size))
 
     def _write_cen(self, entry, local_offset) -> None:
         name = self._name_bytes(entry)
         version = VERSION_STORED if entry.method == STORED else VERSION_DEFLATED
+        # Field by field: each that reaches 0xffffffff is written as the magic value and
+        # carried at 8 bytes in one `0x0001` extra, in the order size, csize, offset.
+        wide = []
+        csize, size, offset = entry.csize, entry.size, local_offset
+        if size >= ZIP64_MAGICVAL:
+            size = ZIP64_MAGICVAL
+            wide.append(entry.size)
+        if csize >= ZIP64_MAGICVAL:
+            csize = ZIP64_MAGICVAL
+            wide.append(entry.csize)
+        if offset >= ZIP64_MAGICVAL:
+            offset = ZIP64_MAGICVAL
+            wide.append(local_offset)
+        if wide:
+            version = VERSION_ZIP64
+        extra = (struct.pack(f"<HH{len(wide)}Q", ZIP64_EXTID, 8 * len(wide), *wide)
+                 if wide else b"")
         self._emit(struct.pack(
             "<IHHHHIIIIHHHHHII", CENSIG, version, version,
             entry.flag, entry.method, entry.xdostime & 0xFFFFFFFF,
-            entry.crc, entry.csize, entry.size,
-            len(name), 0, 0, 0, 0, 0, local_offset))
+            entry.crc, csize, size,
+            len(name), len(extra), 0, 0, 0, 0, offset))
         self._emit(name)
+        self._emit(extra)
 
     def _write_end(self, cen_offset, cen_length) -> None:
         count = len(self.entries)
-        self._emit(struct.pack("<IHHHHIIH", ENDSIG, 0, 0, count, count,
-                               cen_length, cen_offset, 0))
-
-    def _refuse_zip64(self, entry) -> None:
-        if (entry.size > ZIP64_MAGICVAL or entry.csize > ZIP64_MAGICVAL
-                or self.written > ZIP64_MAGICVAL):
-            raise NotTranscribed(
-                "java.util.zip.ZipOutputStream past 4 GiB: the entry needs a zip64 extra "
-                "field and the archive a zip64 end record, neither of which has a reference "
-                "in docs/wayfinder/writer-reference.tsv to be graded against")
+        xlen = min(cen_length, ZIP64_MAGICVAL)
+        xoff = min(cen_offset, ZIP64_MAGICVAL)
+        zip64 = (cen_length >= ZIP64_MAGICVAL or cen_offset >= ZIP64_MAGICVAL
+                 or count >= ZIP64_MAGICCOUNT)
+        if zip64:
+            # Measured at 65,535 entries and at a directory offset of 0xffffffff: the zip64
+            # end record (size 44, versions 45, disks 0, the true count twice, length,
+            # offset) and its locator (disk 0, the record's own offset, 1 disk).
+            here = self.written
+            self._emit(struct.pack("<IQHHIIQQQQ", ZIP64_ENDSIG, ZIP64_ENDHDR - 12,
+                                   VERSION_ZIP64, VERSION_ZIP64, 0, 0, count, count,
+                                   cen_length, cen_offset))
+            self._emit(struct.pack("<IIQI", ZIP64_LOCSIG, 0, here, 1))
+            count = min(count, ZIP64_MAGICCOUNT)
+        self._emit(struct.pack("<IHHHHIIH", ENDSIG, 0, 0, count, count, xlen, xoff, 0))

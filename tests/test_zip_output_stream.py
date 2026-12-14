@@ -19,9 +19,12 @@ Four tiers, each failing differently on purpose.
   `Tiff...`, which is #150's landing rule.
 - **Against ij1's source.** The name rewrite at `FileSaver.java:298-305`, which is the reason
   the file is not where the caller put it.
+- **Against JDK 8u322 under headless `jjs`.** The zip64 boundaries — 65,534/65,535/65,536
+  entries, and `0xfffffffe`/`0xffffffff`/`0x100000000` on a local offset, a directory offset,
+  a `STORED` size and a `DEFLATED` size — and the invalid-method refusals, as committed hex.
 - **Against nothing at all.** That `java_to_dos_time` returns the word the reference carries;
-  that a `STORED` entry and a 4 GiB one refuse by name; and that the archive this port writes
-  is one `zipfile` can read, which is a property no reference states and every user has.
+  that a `STORED` entry reads back; and that the archive this port writes is one `zipfile`
+  can read, which is a property no reference states and every user has.
 """
 from __future__ import annotations
 
@@ -44,7 +47,6 @@ import writer_survey as survey
 
 from pyfiji.ij1 import executer, macro, zip_output_stream as zos
 from pyfiji.ij1.file_saver import FileSaver
-from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "io" / "FileSaver.java"
@@ -235,29 +237,286 @@ def test_an_entry_nobody_timed_is_stamped_when_its_header_is_written():
     assert zos.dos_time_parts(before) == (2001, 2, 3, 4, 5, 6)
 
 
-def test_stored_and_zip64_refuse_by_name():
-    """`STORED` was transcribed in B36-2; >4 GiB `zip64` still refuses by name."""
-    import zlib
-
+def test_a_stored_entry_is_written_and_read_back():
+    """`STORED` was transcribed in B36-2: sizes and CRC in the header, no descriptor."""
     data = b"abcd"
     entry = zos.ZipEntry("x.tif")
-    entry.method = zos.STORED
-    entry.size = len(data)
-    entry.csize = len(data)
-    entry.crc = zlib.crc32(data) & 0xFFFFFFFF
+    entry.set_method(zos.STORED)
+    entry.set_size(len(data))
+    entry.set_compressed_size(len(data))
+    entry.set_crc(zlib.crc32(data) & 0xFFFFFFFF)
     buf = io.BytesIO()
     s = zos.ZipOutputStream(buf)
     s.put_next_entry(entry)
     s.write(data)
     s.finish()
-    assert len(buf.getvalue()) > 0
+    with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as zf:
+        assert zf.read("x.tif") == data
     s.close()
 
-    stream = zos.ZipOutputStream(io.BytesIO())
-    stream.put_next_entry(zos.ZipEntry("x.tif"))
-    stream._uncompressed = zos.ZIP64_MAGICVAL + 1
-    with pytest.raises(NotTranscribed, match="zip64"):
-        stream.close_entry()
+
+# ------------------------------------------------ 3b. zip64, measured on JDK 8u322 headless
+#: Every literal below was written by the bundled JRE (`zulu8.60.0.21`, 8u322) under headless
+#: `jjs`, into a `ByteArrayOutputStream`, with reflection setting the stream's private
+#: `written` counter (and, for `STORED`, the `CRC32`'s private `crc`) to the boundary under
+#: test, and every entry's `xdostime` to `STAMP` — so no file anywhere is 4 GiB. The
+#: `DEFLATED` rows are the exception: the JDK really deflated that many zero bytes (22 s
+#: each) and only the records after the data are kept. Each test rebuilds the same archive
+#: through `ZipOutputStream` with the same synthetic counter and compares bytes.
+STAMP = 0x5D498CDD
+
+#: n -> (archive length, sha256, last 120 bytes). n empty DEFLATED entries `e00000`... .
+MEASURED_COUNTS = {
+    65534: (6946626, "ded2162a00a0c87d6377430df3f227bfabcb32346c985bf17655e8e198f21deb",
+            "140008080800dd8c495d000000000200000000000000060000000000000000000000000028ff3500"
+            "653635353332504b01021400140008080800dd8c495d000000000200000000000000060000000000"
+            "00000000000000005eff3500653635353333504b050600000000fefffeff98ff330094ff35000000"),
+    65535: (6946808, "e813f5d3beaf86229c52b33a0d5088bfa5055821a1358dc810a41b405233e412",
+            "00000000000000000000000094ff3500653635353334504b06062c000000000000002d002d000000"
+            "000000000000ffff000000000000ffff000000000000ccff330000000000caff350000000000504b"
+            "06070000000096ff69000000000001000000504b050600000000ffffffffccff3300caff35000000"),
+    65536: (6946914, "9bef72ec32f5c6b3eb781f10c19b65fe1a39c5907ec71cd892a20d103226ec3d",
+            "000000000000000000000000caff3500653635353335504b06062c000000000000002d002d000000"
+            "0000000000000000010000000000000001000000000000003400000000000000360000000000504b"
+            "06070000000000006a000000000001000000504b050600000000ffffffff00003400000036000000"),
+}
+#: `written` set before `putNextEntry`, then `o.tif` holding ten zero bytes.
+MEASURED_LOCOFF = {
+    0xFFFFFFFE: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01021400140008080800dd8c495d76688ae305000000"
+        "0a0000000500000000000000000000000000feffffff6f2e746966504b06062c000000000000002d"
+        "002d0000000000000000000100000000000000010000000000000033000000000000003600000001"
+        "000000504b060700000000690000000100000001000000504b0506000000000100010033000000ff"
+        "ffffff0000"),
+    0xFFFFFFFF: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01022d002d0008080800dd8c495d76688ae305000000"
+        "0a00000005000c0000000000000000000000ffffffff6f2e74696601000800ffffffff0000000050"
+        "4b06062c000000000000002d002d000000000000000000010000000000000001000000000000003f"
+        "000000000000003700000001000000504b060700000000760000000100000001000000504b050600"
+        "000000010001003f000000ffffffff0000"),
+    0x100000000: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01022d002d0008080800dd8c495d76688ae305000000"
+        "0a00000005000c0000000000000000000000ffffffff6f2e74696601000800000000000100000050"
+        "4b06062c000000000000002d002d000000000000000000010000000000000001000000000000003f"
+        "000000000000003800000001000000504b060700000000770000000100000001000000504b050600"
+        "000000010001003f000000ffffffff0000"),
+}
+#: The same entry at offset 0, with `written` set after `closeEntry` and before `finish`.
+MEASURED_CENOFF = {
+    0xFFFFFFFE: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01021400140008080800dd8c495d76688ae305000000"
+        "0a0000000500000000000000000000000000000000006f2e746966504b0506000000000100010033"
+        "000000feffffff0000"),
+    0xFFFFFFFF: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01021400140008080800dd8c495d76688ae305000000"
+        "0a0000000500000000000000000000000000000000006f2e746966504b06062c000000000000002d"
+        "002d000000000000000000010000000000000001000000000000003300000000000000ffffffff00"
+        "000000504b060700000000320000000100000001000000504b0506000000000100010033000000ff"
+        "ffffff0000"),
+    0x100000000: (
+        "504b0304140008080800dd8c495d000000000000000000000000050000006f2e7469666360800100"
+        "504b070876688ae3050000000a000000504b01021400140008080800dd8c495d76688ae305000000"
+        "0a0000000500000000000000000000000000000000006f2e746966504b06062c000000000000002d"
+        "002d0000000000000000000100000000000000010000000000000033000000000000000000000001"
+        "000000504b060700000000330000000100000001000000504b0506000000000100010033000000ff"
+        "ffffff0000"),
+}
+#: A `STORED` `s.tif` with size = csize = n and crc `0x12345678`, its n bytes counted but
+#: never written.
+MEASURED_STORED = {
+    0xFFFFFFFE: (
+        "504b03040a0000080000dd8c495d78563412fefffffffeffffff05000000732e746966504b01020a"
+        "000a0000080000dd8c495d78563412fefffffffeffffff0500000000000000000000000000000000"
+        "00732e746966504b06062c000000000000002d002d00000000000000000001000000000000000100"
+        "00000000000033000000000000002100000001000000504b06070000000054000000010000000100"
+        "0000504b0506000000000100010033000000ffffffff0000"),
+    0xFFFFFFFF: (
+        "504b03042d0000080000dd8c495d78563412ffffffffffffffff05001400732e74696601001000ff"
+        "ffffff00000000ffffffff00000000504b01022d002d0000080000dd8c495d78563412ffffffffff"
+        "ffffff050014000000000000000000000000000000732e74696601001000ffffffff00000000ffff"
+        "ffff00000000504b06062c000000000000002d002d00000000000000000001000000000000000100"
+        "00000000000047000000000000003600000001000000504b0607000000007d000000010000000100"
+        "0000504b0506000000000100010047000000ffffffff0000"),
+    0x100000000: (
+        "504b03042d0000080000dd8c495d78563412ffffffffffffffff05001400732e7469660100100000"
+        "000000010000000000000001000000504b01022d002d0000080000dd8c495d78563412ffffffffff"
+        "ffffff050014000000000000000000000000000000732e7469660100100000000000010000000000"
+        "000001000000504b06062c000000000000002d002d00000000000000000001000000000000000100"
+        "00000000000047000000000000003700000001000000504b0607000000007e000000010000000100"
+        "0000504b0506000000000100010047000000ffffffff0000"),
+}
+#: n zero bytes really deflated into `d.tif`: (archive length, offset of the descriptor,
+#: every byte from the descriptor on). The 35-byte local header is unchanged at every n.
+MEASURED_DEFLATED = {
+    0xFFFFFFFE: (4174631, 4174542,
+        "504b070826706a0fabb23f00feffffff504b01021400140008080800dd8c495d26706a0fabb23f00"
+        "feffffff050000000000000000000000000000000000642e746966504b0506000000000100010033"
+        "000000deb23f000000"),
+    0xFFFFFFFF: (4174651, 4174542,
+        "504b070800000000abb23f0000000000ffffffff00000000504b01022d002d0008080800dd8c495d"
+        "00000000abb23f00ffffffff05000c000000000000000000000000000000642e74696601000800ff"
+        "ffffff00000000504b050600000000010001003f000000e6b23f000000"),
+    0x100000000: (4174651, 4174542,
+        "504b07088def02d2abb23f00000000000000000001000000504b01022d002d0008080800dd8c495d"
+        "8def02d2abb23f00ffffffff05000c000000000000000000000000000000642e7469660100080000"
+        "00000001000000504b050600000000010001003f000000e6b23f000000"),
+}
+#: What 8u322 threw, verbatim: `IllegalArgumentException` (`ValueError` here) from the four
+#: setters, and `ZipException` from `putNextEntry` on a method only reflection could set.
+MEASURED_REFUSALS = {
+    "ZipOutputStream.setMethod": "invalid compression method",
+    "ZipEntry.setMethod": "invalid compression method",
+    "ZipEntry.setSize": "invalid entry size",
+    "ZipEntry.setCrc": "invalid entry crc-32",
+    "putNextEntry": "unsupported compression method",
+}
+
+
+def stamped(name):
+    entry = zos.ZipEntry(name)
+    entry.xdostime = STAMP
+    return entry
+
+
+@pytest.fixture(scope="module")
+def count_archives():
+    """The three entry-count archives, built once: 65,534 is the last plain one."""
+    out = {}
+    for n in MEASURED_COUNTS:
+        buf = io.BytesIO()
+        stream = zos.ZipOutputStream(buf)
+        for i in range(n):
+            stream.put_next_entry(stamped(f"e{i:05d}"))
+            stream.close_entry()
+        stream.finish()
+        out[n] = buf.getvalue()
+    return out
+
+
+@pytest.mark.parametrize("n", sorted(MEASURED_COUNTS))
+def test_the_entry_count_takes_zip64_at_65535_and_not_65536(n, count_archives):
+    """**`>=`, measured**: 65,535 entries already write the zip64 end record and locator and
+    put `0xffff` in the plain record's two counts; 65,534 is the last archive without them.
+    The whole archive is compared by digest and its tail byte for byte, and `zipfile` — an
+    independent reader — has to find every entry through the record it was given."""
+    blob = count_archives[n]
+    length, digest, tail = MEASURED_COUNTS[n]
+    assert blob[-120:].hex() == tail
+    assert (len(blob), hashlib.sha256(blob).hexdigest()) == (length, digest)
+    assert (b"PK\x06\x06" in blob[-120:]) == (n >= zos.ZIP64_MAGICCOUNT)
+    with zipfile.ZipFile(io.BytesIO(blob)) as zf:
+        names = zf.namelist()
+        assert len(names) == n and names[-1] == f"e{n - 1:05d}"
+        assert zf.read(names[-1]) == b""
+
+
+@pytest.mark.parametrize("written", sorted(MEASURED_LOCOFF))
+def test_a_local_header_offset_at_the_boundary_is_the_jdks_bytes(written):
+    """`0xfffffffe` stays in the central record's 4-byte field; `0xffffffff` itself moves to
+    a 12-byte `0x0001` extra with both versions 45. Either way the directory then starts
+    past 4 GiB, so the end record is zip64 in all three."""
+    buf = io.BytesIO()
+    stream = zos.ZipOutputStream(buf)
+    stream.written = written
+    stream.put_next_entry(stamped("o.tif"))
+    stream.write(bytes(10))
+    stream.finish()
+    assert buf.getvalue().hex() == MEASURED_LOCOFF[written]
+
+
+@pytest.mark.parametrize("written", sorted(MEASURED_CENOFF))
+def test_a_directory_offset_at_the_boundary_is_the_jdks_bytes(written):
+    """The end record alone: plain at `0xfffffffe`, zip64 from `0xffffffff` on, with the
+    plain record's offset then written as `0xffffffff`."""
+    buf = io.BytesIO()
+    stream = zos.ZipOutputStream(buf)
+    stream.put_next_entry(stamped("o.tif"))
+    stream.write(bytes(10))
+    stream.close_entry()
+    stream.written = written
+    stream.finish()
+    assert buf.getvalue().hex() == MEASURED_CENOFF[written]
+
+
+@pytest.mark.parametrize("size", sorted(MEASURED_STORED))
+def test_a_stored_size_at_the_boundary_is_the_jdks_bytes(size):
+    """Sizes in the local header: at `0xffffffff` the header writes version 45, the magic
+    value twice and a 20-byte extra, and the central record carries size then csize."""
+    buf = io.BytesIO()
+    stream = zos.ZipOutputStream(buf)
+    entry = stamped("s.tif")
+    entry.set_method(zos.STORED)
+    entry.set_size(size)
+    entry.set_compressed_size(size)
+    entry.set_crc(0x12345678)
+    stream.put_next_entry(entry)
+    stream.written += size                   # the n bytes, counted and never materialised
+    stream._uncompressed = size
+    stream._crc = 0x12345678
+    stream.finish()
+    assert buf.getvalue().hex() == MEASURED_STORED[size]
+
+
+class _Drained:
+    """A deflater whose input was already consumed: the measured bytes stand in for it."""
+
+    def flush(self):
+        return b""
+
+
+@pytest.mark.parametrize("size", sorted(MEASURED_DEFLATED))
+def test_a_deflated_size_at_the_boundary_widens_the_descriptor(size):
+    """A data-descriptor entry: the local header never changes, the descriptor goes from 16
+    bytes to 24 at `0xffffffff`, and the central record gets an 8-byte size extra."""
+    length, ext, tail = MEASURED_DEFLATED[size]
+    measured = bytes.fromhex(tail)
+    crc, csize = struct.unpack("<II", measured[4:12])
+    buf = io.BytesIO()
+    stream = zos.ZipOutputStream(buf)
+    stream.put_next_entry(stamped("d.tif"))
+    assert stream.written + csize == ext
+    stream.written += csize                  # the deflated payload, counted not written
+    stream._deflater = _Drained()
+    stream._uncompressed, stream._compressed, stream._crc = size, csize, crc
+    stream.finish()
+    plain = io.BytesIO()
+    plain_s = zos.ZipOutputStream(plain)
+    plain_s.put_next_entry(stamped("d.tif"))
+    blob = buf.getvalue()
+    assert blob[:35] == plain.getvalue()[:35]
+    assert blob[35:].hex() == tail
+    assert ext + len(blob) - 35 == length
+
+
+def test_an_invalid_method_refuses_as_the_jdk_does():
+    """`setMethod` on either class is `IllegalArgumentException`; a method field nobody could
+    set through the API reaches `putNextEntry` and is a `ZipException`, an `OSError` here."""
+    for bad in (3, -1):
+        with pytest.raises(ValueError) as err:
+            zos.ZipOutputStream(io.BytesIO()).set_method(bad)
+        assert str(err.value) == MEASURED_REFUSALS["ZipOutputStream.setMethod"]
+        with pytest.raises(ValueError) as err:
+            zos.ZipEntry("x").set_method(bad)
+        assert str(err.value) == MEASURED_REFUSALS["ZipEntry.setMethod"]
+    with pytest.raises(ValueError) as err:
+        zos.ZipEntry("x").set_size(-1)
+    assert str(err.value) == MEASURED_REFUSALS["ZipEntry.setSize"]
+    zos.ZipEntry("x").set_size(1 << 32)      # measured: accepted
+    for bad in (-1, 1 << 32):
+        with pytest.raises(ValueError) as err:
+            zos.ZipEntry("x").set_crc(bad)
+        assert str(err.value) == MEASURED_REFUSALS["ZipEntry.setCrc"]
+    entry = zos.ZipEntry("x")
+    entry.method = 3
+    with pytest.raises(zos.ZipException) as err:
+        zos.ZipOutputStream(io.BytesIO()).put_next_entry(entry)
+    assert isinstance(err.value, OSError)
+    assert str(err.value) == MEASURED_REFUSALS["putNextEntry"]
 
 
 def test_the_archive_is_one_any_zip_reader_accepts():

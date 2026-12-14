@@ -25,7 +25,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.file_info import FileInfo
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY32, ImagePlus
 from pyfiji.ij1.image_reader import ImageReader, RandomAccessStream
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # ---------------------------------------------------------------------------
 # Helpers: TIFF LZW encoder, PackBits encoder, minimal Java ObjectOutputStream
@@ -751,12 +750,19 @@ def test_zip_output_stream_stored_entry_header_and_zipfile_readback():
     with pytest.raises(ValueError, match="missing size"):
         zos.ZipOutputStream(io.BytesIO()).put_next_entry(bad)
 
-    # Zip64 >4 GiB remains refused honestly
-    over = zos.ZipOutputStream(io.BytesIO())
+    # Past 4 GiB a data-descriptor entry is written, not refused: JDK 8u322 widens the
+    # descriptor to two 8-byte sizes (measured; tests/test_zip_output_stream.py holds the hex)
+    big = io.BytesIO()
+    over = zos.ZipOutputStream(big)
     over.put_next_entry(zos.ZipEntry("big.tif"))
     over._uncompressed = zos.ZIP64_MAGICVAL + 1
-    with pytest.raises(NotTranscribed, match="zip64"):
-        over.close_entry()
+    over.close_entry()
+    sig, _crc, _csize, size = struct.unpack("<IIQQ", big.getvalue()[-24:])
+    assert (sig, size) == (zos.EXTSIG, zos.ZIP64_MAGICVAL + 1)
+
+    # An invalid method is the JDK's IllegalArgumentException, not a refusal
+    with pytest.raises(ValueError, match="invalid compression method"):
+        zos.ZipEntry("bad.tif").set_method(3)
 
 
 # ---------------------------------------------------------------------------
