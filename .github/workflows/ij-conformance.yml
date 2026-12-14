@@ -9,13 +9,17 @@ on:
       - main
     paths:
       - "src/pyfiji/ij1/**"
+      - "src/pyfiji/bench_core.py"
       - "benchmarks/ij_conformance.py"
+      - "benchmarks/ij_portable.json"
       - "benchmarks/macro_corpus.py"
       - ".github/workflows/ij-conformance.yml"
   pull_request:
     paths:
       - "src/pyfiji/ij1/**"
+      - "src/pyfiji/bench_core.py"
       - "benchmarks/ij_conformance.py"
+      - "benchmarks/ij_portable.json"
       - "benchmarks/macro_corpus.py"
       - ".github/workflows/ij-conformance.yml"
   workflow_dispatch:
@@ -74,25 +78,28 @@ jobs:
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.full_sweep) }}
         shell: bash
         env:
-          PORTABLE_IDS: >-
-            15_batch_qc_summary_table,
-            25_recursion_functions_and_tables,
-            35_convolve_custom_kernel_laplacian,
-            52_dialog_image_choice_ratio,
-            73_overlay_rotate_and_transform,
-            117_ij_redirect_error_messages_capture,
-            118_ij_rename_results_table_lifecycle
+          PORTABLE_MANIFEST: benchmarks/ij_portable.json
           PORTABLE_REPORT: ij-conformance-portable-rows.json
+          PORTABLE_CONTRACT: ij-conformance-portable-contract.json
         run: |
-          python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
-            --only "$PORTABLE_IDS" --out "$PORTABLE_REPORT"
+          PORTABLE_IDS="$(python -c 'import json, sys; m = json.load(open(sys.argv[1], encoding="utf-8")); print(",".join(m["extended_initial"] + m["stage_a"]))' "$PORTABLE_MANIFEST")"
+          python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 4 \
+            --only "$PORTABLE_IDS" --out "$PORTABLE_REPORT" --contract-out "$PORTABLE_CONTRACT"
 
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
-          expected = [spec_id.strip() for spec_id in os.environ["PORTABLE_IDS"].split(",")]
+          from pyfiji.bench_core import validate_result_report
+
+          manifest = json.loads(Path(os.environ["PORTABLE_MANIFEST"]).read_text(encoding="utf-8"))
+          expected = manifest["extended_initial"] + manifest["stage_a"]
+          want = manifest["expected_counts"]["active_extended"]
+          if len(expected) != want or len(set(expected)) != len(expected):
+              raise SystemExit(f"Manifest lists {len(expected)} active extended IDs, expected {want}")
+          classification = manifest["expected_classification"]
+
           report = json.loads(Path(os.environ["PORTABLE_REPORT"]).read_text(encoding="utf-8"))
           rows = report["rows"]
           if len(rows) != len(expected) or report["n"] != len(rows):
@@ -107,10 +114,15 @@ jobs:
               raise SystemExit(f"Spec IDs differ: missing={sorted(missing)}, unexpected={sorted(unexpected)}")
 
           failures = {row["id"]: row["classification"] for row in rows
-                      if row["classification"] != "MATCH_EXACT"}
+                      if row["classification"] != classification}
           if failures:
-              raise SystemExit(f"Expected MATCH_EXACT for every portable spec: {failures}")
-          print(f"{len(rows)}/{len(expected)} portable specs MATCH_EXACT")
+              raise SystemExit(f"Expected {classification} for every portable spec: {failures}")
+
+          contract = json.loads(Path(os.environ["PORTABLE_CONTRACT"]).read_text(encoding="utf-8"))
+          violations = validate_result_report(contract)
+          if violations != []:
+              raise SystemExit(f"validate_result_report on the portable contract: {violations}")
+          print(f"{len(rows)}/{len(expected)} portable specs {classification}; contract valid")
           PY
 
       - name: Assert the report is a valid contract v1.0 result report
@@ -133,10 +145,13 @@ jobs:
           print("validate_result_report == []")
           PY
 
-      - name: Upload the conformance report
+      - name: Upload the conformance reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ij-conformance-report
-          path: ij-conformance-report.json
+          path: |
+            ij-conformance-report.json
+            ij-conformance-portable-rows.json
+            ij-conformance-portable-contract.json
           if-no-files-found: warn
