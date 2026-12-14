@@ -1,9 +1,10 @@
-"""18 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""21 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`, `stitching`, `denoise`, `filaments`) against closed-form and brute-force
+`volumes`, `stitching`, `denoise`, `filaments`, `profiling`, `classify`,
+`auto_threshold`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -17,6 +18,7 @@ import pytest
 from pyfiji import api
 from pyfiji.ext import (
     analysis3d,
+    auto_threshold,
     classify,
     colocalization,
     deconvolution,
@@ -2623,6 +2625,260 @@ def test_scipy_classify_gaussian_reflection():
         ours = classify._gaussian_blur_nd(image, float(sigma))
         theirs = ndimage.gaussian_filter(image, sigma, mode="mirror", truncate=3.0)
         np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 21. Auto Threshold (histogram masking, polarity/endpoint rules, method controls)
+# ---------------------------------------------------------------------------
+
+
+def _two_box_image():
+    """420 pixels: ten of each grey level in `40..60` and `190..210` (two flat, symmetric modes)."""
+    levels = np.concatenate([np.arange(40, 61), np.arange(190, 211)])
+    return np.repeat(levels, 10).astype(np.uint8).reshape(20, 21)
+
+
+def _otsu_between_class_variance(hist):
+    """Brute-force `w0 w1 (m0 - m1)^2` for every cut `t = 0..254` (class 0 is `level <= t`)."""
+    counts = np.asarray(hist, dtype=np.float64)
+    levels = np.arange(256, dtype=np.float64)
+    total = counts.sum()
+    out = np.zeros(255)
+    for t in range(255):
+        n0 = counts[: t + 1].sum()
+        n1 = total - n0
+        if n0 == 0 or n1 == 0:
+            continue
+        m0 = float((levels[: t + 1] * counts[: t + 1]).sum() / n0)
+        m1 = float((levels[t + 1 :] * counts[t + 1 :]).sum() / n1)
+        out[t] = (n0 / total) * (n1 / total) * (m0 - m1) ** 2
+    return out
+
+
+@pytest.fixture
+def auto_threshold_state():
+    """Run a test against a clean `Auto Threshold` registry/session, restoring it afterwards."""
+    from pyfiji.ij1 import executer, macro
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    default_names = [name for name in vars(auto_threshold) if name.startswith("_default_")]
+    saved_defaults = {name: getattr(auto_threshold, name) for name in default_names}
+    saved_cmd = executer.COMMANDS.get("Auto Threshold")
+    saved_derived = executer.DERIVED_FROM.get("Auto Threshold")
+    WindowManager.reset()
+    IJ.logs.clear()
+    macro.reset()
+    try:
+        yield saved_defaults
+    finally:
+        for name, value in saved_defaults.items():
+            setattr(auto_threshold, name, value)
+        WindowManager.reset()
+        IJ.logs.clear()
+        macro.reset()
+        if saved_cmd is None:
+            executer.COMMANDS.pop("Auto Threshold", None)
+        else:
+            executer.COMMANDS["Auto Threshold"] = saved_cmd
+        if saved_derived is None:
+            executer.DERIVED_FROM.pop("Auto Threshold", None)
+        else:
+            executer.DERIVED_FROM["Auto Threshold"] = saved_derived
+
+
+def _run_auto_threshold(pixels, options):
+    """Install the command, run it on a fresh 8-bit image through the macro seam, return the imp."""
+    from pyfiji.ij1 import executer
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.window_manager import WindowManager
+
+    auto_threshold.install()
+    imp = ImagePlus("two_box.tif", pixels.copy())
+    WindowManager.set_current_image(imp)
+    executer.run_with_options("Auto Threshold", options)
+    return imp
+
+
+class TestAutoThresholdValidation:
+    @staticmethod
+    def _counting_image():
+        arr = np.zeros((6, 6), dtype=np.uint8)
+        arr[3:5, :] = 128
+        arr[5, :] = 255
+        arr[5, 0] = 7
+        return arr
+
+    def test_compute_histogram_counts_masks_and_roi_bounding_box(self):
+        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1.image_plus import ImagePlus
+
+        imp = ImagePlus("counting.tif", self._counting_image())
+        hist = auto_threshold.compute_histogram(imp)
+        assert len(hist) == 256 and sum(hist) == 36
+        assert (hist[0], hist[7], hist[128], hist[255]) == (18, 1, 12, 5)
+        assert sum(hist) == hist[0] + hist[7] + hist[128] + hist[255]
+
+        black = auto_threshold.compute_histogram(imp, ignore_black=True)
+        assert (black[0], black[7], black[128], black[255]) == (0, 1, 12, 5)
+        white = auto_threshold.compute_histogram(imp, ignore_white=True)
+        assert (white[0], white[7], white[128], white[255]) == (18, 1, 12, 0)
+        both = auto_threshold.compute_histogram(imp, ignore_black=True, ignore_white=True)
+        assert (both[0], both[255], sum(both)) == (0, 0, 13)
+
+        # Rectangle x=1..3, y=2..4: one row of 0s (3 px) and two rows of 128 (6 px).
+        imp.roi = roi_module.Roi(x=1, y=2, width=3, height=3)
+        boxed = auto_threshold.compute_histogram(imp)
+        assert (boxed[0], boxed[128], sum(boxed)) == (3, 6, 9)
+        # The ROI is clipped to the image: x=4..7 of 6 columns leaves columns 4..5.
+        imp.roi = roi_module.Roi(x=4, y=4, width=4, height=4)
+        clipped = auto_threshold.compute_histogram(imp)
+        assert (clipped[128], clipped[255], sum(clipped)) == (2, 2, 4)
+
+    def test_compute_histogram_stack_modes(self):
+        from pyfiji.ij1.image_plus import ImagePlus
+
+        first = self._counting_image()
+        second = np.full((6, 6), 200, dtype=np.uint8)
+        imp = ImagePlus("stack.tif", np.stack([first, second], axis=0))
+        assert imp.stack_size() == 2
+
+        single = auto_threshold.compute_histogram(imp)  # current slice (1)
+        assert single[200] == 0 and sum(single) == 36
+        pooled = auto_threshold.compute_histogram(imp, use_stack_histogram=True)
+        assert pooled[200] == 36 and pooled[0] == 18 and pooled[128] == 12 and sum(pooled) == 72
+        slice_two = auto_threshold.compute_histogram(imp, slice_index=2)
+        assert slice_two[200] == 36 and sum(slice_two) == 36
+        # Masking applies after pooling.
+        masked = auto_threshold.compute_histogram(
+            imp, use_stack_histogram=True, ignore_black=True, ignore_white=True
+        )
+        assert (masked[0], masked[255], masked[200], sum(masked)) == (0, 0, 36, 49)
+
+    def test_threshold_bounds_follow_object_polarity(self):
+        assert auto_threshold._threshold_bounds(60, True) == (61.0, 255.0)
+        assert auto_threshold._threshold_bounds(60, False) == (0.0, 60.0)
+        assert auto_threshold._threshold_bounds(0, True) == (1.0, 255.0)
+        assert auto_threshold._threshold_bounds(0, False) == (0.0, 0.0)
+        # Out-of-range thresholds clamp to 0..255.
+        assert auto_threshold._threshold_bounds(-5, False) == (0.0, 0.0)
+        assert auto_threshold._threshold_bounds(300, False) == (0.0, 255.0)
+        assert auto_threshold._threshold_bounds(300, True) == (255.0, 255.0)
+        # Endpoint: with t = 255 and white objects the *displayed* range clamps to [255, 255],
+        # although no pixel can exceed 255, so the binarised mask is empty.
+        assert auto_threshold._threshold_bounds(255, True) == (255.0, 255.0)
+        plane = np.array([[0, 254, 255]], dtype=np.uint8)
+        np.testing.assert_array_equal(auto_threshold._binarize_plane(plane, 255, True), [[0, 0, 0]])
+        np.testing.assert_array_equal(
+            auto_threshold._binarize_plane(plane, 255, False), [[255, 255, 255]]
+        )
+
+    def test_binarize_plane_equality_and_polarity(self):
+        plane = np.array([[0, 59, 60], [61, 200, 255]], dtype=np.uint8)
+        bright = auto_threshold._binarize_plane(plane, 60, True)
+        dark = auto_threshold._binarize_plane(plane, 60, False)
+        assert bright.dtype == np.uint8 and dark.dtype == np.uint8
+        # Pixels equal to t are background for white objects (plane > t) but objects otherwise.
+        np.testing.assert_array_equal(bright, [[0, 0, 0], [255, 255, 255]])
+        np.testing.assert_array_equal(dark, [[255, 255, 255], [0, 0, 0]])
+        np.testing.assert_array_equal(bright, 255 - dark)  # exact complements for any t
+        # The binarised mask agrees with the reported bounds: lower <= pixel <= upper.
+        for white in (True, False):
+            lower, upper = auto_threshold._threshold_bounds(60, white)
+            expected = np.where((plane >= lower) & (plane <= upper), 255, 0)
+            np.testing.assert_array_equal(auto_threshold._binarize_plane(plane, 60, white), expected)
+
+    def test_method_thresholds_on_symmetric_two_box_histogram(self):
+        from pyfiji.ij1 import auto_thresholder
+
+        pixels = _two_box_image()
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        assert sum(hist) == 420 and hist[40] == 10 and hist[210] == 10
+        # Otsu: between-class variance is flat on 60..189; the first maximiser is level 60.
+        variance = _otsu_between_class_variance(hist)
+        plateau = np.flatnonzero(variance == variance.max())
+        assert (plateau[0], plateau[-1]) == (60, 189)
+        assert auto_thresholder.get_threshold("Otsu", hist) == 60
+        # Mean and IsoData: the symmetric modes have means 50 and 200 -> global mean and the
+        # IsoData fixed point (50 + 200) / 2 are both 125.
+        assert auto_thresholder.get_threshold("Mean", hist) == 125
+        assert auto_thresholder.get_threshold("IsoData", hist) == 125
+        # Pinned regression controls for the geometric methods on the same histogram.
+        assert auto_thresholder.get_threshold("Triangle", hist) == 62
+        assert auto_thresholder.get_threshold("Moments", hist) == 190
+
+    @pytest.mark.parametrize(
+        ("method", "threshold"),
+        [("Otsu", 60), ("Mean", 125), ("IsoData", 125), ("Triangle", 62), ("Moments", 190)],
+    )
+    def test_run_binarises_with_method_threshold(self, auto_threshold_state, method, threshold):
+        pixels = _two_box_image()
+        white = _run_auto_threshold(pixels, f"method={method} white")
+        np.testing.assert_array_equal(white.plane(), np.where(pixels > threshold, 255, 0))
+        assert (white.min_threshold, white.max_threshold) == (float(threshold + 1), 255.0)
+
+        dark = _run_auto_threshold(pixels, f"method={method}")
+        np.testing.assert_array_equal(dark.plane(), np.where(pixels <= threshold, 255, 0))
+        assert (dark.min_threshold, dark.max_threshold) == (0.0, float(threshold))
+
+    def test_run_set_threshold_keeps_pixels_and_macro_does_not_touch_defaults(
+        self, auto_threshold_state
+    ):
+        pixels = _two_box_image()
+        imp = _run_auto_threshold(pixels, "method=Otsu white set_threshold")
+        np.testing.assert_array_equal(imp.plane(), pixels)
+        assert imp.is_threshold()
+        assert (imp.min_threshold, imp.max_threshold) == (61.0, 255.0)
+        # Macro invocations never mutate the session-sticky dialog defaults.
+        for name, value in auto_threshold_state.items():
+            assert getattr(auto_threshold, name) == value, name
+
+    def test_run_ignore_black_changes_the_histogram_the_method_sees(self, auto_threshold_state):
+        from pyfiji.ij1 import auto_thresholder
+
+        pixels = _two_box_image()
+        pixels[0, :] = 0  # 21 black pixels on top of the two boxes
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        masked = list(hist)
+        masked[0] = 0
+        t_all = auto_thresholder.get_threshold("Mean", hist)
+        t_masked = auto_thresholder.get_threshold("Mean", masked)
+        assert t_all < t_masked  # the 21 black pixels pull the Mean down
+        imp = _run_auto_threshold(pixels, "method=Mean white ignore_black")
+        np.testing.assert_array_equal(imp.plane(), np.where(pixels > t_masked, 255, 0))
+
+    def test_default_globals_are_restored_between_tests(self, auto_threshold_state):
+        # The fixture snapshot equals the module state at entry, so a polluted earlier test
+        # (or a changed default) would show here.
+        assert auto_threshold._default_method == "Default"
+        assert auto_threshold._default_white is True
+        assert auto_threshold._default_ignore_black is False
+        assert auto_threshold._default_use_stack_histogram is False
+
+
+def test_skimage_auto_threshold_otsu_matches():
+    filters = pytest.importorskip("skimage.filters")
+    from pyfiji.ij1 import auto_thresholder
+
+    rng = np.random.default_rng(21)
+    noisy = np.clip(
+        np.concatenate([rng.normal(70.0, 12.0, 4000), rng.normal(170.0, 12.0, 4000)]), 0, 255
+    ).astype(np.uint8)
+    for pixels in (noisy.reshape(80, 100), _two_box_image()):
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        ours = auto_thresholder.get_threshold("Otsu", hist)
+        theirs = int(filters.threshold_otsu(pixels))
+        # Both maximise the between-class variance (ties may resolve to different plateau cuts).
+        variance = _otsu_between_class_variance(hist)
+        assert variance[ours] == pytest.approx(variance.max(), rel=1e-12)
+        assert variance[theirs] == pytest.approx(variance.max(), rel=1e-12)
+        # Both treat the threshold as the last level of the lower class.
+        assert (pixels > ours).sum() == sum(hist[ours + 1 :])
+    # Exact value on an untied noisy histogram.
+    hist = [int(v) for v in np.bincount(noisy, minlength=256)]
+    variance = _otsu_between_class_variance(hist)
+    if np.count_nonzero(variance == variance.max()) == 1:
+        assert auto_thresholder.get_threshold("Otsu", hist) == int(filters.threshold_otsu(noisy))
 
 
 # ---------------------------------------------------------------------------
