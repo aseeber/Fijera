@@ -19,6 +19,7 @@ from pyfiji.ext import (
     colocalization,
     deconvolution,
     fourier,
+    morphology3d,
     morphometry,
     optical_flow,
     pathology,
@@ -1045,6 +1046,137 @@ class TestSegmentationAnalytical:
         # An all-True mask takes the same exact-Voronoi path.
         masked = segmentation.expand_labels(labels, distance=distance, mask=np.ones(shape, bool))
         np.testing.assert_array_equal(masked, expanded)
+
+
+# ---------------------------------------------------------------------------
+# 14. Morphology 3D (structuring elements, gradients, surface area, open/close)
+# ---------------------------------------------------------------------------
+
+
+class TestMorphology3DAnalytical:
+    @pytest.mark.parametrize(("radius", "count"), [(0, 1), (1, 7), (2, 33), (3, 123), (4, 257)])
+    def test_ball_selem_is_the_exact_lattice_ball(self, radius, count):
+        ball = morphology3d.ball_selem(radius)
+        side = 2 * radius + 1
+        assert ball.shape == (side,) * 3 and ball.dtype == np.dtype(bool)
+        assert int(ball.sum()) == count  # Gauss-circle-problem counts of lattice points in a ball
+        z, y, x = np.indices(ball.shape) - radius
+        np.testing.assert_array_equal(ball, z * z + y * y + x * x <= radius * radius)
+        for axis in range(3):  # inversion and axis-flip symmetric
+            np.testing.assert_array_equal(ball, np.flip(ball, axis=axis))
+
+    @pytest.mark.parametrize("radii", [(2, 3, 4), (4, 1, 2), (0, 2, 3), (3, 3, 3), (1, 0, 0)])
+    def test_ellipsoid_selem_matches_integer_reference(self, radii):
+        rz, ry, rx = radii
+        ellipsoid = morphology3d.ellipsoid_selem(rz, ry, rx)
+        assert ellipsoid.shape == (2 * rz + 1, 2 * ry + 1, 2 * rx + 1)
+        z, y, x = np.indices(ellipsoid.shape)
+        z, y, x = z - rz, y - ry, x - rx
+        # (z/rz)^2 + (y/ry)^2 + (x/rx)^2 <= 1 cleared of denominators; a zero radius
+        # collapses its axis to the single central plane.
+        rzz, ryy, rxx = (max(r, 1) for r in radii)
+        lhs = (z * ryy * rxx) ** 2 + (y * rzz * rxx) ** 2 + (x * rzz * ryy) ** 2
+        expected = lhs <= (rzz * ryy * rxx) ** 2
+        for axis, r in enumerate(radii):
+            if r == 0:
+                expected &= np.indices(ellipsoid.shape)[axis] == 0
+        np.testing.assert_array_equal(ellipsoid, expected)
+        for axis, r in enumerate(radii):  # the semi-axis end points are the extreme voxels
+            tip = [rz, ry, rx]
+            tip[axis] += r
+            assert ellipsoid[tuple(tip)]
+        np.testing.assert_array_equal(
+            morphology3d.ellipsoid_selem(3, 3, 3), morphology3d.ball_selem(3)
+        )
+
+    @pytest.mark.parametrize("voxel_size", [(1.0, 1.0, 1.0), (3.0, 0.5, 1.25), (0.2, 4.0, 2.0)])
+    def test_gradient_magnitude_of_linear_field_is_constant(self, voxel_size):
+        vz, vy, vx = voxel_size
+        a, b, c = 2.0, -3.0, 0.5
+        z, y, x = np.indices((7, 9, 11)).astype(np.float64)
+        # Physical-coordinate plane f = a*Z + b*Y + c*X sampled at Z = z*vz, ...; central and
+        # one-sided differences are both exact for a linear field, borders included.
+        field = a * z * vz + b * y * vy + c * x * vx
+        got = morphology3d.gradient_magnitude_3d(field, voxel_size=voxel_size)
+        np.testing.assert_allclose(got, math.sqrt(a * a + b * b + c * c), rtol=1e-12, atol=0)
+        # In index space the same field has gradient (a*vz/vz, ...) scaled by 1/spacing.
+        index_field = a * z + b * y + c * x
+        indexed = morphology3d.gradient_magnitude_3d(index_field, voxel_size=voxel_size)
+        expected = math.sqrt((a / vz) ** 2 + (b / vy) ** 2 + (c / vx) ** 2)
+        np.testing.assert_allclose(indexed, expected, rtol=1e-12, atol=0)
+        np.testing.assert_array_equal(
+            morphology3d.gradient_magnitude_3d(np.full((4, 5, 6), 9.0)), np.zeros((4, 5, 6))
+        )
+
+    def test_surface_area_and_sphericity_scale_exactly(self):
+        mask = np.zeros((9, 10, 11), dtype=bool)
+        mask[2:5, 3:8, 1:7] = True  # 3 x 5 x 6 voxel box
+        nz, ny, nx = 3, 5, 6
+        voxel = (1.5, 0.75, 2.0)
+        vz, vy, vx = voxel
+        expected = 2 * (ny * nx * vy * vx + nz * nx * vz * vx + nz * ny * vz * vy)
+        area = morphology3d.surface_area_3d(mask, voxel_size=voxel)
+        assert area == pytest.approx(expected, rel=1e-14)
+        volume = nz * ny * nx * vz * vy * vx
+        for k in (0.5, 2.0, 7.0):
+            scaled = morphology3d.surface_area_3d(mask, voxel_size=tuple(k * v for v in voxel))
+            assert scaled == pytest.approx(k * k * area, rel=1e-12)  # S ~ k^2
+            psi = morphology3d.sphericity_3d(volume, area)
+            assert morphology3d.sphericity_3d(k**3 * volume, scaled) == pytest.approx(psi, rel=1e-12)
+
+        # Voxel replication by an integer k multiplies every face by k^2 and the volume by k^3.
+        cube = np.zeros((6, 6, 6), dtype=bool)
+        cube[1:5, 1:5, 1:5] = True
+        base = morphology3d.surface_area_3d(cube)
+        assert base == 6 * 4 * 4
+        for k in (2, 3):
+            big = np.kron(cube, np.ones((k, k, k), dtype=bool))
+            assert morphology3d.surface_area_3d(big) == k * k * base
+        # A cube's Wadell sphericity is (pi / 6)^(1/3), independent of its side length.
+        for side in (1, 4, 9):
+            assert morphology3d.sphericity_3d(side**3, 6 * side**2) == pytest.approx(
+                (math.pi / 6.0) ** (1.0 / 3.0), rel=1e-14
+            )
+        assert morphology3d.sphericity_3d(0.0, 10.0) == 0.0
+        assert morphology3d.sphericity_3d(10.0, 0.0) == 0.0
+
+    def test_surface_area_of_labels_counts_shared_faces_for_each_label(self):
+        labels = np.zeros((4, 4, 8), dtype=np.int32)
+        labels[1:3, 1:3, 1:3] = 1  # touching 2x2x2 cubes along x
+        labels[1:3, 1:3, 3:5] = 2
+        labels[0, 0, 7] = 3  # isolated single voxel
+        areas = morphology3d.surface_area_3d(labels, voxel_size=(2.0, 1.0, 1.0))
+        # 2x2x2 cube with voxel (2, 1, 1): z faces 2*4 * (1*1), y faces 2*4 * (2*1), x faces 2*4 * (2*1).
+        cube_area = 8 * 1.0 + 8 * 2.0 + 8 * 2.0
+        assert areas == {1: cube_area, 2: cube_area, 3: 2 * (1.0 + 2.0 + 2.0)}
+        union = morphology3d.surface_area_3d(labels[..., :6] > 0, voxel_size=(2.0, 1.0, 1.0))
+        assert union == 2 * (8 * 1.0 + 8 * 2.0 + 4 * 2.0)  # the shared 2x2 face is interior
+
+    @pytest.mark.parametrize("kind", ["binary", "uint8", "float"])
+    @pytest.mark.parametrize("selem_name", ["ball1", "ball2", "ellipsoid"])
+    def test_opening_closing_idempotent_and_ordered(self, kind, selem_name):
+        rng = np.random.default_rng(2024)
+        raw = rng.random((9, 12, 13))
+        volume = {
+            "binary": raw > 0.55,
+            "uint8": (raw * 255).astype(np.uint8),
+            "float": raw * 3.0 - 1.0,
+        }[kind]
+        selem = {
+            "ball1": morphology3d.ball_selem(1),
+            "ball2": morphology3d.ball_selem(2),
+            "ellipsoid": morphology3d.ellipsoid_selem(1, 2, 3),
+        }[selem_name]
+        opened = morphology3d.opening_3d(volume, selem)
+        closed = morphology3d.closing_3d(volume, selem)
+        assert opened.dtype == volume.dtype and closed.dtype == volume.dtype
+        assert np.all(opened <= volume) and np.all(volume <= closed)  # anti-extensive / extensive
+        np.testing.assert_array_equal(morphology3d.opening_3d(opened, selem), opened)
+        np.testing.assert_array_equal(morphology3d.closing_3d(closed, selem), closed)
+        # Erosion shrinks and dilation grows, so opening <= dilation and closing >= erosion.
+        eroded = morphology3d.erode_3d(volume, selem)
+        dilated = morphology3d.dilate_3d(volume, selem)
+        assert np.all(eroded <= opened) and np.all(closed <= dilated)
 
 
 # ---------------------------------------------------------------------------
