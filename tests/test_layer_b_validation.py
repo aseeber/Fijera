@@ -2523,7 +2523,9 @@ class TestClassifyValidation:
         forest = classify._evaluate_forest([_LEAF_TREE, _BRANCHED_TREE], rows)
         assert forest.dtype == np.float32 and forest.shape == (3, 2)
         # Branched tree gives leaf 4 = [0, 1], leaf 3 = [.75, .25], leaf 1 = [1, 0] on the rows.
-        expected = 0.5 * (np.array([[0.25, 0.75]] * 3) + [[0.0, 1.0], [0.75, 0.25], [1.0, 0.0]])
+        expected = 0.5 * (
+            np.array([[0.25, 0.75]] * 3) + np.array([[0.0, 1.0], [0.75, 0.25], [1.0, 0.0]])
+        )
         np.testing.assert_array_equal(forest, expected.astype(np.float32))
         np.testing.assert_allclose(forest.sum(axis=1), 1.0, atol=1e-6)
         assert classify._evaluate_forest([_LEAF_TREE], np.empty((2, 0))).shape == (0, 2)
