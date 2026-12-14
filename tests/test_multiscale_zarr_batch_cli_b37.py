@@ -309,6 +309,62 @@ def test_pure_python_zarr_float32_rgb_and_virtual_streaming(tmp_path: pathlib.Pa
     assert (reopened_rgb.n_channels, reopened_rgb.height, reopened_rgb.width) == (3, 3, 4)
 
 
+@pytest.mark.parametrize("downsample_mode", ["mean", "max"])
+@pytest.mark.parametrize("kind", ["odd_2d", "rgb", "tczyx"])
+def test_v3_dimension_names_match_axes_at_every_level(
+    tmp_path: pathlib.Path,
+    kind: str,
+    downsample_mode: str,
+) -> None:
+    if kind == "odd_2d":
+        imp = api.from_numpy(np.arange(9 * 13, dtype=np.uint16).reshape(9, 13), title="odd")
+        expected_axes = ["y", "x"]
+    elif kind == "rgb":
+        rgb = np.zeros((7, 9, 3), dtype=np.uint8)
+        rgb[..., 1] = 99
+        imp = api.from_numpy(rgb, title="rgb", rgb=True)
+        expected_axes = ["c", "y", "x"]
+    else:
+        imp = api.from_numpy(np.ones((2, 2, 2, 7, 9), dtype=np.uint8), title="tczyx")
+        expected_axes = ["t", "c", "z", "y", "x"]
+
+    out = tmp_path / f"{kind}_{downsample_mode}.ome.zarr"
+    zarr_writer.save_ome_zarr(
+        imp, out, pyramid_levels=3, downsample_mode=downsample_mode, zarr_format=3
+    )
+
+    root_doc = json.loads((out / "zarr.json").read_text(encoding="utf-8"))
+    ms = root_doc["attributes"]["ome"]["multiscales"][0]
+    assert [a["name"] for a in ms["axes"]] == expected_axes
+    assert len(ms["datasets"]) == 3
+    for lvl in range(3):
+        doc = json.loads((out / str(lvl) / "zarr.json").read_text(encoding="utf-8"))
+        assert doc["dimension_names"] == expected_axes
+        assert len(doc["shape"]) == len(expected_axes)
+
+
+def test_save_ome_zarr_staging_is_hidden_from_batch_and_cleaned(tmp_path: pathlib.Path) -> None:
+    assert batch._is_hidden_or_temp(pathlib.Path(zarr_writer._STAGING_PREFIX + "abc123"))
+
+    out = tmp_path / "existing.ome.zarr"
+    out.write_text("previous file", encoding="utf-8")
+    imp = api.from_numpy(np.arange(35, dtype=np.uint8).reshape(5, 7), title="partial")
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("interrupted")
+
+    original = zarr_writer._downsample_2x_array
+    zarr_writer._downsample_2x_array = boom  # type: ignore[assignment]
+    try:
+        with pytest.raises(RuntimeError, match="interrupted"):
+            zarr_writer.save_ome_zarr(imp, out, pyramid_levels=2, zarr_format=3)
+    finally:
+        zarr_writer._downsample_2x_array = original  # type: ignore[assignment]
+
+    assert out.read_text(encoding="utf-8") == "previous file"
+    assert [p.name for p in tmp_path.iterdir()] == ["existing.ome.zarr"]
+
+
 def test_save_ome_zarr_validates_new_kwargs(tmp_path: pathlib.Path) -> None:
     imp = api.from_numpy(np.zeros((4, 4), dtype=np.uint8), title="val")
     with pytest.raises(ValueError, match="zarr_format"):
