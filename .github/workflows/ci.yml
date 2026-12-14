@@ -282,7 +282,26 @@ jobs:
             tests/test_ij_compat_plugins.py \
             tests/test_python_script_corpus.py \
             tests/test_cell_reproducibility.py \
-            tests/test_ij_fixture.py
+            tests/test_ij_fixture.py \
+            tests/test_line_float_bounds_w5.py \
+            tests/test_opener_zip_stream_w5.py \
+            tests/test_avi2_index_w6.py \
+            tests/test_macro_fidelity_w6.py \
+            tests/test_threshold_dispatch_w6.py \
+            tests/test_tiff_utf16_w6.py \
+            tests/test_avi_offset_wrap_w7.py \
+            tests/test_ij_table_lifecycle_w7.py \
+            tests/test_oval_maxima_w7.py \
+            tests/test_ij_conformance_diagnostics.py \
+            tests/test_ome_roundtrip_w9.py \
+            tests/test_reader_axes_w10.py \
+            tests/test_ij_conformance_ci_w11.py \
+            tests/test_reproduce_validation.py \
+            tests/test_unpatched_oracle_w11.py \
+            tests/test_validation_examples_w12.py \
+            tests/test_bench_core.py \
+            tests/test_ij_conformance.py \
+            tests/test_virtual_stack.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
