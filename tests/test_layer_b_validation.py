@@ -1,9 +1,9 @@
-"""16 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""17 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`, `stitching`) against closed-form and brute-force
+`volumes`, `stitching`, `denoise`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -19,6 +19,7 @@ from pyfiji.ext import (
     analysis3d,
     colocalization,
     deconvolution,
+    denoise,
     fourier,
     morphology3d,
     morphometry,
@@ -1520,6 +1521,143 @@ class TestStitchingValidation:
         cy, cx = np.mgrid[0 : canvas.shape[0], 0 : canvas.shape[1]].astype(np.float64)
         # Every tile samples one scene, so any weighted average of overlapping tiles equals it.
         np.testing.assert_allclose(canvas[covered], field(cy, cx)[covered], rtol=0, atol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# 17. Denoise (bilateral, Perona-Malik, NLM, Anscombe, extended depth of field)
+# ---------------------------------------------------------------------------
+
+
+def _noisy_step(seed, size=64, low=50.0, high=150.0, sigma=3.0):
+    """Two flat plateaus split by a vertical step, with seeded additive Gaussian noise."""
+    rng = np.random.default_rng(seed)
+    clean = np.full((size, size), low)
+    clean[:, size // 2 :] = high
+    return clean, clean + rng.normal(0.0, sigma, clean.shape)
+
+
+def _step_jump(image):
+    """Mean intensity jump across the step edge (columns 31|32), two pixels either side."""
+    return float(image[:, 32:34].mean() - image[:, 30:32].mean())
+
+
+_LEFT_PLATEAU = (slice(8, 56), slice(4, 26))
+_RIGHT_PLATEAU = (slice(8, 56), slice(38, 60))
+
+
+class TestDenoiseValidation:
+    def test_bilateral_smooths_plateaus_but_keeps_the_step(self):
+        clean, noisy = _noisy_step(21)
+        out = denoise.bilateral_filter_2d(noisy, sigma_spatial=2.0, sigma_range=15.0)
+        # The step (100) is 6.7 sigma_range wide, so the range kernel isolates the two sides.
+        assert _step_jump(out) > 0.9 * 100.0
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        # A plain Gaussian of the same spatial scale blurs the edge: the contrast is the point.
+        gaussian = denoise._gaussian_smooth_2d(noisy, 2.0)
+        assert _step_jump(gaussian) < 0.9 * 100.0
+        # Output is a convex combination of input samples: it cannot leave their range.
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+
+    def test_bilateral_preserves_a_constant_field_and_radius_zero(self):
+        const = np.full((20, 24), 7.25)
+        for kwargs in ({"sigma_range": 3.0}, {"sigma_range": 0.01, "sigma_spatial": 5.0}, {}):
+            np.testing.assert_allclose(denoise.bilateral_filter_2d(const, **kwargs), const, rtol=0, atol=1e-12)
+        rng = np.random.default_rng(3)
+        noisy = rng.normal(10.0, 2.0, (16, 16))
+        np.testing.assert_array_equal(denoise.bilateral_filter_2d(noisy, radius=0), noisy)
+
+    @pytest.mark.parametrize(("option", "kept"), [(1, 0.9), (2, 0.8)])  # exponential vs rational g
+    def test_perona_malik_maximum_principle_and_edge_preservation(self, option, kept):
+        _, noisy = _noisy_step(21)
+        out = denoise.anisotropic_diffusion_2d(noisy, n_iter=20, kappa=20.0, gamma=0.2, option=option)
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+        assert _step_jump(out) > kept * 100.0
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        # Zero-flux (replicated) borders make the scheme exactly mass preserving.
+        assert out.sum() == pytest.approx(noisy.sum(), rel=1e-12)
+        # Linear isotropic diffusion with a comparable budget would flatten the edge.
+        flat = denoise._gaussian_smooth_2d(noisy, 2.0)
+        assert _step_jump(out) > _step_jump(flat) + 0.1 * 100.0
+
+    def test_perona_malik_constant_field_and_zero_iterations(self):
+        const = np.full((18, 18), -4.5)
+        for option in (1, 2):
+            out = denoise.anisotropic_diffusion_2d(const, n_iter=10, kappa=5.0, option=option)
+            np.testing.assert_allclose(out, const, rtol=0, atol=1e-12)
+        _, noisy = _noisy_step(4, size=16)
+        np.testing.assert_array_equal(denoise.anisotropic_diffusion_2d(noisy, n_iter=0), noisy)
+
+    def test_non_local_means_reduces_noise_and_keeps_the_step(self):
+        _, noisy = _noisy_step(21)
+        out = denoise.non_local_means_2d(noisy, patch_radius=2, search_radius=5, h=6.0, sigma=3.0)
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        assert _step_jump(out) > 0.9 * 100.0
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+
+    def test_non_local_means_denoises_a_periodic_texture(self):
+        yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        clean = 100.0 + 40.0 * np.sin(2.0 * np.pi * xx / 16.0)
+        noisy = clean + np.random.default_rng(21).normal(0.0, 8.0, clean.shape)
+        out = denoise.non_local_means_2d(noisy, patch_radius=2, search_radius=5, h=10.0, sigma=8.0)
+        rmse_in = math.sqrt(float(np.mean((noisy - clean) ** 2)))
+        rmse_out = math.sqrt(float(np.mean((out - clean) ** 2)))
+        assert rmse_out < 0.5 * rmse_in
+
+    def test_non_local_means_constant_field_is_a_fixed_point(self):
+        const = np.full((16, 16), 3.5)
+        np.testing.assert_allclose(denoise.non_local_means_2d(const, h=1.0), const, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(denoise.non_local_means_2d(const, search_radius=0), const)
+
+    @pytest.mark.parametrize(("method", "ratio"), [("nlm", 0.5), ("bilateral", 0.5), ("gaussian", 0.8)])
+    def test_anscombe_denoise_reduces_poisson_noise_without_bias(self, method, ratio):
+        lam = np.full((64, 64), 40.0)
+        lam[:, 32:] = 120.0
+        counts = np.random.default_rng(21).poisson(lam).astype(np.float64)
+        out = denoise.anscombe_denoise(counts, method=method)
+        rmse_in = math.sqrt(float(np.mean((counts - lam) ** 2)))
+        rmse_out = math.sqrt(float(np.mean((out - lam) ** 2)))
+        assert rmse_in == pytest.approx(math.sqrt(80.0), rel=0.1)  # Poisson: var = mean = 80
+        assert rmse_out < ratio * rmse_in
+        # The Makitalo-Foi inverse is asymptotically unbiased: global mean stays near the truth.
+        assert abs(float(out.mean()) - float(lam.mean())) < 1.0
+
+    @pytest.mark.parametrize("method", ["laplacian", "sobel", "tenengrad", "variance"])
+    def test_extended_depth_of_field_selects_the_known_sharp_slice(self, method):
+        rng = np.random.default_rng(21)
+        texture = rng.random((80, 48)) * 100.0
+        padded = np.pad(texture, 2, mode="reflect")
+        blurred = sum(
+            padded[dy : dy + 80, dx : dx + 48] for dy in range(5) for dx in range(5)
+        ) / 25.0
+        n_slices = 5
+        stack = np.stack([blurred.copy() for _ in range(n_slices)])
+        for k in range(n_slices):  # slice k is in focus only inside band k (16 rows each)
+            stack[k, 16 * k : 16 * k + 16] = texture[16 * k : 16 * k + 16]
+        fused, height = denoise.extended_depth_of_field(
+            stack, method=method, window_size=5, smooth_height_sigma=0.0
+        )
+        assert fused.shape == (80, 48) and height.shape == (80, 48) and height.dtype == np.float32
+        for k in range(n_slices):
+            inner = slice(16 * k + 4, 16 * k + 12)  # clear of the band borders and window reach
+            assert np.all(height[inner] == k)
+            np.testing.assert_array_equal(fused[inner], texture[inner])
+        # Reversing the slice order reverses the winning index and leaves the fused image alone.
+        fused_rev, height_rev = denoise.extended_depth_of_field(
+            stack[::-1], method=method, window_size=5, smooth_height_sigma=0.0
+        )
+        for k in range(n_slices):
+            inner = slice(16 * k + 4, 16 * k + 12)
+            assert np.all(height_rev[inner] == n_slices - 1 - k)
+            np.testing.assert_array_equal(fused_rev[inner], fused[inner])
+
+    def test_extended_depth_of_field_single_slice_is_identity(self):
+        image = np.random.default_rng(1).random((12, 12))
+        fused, height = denoise.extended_depth_of_field(image[None])
+        np.testing.assert_array_equal(fused, image)
+        assert np.all(height == 0.0)
 
 
 # ---------------------------------------------------------------------------
