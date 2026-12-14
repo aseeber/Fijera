@@ -16,6 +16,7 @@ or matplotlib dependencies:
 from __future__ import annotations
 
 import base64
+import dataclasses
 import datetime
 import html
 import json
@@ -40,10 +41,12 @@ from pyfiji.ij1.image_plus import (
 )
 
 __all__ = [
+    "QCPreview",
     "build_bids_sidecar",
     "build_histogram_svg",
     "build_qc_montage",
     "export_qc_report",
+    "make_qc_preview",
     "save_png_rgb",
 ]
 
@@ -204,7 +207,64 @@ def _resize_rgb(rgb: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
     return np.clip(np.rint(work), 0.0, 255.0).astype(np.uint8)
 
 
-def _unwrap_image_entry(item: Any, index: int) -> tuple[str, ImagePlus | np.ndarray]:
+@dataclasses.dataclass(frozen=True)
+class QCPreview:
+    """Compact, bounded-memory stand-in for one QC image.
+
+    Carries the already-normalized `(h, w, 3)` `uint8` thumbnail, the stats dict, the
+    histogram SVG and the BIDS sidecar computed from the projected image, so the full
+    resolution pixels can be released as soon as `make_qc_preview` returns.
+    """
+
+    label: str
+    thumbnail_rgb_u8: np.ndarray
+    stats: dict[str, Any]
+    hist_svg: str
+    sidecar: dict[str, Any] | None = None
+
+
+def make_qc_preview(
+    image: ImagePlus | np.ndarray,
+    *,
+    label: str = "",
+    tile_size: int | tuple[int, int] = (128, 128),
+    bins: int = 64,
+) -> QCPreview:
+    """Project `image` once and keep only a thumbnail, stats, histogram and sidecar.
+
+    Stats and histogram are computed from the projection exactly as `export_qc_report`
+    would from the same projected array; the thumbnail is contrast-stretched and resized
+    once here (consumers must not stretch or resize it again).
+    """
+    if isinstance(tile_size, (tuple, list)):
+        if len(tile_size) != 2:
+            raise ValueError(f"tile_size tuple must have length 2; got {tile_size!r}")
+        tile_h, tile_w = int(tile_size[0]), int(tile_size[1])
+    else:
+        tile_h = tile_w = int(tile_size)
+    if tile_h < 1 or tile_w < 1:
+        raise ValueError(f"tile_size must be >= 1; got {tile_size!r}")
+    name = str(label)
+    if not name and isinstance(image, ImagePlus):
+        name = str(image.title or "")
+    proj = _project_to_2d_or_rgb(image)
+    stats = _compute_stats(proj)
+    hist_svg = build_histogram_svg(proj, bins=bins, title=name)
+    thumb = _resize_rgb(_to_uint8_rgb(proj, normalize=True), tile_h, tile_w).copy()
+    thumb.setflags(write=False)
+    sidecar = build_bids_sidecar(image if isinstance(image, ImagePlus) else proj)
+    return QCPreview(
+        label=name,
+        thumbnail_rgb_u8=thumb,
+        stats=stats,
+        hist_svg=hist_svg,
+        sidecar=sidecar,
+    )
+
+
+def _unwrap_image_entry(item: Any, index: int) -> tuple[str, Any]:
+    if isinstance(item, QCPreview):
+        return item.label or f"image_{index + 1}", item
     if isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str):
         return item[0], item[1]
     if isinstance(item, ImagePlus):
@@ -258,9 +318,13 @@ def build_qc_montage(
 
     for idx, entry in enumerate(items):
         _, img = _unwrap_image_entry(entry, idx)
-        proj = _project_to_2d_or_rgb(img)
-        rgb_u8 = _to_uint8_rgb(proj, normalize=normalize)
-        tile = _resize_rgb(rgb_u8, tile_h, tile_w)
+        if isinstance(img, QCPreview):
+            # Already normalized and resized by make_qc_preview: no second stretch.
+            tile = _resize_rgb(img.thumbnail_rgb_u8, tile_h, tile_w)
+        else:
+            proj = _project_to_2d_or_rgb(img)
+            rgb_u8 = _to_uint8_rgb(proj, normalize=normalize)
+            tile = _resize_rgb(rgb_u8, tile_h, tile_w)
         row, col = divmod(idx, n_cols)
         y0 = pad_int + row * (tile_h + pad_int)
         x0 = pad_int + col * (tile_w + pad_int)
@@ -340,6 +404,8 @@ def _image_to_numeric_array(image: ImagePlus | np.ndarray) -> np.ndarray:
 
 def _compute_stats(image: ImagePlus | np.ndarray) -> dict[str, Any]:
     """Compute shape, dtype, min, max, mean, and std for `image`."""
+    if isinstance(image, QCPreview):
+        return dict(image.stats)
     arr = _image_to_numeric_array(image)
     shape = list(image.planes.shape) if isinstance(image, ImagePlus) else list(arr.shape)
     dtype_str = (
@@ -394,6 +460,8 @@ def build_histogram_svg(
     title: str = "",
 ) -> str:
     """Render an intensity histogram as a standalone valid XML SVG string."""
+    if isinstance(image, QCPreview):
+        return image.hist_svg
     n_bins = int(bins)
     svg_w = int(width)
     svg_h = int(height)
@@ -514,6 +582,14 @@ def build_bids_sidecar(
     """
     if extra is not None and not isinstance(extra, Mapping):
         raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+
+    if isinstance(imp_or_meta, QCPreview):
+        if imp_or_meta.sidecar is None:
+            raise TypeError("QCPreview carries no sidecar")
+        sidecar = dict(imp_or_meta.sidecar)
+        if extra:
+            sidecar.update(extra)
+        return sidecar
 
     if isinstance(imp_or_meta, ImagePlus):
         imp = imp_or_meta

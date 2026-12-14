@@ -651,6 +651,80 @@ def test_export_silent_failure_cannot_pass_on_stale_existing_file(tmp_path, monk
     assert not (out_dir / "a.tif").exists()
 
 
+def test_batch_qc_items_are_bounded_compact_previews(tmp_path, monkeypatch):
+    from pyfiji.ext import reporting
+
+    in_dir = tmp_path / "in"
+    in_dir.mkdir()
+    rng = np.random.default_rng(3)
+    arrays = {
+        "a.tif": rng.integers(0, 60000, size=(300, 400), dtype=np.uint16),
+        "b.tif": rng.integers(0, 255, size=(40, 50), dtype=np.uint8),
+    }
+    for name, arr in arrays.items():
+        _write_sample_tiff(in_dir / name, arr)
+
+    captured: list = []
+    real_export = reporting.export_qc_report
+
+    def _spy(summary, path, **kwargs):
+        captured.extend(kwargs["images"])
+        return real_export(summary, path, **kwargs)
+
+    monkeypatch.setattr(reporting, "export_qc_report", _spy)
+    qc_path = tmp_path / "qc.html"
+    summary = batch.run_batch_folder(
+        in_dir, out_dir=tmp_path / "out", output_format="tiff", qc_report_path=qc_path
+    )
+
+    assert summary["succeeded"] == 2 and qc_path.is_file()
+    assert len(captured) == 2
+    for item, (name, arr) in zip(captured, arrays.items(), strict=True):
+        assert isinstance(item, reporting.QCPreview)
+        assert item.label == name
+        thumb = item.thumbnail_rgb_u8
+        assert thumb.dtype == np.uint8 and thumb.shape == (128, 128, 3)
+        proj = reporting._project_to_2d_or_rgb(arr)
+        assert item.stats == reporting._compute_stats(proj)
+        assert item.hist_svg == reporting.build_histogram_svg(proj, title=name)
+    html_text = qc_path.read_text(encoding="utf-8")
+    assert "a.tif" in html_text and "b.tif" in html_text and "<svg " in html_text
+
+
+@pytest.mark.parametrize("zarr_format", [2, 3])
+def test_zarr_store_with_arbitrary_json_is_not_complete(tmp_path, zarr_format):
+    store = tmp_path / "x.ome.zarr"
+    _make_store(store, zarr_format)
+    assert batch._target_is_complete(store)
+
+    root_meta = store / ("zarr.json" if zarr_format == 3 else ".zattrs")
+    root_meta.write_text("{}", encoding="utf-8")
+    assert not batch._target_is_complete(store)
+    root_meta.write_text('{"attributes": {"other": 1}}' if zarr_format == 3 else '{"x": 1}', encoding="utf-8")
+    assert not batch._target_is_complete(store)
+
+
+def test_failed_ome_zarr_write_does_not_delete_existing_store(tmp_path, monkeypatch):
+    from pyfiji.ext import zarr_writer
+
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    out_dir.mkdir()
+    store = out_dir / "a.ome.zarr"
+    _make_store(store, 3)
+    before = sorted(p.relative_to(store).as_posix() for p in store.rglob("*"))
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(zarr_writer, "save_ome_zarr", _boom)
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="ome-zarr")
+    assert summary["failed"] == 1 and "disk full" in summary["files"][0]["error"]
+    assert sorted(p.relative_to(store).as_posix() for p in store.rglob("*")) == before
+    assert batch._target_is_complete(store)
+
+
 def test_export_reports_ij_abort_state(tmp_path, monkeypatch):
     in_dir = tmp_path / "in"
     out_dir = tmp_path / "out"

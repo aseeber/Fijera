@@ -178,11 +178,12 @@ def discover_files(
     return sorted(seen.values(), key=lambda p: p.relative_to(root).as_posix())
 
 
-def _read_json_object(path: pathlib.Path) -> bool:
+def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
     try:
-        return isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _zarr_store_is_complete(store: pathlib.Path) -> bool:
@@ -191,9 +192,23 @@ def _zarr_store_is_complete(store: pathlib.Path) -> bool:
         return False
     v3 = (store / "zarr.json", store / "0" / "zarr.json")
     if all(p.is_file() for p in v3):
-        return all(_read_json_object(p) for p in v3)
+        root = _read_json_dict(v3[0])
+        attrs = root.get("attributes") if root is not None else None
+        return (
+            isinstance(attrs, dict)
+            and "ome" in attrs
+            and _read_json_dict(v3[1]) is not None
+        )
     v2 = (store / ".zgroup", store / ".zattrs", store / "0" / ".zarray")
-    return all(p.is_file() and _read_json_object(p) for p in v2)
+    if not all(p.is_file() for p in v2):
+        return False
+    zattrs = _read_json_dict(v2[1])
+    return (
+        _read_json_dict(v2[0]) is not None
+        and zattrs is not None
+        and "multiscales" in zattrs
+        and _read_json_dict(v2[2]) is not None
+    )
 
 
 def _target_is_complete(target: pathlib.Path) -> bool:
@@ -515,7 +530,8 @@ def run_batch_folder(
                     if norm_format is not None and target_out is not None:
                         out_imp = WindowManager.current_image or imp
                         target_out.parent.mkdir(parents=True, exist_ok=True)
-                        _remove_stale_target(target_out)
+                        if norm_format != "ome-zarr":
+                            _remove_stale_target(target_out)
                         if norm_format == "ome-zarr":
                             from pyfiji.ext.zarr_writer import save_ome_zarr
 
@@ -540,11 +556,13 @@ def run_batch_folder(
                             )
 
                     if qc_report_path is not None:
-                        from pyfiji.ext.reporting import _project_to_2d_or_rgb
+                        from pyfiji.ext.reporting import make_qc_preview
 
                         preview_imp = WindowManager.current_image or imp
                         if preview_imp is not None:
-                            qc_items.append((file_path.name, _project_to_2d_or_rgb(preview_imp)))
+                            # Keep only the compact preview; full-res pixels die with the item.
+                            qc_items.append(make_qc_preview(preview_imp, label=file_path.name))
+                            preview_imp = None
 
                     succeeded += 1
                 except Exception as exc:
