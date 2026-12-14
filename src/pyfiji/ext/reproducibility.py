@@ -19,7 +19,7 @@ import json
 import os
 import pathlib
 import platform as _platform
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import numpy as np
@@ -53,6 +53,20 @@ _OPTIONAL_PACKAGES: tuple[tuple[str, str], ...] = (
     ("pandas", "pandas"),
 )
 
+# Codec and microscope-format backends. Looked up by distribution metadata only:
+# importing them to read `__version__` would load native libraries (and, for some,
+# GUI stacks), which a provenance report must never do.
+_BACKEND_PACKAGES: tuple[tuple[str, str], ...] = (
+    ("simplejpeg", "simplejpeg"),
+    ("imagecodecs", "imagecodecs"),
+    ("czifile", "czifile"),
+    ("pylibCZIrw", "pylibCZIrw"),
+    ("h5py", "h5py"),
+    ("ome-types", "ome_types"),
+    ("readlif", "readlif"),
+    ("nd2", "nd2"),
+)
+
 _IMAGE_TYPE_NAMES: dict[int, str] = {
     GRAY8: "GRAY8",
     GRAY16: "GRAY16",
@@ -62,12 +76,20 @@ _IMAGE_TYPE_NAMES: dict[int, str] = {
 }
 
 
-def _package_version(dist_name: str, import_name: str) -> str | None:
-    """Return installed version string for `dist_name`, or `None` if absent."""
+def _package_version(
+    dist_name: str, import_name: str, *, metadata_only: bool = False
+) -> str | None:
+    """Return installed version string for `dist_name`, or `None` if absent.
+
+    With `metadata_only=True` only `importlib.metadata` is consulted; the module is
+    never imported, so heavy native backends are not loaded by a version lookup.
+    """
     try:
         return importlib.metadata.version(dist_name)
     except importlib.metadata.PackageNotFoundError:
         pass
+    if metadata_only:
+        return None
     try:
         mod = importlib.import_module(import_name)
     except ImportError:
@@ -173,8 +195,14 @@ def _parse_citation_cff(path: pathlib.Path | None = None) -> dict[str, Any] | No
     return result or None
 
 
-def session_info() -> dict[str, Any]:
-    """Return QUAREP-LiMi-aligned session, environment, package, and citation metadata."""
+def session_info(
+    *, clock: Callable[[], datetime.datetime] | None = None
+) -> dict[str, Any]:
+    """Return QUAREP-LiMi-aligned session, environment, package, and citation metadata.
+
+    `clock` optionally supplies the timestamp (a zero-argument callable returning a
+    `datetime`); a naive result is taken as UTC. Default is the live UTC time.
+    """
     import pyfiji
 
     packages: dict[str, str] = {}
@@ -182,16 +210,17 @@ def session_info() -> dict[str, Any]:
         ver = _package_version(dist_name, import_name)
         if ver is not None:
             packages[dist_name] = ver
-    for dist_name, import_name in _OPTIONAL_PACKAGES:
-        ver = _package_version(dist_name, import_name)
+    for dist_name, import_name in _OPTIONAL_PACKAGES + _BACKEND_PACKAGES:
+        ver = _package_version(dist_name, import_name, metadata_only=True)
         if ver is not None:
             packages[dist_name] = ver
 
-    timestamp_utc = (
-        datetime.datetime.now(datetime.timezone.utc)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+    now = clock() if clock is not None else datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    else:
+        now = now.astimezone(datetime.timezone.utc)
+    timestamp_utc = now.isoformat().replace("+00:00", "Z")
 
     return {
         "pyfiji_version": str(getattr(pyfiji, "__version__", "unknown")),
@@ -303,6 +332,7 @@ def export_report(
     *,
     images: Iterable[ImagePlus] | ImagePlus | None = None,
     extra: Mapping[str, Any] | None = None,
+    clock: Callable[[], datetime.datetime] | None = None,
 ) -> pathlib.Path:
     """Write a deterministic UTF-8 JSON reproducibility report to `path`."""
     if images is None:
@@ -317,7 +347,7 @@ def export_report(
 
     payload: dict[str, Any] = {
         "schema": "pyfiji.quarep-limi/v1",
-        "session": session_info(),
+        "session": session_info(clock=clock),
         "images": [image_metadata(imp) for imp in image_list],
         "extra": dict(extra) if extra is not None else {},
     }
