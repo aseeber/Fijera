@@ -622,3 +622,51 @@ def test_vendor_formats_raise_helpful_install_message_when_package_absent(
     msg = str(exc_info.value)
     assert 'pip install "pyfiji[formats]"' in msg
     assert expected_pkg in msg
+
+
+class _AlwaysTruthyEnum:
+    """A pybind11-style enum: `bool()` is True at every value, so only `.value` tells."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+
+    def __bool__(self) -> bool:
+        return True
+
+
+@pytest.mark.parametrize(
+    ("ptype", "expected"),
+    [(_AlwaysTruthyEnum(0), False), (_AlwaysTruthyEnum(2), True), (0, False), (1, True)],
+)
+def test_czi_pyramid_type_reads_the_enum_value(ptype: Any, expected: bool) -> None:
+    info = types.SimpleNamespace(
+        coordinate={"C": 0}, logicalRect=(0, 0, 4, 3), physicalSize=(4, 3), pyramidType=ptype
+    )
+    assert readers._czi_subblock(info)[2] is expected
+
+
+@pytest.mark.parametrize(
+    ("start", "expected_call"),
+    [((0, 0, 0), {}), ((1, 0, 2), {"plane": {"T": 1, "Z": 0, "C": 2}})],
+)
+def test_pylibczi_single_plane_reads_its_own_coordinates(
+    start: tuple[int, int, int], expected_call: dict[str, Any]
+) -> None:
+    t, z, c = start
+    calls: list[dict[str, Any]] = []
+
+    class _Doc:
+        scenes_bounding_rectangle: dict[int, Any] = {}
+        total_bounding_box = {"T": (t, t + 1), "Z": (z, z + 1), "C": (c, c + 1), "Y": (0, 3), "X": (0, 4)}
+
+        def enumerate_subblocks_subset(self, collect: Any, only_layer0: bool = True) -> None:
+            collect(0, types.SimpleNamespace(
+                coordinate={"T": t, "Z": z, "C": c}, logicalRect=(0, 0, 4, 3), physicalSize=(4, 3), pyramidType=0
+            ))
+
+        def read(self, **kwargs: Any) -> np.ndarray:
+            calls.append(kwargs)
+            return np.zeros((3, 4, 1), dtype=np.uint16)
+
+    readers._read_pylibczi(_Doc())
+    assert calls == [expected_call]
