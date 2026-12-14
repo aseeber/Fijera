@@ -359,3 +359,24 @@ def test_b42_write_set_lf_line_endings_and_layer_b_headers():
     ):
         first_line = (REPO_ROOT / rel).read_text(encoding="utf-8").splitlines()[0]
         assert first_line.startswith('"""NOT A TRANSCRIPTION — '), f"{rel} missing ADR 0023 header"
+
+
+def test_all_suite_keeps_22_row_contract_without_scaling():
+    payload = api_bench.run_all_benchmarks(suite="all")
+    assert len(payload["benchmarks"]) == 22
+    assert "scaling_benchmarks" not in payload
+    row = next(r for r in payload["benchmarks"] if r["name"] == "tiff_virtual_stack_o1")
+    assert "planes_read=2/50" in row["detail"]
+    assert "scaling" not in api_bench.format_markdown_table(payload)
+
+
+def test_include_scaling_adds_8_64_256_rows_with_lazy_read_counts():
+    payload = api_bench.run_all_benchmarks(suite="all", include_scaling=True)
+    assert len(payload["benchmarks"]) == 22
+    rows = payload["scaling_benchmarks"]
+    assert [r["planes_total"] for r in rows] == [8, 64, 256]
+    for r in rows:
+        assert set(r) >= {"wall_ms", "peak_kb", "planes_total", "planes_read"}
+        assert r["planes_read"] == 2  # one plane read at open + the requested slice
+        assert r["planes_read"] < r["planes_total"]
+    assert "Virtual-stack scaling" in api_bench.format_markdown_table(payload)
