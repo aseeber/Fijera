@@ -1,9 +1,9 @@
-"""17 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""18 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`, `stitching`, `denoise`) against closed-form and brute-force
+`volumes`, `stitching`, `denoise`, `filaments`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -20,6 +20,7 @@ from pyfiji.ext import (
     colocalization,
     deconvolution,
     denoise,
+    filaments,
     fourier,
     morphology3d,
     morphometry,
@@ -1547,7 +1548,7 @@ _RIGHT_PLATEAU = (slice(8, 56), slice(38, 60))
 
 class TestDenoiseValidation:
     def test_bilateral_smooths_plateaus_but_keeps_the_step(self):
-        clean, noisy = _noisy_step(21)
+        _, noisy = _noisy_step(21)
         out = denoise.bilateral_filter_2d(noisy, sigma_spatial=2.0, sigma_range=15.0)
         # The step (100) is 6.7 sigma_range wide, so the range kernel isolates the two sides.
         assert _step_jump(out) > 0.9 * 100.0
@@ -1598,7 +1599,7 @@ class TestDenoiseValidation:
         assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
 
     def test_non_local_means_denoises_a_periodic_texture(self):
-        yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        _, xx = np.mgrid[0:64, 0:64].astype(np.float64)
         clean = 100.0 + 40.0 * np.sin(2.0 * np.pi * xx / 16.0)
         noisy = clean + np.random.default_rng(21).normal(0.0, 8.0, clean.shape)
         out = denoise.non_local_means_2d(noisy, patch_radius=2, search_radius=5, h=10.0, sigma=8.0)
@@ -1658,6 +1659,171 @@ class TestDenoiseValidation:
         fused, height = denoise.extended_depth_of_field(image[None])
         np.testing.assert_array_equal(fused, image)
         assert np.all(height == 0.0)
+
+
+# ---------------------------------------------------------------------------
+# 18. Filaments (Hessian eigenvalues, Frangi/tubeness, skeleton loop topology)
+# ---------------------------------------------------------------------------
+
+
+def _quadratic_2d(a, b, c, shape=(96, 96)):
+    """`f(y, x) = a y^2 / 2 + b y x + c x^2 / 2`: constant Hessian `[[a, b], [b, c]]`."""
+    yy, xx = np.mgrid[0 : shape[0], 0 : shape[1]].astype(np.float64)
+    return 0.5 * a * yy**2 + b * yy * xx + 0.5 * c * xx**2
+
+
+def _by_magnitude(eigenvalues):
+    """Sort eigenvalues ascending by absolute value (the `|l1| <= |l2| <= ...` convention)."""
+    values = np.asarray(eigenvalues, dtype=np.float64)
+    return values[np.argsort(np.abs(values), kind="stable")]
+
+
+def _diamond_loop(k, pad=3):
+    """Closed 1-pixel diagonal diamond with `4k` pixels and `4k` unit diagonal steps."""
+    c = k + pad
+    mask = np.zeros((2 * c + 1, 2 * c + 1), dtype=bool)
+    for i in range(k):
+        mask[c - k + i, c + i] = True  # top vertex -> right vertex
+        mask[c + i, c + k - i] = True  # right vertex -> bottom vertex
+        mask[c + k - i, c - i] = True  # bottom vertex -> left vertex
+        mask[c - i, c - k + i] = True  # left vertex -> top vertex
+    return mask
+
+
+def _diamond_ring(inner, outer, c=26):
+    """Thick annulus `inner <= |y - c| + |x - c| <= outer` (an L1 ball ring)."""
+    yy, xx = np.mgrid[0 : 2 * c + 1, 0 : 2 * c + 1]
+    l1 = np.abs(yy - c) + np.abs(xx - c)
+    return (l1 >= inner) & (l1 <= outer), l1
+
+
+class TestFilamentsValidation:
+    @pytest.mark.parametrize("sigma", [1.0, 2.0, 3.0])
+    @pytest.mark.parametrize(("a", "b", "c"), [(0.8, -0.3, 0.5), (0.6, 0.5, -0.9)])
+    def test_hessian_2d_of_a_quadratic_is_sigma_squared_times_its_hessian(self, sigma, a, b, c):
+        l1, l2 = filaments.hessian_eigenvalues_2d(_quadratic_2d(a, b, c), sigma=sigma)
+        # The 1D kernels are moment-normalised, so every smoothed quadratic keeps its exact
+        # second derivatives wherever the reflect padding cannot reach: 5 sigma (the truncation).
+        margin = math.ceil(5.0 * sigma)
+        inner = (slice(margin, -margin), slice(margin, -margin))
+        s2 = sigma * sigma
+        np.testing.assert_allclose((l1 + l2)[inner], s2 * (a + c), rtol=0, atol=1e-9)
+        np.testing.assert_allclose((l1 * l2)[inner], s2 * s2 * (a * c - b * b), rtol=0, atol=1e-9)
+        expected = _by_magnitude(np.linalg.eigvalsh(s2 * np.array([[a, b], [b, c]])))
+        np.testing.assert_allclose(l1[inner], expected[0], rtol=0, atol=1e-9)
+        np.testing.assert_allclose(l2[inner], expected[1], rtol=0, atol=1e-9)
+        assert np.all(np.abs(l1) <= np.abs(l2) + 1e-12)  # ordering holds everywhere, borders too
+
+    def test_hessian_2d_annihilates_constant_and_linear_fields(self):
+        yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        for image in (np.full((64, 64), 5.0), 3.0 * yy - 2.0 * xx + 7.0):
+            l1, l2 = filaments.hessian_eigenvalues_2d(image, sigma=2.0)
+            inner = (slice(10, -10), slice(10, -10))
+            np.testing.assert_allclose(l1[inner], 0.0, rtol=0, atol=1e-9)
+            np.testing.assert_allclose(l2[inner], 0.0, rtol=0, atol=1e-9)
+
+    def test_hessian_3d_of_a_quadratic_matches_the_scaled_matrix_spectrum(self):
+        hessian = np.array([[0.9, 0.2, -0.1], [0.2, -0.5, 0.3], [-0.1, 0.3, 0.4]])  # (z, y, x)
+        zz, yy, xx = np.mgrid[0:30, 0:32, 0:34].astype(np.float64)
+        coords = np.stack([zz, yy, xx])
+        volume = 0.5 * np.einsum("iabc,ij,jabc->abc", coords, hessian, coords)
+        sigma = 1.2
+        l1, l2, l3 = filaments.hessian_eigenvalues_3d(volume, sigma=sigma)
+        margin = math.ceil(5.0 * sigma)
+        inner = (slice(margin, -margin),) * 3
+        expected = _by_magnitude(np.linalg.eigvalsh(sigma * sigma * hessian))
+        for got, want in zip((l1, l2, l3), expected, strict=True):
+            np.testing.assert_allclose(got[inner], want, rtol=0, atol=1e-9)
+        trace = (l1 + l2 + l3)[inner]
+        np.testing.assert_allclose(trace, sigma * sigma * np.trace(hessian), rtol=0, atol=1e-9)
+        det = (l1 * l2 * l3)[inner]
+        np.testing.assert_allclose(det, sigma**6 * np.linalg.det(hessian), rtol=0, atol=1e-9)
+        assert np.all(np.abs(l1) <= np.abs(l2) + 1e-12) and np.all(np.abs(l2) <= np.abs(l3) + 1e-12)
+
+    def test_oriented_ridge_response_beats_background_and_blobs_in_2d(self):
+        yy, xx = np.mgrid[0:96, 0:96].astype(np.float64)
+        ridge = np.exp(-((yy - 48) ** 2) / (2 * 1.5**2))  # bright horizontal line
+        blob = np.exp(-((yy - 48) ** 2 + (xx - 48) ** 2) / (2 * 2.0**2))
+        tube = filaments.tubeness_filter(ridge, sigma=2.0)
+        vessel = filaments.frangi_vesselness(ridge, sigmas=(1.5, 2.0, 2.5))
+        for response, floor in ((tube, 0.3), (vessel, 0.8)):
+            assert response[48, 30:66].min() > floor  # along the line
+            assert response[:30].max() < 1e-6 * floor and response[66:].max() < 1e-6 * floor
+            assert response[54, 48] < 1e-6 * floor  # six pixels across the line
+        assert filaments.tubeness_filter(blob, sigma=2.0).max() < 0.5 * tube.max()
+        assert filaments.frangi_vesselness(blob, sigmas=(2.0,)).max() < 0.5 * vessel.max()
+        # The response is orientation covariant: a vertical line gives the transposed answer.
+        np.testing.assert_allclose(filaments.tubeness_filter(ridge.T, sigma=2.0), tube.T, rtol=0, atol=1e-12)
+        # Dark ridges on a bright field are the negated problem.
+        dark = filaments.frangi_vesselness(-ridge, sigmas=(1.5, 2.0, 2.5), black_ridges=True)
+        np.testing.assert_allclose(dark, vessel, rtol=0, atol=1e-12)
+
+    def test_oriented_tube_response_beats_background_in_3d(self):
+        zz, yy, _ = np.mgrid[0:40, 0:40, 0:40].astype(np.float64)
+        tube_volume = np.exp(-((zz - 20) ** 2 + (yy - 20) ** 2) / (2 * 1.5**2))  # tube along x
+        tube = filaments.tubeness_filter(tube_volume, sigma=2.0)
+        vessel = filaments.frangi_vesselness(tube_volume, sigmas=(2.0,))
+        for response, floor in ((tube, 0.2), (vessel, 0.7)):
+            assert response[20, 20, 10:30].min() > floor  # along the axis
+            assert response[2, 2, 10:30].max() < 1e-6 * floor  # far background
+            assert response[5:8, 20, 20].max() < 1e-6 * floor  # off-axis in z
+
+    @pytest.mark.parametrize("k", [3, 6, 12])
+    def test_diamond_loop_has_exact_arc_length_and_loop_topology(self, k):
+        loop = _diamond_loop(k)
+        assert int(loop.sum()) == 4 * k
+        graph = filaments.analyze_skeleton(loop)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_branches, graph.n_trees) == (0, 0, 1, 1)
+        branch = graph.branches[0]
+        assert branch.is_loop and branch.start == branch.end
+        assert len(branch.path) == 4 * k + 1  # 4k distinct pixels, start repeated to close
+        expected = 4 * k * math.sqrt(2.0)  # 4k unit diagonal steps
+        assert branch.geodesic_length == pytest.approx(expected, rel=1e-12)
+        assert graph.total_length == pytest.approx(expected, rel=1e-12)
+        assert branch.tortuosity == math.inf  # a closed curve has no end-to-end chord
+        assert morphometry.euler_characteristic(loop, connectivity=8) == 0  # one component, one hole
+        assert filaments.analyze_skeleton(loop, pixel_size=0.5).total_length == pytest.approx(
+            0.5 * expected, rel=1e-12
+        )
+
+    def test_opening_a_diamond_loop_creates_two_endpoints_and_a_shorter_open_branch(self):
+        k = 6
+        opened = _diamond_loop(k)
+        c = k + 3
+        opened[c - k, c] = False  # cut the top vertex
+        graph = filaments.analyze_skeleton(opened)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_branches, graph.n_trees) == (2, 0, 1, 1)
+        branch = graph.branches[0]
+        assert not branch.is_loop
+        assert branch.geodesic_length == pytest.approx((4 * k - 2) * math.sqrt(2.0), rel=1e-12)
+        assert morphometry.euler_characteristic(opened, connectivity=8) == 1  # no hole left
+
+    @pytest.mark.parametrize(("inner", "outer"), [(10, 16), (8, 20), (14, 18)])
+    def test_skeletonized_diamond_annulus_is_a_single_closed_cycle(self, inner, outer):
+        ring, l1 = _diamond_ring(inner, outer)
+        skeleton = filaments.skeletonize_2d(ring)
+        assert skeleton.dtype == bool and not np.any(skeleton & ~ring)  # thinning only removes
+        assert 0 < skeleton.sum() < ring.sum() / 3
+        # Thin and centred: every skeleton pixel sits inside the annulus, away from both rims.
+        assert inner < l1[skeleton].min() and l1[skeleton].max() < outer
+        graph = filaments.analyze_skeleton(skeleton)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_trees) == (0, 0, 1)
+        assert graph.n_branches == 1 and graph.branches[0].is_loop
+        # Topology is invariant under thinning: one component with one hole, chi = 1 - 1 = 0.
+        assert morphometry.euler_characteristic(ring, connectivity=8) == 0
+        assert morphometry.euler_characteristic(skeleton, connectivity=8) == 0
+        # The cycle is far longer than the ring's inner perimeter chord and shorter than its outer.
+        assert 4 * inner * math.sqrt(2.0) * 0.5 < graph.total_length < 4 * outer * math.sqrt(2.0) * 1.5
+        np.testing.assert_array_equal(filaments.skeletonize_2d(skeleton), skeleton)  # idempotent
+
+    def test_skeletonize_empty_and_solid_blocks(self):
+        empty = np.zeros((9, 9), dtype=bool)
+        np.testing.assert_array_equal(filaments.skeletonize_2d(empty), empty)
+        solid = np.zeros((21, 21), dtype=bool)
+        solid[4:17, 4:17] = True
+        skeleton = filaments.skeletonize_2d(solid)
+        graph = filaments.analyze_skeleton(skeleton)
+        assert graph.n_trees == 1 and morphometry.euler_characteristic(skeleton, connectivity=8) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -1777,6 +1943,67 @@ def test_scipy_resample_volume_3d_border_modes_match_map_coordinates(mode):
         )
         got = volumes.resample_volume_3d(volume, output_shape=out_shape, mode=mode, cval=-2.5)
         np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
+
+
+def test_scipy_hessian_2d_matches_gaussian_derivative_filters():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(17)
+    image = ndimage.gaussian_filter(rng.normal(0.0, 1.0, (80, 80)), 3.0)  # smooth field
+    sigma = 1.2  # kernel radius ceil(5 sigma) == scipy's int(truncate * sigma + 0.5) at truncate=5
+    hyy, hyx, hxx = filaments._hessian_2d_components(image, sigma)
+    s2 = sigma * sigma
+    inner = (slice(10, -10), slice(10, -10))  # beyond the kernel radius: borders differ by design
+    for ours, order in ((hyy, (2, 0)), (hxx, (0, 2)), (hyx, (1, 1))):
+        theirs = s2 * ndimage.gaussian_filter(image, sigma, order=order, truncate=5.0)
+        scale = float(np.max(np.abs(theirs[inner])))
+        assert scale > 1e-4  # the comparison is not vacuous
+        np.testing.assert_allclose(ours[inner], theirs[inner], rtol=0, atol=1e-4 * scale)
+    # Eigenvalues are those of the assembled symmetric matrix, ordered by magnitude.
+    l1, l2 = filaments.hessian_eigenvalues_2d(image, sigma)
+    matrices = np.stack(
+        [np.stack([hyy[inner], hyx[inner]], axis=-1), np.stack([hyx[inner], hxx[inner]], axis=-1)],
+        axis=-2,
+    )
+    spectrum = np.linalg.eigvalsh(matrices)
+    order = np.argsort(np.abs(spectrum), axis=-1, kind="stable")
+    spectrum = np.take_along_axis(spectrum, order, axis=-1)
+    np.testing.assert_allclose(l1[inner], spectrum[..., 0], rtol=0, atol=1e-10)
+    np.testing.assert_allclose(l2[inner], spectrum[..., 1], rtol=0, atol=1e-10)
+
+
+def test_scipy_diamond_annulus_skeleton_is_one_component_enclosing_one_hole():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    ring, _ = _diamond_ring(10, 16)
+    skeleton = filaments.skeletonize_2d(ring)
+    eight = np.ones((3, 3), dtype=bool)
+    _, n_components = ndimage.label(skeleton, structure=eight)
+    assert n_components == 1
+    # Background under 4-connectivity splits into the outside and exactly one enclosed hole.
+    _, n_background = ndimage.label(~skeleton)
+    assert n_background == 2
+    # Filling the hole recovers a solid diamond whose rim is the skeleton loop itself.
+    filled = ndimage.binary_fill_holes(skeleton)
+    assert filled.sum() > skeleton.sum() and np.all(filled[skeleton])
+    _, n_diamond = ndimage.label(_diamond_loop(6), structure=eight)
+    assert n_diamond == 1
+
+
+def test_skimage_diamond_annulus_skeleton_topology_matches():
+    sk_measure = pytest.importorskip("skimage.measure")
+    sk_morph = pytest.importorskip("skimage.morphology")
+    ring, _ = _diamond_ring(10, 16)
+    ours = filaments.skeletonize_2d(ring)
+    theirs = np.asarray(sk_morph.skeletonize(ring), dtype=bool)
+    for skeleton in (ours, theirs):
+        assert int(sk_measure.euler_number(skeleton, connectivity=2)) == 0
+        assert int(sk_measure.label(skeleton, connectivity=2).max()) == 1
+    assert int(sk_measure.euler_number(ring, connectivity=2)) == morphometry.euler_characteristic(
+        ring, connectivity=8
+    )
+    loop = _diamond_loop(6)
+    assert int(sk_measure.euler_number(loop, connectivity=2)) == morphometry.euler_characteristic(
+        loop, connectivity=8
+    )
 
 
 # ---------------------------------------------------------------------------
