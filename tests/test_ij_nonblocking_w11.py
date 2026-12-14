@@ -94,21 +94,35 @@ def test_folder_opener_exhausts_strings_without_directory_hook(runner, probe, tm
     assert "IndexOutOfBoundsException: Index: 2, Size: 2" in "\n".join(result["error_reasons"]), result
 
 
+def test_gating_selection_needs_the_table_selection_hook(runner, probe, tmp_path):
+    # The control: without the emulated TextWindow, Functions.setSelection finds no
+    # frame titled "GatedCells" and errors at :7351, as it did before the hook.
+    spec = next(s for s in runner.load_specs() if s.id == _GATING)
+    spec.setup(tmp_path)
+    result = probe(spec.ijm, fix_table_selection=False)
+    assert "lifecycle-ok" in result["patch"] and "selection-ok" not in result["patch"]
+    assert '"GatedCells" table not found' in "\n".join(result["error_reasons"]), result
+    assert "setSelection" in result["stderr"], result
+
+
 def test_dialog_corpus_preserves_table_and_version_failures(runner):
     specs = {s.id: s for s in runner.load_specs()}
     with runner.open_engine(core_only=True) as engine:
         rows = runner.run_specs([specs[_GATING], specs[_VERSION], specs[_FOLDER]], engine, workers=2)
     for row in rows:
         assert "dir-field-ok" in row["ij1_patch"] and "nonblocking-ok" in row["ij1_patch"]
+        assert "lifecycle-ok,selection-ok" in row["ij1_patch"]
         assert row["ij1_patch"].endswith("rw=results-window-sync-ok")
     gating, version, folder = rows
-    assert gating["classification"] == "OTHER_ERROR"
-    assert '"GatedCells" table not found' in gating["ij1_err"]
-    assert "setSelection" in gating["ij1_stderr_head"]
+    assert gating["classification"] == "MATCH_EXACT" and gating["n_shared_metrics"] == 8
+    assert gating["ij1_metrics"] == {
+        "gate_tag": "CD45_High", "min_mean": "195.0", "method": "Otsu", "include_edges": "1",
+        "total_cells": "5", "gated_rows": "4", "sel_start": "0", "sel_end": "2",
+    }
     assert version["classification"] == "DIVERGENCE_BUG"
     assert version["ij1_metrics"]["nb_tag"] == "QC_OK"
     assert version["n_shared_metrics"] == 7 and version["n_diff_abs"] == 1
     assert version["diff_detail"] == ["ver_ok: py=1 ij1=0 (abs=1, rel=100.0000%)"]
     assert folder["classification"] == "MATCH_EXACT" and folder["n_shared_metrics"] == 5
     cases = analyze_raw_report({"rows": rows})["diagnostics"]["cases"]
-    assert [case["status"] for case in cases] == ["table_selection_text_window", "runtime_version_check"]
+    assert [case["status"] for case in cases] == ["runtime_version_check"]
