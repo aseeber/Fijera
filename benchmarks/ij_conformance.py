@@ -150,6 +150,8 @@ CLASSIFICATIONS = (
     NOT_ARBITRABLE,
 )
 MATCH_KINDS = ("MATCH_EXACT", "MATCH_CLOSE")
+#: The classifications ImageJ grades; only their evidence-valid rows are comparable.
+GRADED_KINDS = (*MATCH_KINDS, "DIVERGENCE_BUG")
 _SKIPPED_KINDS = (NOT_ARBITRABLE, "LAYER_B_OR_FIJI_EXT", "HEADLESS_STILL_BLOCKED")
 
 
@@ -972,8 +974,9 @@ def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
         try:
             # ImageJ prints Windows-1252 bytes (the micron sign is 0xb5) on calibrated
             # macros; a strict decode raises inside subprocess's reader thread.
+            # cwd=jd: the JVM's relative paths land in the job's temp dir, never the checkout.
             p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=timeout_s)
+                               errors="replace", timeout=timeout_s, cwd=jd)
             out, err, rc = p.stdout or "", p.stderr or "", p.returncode
         except subprocess.TimeoutExpired as exc:
             out, err, rc = _as_text(exc.stdout), _as_text(exc.stderr), -9
@@ -985,6 +988,7 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
     patch_note, job_ms, job_err = "", None, ""
     diag: dict = {}
     body: list[str] = []
+    window: list[str] = []  # body lines between ===PATCH and ===JOB_DIAG, the only metric source
     markers = []
     marker_errors = []
     for line in out.splitlines():
@@ -992,6 +996,14 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
         # HeadlessToolkit.beep writes BEL without a newline before the next metric or marker.
         line = line.lstrip("\x07")
         s = line.strip()
+        if s.startswith("METRIC"):
+            if "PATCH" not in markers or "JOB_DIAG" in markers:
+                where = "before ===PATCH===" if "PATCH" not in markers else "after ===JOB_DIAG==="
+                marker_errors.append(f"METRIC {where}: {s[:120]}")
+            else:
+                window.append(line)
+            body.append(line)
+            continue
         m = re.match(r"^===PATCH (.*)===$", s)
         if m:
             markers.append("PATCH")
@@ -1035,8 +1047,24 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
     if r["error_reasons"] and not r["err"]:
         # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
         r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
-    r["metrics"] = parse_metrics(body)
+    r["metrics"], r["metric_issues"] = merge_ij1_metrics(window, r["ij_log"])
     return r
+
+
+def merge_ij1_metrics(stdout_lines: list[str], ij_log) -> tuple[dict, list[str]]:
+    """IJ1's metrics from both raw streams, and every reason they cannot be trusted.
+
+    ``print`` reaches stdout and the Log window alike; a key either stream carries is a
+    measurement. An identical repeat is one measurement, a disagreement is no measurement,
+    and a malformed ``METRIC`` line in the log fails as it would on stdout.
+    """
+    log_lines = str(ij_log).splitlines() if isinstance(ij_log, str) else []
+    issues = [f"IJ1 log: {v}" for v in validate_metric_lines(log_lines)]
+    out_m, log_m = parse_metrics(stdout_lines), parse_metrics(log_lines)
+    for k in sorted(set(out_m) & set(log_m)):
+        if out_m[k] != log_m[k]:
+            issues.append(f"IJ1 stdout vs log conflict: {k} stdout={out_m[k]!r} log={log_m[k]!r}")
+    return {**log_m, **out_m}, issues
 
 
 #: Lines IJ1 / the patcher print that are not errors.
@@ -1232,9 +1260,11 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         for side, lines in (("PyFiji", py_r.logs), ("IJ1", ij_r.get("stdout_lines") or []))
         for issue in validate_metric_lines(lines)
     ]
+    # The IJ1 Log window's METRIC lines, already merged into ij_m by parse_driver_output.
+    metric_errors += list(ij_r.get("metric_issues") or [])
     if not py_m or py_m.keys() != ij_m.keys():
         metric_errors.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
-    diffs_abs, diffs_rel, detail = [], [], []
+    diffs_abs, diffs_rel, detail, nonfinite = [], [], [], []
     for k in shared:
         pv, iv = py_m[k], ij_m[k]
         try:
@@ -1249,6 +1279,7 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
             diffs_abs.append(k)
             diffs_rel.append(k)
             detail.append(f"{k}: nonfinite metric py={pv!r} ij1={iv!r}")
+            nonfinite.append(f"nonfinite metric {k}: py={pv!r} ij1={iv!r}")
             continue
         d = abs(pf - ivf)
         if d > ABS_TOL:
@@ -1289,6 +1320,12 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         cls = "OTHER_ERROR"
         detail.append(f"PyFiji side errored: {py_r.errors[0][:160]}")
 
+    # Only a clean run on both sides whose measurements are complete, well-formed and
+    # finite is evidence; a DIVERGENCE_BUG without it is a failure the rate cannot count.
+    evidence_issues = metric_errors + nonfinite
+    if cls not in GRADED_KINDS:
+        evidence_issues.insert(0, f"no comparable run: {cls}")
+
     row = {
         "id": spec.id, "category": spec.category, "title": spec.title,
         "fiji_compatible": spec.fiji_compatible,
@@ -1309,6 +1346,8 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         "n_diff_abs": len(diffs_abs), "n_diff_rel": len(diffs_rel),
         "diff_detail": detail[:12],
         "py_metrics": py_m, "ij1_metrics": ij_m,
+        "evidence_valid": not evidence_issues,
+        "evidence_issues": evidence_issues[:20],
     }
     if keep_log:
         row["ij1_stdout_lines"] = ij_r.get("stdout_lines") or []
@@ -1425,6 +1464,38 @@ def contract_outcome(row: dict) -> tuple[str, str]:
     return "error", "error"
 
 
+def row_evidence(row: dict) -> tuple[bool, list[str]]:
+    """``(evidence_valid, evidence_issues)`` for one ``compare`` row.
+
+    A row ``compare`` wrote carries its own verdict. A historical row, written before the
+    fields existed, is re-derived conservatively from what it kept: a graded row with
+    nonempty, equal-keyed, finite metrics is evidence unless the raw streams it kept
+    under ``--keep-log`` (``ij1_stdout_lines``, ``ij1_log``) say otherwise.
+    """
+    if "evidence_valid" in row:
+        return row["evidence_valid"] is True, list(row.get("evidence_issues") or [])
+    cls = row.get("classification")
+    if cls not in GRADED_KINDS:
+        return False, [f"no comparable run: {cls}"]
+    py_m, ij_m = dict(row.get("py_metrics") or {}), dict(row.get("ij1_metrics") or {})
+    issues = []
+    if not py_m or py_m.keys() != ij_m.keys():
+        issues.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
+    for side, m in (("py", py_m), ("ij1", ij_m)):
+        for k, v in sorted(m.items()):
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(f):
+                issues.append(f"nonfinite metric {k}: {side}={v!r}")
+    if "ij1_stdout_lines" in row or "ij1_log" in row:
+        lines = [str(x) for x in row.get("ij1_stdout_lines") or []]
+        issues += [f"IJ1: {v}" for v in validate_metric_lines(lines)]
+        issues += merge_ij1_metrics(lines, row.get("ij1_log"))[1]
+    return not issues, issues
+
+
 def template_hash(specs) -> str:
     """sha256 over the evaluated specs' ids and IJM sources, in id order."""
     h = hashlib.sha256()
@@ -1456,8 +1527,9 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
     """
     counts = Counter(r["classification"] for r in rows)
     n = len(rows)
+    evidence = [row_evidence(r) for r in rows]
     results = []
-    for r in rows:
+    for r, (ev_ok, ev_issues) in zip(rows, evidence, strict=True):
         outcome, label = contract_outcome(r)
         res = {
             "template_id": r["id"],
@@ -1472,6 +1544,8 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             "ij1_ms": r.get("ij1_ms"),
             "pyfiji_ms": r.get("pyfiji_ms"),
             "detail": "; ".join(r.get("diff_detail") or []) or (r.get("ij1_err") or "")[:300],
+            "evidence_valid": ev_ok,
+            "evidence_issues": ev_issues,
         }
         if isinstance(r.get("pyfiji_ms"), (int, float)) and r["pyfiji_ms"] >= 0:
             res["wall_ms"] = float(r["pyfiji_ms"])
@@ -1484,11 +1558,17 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             h = hashlib.sha256("\n".join(sorted(r["id"] for r in rows)).encode("utf-8"))
             template_hash_value = "sha256:" + h.hexdigest()
 
-    n_verified = sum(counts[k] for k in MATCH_KINDS)
+    # The comparable population is the graded rows whose evidence is valid: a malformed,
+    # partial, conflicting or nonfinite DIVERGENCE_BUG still fails, but is not a measured
+    # disagreement between the engines and cannot move the rate.
+    graded = [(r["classification"], ok) for r, (ok, _) in zip(rows, evidence, strict=True)
+              if r["classification"] in GRADED_KINDS]
+    n_verified = sum(ok for cls, ok in graded if cls in MATCH_KINDS)
+    n_wrong = sum(ok for cls, ok in graded if cls == "DIVERGENCE_BUG")
+    comparable = n_verified + n_wrong
+    n_invalid = len(graded) - comparable
     n_ext = counts[NOT_ARBITRABLE]
     n_other = n - n_verified - n_ext
-    n_wrong = counts["DIVERGENCE_BUG"]
-    comparable = n_verified + n_wrong
     report = {
         "schema_version": CONTRACT_SCHEMA_VERSION,
         "harness_version": HARNESS_VERSION,
@@ -1510,11 +1590,24 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             "fijera-trusted": {"n_rows": n - comparable, "pass": 0, "pass_rate": 0.0},
         },
         "engine_disagreement_rate": round(n_wrong / comparable, 4) if comparable else 0.0,
+        "evidence_validity": {
+            "n_comparable": comparable,
+            "n_agree": n_verified,
+            "n_disagree": n_wrong,
+            "n_graded_evidence_invalid": n_invalid,
+            "n_rows_rederived": sum("evidence_valid" not in r for r in rows),
+            "rule": ("comparable = MATCH_EXACT/MATCH_CLOSE/DIVERGENCE_BUG rows from clean runs "
+                     "whose metrics are nonempty, equal-keyed, well-formed, finite and "
+                     "consistent across IJ1 stdout and Log; engine_disagreement_rate = "
+                     "n_disagree / n_comparable"),
+        },
         "self_judging_disclosure": (
             f"Only the {comparable} of {n} rows where both engines produced comparable "
             f"measurements are arbitrated by unmodified ImageJ 1.54p (patched in-process by "
             f"ij1-patcher 1.2.6, headless); the other {n - comparable} are not graded here "
-            f"and carry no ImageJ verdict."
+            f"and carry no ImageJ verdict, among them {n_invalid} rows that fail because their "
+            f"measurements were empty, partial, malformed, conflicting or nonfinite, which "
+            f"therefore stay out of the disagreement rate."
         ),
         "results": results,
     }
