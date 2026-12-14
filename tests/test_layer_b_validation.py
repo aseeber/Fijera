@@ -10,6 +10,7 @@ with `pytest.importorskip`.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -2242,9 +2243,9 @@ class TestProfilingValidation:
 
     def test_directionality_histogram_hand_built_fields(self):
         shape = (2, 2)
-        # All fibers at +30 deg: one-hot histogram in the [30, 50) bin of 9 bins of 20 degrees.
+        # All fibers at +35 deg: one-hot histogram well inside the [30, 50) bin of 9 bins of 20 deg.
         uniform = profiling.OrientationField(
-            orientation=np.full(shape, math.radians(30.0)),
+            orientation=np.full(shape, math.radians(35.0)),
             coherency=np.ones(shape),
             energy=np.ones(shape),
         )
@@ -2253,7 +2254,7 @@ class TestProfilingValidation:
         expected = np.zeros(9)
         expected[6] = 1.0
         np.testing.assert_allclose(res.histogram, expected, atol=1e-12)
-        assert res.dominant_angle_deg == pytest.approx(30.0, abs=1e-9)
+        assert res.dominant_angle_deg == pytest.approx(35.0, abs=1e-9)
         assert res.order_parameter == pytest.approx(1.0, abs=1e-12)
         assert res.dispersion_deg == pytest.approx(0.0, abs=1e-6)
 
@@ -2657,9 +2658,9 @@ def _otsu_between_class_variance(hist):
     return out
 
 
-@pytest.fixture
-def auto_threshold_state():
-    """Run a test against a clean `Auto Threshold` registry/session, restoring it afterwards."""
+@contextlib.contextmanager
+def _auto_threshold_session():
+    """Context manager saving/restoring `auto_threshold._default_*` and `Auto Threshold` command."""
     from pyfiji.ij1 import executer, macro
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.window_manager import WindowManager
@@ -2687,6 +2688,13 @@ def auto_threshold_state():
             executer.DERIVED_FROM.pop("Auto Threshold", None)
         else:
             executer.DERIVED_FROM["Auto Threshold"] = saved_derived
+
+
+@pytest.fixture
+def auto_threshold_state():
+    """Run a test against a clean `Auto Threshold` registry/session, restoring it afterwards."""
+    with _auto_threshold_session() as saved_defaults:
+        yield saved_defaults
 
 
 def _run_auto_threshold(pixels, options):
@@ -2850,12 +2858,18 @@ class TestAutoThresholdValidation:
         np.testing.assert_array_equal(imp.plane(), np.where(pixels > t_masked, 255, 0))
 
     def test_default_globals_are_restored_between_tests(self, auto_threshold_state):
-        # The fixture snapshot equals the module state at entry, so a polluted earlier test
-        # (or a changed default) would show here.
         assert auto_threshold._default_method == "Default"
         assert auto_threshold._default_white is True
         assert auto_threshold._default_ignore_black is False
         assert auto_threshold._default_use_stack_histogram is False
+
+        with _auto_threshold_session():
+            auto_threshold._default_method = "Otsu"
+            auto_threshold._default_white = False
+            assert auto_threshold._default_method == "Otsu"
+
+        assert auto_threshold._default_method == "Default"
+        assert auto_threshold._default_white is True
 
 
 def test_skimage_auto_threshold_otsu_matches():
