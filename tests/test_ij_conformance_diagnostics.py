@@ -1,10 +1,26 @@
 """Offline diagnostics against representative raw conformance rows."""
 import json
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
 from benchmarks.ij_conformance_diagnostics import analyze_raw_report, main
+
+_GATED_MISSING = 'Macro Error: "GatedCells" table not found in line 33'
+_GATED_SELECTION = 'Table . setSelection ( 0 , 2 , "GatedCells" <)> ;'
+# Committed copy of the frozen W11 case 62 error evidence (ij-raw.json).
+_FROZEN_62_ERROR = {
+    "id": "62_nonblocking_dialog_cell_gating",
+    "classification": "OTHER_ERROR",
+    "ij1_err": "IJ1_ERROR: stderr: " + _GATED_MISSING,
+    "ij1_rc": 0,
+    "ij1_interp_was_error": False,
+    "ij1_error_reasons": ["stderr: " + _GATED_MISSING],
+    "ij1_stderr_head": _GATED_MISSING + "\n \n" + _GATED_SELECTION,
+    "pyfiji_errors": [],
+}
+_FROZEN_RAW = Path("F:/PyFiji/.scratch/travel-591b541a/frozen-w11/ij-raw.json")
 
 
 @pytest.mark.parametrize(("case_id", "reasons", "bucket", "source", "explains"), [
@@ -164,6 +180,56 @@ def test_gated_cells_selection_after_nonblocking_construction():
     finding, = case["findings"]
     assert "Table.setSelection" in finding["explanation"]
     assert "TextWindow" in finding["explanation"]
+
+
+def test_gated_cells_without_stderr_head_is_unclassified():
+    row = {"id": "62_nonblocking_dialog_cell_gating", "classification": "OTHER_ERROR",
+           "ij1_error_reasons": ["stderr: " + _GATED_MISSING]}
+    case, = analyze_raw_report({"rows": [row]})["diagnostics"]["cases"]
+    assert case["status"] == "unclassified"
+    assert [f["bucket"] for f in case["findings"]] == ["unclassified"]
+
+
+def test_gated_cells_table_update_in_stderr_is_not_selection_evidence():
+    row = {"id": "62_nonblocking_dialog_cell_gating", "classification": "OTHER_ERROR",
+           "ij1_error_reasons": ["stderr: " + _GATED_MISSING],
+           "ij1_stderr_head": _GATED_MISSING + '\nTable . update ( "GatedCells" ) ;'}
+    case, = analyze_raw_report({"rows": [row]})["diagnostics"]["cases"]
+    assert case["status"] == "unclassified"
+    assert [f["bucket"] for f in case["findings"]] == ["unclassified"]
+
+
+def test_gated_cells_setselection_outside_stderr_head_is_not_enough():
+    row = {"id": "62_nonblocking_dialog_cell_gating", "classification": "OTHER_ERROR",
+           "ij1_error_reasons": ["stderr: " + _GATED_MISSING, "stderr: " + _GATED_SELECTION]}
+    case, = analyze_raw_report({"rows": [row]})["diagnostics"]["cases"]
+    assert case["status"] == "unclassified"
+    assert [f["bucket"] for f in case["findings"]] == ["unclassified"]
+
+
+def test_gated_cells_mixed_with_unrelated_error_stays_unclassified():
+    row = {**_FROZEN_62_ERROR,
+           "ij1_error_reasons": _FROZEN_62_ERROR["ij1_error_reasons"]
+           + ["stdout: java.lang.NullPointerException"]}
+    case, = analyze_raw_report({"rows": [row]})["diagnostics"]["cases"]
+    assert case["status"] == "mixed"
+    assert [f["bucket"] for f in case["findings"]] == [
+        "table_selection_text_window", "unclassified",
+    ]
+
+
+def test_gated_cells_committed_frozen_w11_evidence_classifies():
+    case, = analyze_raw_report({"rows": [_FROZEN_62_ERROR]})["diagnostics"]["cases"]
+    assert case["status"] == "table_selection_text_window"
+
+
+@pytest.mark.skipif(not _FROZEN_RAW.is_file(), reason="frozen W11 raw report not present")
+def test_gated_cells_frozen_w11_report_matches_committed_fixture():
+    rows = json.loads(_FROZEN_RAW.read_text(encoding="utf-8"))["rows"]
+    frozen, = [row for row in rows if row.get("id") == _FROZEN_62_ERROR["id"]]
+    assert {key: frozen.get(key) for key in _FROZEN_62_ERROR} == _FROZEN_62_ERROR
+    case, = analyze_raw_report({"rows": [frozen]})["diagnostics"]["cases"]
+    assert case["status"] == "table_selection_text_window"
 
 
 def test_nonblocking_diagnostics_do_not_explain_unrelated_evidence():
