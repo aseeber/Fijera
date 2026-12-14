@@ -1297,53 +1297,128 @@ def _read_tzc_planes(
 
 _CZI_SUBBLOCK_APIS = ("filtered_subblock_directory", "subblock_directory", "subblocks", "subblock_metadata")
 
-
-def _czi_field(entry: Any, name: str, default: Any = None) -> Any:
-    return entry.get(name, default) if isinstance(entry, Mapping) else getattr(entry, name, default)
+_CziBlock = tuple[dict[str, int], tuple[int, ...], bool]
 
 
-def _czi_subblock(entry: Any) -> tuple[dict[str, int], tuple[int, ...], bool]:
-    """Normalize one czifile DirectoryEntryDV or libCZI SubBlockInfo-like record."""
-    entry = _czi_field(entry, "directory_entry", entry)
+class _CziNoSubblockApi(ValueError):
+    """The backend offers no way to enumerate subblocks, as distinct from a file that fails validation."""
+
+
+def _czi_field(entry: Any, *names: str, default: Any = None) -> Any:
+    """The first of ``names`` present on a record, whether it is a mapping or an object."""
+    for name in names:
+        value = entry.get(name) if isinstance(entry, Mapping) else getattr(entry, name, None)
+        if value is not None:
+            return value
+    return default
+
+
+def _czi_axis(ax: Any) -> str:
+    return (ax.decode() if isinstance(ax, bytes) else str(ax)).strip().upper()
+
+
+def _czi_extent(raw: Any, n: int) -> tuple[int, ...]:
+    """A libCZI rectangle (x, y, w, h) or size (w, h): an object, or an n-sequence."""
+    if raw is None:
+        return ()
+    if not any(hasattr(raw, name) for name in ("w", "width")):
+        return tuple(int(v) for v in raw)
+    names = (("x",), ("y",), ("w", "width"), ("h", "height"))[-n:]
+    return tuple(int(_czi_field(raw, *alias, default=0)) for alias in names)
+
+
+def _czi_mosaic_index(entry: Any) -> int | None:
+    is_valid = _czi_field(entry, "is_mindex_valid")
+    if callable(is_valid) and not is_valid():
+        return None
+    m_index = _czi_field(entry, "mIndex", "m_index", "mosaic_index")
+    return None if m_index is None else int(m_index)
+
+
+def _czi_subblock(entry: Any) -> _CziBlock:
+    """Normalize one czifile or libCZI subblock record to (coords, XY rectangle, is_pyramid).
+
+    czifile's file API gives DirectoryEntryDV (one DimensionEntryDV1 per axis); its scene API
+    gives entries with parallel ``dims``/``start``/``shape``/``stored_shape``; pylibCZIrw's
+    enumeration gives SubBlockInfo (coordinate, logicalRect, physicalSize, mIndex).
+    """
+    entry = _czi_field(entry, "directory_entry", default=entry)
     dims = _czi_field(entry, "dimension_entries")
-    if dims is not None:  # czifile: one DimensionEntryDV1 per axis
-        coords: dict[str, int] = {}
-        sizes: dict[str, tuple[int, int]] = {}
-        for dim in dims:
-            ax = _czi_field(dim, "dimension")
-            ax = (ax.decode() if isinstance(ax, bytes) else str(ax)).strip().upper()
-            start, size = int(_czi_field(dim, "start")), int(_czi_field(dim, "size", 1))
-            coords[ax] = start
-            sizes[ax] = (size, int(_czi_field(dim, "stored_size", size)))
+    if dims is not None:  # legacy czifile
+        triples = [
+            (_czi_axis(_czi_field(d, "dimension")), int(_czi_field(d, "start", default=0)),
+             int(_czi_field(d, "size", default=1)), _czi_field(d, "stored_size"))
+            for d in dims
+        ]
+        dims = [(ax, start, size, size if stored is None else int(stored)) for ax, start, size, stored in triples]
+    elif _czi_field(entry, "dims") is not None:  # modern czifile scene directory entry
+        axes = [_czi_axis(ax) for ax in _czi_field(entry, "dims")]
+        starts = list(_czi_field(entry, "start", default=[0] * len(axes)))
+        shape = list(_czi_field(entry, "shape", default=[1] * len(axes)))
+        stored = list(_czi_field(entry, "stored_shape", default=shape))
+        dims = list(zip(axes, map(int, starts), map(int, shape), map(int, stored), strict=True))
+    if dims is not None:
+        coords = {ax: start for ax, start, _, _ in dims}
+        sizes = {ax: (size, stored) for ax, _, size, stored in dims}
         if "X" not in sizes or "Y" not in sizes:
             raise ValueError(f"CZI subblock lacks an X/Y extent: {sorted(coords)}. The file may be corrupt.")
         rect = (coords.pop("X"), coords.pop("Y"), sizes["X"][0], sizes["Y"][0])
-        stored = (sizes["X"][1], sizes["Y"][1])
-    else:  # libCZI SubBlockInfo: coordinate, logical_rect, physical_size, m_index
+        stored_xy = (sizes["X"][1], sizes["Y"][1])
+    else:  # libCZI SubBlockInfo
         raw = _czi_field(entry, "coordinate")
-        rect_raw = _czi_field(entry, "logical_rect")
-        if not isinstance(raw, Mapping) or rect_raw is None:
+        if raw is not None and not isinstance(raw, Mapping) and callable(getattr(raw, "to_dict", None)):
+            raw = raw.to_dict()
+        rect = _czi_extent(_czi_field(entry, "logicalRect", "logical_rect"), 4)
+        if not isinstance(raw, Mapping) or len(rect) != 4:
             raise ValueError(f"Unrecognised CZI subblock record {entry!r}. The file may be corrupt.")
-        coords = {str(ax).upper(): int(v) for ax, v in raw.items()}
-        rect = tuple(int(v) for v in rect_raw)
-        stored = tuple(int(v) for v in _czi_field(entry, "physical_size", rect[2:]))
-        if _czi_field(entry, "m_index") is not None:
-            coords["M"] = int(_czi_field(entry, "m_index"))
-    pyramid = bool(_czi_field(entry, "pyramid_type", 0)) or stored[0] < rect[2] or stored[1] < rect[3]
+        coords = {_czi_axis(ax): int(v) for ax, v in raw.items()}
+        stored_xy = _czi_extent(_czi_field(entry, "physicalSize", "physical_size"), 2) or rect[2:]
+    m_index = _czi_mosaic_index(entry)
+    if m_index is not None:
+        coords["M"] = m_index
+    pyramid_type = _czi_field(entry, "pyramid_type", "pyramidType", default=0)
+    pyramid = bool(pyramid_type) or stored_xy[0] < rect[2] or stored_xy[1] < rect[3]
     return coords, rect, pyramid
+
+
+def _czi_subblocks(source: Any) -> list[_CziBlock] | None:
+    """Every subblock ``source`` can enumerate, or None if it has no enumeration API."""
+    blocks: list[_CziBlock] = []
+
+    def collect(_index: int, info: Any) -> bool:
+        # Normalize inside the callback: libCZI may reuse the info object between calls.
+        blocks.append(_czi_subblock(info))
+        return True
+
+    enumerate_subset = getattr(source, "enumerate_subblocks_subset", None)
+    if callable(enumerate_subset):  # pylibCZIrw >= 6.1
+        enumerate_subset(collect, only_layer0=True)
+        return blocks
+    enumerate_all = getattr(source, "enumerate_subblocks", None)
+    if callable(enumerate_all):
+        enumerate_all(collect)
+        return blocks
+    levels = getattr(source, "levels", None)
+    if levels:  # modern czifile scene: level 0 is full resolution
+        entries = getattr(levels[0], "directory_entries", None)
+        if entries is not None:
+            return [_czi_subblock(e) for e in entries]
+    for api in _CZI_SUBBLOCK_APIS:
+        entries = getattr(source, api, None)
+        if entries is not None:
+            return [_czi_subblock(e) for e in (entries() if callable(entries) else entries)]
+    return None
 
 
 def _czi_tzc_ranges(*sources: Any, bounds: Mapping[str, Any] | None = None) -> tuple[range, range, range]:
     """Enumerate and validate full-resolution subblocks before any pixels are decoded."""
-    entries = None
-    for source, api in itertools.product(sources, _CZI_SUBBLOCK_APIS):
-        entries = getattr(source, api, None)
-        if entries is not None:
-            entries = list(entries() if callable(entries) else entries)
+    for source in sources:
+        subblocks = _czi_subblocks(source)
+        if subblocks is not None:
             break
-    if entries is None:
-        raise ValueError("CZI backend exposes no subblock directory; cannot verify planes before reading.")
-    blocks = [(c, r) for c, r, pyramid in map(_czi_subblock, entries) if not pyramid]
+    else:
+        raise _CziNoSubblockApi("CZI backend exposes no subblock directory; cannot verify planes before reading.")
+    blocks = [(c, r) for c, r, pyramid in subblocks if not pyramid]
     if not blocks:
         raise ValueError("CZI contains no full-resolution subblocks. The file may be corrupt.")
 
@@ -1460,12 +1535,21 @@ def open_czi(path: pathlib.Path) -> ImagePlus:
     pixel_sizes = None
 
     if pyczi is not None:
-        with pyczi.open_czi(str(path)) as doc:
-            arr, axes = _read_pylibczi(doc)
-            meta = getattr(doc, "raw_metadata", None)
-            if isinstance(meta, str):
-                pixel_sizes = _czi_pixel_sizes_from_xml(meta)
-    else:
+        try:
+            with pyczi.open_czi(str(path)) as doc:
+                arr, axes = _read_pylibczi(doc)
+                meta = getattr(doc, "raw_metadata", None)
+                if isinstance(meta, str):
+                    pixel_sizes = _czi_pixel_sizes_from_xml(meta)
+        except _CziNoSubblockApi as exc:
+            # Only a missing enumeration API falls back; a file that fails validation never does.
+            try:
+                czifile = importlib.import_module("czifile")
+            except ImportError:
+                raise ValueError(
+                    "pylibCZIrw version lacks subblock enumeration; install pylibCZIrw>=6.1 or czifile."
+                ) from exc
+    if czifile is not None:
         with czifile.CziFile(str(path)) as cf:
             arr, axes = _read_czifile(cf)
             meta_fn = getattr(cf, "metadata", None)
