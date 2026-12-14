@@ -432,9 +432,21 @@ def test_vendor_czi_with_mocked_backend_and_zisrawfile_magic(
     # Shape (B=1, C=2, Z=3, Y=5, X=7, 0=1)
     synthetic = np.arange(1 * 2 * 3 * 5 * 7 * 1, dtype=np.uint16).reshape(1, 2, 3, 5, 7, 1)
 
+    def _entry(c: int, z: int) -> types.SimpleNamespace:
+        # czifile DirectoryEntryDV: one DimensionEntryDV1 per axis, X/Y carry the rectangle.
+        extents = {"B": (0, 1), "C": (c, 1), "Z": (z, 1), "M": (0, 1), "Y": (0, 5), "X": (0, 7)}
+        dims = [
+            types.SimpleNamespace(dimension=ax, start=start, size=size, stored_size=size)
+            for ax, (start, size) in extents.items()
+        ]
+        return types.SimpleNamespace(dimension_entries=dims, pyramid_type=0)
+
+    directory = [_entry(c, z) for c in range(2) for z in range(3)]
+
     class _FakeCziFile:
         def __init__(self, path: str) -> None:
             self.axes = "BCZYX0"
+            self.filtered_subblock_directory = list(directory)
 
         def __enter__(self) -> _FakeCziFile:
             return self
@@ -469,6 +481,11 @@ def test_vendor_czi_with_mocked_backend_and_zisrawfile_magic(
     assert imp.calibration.pixel_depth == pytest.approx(1.0)
     assert imp.calibration.unit == "µm"
     assert np.array_equal(imp.planes.plane(0, 2, 1), synthetic[0, 1, 2, :, :, 0])
+
+    # czifile.asarray() zero-fills planes that were never acquired; refuse before decoding.
+    del directory[4]
+    with pytest.raises(ValueError, match=r"sparse.*\(0, 1, 1\)"):
+        readers.open_czi(czi_path)
 
 
 def test_vendor_lif_with_mocked_backend(
@@ -605,3 +622,51 @@ def test_vendor_formats_raise_helpful_install_message_when_package_absent(
     msg = str(exc_info.value)
     assert 'pip install "pyfiji[formats]"' in msg
     assert expected_pkg in msg
+
+
+class _AlwaysTruthyEnum:
+    """A pybind11-style enum: `bool()` is True at every value, so only `.value` tells."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+
+    def __bool__(self) -> bool:
+        return True
+
+
+@pytest.mark.parametrize(
+    ("ptype", "expected"),
+    [(_AlwaysTruthyEnum(0), False), (_AlwaysTruthyEnum(2), True), (0, False), (1, True)],
+)
+def test_czi_pyramid_type_reads_the_enum_value(ptype: Any, expected: bool) -> None:
+    info = types.SimpleNamespace(
+        coordinate={"C": 0}, logicalRect=(0, 0, 4, 3), physicalSize=(4, 3), pyramidType=ptype
+    )
+    assert readers._czi_subblock(info)[2] is expected
+
+
+@pytest.mark.parametrize(
+    ("start", "expected_call"),
+    [((0, 0, 0), {}), ((1, 0, 2), {"plane": {"T": 1, "Z": 0, "C": 2}})],
+)
+def test_pylibczi_single_plane_reads_its_own_coordinates(
+    start: tuple[int, int, int], expected_call: dict[str, Any]
+) -> None:
+    t, z, c = start
+    calls: list[dict[str, Any]] = []
+
+    class _Doc:
+        scenes_bounding_rectangle: dict[int, Any] = {}
+        total_bounding_box = {"T": (t, t + 1), "Z": (z, z + 1), "C": (c, c + 1), "Y": (0, 3), "X": (0, 4)}
+
+        def enumerate_subblocks_subset(self, collect: Any, only_layer0: bool = True) -> None:
+            collect(0, types.SimpleNamespace(
+                coordinate={"T": t, "Z": z, "C": c}, logicalRect=(0, 0, 4, 3), physicalSize=(4, 3), pyramidType=0
+            ))
+
+        def read(self, **kwargs: Any) -> np.ndarray:
+            calls.append(kwargs)
+            return np.zeros((3, 4, 1), dtype=np.uint16)
+
+    readers._read_pylibczi(_Doc())
+    assert calls == [expected_call]
