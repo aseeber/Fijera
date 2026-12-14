@@ -127,7 +127,7 @@ def _mutations():
         m["stage_a"][0] = "999_not_in_the_corpus"
 
     def excluded_present(m):
-        m["stage_b_staged"][0] = next(i for i in _corpus_ids() if _number(i) == "60")
+        m["stage_a"].append(next(i for i in _corpus_ids() if _number(i) == "60"))
 
     def non_exact(m):
         m["expected_classification"] = "MATCH_CLOSE"
