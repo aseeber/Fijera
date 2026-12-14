@@ -1547,6 +1547,34 @@ def _calibration_spacing_and_unit(
     return None, unit
 
 
+def _operand_shape(obj: ImagePlus | np.ndarray) -> tuple[int, ...]:
+    """Validate an object-analysis operand and return its squeezed shape, reading no planes."""
+    if isinstance(obj, ImagePlus):
+        if obj.image_type == COLOR_RGB or obj.n_channels != 1 or obj.n_frames != 1:
+            raise ValueError(
+                "Object analysis requires a grayscale ImagePlus with one channel and one frame "
+                f"(got C={obj.n_channels}, T={obj.n_frames}, RGB={obj.image_type == COLOR_RGB}). "
+                "Select a scalar YX or ZYX array before analysis."
+            )
+        _, n_z, _, h, w = obj.planes.shape
+        return (int(h), int(w)) if n_z == 1 else (int(n_z), int(h), int(w))
+    return tuple(np.asarray(obj).shape)
+
+
+def _preflight_operands(
+    mask: ImagePlus | np.ndarray,
+    intensity: ImagePlus | np.ndarray | None = None,
+) -> None:
+    """Metadata-only validation of `mask` and `intensity` before any plane is materialized."""
+    mask_shape = _operand_shape(mask)
+    if intensity is not None:
+        int_shape = _operand_shape(intensity)
+        if int_shape != mask_shape:
+            raise ValueError(
+                f"intensity shape {int_shape} does not match labels shape {mask_shape}"
+            )
+
+
 def _resolve_array_and_calibration(
     obj: ImagePlus | np.ndarray,
     spacing: tuple[float, ...] | None = None,
@@ -1577,6 +1605,7 @@ def label_objects_3d(
     """Label 2D/3D connected components (`0` = background, `1..n_objects`)."""
     from pyfiji.ext.analysis3d import label_objects_3d as _label_objects_3d
 
+    _preflight_operands(mask)
     arr, _, _ = _resolve_array_and_calibration(mask)
     return _label_objects_3d(arr, connectivity=connectivity)
 
@@ -1588,6 +1617,7 @@ def distance_transform_3d(
     """Compute exact anisotropic 3D (or 2D) Euclidean distance transform (`float32`)."""
     from pyfiji.ext.analysis3d import distance_transform_3d as _distance_transform_3d
 
+    _preflight_operands(mask)
     arr, resolved_spacing, _ = _resolve_array_and_calibration(mask, spacing=spacing)
     if resolved_spacing is None:
         resolved_spacing = (1.0, 1.0, 1.0)
@@ -1603,6 +1633,7 @@ def watershed_3d(
     """Separate touching 3D (or 2D) objects via EDT local-maxima seeded watershed."""
     from pyfiji.ext.analysis3d import watershed_3d as _watershed_3d
 
+    _preflight_operands(mask)
     arr, resolved_spacing, _ = _resolve_array_and_calibration(mask, spacing=spacing)
     if resolved_spacing is None:
         resolved_spacing = (1.0, 1.0, 1.0)
@@ -1633,6 +1664,7 @@ def analyze_objects_3d(
     """
     from pyfiji.ext import analysis3d as _analysis3d
 
+    _preflight_operands(mask, intensity)
     mask_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(
         mask, spacing=spacing, unit=unit
     )

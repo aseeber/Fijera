@@ -279,6 +279,70 @@ def test_analyze_objects_3d_rejects_nonspatial_intensity_even_if_flat_shape_matc
         api.analyze_objects_3d(mask, intensity, spacing=(1, 1, 1), unit="mm")
 
 
+def _counting_imp(shape5d, dtype=np.uint8, reads=None):
+    reads = [] if reads is None else reads
+
+    def read(index):
+        reads.append(index)
+        return np.ones(shape5d[3:], dtype=dtype)
+
+    n = int(np.prod(shape5d[:3]))
+    return ImagePlus("v", FilePlanes(range(n), shape5d, dtype, read)), reads
+
+
+@pytest.mark.parametrize("bad", [(1, 1, 2, 4, 5), (2, 1, 1, 4, 5), (2, 3, 2, 4, 5)])
+def test_analyze_objects_3d_invalid_intensity_reads_no_planes(bad):
+    reads = []
+    mask, _ = _counting_imp((1, 3, 1, 4, 5), reads=reads)
+    intensity, _ = _counting_imp(bad, reads=reads)
+    with pytest.raises(ValueError, match=r"channel|frame"):
+        api.analyze_objects_3d(mask, intensity)
+    assert reads == []
+
+
+def test_analyze_objects_3d_rgb_intensity_reads_no_planes():
+    reads = []
+    mask, _ = _counting_imp((1, 3, 1, 4, 5), reads=reads)
+    intensity, _ = _counting_imp((1, 3, 1, 4, 5), dtype=np.uint32, reads=reads)
+    intensity.image_type = COLOR_RGB
+    with pytest.raises(ValueError, match="RGB"):
+        api.analyze_objects_3d(mask, intensity)
+    assert reads == []
+
+
+def test_analyze_objects_3d_invalid_mask_reads_no_planes():
+    reads = []
+    mask, _ = _counting_imp((2, 1, 1, 4, 5), reads=reads)
+    intensity, _ = _counting_imp((1, 3, 1, 4, 5), reads=reads)
+    with pytest.raises(ValueError, match="frame"):
+        api.analyze_objects_3d(mask, intensity)
+    assert reads == []
+
+
+@pytest.mark.parametrize("mask_kind", ["imp", "array"])
+@pytest.mark.parametrize("int_kind", ["imp", "array"])
+@pytest.mark.parametrize(
+    ("mask_shape", "int_shape"),
+    [((1, 4, 5), (3, 4, 5)), ((3, 4, 5), (1, 4, 5)), ((3, 4, 5), (3, 4, 6))],
+)
+@pytest.mark.parametrize("is_labels", [False, True])
+def test_analyze_objects_3d_shape_mismatch_reads_no_planes(
+    mask_kind, int_kind, mask_shape, int_shape, is_labels
+):
+    reads = []
+
+    def make(kind, shape):
+        if kind == "imp":
+            return _counting_imp((1, shape[0], 1, *shape[1:]), reads=reads)[0]
+        return np.ones(shape[1:] if shape[0] == 1 else shape, dtype=np.uint8)
+
+    mask = make(mask_kind, mask_shape)
+    intensity = make(int_kind, int_shape)
+    with pytest.raises(ValueError, match="does not match"):
+        api.analyze_objects_3d(mask, intensity, is_labels=is_labels)
+    assert reads == []
+
+
 @pytest.mark.parametrize("shape", [(4, 5), (3, 4, 5)])
 def test_object_analysis_uses_spatial_calibration_in_array_order(shape):
     cal = Calibration(pixel_width=0.25, pixel_height=0.5, pixel_depth=2.5,
