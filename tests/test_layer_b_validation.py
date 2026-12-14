@@ -1,8 +1,9 @@
-"""12 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""15 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
-`timeseries`, `spectral`, `analysis3d`, `registration`) against closed-form and brute-force
+`timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
+`volumes`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -29,6 +30,7 @@ from pyfiji.ext import (
     spectral,
     timeseries,
     tracking,
+    volumes,
 )
 
 # ---------------------------------------------------------------------------
@@ -1177,6 +1179,251 @@ class TestMorphology3DAnalytical:
         eroded = morphology3d.erode_3d(volume, selem)
         dilated = morphology3d.dilate_3d(volume, selem)
         assert np.all(eroded <= opened) and np.all(closed <= dilated)
+
+
+# ---------------------------------------------------------------------------
+# 15. Volumes (affine resampling, oblique reslice, projections) and external cross-checks
+# ---------------------------------------------------------------------------
+
+
+def _voxel_centre_coords(in_size, out_size):
+    """Input-index coordinate of each output voxel centre, as `resample_volume_3d` maps them."""
+    return (np.arange(out_size) + 0.5) * (in_size / out_size) - 0.5
+
+
+class TestVolumesAnalytical:
+    @pytest.mark.parametrize("out_shape", [(4, 5, 7), (9, 12, 15), (13, 4, 20)])
+    def test_resample_reproduces_a_linear_field_exactly(self, out_shape):
+        a, b, c, d = 1.5, -2.0, 0.25, 3.0
+        z, y, x = np.indices((9, 12, 15)).astype(np.float64)
+        volume = a * z + b * y + c * x + d
+        zc, yc, xc = (
+            _voxel_centre_coords(n, m) for n, m in zip(volume.shape, out_shape, strict=True)
+        )
+        # Edge mode clamps coordinates into [0, n - 1]; trilinear is exact for an affine field.
+        zc, yc, xc = (
+            np.clip(v, 0, n - 1)[sl]
+            for v, n, sl in zip(
+                (zc, yc, xc),
+                volume.shape,
+                ((slice(None), None, None), (None, slice(None), None), (None, None, slice(None))),
+                strict=True,
+            )
+        )
+        expected = a * zc + b * yc + c * xc + d
+        got = volumes.resample_volume_3d(volume, output_shape=out_shape)
+        assert got.shape == out_shape and got.dtype == volume.dtype
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
+
+    def test_resample_identity_and_exact_integer_decimation(self):
+        rng = np.random.default_rng(5)
+        volume = rng.random((6, 7, 8)).astype(np.float32)
+        for kwargs in ({"output_shape": (6, 7, 8)}, {"scale_factors": (1.0, 1.0, 1.0)}):
+            same = volumes.resample_volume_3d(volume, **kwargs)
+            np.testing.assert_array_equal(same, volume)
+            assert same is not volume and same.dtype == volume.dtype
+        # Halving an even grid samples at half-integer coordinates: mean of each 2-neighbourhood.
+        halved = volumes.resample_volume_3d(volume[:, :6, :8].astype(np.float64), scale_factors=(1, 0.5, 0.5))
+        axis_mean = volume[:, :6, :8].astype(np.float64)
+        axis_mean = 0.5 * (axis_mean[:, 0::2] + axis_mean[:, 1::2])
+        axis_mean = 0.5 * (axis_mean[:, :, 0::2] + axis_mean[:, :, 1::2])
+        np.testing.assert_allclose(halved, axis_mean, rtol=1e-12, atol=1e-12)
+
+    @pytest.mark.parametrize(
+        "normal", [(1.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 2.0, -0.5), (-3.0, 1.0, 4.0)]
+    )
+    @pytest.mark.parametrize("up_hint", [None, (0.3, -1.0, 0.2)])
+    def test_reslice_oblique_is_a_rigid_orthonormal_right_handed_frame(self, normal, up_hint):
+        n_vox = 41
+        zf, yf, xf = np.indices((n_vox,) * 3).astype(np.float64)
+        origin, spacing, shape = (20.0, 19.5, 20.5), 0.75, (9, 11)
+        planes = [
+            volumes.reslice_oblique_3d(
+                f, origin=origin, normal=normal, output_shape=shape, spacing=spacing, up_hint=up_hint
+            )
+            for f in (zf, yf, xf)
+        ]
+        positions = np.stack(planes, axis=-1)  # (H, W, 3) sampled (z, y, x) of every pixel
+        centre = positions[shape[0] // 2, shape[1] // 2]
+        np.testing.assert_allclose(centre, origin, atol=1e-12)
+        u_row = (positions[1:, :, :] - positions[:-1, :, :]) / spacing
+        u_col = (positions[:, 1:, :] - positions[:, :-1, :]) / spacing
+        # Each pixel step is the same unit vector: a rigid, shear- and scale-free lattice.
+        np.testing.assert_allclose(u_row, np.broadcast_to(u_row[0, 0], u_row.shape), atol=1e-12)
+        np.testing.assert_allclose(u_col, np.broadcast_to(u_col[0, 0], u_col.shape), atol=1e-12)
+        r, c, n = u_row[0, 0], u_col[0, 0], np.asarray(normal) / np.linalg.norm(normal)
+        assert np.linalg.norm(r) == pytest.approx(1.0, abs=1e-12)
+        assert np.linalg.norm(c) == pytest.approx(1.0, abs=1e-12)
+        assert np.dot(r, c) == pytest.approx(0.0, abs=1e-12)
+        assert np.dot(r, n) == pytest.approx(0.0, abs=1e-12)
+        assert np.dot(c, n) == pytest.approx(0.0, abs=1e-12)
+        np.testing.assert_allclose(np.cross(r, c), n, atol=1e-12)  # n = u_row x u_col
+        np.testing.assert_allclose(np.cross(n, r), c, atol=1e-12)  # u_col = n x u_row
+
+    def test_reslice_oblique_of_a_plane_field(self):
+        n_vox = 41
+        a, b, c = 2.0, -1.0, 0.5
+        zf, yf, xf = np.indices((n_vox,) * 3).astype(np.float64)
+        volume = a * zf + b * yf + c * xf
+        origin = (20.0, 20.0, 20.0)
+        along = volumes.reslice_oblique_3d(volume, origin=origin, normal=(a, b, c), output_shape=(7, 9))
+        np.testing.assert_allclose(along, a * 20 + b * 20 + c * 20, atol=1e-10)  # level set
+        # Normal perpendicular to the gradient: in-plane gradient magnitude equals |grad f|.
+        normal = np.cross((a, b, c), (0.0, 0.0, 1.0))
+        plane = volumes.reslice_oblique_3d(volume, origin=origin, normal=normal, output_shape=(9, 9))
+        gy, gx = np.gradient(plane)
+        np.testing.assert_allclose(np.hypot(gy, gx), np.sqrt(a * a + b * b + c * c), atol=1e-10)
+
+    def test_project_volume_closed_form_sum_mean_min_max(self):
+        z, y, x = np.indices((5, 4, 6))
+        volume = (3 * z + 100 * y + x).astype(np.float64)  # strictly increasing along z
+        expected = {
+            "max": volume[-1],
+            "min": volume[0],
+            "sum": 5 * (100 * y[0] + x[0]) + 3 * (0 + 1 + 2 + 3 + 4),
+            "mean": (100 * y[0] + x[0]) + 3 * 2.0,
+        }
+        for mode, want in expected.items():
+            for angle in (0.0, 360.0):
+                got = volumes.project_volume_3d(volume, angle_deg=angle, mode=mode)
+                np.testing.assert_array_equal(got, want)
+        std = volumes.project_volume_3d(volume, mode="std")
+        np.testing.assert_allclose(std, 3.0 * math.sqrt(2.0), rtol=1e-12)  # population std of 0..4
+
+    @pytest.mark.parametrize("mode", ["max", "min", "sum", "mean"])
+    @pytest.mark.parametrize("axis", ["x", "y", "z"])
+    def test_project_volume_quarter_turn_matches_axis_reduction(self, axis, mode):
+        rng = np.random.default_rng(99)
+        volume = rng.integers(1, 200, size=(6, 6, 6)).astype(np.float64)
+        reduce = {"max": np.max, "min": np.min, "sum": np.sum, "mean": np.mean}[mode]
+        # +90 deg about an axis maps the viewing ray onto a lattice axis of the volume:
+        # x -> rays run along y; y -> along x (transposed); z -> along z (flipped, transposed).
+        want = {
+            "x": reduce(volume, axis=1),
+            "y": reduce(volume, axis=2).T,
+            "z": reduce(volume, axis=0).T[::-1],
+        }[axis]
+        got = volumes.project_volume_3d(volume, angle_deg=90.0, axis=axis, mode=mode)
+        np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# Optional external cross-checks for suites 13-15
+# ---------------------------------------------------------------------------
+
+
+def test_scipy_nearest_neighbor_distances_match_ckdtree():
+    spatial = pytest.importorskip("scipy.spatial")
+    rng = np.random.default_rng(31)
+    pts = rng.uniform(0.0, 500.0, size=(1500, 2))
+    expected = spatial.cKDTree(pts).query(pts, k=2)[0][:, 1]
+    np.testing.assert_allclose(
+        segmentation.nearest_neighbor_distances(pts), expected, rtol=1e-12, atol=0
+    )
+
+
+def test_skimage_glcm_features_match_graycomatrix():
+    feature = pytest.importorskip("skimage.feature")
+    levels = 8
+    rng = np.random.default_rng(17)
+    image = rng.integers(0, levels, size=(24, 31)).astype(np.uint8)
+    image[0, 0], image[0, 1] = 0, levels - 1  # span the full range so quantization is identity
+    for distances in ((1,), (1, 2)):
+        angles = (0.0, 45.0, 90.0, 135.0)
+        ours = segmentation.glcm_features(
+            image, distances=distances, angles=angles, levels=levels
+        )
+        glcm = feature.graycomatrix(
+            image,
+            distances=list(distances),
+            angles=[math.radians(a) for a in angles],
+            levels=levels,
+            symmetric=True,
+            normed=True,
+        )
+        for ours_key, sk_key in (
+            ("contrast", "contrast"),
+            ("dissimilarity", "dissimilarity"),
+            ("homogeneity", "homogeneity"),
+            ("asm", "ASM"),
+            ("energy", "energy"),
+            ("correlation", "correlation"),
+        ):
+            expected = float(np.mean(feature.graycoprops(glcm, sk_key)))
+            assert ours[ours_key] == pytest.approx(expected, rel=1e-9, abs=1e-12), ours_key
+
+
+def test_scipy_morphology3d_matches_ndimage_morphology():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(8)
+    selems = [
+        morphology3d.ball_selem(2),
+        morphology3d.cross_selem(18),
+        np.array(rng.random((3, 3, 3)) > 0.4) | np.eye(3, dtype=bool)[None, :, :],  # asymmetric
+    ]
+    grey = rng.random((10, 11, 12))
+    mask = np.zeros((16, 17, 18), dtype=bool)  # interior blobs: scipy's border_value=0 is moot
+    mask[4:12, 4:13, 4:14] = rng.random((8, 9, 10)) > 0.3
+    for selem in selems:
+        # Binary operators on a volume that keeps >= 3 background voxels from every face.
+        for ours, theirs in (
+            (morphology3d.erode_3d, ndimage.binary_erosion),
+            (morphology3d.dilate_3d, ndimage.binary_dilation),
+            (morphology3d.opening_3d, ndimage.binary_opening),
+            (morphology3d.closing_3d, ndimage.binary_closing),
+        ):
+            np.testing.assert_array_equal(ours(mask, selem), theirs(mask, structure=selem))
+        # Grayscale erosion/dilation with edge replication equal `mode="nearest"` exactly.
+        np.testing.assert_array_equal(
+            morphology3d.erode_3d(grey, selem), ndimage.grey_erosion(grey, footprint=selem, mode="nearest")
+        )
+        np.testing.assert_array_equal(
+            morphology3d.dilate_3d(grey, selem), ndimage.grey_dilation(grey, footprint=selem, mode="nearest")
+        )
+
+
+def test_skimage_morphology3d_ball_and_binary_opening_match():
+    sk_morph = pytest.importorskip("skimage.morphology")
+    rng = np.random.default_rng(12)
+    for radius in (1, 2, 3):
+        np.testing.assert_array_equal(
+            morphology3d.ball_selem(radius), np.asarray(sk_morph.ball(radius), dtype=bool)
+        )
+    mask = np.zeros((15, 16, 17), dtype=bool)
+    mask[3:12, 3:13, 3:14] = rng.random((9, 10, 11)) > 0.25
+    footprint = morphology3d.ball_selem(1)
+    np.testing.assert_array_equal(
+        morphology3d.opening_3d(mask, footprint), sk_morph.opening(mask, footprint)
+    )
+    np.testing.assert_array_equal(
+        morphology3d.closing_3d(mask, footprint), sk_morph.closing(mask, footprint)
+    )
+
+
+@pytest.mark.parametrize("mode", ["constant", "edge", "nearest", "wrap", "reflect", "mirror"])
+def test_scipy_resample_volume_3d_border_modes_match_map_coordinates(mode):
+    ndimage = pytest.importorskip("scipy.ndimage")
+    # volumes._map_1d_indices -> scipy boundary mode: edge/nearest share one scipy mode.
+    scipy_mode = {
+        "constant": "grid-constant",
+        "edge": "nearest",
+        "nearest": "nearest",
+        "wrap": "grid-wrap",
+        "reflect": "reflect",
+        "mirror": "mirror",
+    }[mode]
+    rng = np.random.default_rng(3)
+    volume = rng.random((5, 6, 7))
+    for out_shape in ((11, 4, 9), (13, 15, 3)):  # mixed and fully-up/down sampled axes
+        coords = np.meshgrid(
+            *(_voxel_centre_coords(n, m) for n, m in zip(volume.shape, out_shape, strict=True)),
+            indexing="ij",
+        )
+        expected = ndimage.map_coordinates(
+            volume, coords, order=1, mode=scipy_mode, cval=-2.5, prefilter=False
+        )
+        got = volumes.resample_volume_3d(volume, output_shape=out_shape, mode=mode, cval=-2.5)
+        np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
 
 
 # ---------------------------------------------------------------------------
