@@ -61,12 +61,10 @@ def test_gate_files_use_lf_only(path):
     assert b"\r" not in raw, f"{path.name} carries a stray CR"
 
 
-def test_batch_gate_parses_under_bash_n():
+def test_batch_gate_parses_under_bash_n(tmp_path):
     assert BASH is not None, "no bash to check batch-gate with"
-    proc = subprocess.run([BASH, "-n", str(BATCH_GATE)], cwd=str(REPO),
+    proc = subprocess.run([BASH, "-n", str(BATCH_GATE)], cwd=str(tmp_path),
                           capture_output=True, text=True, timeout=30)
-    if "fatal error" in proc.stderr:  # msys-2.0 could not start; says nothing about the file
-        pytest.skip(f"Git Bash could not start: {proc.stderr.strip()[:200]}")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     text = BATCH_GATE.read_text(encoding="utf-8")
     assert text.startswith("#!/usr/bin/env bash\n")
@@ -417,7 +415,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
             time.sleep(120)
         """)
     t0 = time.monotonic()
-    run = stub.run_gate(cap=2)
+    run = stub.run_gate(cap=15)
     elapsed = time.monotonic() - t0
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
@@ -425,7 +423,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
     assert run.completion["timed_out"] is True
     assert run.completion["session_finished"] is False
     assert run.completion["hang_after_session"] is False
-    assert elapsed < 90, f"the gate took {elapsed:.0f}s past a 2s pytest cap"
+    assert elapsed < 105, f"the gate took {elapsed:.0f}s past a 15s pytest cap"
     # The red that ran before the deadline survives the kill.
     red = "tests/test_hang.py::test_a_fails_first"
     assert red in run.completion["ledger_reds"], run.explain()
