@@ -204,6 +204,40 @@ def test_signed_16bit_vunit_in_the_description_still_overrides(tmp_path):
     assert cal.value_unit == "HU"
 
 
+def test_virtual_open_of_signed_16bit_is_not_offset_twice(tmp_path):
+    """`open_virtual_tiff` hands `set_calibration` a GRAY32 image of the *unshifted* int16
+    values, so the signed arm must not fire there (`Calibration.setImage`'s bitDepth==16)."""
+    from pyfiji import api
+
+    path = tmp_path / "v16.tif"
+    plane = np.array([[-100, 0], [5, 32767]], dtype=np.int16)
+    tifffile.imwrite(path, np.stack([plane, plane]), metadata=None)
+    imp = api.open_image(path, virtual=True)
+    try:
+        assert imp.image_type == GRAY32
+        raw = float(np.asarray(imp.planes.plane(0, 0, 0))[0, 0])
+        value = float(imp.calibration.get_c_value(raw))
+        assert value != -32868.0
+        assert value == -100.0
+        assert imp.calibration.function == NONE
+    finally:
+        imp.close()
+
+
+@pytest.mark.parametrize("dtype, values, want", [
+    (">i2", [-32768, -1, 0, 32767], np.array([0, 32767, 32768, 65535], dtype=np.uint16)),
+    (">u4", [HIGH_BIT, 0, 1, 0x7FFFFFFF],
+     np.array([-2147483647, 0, 1, 2147483647], dtype=np.int32).astype(np.float32)),
+])
+def test_normalize_samples_handles_non_native_byte_order(dtype, values, want):
+    """A big-endian dtype compares unequal to its native twin; it must still convert."""
+    arr = np.array(values, dtype=np.int64).astype(np.dtype(dtype)).reshape(2, 2)
+    got = opener._normalize_samples(arr)
+    assert got.dtype == want.dtype
+    assert got.dtype.byteorder in ("=", "|")
+    np.testing.assert_array_equal(got, want.reshape(2, 2))
+
+
 def _set_compression(data: bytes, code: int) -> bytes:
     """Rewrite tag 259 of a little-endian classic TIFF's first IFD in place."""
     buf = bytearray(data)

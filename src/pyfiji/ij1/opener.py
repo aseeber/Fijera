@@ -2347,6 +2347,9 @@ def _normalize_samples(page_arr: np.ndarray) -> np.ndarray:
       not the photometric reading of it: MINISWHITE is the inverting LUT `_open_tiff`
       attaches, never a second inversion of the pixels.
     """
+    if page_arr.dtype.byteorder not in ("=", "|"):
+        # A big-endian `>i2` compares unequal to `np.int16`; native first, or no arm fires.
+        page_arr = page_arr.astype(page_arr.dtype.newbyteorder("="), copy=False)
     if page_arr.dtype == np.int16:
         return page_arr.view(np.uint16) + np.uint16(32768)
     if page_arr.dtype in (np.int32, np.uint32):
@@ -3278,8 +3281,10 @@ def set_calibration(imp, header):
 
     # :391-394 — the signed 16-bit calibration, **before** anything the description says,
     # so a `vunit`/`cf` pair below still overrides it exactly as ij1's `setFunction` would.
-    # `_normalize_samples` added the 32768 this subtracts back out.
-    if header.file_type == TYPE_GRAY16_SIGNED:
+    # `_normalize_samples` added the 32768 this subtracts back out. Guarded on GRAY16 as
+    # `Calibration.setImage` guards on `bitDepth==16`: a virtual open hands this a GRAY32
+    # image of the *unshifted* int16 values, which a -32768 offset would corrupt.
+    if header.file_type == TYPE_GRAY16_SIGNED and imp.image_type == GRAY16:
         cal.set_signed_16bit()
 
     # -- decodeDescriptionString's mutations, FileOpener.java:617-645 ----------
