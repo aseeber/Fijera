@@ -98,47 +98,90 @@ def _bench_to_numpy_zero_copy() -> ApiBenchRow:
     )
 
 
-def _bench_virtual_stack_memory() -> ApiBenchRow:
-    """Measure O(1) `tracemalloc` peak RAM for `open_image(..., virtual=True)` on a 50-slice stack."""
+@contextlib.contextmanager
+def _trace_peak():
+    """Yield a one-item list that receives the tracemalloc peak (bytes) on exit.
+
+    Pre-existing tracing is never restarted or stopped (``is_tracing()``); tracing we
+    started is always stopped, even when the body raises.
+    """
+    box: list[int] = [0]
+    started_here = not tracemalloc.is_tracing()
+    if started_here:
+        tracemalloc.start()
+    try:
+        yield box
+        if tracemalloc.is_tracing():
+            box[0] = tracemalloc.get_traced_memory()[1]
+    finally:
+        if started_here and tracemalloc.is_tracing():
+            tracemalloc.stop()
+
+
+def _probe_virtual_stack(n_slices: int, slice_index: int, *, h: int = 256, w: int = 256) -> dict[str, Any]:
+    """Open an ``n_slices`` TIFF virtually, read one plane, and report deterministic read counts.
+
+    ``planes_read`` is ``TiffVirtualStack.cache_misses`` (physical page decodes, see
+    ``virtual_stack.py:306``), so it is independent of timing and of cache hits.
+    """
     from pyfiji import api
     from pyfiji.ext.virtual_stack import TiffVirtualStack
 
-    n_slices, h, w = 50, 256, 256
     cube = np.zeros((n_slices, h, w), dtype=np.uint16)
     for z in range(n_slices):
         cube[z] = (z * 100) + np.arange(w, dtype=np.uint16)[None, :]
     cube_kb = cube.nbytes / 1024.0
 
     with tempfile.TemporaryDirectory(prefix="pyfiji_apibench_vs_") as td:
-        tif_path = pathlib.Path(td) / "stack_50slices.tif"
+        tif_path = pathlib.Path(td) / f"stack_{n_slices}slices.tif"
         tifffile.imwrite(str(tif_path), cube)
         del cube
 
-        # Measure virtual open + single-plane read
-        tracemalloc.start()
-        t0 = time.perf_counter()
-        v_imp = api.open_image(tif_path, virtual=True)
-        plane = api.to_numpy(v_imp, slice_index=25)
-        v_ms = (time.perf_counter() - t0) * 1000.0
-        _, v_peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        with _trace_peak() as v_peak:
+            t0 = time.perf_counter()
+            v_imp = api.open_image(tif_path, virtual=True)
+            open_misses = int(getattr(v_imp.planes, "cache_misses", 0))
+            plane = api.to_numpy(v_imp, slice_index=slice_index)
+            v_ms = (time.perf_counter() - t0) * 1000.0
 
-        is_virtual = isinstance(v_imp.planes, TiffVirtualStack)
-        cached_n = len(v_imp.planes.cached_slices())
-        val_ok = int(plane[0, 10]) == (24 * 100 + 10)
-        v_imp.planes.close()
+        stack = v_imp.planes
+        is_virtual = isinstance(stack, TiffVirtualStack)
+        cached_n = len(stack.cached_slices())
+        planes_read = int(stack.cache_misses) if is_virtual else -1
+        val_ok = int(plane[0, 10]) == ((slice_index - 1) * 100 + 10)
+        stack.close()
 
-        # Measure eager open for comparison
-        tracemalloc.start()
-        e_imp = api.open_image(tif_path, virtual=False)
-        _, e_peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        with _trace_peak() as e_peak:
+            e_imp = api.open_image(tif_path, virtual=False)
         del e_imp
 
-    v_peak_kb = v_peak_bytes / 1024.0
-    e_peak_kb = e_peak_bytes / 1024.0
+    return {
+        "wall_ms": v_ms,
+        "peak_kb": v_peak[0] / 1024.0,
+        "eager_peak_kb": e_peak[0] / 1024.0,
+        "cube_kb": cube_kb,
+        "planes_total": n_slices,
+        "planes_read": planes_read,
+        "planes_requested": open_misses + 1,
+        "open_reads": open_misses,
+        "cached": cached_n,
+        "is_virtual": is_virtual,
+        "val_ok": val_ok,
+    }
+
+
+def _bench_virtual_stack_memory() -> ApiBenchRow:
+    """Measure O(1) `tracemalloc` peak RAM for `open_image(..., virtual=True)` on a 50-slice stack."""
+    probe = _probe_virtual_stack(50, 25)
+    is_virtual, val_ok = probe["is_virtual"], probe["val_ok"]
+    v_peak_kb, e_peak_kb = probe["peak_kb"], probe["eager_peak_kb"]
     if not is_virtual or not val_ok:
         raise AssertionError(f"TiffVirtualStack check failed (is_virtual={is_virtual}, val_ok={val_ok})")
+    if probe["planes_read"] != probe["planes_requested"]:
+        raise AssertionError(
+            f"Virtual stack decoded {probe['planes_read']} of {probe['planes_total']} planes; "
+            f"expected exactly {probe['planes_requested']}"
+        )
     if v_peak_kb >= e_peak_kb * 0.5:
         raise AssertionError(
             f"Virtual stack peak ({v_peak_kb:.1f} KB) was not O(1) vs eager ({e_peak_kb:.1f} KB)"
@@ -148,11 +191,36 @@ def _bench_virtual_stack_memory() -> ApiBenchRow:
     return ApiBenchRow(
         name="tiff_virtual_stack_o1",
         operation="open_image(50x256x256 u16, virtual=True) + slice 25",
-        wall_ms=v_ms,
+        wall_ms=probe["wall_ms"],
         throughput=f"{ratio:.1f}x lower peak RAM vs eager ({e_peak_kb:.0f} KB)",
         peak_kb=v_peak_kb,
-        detail=f"50 slices ({cube_kb:.0f} KB on disk), cached={cached_n} slice",
+        detail=(
+            f"50 slices ({probe['cube_kb']:.0f} KB on disk), cached={probe['cached']} slice, "
+            f"planes_read={probe['planes_read']}/{probe['planes_total']} "
+            f"({probe['open_reads']} at open + 1 requested)"
+        ),
     )
+
+
+def _bench_virtual_stack_scaling() -> list[dict[str, Any]]:
+    """Opt-in 8 / 64 / 256-plane virtual-stack scaling rows (one plane requested each)."""
+    rows: list[dict[str, Any]] = []
+    for n in (8, 64, 256):
+        probe = _probe_virtual_stack(n, max(1, n // 2), h=128, w=128)
+        if not probe["is_virtual"] or not probe["val_ok"]:
+            raise AssertionError(f"scaling probe n={n} failed: {probe}")
+        if probe["planes_read"] != probe["planes_requested"]:
+            raise AssertionError(f"scaling probe n={n} decoded {probe['planes_read']} planes")
+        rows.append(
+            {
+                "name": f"tiff_virtual_stack_scaling_{n}",
+                "planes_total": n,
+                "planes_read": probe["planes_read"],
+                "wall_ms": probe["wall_ms"],
+                "peak_kb": probe["peak_kb"],
+            }
+        )
+    return rows
 
 
 def _bench_labels_rois_roundtrip() -> ApiBenchRow:
@@ -1166,8 +1234,21 @@ def run_bioimaging_benchmarks() -> dict[str, Any]:
     return run_all_benchmarks(suite="bioimaging")
 
 
-def run_all_benchmarks(*, suite: str = "default") -> dict[str, Any]:
-    """Execute PyFiji display-free benchmarks for the requested suite and verify zero PySide6 imports."""
+def run_all_benchmarks(*, suite: str = "default", include_scaling: bool = False) -> dict[str, Any]:
+    """Execute PyFiji display-free benchmarks for the requested suite and verify zero PySide6 imports.
+
+    ``include_scaling`` (opt-in) adds a separate ``"scaling_benchmarks"`` key; the 22-row
+    ``benchmarks`` contract is untouched.
+    """
+    payload = _run_all_benchmarks(suite=suite)
+    if include_scaling:
+        qt_before = _pyside6_modules()
+        payload["scaling_benchmarks"] = _bench_virtual_stack_scaling()
+        _assert_display_free(qt_before)
+    return payload
+
+
+def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
     if suite not in VALID_SUITES:
         raise ValueError(f"Unsupported benchmark suite {suite!r}; expected one of {VALID_SUITES}")
 
@@ -1247,7 +1328,31 @@ def _format_rows_table(rows: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
+def _format_scaling_section(rows: list[dict[str, Any]]) -> list[str]:
+    lines = [
+        "",
+        "### Virtual-stack scaling (opt-in `--scaling`)",
+        "",
+        "| Planes total | Planes read | Wall (ms) | Peak RAM (KB) |",
+        "| ---: | ---: | ---: | ---: |",
+    ]
+    for r in rows:
+        lines.append(
+            f"| {r['planes_total']} | {r['planes_read']} | {r['wall_ms']:.2f} | {r['peak_kb']:.1f} |"
+        )
+    return lines
+
+
 def format_markdown_table(payload: dict[str, Any]) -> str:
+    """Format payload as Markdown; appends the scaling section only when it was requested."""
+    text = _format_markdown_main(payload)
+    scaling = payload.get("scaling_benchmarks")
+    if scaling:
+        text = "\n".join([text, *_format_scaling_section(scaling)])
+    return text
+
+
+def _format_markdown_main(payload: dict[str, Any]) -> str:
     """Format benchmark payload (core, bioimaging, or both under `default`/`all`) as Markdown."""
     core_rows = payload.get("benchmarks", [])
     bio_rows = payload.get("bioimaging_benchmarks")
@@ -1298,9 +1403,14 @@ def main(argv: list[str] | None = None) -> int:
         dest="json_out",
         help="Emit JSON results to stdout (no path) or write to a file path.",
     )
+    parser.add_argument(
+        "--scaling",
+        action="store_true",
+        help="Also run the opt-in 8/64/256-plane virtual-stack scaling rows (separate section).",
+    )
     args = parser.parse_args(argv)
 
-    payload = run_all_benchmarks(suite=args.suite)
+    payload = run_all_benchmarks(suite=args.suite, include_scaling=args.scaling)
     if args.json_out == "-":
         print(json.dumps(payload, indent=2))
     elif args.json_out:

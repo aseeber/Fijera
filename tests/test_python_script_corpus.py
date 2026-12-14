@@ -134,3 +134,42 @@ def test_fijera_batch_cli_runs_a_python_script_end_to_end(tmp_path):
     assert proc.returncode == 0, f"fijera --batch failed: {proc.stderr[-2000:]}"
     assert "BATCH sum=25500 w=32" in proc.stdout
     assert pathlib.Path(tmp_path / "batch.tif").exists()
+
+
+def test_memory_pass_failure_fails_the_script():
+    """A check that passes on the timed run but fails under tracemalloc must not report PASS."""
+    base = SCRIPTS[0]
+    calls = {"n": 0}
+
+    def flaky_check(values):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return base.check(values)
+        return False, "second-run mismatch"
+
+    spec = _pc.dataclasses.replace(base, check=flaky_check)
+    r = run_single_script(spec, measure_memory=True)
+    assert calls["n"] == 2
+    assert r.passed is False
+    assert "memory pass check failed: second-run mismatch" in r.detail
+    assert not _pc.tracemalloc.is_tracing()
+
+
+def test_memory_pass_script_error_fails_the_script(monkeypatch):
+    from pyfiji.ij1.macro_runner import Macro_Runner
+
+    real = Macro_Runner.run_python
+    calls = {"n": 0}
+
+    def flaky_run(code, arg=None):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("boom in memory pass")
+        return real(code, arg)
+
+    monkeypatch.setattr(Macro_Runner, "run_python", staticmethod(flaky_run))
+    r = run_single_script(SCRIPTS[0], measure_memory=True)
+    assert r.passed is False
+    assert "memory pass script error: RuntimeError: boom in memory pass" in r.detail
+    assert r.error == "RuntimeError: boom in memory pass"
+    assert not _pc.tracemalloc.is_tracing()
