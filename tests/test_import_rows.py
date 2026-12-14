@@ -457,6 +457,10 @@ def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path, monkey
     listing = write(tmp_path, "list.txt", f"{real}\n")
     macro.set_options(f"path={listing}")
     __import__("threading").current_thread().name = "Run$_pyfiji"
+    # `ImagePlus.show()` takes its batch-mode branch (`image_plus.py:5560`) only when no
+    # `show_listener` is leaked from another file or batch mode is on; pin batch mode so the
+    # test does not depend on that leftover state.
+    monkeypatch.setattr(macro, "is_batch_mode", lambda: True)
     list_virtual_stack.ListVirtualStack().run("")
     imp = WindowManager.current_image
     try:
