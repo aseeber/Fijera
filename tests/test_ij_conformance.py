@@ -301,6 +301,140 @@ def test_raw_metric_lines_checked_before_grading(side, first, expected):
         assert side in row["diff_detail"][0]
 
 
+def _with_log(body: str, ij_log: str | None) -> dict:
+    diag = f"===JOB_DIAG {json.dumps({**_DIAG, 'ij_log': ij_log})}==="
+    return ijc.parse_driver_output(_driver_output(body, diag=diag), "", 0)
+
+
+@pytest.mark.parametrize("ij_log, py_m, metrics, expected, valid", [
+    # An identical repeat in the Log window is one measurement.
+    ("METRIC a=1", {"a": "1"}, {"a": "1"}, "MATCH_EXACT", True),
+    # A key only the Log window carries is a measurement, and enters the key comparison.
+    ("METRIC b=2", {"a": "1", "b": "2"}, {"a": "1", "b": "2"}, "MATCH_EXACT", True),
+    ("METRIC b=2", {"a": "1"}, {"a": "1", "b": "2"}, "DIVERGENCE_BUG", False),
+    # stdout and the Log window disagree: no measurement, whatever PyFiji says.
+    ("METRIC a=2", {"a": "1"}, {"a": "1"}, "DIVERGENCE_BUG", False),
+    ("METRIC a=2", {"a": "2"}, {"a": "1"}, "DIVERGENCE_BUG", False),
+    # A malformed METRIC line in the Log window fails as it would on stdout.
+    ("METRIC a", {"a": "1"}, {"a": "1"}, "DIVERGENCE_BUG", False),
+    ("METRIC b=2\nMETRIC b=3", {"a": "1", "b": "3"}, {"a": "1", "b": "3"}, "DIVERGENCE_BUG", False),
+    (None, {"a": "1"}, {"a": "1"}, "MATCH_EXACT", True),
+])
+def test_ij_log_metrics_are_validated_and_merged_with_stdout(ij_log, py_m, metrics, expected, valid):
+    ij = _with_log("METRIC a=1", ij_log)
+    assert not ij["err"] and ij["metrics"] == metrics
+    assert bool(ij["metric_issues"]) == (ij_log in ("METRIC a=2", "METRIC a", "METRIC b=2\nMETRIC b=3"))
+    row = ijc.compare(_spec(), _py(py_m), ij)
+    assert row["classification"] == expected
+    assert row["evidence_valid"] is valid
+    assert bool(row["evidence_issues"]) is not valid
+    if ij_log == "METRIC a=2":
+        assert any("stdout vs log conflict" in i for i in row["evidence_issues"])
+        assert any("stdout vs log conflict" in d for d in row["diff_detail"])
+
+
+@pytest.mark.parametrize("out, where", [
+    ("METRIC a=1\n" + _driver_output(), "before ===PATCH==="),
+    ("\x07METRIC a=1\n" + _driver_output(), "before ===PATCH==="),
+    (_driver_output(diag=f"===JOB_DIAG {json.dumps(_DIAG)}===\nMETRIC b=2"), "after ===JOB_DIAG==="),
+    (_driver_output() + "\nMETRIC b=2", "after ===JOB_DIAG==="),
+])
+def test_metrics_outside_the_patch_to_diag_window_are_driver_errors(out, where):
+    r = ijc.parse_driver_output(out, "", 0)
+    assert any(e.startswith(f"METRIC {where}") for e in r["marker_errors"]), r["marker_errors"]
+    assert r["err"] and r["metrics"] == {"a": "1"}
+    # The raw stream keeps the stray line as evidence.
+    assert sum(ln.startswith("METRIC") for ln in r["stdout_lines"]) == 2
+    row = ijc.compare(_spec(), _py({"a": "1"}), r)
+    assert row["classification"] == "OTHER_ERROR" and row["evidence_valid"] is False
+
+
+@pytest.mark.parametrize("py_m, ij_m, expected, valid", [
+    ({"a": "1"}, {"a": "1"}, "MATCH_EXACT", True),
+    ({"a": "1"}, {"a": "1.005"}, "MATCH_CLOSE", True),
+    ({"a": "1"}, {"a": "2"}, "DIVERGENCE_BUG", True),
+    ({"a": "x"}, {"a": "y"}, "DIVERGENCE_BUG", True),
+    ({"a": "1"}, {"a": ""}, "DIVERGENCE_BUG", True),  # an empty value is a value (Wave 11 row 167)
+    ({}, {}, "DIVERGENCE_BUG", False),
+    ({"a": "1"}, {}, "DIVERGENCE_BUG", False),
+    ({"a": "1", "b": "2"}, {"a": "1"}, "DIVERGENCE_BUG", False),
+    ({"a": "NaN"}, {"a": "NaN"}, "DIVERGENCE_BUG", False),
+    ({"a": "1"}, {"a": "inf"}, "DIVERGENCE_BUG", False),
+])
+def test_only_complete_finite_measurements_are_evidence(py_m, ij_m, expected, valid):
+    row = ijc.compare(_spec(), _py(py_m), _ij(ij_m))
+    assert row["classification"] == expected
+    assert row["evidence_valid"] is valid
+    assert ijc.row_evidence(row) == (valid, row["evidence_issues"])
+
+
+@pytest.mark.parametrize("ij_r", [
+    _ij({}, err="PROBE_TIMEOUT after 90000ms"),
+    _ij({}, err='IJ1_ERROR: Unrecognized command: "Foo"'),
+    ijc.skipped_ij1_result("no JVM"),
+])
+def test_rows_without_a_clean_graded_run_are_not_evidence(ij_r):
+    row = ijc.compare(_spec(), _py({"a": "1"}), ij_r)
+    assert row["classification"] not in ijc.GRADED_KINDS
+    assert row["evidence_valid"] is False
+    assert row["evidence_issues"][0] == f"no comparable run: {row['classification']}"
+
+
+def test_a_malformed_row_fails_but_leaves_the_disagreement_rate():
+    rows = [
+        ijc.compare(_spec(sid="m"), _py({"a": "1"}), _ij({"a": "1"})),
+        ijc.compare(_spec(sid="d"), _py({"a": "1"}), _ij({"a": "2"})),
+        ijc.compare(_spec(sid="x"), _py({"a": "1"}), _with_log("METRIC a=1", "METRIC a")),
+    ]
+    assert [r["classification"] for r in rows] == ["MATCH_EXACT", "DIVERGENCE_BUG", "DIVERGENCE_BUG"]
+    report = ijc.build_contract_report(rows, release_date="2026-12-13", fijera_version="0.5.0")
+    assert validate_result_report(report) == []
+    assert report["engine_disagreement_rate"] == 0.5
+    assert report["tiers"] == {
+        "imagej-verified": {"n_rows": 2, "pass": 1, "pass_rate": 0.5},
+        "fijera-trusted": {"n_rows": 1, "pass": 0, "pass_rate": 0.0},
+    }
+    assert report["evidence_validity"]["n_comparable"] == 2
+    assert report["evidence_validity"]["n_graded_evidence_invalid"] == 1
+    assert report["evidence_validity"]["n_rows_rederived"] == 0
+    by_id = {r["template_id"]: r for r in report["results"]}
+    assert [by_id[i]["evidence_valid"] for i in "mdx"] == [True, True, False]
+    assert by_id["x"]["outcome"] == "wrong" and by_id["x"]["evidence_issues"]
+    assert "Only the 2 of 3 rows" in report["self_judging_disclosure"]
+    assert "among them 1 rows that fail" in report["self_judging_disclosure"]
+
+
+@pytest.mark.parametrize("over, valid", [
+    ({}, True),
+    ({"ij1_metrics": {}}, False),
+    ({"ij1_metrics": {"a": "1", "b": "2"}}, False),
+    ({"ij1_metrics": {"a": "nan"}}, False),
+    ({"ij1_stdout_lines": ["METRIC a=1"], "ij1_log": "METRIC a=1"}, True),
+    ({"ij1_stdout_lines": ["METRIC a=1"], "ij1_log": None}, True),
+    ({"ij1_stdout_lines": ["METRIC a=1"], "ij1_log": "METRIC a=2"}, False),
+    ({"ij1_stdout_lines": ["METRIC a=1", "METRIC a"], "ij1_log": None}, False),
+    ({"ij1_stdout_lines": [], "ij1_log": "METRIC a"}, False),
+])
+def test_historical_rows_are_rederived_conservatively(over, valid):
+    row = {**_row("DIVERGENCE_BUG", "h"), **over}
+    assert "evidence_valid" not in row
+    ok, issues = ijc.row_evidence(row)
+    assert ok is valid and bool(issues) is not valid
+    report = ijc.build_contract_report([_row("MATCH_EXACT", "m"), row], release_date="2026-12-13",
+                                       fijera_version="0.5.0")
+    assert report["evidence_validity"]["n_rows_rederived"] == 2
+    assert report["engine_disagreement_rate"] == (0.5 if valid else 0.0)
+    assert report["tiers"]["imagej-verified"]["n_rows"] == (2 if valid else 1)
+
+
+def test_an_explicit_evidence_verdict_is_not_second_guessed():
+    row = {**_row("MATCH_EXACT", "m"), "evidence_valid": False, "evidence_issues": ["x"]}
+    assert ijc.row_evidence(row) == (False, ["x"])
+    report = ijc.build_contract_report([row], release_date="2026-12-13", fijera_version="0.5.0")
+    assert report["tiers"]["imagej-verified"] == {"n_rows": 0, "pass": 0, "pass_rate": 0.0}
+    assert report["tiers_summary"]["imagej_verified"]["n"] == 0
+
+
 @pytest.mark.parametrize("ij_m", [{"a": "1"}, {"a": "1.005"}, {"a": "9"}])
 def test_a_pyfiji_side_error_overrides_any_match_or_divergence(ij_m):
     row = ijc.compare(_spec(), _py({"a": "1"}, errors=["Macro Error: boom"]), _ij(ij_m))
@@ -593,6 +727,9 @@ def test_run_jjs_is_headless_with_a_fake_home_and_tolerant_decoding(tmp_path, mo
 
     def fake_run(cmd, **kw):
         seen["cmd"], seen["kw"] = cmd, kw
+        # The JVM runs inside the job's temp dir, never the checkout.
+        cwd = pathlib.Path(kw["cwd"])
+        seen["cwd_exists"], seen["cwd_has_driver"] = cwd.is_dir(), (cwd / "driver.js").is_file()
         return subprocess.CompletedProcess(cmd, 0, "===JOB_DIAG {}===\n===JOB_END MS=1 ERR====\n", "")
 
     monkeypatch.setattr(ijc.subprocess, "run", fake_run)
@@ -601,6 +738,9 @@ def test_run_jjs_is_headless_with_a_fake_home_and_tolerant_decoding(tmp_path, mo
     assert "-J-Djava.awt.headless=true" in seen["cmd"]
     assert f"-J-Duser.home={tmp_path / 'home'}" in seen["cmd"]
     assert seen["kw"]["encoding"] == "utf-8" and seen["kw"]["errors"] == "replace"
+    assert seen["cwd_exists"] and seen["cwd_has_driver"]
+    assert str(pathlib.Path(seen["kw"]["cwd"]) / "driver.js") in seen["cmd"]
+    assert not pathlib.Path(seen["kw"]["cwd"]).exists()  # cleaned up after the call
 
 
 def test_cli_flags_and_no_check_flag():
