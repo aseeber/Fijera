@@ -4,10 +4,10 @@
   "expected_counts": {
     "core": 10,
     "extended_initial": 7,
-    "stage_a": 33,
-    "active_extended": 40,
-    "active_total": 50,
-    "stage_b_staged": 58
+    "stage_a": 91,
+    "active_extended": 98,
+    "active_total": 108,
+    "stage_b_staged": 0
   },
   "excluded": [
     "60_full_headless_screening_pipeline",
@@ -43,8 +43,10 @@
     "10_substack_montage_summary",
     "14_batch_folder_segment_export",
     "16_batch_crop_normalize_convert",
+    "17_calibration_scalebar_figure",
     "21_edge_enhance_unsharp_pipeline",
     "22_geometric_crop_rotate_flip",
+    "24_string_parsing_filename_metadata",
     "27_autothreshold_getthreshold_suite",
     "28_binary_distance_skeleton_morph",
     "29_flatfield_16bit_32bit_correction",
@@ -52,7 +54,11 @@
     "31_zstack_stddev_median_project",
     "32_stack_raw_histogram_percentiles",
     "33_substack_montage_labeled_grid",
+    "34_oval_edit_draw_and_overlay_flatten",
     "36_rank_filters_variance_minmax",
+    "38_table_sort_and_custom_csv_export",
+    "39_cross_platform_path_parsing_b15",
+    "40_bitdepth_array_peaks_list_math",
     "41_hyperstack_dimensions_display_mode",
     "42_hyperstack_active_channels_toggle",
     "43_stack_swap_and_statistics",
@@ -61,27 +67,19 @@
     "47_kymograph_reslice_profile",
     "49_watershed_distance_voronoi_analysis",
     "51_dialog_numeric_slider_workflow",
+    "53_file_stream_writer_tsv_export",
+    "54_file_default_dir_and_sequence",
     "55_table_apply_macro_derived_metrics",
     "56_table_show_arrays_profiles",
+    "57_custom_lut_executer_calibration",
     "63_stack_units_voxel_calibration",
     "66_scale_conversions_16to8_pipeline",
     "67_black_background_binary_morph",
     "68_bicubic_resize_rotate_workflow",
-    "82_tiff_single_slice_open_stack",
-    "83_threshold_methods_list_auto_compare"
-  ],
-  "stage_b_staged": [
-    "17_calibration_scalebar_figure",
-    "24_string_parsing_filename_metadata",
-    "34_oval_edit_draw_and_overlay_flatten",
-    "38_table_sort_and_custom_csv_export",
-    "39_cross_platform_path_parsing_b15",
-    "40_bitdepth_array_peaks_list_math",
-    "53_file_stream_writer_tsv_export",
-    "54_file_default_dir_and_sequence",
-    "57_custom_lut_executer_calibration",
     "69_file_default_dir_error_redirect_batch",
     "71_overlay_r2_properties_labels_copy",
+    "82_tiff_single_slice_open_stack",
+    "83_threshold_methods_list_auto_compare",
     "84_composite_getlut_setlut_channel_ramps",
     "86_dialog_add_message_styled_workflow",
     "87_getpixel_fractional_and_1arg_linear",
@@ -129,5 +127,6 @@
     "177_adaptive_local_threshold_colocalization",
     "179_line_profile_kymograph_velocity_fit",
     "195_frap_recovery_exponential_offset"
-  ]
+  ],
+  "stage_b_staged": []
 }
