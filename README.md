@@ -288,8 +288,8 @@ python workflows/run.py 8 10   # run specific workflows
 
 For real-world `.ijm` macro coverage, run the **240-macro** in-repo regression benchmark
 corpus (**240/240 passing** in the frozen snapshot). The snapshot's ImageJ 1.54p
-conformance run recorded 111 exact matches, 6 divergences, 14 errors, and 109 blocked
-cases. See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
+conformance run recorded 117 exact matches, 7 divergences, 10 errors, and 106 blocked
+cases across 240 specs, plus 108/108 portable 3-jar CI specs. See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
 
 ```bash
 python benchmarks/macro_corpus.py
