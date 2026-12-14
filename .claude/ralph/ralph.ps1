@@ -1,4 +1,4 @@
-# Ralph. One ticket per iteration, serially, in the main checkout.
+﻿# Ralph. One ticket per iteration, serially, in the main checkout.
 #
 #   .\.claude\ralph\ralph.ps1 -Iterations 1 -DryRun     # compose the prompt, run nothing
 #   .\.claude\ralph\ralph.ps1 -Iterations 1             # one iteration, you watch it

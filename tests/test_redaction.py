@@ -147,3 +147,18 @@ def test_the_file_that_grep_skips_is_swept_and_clean():
     assert 0 in target.read_bytes(), "the NUL is gone; this test no longer guards it"
     hits, unread, checked = rs.sweep([target])
     assert (checked, unread, hits) == (1, [], [])
+
+
+def test_powershell_scripts_are_swept_and_caught(tmp_path):
+    """`.ps1` scripts are in the swept surface so comments cannot hide home paths."""
+    ralph_ps1 = REPO / ".claude" / "ralph" / "ralph.ps1"
+    assert ralph_ps1 in set(rs.tracked())
+    assert rs.is_text(ralph_ps1)
+    hits, unread, checked = rs.sweep([ralph_ps1])
+    assert (checked, unread, hits) == (1, [], [])
+
+    planted = tmp_path / "planted.ps1"
+    planted.write_text("# " + _HOME_BACK + chr(92) + "Documents\n", encoding="utf-8")
+    p_hits, _u, p_checked = rs.sweep([planted])
+    assert p_checked == 1
+    assert [h[2] for h in p_hits] == ["home directory"]

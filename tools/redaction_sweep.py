@@ -112,7 +112,8 @@ FORBIDDEN = (
 #: Deliberately generous with data files: `.tsv`, `.txt` and `.csv` are where the last
 #: four leaks actually were, and `.md` is where two of them were quoted.
 TEXT_SUFFIXES = {".py", ".js", ".ijm", ".md", ".tsv", ".txt", ".csv", ".json", ".toml",
-                 ".cfg", ".ini", ".yml", ".yaml", ".gitignore", ".lock", ""}
+                 ".cfg", ".ini", ".yml", ".yaml", ".gitignore", ".lock", "",
+                 ".ps1", ".sh", ".bat", ".cmd", ".config", ".xml", ".svg", ".spec", ".bib"}
 
 
 def tracked() -> list[pathlib.Path]:
