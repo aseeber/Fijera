@@ -1,14 +1,16 @@
-"""18 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""21 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`, `stitching`, `denoise`, `filaments`) against closed-form and brute-force
+`volumes`, `stitching`, `denoise`, `filaments`, `profiling`, `classify`,
+`auto_threshold`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -17,6 +19,8 @@ import pytest
 from pyfiji import api
 from pyfiji.ext import (
     analysis3d,
+    auto_threshold,
+    classify,
     colocalization,
     deconvolution,
     denoise,
@@ -26,6 +30,7 @@ from pyfiji.ext import (
     morphometry,
     optical_flow,
     pathology,
+    profiling,
     registration,
     segmentation,
     smlm,
@@ -2004,6 +2009,892 @@ def test_skimage_diamond_annulus_skeleton_topology_matches():
     assert int(sk_measure.euler_number(loop, connectivity=2)) == morphometry.euler_characteristic(
         loop, connectivity=8
     )
+
+
+# ---------------------------------------------------------------------------
+# 19. Profiling (radial / azimuthal profiles, structure-tensor orientation)
+# ---------------------------------------------------------------------------
+
+
+def _squared_distance_image(size, centre):
+    """Integer image whose value is the squared distance `dy^2 + dx^2` from an integer centre."""
+    yy, xx = np.mgrid[0:size, 0:size]
+    return ((yy - centre) ** 2 + (xx - centre) ** 2).astype(np.float64)
+
+
+def _fiber_ramp_2d(angle_deg, size=41):
+    """Linear ramp constant along the fiber direction `(cos a, -sin a)` in `(x, y)` (y down)."""
+    a = math.radians(angle_deg)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+    return xx * math.sin(a) + yy * math.cos(a)
+
+
+def _fiber_plane_wave_3d(axis_waves, size=32, period=8.0):
+    """Sum of unit plane waves, one per `(z, y, x)` weight triple: constant along the null axis."""
+    z, y, x = np.mgrid[0:size, 0:size, 0:size].astype(np.float64)
+    k = 2.0 * math.pi / period
+    out = np.zeros((size, size, size), dtype=np.float64)
+    for wz, wy, wx in axis_waves:
+        out += np.sin(k * (wz * z + wy * y + wx * x))
+    return out
+
+
+_PROFILE_INTERIOR_2D = (slice(10, -10), slice(10, -10))
+_PROFILE_INTERIOR_3D = (slice(10, 22), slice(10, 22), slice(10, 22))
+
+
+class TestProfilingValidation:
+    def test_radial_profile_exact_ring_counts_and_statistics(self):
+        # 5x5 image, value = d^2 at integer centre (2, 2); max_radius=2 is an exact multiple of
+        # bin_width=1, so the rightmost boundary r == 2 stays in the last bin: bins [0,1) and [1,2].
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.0, bin_width=1.0)
+        np.testing.assert_allclose(res.radii, [0.5, 1.5], atol=0.0)
+        np.testing.assert_array_equal(res.counts, [1, 12])
+        # Bin 1 holds d^2 = 1 (x4), 2 (x4) and 4 (x4): mean 7/3, E[v^2] = 7 -> std = sqrt(14)/3.
+        np.testing.assert_allclose(res.profile, [0.0, 7.0 / 3.0], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(res.std, [0.0, math.sqrt(14.0) / 3.0], rtol=0, atol=1e-12)
+
+        for statistic, expected in (
+            ("mean", [0.0, 7.0 / 3.0]),
+            ("sum", [0.0, 28.0]),
+            ("max", [0.0, 4.0]),
+            ("median", [0.0, 2.0]),
+        ):
+            got = profiling.radial_profile(
+                image, center=(2.0, 2.0), max_radius=2.0, statistic=statistic
+            )
+            np.testing.assert_allclose(got.profile, expected, rtol=0, atol=1e-12)
+            np.testing.assert_array_equal(got.counts, [1, 12])
+
+    def test_radial_profile_pixel_size_scales_radii_only(self):
+        image = _squared_distance_image(5, 2)
+        base = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.0)
+        scaled = profiling.radial_profile(
+            image, center=(2.0, 2.0), max_radius=2.0, pixel_size=2.5
+        )
+        np.testing.assert_allclose(scaled.radii, [1.25, 3.75], atol=1e-12)
+        np.testing.assert_array_equal(scaled.counts, base.counts)
+        np.testing.assert_array_equal(scaled.profile, base.profile)
+
+    def test_radial_profile_half_pixel_bins_and_empty_bins(self):
+        # bin_width = 0.5, max_radius = 2 (exact multiple) -> 4 bins [0,.5) [.5,1) [1,1.5) [1.5,2].
+        # r = 0 -> bin 0; r = 1 and sqrt(2) -> bin 2; r = 2 -> bin 4 clipped into the last bin.
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(
+            image, center=(2.0, 2.0), max_radius=2.0, bin_width=0.5
+        )
+        np.testing.assert_allclose(res.radii, [0.25, 0.75, 1.25, 1.75], atol=1e-12)
+        np.testing.assert_array_equal(res.counts, [1, 0, 8, 4])
+        # The empty bin reports 0.0; bin 2 = (4*1 + 4*2)/8, bin 3 = d^2 = 4.
+        np.testing.assert_allclose(res.profile, [0.0, 0.0, 1.5, 4.0], rtol=0, atol=1e-12)
+
+    def test_radial_profile_non_multiple_radius_and_default_centre(self):
+        image = _squared_distance_image(5, 2)
+        res = profiling.radial_profile(image, center=(2.0, 2.0), max_radius=2.5)
+        # n_bins = floor(2.5) + 1 = 3: r = 0 | r = 1, sqrt2 (8) | r = 2, sqrt5 (12) ; sqrt8 excluded.
+        np.testing.assert_allclose(res.radii, [0.5, 1.5, 2.5], atol=1e-12)
+        np.testing.assert_array_equal(res.counts, [1, 8, 12])
+
+        # Default centre of a 4x4 image is (1.5, 1.5): 4 pixels at sqrt(.5), 8 at sqrt(2.5),
+        # 4 at sqrt(4.5); the default max radius sqrt(4.5) covers every pixel.
+        flat = profiling.radial_profile(np.ones((4, 4)))
+        np.testing.assert_array_equal(flat.counts, [4, 8, 4])
+        np.testing.assert_allclose(flat.profile, [1.0, 1.0, 1.0], atol=1e-12)
+        np.testing.assert_allclose(flat.std, [0.0, 0.0, 0.0], atol=1e-12)
+
+    def test_radial_profile_rejects_invalid_arguments(self):
+        image = np.ones((5, 5))
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, statistic="mode")
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, bin_width=0.0)
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, pixel_size=-1.0)
+        with pytest.raises(ValueError):
+            profiling.radial_profile(image, max_radius=0.0)
+
+    def test_azimuthal_profile_quadrant_sector_means(self):
+        # 4x4 image, centre (1.5, 1.5): every pixel is off both axes, so each of the 4 sectors is
+        # one quadrant. Sectors run counter-clockwise from +x with screen y down: bin 0 = up-right.
+        image = np.zeros((4, 4))
+        quadrants = {
+            0: (slice(0, 2), slice(2, 4), 10.0),  # up-right
+            1: (slice(0, 2), slice(0, 2), 20.0),  # up-left
+            2: (slice(2, 4), slice(0, 2), 30.0),  # down-left
+            3: (slice(2, 4), slice(2, 4), 40.0),  # down-right
+        }
+        for rows, cols, base in quadrants.values():
+            # inner pixel 100, two middle pixels `base`, outer pixel 1000 (by ring distance).
+            image[rows, cols] = base
+        image[1, 2] = 100.0
+        image[0, 3] = 1000.0  # up-right
+        image[1, 1] = 100.0
+        image[0, 0] = 1000.0  # up-left
+        image[2, 1] = 100.0
+        image[3, 0] = 1000.0  # down-left
+        image[2, 2] = 100.0
+        image[3, 3] = 1000.0  # down-right
+
+        angles, intensities = profiling.azimuthal_profile(image, n_bins=4)
+        np.testing.assert_allclose(angles, [45.0, 135.0, 225.0, 315.0], atol=1e-12)
+        # (100 + 2 base + 1000) / 4 = 275 + base / 2
+        np.testing.assert_allclose(intensities, [280.0, 285.0, 290.0, 295.0], rtol=0, atol=1e-12)
+
+        # Radii in [1, 2] keep only the middle ring r = sqrt(2.5) -> exactly the quadrant base.
+        _, ring = profiling.azimuthal_profile(image, n_bins=4, r_min=1.0, r_max=2.0)
+        np.testing.assert_allclose(ring, [10.0, 20.0, 30.0, 40.0], rtol=0, atol=1e-12)
+
+        # Radians: sector centres are (k + 1/2) * pi/2.
+        angles_rad, _ = profiling.azimuthal_profile(image, n_bins=4, degrees=False)
+        np.testing.assert_allclose(
+            angles_rad, np.array([0.25, 0.75, 1.25, 1.75]) * math.pi, atol=1e-12
+        )
+
+    def test_azimuthal_profile_rejects_invalid_arguments(self):
+        image = np.ones((4, 4))
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, n_bins=0)
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, n_bins=2.5)
+        with pytest.raises(ValueError):
+            profiling.azimuthal_profile(image, r_min=2.0, r_max=1.0)
+
+    @pytest.mark.parametrize("angle_deg", [30.0, -45.0, 35.0, 0.0])
+    def test_structure_tensor_ramp_orientation_is_exact(self, angle_deg):
+        # A linear ramp has a constant gradient, so the smoothed tensor is the exact outer
+        # product (away from the edge-replicated border): orientation = fiber angle, coherency 1,
+        # energy = |grad|^2 = sin^2 + cos^2 = 1.
+        res = profiling.structure_tensor_orientation(_fiber_ramp_2d(angle_deg), degrees=True)
+        assert res.elevation is None
+        inner = _PROFILE_INTERIOR_2D
+        np.testing.assert_allclose(res.orientation[inner], angle_deg, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(res.coherency[inner], 1.0, rtol=0, atol=1e-9)
+        np.testing.assert_allclose(res.energy[inner], 1.0, rtol=0, atol=1e-9)
+
+    def test_structure_tensor_horizontal_and_vertical_fibers(self):
+        yy, xx = np.mgrid[0:41, 0:41].astype(np.float64)
+        inner = _PROFILE_INTERIOR_2D
+        horizontal = profiling.structure_tensor_orientation(
+            np.sin(2.0 * np.pi * yy / 8.0), degrees=True
+        )
+        np.testing.assert_allclose(horizontal.orientation[inner], 0.0, atol=1e-9)
+        vertical = profiling.structure_tensor_orientation(
+            np.sin(2.0 * np.pi * xx / 8.0), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(vertical.orientation[inner]), 90.0, atol=1e-9)
+        for res in (horizontal, vertical):
+            assert np.all(res.coherency[inner] > 1.0 - 1e-9)
+
+        # Radians are the default unit: pi/2 for vertical fibers.
+        rad = profiling.structure_tensor_orientation(np.sin(2.0 * np.pi * xx / 8.0))
+        np.testing.assert_allclose(np.abs(rad.orientation[inner]), 0.5 * math.pi, atol=1e-9)
+
+    def test_structure_tensor_coherency_bounds_and_constant_image(self):
+        rng = np.random.default_rng(5)
+        noisy = profiling.structure_tensor_orientation(rng.normal(0.0, 1.0, (32, 32)))
+        assert np.all(noisy.coherency >= 0.0) and np.all(noisy.coherency <= 1.0)
+        assert np.all(noisy.energy >= 0.0)
+        assert float(noisy.coherency.mean()) < 0.5  # isotropic noise is weakly coherent
+        assert np.all(np.abs(noisy.orientation) <= 0.5 * math.pi + 1e-12)
+
+        for shape in ((12, 14), (6, 7, 8)):
+            flat = profiling.structure_tensor_orientation(np.full(shape, 7.0))
+            for field in (flat.orientation, flat.coherency, flat.energy):
+                np.testing.assert_array_equal(field, np.zeros(shape))
+            if len(shape) == 3:
+                np.testing.assert_array_equal(flat.elevation, np.zeros(shape))
+            else:
+                assert flat.elevation is None
+
+    def test_structure_tensor_3d_fiber_axes(self):
+        inner = _PROFILE_INTERIOR_3D
+        # Fibers along x (constant in x): sheets varying in y and z -> azimuth 0, elevation 0.
+        along_x = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(1, 0, 0), (0, 1, 0)]), degrees=True
+        )
+        np.testing.assert_allclose(along_x.orientation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_x.elevation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_x.coherency[inner], 1.0, atol=1e-6)
+
+        # Fibers along y: in-plane azimuth +-90 degrees, elevation 0.
+        along_y = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(1, 0, 0), (0, 0, 1)]), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(along_y.orientation[inner]), 90.0, atol=1e-6)
+        np.testing.assert_allclose(along_y.elevation[inner], 0.0, atol=1e-6)
+        np.testing.assert_allclose(along_y.coherency[inner], 1.0, atol=1e-6)
+
+        # Fibers along z: elevation +-90 degrees (azimuth is undefined there).
+        along_z = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(0, 1, 0), (0, 0, 1)]), degrees=True
+        )
+        np.testing.assert_allclose(np.abs(along_z.elevation[inner]), 90.0, atol=1e-6)
+        np.testing.assert_allclose(along_z.coherency[inner], 1.0, atol=1e-6)
+
+        # In-plane fibers at +30 deg (direction (cos30, -sin30, 0) in (x, y, z)): the tensor of
+        # the sampled waves is only approximately isotropic, so allow one degree.
+        c30, s30 = math.cos(math.radians(30.0)), 0.5
+        tilted = profiling.structure_tensor_orientation(
+            _fiber_plane_wave_3d([(0, c30, s30), (1, 0, 0)]), degrees=True
+        )
+        np.testing.assert_allclose(tilted.orientation[inner], 30.0, atol=1.0)
+        np.testing.assert_allclose(tilted.elevation[inner], 0.0, atol=1e-6)
+
+    def test_directionality_histogram_hand_built_fields(self):
+        shape = (2, 2)
+        # All fibers at +35 deg: one-hot histogram well inside the [30, 50) bin of 9 bins of 20 deg.
+        uniform = profiling.OrientationField(
+            orientation=np.full(shape, math.radians(35.0)),
+            coherency=np.ones(shape),
+            energy=np.ones(shape),
+        )
+        res = profiling.directionality_histogram(uniform, n_bins=9)
+        np.testing.assert_allclose(res.angles_deg, -90.0 + 20.0 * (np.arange(9) + 0.5), atol=1e-12)
+        expected = np.zeros(9)
+        expected[6] = 1.0
+        np.testing.assert_allclose(res.histogram, expected, atol=1e-12)
+        assert res.dominant_angle_deg == pytest.approx(35.0, abs=1e-9)
+        assert res.order_parameter == pytest.approx(1.0, abs=1e-12)
+        assert res.dispersion_deg == pytest.approx(0.0, abs=1e-6)
+
+        # Orthogonal fibers (0 and 90 degrees) of equal weight cancel: order 0, dispersion
+        # sqrt(0.5) * 90 degrees about the (default 0) dominant angle.
+        crossed = profiling.OrientationField(
+            orientation=np.radians([[0.0, 90.0], [0.0, 90.0]]),
+            coherency=np.ones(shape),
+            energy=np.ones(shape),
+        )
+        res = profiling.directionality_histogram(crossed, n_bins=6)
+        assert res.order_parameter == pytest.approx(0.0, abs=1e-12)
+        assert res.dominant_angle_deg == 0.0
+        assert res.dispersion_deg == pytest.approx(90.0 / math.sqrt(2.0), abs=1e-9)
+        # +90 wraps to -90: 6 bins of 30 degrees put -90 in bin 0 and 0 in bin 3.
+        np.testing.assert_allclose(res.histogram, [0.5, 0, 0, 0.5, 0, 0], atol=1e-12)
+
+    def test_directionality_histogram_coherency_weighting(self):
+        # Fibers at 0 and 45 deg with coherency 1 and 1/2, unit energy: weights 2/3 and 1/3.
+        field = profiling.OrientationField(
+            orientation=np.radians([0.0, 45.0]),
+            coherency=np.array([1.0, 0.5]),
+            energy=np.array([1.0, 1.0]),
+        )
+        res = profiling.directionality_histogram(field, n_bins=6)
+        np.testing.assert_allclose(res.angles_deg, [-75, -45, -15, 15, 45, 75], atol=1e-12)
+        np.testing.assert_allclose(
+            res.histogram, [0, 0, 0, 2.0 / 3.0, 1.0 / 3.0, 0], rtol=0, atol=1e-12
+        )
+        # Nematic order: c2 = 2/3 cos(0) + 1/3 cos(90), s2 = 1/3 sin(90).
+        assert res.order_parameter == pytest.approx(math.hypot(2.0 / 3.0, 1.0 / 3.0), abs=1e-12)
+        assert res.dominant_angle_deg == pytest.approx(
+            math.degrees(0.5 * math.atan2(1.0 / 3.0, 2.0 / 3.0)), abs=1e-9
+        )
+        unweighted = profiling.directionality_histogram(field, n_bins=6, weight_by_coherency=False)
+        np.testing.assert_allclose(unweighted.histogram, [0, 0, 0, 0.5, 0.5, 0], atol=1e-12)
+
+    def test_directionality_histogram_from_image_and_empty_weight(self):
+        yy, _ = np.mgrid[0:41, 0:41].astype(np.float64)
+        res = profiling.directionality_histogram(np.sin(2.0 * np.pi * yy / 8.0), n_bins=90)
+        assert float(res.histogram.sum()) == pytest.approx(1.0, abs=1e-12)
+        assert res.order_parameter == pytest.approx(1.0, abs=1e-9)
+        assert res.dominant_angle_deg == pytest.approx(0.0, abs=1e-6)
+        # Horizontal fibers fall on the 0-degree edge between bins 44 and 45.
+        assert float(res.histogram[44] + res.histogram[45]) == pytest.approx(1.0, abs=1e-12)
+
+        blank = profiling.directionality_histogram(np.full((9, 9), 3.0), n_bins=12)
+        np.testing.assert_array_equal(blank.histogram, np.zeros(12))
+        assert (blank.dominant_angle_deg, blank.dispersion_deg, blank.order_parameter) == (0.0, 0.0, 0.0)
+
+
+def test_scipy_profiling_gaussian_smoothing_and_radial_means_match_ndimage():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(19)
+    image = rng.normal(0.0, 1.0, (40, 40))
+    # sigma = 2: ceil(4 sigma) == int(4 sigma + 0.5) == 8, so the kernels coincide; both
+    # normalise to unit sum and replicate the edge pixels ("nearest").
+    ours = profiling._gaussian_smooth(image, 2.0)
+    theirs = ndimage.gaussian_filter(image, 2.0, mode="nearest", truncate=4.0)
+    np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-12)
+
+    # Radial means about an integer centre equal ndimage.mean over floor(distance) labels.
+    yy, xx = np.mgrid[0:41, 0:41]
+    dist = np.hypot(yy - 20.0, xx - 20.0)
+    values = rng.normal(5.0, 2.0, (41, 41))
+    res = profiling.radial_profile(values, center=(20.0, 20.0), max_radius=15.0)
+    labels = np.floor(dist).astype(int)
+    labels[dist > 15.0] = -1
+    labels = np.where(labels < 0, 0, np.minimum(labels, 14) + 1)
+    expected = ndimage.mean(values, labels=labels, index=np.arange(1, 16))
+    np.testing.assert_allclose(res.profile, expected, rtol=0, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 20. Classify (feature bank, forest evaluation, metrics, JSON round trip)
+# ---------------------------------------------------------------------------
+
+
+def _discrete_gaussian_kernel(sigma):
+    """Normalised Gaussian taps `exp(-i^2 / 2 sigma^2)` for `|i| <= ceil(3 sigma)` (classify's)."""
+    rad = max(1, int(math.ceil(3.0 * sigma)))
+    offsets = np.arange(-rad, rad + 1, dtype=np.float64)
+    taps = np.exp(-0.5 * (offsets / sigma) ** 2)
+    return offsets, taps / taps.sum()
+
+
+# Hand-built CART tree, all probabilities dyadic: root splits on feature 1 at 0.5; its right child
+# splits on feature 0 at -0.25. Rows with `f <= threshold` go left (inclusive).
+_BRANCHED_TREE = {
+    "feature": [1, -1, 0, -1, -1],
+    "threshold": [0.5, 0.0, -0.25, 0.0, 0.0],
+    "left": [1, -1, 3, -1, -1],
+    "right": [2, -1, 4, -1, -1],
+    "probs": [[0.5, 0.5], [1.0, 0.0], [0.5, 0.5], [0.75, 0.25], [0.0, 1.0]],
+}
+_LEAF_TREE = {
+    "feature": [-1],
+    "threshold": [0.0],
+    "left": [-1],
+    "right": [-1],
+    "probs": [[0.25, 0.75]],
+}
+
+
+class TestClassifyValidation:
+    def test_reflect_indices_are_mirror_without_edge_repeat(self):
+        np.testing.assert_array_equal(classify._reflect_indices(4, 2), [2, 1, 0, 1, 2, 3, 2, 1])
+        # Pads longer than the axis keep reflecting back and forth with period 2 (n - 1).
+        np.testing.assert_array_equal(
+            classify._reflect_indices(3, 5), [1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1]
+        )
+        np.testing.assert_array_equal(classify._reflect_indices(1, 2), [0, 0, 0, 0, 0])
+        # numpy's "reflect" padding is the same mirror.
+        base = np.arange(6)
+        np.testing.assert_array_equal(
+            base[classify._reflect_indices(6, 3)], np.pad(base, 3, mode="reflect")
+        )
+
+    def test_central_and_second_differences_with_reflection(self):
+        values = np.array([1.0, 4.0, 9.0, 16.0])
+        # Padded with mirror: [4, 1, 4, 9, 16, 9].
+        np.testing.assert_array_equal(classify._central_diff_axis(values, 0), [0.0, 4.0, 6.0, 0.0])
+        np.testing.assert_array_equal(
+            classify._second_diff_axis(values, 0), [6.0, 2.0, 2.0, -14.0]
+        )
+        # Single-sample axes have no neighbours.
+        np.testing.assert_array_equal(classify._central_diff_axis(np.array([5.0]), 0), [0.0])
+        np.testing.assert_array_equal(classify._second_diff_axis(np.array([5.0]), 0), [0.0])
+        # The axis argument is honoured on a 2D array.
+        grid = np.tile(values, (3, 1))
+        np.testing.assert_array_equal(
+            classify._second_diff_axis(grid, 1), np.tile([6.0, 2.0, 2.0, -14.0], (3, 1))
+        )
+        np.testing.assert_array_equal(classify._second_diff_axis(grid, 0), np.zeros((3, 4)))
+
+    def test_gaussian_blur_is_normalised_separable_and_sigma_zero_is_identity(self):
+        rng = np.random.default_rng(20)
+        image = rng.normal(0.0, 1.0, (9, 11))
+        same = classify._gaussian_blur_nd(image, 0)
+        np.testing.assert_array_equal(same, image)
+        assert same is not image  # a copy, never an alias
+
+        # Impulse response far from the borders is the outer product of the normalised taps.
+        impulse = np.zeros((21, 21))
+        impulse[10, 10] = 1.0
+        offsets, taps = _discrete_gaussian_kernel(1.0)
+        rad = len(offsets) // 2
+        blurred = classify._gaussian_blur_nd(impulse, 1.0)
+        np.testing.assert_allclose(
+            blurred[10 - rad : 11 + rad, 10 - rad : 11 + rad], np.outer(taps, taps), atol=1e-15
+        )
+        assert float(blurred.sum()) == pytest.approx(1.0, abs=1e-12)
+
+        # Constants are preserved at the borders too (mirror reflection, unit-sum kernel).
+        np.testing.assert_allclose(
+            classify._gaussian_blur_nd(np.full((7, 5), 3.5), 2.0), 3.5, rtol=0, atol=1e-12
+        )
+
+    def test_sigma_validation_rejects_non_positive_and_malformed(self):
+        for bad in ([0.0], [-1.0], [1.0, 0.0], [float("nan")], [float("inf")], [True], ["1"], [], "1"):
+            with pytest.raises(ValueError):
+                classify._validate_sigmas(bad)
+        assert classify._validate_sigmas([1, 2.5, np.float32(4.0)]) == (1.0, 2.5, 4.0)
+        with pytest.raises(ValueError):
+            classify.extract_pixel_features_2d(np.zeros((8, 8)), sigmas=[0])
+        with pytest.raises(ValueError):
+            classify.extract_pixel_features_2d(np.zeros((8, 8)), features=["bogus"])
+
+    def test_quadratic_surface_features_are_exact(self):
+        # f = a y^2/2 + b y x + c x^2/2. A mirror-boundary Gaussian leaves the interior Hessian
+        # untouched and raises the surface by (a + c)/2 * v (v = discrete kernel variance), so
+        # the second differences give a, c, the mixed central difference gives b: exactly.
+        a, b, c = 2.0, 1.0, -1.0
+        surface = _quadratic_2d(a, b, c, shape=(48, 48))
+        sigmas = (1.0, 2.0)
+        stack, names = classify.extract_pixel_features_2d(
+            surface, sigmas=sigmas, features=("gaussian", "laplacian", "hessian")
+        )
+        assert stack.dtype == np.float32 and stack.shape == (8, 48, 48)
+        assert names == (
+            "gaussian_s1", "laplacian_s1", "hessian_l1_s1", "hessian_l2_s1",
+            "gaussian_s2", "laplacian_s2", "hessian_l1_s2", "hessian_l2_s2",
+        )  # fmt: skip
+        inner = (slice(10, -10), slice(10, -10))
+        half_trace, radius = 0.5 * (a + c), math.hypot(0.5 * (a - c), b)
+        for k, sigma in enumerate(sigmas):
+            gauss, lap, l1, l2 = stack[4 * k : 4 * k + 4]
+            s2 = sigma * sigma
+            offsets, taps = _discrete_gaussian_kernel(sigma)
+            variance = float(np.sum(taps * offsets**2))
+            np.testing.assert_allclose(
+                gauss[inner], (surface + 0.5 * (a + c) * variance)[inner], rtol=0, atol=2e-3
+            )
+            np.testing.assert_allclose(lap[inner], s2 * (a + c), rtol=0, atol=1e-5)
+            # Eigenvalues of s^2 [[a, b], [b, c]], ordered l1 >= l2.
+            np.testing.assert_allclose(l1[inner], s2 * (half_trace + radius), rtol=0, atol=1e-5)
+            np.testing.assert_allclose(l2[inner], s2 * (half_trace - radius), rtol=0, atol=1e-5)
+            assert np.all(l1 >= l2)
+
+    def test_linear_ramp_gradient_and_constant_image_features(self):
+        yy, xx = np.mgrid[0:40, 0:40].astype(np.float64)
+        stack, names = classify.extract_pixel_features_2d(
+            3.0 * xx + 4.0 * yy, sigmas=(1.0,), features=("gradient",)
+        )
+        assert names == ("gradient_s1",)
+        np.testing.assert_allclose(stack[0][8:-8, 8:-8], 5.0, rtol=0, atol=1e-4)
+
+        flat, flat_names = classify.extract_pixel_features_2d(np.full((24, 24), 6.0), sigmas=(1.0,))
+        assert flat_names[0] == "gaussian_s1"
+        for name, plane in zip(flat_names, flat, strict=True):
+            expected = 6.0 if name.startswith("gaussian") else 0.0
+            np.testing.assert_allclose(plane, expected, rtol=0, atol=1e-6, err_msg=name)
+
+    def test_compute_metrics_with_unequal_and_absent_classes(self):
+        # Class 2 never occurs and is never predicted: its F1 and IoU are 0/0 -> 0.0 (counted
+        # in the macro average over all three classes).
+        y_true = np.array([0, 0, 0, 0, 0, 1, 1, 1])
+        y_pred = np.array([0, 0, 0, 0, 1, 1, 1, 0])
+        metrics = classify._compute_metrics(
+            y_true, y_pred, 3, 0.5, ("fa", "fb"), np.array([1.0, 3.0])
+        )
+        np.testing.assert_array_equal(metrics.confusion_matrix, [[4, 1, 0], [1, 2, 0], [0, 0, 0]])
+        assert metrics.accuracy == pytest.approx(6.0 / 8.0, abs=1e-15)
+        # class 0: tp 4, fp 1, fn 1; class 1: tp 2, fp 1, fn 1.
+        assert metrics.macro_f1 == pytest.approx((8.0 / 10.0 + 4.0 / 6.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.mean_iou == pytest.approx((4.0 / 6.0 + 2.0 / 4.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.oob_accuracy == 0.5
+        assert metrics.feature_importances == {"fa": 0.25, "fb": 0.75}
+
+        # A class that is predicted but absent from the truth has tp = 0 -> F1 = IoU = 0.
+        metrics = classify._compute_metrics(
+            np.array([0, 0, 1, 1]), np.array([0, 2, 1, 1]), 3, None, ("f",), np.zeros(1)
+        )
+        np.testing.assert_array_equal(metrics.confusion_matrix, [[1, 0, 1], [0, 2, 0], [0, 0, 0]])
+        assert metrics.accuracy == 0.75
+        assert metrics.macro_f1 == pytest.approx((2.0 / 3.0 + 1.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.mean_iou == pytest.approx((0.5 + 1.0 + 0.0) / 3.0, abs=1e-15)
+        assert metrics.oob_accuracy is None
+        assert metrics.feature_importances == {"f": 0.0}  # zero raw importance stays zero
+
+        empty = classify._compute_metrics(
+            np.array([], dtype=np.int64), np.array([], dtype=np.int64), 2, None, ("f",), np.zeros(1)
+        )
+        assert empty.accuracy == 0.0 and empty.macro_f1 == 0.0 and empty.mean_iou == 0.0
+        np.testing.assert_array_equal(empty.confusion_matrix, np.zeros((2, 2)))
+
+    def test_evaluate_tree_exact_dyadic_leaves(self):
+        # Leaf-only tree: every sample receives the root probabilities.
+        rows = np.array([[0.0, 5.0, -3.0], [1.0, -1.0, 2.0]])
+        np.testing.assert_array_equal(
+            classify._evaluate_tree(_LEAF_TREE, rows), np.tile([0.25, 0.75], (3, 1))
+        )
+        # Columns are (f0, f1) per sample.
+        rows = np.array(
+            [
+                [9.0, -0.25, 0.0, -1.0, 0.0],  # f0
+                [0.5, 0.75, 0.75, 0.25, -7.0],  # f1
+            ]
+        )
+        # f1 <= 0.5 -> leaf 1 (equality goes left); else f0 <= -0.25 -> leaf 3, otherwise leaf 4.
+        expected = [[1.0, 0.0], [0.75, 0.25], [0.0, 1.0], [1.0, 0.0], [1.0, 0.0]]
+        np.testing.assert_array_equal(classify._evaluate_tree(_BRANCHED_TREE, rows), expected)
+        assert classify._evaluate_tree(_BRANCHED_TREE, np.empty((2, 0))).shape == (0, 2)
+
+    def test_evaluate_forest_averages_trees_and_rows_sum_to_one(self):
+        rows = np.array([[0.0, -0.25, 3.0], [0.9, 0.9, 0.1]])
+        forest = classify._evaluate_forest([_LEAF_TREE, _BRANCHED_TREE], rows)
+        assert forest.dtype == np.float32 and forest.shape == (3, 2)
+        # Branched tree gives leaf 4 = [0, 1], leaf 3 = [.75, .25], leaf 1 = [1, 0] on the rows.
+        expected = 0.5 * (
+            np.array([[0.25, 0.75]] * 3) + np.array([[0.0, 1.0], [0.75, 0.25], [1.0, 0.0]])
+        )
+        np.testing.assert_array_equal(forest, expected.astype(np.float32))
+        np.testing.assert_allclose(forest.sum(axis=1), 1.0, atol=1e-6)
+        assert classify._evaluate_forest([_LEAF_TREE], np.empty((2, 0))).shape == (0, 2)
+        with pytest.raises(ValueError):
+            classify._evaluate_forest([], rows)
+
+        # A forest trained from scratch also yields float32 rows summing to 1.
+        rng = np.random.default_rng(3)
+        x = np.stack([np.linspace(-1.0, 1.0, 40), rng.normal(0.0, 1.0, 40)], axis=1)
+        y = (x[:, 0] > 0.0).astype(np.int32)
+        trees, metrics = classify._train_random_forest(
+            x, y, 2, ("f0", "f1"), n_trees=7, max_depth=4, min_samples_leaf=1, seed=11
+        )
+        probs = classify._evaluate_forest(trees, np.ascontiguousarray(x.T))
+        np.testing.assert_allclose(probs.sum(axis=1), 1.0, atol=1e-6)
+        assert int(metrics.confusion_matrix.sum()) == 40
+        assert metrics.accuracy == pytest.approx(float(np.trace(metrics.confusion_matrix)) / 40.0)
+        assert metrics.accuracy >= 0.9
+        assert sum(metrics.feature_importances.values()) == pytest.approx(1.0, abs=1e-12)
+        assert metrics.feature_importances["f0"] > metrics.feature_importances["f1"]
+
+    def test_classifier_json_round_trip_is_exact(self):
+        # Pixel model built by hand around the dyadic trees and a computed metrics record.
+        metrics = classify._compute_metrics(
+            np.array([0, 0, 1, 1]), np.array([0, 1, 1, 1]), 2, 0.75, ("f0", "f1"), np.array([1.0, 1.0])
+        )
+        pixel = classify.PixelClassifierModel(
+            trees=[_LEAF_TREE, _BRANCHED_TREE],
+            classes=(1, 2),
+            class_names=("bg", "fg"),
+            feature_names=("f0", "f1"),
+            sigmas=(1.0, 2.5),
+            features=("gaussian", "hessian"),
+            ndim=2,
+            metrics=metrics,
+            seed=7,
+        )
+        text = classify.classifier_to_json(pixel)
+        loaded = classify.classifier_from_json(text)
+        assert isinstance(loaded, classify.PixelClassifierModel)
+        assert loaded.trees == pixel.trees
+        assert (loaded.classes, loaded.class_names, loaded.feature_names) == (
+            pixel.classes, pixel.class_names, pixel.feature_names,
+        )  # fmt: skip
+        assert (loaded.sigmas, loaded.features, loaded.ndim, loaded.seed) == (
+            pixel.sigmas, pixel.features, 2, 7,
+        )  # fmt: skip
+        assert loaded.metrics.accuracy == metrics.accuracy
+        assert loaded.metrics.oob_accuracy == 0.75
+        np.testing.assert_array_equal(loaded.metrics.confusion_matrix, metrics.confusion_matrix)
+        assert loaded.metrics.feature_importances == metrics.feature_importances
+        assert classify.classifier_to_json(loaded) == text  # text-level fixed point
+
+        rng = np.random.default_rng(1)
+        rows = rng.normal(0.0, 1.0, (2, 50))
+        np.testing.assert_array_equal(
+            classify._evaluate_forest(loaded.trees, rows),
+            classify._evaluate_forest(pixel.trees, rows),
+        )
+
+    def test_object_classifier_prediction_survives_json_round_trip(self, tmp_path):
+        rng = np.random.default_rng(8)
+        area = np.concatenate([rng.normal(20.0, 2.0, 30), rng.normal(60.0, 2.0, 30)])
+        circ = rng.uniform(0.0, 1.0, 60)
+        rows = [{"Area": float(a), "Circ": float(c)} for a, c in zip(area, circ, strict=True)]
+        labels = ["small"] * 30 + ["large"] * 30
+        model = classify.train_object_classifier(rows, labels, n_trees=9, seed=5)
+        assert model.classes == ("large", "small")  # sorted class order
+        before, before_probs = classify.predict_object_classes(
+            model, rows, return_probabilities=True
+        )
+        assert float(np.mean(before == np.array(labels))) >= 0.95
+        np.testing.assert_allclose(before_probs.sum(axis=1), 1.0, atol=1e-6)
+
+        path = tmp_path / "object_model.json"
+        text = classify.classifier_to_json(model, path)
+        assert path.read_text(encoding="utf-8") == text
+        for source in (text, str(path), path):
+            loaded = classify.classifier_from_json(source)
+            assert isinstance(loaded, classify.ObjectClassifierModel)
+            after, after_probs = classify.predict_object_classes(
+                loaded, rows, return_probabilities=True
+            )
+            np.testing.assert_array_equal(after, before)
+            np.testing.assert_array_equal(after_probs, before_probs)  # bitwise float32
+        with pytest.raises(TypeError):
+            classify.classifier_to_json("not a model")
+        with pytest.raises(ValueError):
+            classify.classifier_from_json('{"version": 1}')
+
+
+def test_scipy_classify_gaussian_reflection():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(21)
+    image = rng.normal(0.0, 1.0, (17, 13))
+    # Integer sigma: ceil(3 sigma) == int(3 sigma + 0.5) == scipy's radius at truncate=3, and
+    # scipy's "mirror" mode is the same edge-excluding reflection as `_reflect_indices`.
+    for sigma in (1, 2):
+        ours = classify._gaussian_blur_nd(image, float(sigma))
+        theirs = ndimage.gaussian_filter(image, sigma, mode="mirror", truncate=3.0)
+        np.testing.assert_allclose(ours, theirs, rtol=0, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 21. Auto Threshold (histogram masking, polarity/endpoint rules, method controls)
+# ---------------------------------------------------------------------------
+
+
+def _two_box_image():
+    """420 pixels: ten of each grey level in `40..60` and `190..210` (two flat, symmetric modes)."""
+    levels = np.concatenate([np.arange(40, 61), np.arange(190, 211)])
+    return np.repeat(levels, 10).astype(np.uint8).reshape(20, 21)
+
+
+def _otsu_between_class_variance(hist):
+    """Brute-force `w0 w1 (m0 - m1)^2` for every cut `t = 0..254` (class 0 is `level <= t`)."""
+    counts = np.asarray(hist, dtype=np.float64)
+    levels = np.arange(256, dtype=np.float64)
+    total = counts.sum()
+    out = np.zeros(255)
+    for t in range(255):
+        n0 = counts[: t + 1].sum()
+        n1 = total - n0
+        if n0 == 0 or n1 == 0:
+            continue
+        m0 = float((levels[: t + 1] * counts[: t + 1]).sum() / n0)
+        m1 = float((levels[t + 1 :] * counts[t + 1 :]).sum() / n1)
+        out[t] = (n0 / total) * (n1 / total) * (m0 - m1) ** 2
+    return out
+
+
+@contextlib.contextmanager
+def _auto_threshold_session():
+    """Context manager saving/restoring `auto_threshold._default_*` and `Auto Threshold` command."""
+    from pyfiji.ij1 import executer, macro
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    default_names = [name for name in vars(auto_threshold) if name.startswith("_default_")]
+    saved_defaults = {name: getattr(auto_threshold, name) for name in default_names}
+    saved_cmd = executer.COMMANDS.get("Auto Threshold")
+    saved_derived = executer.DERIVED_FROM.get("Auto Threshold")
+    WindowManager.reset()
+    IJ.logs.clear()
+    macro.reset()
+    try:
+        yield saved_defaults
+    finally:
+        for name, value in saved_defaults.items():
+            setattr(auto_threshold, name, value)
+        WindowManager.reset()
+        IJ.logs.clear()
+        macro.reset()
+        if saved_cmd is None:
+            executer.COMMANDS.pop("Auto Threshold", None)
+        else:
+            executer.COMMANDS["Auto Threshold"] = saved_cmd
+        if saved_derived is None:
+            executer.DERIVED_FROM.pop("Auto Threshold", None)
+        else:
+            executer.DERIVED_FROM["Auto Threshold"] = saved_derived
+
+
+@pytest.fixture
+def auto_threshold_state():
+    """Run a test against a clean `Auto Threshold` registry/session, restoring it afterwards."""
+    with _auto_threshold_session() as saved_defaults:
+        yield saved_defaults
+
+
+def _run_auto_threshold(pixels, options):
+    """Install the command, run it on a fresh 8-bit image through the macro seam, return the imp."""
+    from pyfiji.ij1 import executer
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.window_manager import WindowManager
+
+    auto_threshold.install()
+    imp = ImagePlus("two_box.tif", pixels.copy())
+    WindowManager.set_current_image(imp)
+    executer.run_with_options("Auto Threshold", options)
+    return imp
+
+
+class TestAutoThresholdValidation:
+    @staticmethod
+    def _counting_image():
+        arr = np.zeros((6, 6), dtype=np.uint8)
+        arr[3:5, :] = 128
+        arr[5, :] = 255
+        arr[5, 0] = 7
+        return arr
+
+    def test_compute_histogram_counts_masks_and_roi_bounding_box(self):
+        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1.image_plus import ImagePlus
+
+        imp = ImagePlus("counting.tif", self._counting_image())
+        hist = auto_threshold.compute_histogram(imp)
+        assert len(hist) == 256 and sum(hist) == 36
+        assert (hist[0], hist[7], hist[128], hist[255]) == (18, 1, 12, 5)
+        assert sum(hist) == hist[0] + hist[7] + hist[128] + hist[255]
+
+        black = auto_threshold.compute_histogram(imp, ignore_black=True)
+        assert (black[0], black[7], black[128], black[255]) == (0, 1, 12, 5)
+        white = auto_threshold.compute_histogram(imp, ignore_white=True)
+        assert (white[0], white[7], white[128], white[255]) == (18, 1, 12, 0)
+        both = auto_threshold.compute_histogram(imp, ignore_black=True, ignore_white=True)
+        assert (both[0], both[255], sum(both)) == (0, 0, 13)
+
+        # Rectangle x=1..3, y=2..4: one row of 0s (3 px) and two rows of 128 (6 px).
+        imp.roi = roi_module.Roi(x=1, y=2, width=3, height=3)
+        boxed = auto_threshold.compute_histogram(imp)
+        assert (boxed[0], boxed[128], sum(boxed)) == (3, 6, 9)
+        # The ROI is clipped to the image: x=4..7 of 6 columns leaves columns 4..5.
+        imp.roi = roi_module.Roi(x=4, y=4, width=4, height=4)
+        clipped = auto_threshold.compute_histogram(imp)
+        assert (clipped[128], clipped[255], sum(clipped)) == (2, 2, 4)
+
+    def test_compute_histogram_stack_modes(self):
+        from pyfiji.ij1.image_plus import ImagePlus
+
+        first = self._counting_image()
+        second = np.full((6, 6), 200, dtype=np.uint8)
+        imp = ImagePlus("stack.tif", np.stack([first, second], axis=0))
+        assert imp.stack_size() == 2
+
+        single = auto_threshold.compute_histogram(imp)  # current slice (1)
+        assert single[200] == 0 and sum(single) == 36
+        pooled = auto_threshold.compute_histogram(imp, use_stack_histogram=True)
+        assert pooled[200] == 36 and pooled[0] == 18 and pooled[128] == 12 and sum(pooled) == 72
+        slice_two = auto_threshold.compute_histogram(imp, slice_index=2)
+        assert slice_two[200] == 36 and sum(slice_two) == 36
+        # Masking applies after pooling.
+        masked = auto_threshold.compute_histogram(
+            imp, use_stack_histogram=True, ignore_black=True, ignore_white=True
+        )
+        assert (masked[0], masked[255], masked[200], sum(masked)) == (0, 0, 36, 49)
+
+    def test_threshold_bounds_follow_object_polarity(self):
+        assert auto_threshold._threshold_bounds(60, True) == (61.0, 255.0)
+        assert auto_threshold._threshold_bounds(60, False) == (0.0, 60.0)
+        assert auto_threshold._threshold_bounds(0, True) == (1.0, 255.0)
+        assert auto_threshold._threshold_bounds(0, False) == (0.0, 0.0)
+        # Out-of-range thresholds clamp to 0..255.
+        assert auto_threshold._threshold_bounds(-5, False) == (0.0, 0.0)
+        assert auto_threshold._threshold_bounds(300, False) == (0.0, 255.0)
+        assert auto_threshold._threshold_bounds(300, True) == (255.0, 255.0)
+        # Endpoint: with t = 255 and white objects the *displayed* range clamps to [255, 255],
+        # although no pixel can exceed 255, so the binarised mask is empty.
+        assert auto_threshold._threshold_bounds(255, True) == (255.0, 255.0)
+        plane = np.array([[0, 254, 255]], dtype=np.uint8)
+        np.testing.assert_array_equal(auto_threshold._binarize_plane(plane, 255, True), [[0, 0, 0]])
+        np.testing.assert_array_equal(
+            auto_threshold._binarize_plane(plane, 255, False), [[255, 255, 255]]
+        )
+
+    def test_binarize_plane_equality_and_polarity(self):
+        plane = np.array([[0, 59, 60], [61, 200, 255]], dtype=np.uint8)
+        bright = auto_threshold._binarize_plane(plane, 60, True)
+        dark = auto_threshold._binarize_plane(plane, 60, False)
+        assert bright.dtype == np.uint8 and dark.dtype == np.uint8
+        # Pixels equal to t are background for white objects (plane > t) but objects otherwise.
+        np.testing.assert_array_equal(bright, [[0, 0, 0], [255, 255, 255]])
+        np.testing.assert_array_equal(dark, [[255, 255, 255], [0, 0, 0]])
+        np.testing.assert_array_equal(bright, 255 - dark)  # exact complements for any t
+        # The binarised mask agrees with the reported bounds: lower <= pixel <= upper.
+        for white in (True, False):
+            lower, upper = auto_threshold._threshold_bounds(60, white)
+            expected = np.where((plane >= lower) & (plane <= upper), 255, 0)
+            np.testing.assert_array_equal(auto_threshold._binarize_plane(plane, 60, white), expected)
+
+    def test_method_thresholds_on_symmetric_two_box_histogram(self):
+        from pyfiji.ij1 import auto_thresholder
+
+        pixels = _two_box_image()
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        assert sum(hist) == 420 and hist[40] == 10 and hist[210] == 10
+        # Otsu: between-class variance is flat on 60..189; the first maximiser is level 60.
+        variance = _otsu_between_class_variance(hist)
+        plateau = np.flatnonzero(variance == variance.max())
+        assert (plateau[0], plateau[-1]) == (60, 189)
+        assert auto_thresholder.get_threshold("Otsu", hist) == 60
+        # Mean and IsoData: the symmetric modes have means 50 and 200 -> global mean and the
+        # IsoData fixed point (50 + 200) / 2 are both 125.
+        assert auto_thresholder.get_threshold("Mean", hist) == 125
+        assert auto_thresholder.get_threshold("IsoData", hist) == 125
+        # Pinned regression controls for the geometric methods on the same histogram.
+        assert auto_thresholder.get_threshold("Triangle", hist) == 62
+        assert auto_thresholder.get_threshold("Moments", hist) == 190
+
+    @pytest.mark.parametrize(
+        ("method", "threshold"),
+        [("Otsu", 60), ("Mean", 125), ("IsoData", 125), ("Triangle", 62), ("Moments", 190)],
+    )
+    def test_run_binarises_with_method_threshold(self, auto_threshold_state, method, threshold):
+        pixels = _two_box_image()
+        white = _run_auto_threshold(pixels, f"method={method} white")
+        np.testing.assert_array_equal(white.plane(), np.where(pixels > threshold, 255, 0))
+        assert (white.min_threshold, white.max_threshold) == (float(threshold + 1), 255.0)
+
+        dark = _run_auto_threshold(pixels, f"method={method}")
+        np.testing.assert_array_equal(dark.plane(), np.where(pixels <= threshold, 255, 0))
+        assert (dark.min_threshold, dark.max_threshold) == (0.0, float(threshold))
+
+    def test_run_set_threshold_keeps_pixels_and_macro_does_not_touch_defaults(
+        self, auto_threshold_state
+    ):
+        pixels = _two_box_image()
+        imp = _run_auto_threshold(pixels, "method=Otsu white set_threshold")
+        np.testing.assert_array_equal(imp.plane(), pixels)
+        assert imp.is_threshold()
+        assert (imp.min_threshold, imp.max_threshold) == (61.0, 255.0)
+        # Macro invocations never mutate the session-sticky dialog defaults.
+        for name, value in auto_threshold_state.items():
+            assert getattr(auto_threshold, name) == value, name
+
+    def test_run_ignore_black_changes_the_histogram_the_method_sees(self, auto_threshold_state):
+        from pyfiji.ij1 import auto_thresholder
+
+        pixels = _two_box_image()
+        pixels[0, :] = 0  # 21 black pixels on top of the two boxes
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        masked = list(hist)
+        masked[0] = 0
+        t_all = auto_thresholder.get_threshold("Mean", hist)
+        t_masked = auto_thresholder.get_threshold("Mean", masked)
+        assert t_all < t_masked  # the 21 black pixels pull the Mean down
+        imp = _run_auto_threshold(pixels, "method=Mean white ignore_black")
+        np.testing.assert_array_equal(imp.plane(), np.where(pixels > t_masked, 255, 0))
+
+    def test_default_globals_are_restored_between_tests(self, auto_threshold_state):
+        assert auto_threshold._default_method == "Default"
+        assert auto_threshold._default_white is True
+        assert auto_threshold._default_ignore_black is False
+        assert auto_threshold._default_use_stack_histogram is False
+
+        with _auto_threshold_session():
+            auto_threshold._default_method = "Otsu"
+            auto_threshold._default_white = False
+            assert auto_threshold._default_method == "Otsu"
+
+        assert auto_threshold._default_method == "Default"
+        assert auto_threshold._default_white is True
+
+
+def test_skimage_auto_threshold_otsu_matches():
+    filters = pytest.importorskip("skimage.filters")
+    from pyfiji.ij1 import auto_thresholder
+
+    rng = np.random.default_rng(21)
+    noisy = np.clip(
+        np.concatenate([rng.normal(70.0, 12.0, 4000), rng.normal(170.0, 12.0, 4000)]), 0, 255
+    ).astype(np.uint8)
+    for pixels in (noisy.reshape(80, 100), _two_box_image()):
+        hist = [int(v) for v in np.bincount(pixels.ravel(), minlength=256)]
+        ours = auto_thresholder.get_threshold("Otsu", hist)
+        theirs = int(filters.threshold_otsu(pixels))
+        # Both maximise the between-class variance (ties may resolve to different plateau cuts).
+        variance = _otsu_between_class_variance(hist)
+        assert variance[ours] == pytest.approx(variance.max(), rel=1e-12)
+        assert variance[theirs] == pytest.approx(variance.max(), rel=1e-12)
+        # Both treat the threshold as the last level of the lower class.
+        assert (pixels > ours).sum() == sum(hist[ours + 1 :])
+    # Exact value on an untied noisy histogram.
+    hist = [int(v) for v in np.bincount(noisy, minlength=256)]
+    variance = _otsu_between_class_variance(hist)
+    if np.count_nonzero(variance == variance.max()) == 1:
+        assert auto_thresholder.get_threshold("Otsu", hist) == int(filters.threshold_otsu(noisy))
 
 
 # ---------------------------------------------------------------------------
