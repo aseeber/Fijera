@@ -90,7 +90,7 @@ Fiji boundaries:
 - **TIFF compression 7 (JPEG-in-TIFF)**:
   ImageJ 1.54p's `ImageReader` has no JPEG-in-TIFF decoder. `TiffDecoder` rejects
   compression 7 except for a thumbnail path for images narrower than 500 pixels
-  (`TiffDecoder.java:437–443`). That path leaves the compression set to
+  (`TiffDecoder.java:510–515`). That path leaves the compression set to
   `COMPRESSION_NONE`, so the reader interprets the JPEG stream as raw pixels and
   can display garbage. Fijera's `opener.refuse_compression` raises `NotTranscribed`
   for code 7 at every width to avoid returning those pixels. Workflow `9.35`
@@ -109,10 +109,13 @@ Fiji boundaries:
 
 ## 3. Branch-Level Refusals & Named Absences
 
-At Wave 11 (2026-12-13), the `port_barrier` census scanned 385 Python modules under
-`src/pyfiji` and found 83 definitions that can raise `NotTranscribed`. Of those,
-8 refuse in their entire body and 75 refuse on particular branches. Use the live
-call graph and docstring censuses for current counts and refusal paths.
+At Wave 19 (2026-12-14), the `port_barrier` census scanned 385 Python modules
+(8937 definitions) under `src/pyfiji` and found 81 definitions that can raise
+`NotTranscribed`. Of those, 8 refuse in their entire body and 73 refuse on particular
+branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). The
+`tools/silent_arms.py` census lists 499 named absences across 163 files, none in a
+scope that always raises. Use the live call graph and docstring censuses for current
+counts and refusal paths.
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
@@ -139,6 +142,14 @@ whole-body refusals. Several supported paths shared a single refusal helper.
 - Wave 9 retired the `png_writer._palette` refusal on short indexed PNG palettes,
   matching Java ImageIO on the writer path.
 
+- Waves 13–18 (`batch/next-17-18`, ticket 17.4) implemented the JDK 8u322 ZIP64
+  boundaries in `ij1.zip_output_stream.ZipOutputStream` (entry count `>= 0xffff`, byte
+  offset and size `>= 0xffffffff`) plus the `ZipEntry` setters. That retired its two
+  `NotTranscribed` checks, taking refusing definitions from 83 to 81 with the 8
+  whole-body refusals unchanged. The same waves fixed TIFF numeric handling
+  (`opener.py`) and RGB16 and grayscale PNG parity. Those are fidelity fixes, not
+  refusal drops.
+
 Earlier retirements include the following.
 
 - `HyperStackMaker.label_hyperstack` (hyperstack label glyphs).
@@ -153,6 +164,6 @@ Earlier retirements include the following.
 - `RasterPainter` crisp (non-antialiased) polygon, polyline, and path arms.
 - `ScaleBar` non-antialiased drawing and its `{0, 255}^3` corner-RGB overlay arms.
 
-The Wave 11 workflow run passed 248/249 graded steps with the Layer-B
+The Wave 19 workflow run passed 248/249 graded steps with the Layer-B
 `Auto Threshold` extension installed. Workflow `9.35` is the sole graded refusal.
-[Workflow validation](validation.md#wave-11-results-at-v050)
+[Workflow validation](validation.md#wave-19-results-at-v050)
