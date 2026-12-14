@@ -29,6 +29,26 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_lgpl_about_notice.py",
     "tests/test_fast_gate.py",
     "tests/test_crossplat_ci.py",
+    # Admitted to Tier-1 in Wave 14 (W5-12 test files plus three modified offline files).
+    "tests/test_line_float_bounds_w5.py",
+    "tests/test_opener_zip_stream_w5.py",
+    "tests/test_avi2_index_w6.py",
+    "tests/test_macro_fidelity_w6.py",
+    "tests/test_threshold_dispatch_w6.py",
+    "tests/test_tiff_utf16_w6.py",
+    "tests/test_avi_offset_wrap_w7.py",
+    "tests/test_ij_table_lifecycle_w7.py",
+    "tests/test_oval_maxima_w7.py",
+    "tests/test_ij_conformance_diagnostics.py",
+    "tests/test_ome_roundtrip_w9.py",
+    "tests/test_reader_axes_w10.py",
+    "tests/test_ij_conformance_ci_w11.py",
+    "tests/test_reproduce_validation.py",
+    "tests/test_unpatched_oracle_w11.py",
+    "tests/test_validation_examples_w12.py",
+    "tests/test_bench_core.py",
+    "tests/test_ij_conformance.py",
+    "tests/test_virtual_stack.py",
 )
 
 
@@ -128,6 +148,10 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     files = conftest.tier1_files()
     ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
     assert {"test_provenance.py", "test_api.py", "test_crossplat_ci.py"} <= files
+    # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
+    # (not `== 172`) lets later admissions land without breaking this check.
+    assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
+    assert len(files) >= 172, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
