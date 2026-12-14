@@ -291,6 +291,55 @@ def test_dependency_licences_found_in_bundle(tmp_path: pathlib.Path) -> None:
     }
 
 
+def _write_required_dist_infos(mod, internal: pathlib.Path) -> None:
+    for name in mod.BUNDLED_DISTRIBUTIONS:
+        _write_dist_info(internal, name, "1.0", licence="LICENSE")
+
+
+def test_bundle_without_imagecodecs_is_not_failed_for_its_notice(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    internal = tmp_path / "fijera" / "_internal"
+    _write_required_dist_infos(mod, internal)
+    assert mod.bundle_has_imagecodecs(tmp_path / "fijera") is False
+    assert mod.find_missing_dependency_licenses(tmp_path / "fijera") == []
+
+
+@pytest.mark.parametrize(
+    "artifact", ["imagecodecs/__init__.py", "imagecodecs.libs/x.txt", "_imagecodecs.cp310-win_amd64.pyd",
+                 "libimagecodecs.so", "imagecodecs-2024.12.30.dist-info/METADATA"],
+)
+def test_bundle_with_imagecodecs_artifact_requires_its_notice(
+    tmp_path: pathlib.Path, artifact: str
+) -> None:
+    mod = _load_build_onefolder()
+    internal = tmp_path / "fijera" / "_internal"
+    _write_required_dist_infos(mod, internal)
+    target = internal / artifact
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x\n", encoding="utf-8")
+    assert mod.bundle_has_imagecodecs(tmp_path / "fijera") is True
+    errors = mod.find_missing_dependency_licenses(tmp_path / "fijera")
+    assert len(errors) == 1 and errors[0].startswith("missing imagecodecs licence notices"), errors
+
+
+def test_bundle_with_imagecodecs_and_notice_passes(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    internal = tmp_path / "fijera" / "_internal"
+    _write_required_dist_infos(mod, internal)
+    (internal / "imagecodecs").mkdir()
+    (internal / "imagecodecs" / "__init__.py").write_text("", encoding="utf-8")
+    _write_dist_info(internal, "imagecodecs", "2024.12.30", licence="LICENSE")
+    assert mod.find_missing_dependency_licenses(tmp_path / "fijera") == []
+
+    # A dist-info with no licence file is rejected, with the same wording as the others.
+    other = tmp_path / "other" / "_internal"
+    _write_required_dist_infos(mod, other)
+    (other / "imagecodecs").mkdir()
+    _write_dist_info(other, "imagecodecs", "2024.12.30", licence=None)
+    errors = mod.find_missing_dependency_licenses(tmp_path / "other")
+    assert len(errors) == 1 and "imagecodecs" in errors[0] and "no licence file" in errors[0], errors
+
+
 def test_dependency_licences_name_what_is_missing(tmp_path: pathlib.Path) -> None:
     mod = _load_build_onefolder()
     internal = tmp_path / "fijera" / "_internal"
