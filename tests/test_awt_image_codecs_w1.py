@@ -27,6 +27,7 @@ Five sections:
 5. **16-bit alpha** still needs a separate compositing oracle for GA and RGBA.
 """
 import pathlib
+import struct
 import sys
 import zlib
 
@@ -224,6 +225,188 @@ def test_rgb16_rejects_wrong_scanline_length_or_filter(tmp_path, data):
     path.write_bytes(header + jd._chunk(b"IDAT", zlib.compress(data)) + jd._chunk(b"IEND", b""))
     with pytest.raises(OSError, match="invalid RGB16 PNG"):
         awt_image.read(path)
+
+
+def _oracle_unfilter_rgb16(kind: int, row: bytearray, above: bytearray) -> None:
+    """The scalar RFC 2083 §6 loop `awt_image` used before the wavefront, kept verbatim.
+
+    An independent reference: one byte at a time, six bytes per pixel, nothing shared
+    with the vectorised code it judges.
+    """
+    if kind == 0:
+        return
+    if kind == 1:
+        pixels = np.frombuffer(row, np.uint8).reshape(-1, 6)
+        np.add.accumulate(pixels, axis=0, dtype=np.uint8, out=pixels)
+    elif kind == 2:
+        current = np.frombuffer(row, np.uint8)
+        current += np.frombuffer(above, np.uint8)
+    elif kind in (3, 4):
+        for i in range(len(row)):
+            a = row[i - 6] if i >= 6 else 0
+            b = above[i]
+            if kind == 3:
+                prediction = (a + b) // 2
+            else:
+                c = above[i - 6] if i >= 6 else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                prediction = a if pa <= pb and pa <= pc else b if pb <= pc else c
+            row[i] = (row[i] + prediction) & 255
+    else:
+        raise OSError(f"invalid RGB16 PNG filter {kind}")
+
+
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+         (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+
+
+def _oracle_decode(data: bytes, width: int, height: int, interlace: int) -> np.ndarray:
+    """The old `_decode_rgb16` pass loop over an inflated stream, driving the oracle."""
+    pixels = np.empty((height, width, 3), dtype=np.uint16)
+    pos = 0
+    for x, y, dx, dy in (ADAM7 if interlace else ((0, 0, 1, 1),)):
+        if x >= width or y >= height:
+            continue
+        stride = 6 * len(range(x, width, dx))
+        above = bytearray(stride)
+        for line in range(y, height, dy):
+            row = bytearray(data[pos + 1:pos + 1 + stride])
+            _oracle_unfilter_rgb16(data[pos], row, above)
+            pixels[line, x::dx] = np.frombuffer(row, ">u2").reshape(-1, 3)
+            above = row
+            pos += 1 + stride
+    assert pos == len(data)
+    return pixels
+
+
+def _random_rgb16_stream(rng, width: int, height: int, interlace: int, kinds=(0, 1, 2, 3, 4)):
+    """Random filtered bytes behind a random per-row filter type, for every pass row.
+
+    Any byte string is a valid filtered scanline, so this needs no encoder: both decoders
+    must agree on what it unfilters to.
+    """
+    out = bytearray()
+    for x, y, dx, dy in (ADAM7 if interlace else ((0, 0, 1, 1),)):
+        if x >= width or y >= height:
+            continue
+        stride = 6 * len(range(x, width, dx))
+        for _ in range(y, height, dy):
+            out.append(int(rng.choice(kinds)))
+            out += rng.integers(0, 256, stride, dtype=np.uint8).tobytes()
+    return bytes(out)
+
+
+def _rgb16_png(width: int, height: int, interlace: int, *idat: bytes, between=b"") -> bytes:
+    """A (2, 16) PNG whose IDAT payloads are `idat`, with `between` after the first one."""
+    ihdr = struct.pack(">IIBBBBB", width, height, 16, 2, 0, 0, interlace)
+    chunks = [jd._chunk(b"IDAT", part) for part in idat]
+    return (b"\x89PNG\r\n\x1a\n" + jd._chunk(b"IHDR", ihdr) + chunks[0] + between
+            + b"".join(chunks[1:]) + jd._chunk(b"IEND", b""))
+
+
+@pytest.mark.parametrize("width,height,interlace", [
+    (13, 11, 0),            # mixed filters, sequential
+    (13, 11, 1),            # mixed filters, Adam7
+    (3, 2, 1),              # Adam7 with empty passes
+    (17, 1, 0), (17, 1, 1),  # a single row: one pixel per anti-diagonal
+    (1, 17, 0), (1, 17, 1),  # a single column
+    (1, 1, 0),
+])
+def test_rgb16_wavefront_unfilter_is_byte_exact_against_the_scalar_oracle(
+        tmp_path, width, height, interlace):
+    rng = np.random.default_rng(1306 + width * 31 + height * 7 + interlace)
+    data = _random_rgb16_stream(rng, width, height, interlace)
+    path = tmp_path / "mixed.png"
+    compressed = zlib.compress(data)
+    path.write_bytes(_rgb16_png(width, height, interlace, compressed))
+    np.testing.assert_array_equal(awt_image.read(path).pixels,
+                                  _oracle_decode(data, width, height, interlace), strict=True)
+
+
+@pytest.mark.parametrize("kinds", [
+    [0] * 9, [1] * 9, [2] * 9, [3] * 9, [4] * 9,        # each uniform wavefront branch
+    [0, 1, 2, 2, 1, 0, 2, 1, 0],                          # never reaches the wavefront
+    [2, 1, 0, 3, 0, 1, 2, 4, 2],                          # row-at-a-time, then wavefront
+    [4, 3, 2, 1, 0, 4, 4, 3, 1],                          # mixed from the first row
+])
+def test_rgb16_pass_unfilter_matches_the_oracle_row_by_row(kinds):
+    rng = np.random.default_rng(sum(k << i for i, k in enumerate(kinds)))
+    height, width = len(kinds), 12
+    filtered = rng.integers(0, 256, (height, width, 6), dtype=np.uint8)
+    got = awt_image._unfilter_rgb16(np.array(kinds, dtype=np.uint8), filtered.copy())
+    above = bytearray(6 * width)
+    for r, kind in enumerate(kinds):
+        row = bytearray(filtered[r].tobytes())
+        _oracle_unfilter_rgb16(kind, row, above)
+        assert got[r].tobytes() == bytes(row), (r, kind)
+        above = row
+
+
+def test_rgb16_rejects_idat_chunks_that_are_not_consecutive(tmp_path):
+    data = zlib.compress(_random_rgb16_stream(np.random.default_rng(5), 7, 5, 0))
+    path = tmp_path / "split.png"
+    path.write_bytes(_rgb16_png(7, 5, 0, data[:5], data[5:],
+                                between=jd._chunk(b"tEXt", b"k\0v")))
+    with pytest.raises(OSError, match="not consecutive"):
+        awt_image.read(path)
+
+
+def test_rgb16_accepts_an_ancillary_chunk_after_the_last_idat(tmp_path):
+    """PNG §5.6 orders IDAT runs, not what follows them: tEXt after IDAT is legal."""
+    stream = _random_rgb16_stream(np.random.default_rng(6), 7, 5, 0)
+    path = tmp_path / "trailing.png"
+    path.write_bytes(_rgb16_png(7, 5, 0, zlib.compress(stream),
+                                between=jd._chunk(b"tEXt", b"k\0v")))
+    np.testing.assert_array_equal(awt_image.read(path).pixels, _oracle_decode(stream, 7, 5, 0))
+
+
+def test_rgb16_rejects_a_stream_with_no_idat(tmp_path):
+    path = tmp_path / "empty.png"
+    path.write_bytes(spec("w-rgb16.png").read_bytes()[:33] + jd._chunk(b"IEND", b""))
+    with pytest.raises(OSError, match="no IDAT"):
+        awt_image.read(path)
+    with pytest.raises(OSError, match="no IDAT"):
+        awt_image._decode_rgb16(path.read_bytes(), 7, 5, 0)
+
+
+def _bad_crc(tag: bytes, payload: bytes) -> bytes:
+    chunk = bytearray(jd._chunk(tag, payload))
+    chunk[-1] ^= 1
+    return bytes(chunk)
+
+
+#: A zero-length chunk whose type is not four letters, which PngImagePlugin's chunk reader
+#: rejects with `SyntaxError("broken PNG file (chunk ...)")`.
+_UNREADABLE_CHUNK = struct.pack(">I", 0) + b"\x01\x02\x03\x04" + struct.pack(">I", 0)
+
+
+def test_rgb16_verify_syntax_error_surfaces_as_oserror(tmp_path):
+    """Pillow's `verify` raises `SyntaxError` on a bad CRC; `read` raises `OSError`."""
+    data = zlib.compress(_random_rgb16_stream(np.random.default_rng(7), 7, 5, 0))
+    path = tmp_path / "badcrc.png"
+    path.write_bytes(spec("w-rgb16.png").read_bytes()[:33] + _bad_crc(b"IDAT", data)
+                     + jd._chunk(b"IEND", b""))
+    with pytest.raises(OSError, match="invalid PNG: broken PNG file") as exc:
+        awt_image.read(path)
+    assert isinstance(exc.value.__cause__, SyntaxError)
+
+
+def test_eight_bit_load_syntax_error_surfaces_as_oserror(tmp_path):
+    """The same normalisation on the `load` path every other PNG shape takes."""
+    raw = spec("w-il-g8.png").read_bytes()
+    pos, idat = 8, None
+    while idat is None:
+        length, tag = struct.unpack_from(">I4s", raw, pos)
+        if tag == b"IDAT":
+            idat = raw[pos + 8:pos + 8 + length]
+        pos += 12 + length
+    path = tmp_path / "unreadable.png"
+    path.write_bytes(raw[:33] + jd._chunk(b"IDAT", idat[:4]) + _UNREADABLE_CHUNK
+                     + jd._chunk(b"IDAT", idat[4:]) + jd._chunk(b"IEND", b""))
+    with pytest.raises(OSError, match="invalid PNG: broken PNG file") as exc:
+        awt_image.read(path)
+    assert isinstance(exc.value.__cause__, SyntaxError)
 
 
 def test_an_interlaced_png_opens_and_adam7_is_transport_only():

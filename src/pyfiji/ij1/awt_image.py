@@ -495,30 +495,75 @@ _PNG_MEASURED_LOSS = {
 }
 
 
-def _unfilter_rgb16(kind: int, row: bytearray, above: bytearray) -> None:
-    """Undo PNG filters in place (RFC 2083 §6). RGB16 has six bytes per pixel."""
-    if kind == 0:
-        return
-    if kind == 1:  # Sub, a running sum for each of the six byte positions
-        pixels = np.frombuffer(row, np.uint8).reshape(-1, 6)
-        np.add.accumulate(pixels, axis=0, dtype=np.uint8, out=pixels)
-    elif kind == 2:  # Up
-        current = np.frombuffer(row, np.uint8)
-        current += np.frombuffer(above, np.uint8)
-    elif kind in (3, 4):  # Average and Paeth depend on the reconstructed left pixel.
-        for i in range(len(row)):
-            a = row[i - 6] if i >= 6 else 0
-            b = above[i]
-            if kind == 3:
-                prediction = (a + b) // 2
+def _unfilter_wavefront(kinds: np.ndarray, padded: np.ndarray) -> None:
+    """Undo PNG filters in place over a whole block of rows, one anti-diagonal at a time.
+
+    `padded` is `(h + 1, w + 1, 6)` uint8: row 0 is the reconstructed row above the block
+    (zeros at the top of a pass), column 0 is zeros, and `[1:, 1:]` holds the filtered
+    bytes. Pixel `(r, c)` reads only its left `(r, c-1)`, above `(r-1, c)` and upper-left
+    `(r-1, c-1)` neighbours, all on the two previous anti-diagonals `r + c`, so every pixel
+    of one anti-diagonal is independent and is reconstructed by one vector step, whatever
+    filter its row carries. The working arrays are one anti-diagonal long and int16.
+    """
+    h = len(kinds)
+    w = padded.shape[1] - 1
+    flat = padded.reshape(-1, 6)            # a view: `padded` is C-contiguous
+    width = w + 1
+    uniform = int(kinds[0]) if (kinds == kinds[0]).all() else None
+    for d in range(h + w - 1):
+        r0, r1 = max(0, d - w + 1), min(h - 1, d)
+        # Pixel (r, d - r) sits at flat index (r + 1) * width + (d - r) + 1, so along the
+        # anti-diagonal the index steps by `width - 1 = w`.
+        start = width + d + 1 + r0 * w
+        span = slice(start, start + (r1 - r0) * w + 1, w)
+        cur = flat[span]
+        a = flat[span.start - 1:span.stop - 1:w].astype(np.int16)
+        b = flat[span.start - width:span.stop - width:w].astype(np.int16)
+        if uniform == 1:
+            pred = a
+        elif uniform == 2:
+            pred = b
+        elif uniform == 3:
+            pred = (a + b) >> 1
+        else:
+            c = flat[span.start - width - 1:span.stop - width - 1:w].astype(np.int16)
+            # Paeth (RFC 2083 §6.6) with p = a + b - c: |p-a| = |b-c|, |p-b| = |a-c|.
+            pa, pb, pc = np.abs(b - c), np.abs(a - c), np.abs(a + b - 2 * c)
+            paeth = np.where((pa <= pb) & (pa <= pc), a, np.where(pb <= pc, b, c))
+            if uniform == 4:
+                pred = paeth
             else:
-                c = above[i - 6] if i >= 6 else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                prediction = a if pa <= pb and pa <= pc else b if pb <= pc else c
-            row[i] = (row[i] + prediction) & 255
-    else:
-        raise OSError(f"invalid RGB16 PNG filter {kind}")
+                k = kinds[r0:r1 + 1, None]
+                pred = np.select([k == 1, k == 2, k == 3, k == 4],
+                                 [a, b, (a + b) >> 1, paeth], 0)
+        cur += pred.astype(np.uint8)
+
+
+def _unfilter_rgb16(kinds: np.ndarray, filtered: np.ndarray) -> np.ndarray:
+    """Undo the PNG filters (RFC 2083 §6) of one pass; six bytes per RGB16 pixel.
+
+    `filtered` is the pass's `(h, w, 6)` uint8 bytes and `kinds` its `h` filter types.
+    Rows before the first Average or Paeth row are undone a row at a time, since None,
+    Sub and Up need no left neighbour that is still being reconstructed; from there on
+    `_unfilter_wavefront` takes every row, whatever its filter.
+    """
+    bad = kinds[kinds > 4]
+    if bad.size:
+        raise OSError(f"invalid RGB16 PNG filter {int(bad[0])}")
+    h, w = filtered.shape[:2]
+    padded = np.zeros((h + 1, w + 1, 6), dtype=np.uint8)
+    padded[1:, 1:] = filtered
+    slow = np.flatnonzero(kinds >= 3)
+    first = int(slow[0]) if slow.size else h
+    for r in range(first):
+        row = padded[r + 1, 1:]
+        if kinds[r] == 1:  # Sub, a running sum for each of the six byte positions
+            np.add.accumulate(row, axis=0, dtype=np.uint8, out=row)
+        elif kinds[r] == 2:  # Up
+            row += padded[r, 1:]
+    if first < h:
+        _unfilter_wavefront(kinds[first:], padded[first:])
+    return padded[1:, 1:]
 
 
 def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.ndarray:
@@ -531,15 +576,25 @@ def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.nda
         raise OSError("invalid RGB16 PNG compression, filter or interlace method")
     compressed = bytearray()
     pos = 8  # skip the PNG signature
+    seen = ended = False
     while pos + 12 <= len(raw):
         length, tag = struct.unpack_from(">I4s", raw, pos)
         if tag == b"IEND":
             break
         if tag == b"IDAT":
+            # PNG §5.6: multiple IDAT chunks shall be consecutive. An ancillary chunk
+            # after the last IDAT (tEXt, tIME) is legal; another IDAT after it is not.
+            if ended:
+                raise OSError("invalid RGB16 PNG: IDAT chunks are not consecutive")
+            seen = True
             compressed.extend(memoryview(raw)[pos + 8:pos + 8 + length])
+        elif seen:
+            ended = True
         pos += 12 + length
     else:
         raise OSError("truncated RGB16 PNG")
+    if not seen:
+        raise OSError("invalid RGB16 PNG: no IDAT chunk")
 
     # Adam7 (PNG §8.2): x origin, y origin, x step, y step. Empty passes emit
     # no filter bytes. Bound inflation to six bytes per pixel plus one per pass row.
@@ -551,7 +606,7 @@ def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.nda
                                         for x, y, _, dy in passes if x < width)
     stream = zlib.decompressobj()
     try:
-        data = memoryview(stream.decompress(compressed, expected + 1))
+        data = np.frombuffer(stream.decompress(compressed, expected + 1), np.uint8)
     except zlib.error as exc:
         raise OSError("invalid RGB16 PNG compressed data") from exc
     if not stream.eof or len(data) != expected:
@@ -563,14 +618,11 @@ def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.nda
     for x, y, dx, dy in passes:
         if x >= width or y >= height:
             continue
-        stride = 6 * len(range(x, width, dx))
-        above = bytearray(stride)
-        for line in range(y, height, dy):
-            row = bytearray(data[pos + 1:pos + 1 + stride])
-            _unfilter_rgb16(data[pos], row, above)
-            pixels[line, x::dx] = np.frombuffer(row, ">u2").reshape(-1, 3)
-            above = row
-            pos += 1 + stride
+        pass_w, pass_h = len(range(x, width, dx)), len(range(y, height, dy))
+        lines = data[pos:pos + pass_h * (1 + 6 * pass_w)].reshape(pass_h, -1)
+        rows = _unfilter_rgb16(lines[:, 0], lines[:, 1:].reshape(pass_h, pass_w, 6))
+        pixels[y::dy, x::dx] = np.ascontiguousarray(rows).view(">u2")
+        pos += lines.size
     return pixels
 
 
@@ -736,11 +788,23 @@ def read(path) -> AwtImage:
             "unmeasured here")
 
     with Image.open(io.BytesIO(raw)) as im:
+        # PngImagePlugin reports a broken chunk (bad CRC, unreadable chunk header) as
+        # `SyntaxError`, its parser's convention; to a caller of `read` it is an unreadable
+        # file like any other, so it surfaces as the `OSError` every other path raises.
+        # `load` already refuses a PNG with no IDAT as an `OSError`; `verify` instead
+        # indexes the empty tile list and raises `IndexError`, so that case is named here.
+        if (colour, depth) == (2, 16) and not im.tile:
+            raise OSError("invalid RGB16 PNG: no IDAT chunk")
+        try:
+            if (colour, depth) == (2, 16):
+                im.verify()
+            else:
+                im.load()
+        except SyntaxError as exc:
+            raise OSError(f"invalid PNG: {exc}") from exc
         if (colour, depth) == (2, 16):
-            im.verify()
             pixels = _decode_rgb16(raw, im.width, im.height, interlace)
             return AwtImage(pixels, None, bi_type=bi_type)
-        im.load()
         mode = im.mode
         if colour == 0 and depth in (2, 4):
             # Greyscale below eight bits. `PNGImageReader` keeps the **index** and
