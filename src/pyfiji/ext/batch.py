@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import time
+from collections.abc import Iterable
 from typing import Any
 
 from pyfiji import api, ext
@@ -130,12 +132,15 @@ def discover_files(
     pattern: str = "*.tif*",
     *,
     recursive: bool = False,
+    exclude_dirs: Iterable[str | os.PathLike[str]] | None = None,
 ) -> list[pathlib.Path]:
     """Return a deterministic sorted list of matching files inside `input_dir`.
 
     Supports comma-separated glob patterns (for example `"*.tif,*.tiff,*.ome.tif,*.npy"`),
     optional recursive traversal (`rglob`), deduplication across overlapping patterns,
-    and filtering of hidden or temporary files.
+    and filtering of hidden or temporary files. Zarr stores (`.zarr` / `.ome.zarr`) are
+    matched as one target and never descended into; `exclude_dirs` names further directory
+    trees (for example an `out_dir` nested under `input_dir`) that discovery must skip.
     """
     root = pathlib.Path(input_dir)
     if not root.exists():
@@ -146,6 +151,8 @@ def discover_files(
     patterns = [p.strip() for p in str(pattern).split(",") if p.strip()]
     if not patterns:
         raise ValueError("pattern must contain at least one non-empty glob")
+
+    excluded = [pathlib.Path(d).resolve() for d in (exclude_dirs or ())]
 
     seen: dict[str, pathlib.Path] = {}
     for pat in patterns:
@@ -159,11 +166,76 @@ def discover_files(
                 continue
             if _is_hidden_or_temp(rel):
                 continue
-            dedup_key = os.path.normcase(str(candidate.resolve()))
+            if any(part.lower().endswith(_ZARR_SUFFIXES) for part in rel.parts[:-1]):
+                continue
+            resolved_candidate = candidate.resolve()
+            if any(resolved_candidate.is_relative_to(ex) for ex in excluded):
+                continue
+            dedup_key = os.path.normcase(str(resolved_candidate))
             if dedup_key not in seen:
                 seen[dedup_key] = candidate
 
     return sorted(seen.values(), key=lambda p: p.relative_to(root).as_posix())
+
+
+def _read_json_object(path: pathlib.Path) -> bool:
+    try:
+        return isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def _zarr_store_is_complete(store: pathlib.Path) -> bool:
+    """True for an OME-Zarr store with root and level-0 metadata (v2 or v3 layout)."""
+    if not store.is_dir():
+        return False
+    v3 = (store / "zarr.json", store / "0" / "zarr.json")
+    if all(p.is_file() for p in v3):
+        return all(_read_json_object(p) for p in v3)
+    v2 = (store / ".zgroup", store / ".zattrs", store / "0" / ".zarray")
+    return all(p.is_file() and _read_json_object(p) for p in v2)
+
+
+def _target_is_complete(target: pathlib.Path) -> bool:
+    """True only when `target` is a non-empty file or a complete OME-Zarr store."""
+    try:
+        if target.is_dir():
+            return target.name.lower().endswith(_ZARR_SUFFIXES) and _zarr_store_is_complete(target)
+        return target.is_file() and target.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def _remove_stale_target(target: pathlib.Path) -> None:
+    """Delete an earlier (possibly partial) artifact so a silent save failure cannot pass."""
+    if target.is_dir():
+        shutil.rmtree(target)
+    elif target.exists() or target.is_symlink():
+        target.unlink()
+
+
+def _validate_batch_plan(
+    files: list[pathlib.Path],
+    resolved_input: pathlib.Path,
+    resolved_out: pathlib.Path | None,
+    norm_format: str | None,
+) -> None:
+    """Reject colliding or aliased output paths before any output is created."""
+    if resolved_out is None:
+        return
+    owners: dict[str, pathlib.Path] = {}
+    for file_path in files:
+        target = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+        if target is None:
+            continue
+        if os.path.normcase(str(file_path.resolve())) == os.path.normcase(str(target.resolve())):
+            raise ValueError(f"Output path would overwrite its own input: {file_path}")
+        key = os.path.normcase(str(target.resolve())).casefold()
+        if key in owners:
+            raise ValueError(
+                f"Output path collision: {owners[key]} and {file_path} both map to {target}"
+            )
+        owners[key] = file_path
 
 
 def _format_macro_kv(key: str, value: str) -> str:
@@ -291,13 +363,18 @@ def run_batch_folder(
         raise ValueError("out_dir must be provided when output_format is specified")
 
     resolved_input = pathlib.Path(input_dir)
-    files = discover_files(resolved_input, pattern=pattern, recursive=recursive)
-
-    resolved_out: pathlib.Path | None = None
-    if out_dir is not None:
-        resolved_out = pathlib.Path(out_dir)
-        if not dry_run:
-            resolved_out.mkdir(parents=True, exist_ok=True)
+    resolved_out: pathlib.Path | None = pathlib.Path(out_dir) if out_dir is not None else None
+    exclude_dirs: list[pathlib.Path] = []
+    if resolved_out is not None:
+        out_abs, in_abs = resolved_out.resolve(), resolved_input.resolve()
+        if out_abs != in_abs and out_abs.is_relative_to(in_abs):
+            exclude_dirs.append(resolved_out)
+    files = discover_files(
+        resolved_input, pattern=pattern, recursive=recursive, exclude_dirs=exclude_dirs
+    )
+    _validate_batch_plan(files, resolved_input, resolved_out, norm_format)
+    if resolved_out is not None and not dry_run:
+        resolved_out.mkdir(parents=True, exist_ok=True)
 
     ijm_text: str | None = None
     resolved_macro: pathlib.Path | None = None
@@ -333,7 +410,7 @@ def run_batch_folder(
     if dry_run:
         for file_path in files:
             target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
-            if resume and target_out is not None and target_out.exists():
+            if resume and target_out is not None and _target_is_complete(target_out):
                 item_status = "skipped"
                 skipped += 1
             else:
@@ -366,7 +443,7 @@ def run_batch_folder(
             IJ.log_listener = None
             for file_path in files:
                 target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
-                if resume and target_out is not None and target_out.exists():
+                if resume and target_out is not None and _target_is_complete(target_out):
                     skipped += 1
                     file_entries.append(
                         {
@@ -438,6 +515,7 @@ def run_batch_folder(
                     if norm_format is not None and target_out is not None:
                         out_imp = WindowManager.current_image or imp
                         target_out.parent.mkdir(parents=True, exist_ok=True)
+                        _remove_stale_target(target_out)
                         if norm_format == "ome-zarr":
                             from pyfiji.ext.zarr_writer import save_ome_zarr
 
@@ -455,6 +533,11 @@ def run_batch_folder(
                             IJ.save_as(out_imp, "Tiff", str(target_out))
                         elif norm_format == "png":
                             IJ.save_as(out_imp, "PNG", str(target_out))
+                        _check_ij_abort_or_error()
+                        if not _target_is_complete(target_out):
+                            raise RuntimeError(
+                                f"Export produced no complete output at {target_out}"
+                            )
 
                     if qc_report_path is not None:
                         from pyfiji.ext.reporting import _project_to_2d_or_rgb

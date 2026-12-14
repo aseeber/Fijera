@@ -484,3 +484,185 @@ def test_cli_subprocess_batch_folder_json_exit_codes_and_zero_pyside6(tmp_path):
         timeout=60,
     )
     assert qt_proc.returncode == 0, f"stderr={qt_proc.stderr!r} stdout={qt_proc.stdout!r}"
+
+
+# ---------------------------------------------------------------------------
+# Batch safety: planning collisions, resume completeness, export verification
+# ---------------------------------------------------------------------------
+def _two_tifs(in_dir: pathlib.Path, names: tuple[str, ...]) -> None:
+    in_dir.mkdir(parents=True, exist_ok=True)
+    for idx, name in enumerate(names):
+        _write_sample_tiff(in_dir / name, np.full((6, 6), 10 + idx, dtype=np.uint8))
+
+
+@pytest.mark.parametrize("resume", [False, True])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_batch_plan_rejects_tif_tiff_output_collisions(tmp_path, resume, dry_run):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("sample.tif", "sample.tiff"))
+
+    with pytest.raises(ValueError, match="collision"):
+        batch.run_batch_folder(
+            in_dir, out_dir=out_dir, output_format="ome-zarr", resume=resume, dry_run=dry_run
+        )
+    assert not out_dir.exists()
+
+
+def test_batch_plan_rejects_ome_tif_and_tif_collision_and_casefold(tmp_path):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("sample.tif", "Sample.TIFF"))
+    with pytest.raises(ValueError, match="collision"):
+        batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff", dry_run=True)
+
+    in2 = tmp_path / "in2"
+    in2.mkdir()
+    _write_sample_ome_tiff(in2 / "s.ome.tif", np.zeros((4, 4), dtype=np.uint8))
+    _write_sample_tiff(in2 / "s.tif", np.zeros((4, 4), dtype=np.uint8))
+    with pytest.raises(ValueError, match="collision"):
+        batch.run_batch_folder(in2, out_dir=tmp_path / "out2", output_format="ome-zarr", dry_run=True)
+
+
+def test_batch_plan_rejects_input_output_alias(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    for resume in (False, True):
+        with pytest.raises(ValueError, match="overwrite its own input"):
+            batch.run_batch_folder(
+                in_dir, out_dir=in_dir, output_format="tiff", resume=resume, dry_run=True
+            )
+    with pytest.raises(ValueError, match="overwrite its own input"):
+        batch.run_batch_folder(in_dir, out_dir=in_dir, output_format="tiff")
+    assert [p.name for p in in_dir.iterdir()] == ["a.tif"]
+
+
+def test_discover_files_skips_out_dir_nested_in_input_and_zarr_internals(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    nested_out = in_dir / "processed"
+    nested_out.mkdir()
+    _write_sample_tiff(nested_out / "old.tif", np.zeros((2, 2), dtype=np.uint8))
+    store = in_dir / "x.ome.zarr"
+    (store / "0").mkdir(parents=True)
+    (store / "0" / "chunk.tif").write_bytes(b"not an image")
+    (store / "zarr.json").write_text("{}", encoding="utf-8")
+
+    found = batch.discover_files(in_dir, pattern="*.tif,*.zarr", recursive=True)
+    assert [p.relative_to(in_dir).as_posix() for p in found] == [
+        "a.tif",
+        "processed/old.tif",
+        "x.ome.zarr",
+    ]
+    found = batch.discover_files(
+        in_dir, pattern="*.tif,*.zarr", recursive=True, exclude_dirs=[nested_out]
+    )
+    assert [p.relative_to(in_dir).as_posix() for p in found] == ["a.tif", "x.ome.zarr"]
+
+
+def test_run_batch_folder_out_dir_inside_input_dir_is_not_reprocessed(tmp_path):
+    in_dir = tmp_path / "in"
+    out_dir = in_dir / "out"
+    _two_tifs(in_dir, ("a.tif",))
+
+    first = batch.run_batch_folder(
+        in_dir, out_dir=out_dir, output_format="ome-zarr", recursive=True, pattern="*.tif"
+    )
+    assert first["total"] == 1 and first["succeeded"] == 1
+    second = batch.run_batch_folder(
+        in_dir, out_dir=out_dir, output_format="tiff", recursive=True, pattern="*.tif*", resume=True
+    )
+    assert second["total"] == 1 and second["succeeded"] == 1
+
+
+def _make_store(path: pathlib.Path, zarr_format: int) -> None:
+    from pyfiji.ext import zarr_writer
+
+    imp = api.from_numpy(np.full((6, 6), 7, dtype=np.uint8), title="pre")
+    zarr_writer.save_ome_zarr(imp, path, pyramid_levels=1, zarr_format=zarr_format)
+
+
+@pytest.mark.parametrize("zarr_format", [2, 3])
+def test_resume_skips_only_complete_ome_zarr_store(tmp_path, zarr_format):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif", "c.tif", "d.tif"))
+    out_dir.mkdir()
+    _make_store(out_dir / "a.ome.zarr", zarr_format)  # complete
+    (out_dir / "b.ome.zarr").mkdir()  # empty directory
+    _make_store(out_dir / "c.ome.zarr", zarr_format)  # metadata present, level 0 missing
+    import shutil
+
+    shutil.rmtree(out_dir / "c.ome.zarr" / "0")
+    _make_store(out_dir / "d.ome.zarr", zarr_format)  # root metadata missing
+    root_meta = "zarr.json" if zarr_format == 3 else ".zgroup"
+    (out_dir / "d.ome.zarr" / root_meta).unlink()
+
+    kwargs = dict(out_dir=out_dir, output_format="ome-zarr", zarr_format=zarr_format, resume=True)
+    dry = batch.run_batch_folder(in_dir, dry_run=True, **kwargs)
+    assert [e["status"] for e in dry["files"]] == ["skipped", "planned", "planned", "planned"]
+
+    live = batch.run_batch_folder(in_dir, **kwargs)
+    assert [e["status"] for e in live["files"]] == ["skipped", "ok", "ok", "ok"]
+    assert live["skipped"] == 1 and live["succeeded"] == 3 and live["failed"] == 0
+    for name in ("b", "c", "d"):
+        assert batch._target_is_complete(out_dir / f"{name}.ome.zarr")
+
+
+def test_resume_reruns_zero_byte_and_empty_dir_outputs(tmp_path):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif", "c.tif"))
+    out_dir.mkdir()
+    (out_dir / "a.tif").write_bytes(b"")
+    (out_dir / "b.tif").mkdir()
+    _write_sample_tiff(out_dir / "c.tif", np.full((6, 6), 99, dtype=np.uint8))
+
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff", resume=True)
+    assert [e["status"] for e in summary["files"]] == ["ok", "ok", "skipped"]
+    assert (out_dir / "a.tif").stat().st_size > 0
+    assert (out_dir / "b.tif").is_file()
+    assert int(api.to_numpy(api.open_image(out_dir / "c.tif"))[0, 0]) == 99
+
+
+@pytest.mark.parametrize("fmt", ["tiff", "png"])
+def test_export_that_writes_nothing_is_a_failure_not_a_success(tmp_path, monkeypatch, fmt):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    monkeypatch.setattr(IJ, "save_as", lambda *args, **kwargs: None)
+
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format=fmt)
+    assert summary["succeeded"] == 0 and summary["failed"] == 1
+    assert summary["files"][0]["status"] == "error"
+    assert "no complete output" in summary["files"][0]["error"]
+
+
+def test_export_silent_failure_cannot_pass_on_stale_existing_file(tmp_path, monkeypatch):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    out_dir.mkdir()
+    _write_sample_tiff(out_dir / "a.tif", np.full((6, 6), 99, dtype=np.uint8))
+    monkeypatch.setattr(IJ, "save_as", lambda *args, **kwargs: None)
+
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff")
+    assert summary["succeeded"] == 0 and summary["failed"] == 1
+    assert not (out_dir / "a.tif").exists()
+
+
+def test_export_reports_ij_abort_state(tmp_path, monkeypatch):
+    in_dir = tmp_path / "in"
+    out_dir = tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+
+    real_save_as = IJ.save_as
+
+    def _save_then_abort(imp, fmt, path):
+        real_save_as(imp, fmt, path)
+        macro.abort()
+
+    monkeypatch.setattr(IJ, "save_as", _save_then_abort)
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="png")
+    assert summary["succeeded"] == 0 and summary["failed"] == 1
+    assert "aborted" in summary["files"][0]["error"]
