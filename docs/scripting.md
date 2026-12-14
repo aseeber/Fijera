@@ -26,7 +26,7 @@ for what they are best at, running existing Fiji code with zero rewriting.
 Fijera transcribes the ImageJ 1.x macro interpreter (`ij.macro`), so recorded macros run
 unchanged. [`benchmarks/macro_corpus.py`](../benchmarks/macro_corpus.py) runs an in-repo
 regression corpus of realistic bioimaging macros at **240/240 passing**, display-free and
-offline. (All 240 were authored in this repository; 13 of them are additionally parity-checked
+offline. (All 240 were authored in this repository; 14 of them are additionally parity-checked
 against unmodified headless `ij-1.54p.jar` — see [`validation.md`](validation.md).)
 
 Before running someone else's macro, ask Fijera what it would refuse:
