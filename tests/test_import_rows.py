@@ -457,6 +457,10 @@ def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path, monkey
     listing = write(tmp_path, "list.txt", f"{real}\n")
     macro.set_options(f"path={listing}")
     __import__("threading").current_thread().name = "Run$_pyfiji"
+    # `ImagePlus.show()` takes its batch-mode branch (`image_plus.py:5560`) only when no
+    # `show_listener` is leaked from another file or batch mode is on; pin batch mode so the
+    # test does not depend on that leftover state.
+    monkeypatch.setattr(macro, "is_batch_mode", lambda: True)
     list_virtual_stack.ListVirtualStack().run("")
     imp = WindowManager.current_image
     try:
@@ -717,6 +721,11 @@ def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():
 
     The test is a **string test on the name** and not a sniff, so this is asserted from both
     ends: a `.zip` name is refused unopened and a `.tif` name reaches the decoder.
+
+    The `.zip` refusal is checked first so `logged()` sees only its line. A missing `.tif`
+    is not a `NotTranscribed` any more: the decoder's I/O failure is handed to `IJ.open`
+    (`FileInfoVirtualStack.java:81-91`, `file_info_virtual_stack.py:304-319`), which reports
+    `File not found:` through `IJ.get_error_message()` and does not raise.
     """
     assert file_info_virtual_stack.is_zip("stack.zip")
     assert not file_info_virtual_stack.is_zip("stack.tif")
@@ -725,8 +734,11 @@ def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():
     assert logged() == [f"{file_info_virtual_stack.ERROR_TITLE}: "
                         f"{file_info_virtual_stack.ZIP_UNSUPPORTED}"]
     assert stack.info is None
-    with pytest.raises(NotTranscribed):
-        stack.init("/nowhere/", "stack.tif")
+    stack.init("/nowhere/", "stack.tif")
+    assert stack.info is None
+    message = IJ.get_error_message()
+    assert message is not None and message.startswith("File not found:")
+    assert message.endswith("stack.tif")
 
 
 def test_the_raw_rows_dialog_defaults_are_the_cells_own_dimensions():
