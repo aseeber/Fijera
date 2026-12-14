@@ -1,9 +1,9 @@
-"""15 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""16 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`) against closed-form and brute-force
+`volumes`, `stitching`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -28,6 +28,7 @@ from pyfiji.ext import (
     segmentation,
     smlm,
     spectral,
+    stitching,
     timeseries,
     tracking,
     volumes,
@@ -1305,6 +1306,220 @@ class TestVolumesAnalytical:
         }[axis]
         got = volumes.project_volume_3d(volume, angle_deg=90.0, axis=axis, mode=mode)
         np.testing.assert_allclose(got, want, rtol=1e-9, atol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# 16. Stitching (tile offsets, rigid registration, constant/ramp blending)
+# ---------------------------------------------------------------------------
+
+
+def _blob_field(seed, count, lo, hi, sigma_range):
+    """Seeded sum of Gaussian blobs, returned as `field(y, x)` over continuous coordinates.
+
+    Sampling the same field on shifted or rotated lattices gives tiles whose true relative
+    placement is known exactly, with no resampling error from the test fixture itself.
+    """
+    rng = np.random.default_rng(seed)
+    blobs = []
+    for _ in range(count):
+        cy, cx = rng.uniform(lo, hi), rng.uniform(lo, hi)
+        sigma, amp = rng.uniform(*sigma_range), rng.uniform(0.5, 1.2)
+        blobs.append((cy, cx, sigma, amp))
+
+    def field(y, x):
+        out = np.zeros(np.broadcast(y, x).shape, dtype=np.float64)
+        for cy, cx, sigma, amp in blobs:
+            out += amp * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / (2.0 * sigma**2))
+        return out
+
+    return field
+
+
+def _rigid_forward(angle_deg, dy, dx, size):
+    """Forward `(y, x)` rotation about the image centre followed by a `(dy, dx)` shift."""
+    c = (size - 1) / 2.0
+    cos_t, sin_t = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    return np.array(
+        [
+            [cos_t, -sin_t, c + dy - (cos_t * c - sin_t * c)],
+            [sin_t, cos_t, c + dx - (sin_t * c + cos_t * c)],
+        ]
+    )
+
+
+def _moving_for(field, matrix, size):
+    """Image `moving` with `warp_affine_2d(moving, matrix) ~= field` on the identity lattice."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+    ys = matrix[0, 0] * yy + matrix[0, 1] * xx + matrix[0, 2]
+    xs = matrix[1, 0] * yy + matrix[1, 1] * xx + matrix[1, 2]
+    return field(ys, xs)
+
+
+class TestStitchingValidation:
+    @pytest.mark.parametrize("shift", [(0, 60), (5, 58), (-3, 61), (40, 3)])
+    def test_estimate_tile_offset_recovers_integer_translations_exactly(self, shift):
+        field = _blob_field(5, 60, 0.0, 200.0, (1.4, 2.8))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        tile_a = field(yy + 20.0, xx + 20.0)
+        tile_b = field(yy + 20.0 + shift[0], xx + 20.0 + shift[1])
+        dy, dx, conf = stitching.estimate_tile_offset(tile_a, tile_b, expected_shift=shift)
+        assert (dy, dx) == (pytest.approx(shift[0], abs=1e-9), pytest.approx(shift[1], abs=1e-9))
+        assert conf == pytest.approx(1.0, abs=1e-9)
+
+    @pytest.mark.parametrize(
+        "shift", [(0.3, 60.4), (-0.75, 59.25), (2.5, 61.6), (40.5, 3.25), (0.5, 60.5), (-0.25, 62.75)]
+    )
+    def test_estimate_tile_offset_recovers_subpixel_translations(self, shift):
+        field = _blob_field(5, 60, 0.0, 200.0, (1.4, 2.8))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        tile_a = field(yy + 20.0, xx + 20.0)
+        tile_b = field(yy + 20.0 + shift[0], xx + 20.0 + shift[1])
+        # The seed need not be the rounded truth: the search window absorbs a few pixels.
+        expected = (round(shift[0]) + 2, round(shift[1]) - 2)
+        dy, dx, conf = stitching.estimate_tile_offset(tile_a, tile_b, expected_shift=expected)
+        assert abs(dy - shift[0]) < 0.05 and abs(dx - shift[1]) < 0.05
+        assert conf > 0.95
+
+    def test_estimate_tile_offset_of_a_flat_tile_falls_back_to_the_seed(self):
+        flat = np.full((64, 64), 3.0)
+        assert stitching.estimate_tile_offset(flat, flat, expected_shift=(1.5, 40.0)) == (1.5, 40.0, 0.0)
+
+    def test_warp_affine_identity_and_exact_lattice_motions(self):
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        image = field(yy, xx)
+        for matrix in (np.eye(3), np.eye(3)[:2]):
+            for order in (0, 1):
+                got = stitching.warp_affine_2d(image, matrix, order=order)
+                np.testing.assert_allclose(got, image, rtol=0, atol=1e-12)
+        # Integer translation (3, -5): out[y + 3, x - 5] == in[y, x]; the exposed border is cval.
+        shifted = stitching.warp_affine_2d(image, [[1, 0, 3], [0, 1, -5]], cval=-7.0)
+        np.testing.assert_allclose(shifted[3:, :-5], image[:-3, 5:], rtol=0, atol=1e-12)
+        assert np.all(shifted[:3] == -7.0) and np.all(shifted[:, -5:] == -7.0)
+        # A 90 degree rotation about the centre of a square lattice is np.rot90, bit for bit.
+        rotated = stitching.warp_affine_2d(image, _rigid_forward(90.0, 0.0, 0.0, 128))
+        np.testing.assert_allclose(rotated, np.rot90(image, 1), rtol=0, atol=1e-12)
+
+    def test_warp_affine_preserves_integer_dtype_with_rounding(self):
+        image = (np.arange(64).reshape(8, 8) * 3).astype(np.uint8)
+        got = stitching.warp_affine_2d(image, np.eye(3))
+        assert got.dtype == np.uint8
+        np.testing.assert_array_equal(got, image)
+        half = stitching.warp_affine_2d(image, [[1, 0, 0], [0, 1, 0.5]])
+        # x_out = x_in + 0.5 -> out[:, x] samples in[:, x - 0.5]: mean of two neighbours, rounded.
+        expected = np.rint(0.5 * (image[:, 1:].astype(float) + image[:, :-1].astype(float)))
+        np.testing.assert_array_equal(half[:, 1:], expected.astype(np.uint8))
+
+    @pytest.mark.parametrize("truth", [(5.0, 0.0, 0.0), (7.3, 3.0, -2.0), (-4.0, 2.5, 1.5), (12.0, -3.0, 4.0)])
+    def test_estimate_rigid_transform_recovers_rotation_and_translation(self, truth):
+        size = 128
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        reference = field(yy, xx)
+        matrix = _rigid_forward(*truth, size)
+        moving = _moving_for(field, matrix, size)
+        angle, dy, dx, got = stitching.estimate_rigid_transform(
+            reference, moving, angle_range=(-15.0, 15.0), angle_step=1.0
+        )
+        assert angle == pytest.approx(truth[0], abs=0.05)
+        assert dy == pytest.approx(truth[1], abs=0.15)
+        assert dx == pytest.approx(truth[2], abs=0.15)
+        np.testing.assert_allclose(got, matrix, rtol=0, atol=0.1)
+        # The linear part is an exact rotation and the matrix aligns moving onto reference.
+        np.testing.assert_allclose(got[:, :2] @ got[:, :2].T, np.eye(2), atol=1e-12)
+        assert np.linalg.det(got[:, :2]) == pytest.approx(1.0, abs=1e-12)
+        aligned = stitching.warp_affine_2d(moving, got)
+        inner = (slice(32, 96), slice(32, 96))
+        corr = np.corrcoef(aligned[inner].ravel(), reference[inner].ravel())[0, 1]
+        assert corr > 0.999
+
+    def test_register_rigid_stack_aligns_frames_to_the_reference(self):
+        size = 128
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        reference = field(yy, xx)
+        moving = _moving_for(field, _rigid_forward(6.0, 2.0, -3.0, size), size)
+        stack = np.stack([reference, moving, reference])
+        aligned, transforms = stitching.register_rigid_stack(stack, angle_range=(-10.0, 10.0))
+        assert aligned.shape == stack.shape and aligned.dtype == stack.dtype
+        np.testing.assert_array_equal(aligned[0], reference)  # the reference frame is untouched
+        assert transforms[0] == (0.0, 0.0, 0.0)
+        assert transforms[1][0] == pytest.approx(6.0, abs=0.05)
+        assert transforms[1][1] == pytest.approx(2.0, abs=0.15)
+        assert transforms[1][2] == pytest.approx(-3.0, abs=0.15)
+        assert transforms[2][0] == pytest.approx(0.0, abs=0.05)  # identical frame -> identity
+        inner = (slice(30, 98), slice(30, 98))
+        before = np.corrcoef(moving[inner].ravel(), reference[inner].ravel())[0, 1]
+        after = np.corrcoef(aligned[1][inner].ravel(), reference[inner].ravel())[0, 1]
+        assert before < 0.9 < 0.999 < after
+
+    @pytest.mark.parametrize("blend", ["linear", "cosine", "max", "overwrite"])
+    def test_blend_tiles_conserves_a_constant_across_overlaps(self, blend):
+        value = 123.456
+        tiles = [np.full((16, 16), value) for _ in range(4)]
+        positions = [(0, 0), (0, 12), (12, 0), (12, 12)]
+        mosaic = stitching.blend_tiles(tiles, positions, blend=blend)
+        assert mosaic.shape == (28, 28)
+        np.testing.assert_allclose(mosaic, value, rtol=0, atol=1e-12)
+        # Fractional placements resample bilinearly but still cannot create or lose intensity.
+        shifted = stitching.blend_tiles(tiles, [(0, 0), (0.0, 11.5), (11.25, 0.0), (11.25, 11.5)], blend=blend)
+        np.testing.assert_allclose(shifted, value, rtol=0, atol=1e-12)
+
+    def test_blend_tiles_linear_overlap_is_an_exact_ramp(self):
+        height, width, step = 64, 16, 8
+        mosaic = stitching.blend_tiles(
+            [np.zeros((height, width)), np.ones((height, width))], [(0, 0), (0, step)], blend="linear"
+        )
+        assert mosaic.shape == (height, width + step)
+        cols = np.arange(mosaic.shape[1], dtype=np.float64)
+        # Pyramid weights are the distance to the nearest edge: inside the overlap tile B's share
+        # is (x - 7.5) / 8, an exact linear ramp of eight half-integer steps from 1/16 to 15/16.
+        expected = np.where(cols < step, 0.0, np.where(cols >= width, 1.0, (cols - 7.5) / 8.0))
+        # Rows near the top/bottom edge are limited by the vertical distance; the middle is pure ramp.
+        np.testing.assert_allclose(mosaic[10:54], np.broadcast_to(expected, (44, mosaic.shape[1])), rtol=0, atol=1e-12)
+        ramp = mosaic[32, step:width]
+        np.testing.assert_allclose(np.diff(ramp), 1.0 / 8.0, rtol=0, atol=1e-12)
+
+    def test_blend_tiles_integer_placement_is_a_lossless_paste_with_max_and_overwrite(self):
+        rng = np.random.default_rng(2)
+        left = rng.integers(0, 200, size=(10, 10)).astype(np.float64)
+        right = rng.integers(0, 200, size=(10, 10)).astype(np.float64)
+        overwrite = stitching.blend_tiles([left, right], [(0, 0), (0, 6)], blend="overwrite")
+        np.testing.assert_array_equal(overwrite[:, :6], left[:, :6])
+        np.testing.assert_array_equal(overwrite[:, 6:], right)
+        maximum = stitching.blend_tiles([left, right], [(0, 0), (0, 6)], blend="max")
+        np.testing.assert_array_equal(maximum[:, 6:10], np.maximum(left[:, 6:], right[:, :4]))
+
+    def test_stitch_grid_without_registration_places_tiles_on_the_nominal_lattice(self):
+        value = 9.0
+        grid = [[np.full((16, 16), value) for _ in range(3)] for _ in range(2)]
+        result = stitching.stitch_grid(grid, overlap=0.25, compute_overlap=False)
+        assert result.rms_residual == 0.0
+        for (row, col), placement in result.placements.items():
+            assert (placement.y, placement.x) == (row * 12.0, col * 12.0)
+        assert result.image.shape == (28, 40)
+        np.testing.assert_allclose(result.image, value, rtol=0, atol=1e-12)
+
+    def test_stitch_grid_recovers_jittered_tile_positions_and_the_scene(self):
+        field = _blob_field(11, 120, 0.0, 140.0, (1.5, 3.0))
+        size = 64
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        truth = {(0, 0): (0, 0), (0, 1): (2, 46), (1, 0): (47, 1), (1, 1): (49, 50)}
+        grid = [[field(yy + truth[(r, c)][0], xx + truth[(r, c)][1]) for c in range(2)] for r in range(2)]
+        result = stitching.stitch_grid(grid, overlap=0.25, compute_overlap=True)
+        for key, (ty, tx) in truth.items():
+            placement = result.placements[key]
+            assert placement.y == pytest.approx(ty, abs=1e-6)
+            assert placement.x == pytest.approx(tx, abs=1e-6)
+        assert result.rms_residual < 1e-6
+        canvas = result.image
+        assert canvas.shape == (49 + size, 50 + size)
+        covered = np.zeros(canvas.shape, dtype=bool)
+        for oy, ox in truth.values():
+            covered[oy : oy + size, ox : ox + size] = True
+        cy, cx = np.mgrid[0 : canvas.shape[0], 0 : canvas.shape[1]].astype(np.float64)
+        # Every tile samples one scene, so any weighted average of overlapping tiles equals it.
+        np.testing.assert_allclose(canvas[covered], field(cy, cx)[covered], rtol=0, atol=1e-9)
 
 
 # ---------------------------------------------------------------------------
