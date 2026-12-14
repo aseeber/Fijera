@@ -280,10 +280,11 @@ fast. **Eight bytes of an archive are a clock reading, and every other byte is t
 
 ### 6.2 `ZIP...` runs
 
-`src/pyfiji/ij1/zip_output_stream.py` is `java.util.zip.ZipOutputStream` and `ZipEntry` for
-the one shape `saveAsZip` drives: a single DEFLATED entry of unknown size, so the local
-header carries zeroes and a 16-byte data descriptor follows the data. `STORED` and zip64
-refuse by name, because ij1 never asks for either and no reference here grades them.
+`src/pyfiji/ij1/zip_output_stream.py` is `java.util.zip.ZipOutputStream` and `ZipEntry`,
+built around the DEFLATED streaming path `saveAsZip` drives (zeroes in the local header and
+a 16-byte data descriptor following the data) and now also writing JDK 8u322-measured
+`STORED` and `zip64` boundary records (`>= 0xffff` entries, `>= 0xffffffff` sizes/offsets),
+leaving only entry/archive comments and `jdk.util.zip.inhibitZip64` untranscribed.
 
 Two things made it cheap, and only one of them was in doubt:
 
