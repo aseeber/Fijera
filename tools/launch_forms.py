@@ -2,7 +2,12 @@
 
     .venv/Scripts/python.exe tools/launch_forms.py --parse   # six forms, no Fiji, ~2 s
     .venv/Scripts/python.exe tools/launch_forms.py --live    # two real Fijis, ~2 min
-    .venv/Scripts/python.exe tools/launch_forms.py --check    # --parse against the committed table
+    .venv/Scripts/python.exe tools/launch_forms.py --check    # the committed table's shape, offline
+    .venv/Scripts/python.exe tools/launch_forms.py --check --live-parse   # ...--parse against it
+
+`--check` on its own starts no process: it validates the committed table (a `parse` row set for
+every form, a `live` `ran` row for every live form) and prints `DECLINED parse` -- an omission, not
+a pass. `--live-parse` (or `PYFIJI_LIVE_FIJI=1`) restores the six `--dry-run` re-takes, read-only.
 
 [#149](https://github.com/aseeber/PyFiji/issues/149) concluded that the launch command line
 recorded in `docs/agents/measuring.md` and 26 instrument headers -- the executable, a bare `--`,
@@ -89,6 +94,12 @@ FORMS: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: The two the live arm launches. Six Fijis would answer nothing the two do not: the parse says
 #: the other four produce a byte-identical java command line, and a launch costs a minute.
 LIVE_FORMS = ("recorded", "corrected")
+
+#: The cells `parse()` writes per form -- what the offline check requires of the committed table.
+PARSE_KEYS = ("allow_multiple_survives", "launcher_tail", "main_args")
+
+#: `tools/check_sweep.py` reads this (#228). It names the launcher in prose and runs nothing.
+DECLINES = ("parse: six ImageJ-win64.exe --dry-run checks against committed table -- pass --live-parse or set PYFIJI_LIVE_FIJI=1",)  # QUOTED-LAUNCH-LINE: a decline's prose
 
 #: What the launcher prints, and where the interesting part of it starts.
 CLASS_LAUNCHER = "net.imagej.launcher.ClassLauncher"
@@ -513,13 +524,40 @@ def compare() -> list[str]:
     return findings
 
 
+def reference_findings() -> list[str]:
+    """The committed table's shape, checked without starting the launcher.
+
+    The offline half of `--check`: every form has its `PARSE_KEYS`, every live form has a `ran`
+    cell, and every row is four cells whose first three are non-empty. The value may be empty:
+    `no-script`'s `main_args` is, because nothing follows the main class. What it cannot say is
+    whether today's launcher still prints what the table holds -- that is `--live-parse`.
+    """
+    rows = read_reference()
+    if not rows:
+        return [f"{REFERENCE.name}: no committed rows -- run --parse"]
+    findings = [f"malformed row: {r!r}" for r in rows
+                if len(r) != 4 or not all(cell.strip() for cell in r[:3])]
+    committed = {(r[0], r[1], r[2]) for r in rows if len(r) == 4}
+    for form, _ in FORMS:
+        for key in PARSE_KEYS:
+            if ("parse", form, key) not in committed:
+                findings.append(f"parse/{form}/{key}: not in the committed table -- run --parse")
+    for form in LIVE_FORMS:
+        if ("live", form, "ran") not in committed:
+            findings.append(f"live/{form}: no committed reading -- run --live")
+    return findings
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--parse", action="store_true", help="six forms through --dry-run, no Fiji")
     ap.add_argument("--live", action="store_true", help="launch the recorded and corrected forms")
     ap.add_argument("--held", action="store_true",
                     help="one launch taken while another Fiji is up (#162)")
-    ap.add_argument("--check", action="store_true", help="--parse against the committed table")
+    ap.add_argument("--check", action="store_true",
+                    help="the committed table's shape, offline; --parse against it with --live-parse")
+    ap.add_argument("--live-parse", action="store_true",
+                    help="with --check, re-take the six --dry-run forms; also PYFIJI_LIVE_FIJI=1")
     args = ap.parse_args(argv)
 
     if args.parse:
@@ -535,9 +573,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {REFERENCE.relative_to(REPO).as_posix()}")
         return 0
     if args.check:
-        findings = compare()
+        live = args.live_parse or os.environ.get("PYFIJI_LIVE_FIJI") == "1"
+        findings = compare() if live else reference_findings()
         for finding in findings:
             print(finding)
+        if not live:
+            print("DECLINED parse: not run -- pass --live-parse or set PYFIJI_LIVE_FIJI=1")
         print(f"{len(FORMS)} forms, {len(findings)} findings")
         return 1 if findings else 0
     ap.print_help()

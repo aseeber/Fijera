@@ -491,6 +491,84 @@ def test_the_re_take_still_reproduces_every_technique_free_table():
 def test_the_parse_arm_re_takes_clean():
     """The whole `parse` arm, re-measured against the committed table — six launcher processes,
     no JVM, a couple of seconds."""
-    done = subprocess.run([PY, str(REPO / "tools" / "launch_forms.py"), "--check"],
+    done = subprocess.run([PY, str(REPO / "tools" / "launch_forms.py"), "--check", "--live-parse"],
                           cwd=str(REPO), capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stdout + done.stderr
+    assert "DECLINED" not in done.stdout, "--live-parse must restore the comparison it declines"
+
+
+def _no_process(*args, **kwargs):
+    raise AssertionError(f"an offline --check started a process: {args[:1]}")
+
+
+@pytest.fixture
+def offline(monkeypatch):
+    """`--check` with no live opt-in, and every way of starting the launcher made to fail loudly."""
+    monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    monkeypatch.setattr(lfm.subprocess, "run", _no_process)
+    monkeypatch.setattr(lfm.subprocess, "Popen", _no_process)
+    monkeypatch.setattr(lfm, "parse", _no_process)
+    return monkeypatch
+
+
+def test_the_bare_check_declines_the_parse_arm_without_starting_the_launcher(offline, capsys):
+    """An unattended sweep runs `--check` and must never reach `ImageJ-win64.exe`. What it can do
+    offline it does -- the committed table's shape -- and it says out loud what it did not."""
+    assert lfm.main(["--check"]) == 0
+    out = capsys.readouterr().out
+    assert "DECLINED parse: not run -- pass --live-parse or set PYFIJI_LIVE_FIJI=1" in out
+    assert f"{len(lfm.FORMS)} forms, 0 findings" in out
+    assert "parse" in dict(entry.split(":", 1) for entry in lfm.DECLINES)
+
+
+def _committed_lines():
+    return lfm.REFERENCE.read_text(encoding="utf-8").splitlines()
+
+
+def _drop(prefix):
+    return lambda lines: [line for line in lines if not line.startswith(prefix)]
+
+
+@pytest.mark.parametrize("damage, expect", [
+    (_drop("parse\tno-flag\tmain_args\t"), "parse/no-flag/main_args: not in the committed table"),
+    (_drop("parse\trecorded\t"), "parse/recorded/launcher_tail: not in the committed table"),
+    (_drop("live\tcorrected\tran\t"), "live/corrected: no committed reading"),
+    (lambda lines: [*lines, "parse\tcorrected\tmain_args"], "malformed row"),
+    (lambda lines: lines[:1], "no committed rows"),
+], ids=["missing-cell", "missing-form", "missing-live-ran", "corrupt-row", "header-only"])
+def test_the_bare_check_still_fails_on_a_damaged_committed_table(
+        offline, tmp_path, capsys, damage, expect):
+    """Declining the re-take is not declining the table: a missing or corrupt committed row is
+    still a red, and still without a launcher process."""
+    ref = tmp_path / "launch-forms.tsv"
+    ref.write_text("\n".join(damage(_committed_lines())) + "\n", encoding="utf-8")
+    offline.setattr(lfm, "REFERENCE", ref)
+    assert lfm.main(["--check"]) == 1
+    out = capsys.readouterr().out
+    assert expect in out
+    assert "DECLINED parse" in out
+
+
+def test_the_bare_check_fails_when_the_committed_table_is_missing(offline, tmp_path, capsys):
+    offline.setattr(lfm, "REFERENCE", tmp_path / "absent.tsv")
+    assert lfm.main(["--check"]) == 1
+    assert "no committed rows" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv, env", [
+    (["--check", "--live-parse"], None),
+    (["--check"], "1"),
+], ids=["flag", "env"])
+def test_the_live_opt_in_runs_the_re_take_and_declines_nothing(monkeypatch, capsys, argv, env):
+    """Both restorers the decline names reach `compare()` -- the re-take itself is stubbed, since
+    what is under test is the gate, and the real re-take is `test_the_parse_arm_re_takes_clean`."""
+    if env is None:
+        monkeypatch.delenv("PYFIJI_LIVE_FIJI", raising=False)
+    else:
+        monkeypatch.setenv("PYFIJI_LIVE_FIJI", env)
+    called = []
+    monkeypatch.setattr(lfm, "compare", lambda: called.append(True) or [])
+    monkeypatch.setattr(lfm, "reference_findings", _no_process)
+    assert lfm.main(argv) == 0
+    assert called == [True]
+    assert "DECLINED" not in capsys.readouterr().out
