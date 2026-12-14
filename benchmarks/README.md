@@ -336,8 +336,10 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `TextWindow` (`Results` / `Table.create`), or use Fiji Layer-B extensions (`Auto Threshold`,
   `OME-TIFF...`).
 
-The table above records the earlier unpatched comparison. The frozen Wave 11 unpatched run
-recorded **14 / 14 exact**, with zero tolerance-only matches or failures. Reproduce that
+The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
+Wave 19 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+tolerance-only matches or failures (**882.1 ms** Fijera vs **312.9 ms** IJ1 in-JVM, **1218.1 ms**
+including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
 
@@ -360,19 +362,20 @@ executable. The harness sets `-Djava.awt.headless=true` and uses a temporary JVM
 python benchmarks/ij_conformance.py --fetch-jars .ij-jars
 python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --canaries \
   --core-subset --out ij-core.json --contract-out ij-core-contract.json
-portable_ids=15_batch_qc_summary_table,25_recursion_functions_and_tables,35_convolve_custom_kernel_laplacian
-portable_ids+=,52_dialog_image_choice_ratio,73_overlay_rotate_and_transform
-portable_ids+=,117_ij_redirect_error_messages_capture,118_ij_rename_results_table_lifecycle
-python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
-  --only "$portable_ids" --out ij-conformance-portable-rows.json
+PORTABLE_IDS="$(python -c 'import json, sys; m = json.load(open(sys.argv[1], encoding="utf-8")); print(",".join(m["extended_initial"] + m["stage_a"]))' benchmarks/ij_portable.json)"
+python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 \
+  --only "$PORTABLE_IDS" --out ij-conformance-portable-rows.json
 ```
 
-`--core-only` controls the classpath. `--core-subset` selects the ten built-in specs
-and requires `MATCH_EXACT` on all ten. `--only` selects comma-separated spec IDs and
-rejects unknown IDs. The [CI workflow](../.github/workflows/ij-conformance.yml) also
-checks the seven `--only` rows for exact matches and verifies their IDs, for **17
-portable CI specs** across the two selections. A manual CI dispatch can use `--full`
-to run all 240 specs with the same three jars.
+`--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
+the specs (a different flag family). `--core-subset` runs the ten built-in specs and
+requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **108 active portable specs**:
+10 core, plus 98 `active_extended` (`extended_initial` + `stage_a`), derived from the
+manifest rather than hand-copied. `stage_b_staged` is empty, and 3 `excluded` specs stay
+listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
+matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
+specs with the same three jars.
 
 ### Reproduce the full local-Fiji comparison
 
@@ -383,7 +386,7 @@ following commands produce the two reports and annotate the saved raw report off
 
 ```bash
 python benchmarks/ij_conformance.py --fiji-dir "$FIJI_DIR" --jars-dir .ij-jars \
-  --canaries --full --workers 4 --release-date 2026-12-13 \
+  --canaries --full --workers 2 --release-date 2026-12-14 \
   --out ij-raw.json --contract-out ij-contract.json
 python benchmarks/ij_conformance_diagnostics.py --raw ij-raw.json --json-out ij-diagnostics.json
 ```
@@ -420,31 +423,34 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 11 results (2026-12-13)
+### Frozen Wave 19 results (2026-12-14, SHA `46a7f2fa`, `v0.5.0`)
 
-The local-Fiji raw report contained 240 rows, with **111 exact matches** and zero close
-matches. The agreement rate among the 117 comparable rows was **111 / 117 (94.87%)**.
+The local-Fiji raw report contained 240 rows, with **117 exact matches** and zero close
+matches. The agreement rate among the 124 comparable rows was **117 / 124 (94.35%)**
+(Wave 11 recorded 111 exact of 117 comparable rows).
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
-| `MATCH_EXACT` | 111 | `pass` |
+| `MATCH_EXACT` | 117 | `pass` |
 | `MATCH_CLOSE` | 0 | `pass` |
-| `DIVERGENCE_BUG` | 6 | `wrong` |
-| `HEADLESS_STILL_BLOCKED` | 39 | `blocked` |
+| `DIVERGENCE_BUG` | 7 | `wrong` |
+| `HEADLESS_STILL_BLOCKED` | 36 | `blocked` |
 | `LAYER_B_OR_FIJI_EXT` | 11 | `blocked` |
 | `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
-| `OTHER_ERROR` | 14 | `error` |
+| `OTHER_ERROR` | 10 | `error` |
 
-The contract recorded 111 passes, 6 wrong, 109 blocked and 14 errors. Both the full
-local run and the frozen core run passed all three fatal canaries and recorded two
-probes, for five `pass` entries each. The frozen core run had **10 / 10 exact** matches.
-Diagnostics annotate the six divergences and fourteen errors without changing their
-classifications or any denominator.
+The contract recorded 117 passes, 7 wrong, 106 blocked and 10 errors. The full local run
+passed all three fatal canaries and recorded two probes (**5 / 5**).
+
+Portable 3-jar CI (`ij_portable.json`): **108 / 108 `MATCH_EXACT`** (10 / 10 core plus
+98 / 98 active extended, with 5 / 5 canaries and probes).
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
-scripts**, **22 display-free API benchmarks**, and **248 passing workflow steps out of
-252 total** (one deliberate refusal, one needs-network step and two ungraded steps).
-The public CI audit passed **17 / 17 gates**, including 60 / 60 reference instances.
+scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in
+`--scaling` virtual-stack check, which reads 2 planes at 8, 64 and 256), **248 passing
+workflow steps out of 252 total** (one deliberate refusal, one needs-network step and two
+ungraded steps; validated by `workflows/validate_scoreboard.py`), **17 / 17 public CI
+audit gates** (`--templates-set public`) and **21 Layer-B analytical suites**.
 
 ### Build the reproducibility manifest
 
@@ -457,7 +463,8 @@ python workflows/run.py --out-dir validation-workflows
 python benchmarks/macro_corpus.py --no-mem --json macros.json
 python benchmarks/python_script_corpus.py --out scripts.json
 python benchmarks/api_bench.py --suite all --json api.json
-python -m benchmarks.fijera_bench.runner --mode ci-audit --out ci-audit.json
+python benchmarks/api_bench.py --scaling
+python -m benchmarks.fijera_bench.runner --mode ci-audit --templates-set public --out ci-audit.json
 python benchmarks/reproduce_validation.py \
   --workflows validation-workflows/scoreboard.json --macros macros.json \
   --scripts scripts.json --api api.json --ci-audit ci-audit.json \

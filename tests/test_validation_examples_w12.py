@@ -85,3 +85,17 @@ def test_doctor_cli_scans_literals_without_opening_images(tmp_path):
         "bioformats_plugin",
         "Bio-Formats Importer",
     )
+
+
+def test_info_json_is_headless_and_bench_readme_uses_public_templates(tmp_path):
+    result = _run_headless(
+        'import runpy\nrunpy.run_module("fijera", run_name="__main__", alter_sys=True)',
+        tmp_path,
+        "--info",
+        "--json",
+    )
+    info = json.loads(result.stdout)
+    assert {"fijera_version", "codecs", "optional_formats", "supported_extensions"} <= set(info)
+    assert ".ome.zarr" in info["supported_extensions"]
+    bench = (ROOT / "benchmarks" / "README.md").read_text(encoding="utf-8")
+    assert "--mode ci-audit --templates-set public" in bench
