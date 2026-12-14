@@ -451,3 +451,132 @@ def test_edge_cases_and_validation_errors():
     with pytest.raises(ValueError):
         ripley_k(np.zeros((3, 2)), [1.0], bounds=(10.0, 5.0, 0.0, 10.0))
     assert math.isnan(clark_evans_index(np.array([[1.0, 1.0]]), bounds=(0.0, 10.0, 0.0, 10.0)))
+
+
+# ---------------------------------------------------------------------------
+# Bounded-memory tiled spatial statistics (W16.3)
+# ---------------------------------------------------------------------------
+
+
+def _ref_d2(pts: np.ndarray) -> np.ndarray:
+    """Dense reference squared distances by direct differences, self-pairs set to inf."""
+    dy = pts[:, None, 0] - pts[None, :, 0]
+    dx = pts[:, None, 1] - pts[None, :, 1]
+    d2 = dy * dy + dx * dx
+    np.fill_diagonal(d2, np.inf)
+    return d2
+
+
+def _ref_nn(pts: np.ndarray) -> np.ndarray:
+    if len(pts) == 0:
+        return np.empty(0)
+    if len(pts) == 1:
+        return np.array([np.inf])
+    return np.sqrt(_ref_d2(pts).min(axis=1))
+
+
+def _ref_ripley(pts, radii, bounds):
+    y0, y1, x0, x1 = bounds
+    keep = (pts[:, 0] >= y0) & (pts[:, 0] <= y1) & (pts[:, 1] >= x0) & (pts[:, 1] <= x1)
+    p = pts[keep]
+    n = len(p)
+    r_arr = np.asarray(radii, dtype=np.float64)
+    if n < 2:
+        return np.zeros(len(r_arr))
+    area = (y1 - y0) * (x1 - x0)
+    edge = np.minimum.reduce([p[:, 0] - y0, y1 - p[:, 0], p[:, 1] - x0, x1 - p[:, 1]])
+    d2 = _ref_d2(p)
+    out = []
+    for r in r_arr.tolist():
+        if r == 0.0:
+            out.append(0.0)
+            continue
+        focal = edge >= r
+        n_inner = int(focal.sum())
+        if n_inner == 0:
+            out.append(math.nan)
+            continue
+        out.append(area * float(np.count_nonzero(d2[focal] <= r * r)) / ((n - 1) * n_inner))
+    return np.array(out)
+
+
+_BND = (0.0, 100.0, 0.0, 100.0)
+
+
+@pytest.mark.parametrize("n", [0, 1, 2, 3, 513, 2048, 2049])
+def test_tiled_nearest_neighbor_matches_direct_reference(n):
+    rng = np.random.default_rng(n + 1)
+    pts = rng.uniform(0.0, 100.0, size=(n, 2))
+    got = nearest_neighbor_distances(pts)
+    np.testing.assert_array_equal(got, _ref_nn(pts))
+
+
+def test_tiled_nearest_neighbor_duplicates_report_exact_zero():
+    big = np.array([[1.0e8 + 0.1, 1.0e8 + 0.3]] * 3 + [[5.0, 5.0], [5.0, 5.0]])
+    got = nearest_neighbor_distances(big)
+    assert got.tolist() == [0.0] * 5
+    # Duplicates straddling a tile boundary (rows 0 and 600 of a 700-point set).
+    pts = np.random.default_rng(3).uniform(0.0, 100.0, size=(700, 2))
+    pts[600] = pts[0]
+    got = nearest_neighbor_distances(pts)
+    assert got[0] == 0.0 and got[600] == 0.0
+    np.testing.assert_array_equal(got, _ref_nn(pts))
+
+
+@pytest.mark.parametrize("n", [2, 3, 300, 2048, 2049])
+def test_tiled_ripley_k_matches_direct_reference(n):
+    rng = np.random.default_rng(100 + n)
+    pts = rng.uniform(-10.0, 110.0, size=(n, 2))  # some points fall outside the window
+    radii = [0.0, 25.0, 5.0, 60.0, 12.5]  # unsorted; r=0 and a NaN radius (60 > half window)
+    k, l_minus_r = ripley_k(pts, radii, bounds=_BND)
+    expected = _ref_ripley(pts, radii, _BND)
+    np.testing.assert_array_equal(k, expected)
+    assert k[0] == 0.0 and math.isnan(k[3])
+    assert math.isnan(l_minus_r[3])
+
+
+def test_tiled_ripley_k_degenerate_and_duplicates():
+    outside = np.array([[500.0, 5.0], [10.0, 10.0]])
+    for pts in (np.empty((0, 2)), np.array([[10.0, 10.0]]), outside):
+        k, lr = ripley_k(pts, [0.0, 3.0], bounds=_BND)
+        assert k.tolist() == [0.0, 0.0]
+        np.testing.assert_array_equal(lr, -np.array([0.0, 3.0]))
+    # Two coincident points count each other at every r > 0: K = area * 2 / (1 * 2).
+    k, _ = ripley_k(np.array([[50.0, 50.0]] * 2), [0.0, 1.0, 5.0], bounds=_BND)
+    assert k.tolist() == [0.0, 1.0e4, 1.0e4]
+    k_e, l_e = ripley_k(np.ones((3, 2)), [], bounds=_BND)
+    assert k_e.size == 0 and l_e.size == 0
+
+
+def test_tiled_ripley_k_per_radius_focal_gating():
+    """Border points are focal only for small radii; counts must not leak across radii."""
+    pts = np.array(
+        [[2.0, 50.0], [3.0, 50.0], [50.0, 50.0], [51.0, 50.0], [52.0, 50.0], [98.0, 50.0]]
+    )
+    radii = [10.0, 1.5, 4.0]
+    k, _ = ripley_k(pts, radii, bounds=_BND)
+    np.testing.assert_array_equal(k, _ref_ripley(pts, radii, _BND))
+    # r=10: focal = the three centre points; pairs = 2 + 2 + 2 = 6 -> 1e4 * 6 / (5 * 3)
+    assert k[0] == pytest.approx(1.0e4 * 6.0 / 15.0, rel=0, abs=1e-9)
+
+
+def test_bounded_memory_tracemalloc_at_n8000():
+    import tracemalloc
+
+    rng = np.random.default_rng(8000)
+    pts = rng.uniform(0.0, 100.0, size=(8000, 2))
+    limit = 16 * 1024 * 1024
+
+    tracemalloc.start()
+    try:
+        nn = nearest_neighbor_distances(pts)
+        _cur, peak_nn = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
+        k, _ = ripley_k(pts, [2.0, 5.0, 10.0, 20.0], bounds=_BND)
+        _cur, peak_k = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak_nn <= limit, peak_nn
+    assert peak_k <= limit, peak_k
+    assert nn.shape == (8000,) and np.all(nn > 0.0)
+    assert np.all(np.isfinite(k)) and np.all(np.diff(k) > 0.0)

@@ -1225,8 +1225,43 @@ def _points_in_bounds(
     return pts[inside]
 
 
+_TILE_ROWS = 256
+_TILE_COLS = 512
+
+
+def _squared_distance_tiles(pts: np.ndarray, row_idx: np.ndarray):
+    """Yield `(row_start, row_stop, col_start, d2)` tiles of squared distances.
+
+    Rows are `pts[row_idx]` (positions into `row_idx`, which must be sorted ascending), columns
+    are all points. Each tile is at most `_TILE_ROWS x _TILE_COLS` (about 1 MiB of `float64`),
+    so peak working memory is independent of `N`. Squared distances come from direct coordinate
+    differences (`dy * dy + dx * dx`), never an algebraic expansion, so duplicates give exactly
+    `0.0`. Self-pairs (`col == row_idx[i]`) are set to `np.inf`.
+    """
+    n = int(pts.shape[0])
+    py = pts[:, 0]
+    px = pts[:, 1]
+    n_rows = int(row_idx.shape[0])
+    for rs in range(0, n_rows, _TILE_ROWS):
+        re_ = min(n_rows, rs + _TILE_ROWS)
+        ri = row_idx[rs:re_]
+        ry = py[ri]
+        rx = px[ri]
+        for cs in range(0, n, _TILE_COLS):
+            ce = min(n, cs + _TILE_COLS)
+            dy = ry[:, None] - py[None, cs:ce]
+            dx = rx[:, None] - px[None, cs:ce]
+            d2 = dy * dy + dx * dx
+            selfpos = np.flatnonzero((ri >= cs) & (ri < ce))
+            if selfpos.size:
+                d2[selfpos, ri[selfpos] - cs] = np.inf
+            yield rs, re_, cs, d2
+
+
 def nearest_neighbor_distances(points: np.ndarray) -> np.ndarray:
     """Compute exact Euclidean nearest-neighbor distance for each `(y, x)` point.
+
+    Works in fixed-size 2D tiles, so working memory does not grow with `N`.
 
     Parameters
     ----------
@@ -1246,17 +1281,10 @@ def nearest_neighbor_distances(points: np.ndarray) -> np.ndarray:
     if n == 1:
         return np.array([np.inf], dtype=np.float64)
 
-    out = np.empty(n, dtype=np.float64)
-    chunk_size = 1024
-    for start in range(0, n, chunk_size):
-        end = min(n, start + chunk_size)
-        diff = pts[start:end, None, :] - pts[None, :, :]
-        d2 = np.sum(diff * diff, axis=2)
-        row_idx = np.arange(end - start)
-        col_idx = np.arange(start, end)
-        d2[row_idx, col_idx] = np.inf
-        out[start:end] = np.sqrt(np.maximum(np.min(d2, axis=1), 0.0))
-    return out
+    best = np.full(n, np.inf, dtype=np.float64)
+    for rs, re_, _cs, d2 in _squared_distance_tiles(pts, np.arange(n)):
+        np.minimum(best[rs:re_], d2.min(axis=1), out=best[rs:re_])
+    return np.sqrt(np.maximum(best, 0.0))
 
 
 def ripley_k(
@@ -1303,44 +1331,37 @@ def ripley_k(
     )
 
     k_vals = np.empty(m, dtype=np.float64)
-    # Precompute pairwise Euclidean distances in chunks if large, or directly when moderate.
-    if n <= 2048:
-        diff = pts[:, None, :] - pts[None, :, :]
-        dist_mat = np.sqrt(np.sum(diff * diff, axis=2))
-        np.fill_diagonal(dist_mat, np.inf)
-        for idx, r in enumerate(r_arr.tolist()):
-            if r == 0.0:
-                k_vals[idx] = 0.0
-                continue
-            focal = edge_dist >= r
-            n_inner = int(np.count_nonzero(focal))
-            if n_inner == 0:
-                k_vals[idx] = math.nan
-                continue
-            pair_count = float(np.count_nonzero(dist_mat[focal] <= r))
-            k_vals[idx] = (area * pair_count) / float((n - 1) * n_inner)
-    else:
-        for idx, r in enumerate(r_arr.tolist()):
-            if r == 0.0:
-                k_vals[idx] = 0.0
-                continue
-            focal = edge_dist >= r
-            n_inner = int(np.count_nonzero(focal))
-            if n_inner == 0:
-                k_vals[idx] = math.nan
-                continue
-            focal_pts = pts[focal]
-            focal_indices = np.nonzero(focal)[0]
-            pair_count = 0
-            r2 = r * r
-            chunk = 512
-            for s in range(0, n_inner, chunk):
-                e = min(n_inner, s + chunk)
-                df = focal_pts[s:e, None, :] - pts[None, :, :]
-                d2 = np.sum(df * df, axis=2)
-                d2[np.arange(e - s), focal_indices[s:e]] = np.inf
-                pair_count += int(np.count_nonzero(d2 <= r2))
-            k_vals[idx] = (area * float(pair_count)) / float((n - 1) * n_inner)
+    radii_list = r_arr.tolist()
+    # Per-radius focal set: points at least `r` from every window border. A radius only
+    # accumulates pairs from its own focal rows; `r == 0 -> 0.0`, empty focal set -> NaN.
+    active: list[int] = []
+    n_inner = [0] * m
+    for idx, r in enumerate(radii_list):
+        if r == 0.0:
+            k_vals[idx] = 0.0
+            continue
+        n_inner[idx] = int(np.count_nonzero(edge_dist >= r))
+        if n_inner[idx] == 0:
+            k_vals[idx] = math.nan
+            continue
+        active.append(idx)
+
+    if active:
+        pair_counts = dict.fromkeys(active, 0)
+        r2s = {idx: radii_list[idx] * radii_list[idx] for idx in active}
+        focal_rows = np.flatnonzero(edge_dist >= min(radii_list[idx] for idx in active))
+        focal_edge = edge_dist[focal_rows]
+        # Single tiled pass over focal rows x all points; per-radius gating inside each tile.
+        for rs, re_, _cs, d2 in _squared_distance_tiles(pts, focal_rows):
+            block_edge = focal_edge[rs:re_]
+            for idx in active:
+                rows = block_edge >= radii_list[idx]
+                if not rows.any():
+                    continue
+                sub = d2 if rows.all() else d2[rows]
+                pair_counts[idx] += int(np.count_nonzero(sub <= r2s[idx]))
+        for idx in active:
+            k_vals[idx] = (area * float(pair_counts[idx])) / float((n - 1) * n_inner[idx])
 
     l_minus_r = np.sqrt(np.maximum(k_vals, 0.0) / math.pi) - r_arr
     l_minus_r = np.where(np.isnan(k_vals), math.nan, l_minus_r)
