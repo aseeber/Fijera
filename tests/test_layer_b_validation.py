@@ -1,9 +1,9 @@
-"""15 analytical ground-truth and mathematical-invariant validation suites for Layer B.
+"""18 analytical ground-truth and mathematical-invariant validation suites for Layer B.
 
 Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
 `deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
 `timeseries`, `spectral`, `analysis3d`, `registration`, `segmentation`, `morphology3d`,
-`volumes`) against closed-form and brute-force
+`volumes`, `stitching`, `denoise`, `filaments`) against closed-form and brute-force
 ground truths and mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
 with `pytest.importorskip`.
 """
@@ -19,6 +19,8 @@ from pyfiji.ext import (
     analysis3d,
     colocalization,
     deconvolution,
+    denoise,
+    filaments,
     fourier,
     morphology3d,
     morphometry,
@@ -28,6 +30,7 @@ from pyfiji.ext import (
     segmentation,
     smlm,
     spectral,
+    stitching,
     timeseries,
     tracking,
     volumes,
@@ -1308,6 +1311,522 @@ class TestVolumesAnalytical:
 
 
 # ---------------------------------------------------------------------------
+# 16. Stitching (tile offsets, rigid registration, constant/ramp blending)
+# ---------------------------------------------------------------------------
+
+
+def _blob_field(seed, count, lo, hi, sigma_range):
+    """Seeded sum of Gaussian blobs, returned as `field(y, x)` over continuous coordinates.
+
+    Sampling the same field on shifted or rotated lattices gives tiles whose true relative
+    placement is known exactly, with no resampling error from the test fixture itself.
+    """
+    rng = np.random.default_rng(seed)
+    blobs = []
+    for _ in range(count):
+        cy, cx = rng.uniform(lo, hi), rng.uniform(lo, hi)
+        sigma, amp = rng.uniform(*sigma_range), rng.uniform(0.5, 1.2)
+        blobs.append((cy, cx, sigma, amp))
+
+    def field(y, x):
+        out = np.zeros(np.broadcast(y, x).shape, dtype=np.float64)
+        for cy, cx, sigma, amp in blobs:
+            out += amp * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / (2.0 * sigma**2))
+        return out
+
+    return field
+
+
+def _rigid_forward(angle_deg, dy, dx, size):
+    """Forward `(y, x)` rotation about the image centre followed by a `(dy, dx)` shift."""
+    c = (size - 1) / 2.0
+    cos_t, sin_t = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    return np.array(
+        [
+            [cos_t, -sin_t, c + dy - (cos_t * c - sin_t * c)],
+            [sin_t, cos_t, c + dx - (sin_t * c + cos_t * c)],
+        ]
+    )
+
+
+def _moving_for(field, matrix, size):
+    """Image `moving` with `warp_affine_2d(moving, matrix) ~= field` on the identity lattice."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+    ys = matrix[0, 0] * yy + matrix[0, 1] * xx + matrix[0, 2]
+    xs = matrix[1, 0] * yy + matrix[1, 1] * xx + matrix[1, 2]
+    return field(ys, xs)
+
+
+class TestStitchingValidation:
+    @pytest.mark.parametrize("shift", [(0, 60), (5, 58), (-3, 61), (40, 3)])
+    def test_estimate_tile_offset_recovers_integer_translations_exactly(self, shift):
+        field = _blob_field(5, 60, 0.0, 200.0, (1.4, 2.8))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        tile_a = field(yy + 20.0, xx + 20.0)
+        tile_b = field(yy + 20.0 + shift[0], xx + 20.0 + shift[1])
+        dy, dx, conf = stitching.estimate_tile_offset(tile_a, tile_b, expected_shift=shift)
+        assert (dy, dx) == (pytest.approx(shift[0], abs=1e-9), pytest.approx(shift[1], abs=1e-9))
+        assert conf == pytest.approx(1.0, abs=1e-9)
+
+    @pytest.mark.parametrize(
+        "shift", [(0.3, 60.4), (-0.75, 59.25), (2.5, 61.6), (40.5, 3.25), (0.5, 60.5), (-0.25, 62.75)]
+    )
+    def test_estimate_tile_offset_recovers_subpixel_translations(self, shift):
+        field = _blob_field(5, 60, 0.0, 200.0, (1.4, 2.8))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        tile_a = field(yy + 20.0, xx + 20.0)
+        tile_b = field(yy + 20.0 + shift[0], xx + 20.0 + shift[1])
+        # The seed need not be the rounded truth: the search window absorbs a few pixels.
+        expected = (round(shift[0]) + 2, round(shift[1]) - 2)
+        dy, dx, conf = stitching.estimate_tile_offset(tile_a, tile_b, expected_shift=expected)
+        assert abs(dy - shift[0]) < 0.05 and abs(dx - shift[1]) < 0.05
+        assert conf > 0.95
+
+    def test_estimate_tile_offset_of_a_flat_tile_falls_back_to_the_seed(self):
+        flat = np.full((64, 64), 3.0)
+        assert stitching.estimate_tile_offset(flat, flat, expected_shift=(1.5, 40.0)) == (1.5, 40.0, 0.0)
+
+    def test_warp_affine_identity_and_exact_lattice_motions(self):
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:128, 0:128].astype(np.float64)
+        image = field(yy, xx)
+        for matrix in (np.eye(3), np.eye(3)[:2]):
+            for order in (0, 1):
+                got = stitching.warp_affine_2d(image, matrix, order=order)
+                np.testing.assert_allclose(got, image, rtol=0, atol=1e-12)
+        # Integer translation (3, -5): out[y + 3, x - 5] == in[y, x]; the exposed border is cval.
+        shifted = stitching.warp_affine_2d(image, [[1, 0, 3], [0, 1, -5]], cval=-7.0)
+        np.testing.assert_allclose(shifted[3:, :-5], image[:-3, 5:], rtol=0, atol=1e-12)
+        assert np.all(shifted[:3] == -7.0) and np.all(shifted[:, -5:] == -7.0)
+        # A 90 degree rotation about the centre of a square lattice is np.rot90, bit for bit.
+        rotated = stitching.warp_affine_2d(image, _rigid_forward(90.0, 0.0, 0.0, 128))
+        np.testing.assert_allclose(rotated, np.rot90(image, 1), rtol=0, atol=1e-12)
+
+    def test_warp_affine_preserves_integer_dtype_with_rounding(self):
+        image = (np.arange(64).reshape(8, 8) * 3).astype(np.uint8)
+        got = stitching.warp_affine_2d(image, np.eye(3))
+        assert got.dtype == np.uint8
+        np.testing.assert_array_equal(got, image)
+        half = stitching.warp_affine_2d(image, [[1, 0, 0], [0, 1, 0.5]])
+        # x_out = x_in + 0.5 -> out[:, x] samples in[:, x - 0.5]: mean of two neighbours, rounded.
+        expected = np.rint(0.5 * (image[:, 1:].astype(float) + image[:, :-1].astype(float)))
+        np.testing.assert_array_equal(half[:, 1:], expected.astype(np.uint8))
+
+    @pytest.mark.parametrize("truth", [(5.0, 0.0, 0.0), (7.3, 3.0, -2.0), (-4.0, 2.5, 1.5), (12.0, -3.0, 4.0)])
+    def test_estimate_rigid_transform_recovers_rotation_and_translation(self, truth):
+        size = 128
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        reference = field(yy, xx)
+        matrix = _rigid_forward(*truth, size)
+        moving = _moving_for(field, matrix, size)
+        angle, dy, dx, got = stitching.estimate_rigid_transform(
+            reference, moving, angle_range=(-15.0, 15.0), angle_step=1.0
+        )
+        assert angle == pytest.approx(truth[0], abs=0.05)
+        assert dy == pytest.approx(truth[1], abs=0.15)
+        assert dx == pytest.approx(truth[2], abs=0.15)
+        np.testing.assert_allclose(got, matrix, rtol=0, atol=0.1)
+        # The linear part is an exact rotation and the matrix aligns moving onto reference.
+        np.testing.assert_allclose(got[:, :2] @ got[:, :2].T, np.eye(2), atol=1e-12)
+        assert np.linalg.det(got[:, :2]) == pytest.approx(1.0, abs=1e-12)
+        aligned = stitching.warp_affine_2d(moving, got)
+        inner = (slice(32, 96), slice(32, 96))
+        corr = np.corrcoef(aligned[inner].ravel(), reference[inner].ravel())[0, 1]
+        assert corr > 0.999
+
+    def test_register_rigid_stack_aligns_frames_to_the_reference(self):
+        size = 128
+        field = _blob_field(5, 40, 20.0, 108.0, (2.5, 5.0))
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        reference = field(yy, xx)
+        moving = _moving_for(field, _rigid_forward(6.0, 2.0, -3.0, size), size)
+        stack = np.stack([reference, moving, reference])
+        aligned, transforms = stitching.register_rigid_stack(stack, angle_range=(-10.0, 10.0))
+        assert aligned.shape == stack.shape and aligned.dtype == stack.dtype
+        np.testing.assert_array_equal(aligned[0], reference)  # the reference frame is untouched
+        assert transforms[0] == (0.0, 0.0, 0.0)
+        assert transforms[1][0] == pytest.approx(6.0, abs=0.05)
+        assert transforms[1][1] == pytest.approx(2.0, abs=0.15)
+        assert transforms[1][2] == pytest.approx(-3.0, abs=0.15)
+        assert transforms[2][0] == pytest.approx(0.0, abs=0.05)  # identical frame -> identity
+        inner = (slice(30, 98), slice(30, 98))
+        before = np.corrcoef(moving[inner].ravel(), reference[inner].ravel())[0, 1]
+        after = np.corrcoef(aligned[1][inner].ravel(), reference[inner].ravel())[0, 1]
+        assert before < 0.9 < 0.999 < after
+
+    @pytest.mark.parametrize("blend", ["linear", "cosine", "max", "overwrite"])
+    def test_blend_tiles_conserves_a_constant_across_overlaps(self, blend):
+        value = 123.456
+        tiles = [np.full((16, 16), value) for _ in range(4)]
+        positions = [(0, 0), (0, 12), (12, 0), (12, 12)]
+        mosaic = stitching.blend_tiles(tiles, positions, blend=blend)
+        assert mosaic.shape == (28, 28)
+        np.testing.assert_allclose(mosaic, value, rtol=0, atol=1e-12)
+        # Fractional placements resample bilinearly but still cannot create or lose intensity.
+        shifted = stitching.blend_tiles(tiles, [(0, 0), (0.0, 11.5), (11.25, 0.0), (11.25, 11.5)], blend=blend)
+        np.testing.assert_allclose(shifted, value, rtol=0, atol=1e-12)
+
+    def test_blend_tiles_linear_overlap_is_an_exact_ramp(self):
+        height, width, step = 64, 16, 8
+        mosaic = stitching.blend_tiles(
+            [np.zeros((height, width)), np.ones((height, width))], [(0, 0), (0, step)], blend="linear"
+        )
+        assert mosaic.shape == (height, width + step)
+        cols = np.arange(mosaic.shape[1], dtype=np.float64)
+        # Pyramid weights are the distance to the nearest edge: inside the overlap tile B's share
+        # is (x - 7.5) / 8, an exact linear ramp of eight half-integer steps from 1/16 to 15/16.
+        expected = np.where(cols < step, 0.0, np.where(cols >= width, 1.0, (cols - 7.5) / 8.0))
+        # Rows near the top/bottom edge are limited by the vertical distance; the middle is pure ramp.
+        np.testing.assert_allclose(mosaic[10:54], np.broadcast_to(expected, (44, mosaic.shape[1])), rtol=0, atol=1e-12)
+        ramp = mosaic[32, step:width]
+        np.testing.assert_allclose(np.diff(ramp), 1.0 / 8.0, rtol=0, atol=1e-12)
+
+    def test_blend_tiles_integer_placement_is_a_lossless_paste_with_max_and_overwrite(self):
+        rng = np.random.default_rng(2)
+        left = rng.integers(0, 200, size=(10, 10)).astype(np.float64)
+        right = rng.integers(0, 200, size=(10, 10)).astype(np.float64)
+        overwrite = stitching.blend_tiles([left, right], [(0, 0), (0, 6)], blend="overwrite")
+        np.testing.assert_array_equal(overwrite[:, :6], left[:, :6])
+        np.testing.assert_array_equal(overwrite[:, 6:], right)
+        maximum = stitching.blend_tiles([left, right], [(0, 0), (0, 6)], blend="max")
+        np.testing.assert_array_equal(maximum[:, 6:10], np.maximum(left[:, 6:], right[:, :4]))
+
+    def test_stitch_grid_without_registration_places_tiles_on_the_nominal_lattice(self):
+        value = 9.0
+        grid = [[np.full((16, 16), value) for _ in range(3)] for _ in range(2)]
+        result = stitching.stitch_grid(grid, overlap=0.25, compute_overlap=False)
+        assert result.rms_residual == 0.0
+        for (row, col), placement in result.placements.items():
+            assert (placement.y, placement.x) == (row * 12.0, col * 12.0)
+        assert result.image.shape == (28, 40)
+        np.testing.assert_allclose(result.image, value, rtol=0, atol=1e-12)
+
+    def test_stitch_grid_recovers_jittered_tile_positions_and_the_scene(self):
+        field = _blob_field(11, 120, 0.0, 140.0, (1.5, 3.0))
+        size = 64
+        yy, xx = np.mgrid[0:size, 0:size].astype(np.float64)
+        truth = {(0, 0): (0, 0), (0, 1): (2, 46), (1, 0): (47, 1), (1, 1): (49, 50)}
+        grid = [[field(yy + truth[(r, c)][0], xx + truth[(r, c)][1]) for c in range(2)] for r in range(2)]
+        result = stitching.stitch_grid(grid, overlap=0.25, compute_overlap=True)
+        for key, (ty, tx) in truth.items():
+            placement = result.placements[key]
+            assert placement.y == pytest.approx(ty, abs=1e-6)
+            assert placement.x == pytest.approx(tx, abs=1e-6)
+        assert result.rms_residual < 1e-6
+        canvas = result.image
+        assert canvas.shape == (49 + size, 50 + size)
+        covered = np.zeros(canvas.shape, dtype=bool)
+        for oy, ox in truth.values():
+            covered[oy : oy + size, ox : ox + size] = True
+        cy, cx = np.mgrid[0 : canvas.shape[0], 0 : canvas.shape[1]].astype(np.float64)
+        # Every tile samples one scene, so any weighted average of overlapping tiles equals it.
+        np.testing.assert_allclose(canvas[covered], field(cy, cx)[covered], rtol=0, atol=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# 17. Denoise (bilateral, Perona-Malik, NLM, Anscombe, extended depth of field)
+# ---------------------------------------------------------------------------
+
+
+def _noisy_step(seed, size=64, low=50.0, high=150.0, sigma=3.0):
+    """Two flat plateaus split by a vertical step, with seeded additive Gaussian noise."""
+    rng = np.random.default_rng(seed)
+    clean = np.full((size, size), low)
+    clean[:, size // 2 :] = high
+    return clean, clean + rng.normal(0.0, sigma, clean.shape)
+
+
+def _step_jump(image):
+    """Mean intensity jump across the step edge (columns 31|32), two pixels either side."""
+    return float(image[:, 32:34].mean() - image[:, 30:32].mean())
+
+
+_LEFT_PLATEAU = (slice(8, 56), slice(4, 26))
+_RIGHT_PLATEAU = (slice(8, 56), slice(38, 60))
+
+
+class TestDenoiseValidation:
+    def test_bilateral_smooths_plateaus_but_keeps_the_step(self):
+        _, noisy = _noisy_step(21)
+        out = denoise.bilateral_filter_2d(noisy, sigma_spatial=2.0, sigma_range=15.0)
+        # The step (100) is 6.7 sigma_range wide, so the range kernel isolates the two sides.
+        assert _step_jump(out) > 0.9 * 100.0
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        # A plain Gaussian of the same spatial scale blurs the edge: the contrast is the point.
+        gaussian = denoise._gaussian_smooth_2d(noisy, 2.0)
+        assert _step_jump(gaussian) < 0.9 * 100.0
+        # Output is a convex combination of input samples: it cannot leave their range.
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+
+    def test_bilateral_preserves_a_constant_field_and_radius_zero(self):
+        const = np.full((20, 24), 7.25)
+        for kwargs in ({"sigma_range": 3.0}, {"sigma_range": 0.01, "sigma_spatial": 5.0}, {}):
+            np.testing.assert_allclose(denoise.bilateral_filter_2d(const, **kwargs), const, rtol=0, atol=1e-12)
+        rng = np.random.default_rng(3)
+        noisy = rng.normal(10.0, 2.0, (16, 16))
+        np.testing.assert_array_equal(denoise.bilateral_filter_2d(noisy, radius=0), noisy)
+
+    @pytest.mark.parametrize(("option", "kept"), [(1, 0.9), (2, 0.8)])  # exponential vs rational g
+    def test_perona_malik_maximum_principle_and_edge_preservation(self, option, kept):
+        _, noisy = _noisy_step(21)
+        out = denoise.anisotropic_diffusion_2d(noisy, n_iter=20, kappa=20.0, gamma=0.2, option=option)
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+        assert _step_jump(out) > kept * 100.0
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        # Zero-flux (replicated) borders make the scheme exactly mass preserving.
+        assert out.sum() == pytest.approx(noisy.sum(), rel=1e-12)
+        # Linear isotropic diffusion with a comparable budget would flatten the edge.
+        flat = denoise._gaussian_smooth_2d(noisy, 2.0)
+        assert _step_jump(out) > _step_jump(flat) + 0.1 * 100.0
+
+    def test_perona_malik_constant_field_and_zero_iterations(self):
+        const = np.full((18, 18), -4.5)
+        for option in (1, 2):
+            out = denoise.anisotropic_diffusion_2d(const, n_iter=10, kappa=5.0, option=option)
+            np.testing.assert_allclose(out, const, rtol=0, atol=1e-12)
+        _, noisy = _noisy_step(4, size=16)
+        np.testing.assert_array_equal(denoise.anisotropic_diffusion_2d(noisy, n_iter=0), noisy)
+
+    def test_non_local_means_reduces_noise_and_keeps_the_step(self):
+        _, noisy = _noisy_step(21)
+        out = denoise.non_local_means_2d(noisy, patch_radius=2, search_radius=5, h=6.0, sigma=3.0)
+        for region in (_LEFT_PLATEAU, _RIGHT_PLATEAU):
+            assert noisy[region].std() / out[region].std() > 3.0
+        assert _step_jump(out) > 0.9 * 100.0
+        assert out.min() >= noisy.min() - 1e-12 and out.max() <= noisy.max() + 1e-12
+
+    def test_non_local_means_denoises_a_periodic_texture(self):
+        _, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        clean = 100.0 + 40.0 * np.sin(2.0 * np.pi * xx / 16.0)
+        noisy = clean + np.random.default_rng(21).normal(0.0, 8.0, clean.shape)
+        out = denoise.non_local_means_2d(noisy, patch_radius=2, search_radius=5, h=10.0, sigma=8.0)
+        rmse_in = math.sqrt(float(np.mean((noisy - clean) ** 2)))
+        rmse_out = math.sqrt(float(np.mean((out - clean) ** 2)))
+        assert rmse_out < 0.5 * rmse_in
+
+    def test_non_local_means_constant_field_is_a_fixed_point(self):
+        const = np.full((16, 16), 3.5)
+        np.testing.assert_allclose(denoise.non_local_means_2d(const, h=1.0), const, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(denoise.non_local_means_2d(const, search_radius=0), const)
+
+    @pytest.mark.parametrize(("method", "ratio"), [("nlm", 0.5), ("bilateral", 0.5), ("gaussian", 0.8)])
+    def test_anscombe_denoise_reduces_poisson_noise_without_bias(self, method, ratio):
+        lam = np.full((64, 64), 40.0)
+        lam[:, 32:] = 120.0
+        counts = np.random.default_rng(21).poisson(lam).astype(np.float64)
+        out = denoise.anscombe_denoise(counts, method=method)
+        rmse_in = math.sqrt(float(np.mean((counts - lam) ** 2)))
+        rmse_out = math.sqrt(float(np.mean((out - lam) ** 2)))
+        assert rmse_in == pytest.approx(math.sqrt(80.0), rel=0.1)  # Poisson: var = mean = 80
+        assert rmse_out < ratio * rmse_in
+        # The Makitalo-Foi inverse is asymptotically unbiased: global mean stays near the truth.
+        assert abs(float(out.mean()) - float(lam.mean())) < 1.0
+
+    @pytest.mark.parametrize("method", ["laplacian", "sobel", "tenengrad", "variance"])
+    def test_extended_depth_of_field_selects_the_known_sharp_slice(self, method):
+        rng = np.random.default_rng(21)
+        texture = rng.random((80, 48)) * 100.0
+        padded = np.pad(texture, 2, mode="reflect")
+        blurred = sum(
+            padded[dy : dy + 80, dx : dx + 48] for dy in range(5) for dx in range(5)
+        ) / 25.0
+        n_slices = 5
+        stack = np.stack([blurred.copy() for _ in range(n_slices)])
+        for k in range(n_slices):  # slice k is in focus only inside band k (16 rows each)
+            stack[k, 16 * k : 16 * k + 16] = texture[16 * k : 16 * k + 16]
+        fused, height = denoise.extended_depth_of_field(
+            stack, method=method, window_size=5, smooth_height_sigma=0.0
+        )
+        assert fused.shape == (80, 48) and height.shape == (80, 48) and height.dtype == np.float32
+        for k in range(n_slices):
+            inner = slice(16 * k + 4, 16 * k + 12)  # clear of the band borders and window reach
+            assert np.all(height[inner] == k)
+            np.testing.assert_array_equal(fused[inner], texture[inner])
+        # Reversing the slice order reverses the winning index and leaves the fused image alone.
+        fused_rev, height_rev = denoise.extended_depth_of_field(
+            stack[::-1], method=method, window_size=5, smooth_height_sigma=0.0
+        )
+        for k in range(n_slices):
+            inner = slice(16 * k + 4, 16 * k + 12)
+            assert np.all(height_rev[inner] == n_slices - 1 - k)
+            np.testing.assert_array_equal(fused_rev[inner], fused[inner])
+
+    def test_extended_depth_of_field_single_slice_is_identity(self):
+        image = np.random.default_rng(1).random((12, 12))
+        fused, height = denoise.extended_depth_of_field(image[None])
+        np.testing.assert_array_equal(fused, image)
+        assert np.all(height == 0.0)
+
+
+# ---------------------------------------------------------------------------
+# 18. Filaments (Hessian eigenvalues, Frangi/tubeness, skeleton loop topology)
+# ---------------------------------------------------------------------------
+
+
+def _quadratic_2d(a, b, c, shape=(96, 96)):
+    """`f(y, x) = a y^2 / 2 + b y x + c x^2 / 2`: constant Hessian `[[a, b], [b, c]]`."""
+    yy, xx = np.mgrid[0 : shape[0], 0 : shape[1]].astype(np.float64)
+    return 0.5 * a * yy**2 + b * yy * xx + 0.5 * c * xx**2
+
+
+def _by_magnitude(eigenvalues):
+    """Sort eigenvalues ascending by absolute value (the `|l1| <= |l2| <= ...` convention)."""
+    values = np.asarray(eigenvalues, dtype=np.float64)
+    return values[np.argsort(np.abs(values), kind="stable")]
+
+
+def _diamond_loop(k, pad=3):
+    """Closed 1-pixel diagonal diamond with `4k` pixels and `4k` unit diagonal steps."""
+    c = k + pad
+    mask = np.zeros((2 * c + 1, 2 * c + 1), dtype=bool)
+    for i in range(k):
+        mask[c - k + i, c + i] = True  # top vertex -> right vertex
+        mask[c + i, c + k - i] = True  # right vertex -> bottom vertex
+        mask[c + k - i, c - i] = True  # bottom vertex -> left vertex
+        mask[c - i, c - k + i] = True  # left vertex -> top vertex
+    return mask
+
+
+def _diamond_ring(inner, outer, c=26):
+    """Thick annulus `inner <= |y - c| + |x - c| <= outer` (an L1 ball ring)."""
+    yy, xx = np.mgrid[0 : 2 * c + 1, 0 : 2 * c + 1]
+    l1 = np.abs(yy - c) + np.abs(xx - c)
+    return (l1 >= inner) & (l1 <= outer), l1
+
+
+class TestFilamentsValidation:
+    @pytest.mark.parametrize("sigma", [1.0, 2.0, 3.0])
+    @pytest.mark.parametrize(("a", "b", "c"), [(0.8, -0.3, 0.5), (0.6, 0.5, -0.9)])
+    def test_hessian_2d_of_a_quadratic_is_sigma_squared_times_its_hessian(self, sigma, a, b, c):
+        l1, l2 = filaments.hessian_eigenvalues_2d(_quadratic_2d(a, b, c), sigma=sigma)
+        # The 1D kernels are moment-normalised, so every smoothed quadratic keeps its exact
+        # second derivatives wherever the reflect padding cannot reach: 5 sigma (the truncation).
+        margin = math.ceil(5.0 * sigma)
+        inner = (slice(margin, -margin), slice(margin, -margin))
+        s2 = sigma * sigma
+        np.testing.assert_allclose((l1 + l2)[inner], s2 * (a + c), rtol=0, atol=1e-9)
+        np.testing.assert_allclose((l1 * l2)[inner], s2 * s2 * (a * c - b * b), rtol=0, atol=1e-9)
+        expected = _by_magnitude(np.linalg.eigvalsh(s2 * np.array([[a, b], [b, c]])))
+        np.testing.assert_allclose(l1[inner], expected[0], rtol=0, atol=1e-9)
+        np.testing.assert_allclose(l2[inner], expected[1], rtol=0, atol=1e-9)
+        assert np.all(np.abs(l1) <= np.abs(l2) + 1e-12)  # ordering holds everywhere, borders too
+
+    def test_hessian_2d_annihilates_constant_and_linear_fields(self):
+        yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        for image in (np.full((64, 64), 5.0), 3.0 * yy - 2.0 * xx + 7.0):
+            l1, l2 = filaments.hessian_eigenvalues_2d(image, sigma=2.0)
+            inner = (slice(10, -10), slice(10, -10))
+            np.testing.assert_allclose(l1[inner], 0.0, rtol=0, atol=1e-9)
+            np.testing.assert_allclose(l2[inner], 0.0, rtol=0, atol=1e-9)
+
+    def test_hessian_3d_of_a_quadratic_matches_the_scaled_matrix_spectrum(self):
+        hessian = np.array([[0.9, 0.2, -0.1], [0.2, -0.5, 0.3], [-0.1, 0.3, 0.4]])  # (z, y, x)
+        zz, yy, xx = np.mgrid[0:30, 0:32, 0:34].astype(np.float64)
+        coords = np.stack([zz, yy, xx])
+        volume = 0.5 * np.einsum("iabc,ij,jabc->abc", coords, hessian, coords)
+        sigma = 1.2
+        l1, l2, l3 = filaments.hessian_eigenvalues_3d(volume, sigma=sigma)
+        margin = math.ceil(5.0 * sigma)
+        inner = (slice(margin, -margin),) * 3
+        expected = _by_magnitude(np.linalg.eigvalsh(sigma * sigma * hessian))
+        for got, want in zip((l1, l2, l3), expected, strict=True):
+            np.testing.assert_allclose(got[inner], want, rtol=0, atol=1e-9)
+        trace = (l1 + l2 + l3)[inner]
+        np.testing.assert_allclose(trace, sigma * sigma * np.trace(hessian), rtol=0, atol=1e-9)
+        det = (l1 * l2 * l3)[inner]
+        np.testing.assert_allclose(det, sigma**6 * np.linalg.det(hessian), rtol=0, atol=1e-9)
+        assert np.all(np.abs(l1) <= np.abs(l2) + 1e-12) and np.all(np.abs(l2) <= np.abs(l3) + 1e-12)
+
+    def test_oriented_ridge_response_beats_background_and_blobs_in_2d(self):
+        yy, xx = np.mgrid[0:96, 0:96].astype(np.float64)
+        ridge = np.exp(-((yy - 48) ** 2) / (2 * 1.5**2))  # bright horizontal line
+        blob = np.exp(-((yy - 48) ** 2 + (xx - 48) ** 2) / (2 * 2.0**2))
+        tube = filaments.tubeness_filter(ridge, sigma=2.0)
+        vessel = filaments.frangi_vesselness(ridge, sigmas=(1.5, 2.0, 2.5))
+        for response, floor in ((tube, 0.3), (vessel, 0.8)):
+            assert response[48, 30:66].min() > floor  # along the line
+            assert response[:30].max() < 1e-6 * floor and response[66:].max() < 1e-6 * floor
+            assert response[54, 48] < 1e-6 * floor  # six pixels across the line
+        assert filaments.tubeness_filter(blob, sigma=2.0).max() < 0.5 * tube.max()
+        assert filaments.frangi_vesselness(blob, sigmas=(2.0,)).max() < 0.5 * vessel.max()
+        # The response is orientation covariant: a vertical line gives the transposed answer.
+        np.testing.assert_allclose(filaments.tubeness_filter(ridge.T, sigma=2.0), tube.T, rtol=0, atol=1e-12)
+        # Dark ridges on a bright field are the negated problem.
+        dark = filaments.frangi_vesselness(-ridge, sigmas=(1.5, 2.0, 2.5), black_ridges=True)
+        np.testing.assert_allclose(dark, vessel, rtol=0, atol=1e-12)
+
+    def test_oriented_tube_response_beats_background_in_3d(self):
+        zz, yy, _ = np.mgrid[0:40, 0:40, 0:40].astype(np.float64)
+        tube_volume = np.exp(-((zz - 20) ** 2 + (yy - 20) ** 2) / (2 * 1.5**2))  # tube along x
+        tube = filaments.tubeness_filter(tube_volume, sigma=2.0)
+        vessel = filaments.frangi_vesselness(tube_volume, sigmas=(2.0,))
+        for response, floor in ((tube, 0.2), (vessel, 0.7)):
+            assert response[20, 20, 10:30].min() > floor  # along the axis
+            assert response[2, 2, 10:30].max() < 1e-6 * floor  # far background
+            assert response[5:8, 20, 20].max() < 1e-6 * floor  # off-axis in z
+
+    @pytest.mark.parametrize("k", [3, 6, 12])
+    def test_diamond_loop_has_exact_arc_length_and_loop_topology(self, k):
+        loop = _diamond_loop(k)
+        assert int(loop.sum()) == 4 * k
+        graph = filaments.analyze_skeleton(loop)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_branches, graph.n_trees) == (0, 0, 1, 1)
+        branch = graph.branches[0]
+        assert branch.is_loop and branch.start == branch.end
+        assert len(branch.path) == 4 * k + 1  # 4k distinct pixels, start repeated to close
+        expected = 4 * k * math.sqrt(2.0)  # 4k unit diagonal steps
+        assert branch.geodesic_length == pytest.approx(expected, rel=1e-12)
+        assert graph.total_length == pytest.approx(expected, rel=1e-12)
+        assert branch.tortuosity == math.inf  # a closed curve has no end-to-end chord
+        assert morphometry.euler_characteristic(loop, connectivity=8) == 0  # one component, one hole
+        assert filaments.analyze_skeleton(loop, pixel_size=0.5).total_length == pytest.approx(
+            0.5 * expected, rel=1e-12
+        )
+
+    def test_opening_a_diamond_loop_creates_two_endpoints_and_a_shorter_open_branch(self):
+        k = 6
+        opened = _diamond_loop(k)
+        c = k + 3
+        opened[c - k, c] = False  # cut the top vertex
+        graph = filaments.analyze_skeleton(opened)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_branches, graph.n_trees) == (2, 0, 1, 1)
+        branch = graph.branches[0]
+        assert not branch.is_loop
+        assert branch.geodesic_length == pytest.approx((4 * k - 2) * math.sqrt(2.0), rel=1e-12)
+        assert morphometry.euler_characteristic(opened, connectivity=8) == 1  # no hole left
+
+    @pytest.mark.parametrize(("inner", "outer"), [(10, 16), (8, 20), (14, 18)])
+    def test_skeletonized_diamond_annulus_is_a_single_closed_cycle(self, inner, outer):
+        ring, l1 = _diamond_ring(inner, outer)
+        skeleton = filaments.skeletonize_2d(ring)
+        assert skeleton.dtype == bool and not np.any(skeleton & ~ring)  # thinning only removes
+        assert 0 < skeleton.sum() < ring.sum() / 3
+        # Thin and centred: every skeleton pixel sits inside the annulus, away from both rims.
+        assert inner < l1[skeleton].min() and l1[skeleton].max() < outer
+        graph = filaments.analyze_skeleton(skeleton)
+        assert (graph.n_endpoints, graph.n_junctions, graph.n_trees) == (0, 0, 1)
+        assert graph.n_branches == 1 and graph.branches[0].is_loop
+        # Topology is invariant under thinning: one component with one hole, chi = 1 - 1 = 0.
+        assert morphometry.euler_characteristic(ring, connectivity=8) == 0
+        assert morphometry.euler_characteristic(skeleton, connectivity=8) == 0
+        # The cycle is far longer than the ring's inner perimeter chord and shorter than its outer.
+        assert 4 * inner * math.sqrt(2.0) * 0.5 < graph.total_length < 4 * outer * math.sqrt(2.0) * 1.5
+        np.testing.assert_array_equal(filaments.skeletonize_2d(skeleton), skeleton)  # idempotent
+
+    def test_skeletonize_empty_and_solid_blocks(self):
+        empty = np.zeros((9, 9), dtype=bool)
+        np.testing.assert_array_equal(filaments.skeletonize_2d(empty), empty)
+        solid = np.zeros((21, 21), dtype=bool)
+        solid[4:17, 4:17] = True
+        skeleton = filaments.skeletonize_2d(solid)
+        graph = filaments.analyze_skeleton(skeleton)
+        assert graph.n_trees == 1 and morphometry.euler_characteristic(skeleton, connectivity=8) == 1
+
+
+# ---------------------------------------------------------------------------
 # Optional external cross-checks for suites 13-15
 # ---------------------------------------------------------------------------
 
@@ -1424,6 +1943,67 @@ def test_scipy_resample_volume_3d_border_modes_match_map_coordinates(mode):
         )
         got = volumes.resample_volume_3d(volume, output_shape=out_shape, mode=mode, cval=-2.5)
         np.testing.assert_allclose(got, expected, rtol=1e-12, atol=1e-12)
+
+
+def test_scipy_hessian_2d_matches_gaussian_derivative_filters():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    rng = np.random.default_rng(17)
+    image = ndimage.gaussian_filter(rng.normal(0.0, 1.0, (80, 80)), 3.0)  # smooth field
+    sigma = 1.2  # kernel radius ceil(5 sigma) == scipy's int(truncate * sigma + 0.5) at truncate=5
+    hyy, hyx, hxx = filaments._hessian_2d_components(image, sigma)
+    s2 = sigma * sigma
+    inner = (slice(10, -10), slice(10, -10))  # beyond the kernel radius: borders differ by design
+    for ours, order in ((hyy, (2, 0)), (hxx, (0, 2)), (hyx, (1, 1))):
+        theirs = s2 * ndimage.gaussian_filter(image, sigma, order=order, truncate=5.0)
+        scale = float(np.max(np.abs(theirs[inner])))
+        assert scale > 1e-4  # the comparison is not vacuous
+        np.testing.assert_allclose(ours[inner], theirs[inner], rtol=0, atol=1e-4 * scale)
+    # Eigenvalues are those of the assembled symmetric matrix, ordered by magnitude.
+    l1, l2 = filaments.hessian_eigenvalues_2d(image, sigma)
+    matrices = np.stack(
+        [np.stack([hyy[inner], hyx[inner]], axis=-1), np.stack([hyx[inner], hxx[inner]], axis=-1)],
+        axis=-2,
+    )
+    spectrum = np.linalg.eigvalsh(matrices)
+    order = np.argsort(np.abs(spectrum), axis=-1, kind="stable")
+    spectrum = np.take_along_axis(spectrum, order, axis=-1)
+    np.testing.assert_allclose(l1[inner], spectrum[..., 0], rtol=0, atol=1e-10)
+    np.testing.assert_allclose(l2[inner], spectrum[..., 1], rtol=0, atol=1e-10)
+
+
+def test_scipy_diamond_annulus_skeleton_is_one_component_enclosing_one_hole():
+    ndimage = pytest.importorskip("scipy.ndimage")
+    ring, _ = _diamond_ring(10, 16)
+    skeleton = filaments.skeletonize_2d(ring)
+    eight = np.ones((3, 3), dtype=bool)
+    _, n_components = ndimage.label(skeleton, structure=eight)
+    assert n_components == 1
+    # Background under 4-connectivity splits into the outside and exactly one enclosed hole.
+    _, n_background = ndimage.label(~skeleton)
+    assert n_background == 2
+    # Filling the hole recovers a solid diamond whose rim is the skeleton loop itself.
+    filled = ndimage.binary_fill_holes(skeleton)
+    assert filled.sum() > skeleton.sum() and np.all(filled[skeleton])
+    _, n_diamond = ndimage.label(_diamond_loop(6), structure=eight)
+    assert n_diamond == 1
+
+
+def test_skimage_diamond_annulus_skeleton_topology_matches():
+    sk_measure = pytest.importorskip("skimage.measure")
+    sk_morph = pytest.importorskip("skimage.morphology")
+    ring, _ = _diamond_ring(10, 16)
+    ours = filaments.skeletonize_2d(ring)
+    theirs = np.asarray(sk_morph.skeletonize(ring), dtype=bool)
+    for skeleton in (ours, theirs):
+        assert int(sk_measure.euler_number(skeleton, connectivity=2)) == 0
+        assert int(sk_measure.label(skeleton, connectivity=2).max()) == 1
+    assert int(sk_measure.euler_number(ring, connectivity=2)) == morphometry.euler_characteristic(
+        ring, connectivity=8
+    )
+    loop = _diamond_loop(6)
+    assert int(sk_measure.euler_number(loop, connectivity=2)) == morphometry.euler_characteristic(
+        loop, connectivity=8
+    )
 
 
 # ---------------------------------------------------------------------------
