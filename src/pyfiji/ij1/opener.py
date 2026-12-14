@@ -329,7 +329,7 @@ def refuse_compression(code: int, page: int) -> None:
         raise CompressionNotAvailable(
             f"page {page} is LZW-compressed (TIFF compression {code}). ij1 reads "
             "it and tifffile cannot without `imagecodecs`: run "
-            '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+            '`pip install "fijera[codecs]"` to install LZW codec support. '
             "ADR 0012")
     raise NotTranscribed(
         f"page {page} uses TIFF compression {code}, which ij1 does not read "
@@ -1063,7 +1063,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                     raise CompressionNotAvailable(
                         f"page {slice_index} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
-                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
                     ) from exc
             return [plane], header
@@ -1091,7 +1091,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                     raise CompressionNotAvailable(
                         f"page {i + 1} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
-                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
                     ) from exc
             out.append(plane)

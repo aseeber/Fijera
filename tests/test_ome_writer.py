@@ -278,7 +278,7 @@ def test_lzw_without_imagecodecs_raises_clear_install_hint(
         api.save_ome_tiff(imp, out, compression="lzw")
 
     msg = str(exc_info.value)
-    assert 'pip install "pyfiji[codecs]"' in msg
+    assert 'pip install "fijera[codecs]"' in msg
     assert "imagecodecs" in msg
 
 

@@ -164,7 +164,7 @@ def _missing_zarr_error() -> ImportError:
         "Writing OME-NGFF (.ome.zarr / .zarr) stores requires the optional `zarr` "
         "package, which is not installed. Install all optional microscope format "
         "support with:\n"
-        '    pip install "pyfiji[formats]"\n'
+        '    pip install "fijera[formats]"\n'
         "Or install just zarr with:\n"
         "    pip install zarr"
     )

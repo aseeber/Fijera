@@ -319,7 +319,7 @@ class TiffVirtualStack(VirtualStack):
                     raise opener.CompressionNotAvailable(
                         f"page {page_index_0 + 1} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
-                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
                     ) from exc
 

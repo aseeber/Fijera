@@ -409,7 +409,7 @@ def test_drop_ome_zarr_directory_routes_to_reader_and_reports_clean_error_when_z
 
     err = IJ.get_error_message() or ""
     logs = "\n".join(IJ.logs)
-    assert 'pip install "pyfiji[formats]"' in err
+    assert 'pip install "fijera[formats]"' in err
     assert "zarr" in err
     assert "FolderOpener" not in logs
     assert "Image Sequence" not in logs

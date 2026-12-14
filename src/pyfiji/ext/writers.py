@@ -95,7 +95,7 @@ def _missing_codecs_error(compression: str) -> ImportError:
     return ImportError(
         f"Writing {compression.upper()}-compressed OME-TIFF files requires the optional "
         "`imagecodecs` package, which is not installed. Install codec support with:\n"
-        '    pip install "pyfiji[codecs]"\n'
+        '    pip install "fijera[codecs]"\n'
         "Or install just imagecodecs with:\n"
         "    pip install imagecodecs"
     )
@@ -328,7 +328,7 @@ def save_ome_tiff(
     compression:
         Optional TIFF compression codec: `None` / `"uncompressed"` (default),
         `"zlib"` / `"deflate"`, or `"lzw"` (requires optional `imagecodecs` package;
-        install with `pip install "pyfiji[codecs]"`).
+        install with `pip install "fijera[codecs]"`).
     channel_names:
         Optional sequence of per-channel names. When omitted, channel names are inherited
         from `imp.get_prop("OME.ChannelNames")` or repeating channel `slice_labels` if present.
