@@ -4,9 +4,9 @@
   "expected_counts": {
     "core": 10,
     "extended_initial": 7,
-    "stage_a": 99,
-    "active_extended": 106,
-    "active_total": 116,
+    "stage_a": 100,
+    "active_extended": 107,
+    "active_total": 117,
     "stage_b_staged": 0
   },
   "excluded": [
@@ -99,6 +99,7 @@
     "104_thresholder_mask_create_calculate",
     "105_zproject_rgb_float_overlay_rois",
     "106_overlay_vector_draw_crop_and_save",
+    "107_converter_float32_scaled_rgb_stack",
     "111_fft_bandpass_stripe_suppression",
     "112_calibrate_od_curve_measure",
     "114_overlay_xor_composite_selection",
