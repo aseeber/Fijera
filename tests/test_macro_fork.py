@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import copy
+import functools
 import io
 import pathlib
 import re
@@ -31,6 +33,60 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import macro_fork as mfk
+
+#: The no-argument derivations over the live tree. Each is a function of the vendored ij1 source
+#: and of the helper functions in `macro_fork`, and of nothing a pin or a ruling holds -- so a
+#: test that moves a PIN and then calls `check()` still needs the live answer, and used to pay for
+#: all of them again: a dozen `check()` calls at 30-100 s each were most of this module's runtime.
+_LIVE_DERIVATIONS = (
+    "scan_sites", "structural_overlap", "no_entry_classes", "empty_inherited_runs",
+    "ctor_seed_price", "dispatch_literals", "name_collisions", "in_string_calls",
+    "braced_else_guards", "terminal_else_regions", "span_union_price", "guard_shapes",
+    "outside_owner_tests", "pass_through_price", "outside_owner_share", "shadowed_fields",
+    "build",
+)
+
+
+def _what_a_derivation_reads() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every function and path in `macro_fork`, plus strong refs to them.
+
+    A test that swaps a helper (`_walk_spans`, `_dispatch_methods`, `constructor_seed`, ...)
+    changes this, so it misses the cache and reaches the real derivation with its swap in place.
+    A swapped pin or ruling is not in it, because no derivation reads one. Holding strong refs in
+    `seen` prevents CPython from reusing a freed lambda's address for a later swap.
+    """
+    objs = tuple(v for v in vars(mfk).values()
+                 if callable(v) or isinstance(v, pathlib.Path))
+    return tuple(id(v) for v in objs), objs
+
+
+def _memoised(real):
+    """`real()`, answering a repeated call from a copy of the first answer.
+
+    Keyed on `_what_a_derivation_reads()`. Every hit is a deep copy, so no test can taint another
+    through a result, and a call with arguments goes straight to the real function.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if args or kwargs:
+            return real(*args, **kwargs)
+        key, refs = _what_a_derivation_reads()
+        if key not in seen:
+            seen[key] = (refs, real())
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _derive_the_live_tree_once():
+    patch = pytest.MonkeyPatch()
+    for name in _LIVE_DERIVATIONS:
+        patch.setattr(mfk, name, _memoised(getattr(mfk, name)))
+    yield
+    patch.undo()
+
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

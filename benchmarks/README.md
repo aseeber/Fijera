@@ -337,8 +337,8 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `OME-TIFF...`).
 
 The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
-Wave 19 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
-tolerance-only matches or failures (**882.1 ms** Fijera vs **312.9 ms** IJ1 in-JVM, **1218.1 ms**
+Wave 24 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+tolerance-only matches or failures (**888.2 ms** Fijera vs **271.2 ms** IJ1 in-JVM, **1,244.8 ms**
 including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
@@ -370,9 +370,9 @@ python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 
 `--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
 the specs (a different flag family). `--core-subset` runs the ten built-in specs and
 requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
-unknown IDs. [`ij_portable.json`](ij_portable.json) lists **108 active portable specs**:
-10 core, plus 98 `active_extended` (`extended_initial` + `stage_a`), derived from the
-manifest rather than hand-copied. `stage_b_staged` is empty, and 3 `excluded` specs stay
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **116 active portable specs**:
+10 core, plus 106 `active_extended` (`extended_initial` + `stage_a`), derived from the
+manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 3 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
 matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
 specs with the same three jars.
@@ -386,7 +386,7 @@ following commands produce the two reports and annotate the saved raw report off
 
 ```bash
 python benchmarks/ij_conformance.py --fiji-dir "$FIJI_DIR" --jars-dir .ij-jars \
-  --canaries --full --workers 2 --release-date 2026-12-14 \
+  --canaries --full --workers 2 --release-date 2026-12-15 \
   --out ij-raw.json --contract-out ij-contract.json
 python benchmarks/ij_conformance_diagnostics.py --raw ij-raw.json --json-out ij-diagnostics.json
 ```
@@ -423,27 +423,67 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 19 results (2026-12-14, SHA `46a7f2fa`, `v0.5.0`)
+### Frozen Wave 24 results (2026-12-15, SHA `d5ea1486`, `v0.5.0`)
 
-The local-Fiji raw report contained 240 rows, with **117 exact matches** and zero close
-matches. The agreement rate among the 124 comparable rows was **117 / 124 (94.35%)**
-(Wave 11 recorded 111 exact of 117 comparable rows).
+The local-Fiji raw report contained 240 rows, with **119 exact matches** and zero close
+matches. The agreement rate among the 126 comparable rows was **119 / 126 (94.44%)**
+(Wave 19 recorded 117 exact of 124 comparable rows, Wave 11 111 of 117).
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
-| `MATCH_EXACT` | 117 | `pass` |
+| `MATCH_EXACT` | 119 | `pass` |
 | `MATCH_CLOSE` | 0 | `pass` |
 | `DIVERGENCE_BUG` | 7 | `wrong` |
 | `HEADLESS_STILL_BLOCKED` | 36 | `blocked` |
-| `LAYER_B_OR_FIJI_EXT` | 11 | `blocked` |
+| `LAYER_B_OR_FIJI_EXT` | 8 | `blocked` |
 | `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
-| `OTHER_ERROR` | 10 | `error` |
+| `OTHER_ERROR` | 11 | `error` |
 
-The contract recorded 117 passes, 7 wrong, 106 blocked and 10 errors. The full local run
+The contract recorded 119 passes, 7 wrong, 103 blocked and 11 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
-Portable 3-jar CI (`ij_portable.json`): **108 / 108 `MATCH_EXACT`** (10 / 10 core plus
-98 / 98 active extended, with 5 / 5 canaries and probes).
+Portable 3-jar CI (`ij_portable.json`): **116 / 116 `MATCH_EXACT`** (10 / 10 core plus
+106 / 106 active extended, with 5 / 5 canaries and probes passing on the
+`--canaries --core-subset` run).
+
+#### Documented Non-Actionable Conformance Divergences & Headless Limits (Wave 21.6 Audit)
+
+Each remaining divergence below was traced to its ImageJ 1.54p (or Fiji plugin) source
+and none is a Fijera defect that can be fixed without guessing.
+
+- **#64 / #76, encoder byte counts.** `AVI_Writer.java:534-537` writes frames through the
+  JDK's `ImageIO` PNG and JPEG encoders, so `png_bytes` and `jpg_bytes` depend on the
+  encoder implementation. Decoded pixels and `raw_bytes` are exact. Matching the counts
+  would mean porting the JDK encoders bit for bit.
+- **#64, `blend_r`.** Upstream headless ImageJ renders a stale composite. After earlier
+  PNG and JPEG writes, `AVI_Writer.java:339` and `:438` leave the cached
+  `CompositeImage.rgbImage` untouched, so frame 1 reuses the last frame's image. Fijera
+  renders the correct frame.
+- **#125, gel plot.** `GelAnalyzer.java:321-329` reads `IJ.getScreenSize()`, which is
+  0x0 headless, and `new ByteProcessor(0, ...)` throws
+  `IllegalArgumentException: Width (0)`. The same path needs `Toolbar.getInstance()` and
+  an `ImageWindow`.
+- **#134, `setTool` / `getToolName`.** `IJ.java:1693-1694` and `Toolbar.java:285`:
+  `Toolbar.getInstance()` is `null` headless, so ImageJ throws a `NullPointerException`.
+  The `call()` and `exec()` metrics match.
+- **#48, Auto Threshold on 16-bit.** Fiji's external `Auto_Threshold-1.18.0.jar` plugin
+  binarises the image directly, leaving `getThreshold == -1`, so the threshold metrics
+  are not comparable.
+- **#141, EXIF orientation.** `Opener.java:716-745` and `ImageInfo.java:106-118` delegate
+  to an optional `Exif_Reader` plugin that is absent from this Fiji install, so ImageJ
+  leaves the JPEG unrotated. Fijera rotates per the EXIF tag.
+- **#142, compressed multi-page RGB48 TIFF.** An upstream ImageJ 1.54p bug at
+  `Opener.java:871` (`if (info[i+1].compression>=FileInfo.LZW) skip = 0;`) assumes the
+  next compressed strip follows the previous one and feeds intervening IFD bytes into
+  `ImageReader.zipUncompress` (`DataFormatException`). Fijera decodes the true pixel
+  values.
+- **#150, `drawString` coverage.** `Concatenator` is exact. The 0.87 / 0.77 mean shift
+  is GDI-hinted Arial against Liberation Sans glyph coverage
+  ([ADR 0003](../docs/adr/0003-font-faces.md)).
+
+The harness's `seedPluginsTable` strips a trailing `[shortcut]` from menu labels
+conditionally, as `Menus.java:529-538` does, which is why specs such as #72 became
+exact.
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in

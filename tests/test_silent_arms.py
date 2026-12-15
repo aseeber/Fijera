@@ -17,6 +17,8 @@ it stops reading the file nobody else checks.
 from __future__ import annotations
 
 import ast
+import copy
+import functools
 import importlib
 import pathlib
 import subprocess
@@ -29,6 +31,37 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
 sa = importlib.import_module("silent_arms")
+
+#: Pure per-source scanners: a function of one source string and nothing else. Most of this
+#: module's runtime was the same live files being re-parsed by every test that runs `audit()`.
+_PURE_SCANS = ("prose_spans", "live_calls", "live_defs")
+
+
+def _memoised(real):
+    """`real`, answering a repeated call from a copy of the first answer.
+
+    Keyed on the arguments themselves, so a planted source is a different key and still reaches
+    the real function. Every hit is a deep copy, so no test can taint another through a result.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if kwargs:
+            return real(*args, **kwargs)
+        if args not in seen:
+            seen[args] = real(*args)
+        return copy.deepcopy(seen[args])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _scan_each_source_once():
+    patch = pytest.MonkeyPatch()
+    for name in _PURE_SCANS:
+        patch.setattr(sa, name, _memoised(getattr(sa, name)))
+    yield
+    patch.undo()
 
 
 # --------------------------------------------------------------------------------------
