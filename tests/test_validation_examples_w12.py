@@ -99,3 +99,25 @@ def test_info_json_is_headless_and_bench_readme_uses_public_templates(tmp_path):
     assert ".ome.zarr" in info["supported_extensions"]
     bench = (ROOT / "benchmarks" / "README.md").read_text(encoding="utf-8")
     assert "--mode ci-audit --templates-set public" in bench
+
+
+def test_validation_docs_agree_with_portable_manifest_and_wave24_snapshot():
+    manifest = json.loads((ROOT / "benchmarks" / "ij_portable.json").read_text(encoding="utf-8"))
+    active = manifest["expected_counts"]["active_total"]
+    paths = {
+        "validation": ROOT / "docs" / "validation.md",
+        "bench": ROOT / "benchmarks" / "README.md",
+        "readme": ROOT / "README.md",
+    }
+    raw = {name: path.read_bytes() for name, path in paths.items()}
+    assert all(b"\r" not in data for data in raw.values())
+    text = {name: data.decode("utf-8") for name, data in raw.items()}
+    assert f"all {active} portable specs" in text["validation"]
+    assert f"**{active} active portable specs**" in text["bench"]
+    assert f"**{active} / {active} `MATCH_EXACT`**" in text["bench"]
+    assert f"{active}/{active} portable 3-jar CI specs" in text["readme"]
+    for name in ("validation", "bench"):
+        assert "d5ea1486" in text[name]
+    assert "119/240" in text["validation"]
+    assert "119 exact matches" in text["readme"]
+    assert "Opener.java:871" in text["bench"]
