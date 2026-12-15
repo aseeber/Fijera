@@ -109,7 +109,7 @@ Fiji boundaries:
 
 ## 3. Branch-Level Refusals & Named Absences
 
-At Wave 37 (2026-12-15, `7c4705a8`), the `port_barrier` census scanned 385 Python modules
+At Wave 45 (2026-12-15, `33095388`), the `port_barrier` census scanned 385 Python modules
 (8941 definitions) under `src/pyfiji` and found 81 definitions that can raise
 `NotTranscribed`. Of those, 8 refuse in their entire body and 73 refuse on particular
 branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). The
@@ -164,6 +164,6 @@ Earlier retirements include the following.
 - `RasterPainter` crisp (non-antialiased) polygon, polyline, and path arms.
 - `ScaleBar` non-antialiased drawing and its `{0, 255}^3` corner-RGB overlay arms.
 
-The Wave 37 workflow run passed 248/249 graded steps with the Layer-B
+The Wave 45 workflow run passed 248/249 graded steps with the Layer-B
 `Auto Threshold` extension installed. Workflow `9.35` is the sole graded refusal.
-[Workflow validation](validation.md#wave-37-results-at-v050)
+[Workflow validation](validation.md#wave-45-results-at-v050)

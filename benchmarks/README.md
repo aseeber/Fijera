@@ -337,8 +337,8 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `OME-TIFF...`).
 
 The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
-Wave 37 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
-tolerance-only matches or failures (**869.4 ms** Fijera vs **290.5 ms** IJ1 in-JVM, **1,357.2 ms**
+Wave 45 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+tolerance-only matches or failures (**1,107.0 ms** Fijera vs **295.9 ms** IJ1 in-JVM, **1,283.5 ms**
 including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
@@ -423,23 +423,23 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 37 results (2026-12-15, SHA `7c4705a8`, `v0.5.0`)
+### Frozen Wave 45 results (2026-12-15, SHA `33095388`, `v0.5.0`)
 
-The local-Fiji raw report contained 240 rows, with **144 exact matches** and zero close
-matches. The agreement rate among the 151 comparable rows was **144 / 151 (95.36%)**
-(Wave 27 recorded 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
+The local-Fiji raw report contained 240 rows, with **153 exact matches** and zero close
+matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63%)**
+(Wave 37 recorded 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
-| `MATCH_EXACT` | 144 | `pass` |
+| `MATCH_EXACT` | 153 | `pass` |
 | `MATCH_CLOSE` | 0 | `pass` |
 | `DIVERGENCE_BUG` | 7 | `wrong` |
-| `HEADLESS_STILL_BLOCKED` | 6 | `blocked` |
+| `HEADLESS_STILL_BLOCKED` | 2 | `blocked` |
 | `LAYER_B_OR_FIJI_EXT` | 8 | `blocked` |
 | `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
-| `OTHER_ERROR` | 16 | `error` |
+| `OTHER_ERROR` | 11 | `error` |
 
-The contract recorded 144 passes, 7 wrong, 73 blocked and 16 errors. The full local run
+The contract recorded 153 passes, 7 wrong, 69 blocked and 11 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
 Portable 3-jar CI (`ij_portable.json`): **149 / 149 `MATCH_EXACT`** (10 / 10 core plus
@@ -534,6 +534,38 @@ exact.
   and #160 (`DataFormatException` on a compressed multi-page TIFF, the same upstream
   `Opener.java:871` class as #142). The remaining 6 `HEADLESS_STILL_BLOCKED` specs are
   #61, #77, #133, #143, #144 and #159.
+
+#### Wave 38–39 Round 4 Audit & Headless Bridges
+
+- **Headless clipboard (`fix_headless_clipboard`, #65, #70, #133, #140, Wave 38.1).**
+  `Functions.java:5059-5075` calls `Toolkit.getSystemClipboard` (throwing
+  `HeadlessException`), and `Functions.java:5077-5085` (`copyResults`) rejects headless
+  tables because `IJ.isResultsWindow()` checks `textPanel != null` (`IJ.java:639-641`).
+  A guarded in-memory per-JVM clipboard plus a `TextPanel.copySelection` / `copyAll`
+  transcription (`TextPanel.java:768-828`) over `_headlessTables.get("Results")` makes all
+  4 exact.
+- **`Analyzer`-scoped `isResultsWindow()` (#94, Wave 38.1).** `Analyzer.java:430`
+  (`measureAngle`) and `Analyzer.java:449-450` (`measureLength`) call `reset()` when
+  `!IJ.isResultsWindow()`, wiping row 0. Scoping the `ExprEditor` rewrite strictly to
+  `Analyzer` preserves `MeasurementsWriter.java:21-26` (keeping #160 `csv_ok=1` intact).
+- **Headless `HistogramWindow` shell and `Histogram.showDialog` guard (#77, #123, #61,
+  Wave 38.1–38.2).** `HistogramPlot.java:371` constructs `HistogramWindow`
+  (`HistogramWindow.java:57`), which fails headless, and `Histogram.java:131` dereferences
+  null `GenericDialog.getCheckboxes()`. A `ReflectionFactory` shell copies the
+  `HistogramWindow.java:59-65` fields, wires the unmodified `HistogramWindow.java:526-529`
+  (`showList()`) from `Functions.tableList`, and null-guards `Histogram.java:131`,
+  unblocking #77, #123 and #61. Spec #61 also corrected `Table.list();` to `Table.list;`
+  per `Functions.java:7300-7313`, which never calls `interp.getParens()`.
+- **Headless `LUT_Editor` null-`Button` guard (#144, Wave 38.1).** `LUT_Editor.java:44`
+  calls `new Button` headless; null-guarding `Button` creation, `addActionListener` and
+  `Container.add` inside `LUT_Editor.run` runs the unmodified `ColorPanel` and `applyLUT`.
+- **Remaining honest NO-GOs (#88, #143, #159).** #88 requires a full
+  `TextWindow` / `TextPanel` line model for `Functions.java:3697-3699` (`printToWindow`);
+  #143 (`ColorThresholder.java:90` to `PlugInFrame.java:13`) would be a vacuous shell
+  running no thresholding logic; #159 hits the same `Interpreter.java:103-104` nested
+  `IJ.runMacro` batch-mode loss documented for #90. Remaining 2
+  `HEADLESS_STILL_BLOCKED`: #143, #159; remaining 11 `OTHER_ERROR`: #44, #58, #78, #88,
+  #90, #125, #134, #142, #160, #162, #165.
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in
