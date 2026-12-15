@@ -275,7 +275,7 @@ def test_readme_links_and_release_highlights():
 
 
 def test_changelog_unreleased_precedes_v050_with_wave_markers():
-    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-19 milestones."""
+    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-24 milestones."""
     raw = (ROOT / "CHANGELOG.md").read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
@@ -284,13 +284,13 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
     end = text.index("## [0.5.0] - 2026-12-07")
     assert start < end
     section = text[start:end]
-    for marker in ("108", "21", "validate_scoreboard.py", "ZIP64", "200", "117/240"):
+    for marker in ("116", "21", "validate_scoreboard.py", "ZIP64", "230", "119/240"):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
 
 
-def test_handover_and_scripting_reflect_wave_19():
-    """handover.md and scripting.md carry Wave 19 counts, keep section 2 rules, and link cleanly."""
+def test_handover_and_scripting_reflect_wave_24():
+    """handover.md carries Wave 24 counts, keeps section 2 rules, and both files link cleanly."""
     for rel in ("docs/agents/handover.md", "docs/scripting.md"):
         path = ROOT / rel
         raw = path.read_bytes()
@@ -318,9 +318,12 @@ def test_handover_and_scripting_reflect_wave_19():
         "`AGENTS.md`",
         "--no-verify",
         "`81`",
-        "`108/108`",
-        "`200`",
+        "`116/116`",
+        "`230`",
         "validate_scoreboard.py",
         "BATCH_GATE_PYTEST_CAP",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
+    assert "so `ruff check` can become blocking" not in handover, (
+        "handover.md still lists the Ruff backlog, but ruff check is already blocking in ci.yml"
+    )
