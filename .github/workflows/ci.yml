@@ -335,7 +335,15 @@ jobs:
             tests/test_wand_do_wand.py \
             tests/test_window_organizer.py \
             tests/test_window_organizer_qt.py \
-            tests/test_zoom.py
+            tests/test_zoom.py \
+            tests/test_image_converter.py \
+            tests/test_ij_conformance_w22.py \
+            tests/test_lut_applier.py \
+            tests/test_macro_builtins_array_table.py \
+            tests/test_macro_builtins_b15.py \
+            tests/test_macro_builtins_image_io.py \
+            tests/test_macro_builtins_str_math.py \
+            tests/test_options.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
