@@ -170,7 +170,9 @@ from __future__ import annotations
 import argparse
 import ast
 import collections
+import copy
 import csv
+import functools
 import io
 import pathlib
 import sys
@@ -2085,6 +2087,45 @@ def _owners(tree: ast.AST) -> dict[int, ast.AST]:
     return out
 
 
+def _index(tree: ast.AST) -> tuple[list[ast.AST], dict[int, ast.AST], dict[int, ast.AST]]:
+    """(every node in `ast.walk` order, `_owners(tree)`, id(node) -> its parent), in ONE pass.
+
+    The read-side scan used to walk the tree five times over and re-walk every `for` body; this is
+    the single breadth-first walk those share. A child's scope is its parent when that is a
+    function and the parent's own scope otherwise -- `_owners`' recursion, read off the queue.
+    """
+    nodes: list[ast.AST] = []
+    own: dict[int, ast.AST] = {id(tree): tree}
+    parent: dict[int, ast.AST] = {}
+    queue = collections.deque([tree])
+    while queue:
+        node = queue.popleft()
+        nodes.append(node)
+        scope = node if isinstance(node, _FUNC) else own[id(node)]
+        for child in ast.iter_child_nodes(node):
+            own[id(child)] = scope
+            parent[id(child)] = node
+            queue.append(child)
+    return nodes, own, parent
+
+
+def _loop_assigns(nodes, parent) -> dict[int, list[ast.Assign]]:
+    """id(`for` node with a plain-name target) -> the `x[...] = v` assignments inside it, in the
+    order `ast.walk(that node)` yields them (a subtree's breadth-first order is the whole tree's,
+    restricted), found once per assignment by climbing rather than once per loop by descending."""
+    out: dict[int, list[ast.Assign]] = collections.defaultdict(list)
+    for sub in nodes:
+        if not (isinstance(sub, ast.Assign) and len(sub.targets) == 1
+                and isinstance(sub.targets[0], ast.Subscript)):
+            continue
+        up = parent.get(id(sub))
+        while up is not None:
+            if isinstance(up, ast.For) and isinstance(up.target, ast.Name):
+                out[id(up)].append(sub)
+            up = parent.get(id(up))
+    return out
+
+
 def _scope_name(scope) -> str:
     return getattr(scope, "name", "")
 
@@ -2099,18 +2140,19 @@ def _enclosing(node, own, tree) -> list[str]:
         scope = own.get(id(scope), tree)
 
 
-def _named_builds(tree: ast.AST, own, tool: str) -> dict[tuple, tuple]:
+def _named_builds(tree: ast.AST, own, tool: str, index=None) -> dict[tuple, tuple]:
     """{(scope, dict name): the build's `Site.group`}, for builds bound to a name.
 
     The same two spellings `_scan` reads, and the same `_accumulates` exclusion, because a
     counter's reads are not joins either.
     """
-    target = {id(n.value): n.targets[0].id for n in ast.walk(tree)
+    nodes, _, parent = index if index is not None else _index(tree)
+    loops = _loop_assigns(nodes, parent)
+    target = {id(n.value): n.targets[0].id for n in nodes
               if isinstance(n, ast.Assign) and len(n.targets) == 1
               and isinstance(n.targets[0], ast.Name)}
     out: dict[tuple, tuple] = {}
-    for node in ast.walk(tree):
-        scope = _scope_name(own.get(id(node), tree))
+    for node in nodes:
         inner = None
         if isinstance(node, ast.DictComp):
             inner = node
@@ -2119,6 +2161,7 @@ def _named_builds(tree: ast.AST, own, tool: str) -> dict[tuple, tuple]:
                 and isinstance(node.args[0], (ast.GeneratorExp, ast.ListComp))):
             inner = node.args[0]
         if inner is not None:
+            scope = _scope_name(own.get(id(node), tree))
             name = target.get(id(node))
             for gen in inner.generators:
                 if not isinstance(gen.target, ast.Name):
@@ -2135,10 +2178,7 @@ def _named_builds(tree: ast.AST, own, tool: str) -> dict[tuple, tuple]:
                                           ast.unparse(gen.iter), where)
                 break
         if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
-            for sub in ast.walk(node):
-                if not (isinstance(sub, ast.Assign) and len(sub.targets) == 1
-                        and isinstance(sub.targets[0], ast.Subscript)):
-                    continue
+            for sub in loops.get(id(node), ()):
                 got = _chain(sub.targets[0], node.target.id)
                 if got is None:
                     continue
@@ -2151,7 +2191,7 @@ def _named_builds(tree: ast.AST, own, tool: str) -> dict[tuple, tuple]:
     return out
 
 
-def _hop(tree, own, builds) -> tuple[dict[tuple, tuple], list[tuple]]:
+def _hop(tree, own, builds, nodes=None) -> tuple[dict[tuple, tuple], list[tuple]]:
     """One hop: a lossy dict handed to a call becomes that callee's parameter.
 
     Returns the hopped bindings and the residue -- arguments whose callee this module does not
@@ -2159,7 +2199,8 @@ def _hop(tree, own, builds) -> tuple[dict[tuple, tuple], list[tuple]]:
     swallowed: today every member of it is a builtin, and that is the evidence that one hop is
     the tree's depth rather than a limit chosen to make a number work.
     """
-    funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, _FUNC)}
+    nodes = list(ast.walk(tree)) if nodes is None else nodes
+    funcs = {n.name: n for n in nodes if isinstance(n, _FUNC)}
     out: dict[tuple, tuple] = {}
     escaped: list[tuple] = []
 
@@ -2169,7 +2210,7 @@ def _hop(tree, own, builds) -> tuple[dict[tuple, tuple], list[tuple]]:
                 return builds[(scope, name)]
         return None
 
-    for node in ast.walk(tree):
+    for node in nodes:
         if not isinstance(node, ast.Call):
             continue
         callee = node.func.id if isinstance(node.func, ast.Name) else None
@@ -2195,14 +2236,31 @@ def _hop(tree, own, builds) -> tuple[dict[tuple, tuple], list[tuple]]:
 
 
 def _scan_reads(src: str, tool: str) -> tuple[list[Read], list[tuple]]:
-    """(reads, escaped arguments) in one module's source, in line order."""
+    """(reads, escaped arguments) in one module's source, in line order.
+
+    Memoised on the exact `(src, tool)` and nothing about the file -- a path, an mtime or a size
+    could name a stale answer, and the text cannot. A test that rewrites one tool re-derives that
+    one and answers the other fifty-odd from here. The cache holds tuples, and each call hands
+    back fresh `Read` copies, so no caller can taint a later one through a result.
+    """
+    reads_, escaped = _scan_reads_of(src, tool)
+    return [copy.copy(r) for r in reads_], list(escaped)
+
+
+@functools.lru_cache(maxsize=4096)
+def _scan_reads_of(src: str, tool: str) -> tuple[tuple[Read, ...], tuple[tuple, ...]]:
     tree = ast.parse(src)
-    own = _owners(tree)
-    builds = _named_builds(tree, own, tool)
-    hopped, escaped = _hop(tree, own, builds)
+    index = _index(tree)
+    nodes, own, _ = index
+    builds = _named_builds(tree, own, tool, index)
+    if not builds:
+        # Nothing is bound to a lossy build, so nothing is handed on (`_hop` only follows a
+        # name `builds` holds) and nothing is read from one: the walk below cannot find a read.
+        return (), ()
+    hopped, escaped = _hop(tree, own, builds, nodes)
 
     out: list[Read] = []
-    for node in ast.walk(tree):
+    for node in nodes:
         if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
                 and isinstance(node.ctx, ast.Load)):
             kind, name, key, default = "index", node.value.id, ast.unparse(node.slice), ""
@@ -2224,7 +2282,7 @@ def _scan_reads(src: str, tool: str) -> tuple[list[Read], list[tuple]]:
                 out.append(Read(tool, scope, name, key, default, kind, node.lineno,
                                 hopped[(scope, name)], hopped[(scope, name)][1]))
                 break
-    return sorted(out, key=lambda r: r.line), [(tool, *e) for e in escaped]
+    return tuple(sorted(out, key=lambda r: r.line)), tuple((tool, *e) for e in escaped)
 
 
 def _read_scan() -> tuple[list[Read], list[tuple]]:
