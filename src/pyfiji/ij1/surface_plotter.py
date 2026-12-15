@@ -378,7 +378,7 @@ def clear_above_profile(ip_profile: Plane, profile, width: int, yinc2: float) ->
     Mutates `ip_profile.pixels` in place, as ij1 writes through `getPixels()`.
     """
     mask = _silhouette_mask(ip_profile.height, profile, width, yinc2)
-    np.copyto(ip_profile.pixels[:, :width], np.uint8(255), where=mask)
+    np.copyto(ip_profile.pixels[:mask.shape[0], :width], np.uint8(255), where=mask)
     return ip_profile
 
 
@@ -404,22 +404,31 @@ def _ydelta(width: int, yinc2: float):
 
 
 def _silhouette_mask(height: int, profile, width: int, yinc2: float):
-    """`(height, width)` bool: `y < top[x]`, the pixels `clearAboveProfile` writes 255 to.
+    """`(rows, width)` bool: `y < top[x]`, the pixels `clearAboveProfile` writes 255 to.
+
+    `rows` is the deepest `top`, not `height`: a row at or below it is False in every column,
+    so callers apply the mask to `pixels[:mask.shape[0], :width]`.
 
     `top = height - (int)(profile[x]+ydelta)` is `:414` unchanged. ij1's `top` is not
     clamped and `y < top` for a negative `top` runs no iterations, which is what the
     comparison below does by itself, so no clip is needed.
     """
+    # Rows and `top` are compared in the narrowest integer that holds `0..height`: the
+    # comparison is `height*width` elements and its cost is the bytes it reads.
+    dtype = np.int16 if height < 32767 else np.int64
     rows = _ROWS_CACHE.get(height)
     if rows is None:
-        rows = np.arange(height)[:, None]
+        rows = np.arange(height, dtype=dtype)[:, None]
         if len(_ROWS_CACHE) > 16:
             _ROWS_CACHE.clear()
         _ROWS_CACHE[height] = rows
-    # `(int)(profile[x]+ydelta)` — truncation toward zero of a non-negative sum.
-    top = height - np.trunc(np.asarray(profile[:width], dtype=np.float64)
-                            + _ydelta(width, yinc2)).astype(np.int64)   # :414
-    return rows < top[None, :]
+    # `(int)(profile[x]+ydelta)` — `astype` truncates toward zero, as the cast does.
+    top = height - (np.asarray(profile[:width], dtype=np.float64)
+                    + _ydelta(width, yinc2)).astype(np.int64)   # :414
+    # `rows` is `0..height-1`, so a `top` outside `0..height` answers exactly as its clip.
+    top = np.minimum(np.maximum(top, 0), height).astype(dtype)
+    # Only the rows above the deepest `top` can be True; the rest are never read.
+    return rows[:int(top.max()) if top.size else 0] < top[None, :]
 
 
 def trim_plot(plot: Plane, max_trim: int) -> Plane:
@@ -669,12 +678,14 @@ def make_surface_plot(ip: Plane, *, roi, calibration=None, bit_depth: int = 8,
         # `clear_above_profile`, with its mask kept: only those pixels differ from the
         # snapshot, so `:222`'s reset below puts back exactly them.
         mask = _silhouette_mask(ip_profile.height, profile, width, YINC2)   # :217
-        np.copyto(ip_profile.pixels[:, :width], np.uint8(255), where=mask)
+        shown = mask.shape[0]
+        np.copyto(ip_profile.pixels[:shown, :width], np.uint8(255), where=mask)
         ixstart = java_int_cast(xstart + 0.5)                        # :218
         iystart = java_int_cast(ystart + 0.5)                        # :219
         image_processor.copy_bits(ip2, ip_profile, ixstart,          # :221
                                   iystart - ybase, blitter.COPY_TRANSPARENT)
-        np.copyto(ip_profile.pixels[:, :width], snapshot[:, :width], where=mask)   # :222
+        np.copyto(ip_profile.pixels[:shown, :width], snapshot[:shown, :width],
+                  where=mask)                                        # :222
         if show_wireframe:                                           # :224
             _wireframe(ip2, profile, width, ixstart, iystart, ystart)  # :225-235
         xstart += xinc                                               # :237
@@ -730,11 +741,52 @@ def _wireframe(ip2: Plane, profile, width: int, ixstart: int, iystart: int,
     """
     pen = image_processor._Pen(ip2, image_processor.fill_value(ip2, 0))   # :225
     ydelta = 0.0                                                     # :226
-    pen.move_to(ixstart, java_int_cast(ystart + 255.5 - profile[0]))  # :227
-    for i in range(1, width):                                        # :228
-        ydelta += YINC2                                              # :229
-        pen.line_to(ixstart + i,                                     # :230
-                    java_int_cast(ystart + 255.5 - (profile[i] + ydelta)))
+    y_first = java_int_cast(ystart + 255.5 - profile[0])
+    pen.move_to(ixstart, y_first)                                    # :227
+    # `:229`'s `ydelta` and `:230`'s targets, as arrays: `_ydelta` is the same running sum and
+    # `ystart + 255.5 - (profile[i] + ydelta)` the same IEEE operations element for element.
+    # `astype` is the `(int)` cast for any finite value in range; NaN, infinities and the
+    # out-of-range fall back to `java_int_cast` one by one.
+    # Column `i` has been through `i` additions, so it reads entry `i-1` of the sum.
+    targets = ystart + 255.5 - (np.asarray(profile[1:width], dtype=np.float64)
+                                + _ydelta(width, YINC2)[:width - 1])
+    if targets.size == 0 or np.abs(targets).max() < 2147483648.0:
+        ys = targets.astype(np.int64).tolist()
+    else:
+        ys = [java_int_cast(t) for t in targets.tolist()]
+    if (width > 1 and pen.clip_x_min <= ixstart and ixstart + width - 1 <= pen.clip_x_max
+            and pen.clip_y_min <= y_first <= pen.clip_y_max
+            and pen.clip_y_min <= min(ys) and max(ys) <= pen.clip_y_max):
+        # **Every vertex inside the clip: `Pen.line_to`'s in-clip arm, inlined.** Each
+        # segment runs one column right (`dx` is 1) to `y2`, so `n = max(|dy|, 1)`. With
+        # `|dy| <= 1` that is `n == 1`, `xinc == 1.0`, `yinc == dy`: two whole-number steps.
+        # Beyond it `n == |dy|`, `yinc` is +-1.0 exactly and `xinc` is `1/n` summed per
+        # step (`:1261-1270`), the one float walk, rounded by `Math.round` = `floor(x+0.5)`.
+        # The pen is one colour, so the order the pixels land in is not visible.
+        pixels, value, floor = pen.pixels, pen.value, math.floor
+        x1, y1 = ixstart, y_first
+        for y2 in ys:                                                # :228-230
+            dy = y2 - y1
+            if -1 <= dy <= 1:
+                pixels[y1, x1] = value
+                pixels[y2, x1 + 1] = value
+            else:
+                n = dy if dy > 0 else -dy
+                xinc = 1 / n
+                step = 1 if dy > 0 else -1
+                x, y = float(x1), y1
+                for _ in range(n + 1):
+                    pixels[y, floor(x + 0.5)] = value
+                    x += xinc
+                    y += step
+            x1 += 1
+            y1 = y2
+        pen.cx, pen.cy = x1, y1                                      # :1236
+        ydelta = float(_ydelta(width, YINC2)[width - 2])             # :229, `width-1` sums
+    else:
+        for i in range(1, width):                                    # :228
+            ydelta += YINC2                                          # :229
+            pen.line_to(ixstart + i, ys[i - 1])                      # :230
     ip2.pixels[:, :] = pen.pixels
     # **`draw_line` returns a new plane and does not mutate**, which is `_Pen`'s whole
     # design — it copies the array so that a refusal halfway through a polyline leaves the

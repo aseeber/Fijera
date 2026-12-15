@@ -1047,6 +1047,21 @@ def get_line(plane: Plane, x1: float, y1: float, x2: float, y2: float,
     n = image_plus.java_round_to_int(math.sqrt(dx * dx + dy * dy))   # :1119
     x_inc = dx / n if n > 0 else 0.0                             # :1120
     y_inc = dy / n if n > 0 else 0.0                             # :1121
+    # **Whole-pixel steps inside the image** — `SurfacePlotter:216`'s row, `xinc` exactly 1.0
+    # and `yinc` exactly 0. Every sample is an integer coordinate, so the running sum is the
+    # integers themselves, both fractions of `getInterpolatedValue:2016-2019` are 0.0 and
+    # `lower_left + 0.0*(...)` is `lower_left`: the interpolated arm is the plain gather.
+    # Held to integer pixels and a finite `c_table`, where `0.0*NaN` could not be a 0.
+    if (interpolate and plane.pixels.dtype.kind in "iu"
+            and x_inc in (-1.0, 0.0, 1.0) and y_inc in (-1.0, 0.0, 1.0)
+            and float(x1).is_integer() and float(y1).is_integer()
+            and 0.0 <= min(x1, x1 + n * x_inc) and max(x1, x1 + n * x_inc) <= plane.width - 1
+            and 0.0 <= min(y1, y1 + n * y_inc) and max(y1, y1 + n * y_inc) <= plane.height - 1
+            and (plane.c_table is None or np.isfinite(plane.c_table).all())):
+        steps = np.arange(n + 1, dtype=np.int64)
+        return np.asarray(_pixel_value(plane, int(x1) + int(x_inc) * steps,
+                                       int(y1) + int(y_inc) * steps),
+                          dtype=np.float64) + 0.0          # `+ 0.0`: a -0.0 would come back 0.0
     # **`rx += xinc` is a running sum and not `x1 + i*xinc`** (`:1128-1129`,
     # `:1134-1135`), and the two part company in the last bits: the reference's `diag`
     # case is `128.24489795918385` accumulated and `128.2448979591838` multiplied, and its
@@ -3496,17 +3511,49 @@ class _Pen:
         returns early at `:1247` or `:1252` still moves the pen — which is what makes
         `drawPolygon` over a polygon partly off the image continue from the right place.
         """
-        half = self.line_width // 2
-        x_min = self.clip_x_min - half - 1                # `:1222-1225`
-        x_max = self.clip_x_max + half + 1
-        y_min = self.clip_y_min - half - 1
-        y_max = self.clip_y_max + half + 1
         x2, y2 = int(x2), int(y2)
         dx, dy = x2 - self.cx, y2 - self.cy               # `:1226-1227`
         n = max(abs(dy), abs(dx))                         # `:1230-1231`
         xinc = dx / n if dx != 0 else 0.0                 # `:1232`
         yinc = dy / n if dy != 0 else 0.0                 # `:1233`
         x, y = float(self.cx), float(self.cy)             # `:1234-1235`
+        # **Both ends inside the clip rectangle itself** (the `:1222-1225` box is one
+        # pixel bigger each way at width 1): then `i1` is 0, because `(x_min-x)/xinc` is
+        # at most -1 and `max(0, ...)` takes the 0, and `i2` is `n`, because
+        # `(x_max-x)/xinc` is at least `n+1`, a margin no rounding of the quotient eats.
+        # Every step also rounds to a pixel between the two integer ends, so the clip test
+        # inside `drawPixel` cannot fire and is not run. Wide strokes and anything with an
+        # end outside the clip take the arms below.
+        if (self.line_width == 1
+                and self.clip_x_min <= self.cx <= self.clip_x_max
+                and self.clip_x_min <= x2 <= self.clip_x_max
+                and self.clip_y_min <= self.cy <= self.clip_y_max
+                and self.clip_y_min <= y2 <= self.clip_y_max):
+            self.cx, self.cy = x2, y2                     # `:1236`
+            pixels, value, floor = self.pixels, self.value, math.floor
+            # `n` is `|dx|` or `|dy|`, and on that axis the increment is exactly +-1.0 (or
+            # the line is one point), so the running sum is whole numbers and its
+            # `Math.round` is itself: only the other axis needs the floor.
+            if abs(dx) == n:
+                step = 1 if dx > 0 else -1 if dx < 0 else 0
+                px = int(x)
+                for _ in range(n + 1):                    # `:1261-1270`
+                    pixels[floor(y + 0.5), px] = value
+                    px += step
+                    y += yinc
+            else:
+                step = 1 if dy > 0 else -1
+                py = int(y)
+                for _ in range(n + 1):
+                    pixels[py, floor(x + 0.5)] = value
+                    py += step
+                    x += xinc
+            return
+        half = self.line_width // 2
+        x_min = self.clip_x_min - half - 1                # `:1222-1225`
+        x_max = self.clip_x_max + half + 1
+        y_min = self.clip_y_min - half - 1
+        y_max = self.clip_y_max + half + 1
         self.cx, self.cy = x2, y2                         # `:1236`
         i1 = 0                                            # `:1237`
         if dx > 0:                                        # `:1238-1239`
