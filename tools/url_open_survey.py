@@ -189,6 +189,35 @@ def pane_fetch() -> int:
     return 0
 
 
+def findings(rows: list[dict[str, str]] | None = None,
+             specimens_dir: pathlib.Path | None = None,
+             default_url: str | None = None) -> list[str]:
+    """Every complaint `--check` has, each tagged; populations injectable for tests.
+
+    `digest:` the specimen bytes are not the row's; `url:` `URLOpener`'s static default
+    has moved off the URL the row records. Defaults are the committed table, `build/urls`
+    and `url_opener.DEFAULT_URL`.
+    """
+    if default_url is None:
+        _pyfiji()
+        from pyfiji.ij1 import url_opener
+
+        default_url = url_opener.DEFAULT_URL
+    if rows is None:
+        rows = [row()]
+    if specimens_dir is None:
+        specimens_dir = URLS
+    bad: list[str] = []
+    for r in rows:
+        why = matches(specimens_dir / r["file"], r)
+        if why is not None:
+            bad.append(f"digest: {r['file']}: {why} — run "
+                       f"`python {pathlib.Path(__file__).name} --fetch`")
+        if default_url != r["url"]:
+            bad.append(f"url: {STATIC_DEFAULT} is {default_url}, table says {r['url']}")
+    return bad
+
+
 def pane_check() -> int:
     """Offline. The bytes are the table's, and the table's URL is still the row's.
 
@@ -201,24 +230,18 @@ def pane_check() -> int:
     a URL first — a check tool that can be made to fail by using the application is not a
     check. The constant is what a fresh session offers.
     """
-    _pyfiji()
-    from pyfiji.ij1 import url_opener
-
-    failed = 0
     r = row()
-    why = matches(URLS / r["file"], r)
-    if why is None:
+    found = findings([r])
+    digest = [f for f in found if f.startswith("digest: ")]
+    drift = [f for f in found if f.startswith("url: ")]
+    if not digest:
         print(f"OK    {r['file']}: {r['bytes']} bytes, digest matches")
-    else:
-        failed += 1
-        print(f"FAIL  {r['file']}: {why} — run `python {pathlib.Path(__file__).name} "
-              "--fetch`")
-    if url_opener.DEFAULT_URL == r["url"]:
+    for f in digest:
+        print(f"FAIL  {f[len('digest: '):]}")
+    if not drift:
         print(f"OK    {STATIC_DEFAULT} is still {r['url']}")
-    else:
-        failed += 1
-        print(f"FAIL  {STATIC_DEFAULT} is {url_opener.DEFAULT_URL}, "
-              f"table says {r['url']}")
+    for f in drift:
+        print(f"FAIL  {f[len('url: '):]}")
     # **This NOTE is not a declined comparison, and there is no `DECLINES` here on purpose**
     # ([#228](https://github.com/aseeber/PyFiji/issues/228)). That ticket read it as one of
     # three checks that exit 0 while skipping a comparison; measured, the other two name a flag
@@ -228,7 +251,7 @@ def pane_check() -> int:
     # standing caveat into a census whose only value is that it is short and actionable.
     for what in ("WHAT AGREED WITH THIS TABLE", "independent copy"):
         print(f"NOTE  {what}: {env(what)}")
-    return 1 if failed else 0
+    return 1 if found else 0
 
 
 def main(argv: list[str] | None = None) -> int:
