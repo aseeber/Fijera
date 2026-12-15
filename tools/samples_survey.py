@@ -1030,7 +1030,14 @@ DECLINES = (
 #:
 #: **Re-baselined at the Batch 40 branch cut (off Batch 39 `116518c1`)**, after Batches 28–39
 #: brought the index to 62.45 MiB (+4.7% over 62,522,232, within 164 KB of the 5.0% ceiling).
-TRACKED_BYTES = 65_483_684
+#:
+#: **Re-baselined at the Wave 21 cut (off Wave 20 `e8ba6ab6`)**. Growth from 65,483,684 (Batch
+#: 40, `cbf449b9`) to 68,644,078 (`e8ba6ab6`) is +3,160,394 bytes, +4.8%, leaving 113,790 bytes
+#: (111 KiB) under the 5.0% ceiling. Attributed: Batches 40–42 and the v0.5.0 Fijera rebrand
+#: (`809782fb`–`cbdcabe2`); Waves 0–12 conformance, Layer-B, JOSS and docs (`b3957ae2`); Waves
+#: 13–20 (`e8ba6ab6`): the repaired Tier-2 gate, conformance 117/240, portable 108/108, 21
+#: Layer-B suites, and ZIP64 and format hardening.
+TRACKED_BYTES = 68_644_610
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
