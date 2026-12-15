@@ -125,6 +125,44 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_macro_builtins_image_io.py",
     "tests/test_macro_builtins_str_math.py",
     "tests/test_options.py",
+    # Admitted in Stage 5 (W35A-1): 29 pure-offline, non-Qt-window, non-subprocess files each under
+    # 3.0 s, passing natively on Windows and under QT_QPA_PLATFORM=offscreen; Ubuntu/macOS are
+    # audited statically (no ij1src, Fiji.app, jar, hel1.tif or IJ_Prefs.txt read at run time;
+    # docs/wayfinder tables and hel1_mapping.json are tracked). Rejected: test_file_opener
+    # (reads FileOpener.java), test_selection_create (reads Selection.java), test_event_listener
+    # (globs build/ij1src), test_selection_remaining (reads Selection.java at :170),
+    # test_ij_conformance_w33 (subprocess.run of the runner), test_slice_readers (loads
+    # tools/slice_survey and needs the untracked slice fixture), test_image_color_rows (fails
+    # alone: ImagePlus.show_listener unset without the window suite loaded first).
+    "tests/test_analyzer_redirect_and_oval.py",
+    "tests/test_options_overlay.py",
+    "tests/test_stack_reverser.py",
+    "tests/test_raster_painter_unantialiased.py",
+    "tests/test_roi_encoder.py",
+    "tests/test_selection_cluster_a.py",
+    "tests/test_oval_mask_reference.py",
+    "tests/test_glyph_grey.py",
+    "tests/test_zproject_reference.py",
+    "tests/test_affine_fit.py",
+    "tests/test_headless_message_box.py",
+    "tests/test_transformer.py",
+    "tests/test_filler.py",
+    "tests/test_convert.py",
+    "tests/test_convert32.py",
+    "tests/test_image_plus.py",
+    "tests/test_roi_bounds.py",
+    "tests/test_image_math.py",
+    "tests/test_substack_maker.py",
+    "tests/test_adjust_rows.py",
+    "tests/test_selection_rows.py",
+    "tests/test_resizer.py",
+    "tests/test_file_field.py",
+    "tests/test_rgb_stack_merge.py",
+    "tests/test_filters.py",
+    "tests/test_image_calculator.py",
+    "tests/test_scaler.py",
+    "tests/test_gaussian_blur.py",
+    "tests/test_filters3d.py",
 )
 
 
@@ -227,7 +265,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 238,f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 267, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
