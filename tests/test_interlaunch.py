@@ -28,6 +28,8 @@ silencing it** -- `test_the_asset_is_the_derivation` holds it on its own.
 """
 from __future__ import annotations
 
+import copy
+import functools
 import pathlib
 import sys
 
@@ -38,6 +40,44 @@ import interlaunch as il
 import run_order_tiers
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+
+#: The five pure Java-tree scans, and nothing else. `findings()`, `table()` and the rest are
+#: deliberately not here: tests plant faults in what *they* read, so they must run every time.
+_SCANS = ("prefs_writers", "props_sites", "props_escapes", "props_loaders", "init_guards")
+
+#: Every global any of the five scans reads, captured once. Strong references live in this tuple
+#: for the whole session, so a temporarily patched object can never be collected and have its
+#: identity reused. A scan is served from the memo only while *each* of these still `is` its
+#: original; a test that patches any of them (or the scan itself) bypasses the memo entirely.
+_SCAN_INPUTS = ("TREE", "PROPS_HOME", "_PROPS_WRITE", "_PROPS_QUALIFIED", "_PROPS_IMPORT",
+                "INIT_GUARD", "_tree_lines", "re")
+_ORIGINAL_INPUTS = tuple(getattr(il, name) for name in _SCAN_INPUTS)
+_ORIGINAL_SCANS = {name: getattr(il, name) for name in _SCANS}
+
+
+def _memoised(name: str, scan):
+    cache: list = []
+
+    @functools.wraps(scan)
+    def wrapper(*args, **kwargs):
+        pristine = all(getattr(il, n) is o
+                       for n, o in zip(_SCAN_INPUTS, _ORIGINAL_INPUTS, strict=True))
+        if args or kwargs or not pristine:
+            return scan(*args, **kwargs)
+        if not cache:
+            cache.append(scan())
+        return copy.deepcopy(cache[0])
+
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_tree_scans():
+    """Scan the pinned ij1 tree once per module rather than once per fault-planting test."""
+    with pytest.MonkeyPatch.context() as mp:
+        for name, scan in _ORIGINAL_SCANS.items():
+            mp.setattr(il, name, _memoised(name, scan))
+        yield
 
 #: The floor, spelled here as well as in the module: a ratchet the suite cannot see is a ratchet
 #: the suite does not hold, and these are the figures the resolution and `measuring.md` quote.
