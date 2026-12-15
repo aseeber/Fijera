@@ -337,8 +337,8 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `OME-TIFF...`).
 
 The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
-Wave 24 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
-tolerance-only matches or failures (**888.2 ms** Fijera vs **271.2 ms** IJ1 in-JVM, **1,244.8 ms**
+Wave 27 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+tolerance-only matches or failures (**879.4 ms** Fijera vs **271.6 ms** IJ1 in-JVM, **1,191.3 ms**
 including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
@@ -370,8 +370,8 @@ python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 
 `--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
 the specs (a different flag family). `--core-subset` runs the ten built-in specs and
 requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
-unknown IDs. [`ij_portable.json`](ij_portable.json) lists **116 active portable specs**:
-10 core, plus 106 `active_extended` (`extended_initial` + `stage_a`), derived from the
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **117 active portable specs**:
+10 core, plus 107 `active_extended` (`extended_initial` + `stage_a`), derived from the
 manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 3 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
 matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
@@ -423,27 +423,27 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 24 results (2026-12-15, SHA `d5ea1486`, `v0.5.0`)
+### Frozen Wave 27 results (2026-12-15, SHA `49064941`, `v0.5.0`)
 
-The local-Fiji raw report contained 240 rows, with **119 exact matches** and zero close
-matches. The agreement rate among the 126 comparable rows was **119 / 126 (94.44%)**
+The local-Fiji raw report contained 240 rows, with **120 exact matches** and zero close
+matches. The agreement rate among the 127 comparable rows was **120 / 127 (94.49%)**
 (Wave 19 recorded 117 exact of 124 comparable rows, Wave 11 111 of 117).
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
-| `MATCH_EXACT` | 119 | `pass` |
+| `MATCH_EXACT` | 120 | `pass` |
 | `MATCH_CLOSE` | 0 | `pass` |
 | `DIVERGENCE_BUG` | 7 | `wrong` |
-| `HEADLESS_STILL_BLOCKED` | 36 | `blocked` |
+| `HEADLESS_STILL_BLOCKED` | 35 | `blocked` |
 | `LAYER_B_OR_FIJI_EXT` | 8 | `blocked` |
 | `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
 | `OTHER_ERROR` | 11 | `error` |
 
-The contract recorded 119 passes, 7 wrong, 103 blocked and 11 errors. The full local run
+The contract recorded 120 passes, 7 wrong, 102 blocked and 11 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
-Portable 3-jar CI (`ij_portable.json`): **116 / 116 `MATCH_EXACT`** (10 / 10 core plus
-106 / 106 active extended, with 5 / 5 canaries and probes passing on the
+Portable 3-jar CI (`ij_portable.json`): **117 / 117 `MATCH_EXACT`** (10 / 10 core plus
+107 / 107 active extended, with 5 / 5 canaries and probes passing on the
 `--canaries --core-subset` run).
 
 #### Documented Non-Actionable Conformance Divergences & Headless Limits (Wave 21.6 Audit)
@@ -484,6 +484,26 @@ and none is a Fijera defect that can be fixed without guessing.
 The harness's `seedPluginsTable` strips a trailing `[shortcut]` from menu labels
 conditionally, as `Menus.java:529-538` does, which is why specs such as #72 became
 exact.
+
+#### Wave 25.6 Round 2 Audit
+
+- **#162, `#include` resolution.** `Editor.java:523-547` (`doInclude`) supports only a
+  leading `#include` resolved relative to `Menus.getMacrosPath()`, with no `<global>`
+  syntax (it errors at `:540`). The spec asserts Fijera's nested and local resolution
+  extension.
+- **#70, #74, #88, #123, headless window limits.** The real `TextWindow`,
+  `HistogramWindow` and `Results` `TextPanel` cannot be constructed headless
+  (`Functions.java:5079-5080` with `IJ.java:639-641`, `Functions.java:4933-4934`,
+  `Functions.java:3697-3699`, `Functions.java:7300-7311`).
+- **#165, `.mb4` custom format.** `Opener.java:413` (`openUsingHandleExtraFileTypes`)
+  rejects `.mb4`, a Fijera-only test format.
+- **#167, headless introspection.** `Functions.java:4908-4914` (`is("caps lock")`),
+  `Functions.java:1654-1656` with `IJ.java:619-624` (`getInfo("log")`), and
+  `Functions.java:1736-1740` (`getInfo("window.title")`) need a live ImageJ instance,
+  a window or host keyboard state.
+- **#107, now exact (Wave 26.1).** `Macro.java:99-100` clears the options on `""`, so
+  `Options.java:169-197` opens a modal dialog. `" "` is the IJ1 macro-mode idiom for all
+  checkboxes unchecked.
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in

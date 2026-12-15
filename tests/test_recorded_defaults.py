@@ -863,3 +863,95 @@ def test_check_fails_when_a_divergence_also_misses_its_control(monkeypatch):
                   misses={"Median...": "planted"}) == 0  # named, so only the NOTE fires
     row["differs"] = "both"
     assert rd.verdict(row, cells["Median..."]) == "diverges"
+
+
+# ------------------------------------------ tier 2c: the findings `check` has not yet been asked for
+def _said(monkeypatch, capsys, rows, **kwargs):
+    """`_plant`, loud: the findings `check` printed, so a test can name the sentence it expects.
+
+    An exit code of 1 does not say *which* guard fired, and a planted table trips several at once
+    (a missing cell also strands its verdict). Asserting the sentence is what isolates the clause.
+    """
+    real = rd.check
+    monkeypatch.setattr(rd, "check", lambda quiet=False: real(quiet=False))
+    capsys.readouterr()
+    status = _plant(monkeypatch, rows, **kwargs)
+    return status, capsys.readouterr().out
+
+
+def _two_rows():
+    return [_healthy(), _healthy("Mean...", " ")]
+
+
+def test_the_unforked_guard_fires_on_a_row_the_asset_does_not_hold(monkeypatch, capsys):
+    rows = [_healthy("Mean...", " ")]
+    status, out = _said(monkeypatch, capsys, rows, scope=[("Mean...", "record,drive")],
+                        forks=[_fork("Median..."), _fork("Mean...")],
+                        scope_unforked={"ij.plugin.Planted": (("Median...",), "planted")})
+    assert status == 1
+    assert "SCOPE_UNFORKED names 'Median...', which the asset does not hold" in out
+
+
+def test_check_fires_on_a_row_with_no_row_in_command_effects(monkeypatch, capsys):
+    status, out = _said(monkeypatch, capsys, _two_rows(), cells={})
+    assert status == 1
+    assert "'Median...' has no row in command-effects.tsv to diff against" in out
+
+
+def test_check_fires_on_a_row_not_on_the_menu_bar_by_sentence(monkeypatch, capsys):
+    status, out = _said(monkeypatch, capsys, [{**_healthy(), "outcome": "NOT A ROW"}])
+    assert status == 1
+    assert "'Median...' is in the plan and not on the menu bar" in out
+
+
+def test_check_fires_on_a_row_driven_with_no_recorded_strings(monkeypatch, capsys):
+    status, out = _said(monkeypatch, capsys, [{**_healthy(), "outcome": "NOT RECORDED"}])
+    assert status == 1
+    assert "'Median...' was driven with no strings from phase record" in out
+
+
+def test_check_fires_on_a_missing_macro_pass(monkeypatch, capsys):
+    status, out = _said(monkeypatch, capsys, _two_rows(), macros={})
+    assert status == 1
+    assert "recorded-macros.tsv has no pass a for 'Median...'" in out
+    assert "recorded-macros.tsv has no pass b for 'Median...'" in out
+
+
+def test_check_fires_on_a_drive_string_that_is_not_the_options_plus_recorded(monkeypatch, capsys):
+    rows = [{**_healthy(), "drive_a": "bogus"}, _healthy("Mean...", " ")]
+    assert "redaction changed" not in rows[0]["note"]
+    status, out = _said(monkeypatch, capsys, rows)
+    assert status == 1
+    assert "drive string 'bogus' is not OPTIONS plus the recorded options" in out
+
+
+def test_check_fires_on_a_verdict_outside_the_partition(monkeypatch, capsys):
+    monkeypatch.setattr(rd, "VERDICTS", set())
+    status, out = _said(monkeypatch, capsys, _two_rows())
+    assert status == 1
+    assert "verdicts outside the partition:" in out
+
+
+def test_check_fires_on_a_divergence_whose_control_missed(monkeypatch, capsys):
+    monkeypatch.setattr(rd, "verdict", lambda r, c: "diverges")
+    monkeypatch.setattr(rd, "reproduces", lambda r, c: False)
+    status, out = _said(monkeypatch, capsys, _two_rows(),
+                        misses={"Median...": "r", "Mean...": "r"})
+    assert status == 1
+    assert "are reported as `diverges` AND miss their control" in out
+
+
+def test_check_fires_on_a_missing_env_table(monkeypatch, capsys):
+    monkeypatch.setattr(rd, "ENV", rd.ROOT / "does-not-exist.tsv")
+    status, out = _said(monkeypatch, capsys, _two_rows())
+    assert status == 1
+    assert "no env table at does-not-exist.tsv" in out
+
+
+def test_check_fires_when_the_env_table_does_not_say_re_drive(monkeypatch, capsys, tmp_path):
+    env = tmp_path / "env.tsv"
+    env.write_text("key\tvalue\nmode\tgenerate\n", encoding="utf-8")
+    monkeypatch.setattr(rd, "ENV", env)
+    status, out = _said(monkeypatch, capsys, _two_rows())
+    assert status == 1
+    assert "the env table does not say the launch took the re-drive entry" in out

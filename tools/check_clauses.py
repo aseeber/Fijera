@@ -173,7 +173,8 @@ CLAUSE_DEBT = {
     # ij1 rather than about the ruling, and the two plants are clean.
     "clipboard_fidelity": 0,
     "command_effects_join": 0,
-    "empty_cells": 7,
+    # 7 -> 1 in Wave 26.3 (batch/next-25-26): 6 LEFT/missing-ASSET clauses now fire; :1979 tautology remains.
+    "empty_cells": 1,
     # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
     # three complaints that were three `print`s and an `int` counter in `main()`, so this proxy
     # read ZERO clauses here and any one of the three was deletable with all 29 tests green.
@@ -254,7 +255,8 @@ CLAUSE_DEBT = {
     # asserts the kind, which is a finer grain than the seam has. A fifth kind therefore costs
     # this pin nothing and owes a test there instead, which is where #230 paid it.
     "range_citations": 0,
-    "recorded_defaults": 9,
+    # 9 -> 0 in Wave 26.3 (batch/next-25-26): all 9 check() clauses now fire via synthetic-fault tests.
+    "recorded_defaults": 0,
     "run_order_tiers": 0,
     "sampled_cells": 0,
     # 0 from the first run, and one clause got there the hard way: `collides` was

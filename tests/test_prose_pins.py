@@ -27,6 +27,8 @@ motivated the ticket.
 """
 from __future__ import annotations
 
+import copy
+import functools
 import pathlib
 import sys
 
@@ -36,6 +38,58 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import prose_pins as pp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+#: The two whole-tree scans. Each reads every tracked file (`git ls-files`, then a parse or a
+#: regex pass) and is a function of the live tree and of the helpers in `prose_pins` alone.
+#: Most of this module's runtime was paying for the same two answers a dozen times over.
+_LIVE_SCANS = ("pins", "claims")
+
+
+def _what_a_scan_reads() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every function, path, pattern and constant in `prose_pins`, plus refs.
+
+    A test that swaps a helper or a module global changes this, so it misses the cache and
+    reaches the real scan with its swap in place. The strong refs are held beside the key so
+    CPython cannot hand a freed object's address to a later swap and alias the entry.
+    """
+    objs = tuple(v for v in vars(pp).values()
+                 if callable(v) or isinstance(v, (pathlib.Path, tuple, str))
+                 or hasattr(v, "pattern"))
+    return tuple(id(v) for v in objs), objs
+
+
+def _is_the_live_call(args: tuple, kwargs: dict) -> bool:
+    """True when the call hands the scan nothing synthetic: no corpus, no paths, no tmp root."""
+    return not args and set(kwargs) <= {"root"} and kwargs.get("root") in (None, ROOT)
+
+
+def _memoised(real):
+    """`real()` over the live tree, answered on a repeat from a deep copy of the first answer.
+
+    Any argument other than the default root goes straight to the real function, so every
+    planted corpus, `paths=` list and `tmp_path` root still runs the real scan. Every hit is a
+    deep copy, so no test can taint another through a result.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if not _is_the_live_call(args, kwargs):
+            return real(*args, **kwargs)
+        key, refs = _what_a_scan_reads()
+        if key not in seen:
+            seen[key] = (refs, real())
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _scan_the_live_tree_once():
+    patch = pytest.MonkeyPatch()
+    for name in _LIVE_SCANS:
+        patch.setattr(pp, name, _memoised(getattr(pp, name)))
+    yield
+    patch.undo()
 
 
 def tags(a, **kw):

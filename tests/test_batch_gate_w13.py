@@ -415,7 +415,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
             time.sleep(120)
         """)
     t0 = time.monotonic()
-    run = stub.run_gate(cap=15)
+    run = stub.run_gate(cap=10)
     elapsed = time.monotonic() - t0
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
@@ -423,7 +423,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
     assert run.completion["timed_out"] is True
     assert run.completion["session_finished"] is False
     assert run.completion["hang_after_session"] is False
-    assert elapsed < 105, f"the gate took {elapsed:.0f}s past a 15s pytest cap"
+    assert elapsed < 105, f"the gate took {elapsed:.0f}s past a 10s pytest cap"
     # The red that ran before the deadline survives the kill.
     red = "tests/test_hang.py::test_a_fails_first"
     assert red in run.completion["ledger_reds"], run.explain()
@@ -447,7 +447,7 @@ def test_hang_after_sessionfinish_is_incomplete(stub):
         def pytest_unconfigure(config):
             time.sleep(120)  # a reconciler fixture that never lets go
         """)
-    run = stub.run_gate(cap=15)
+    run = stub.run_gate(cap=10)
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
     assert run.completion["session_finished"] is True, run.explain()
@@ -548,11 +548,15 @@ def _reconcile_sweep(tmp_path, log_text, rc=1, known_text=None):
 
 
 def test_known_check_sweep_reds_parse_real_file_and_structured_lines(tmp_path):
-    assert bgr.read_known_check_sweep_reds([WORKTREE_KNOWN_RED]) == [
-        "prefs_isolation", "session_witness"]
+    assert bgr.read_known_check_sweep_reds([WORKTREE_KNOWN_RED]) == ["session_witness"]
     known = bgr.read_known_reds([WORKTREE_KNOWN_RED])
-    assert "prefs_isolation" not in known and "session_witness" not in known
+    assert "session_witness" not in known
     assert not any(k.startswith("check_sweep") for k in known)
+    multi = tmp_path / "multi.txt"
+    multi.write_text("# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n",
+                     encoding="utf-8", newline="\n")
+    assert bgr.read_known_check_sweep_reds([multi]) == ["prefs_isolation", "session_witness"]
+    assert bgr.read_known_reds([multi]) == []
     extra = tmp_path / "extra.txt"
     extra.write_text("check_sweep:alpha\ncheck_sweep : beta  # why\n"
                      "tests/t.py::test_x\n# check_clauses then reports x, y\n",
@@ -564,7 +568,9 @@ def test_known_check_sweep_reds_parse_real_file_and_structured_lines(tmp_path):
 def test_known_check_sweep_red_is_pass_with_known_reds(tmp_path):
     log = _sweep_log({"session_witness": "red", "prefs_isolation": "green"},
                      [_undeclared("session_witness")])
-    gate = _reconcile_sweep(tmp_path, log)
+    gate = _reconcile_sweep(
+        tmp_path, log,
+        known_text="# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
     assert gate["verdict"] == "PASS_WITH_KNOWN_REDS", gate
     assert gate["exit_code"] == 0
     assert gate["check_sweep_explained"] is True

@@ -113,6 +113,18 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_window_organizer.py",
     "tests/test_window_organizer_qt.py",
     "tests/test_zoom.py",
+    # Admitted in Stage 4 (W25.5): pure-offline, non-tools files each under 3.0 s. Ubuntu is
+    # audited statically and run under QT_QPA_PLATFORM=offscreen on Windows (no local Linux
+    # runner). fiji_live tests in test_ij_conformance_w22 skip by default (tests/conftest.py).
+    # Rejected: test_new_plugin_editor_rows (reads build/ij1src/); the Stage 3 exclusions stand.
+    "tests/test_image_converter.py",
+    "tests/test_ij_conformance_w22.py",
+    "tests/test_lut_applier.py",
+    "tests/test_macro_builtins_array_table.py",
+    "tests/test_macro_builtins_b15.py",
+    "tests/test_macro_builtins_image_io.py",
+    "tests/test_macro_builtins_str_math.py",
+    "tests/test_options.py",
 )
 
 
@@ -215,7 +227,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 230, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 238,f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

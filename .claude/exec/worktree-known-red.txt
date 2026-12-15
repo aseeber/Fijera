@@ -10,15 +10,12 @@
 tests/test_results_table_reference.py::test_the_committed_spots_file_is_still_the_one_the_reference_measured
 tests/test_results_table_reference.py::test_the_spots_file_round_trips_byte_for_byte_through_open_and_save_as
 
-# Expects its paths under the main checkout, not under .claude/worktrees/.
-tests/test_fiji_locks.py::test_compare_re_measures_the_jjs_arms_and_agrees
-
 # Environment of the checkout (external files, manifests dated against the main tree).
 tests/test_session_need.py::test_the_fresh_arm_exits_zero_and_the_check_arm_carries_it
 tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_table[smfret-verdict-env.tsv]
 tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_table[smfret-smoke-env.tsv]
 
 # `--check` tools red in a worktree (check_sweep lists them as "undeclared ... red"):
-#   prefs_isolation, session_witness
-# check_clauses then reports "red: tests/test_fiji_locks.py exits 1" because of the
-# test_fiji_locks line above.
+#   session_witness
+# `prefs_isolation` and `test_fiji_locks::test_compare_re_measures_the_jjs_arms_and_agrees`
+# were pruned in Wave 25.1 after passing cleanly in fresh worktrees (`batch-gate` default).
