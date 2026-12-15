@@ -39,6 +39,11 @@ emulates TextWindows for show, measurement, activation, rename and close, and
 ``fix_table_selection`` reads their row selection for ``Table.setSelection`` and its
 getters (TextPanel.java:923-941), keyed by table identity. A
 ``LegacyInjector`` "after" callback patches ``GenericDialog``, ``Functions`` and ``IJ`` during preinit.
+``fix_roimanager`` (default on, reported as ``rm=headless-ok(n)``, ``rm=skipped`` when off) lets a
+headless JVM construct ``RoiManager`` (a ``java.awt.Frame``) without its AWT peer: the instance is
+allocated without a constructor and every ``new RoiManager`` site is redirected, only when
+``GraphicsEnvironment.isHeadless()``; the manager's own logic is unmodified IJ1. It runs after
+the tables patch and needs ``fix_headless_tables`` (the callback returns before it otherwise).
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
 (``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
@@ -453,6 +458,9 @@ if (job.patch) {
     if (job.fix_hgd_image !== false || patchTables) {
         useCallback = true;
     }
+    if (job.fix_roimanager !== false) {
+        useCallback = true;
+    }
     if (useCallback) {
         var applying = false;
         try {
@@ -464,6 +472,11 @@ if (job.patch) {
             var imageNote = job.fix_hgd_image !== false ? ",image-choice-FAILED-callback-not-run" : "";
             var nonblockingNote = job.fix_hgd_nonblocking !== false ? ",nonblocking-FAILED-callback-not-run" : "";
             var tablesNote = patchTables ? "tables=FAILED-callback-not-run" : "";
+            // The RoiManager patch runs after the tables patch (own try/catch, own note), so
+            // a RoiManager failure never overwrites tablesNote. The callback returns before it
+            // when patchTables is off (:504), which leaves the patch unapplied, not failed.
+            var rmNote = job.fix_roimanager === false ? "rm=skipped"
+                : (patchTables ? "rm=FAILED-callback-not-run" : "rm=skipped-no-tables");
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
             var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
@@ -720,6 +733,93 @@ if (job.patch) {
                     } catch (e) {
                         tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
+                    // Headless RoiManager. RoiManager extends PlugInFrame extends java.awt.Frame
+                    // (RoiManager.java:30, PlugInFrame.java:8). Both RoiManager() (:88) and
+                    // RoiManager(boolean) (:107) call super("ROI Manager"), which reaches
+                    // Window.<init> and GraphicsEnvironment.checkHeadless(): HeadlessException,
+                    // so even the "invisible" manager has no headless path. The field
+                    // initialisers new Checkbox(...) (:53-54) throw the same way. No bytecode
+                    // can skip super(...), so the instance is allocated without running any
+                    // constructor: sun.reflect.ReflectionFactory.newConstructorForSerialization
+                    // (c, Object.<init>) (present on the Zulu 8 JDK of the local Fiji and of
+                    // .github/workflows/ij-conformance.yml). That skips only the AWT peer
+                    // constructors; every manager operation (rois, JList, DefaultListModel,
+                    // addRoi, runCommand, combine/and/xor, measure, multiMeasure, open, save,
+                    // flatten) is the unmodified IJ1 1.54p code. _ijcInit restores each
+                    // non-default initialiser of RoiManager.java:47-80 (rois, the two
+                    // Checkboxes, defaultLineWidth, firstTime, recordShowAll, translateX/Y,
+                    // multiCropShow) and the constructor bodies (:94-101, :108-111).
+                    // Untested: show, dispose, toFront and setLocation touch the frame peer.
+                    // Every rewrite is guarded on GraphicsEnvironment.isHeadless().
+                    if (job.fix_roimanager !== false) {
+                        try {
+                            var rmCt = getCt.invoke(hacker, "ij.plugin.frame.RoiManager");
+                            var rmPool = rmCt.getClassPool();
+                            var rmMethod = Java.type("javassist.CtNewMethod");
+                            [
+                                "public static Object _ijcAlloc(Class c) {" +
+                                "  try {" +
+                                "    sun.reflect.ReflectionFactory rf = sun.reflect.ReflectionFactory.getReflectionFactory();" +
+                                "    java.lang.reflect.Constructor oc = Object.class.getDeclaredConstructor(new Class[0]);" +
+                                "    java.lang.reflect.Constructor k = rf.newConstructorForSerialization(c, oc);" +
+                                "    return k.newInstance(new Object[0]);" +
+                                "  } catch (Exception e) { throw new RuntimeException(\"alloc \"+e); }" +
+                                "}",
+                                "public void _ijcInit() {" +
+                                "  try {" +
+                                "    java.lang.reflect.Field tf = java.awt.Frame.class.getDeclaredField(\"title\");" +
+                                "    tf.setAccessible(true); tf.set(this, \"ROI Manager\");" +
+                                "    java.lang.reflect.Field pf = ij.plugin.frame.PlugInFrame.class.getDeclaredField(\"title\");" +
+                                "    pf.setAccessible(true); pf.set(this, \"ROI Manager\");" +
+                                "  } catch (Exception e) { throw new RuntimeException(\"init \"+e); }" +
+                                "  rois = new java.util.ArrayList();" +
+                                "  showAllCheckbox = (java.awt.Checkbox)_ijcAlloc(java.awt.Checkbox.class);" +
+                                "  labelsCheckbox = (java.awt.Checkbox)_ijcAlloc(java.awt.Checkbox.class);" +
+                                "  list = new javax.swing.JList();" +
+                                "  listModel = new javax.swing.DefaultListModel();" +
+                                "  list.setModel(listModel);" +
+                                "  defaultLineWidth = 1; firstTime = true; translateX = 10.0; translateY = 10.0;" +
+                                "  multiCropShow = true; recordShowAll = true; errorMessage = null;" +
+                                "}",
+                                // RoiManager.java:89-101 and :108-111.
+                                "public static ij.plugin.frame.RoiManager _ijcNew(boolean visible) {" +
+                                "  if (visible && instance!=null) return (ij.plugin.frame.RoiManager)instance;" +
+                                "  ij.plugin.frame.RoiManager rm = (ij.plugin.frame.RoiManager)_ijcAlloc(ij.plugin.frame.RoiManager.class);" +
+                                "  rm._ijcInit();" +
+                                "  if (visible && !(ij.IJ.isMacro() && ij.macro.Interpreter.getBatchModeRoiManager()!=null)) instance = rm;" +
+                                "  return rm;" +
+                                "}"
+                            ].forEach(function (src) { rmCt.addMethod(rmMethod.make(src, rmCt)); });
+                            var NewExpr = Java.type("javassist.expr.NewExpr");
+                            var RmEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                            var rmHits = 0;
+                            // Functions.java:3118, Interpreter.java:2280, OverlayCommands.java:379,
+                            // RoiManager.getRoiManager (:2072).
+                            ["ij.macro.Functions", "ij.macro.Interpreter", "ij.plugin.OverlayCommands",
+                             "ij.plugin.frame.RoiManager"].forEach(function (cn) {
+                                getCt.invoke(hacker, cn).instrument(new RmEditor({
+                                    edit: function (e) {
+                                        if (!(e instanceof NewExpr)) return;
+                                        if (e.getClassName() !== "ij.plugin.frame.RoiManager") return;
+                                        var vis = e.getSignature() === "()V" ? "true" : "false";
+                                        e.replace("if (java.awt.GraphicsEnvironment.isHeadless()) $_ = ij.plugin.frame.RoiManager._ijcNew(" + vis + ");" +
+                                                  " else $_ = $proceed($$);");
+                                        rmHits++;
+                                    }
+                                }));
+                            });
+                            var rmIj = getCt.invoke(hacker, "ij.IJ");
+                            var rmStr = rmPool.get("java.lang.String");
+                            rmIj.getDeclaredMethod("runPlugIn",
+                                Java.to([rmStr, rmStr, rmStr], "javassist.CtClass[]")).insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless() && $2.equals(\"ij.plugin.frame.RoiManager\")) {" +
+                                "  return ij.plugin.frame.RoiManager._ijcNew(true); }");
+                            if (rmHits < 4) throw new Error("only " + rmHits + " RoiManager constructions rewritten");
+                            rmNote = "rm=headless-ok(" + rmHits + ")";
+                        } catch (e) {
+                            rmNote = "rm=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        }
+                    }
                     return null;
                 }
             })));
@@ -736,6 +836,7 @@ if (job.patch) {
             patchNote = "preinit-ok";
             hgdNote += imageNote + nonblockingNote;
             if (tablesNote) hgdNote += " " + tablesNote;
+            if (rmNote) hgdNote += " " + rmNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
             if (applying) {
