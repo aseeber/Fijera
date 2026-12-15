@@ -74,31 +74,7 @@ jobs:
           fi
           wf_out="$(mktemp -d)"
           python workflows/run.py --out-dir "${wf_out}"
-          python - "${wf_out}" <<'PY'
-          import collections
-          import json
-          import pathlib
-          import sys
-
-          sb = pathlib.Path(sys.argv[1]) / "scoreboard.json"
-          if not sb.is_file():
-              raise SystemExit(f"missing {sb}")
-          data = json.loads(sb.read_text(encoding="utf-8"))
-          steps = data.get("steps", [])
-          counts = collections.Counter(r.get("outcome") for r in steps)
-          wrong = counts.get("wrong", 0)
-          error = counts.get("error", 0)
-          absent = counts.get("absent", 0)
-          passed = counts.get("pass", 0)
-          print(
-              f"workflows: {passed} pass, {wrong} wrong, {error} error, "
-              f"{absent} absent, {counts.get('refused', 0)} refused ({len(steps)} total)"
-          )
-          if wrong != 0 or error != 0 or absent != 0:
-              raise SystemExit(
-                  f"workflow gate failed: {wrong} wrong, {error} error, {absent} absent"
-              )
-          PY
+          python workflows/validate_scoreboard.py "${wf_out}/scoreboard.json"
 
       - name: Run pre-release verification gate
         shell: bash
@@ -282,7 +258,90 @@ jobs:
             tests/test_ij_compat_plugins.py \
             tests/test_python_script_corpus.py \
             tests/test_cell_reproducibility.py \
-            tests/test_ij_fixture.py
+            tests/test_ij_fixture.py \
+            tests/test_line_float_bounds_w5.py \
+            tests/test_opener_zip_stream_w5.py \
+            tests/test_avi2_index_w6.py \
+            tests/test_macro_fidelity_w6.py \
+            tests/test_threshold_dispatch_w6.py \
+            tests/test_tiff_utf16_w6.py \
+            tests/test_avi_offset_wrap_w7.py \
+            tests/test_ij_table_lifecycle_w7.py \
+            tests/test_oval_maxima_w7.py \
+            tests/test_ij_conformance_diagnostics.py \
+            tests/test_ome_roundtrip_w9.py \
+            tests/test_reader_axes_w10.py \
+            tests/test_ij_conformance_ci_w11.py \
+            tests/test_reproduce_validation.py \
+            tests/test_unpatched_oracle_w11.py \
+            tests/test_validation_examples_w12.py \
+            tests/test_bench_core.py \
+            tests/test_ij_conformance.py \
+            tests/test_virtual_stack.py \
+            tests/test_png_writer.py \
+            tests/test_tiff_numeric_w15.py \
+            tests/test_zip_output_stream.py \
+            tests/test_workflow_scoreboard.py \
+            tests/test_fijera_alias_order.py \
+            tests/test_ij_command_dialogs.py \
+            tests/test_ij_calibration_options.py \
+            tests/test_zarr_reader_integrity.py \
+            tests/test_commands.py \
+            tests/test_composite_image.py \
+            tests/test_dicom.py \
+            tests/test_fft.py \
+            tests/test_fitter.py \
+            tests/test_generic_dialog.py \
+            tests/test_hyper_stack_maker.py \
+            tests/test_lut_loader.py \
+            tests/test_memory_monitor.py \
+            tests/test_non_blocking_dialogs.py \
+            tests/test_prefs.py \
+            tests/test_results_table.py \
+            tests/test_roi.py \
+            tests/test_roi_decoder.py \
+            tests/test_toolbar.py \
+            tests/test_undo.py \
+            tests/test_opener_missing_file.py \
+            tests/test_unknown_run_command.py \
+            tests/test_macro_1_54p_fidelity.py \
+            tests/test_clipboard.py
+
+  formats-zarr:
+    name: Zarr reader/writer (${{ matrix.zarr-spec }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        zarr-spec:
+          - "zarr>=2.16,<3"
+          - "zarr>=3,<4"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install headless Qt packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 fonts-liberation
+
+      - name: Install PyFiji, dev dependencies, and the zarr spec
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install "${{ matrix.zarr-spec }}"
+
+      - name: Run Zarr reader/writer tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python -m pytest -q -p no:cacheprovider tests/test_ome_zarr_writer.py tests/test_zarr_reader_integrity.py tests/test_reader_axes_w10.py tests/test_multiscale_zarr_batch_cli_b37.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

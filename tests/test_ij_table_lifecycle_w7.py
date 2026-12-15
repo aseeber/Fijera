@@ -238,3 +238,183 @@ def test_stale_names_fail_for_lookup_and_rename(macro, action, message):
     result = macro('Table.create("Old"); Table.set("X", 0, 7);\n' + action + '\nprint("METRIC continued=1");')
     assert result["err"] and "continued" not in result["metrics"], result
     assert message in "\n".join(result["error_reasons"]), result
+
+
+def test_selection_hooks_are_guarded_and_keyed_by_table_identity(runner):
+    # Functions.java:7342,7359,7372 sit after `title = rt.getTitle()` and before the
+    # WindowManager lookup; a drifted line would read the wrong locals or none.
+    js = runner._DRIVER_JS
+    assert '["setSelection", 7342, findWindow +' in js
+    assert '["getSelectionStart", 7359, findWindow +' in js
+    assert '["getSelectionEnd", 7372, findWindow +' in js
+    assert 'if (at != hook[1]) throw new Error("Functions." + hook[0] + " line " + at);' in js
+    assert "if (job.fix_table_selection !== false) {" in js
+    assert '"tables=functions-getRT-ok,lifecycle-ok" + selectionNote' in js
+    # The panel state lives beside the window registry, keyed by the table object.
+    assert "public static java.util.IdentityHashMap _headlessPanels = new java.util.IdentityHashMap();" in js
+    # TextPanel.setSelection (TextPanel.java:933-941), in IJ1's order.
+    clamps = ["if (startLine>endLine) endLine = startLine;", "if (startLine<0) startLine = 0;",
+              "if (endLine<0) endLine = 0;", "if (startLine>=rowCount) startLine = rowCount-1;",
+              "if (endLine>=rowCount) endLine = rowCount-1;"]
+    positions = [js.index(clamp) for clamp in clamps]
+    assert positions == sorted(positions)
+    # Only (-1, -1) resets (Functions.java:7345-7346); every show resets through
+    # setColumnHeadings, and close drops the disposed panel before the slot goes.
+    assert "if (from==-1 && to==-1) w._headlessResetSelection();" in js
+    assert '"  _headlessShowPanel(name);" +' in js
+    close = js[js.index('getDeclaredMethod("close").insertAt(3376,'):js.index("if (closeLine != 3376)")]
+    assert close.index("_headlessPanels.remove(r);") < close.index("it.remove();")
+    assert 'an.getDeclaredMethod("resetCounter").insertAfter(' in js
+
+
+_SEL = """
+function sel(name, t) {
+    print("METRIC " + name + "=" + Table.getSelectionStart(t) + ":" + Table.getSelectionEnd(t));
+}
+"""
+
+
+@pytest.mark.fiji_live
+def test_set_selection_clamps_reverses_and_resets_like_text_panel(macro):
+    result = macro("""
+        Table.create("T");
+        for (i = 0; i < 5; i++) Table.set("X", i, i);
+        Table.update("T");
+        sel("fresh", "T");
+        Table.setSelection(1, 3, "T"); sel("plain", "T");
+        Table.setSelection(3, 1, "T"); sel("reversed", "T");
+        Table.setSelection(-4, -2, "T"); sel("negative", "T");
+        Table.setSelection(2, 99, "T"); sel("past_end", "T");
+        Table.setSelection(7, 9, "T"); sel("beyond", "T");
+        Table.setSelection(-1, 3, "T"); sel("half_reset", "T");
+        Table.setSelection(1.9, 2.7, "T"); sel("truncated", "T");
+        Table.setSelection(-1, -1, "T"); sel("reset", "T");
+        Table.setSelection(2, 3);
+        print("METRIC front=" + Table.getSelectionStart() + ":" + Table.getSelectionEnd());
+    """ + _SEL)
+    assert not result["err"], result
+    assert result["metrics"] == {
+        "fresh": "-1:-1", "plain": "1:3", "reversed": "3:3", "negative": "0:0",
+        "past_end": "2:4", "beyond": "4:4", "half_reset": "0:3", "truncated": "1:2",
+        "reset": "-1:-1", "front": "2:3",
+    }
+
+
+@pytest.mark.fiji_live
+def test_selection_clamps_to_the_rows_the_window_last_showed(macro):
+    # Table.set leaves the TextPanel alone until a show (Functions.java:1349), and
+    # Table.reset on an open table only resets and raises it (:7426-7429). With no
+    # displayed rows TextPanel.setSelection lands both ends on -1 (:937-938).
+    result = macro("""
+        Table.create("E");
+        Table.setSelection(0, 2, "E"); sel("empty", "E");
+        Table.set("X", 0, 1); Table.set("X", 1, 2); Table.set("X", 2, 3);
+        Table.setSelection(0, 2, "E"); sel("unshown", "E");
+        Table.update("E");
+        Table.setSelection(0, 2, "E"); sel("shown", "E");
+        Table.update("E"); sel("reshown", "E");
+        Table.setSelection(1, 2, "E");
+        Table.reset("E"); sel("reset_table", "E");
+        print("METRIC rows=" + Table.size("E"));
+        Table.setSelection(0, 9, "E"); sel("stale_rows", "E");
+        Table.update("E");
+        sel("cleared", "E");
+        Table.setSelection(0, 9, "E"); sel("cleared_set", "E");
+    """ + _SEL)
+    assert not result["err"], result
+    assert result["metrics"] == {
+        "empty": "-1:-1", "unshown": "-1:-1", "shown": "0:2", "reshown": "-1:-1",
+        "reset_table": "1:2", "rows": "0", "stale_rows": "0:2", "cleared": "-1:-1",
+        "cleared_set": "-1:-1",
+    }
+
+
+@pytest.mark.fiji_live
+def test_selection_belongs_to_one_window_through_rename_and_close(macro):
+    # TextPanel.rename re-shows the rows under the new title (TextPanel.java:673-675),
+    # whose setColumnHeadings resets the selection (:145). A closed title reused by a
+    # new table starts with none.
+    result = macro("""
+        Table.create("A");
+        for (i = 0; i < 3; i++) Table.set("X", i, i);
+        Table.update("A");
+        Table.create("B");
+        for (i = 0; i < 3; i++) Table.set("X", i, 10 + i);
+        Table.update("B");
+        Table.setSelection(0, 1, "A");
+        Table.setSelection(2, 2, "B");
+        sel("a", "A"); sel("b", "B");
+        IJ.renameResults("A", "C");
+        sel("renamed", "C");
+        print("METRIC rows=" + Table.size("C"));
+        sel("b_kept", "B");
+        Table.setSelection(1, 2, "C");
+        close("C");
+        Table.create("C");
+        for (i = 0; i < 3; i++) Table.set("X", i, 20 + i);
+        Table.update("C");
+        sel("reused", "C");
+        Table.setSelection(1, 1, "C"); sel("reused_set", "C");
+        sel("b_still", "B");
+    """ + _SEL)
+    assert not result["err"], result
+    assert result["metrics"] == {
+        "a": "0:1", "b": "2:2", "renamed": "-1:-1", "rows": "3", "b_kept": "2:2",
+        "reused": "-1:-1", "reused_set": "1:1", "b_still": "2:2",
+    }
+
+
+@pytest.mark.fiji_live
+def test_results_window_selection_survives_appends_and_clears_with_the_counter(macro):
+    # Measure appends to the Results window (Analyzer.java:864), and so does showing
+    # the system table one row longer (ResultsTable.java:1086-1091); Clear Results
+    # clears the window with the counter (Analyzer.java:958).
+    result = macro("""
+        newImage("sample", "8-bit black", 8, 8, 1);
+        run("Set Measurements...", "area redirect=None decimal=3");
+        run("Measure");
+        run("Measure");
+        Table.setSelection(0, 9, "Results"); sel("measured", "Results");
+        run("Measure"); sel("appended", "Results");
+        Table.setSelection(0, 9, "Results"); sel("grown", "Results");
+        setResult("Area", nResults, 5);
+        updateResults(); sel("updated", "Results");
+        Table.setSelection(1, 9, "Results"); sel("one_more", "Results");
+        run("Clear Results"); sel("cleared", "Results");
+        Table.setSelection(0, 1, "Results"); sel("cleared_set", "Results");
+        close();
+    """ + _SEL)
+    assert not result["err"], result
+    assert result["metrics"] == {
+        "measured": "0:1", "appended": "0:1", "grown": "0:2", "updated": "0:2",
+        "one_more": "1:3", "cleared": "-1:-1", "cleared_set": "-1:-1",
+    }
+
+
+@pytest.mark.fiji_live
+def test_selection_start_reads_minus_one_without_a_window_but_end_errors(macro):
+    # The system table resolves without a Results window (Functions.java:7630-7631):
+    # getSelectionStart falls through to -1 (:7365), getSelectionEnd errors (:7378).
+    result = macro("""
+        print("METRIC start=" + Table.getSelectionStart("Results"));
+        print("METRIC end=" + Table.getSelectionEnd("Results"));
+    """)
+    assert result["err"] and result["metrics"] == {"start": "-1"}, result
+    assert "table not found" in "\n".join(result["error_reasons"]), result
+
+
+@pytest.mark.fiji_live
+@pytest.mark.parametrize("action", [
+    'Table.setSelection(0, 1, "Nope");',
+    'print(Table.getSelectionStart("Nope"));',
+    'print(Table.getSelectionEnd("Nope"));',
+    'close("Old"); Table.setSelection(0, 0, "Old");',
+    'close("Old"); print(Table.getSelectionStart("Old"));',
+])
+def test_selection_on_a_missing_table_fails_lookup(macro, action):
+    # Functions.getResultsTable errors before the window check (:7632-7633).
+    result = macro('Table.create("Old"); Table.set("X", 0, 7); Table.update("Old");\n'
+                   + action + '\nprint("METRIC continued=1");')
+    assert result["err"] and "continued" not in result["metrics"], result
+    title = "Nope" if "Nope" in action else "Old"
+    assert f'"{title}" table not found' in "\n".join(result["error_reasons"]), result

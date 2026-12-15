@@ -36,6 +36,8 @@ class _ErrorRule:
     finding: _Finding
     required: tuple[str, ...]
     related: tuple[str, ...] = ()
+    # Tokens that must appear in the casefolded ij1_stderr_head, not just in other error fields.
+    stderr: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,6 +81,7 @@ _ERROR_RULES = {
                      "Table.setSelection requires a TextWindow for GatedCells "
                      "(Functions.java:7335-7352). The headless table has no window."),
             ('"gatedcells" table not found',),
+            stderr=("setselection",),
         ),
     ),
     "70_zstack_units_profile_table_clip": _ErrorRule(
@@ -208,13 +211,15 @@ def _strings(value: object) -> list[str]:
 
 
 def _error_findings(row: dict) -> list[_Finding]:
+    stderr = [
+        line.casefold() for line in _strings(row.get("ij1_stderr_head"))
+    ] if row["classification"] == "OTHER_ERROR" else []
     errors = [
         line.casefold()
         for field in _IJ1_ERROR_FIELDS if field != "ij1_stderr_head"
         for line in _strings(row.get(field))
     ]
-    if row["classification"] == "OTHER_ERROR":
-        errors.extend(line.casefold() for line in _strings(row.get("ij1_stderr_head")))
+    errors.extend(stderr)
     findings = []
     rules = _ERROR_RULES.get(row.get("id"), ())
     if isinstance(rules, _ErrorRule):
@@ -222,8 +227,10 @@ def _error_findings(row: dict) -> list[_Finding]:
     for rule in rules:
         if not all(any(token in line for line in errors) for token in rule.required):
             continue
+        if not all(any(token in line for line in stderr) for token in rule.stderr):
+            continue
         findings.append(rule.finding)
-        recognized = rule.required + rule.related
+        recognized = rule.required + rule.related + rule.stderr
         errors = [line for line in errors if not any(token in line for token in recognized)]
     if errors or row.get("ij1_rc") not in (None, 0):
         findings.append(_Finding("unclassified", _RAW,

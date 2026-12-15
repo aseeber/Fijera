@@ -552,6 +552,192 @@ def test_real_zarr_round_trip_when_installed(tmp_path: pathlib.Path) -> None:
     assert reopened.get_prop("OME.ChannelNames") == "C1\nC2"
 
 
+# ---------------------------------------------------------------------------
+# 4. Streaming discipline, v3 `dimension_names` and staged replacement
+# ---------------------------------------------------------------------------
+def _siblings_left_behind(parent: pathlib.Path) -> list[str]:
+    return sorted(
+        p.name
+        for p in parent.iterdir()
+        if p.name.startswith((zarr_writer._STAGING_PREFIX, zarr_writer._BACKUP_PREFIX))
+    )
+
+
+def _make_virtual_source(tmp_path: pathlib.Path, cube: np.ndarray) -> pathlib.Path:
+    imp = api.from_numpy(cube, title="virt_src")
+    tiff_path = tmp_path / "virt_src.ome.tif"
+    api.save_ome_tiff(imp, tiff_path)
+    return tiff_path
+
+
+def test_virtual_plane_000_is_read_exactly_once(tmp_path: pathlib.Path) -> None:
+    cube = np.arange(2 * 2 * 2 * 8 * 10, dtype=np.uint16).reshape(2, 2, 2, 8, 10)
+    tiff_path = _make_virtual_source(tmp_path, cube)
+
+    with api.open_image(tiff_path, virtual=True) as virt:
+        reads: list[tuple[int, int, int]] = []
+        original = virt.planes.plane
+
+        def counting_plane(t: int, z: int, c: int) -> np.ndarray:
+            reads.append((t, z, c))
+            return original(t, z, c)
+
+        virt.planes.plane = counting_plane  # type: ignore[method-assign]
+        zarr_writer.save_ome_zarr(virt, tmp_path / "once.ome.zarr", pyramid_levels=2, zarr_format=3)
+
+    assert reads.count((0, 0, 0)) == 1
+    assert len(reads) == 2 * 2 * 2
+
+
+def test_streaming_fallback_is_narrowed_to_unsupported_api(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cube = np.arange(2 * 8 * 10, dtype=np.uint8).reshape(2, 1, 1, 8, 10)
+    tiff_path = _make_virtual_source(tmp_path, cube)
+    out = tmp_path / "keep.ome.zarr"
+    out.mkdir()
+    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+
+    real_create = zarr_writer._create_zarr_array
+
+    def exploding_create(*args: Any, **kwargs: Any) -> Any:
+        raise ValueError("backend rejected the array")
+
+    monkeypatch.setattr(zarr_writer, "_create_zarr_array", exploding_create)
+    with api.open_image(tiff_path, virtual=True) as virt:
+        with pytest.raises(ValueError, match="backend rejected"):
+            zarr_writer.save_ome_zarr(virt, out, zarr_format=3)
+
+    assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
+    assert _siblings_left_behind(tmp_path) == []
+
+    # An unsupported-API TypeError still falls back to full materialization (mock without create_*).
+    calls: list[str] = []
+
+    def flaky_create(root: Any, name: str, **kwargs: Any) -> Any:
+        if "data" not in kwargs:
+            calls.append(name)
+            raise TypeError("create_array() got an unexpected keyword")
+        return real_create(root, name, **kwargs)
+
+    monkeypatch.setattr(zarr_writer, "_create_zarr_array", flaky_create)
+    with api.open_image(tiff_path, virtual=True) as virt:
+        zarr_writer.save_ome_zarr(virt, tmp_path / "fallback.ome.zarr", zarr_format=3)
+    assert calls == ["0"]
+    reopened = readers.open_zarr(tmp_path / "fallback.ome.zarr")
+    assert np.array_equal(api.to_numpy(reopened, hyperstack=True), cube)
+
+
+@pytest.mark.parametrize("pure", [True, False])
+def test_injected_write_failure_leaves_existing_directory_intact(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pure: bool,
+) -> None:
+    if pure:
+        monkeypatch.setitem(sys.modules, "zarr", None)
+    else:
+        _install_fs_zarr_mock(monkeypatch, v3_api=False)
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+
+    imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="boom")
+
+    def boom(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(zarr_writer, "_downsample_2x_array", boom)
+    with pytest.raises(RuntimeError, match="disk on fire"):
+        api.save_ome_zarr(imp, out, levels=2)
+
+    assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
+    assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize("existing_is_dir", [True, False])
+def test_failed_swap_rolls_back_existing_destination(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    existing_is_dir: bool,
+) -> None:
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    out = tmp_path / "dest.ome.zarr"
+    if existing_is_dir:
+        out.mkdir()
+        (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+    else:
+        out.write_text("previous", encoding="utf-8")
+
+    imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="swap")
+    real_replace = zarr_writer.os.replace
+
+    def failing_replace(src: Any, dst: Any) -> None:
+        if pathlib.Path(src).parent.name.startswith(zarr_writer._STAGING_PREFIX):
+            raise OSError("simulated swap failure")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(zarr_writer.os, "replace", failing_replace)
+    with pytest.raises(OSError, match="simulated swap failure"):
+        zarr_writer.save_ome_zarr(imp, out, zarr_format=3)
+    monkeypatch.undo()
+
+    if existing_is_dir:
+        assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
+        assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
+    else:
+        assert out.read_text(encoding="utf-8") == "previous"
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize("existing_is_dir", [True, False])
+def test_successful_overwrite_replaces_destination_and_cleans_up(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    existing_is_dir: bool,
+) -> None:
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    out = tmp_path / "dest.ome.zarr"
+    if existing_is_dir:
+        out.mkdir()
+        (out / "stale.txt").write_text("stale", encoding="utf-8")
+    else:
+        out.write_text("stale", encoding="utf-8")
+
+    arr = np.arange(7 * 9, dtype=np.uint8).reshape(7, 9)
+    zarr_writer.save_ome_zarr(api.from_numpy(arr, title="fresh"), out, zarr_format=3)
+
+    assert out.is_dir() and not (out / "stale.txt").exists()
+    assert np.array_equal(api.to_numpy(readers.open_zarr(out)), arr)
+    assert _siblings_left_behind(tmp_path) == []
+
+
+def test_v3_dimension_names_at_every_level_eager_and_virtual(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    cube = np.arange(2 * 2 * 3 * 9 * 11, dtype=np.uint8).reshape(2, 2, 3, 9, 11)
+    eager = api.from_numpy(cube, title="tzc")
+    out_eager = tmp_path / "eager.ome.zarr"
+    zarr_writer.save_ome_zarr(eager, out_eager, pyramid_levels=3, zarr_format=3, chunks=(1, 1, 1, 4, 4))
+
+    tiff_path = _make_virtual_source(tmp_path, cube)
+    out_virtual = tmp_path / "virtual.ome.zarr"
+    with api.open_image(tiff_path, virtual=True) as virt:
+        zarr_writer.save_ome_zarr(virt, out_virtual, pyramid_levels=3, zarr_format=3, chunks=(1, 1, 1, 4, 4))
+
+    for store in (out_eager, out_virtual):
+        root = json.loads((store / "zarr.json").read_text(encoding="utf-8"))
+        axes = [a["name"] for a in root["attributes"]["ome"]["multiscales"][0]["axes"]]
+        assert axes == ["t", "c", "z", "y", "x"]
+        for lvl in range(3):
+            doc = json.loads((store / str(lvl) / "zarr.json").read_text(encoding="utf-8"))
+            assert doc["dimension_names"] == axes
+
+
 def test_api_facade_and_display_free_imports() -> None:
     assert "save_ome_zarr" in api.__all__
     assert callable(api.save_ome_zarr)

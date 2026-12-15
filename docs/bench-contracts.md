@@ -453,7 +453,9 @@ threshold covers small differences near zero and the denominator has a positive 
 
 For example, numeric values `0.0005` and `0` yield an exact match, `100` and `100.5`
 yield a close match, and `100` and `102` diverge, assuming all other metrics match.
-Wave 11 recorded zero `MATCH_CLOSE` rows with these thresholds. The unpatched
+Wave 11 and Wave 19 both recorded zero `MATCH_CLOSE` rows with these thresholds
+(`abs_tol=0.001`, `rel_tol=0.01`). The grader fails closed: unequal metric key sets or
+nonfinite metrics are `DIVERGENCE_BUG`, never a match. The unpatched
 `macro_corpus.py --compare-fiji` check uses its own exact and per-spec tolerance
 rules. The conformance CLI uses fixed thresholds. The manifest's `--abs-tol` and
 `--rel-tol` options record the calibration of the supplied evidence.
@@ -484,7 +486,8 @@ Each raw `id` becomes a `template_id` with `seed` set to `0`. Fijera metrics bec
 the sum of both match classes and `DIVERGENCE_BUG`. Its pass rate divides matches by
 that comparable population. `engine_disagreement_rate` divides divergences by the
 same population. The remaining rows are recorded under `tiers.fijera-trusted` with
-zero passes and carry no ImageJ verdict.
+zero passes and carry no ImageJ verdict. At Wave 19 the comparable population was
+124 rows (117 matches, 7 divergences, `engine_disagreement_rate` 0.0565).
 
 ### Diagnostic annotations
 

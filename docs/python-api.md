@@ -2,7 +2,8 @@
 
 Install with `pip install fijera` for headless scripting (`from fijera import api`) and
 the `fijera` CLI. Add `pip install "fijera[gui]"` for the desktop app,
-`pip install "fijera[formats]"` for optional microscope readers and OME-Zarr export, or
+`pip install "fijera[formats]"` for optional `.nd2`/`.czi`/`.lif` microscope readers (OME-Zarr
+reading and writing are built in), or
 `pip install "fijera[all]"` for the GUI, formats, and TIFF codecs. The legacy `pyfiji`
 namespace and CLI remain available for compatibility in `v0.5.0`.
 
@@ -88,7 +89,7 @@ print(cal_info["axes"], cal_info["scale"], cal_info["channel_names"])
 The [calibrated headless quickstart](../README.md#3-calibrated-headless-workflow-fijeraapi)
 shows a complete OME-TIFF round trip using the base install.
 
-Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale OME-NGFF v0.4 `.ome.zarr` pyramids with `save_ome_zarr` (`pip install "fijera[formats]"`):
+Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale `.ome.zarr` pyramids with `save_ome_zarr`. Fijera includes a built-in pure-Python OME-Zarr reader and writer in the base install (no `fijera[formats]` needed). It writes OME-NGFF v0.4 (`zarr_format=2`, the default) or OME-NGFF v0.5 (`zarr_format=3`, which preserves `dimension_names` and explicit chunking/codecs), and rolls back a staged write on failure. CI also exercises the optional `zarr>=2.16,<3` and `zarr>=3,<4` packages. The `fijera._alias` compatibility imports are order-independent, and `fijera --doctor` reports native OME-Zarr support.
 
 ```python
 from fijera import api
@@ -102,7 +103,7 @@ api.save_ome_tiff(
     channel_names=["DAPI", "GFP"],
 )
 
-# Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (requires fijera[formats])
+# Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (built in; zarr_format=3 gives v0.5)
 api.save_ome_zarr(imp, "out.ome.zarr", levels=3)
 
 # Open lazily via TiffVirtualStack without loading the full pixel cube
@@ -114,7 +115,11 @@ with api.open_image("output.ome.tif", virtual=True) as vimp:
     plane = api.to_numpy(vimp, slice_index=1)
 ```
 
-For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `fijera.ext.readers.open_zarr(path, level=1)`.
+`api.open_image(path, virtual=True)` reads lazily in O(1): one requested plane costs
+`planes_read=2` (one header/probe read at open plus the requested plane), independent of
+stack depth. `python benchmarks/api_bench.py --scaling` measures this at 8, 64 and 256 planes.
+
+For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`; `.ome.zarr` is built in), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `fijera.ext.readers.open_zarr(path, level=1)`.
 
 The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. They
 can ignore singleton extra dimensions, and raise `ValueError` on non-singleton

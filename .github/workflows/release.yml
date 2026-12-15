@@ -39,6 +39,28 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
+      - name: Verify tag matches pyproject.toml version
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: |
+          python - "${GITHUB_REF_NAME}" <<'PY'
+          import pathlib
+          import sys
+          import tomllib
+
+          from packaging.version import Version
+
+          tag = sys.argv[1]
+          tag_version = tag[1:] if tag[:1] in ("v", "V") else tag
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          pyproject_version = project["project"]["version"]
+          if Version(tag_version) != Version(pyproject_version):
+              raise SystemExit(
+                  f"tag {tag!r} does not match pyproject.toml version {pyproject_version!r}"
+              )
+          print(f"tag {tag} matches pyproject.toml version {pyproject_version}")
+          PY
+
       - name: Run pre-release verification gate
         env:
           PYTHONPATH: ${{ github.workspace }}/src
@@ -54,31 +76,7 @@ jobs:
         run: |
           wf_out="$(mktemp -d)"
           python workflows/run.py --out-dir "${wf_out}"
-          python - "${wf_out}" <<'PY'
-          import collections
-          import json
-          import pathlib
-          import sys
-
-          sb = pathlib.Path(sys.argv[1]) / "scoreboard.json"
-          if not sb.is_file():
-              raise SystemExit(f"missing {sb}")
-          data = json.loads(sb.read_text(encoding="utf-8"))
-          steps = data.get("steps", [])
-          counts = collections.Counter(r.get("outcome") for r in steps)
-          wrong = counts.get("wrong", 0)
-          error = counts.get("error", 0)
-          absent = counts.get("absent", 0)
-          passed = counts.get("pass", 0)
-          print(
-              f"workflows: {passed} pass, {wrong} wrong, {error} error, "
-              f"{absent} absent, {counts.get('refused', 0)} refused ({len(steps)} total)"
-          )
-          if wrong != 0 or error != 0 or absent != 0:
-              raise SystemExit(
-                  f"workflow gate failed: {wrong} wrong, {error} error, {absent} absent"
-              )
-          PY
+          python workflows/validate_scoreboard.py "${wf_out}/scoreboard.json"
 
       - name: Run macro corpus benchmark
         env:
@@ -86,6 +84,22 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           python benchmarks/macro_corpus.py
+
+      - name: Run Python script corpus benchmark
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python benchmarks/python_script_corpus.py
+
+      - name: Run scipy / scikit-image Layer-B validation
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pip install scipy scikit-image
+          python -m pytest -q -p no:cacheprovider tests/test_layer_b_validation.py
 
   build-dist:
     name: Build Wheel & Sdist
@@ -135,6 +149,17 @@ jobs:
               print(f"Verified wheel: {whl.name}")
           PY
           twine check dist/*
+
+      - name: Smoke-test installed wheel in a clean venv with dependencies
+        shell: bash
+        run: |
+          smoke_dir="$(mktemp -d)"
+          python -m venv "${smoke_dir}/venv"
+          wheel_path="$(ls "${PWD}"/dist/fijera-*.whl | head -n 1)"
+          "${smoke_dir}/venv/bin/python" -m pip install "${wheel_path}"
+          cd "${smoke_dir}"
+          PYTHONPATH="" "${smoke_dir}/venv/bin/python" -m fijera --version
+          PYTHONPATH="" "${smoke_dir}/venv/bin/python" -m pyfiji --version
 
       - name: Upload wheel and sdist artifacts
         uses: actions/upload-artifact@v4

@@ -113,6 +113,19 @@ def test_release_workflow_verify_build_dist_and_3os_onefolder_jobs() -> None:
     assert "python packaging/release_check.py" in verify_blk
     assert "python workflows/run.py" in verify_blk
     assert "python benchmarks/macro_corpus.py" in verify_blk
+    assert 'python workflows/validate_scoreboard.py "${wf_out}/scoreboard.json"' in verify_blk
+    assert "wrong != 0 or error != 0 or absent != 0" not in verify_blk
+    assert "python benchmarks/python_script_corpus.py" in verify_blk
+    assert "python -m pip install scipy scikit-image" in verify_blk
+    assert "tests/test_layer_b_validation.py" in verify_blk
+    # Tag-vs-pyproject.toml version check runs on tag refs only.
+    assert "startsWith(github.ref, 'refs/tags/')" in verify_blk
+    assert "GITHUB_REF_NAME" in verify_blk
+    assert "pyproject.toml" in verify_blk
+    assert "packaging.version import Version" in verify_blk
+    assert verify_blk.index("Verify tag matches pyproject.toml version") < verify_blk.index(
+        "python packaging/release_check.py"
+    )
 
     # 2. Wheel & sdist job
     dist_blk = _job_block(text, "build-dist")
@@ -121,6 +134,12 @@ def test_release_workflow_verify_build_dist_and_3os_onefolder_jobs() -> None:
     assert "verify_wheel" in dist_blk
     assert "twine check dist/*" in dist_blk
     assert "actions/upload-artifact@v4" in dist_blk
+    # Installed-wheel smoke test: dependencies installed (no --no-deps), PYTHONPATH cleared.
+    assert "Smoke-test installed wheel" in dist_blk
+    assert 'PYTHONPATH="" ' in dist_blk
+    assert "-m pip install " in dist_blk and "--no-deps" not in dist_blk
+    assert "dist/fijera-*.whl" in dist_blk
+    assert "-m fijera --version" in dist_blk
 
     # 3. 3-OS one-folder PyInstaller job
     onefolder_blk = _job_block(text, "build-onefolder")

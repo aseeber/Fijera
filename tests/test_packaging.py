@@ -43,20 +43,35 @@ def _make_synthetic_wheel(
     *,
     version: str = "0.5.0",
     omit: set[str] | None = None,
+    name: str = "fijera",
+    entry_points: str | None = None,
 ) -> pathlib.Path:
     omit_set = omit or set()
+    if entry_points is None:
+        entry_points = (
+            "[console_scripts]\n"
+            "fijera = fijera.__main__:main\n"
+            "pyfiji=pyfiji.__main__:main\n"
+        )
     entries = {
         "fijera/__init__.py": f'__version__ = "{version}"\n',
         "fijera/__main__.py": "def main(): return 0\n",
+        "fijera/_alias.py": "",
         "pyfiji/__init__.py": f'__version__ = "{version}"\n',
+        "pyfiji/__main__.py": "def main(): return 0\n",
+        "pyfiji/api.py": "",
         "ij/__init__.py": "",
         "pyfiji/licenses/NOTICE.md": "notices\n",
         "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
         "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
         "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
         f"fijera-{version}.dist-info/METADATA": (
-            f"Metadata-Version: 2.3\nName: fijera\nVersion: {version}\n"
+            f"Metadata-Version: 2.3\nName: {name}\nVersion: {version}\n"
+            "Provides-Extra: codecs\n"
+            "Requires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n"
         ),
+        f"fijera-{version}.dist-info/entry_points.txt": entry_points,
+        f"fijera-{version}.dist-info/licenses/LICENSE": "MIT License\n",
     }
     with zipfile.ZipFile(path, "w") as zf:
         for name, content in entries.items():
@@ -180,6 +195,95 @@ def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> Non
     assert any("0.1.0" in err and "0.5.0" in err for err in ver_errors), ver_errors
 
 
+def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    assert mod.verify_wheel(_make_synthetic_wheel(tmp_path / "ok.whl"), expected_version="0.5.0") == []
+
+    for entry in ("fijera/_alias.py", "pyfiji/__main__.py", "pyfiji/api.py"):
+        whl = _make_synthetic_wheel(
+            tmp_path / f"no_{entry.replace('/', '_')}.whl", omit={entry}
+        )
+        errs = mod.verify_wheel(whl, expected_version="0.5.0")
+        assert errs == [f"wheel missing required entry: {entry}"], errs
+
+    # fijera.api is alias-forwarded, so the wheel must not need a real fijera/api.py.
+    assert "fijera/api.py" not in mod.REQUIRED_WHEEL_ENTRIES
+
+    wrong_name = _make_synthetic_wheel(tmp_path / "wrong_name.whl", name="pyfiji")
+    errs = mod.verify_wheel(wrong_name, expected_version="0.5.0")
+    assert len(errs) == 1 and "Name='pyfiji'" in errs[0], errs
+
+    no_ep = _make_synthetic_wheel(
+        tmp_path / "no_ep.whl", omit={"fijera-0.5.0.dist-info/entry_points.txt"}
+    )
+    errs = mod.verify_wheel(no_ep, expected_version="0.5.0")
+    assert errs == ["wheel missing fijera-0.5.0.dist-info/entry_points.txt"], errs
+
+    for label, text, expect in (
+        ("no_section", "[gui_scripts]\nfijera = fijera.__main__:main\n", "no [console_scripts]"),
+        ("no_pyfiji", "[console_scripts]\nfijera = fijera.__main__:main\n", "missing pyfiji"),
+        (
+            "wrong_target",
+            "[console_scripts]\nfijera = fijera.cli:run\npyfiji = pyfiji.__main__:main\n",
+            "fijera = 'fijera.cli:run'",
+        ),
+    ):
+        whl = _make_synthetic_wheel(tmp_path / f"{label}.whl", entry_points=text)
+        errs = mod.verify_wheel(whl, expected_version="0.5.0")
+        assert len(errs) == 1 and expect in errs[0], (label, errs)
+
+    no_license = _make_synthetic_wheel(
+        tmp_path / "no_license.whl", omit={"fijera-0.5.0.dist-info/licenses/LICENSE"}
+    )
+    errs = mod.verify_wheel(no_license, expected_version="0.5.0")
+    assert len(errs) == 1 and "LICENSE" in errs[0], errs
+
+    # The older dist-info/LICENSE location is accepted too.
+    legacy = tmp_path / "legacy.whl"
+    _make_synthetic_wheel(legacy, omit={"fijera-0.5.0.dist-info/licenses/LICENSE"})
+    with zipfile.ZipFile(legacy, "a") as zf:
+        zf.writestr("fijera-0.5.0.dist-info/LICENSE", "MIT License\n")
+    assert mod.verify_wheel(legacy, expected_version="0.5.0") == []
+
+
+def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Path) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "_test_release_check", REPO_ROOT / "packaging" / "release_check.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    assert len(mod.PUBLIC_DISPLAY_FREE_MODULES) == 38
+    summary, errors = mod.run_release_checks()
+    assert len(summary) == 6, summary
+    assert errors == [], errors
+
+    # Cleared PYTHONPATH, run from a non-checkout temp dir.
+    saved = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = str(REPO_ROOT / "src")
+    try:
+        assert "PYTHONPATH" not in mod._subprocess_env(clear_pythonpath=True)
+        assert mod._subprocess_env()["PYTHONPATH"].split(os.pathsep)[0] == str(REPO_ROOT / "src")
+        proc = mod.run_isolated_probe(
+            "import os; print(os.environ.get('PYTHONPATH')); print(os.getcwd())",
+            cwd=tmp_path,
+        )
+    finally:
+        if saved is None:
+            os.environ.pop("PYTHONPATH", None)
+        else:
+            os.environ["PYTHONPATH"] = saved
+    assert proc.returncode == 0, proc.stderr
+    lines = proc.stdout.splitlines()
+    assert lines[0] == "None"
+    assert pathlib.Path(lines[1]).resolve() == tmp_path.resolve()
+
+    # An unimportable module fails the installed-artifact probe cleanly (no source leakage).
+    errs = mod.check_display_free_imports(("_no_such_fijera_module",), cwd=tmp_path)
+    assert len(errs) == 1 and "display-free import probe failed" in errs[0], errs
+
+
 def test_cli_version_flag_and_batch_eval_headless() -> None:
     env = _worktree_env()
 
@@ -289,6 +393,9 @@ def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
     wheel_path = tmp_path / wheel_name
     assert wheel_path.is_file()
     assert build_onefolder.verify_wheel(wheel_path) == []
+    version = _load_pyproject()["project"]["version"]
+    assert build_onefolder.verify_wheel(wheel_path, expected_version=version) == []
+    assert build_onefolder.verify_wheel(wheel_path, expected_version="9.9.9") != []
 
     with zipfile.ZipFile(wheel_path) as zf:
         names = set(zf.namelist())
@@ -296,7 +403,10 @@ def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
     assert wheel_path.name.startswith("fijera-")
     assert "fijera/__init__.py" in names
     assert "fijera/__main__.py" in names
+    assert "fijera/_alias.py" in names
     assert "pyfiji/__init__.py" in names
+    assert "pyfiji/__main__.py" in names
+    assert "pyfiji/api.py" in names
     assert "ij/__init__.py" in names
     assert "pyfiji/licenses/LGPL-3.0.txt" in names
     assert "pyfiji/licenses/GPL-3.0.txt" in names

@@ -445,3 +445,80 @@ def test_batch_folder_and_cli_qc_report_end_to_end_without_pyside6(tmp_path: pat
         timeout=60,
     )
     assert proc_probe.returncode == 0, proc_probe.stderr or proc_probe.stdout
+
+
+def _qc_sample_images() -> list[tuple[str, np.ndarray]]:
+    rng = np.random.default_rng(7)
+    return [
+        ("gray16", rng.integers(0, 60000, size=(300, 200), dtype=np.uint16)),
+        ("gray8", rng.integers(10, 200, size=(150, 260), dtype=np.uint8)),
+        ("float", rng.random((90, 90)).astype(np.float32) * 5.0),
+        ("rgb", rng.integers(0, 255, size=(140, 140, 3), dtype=np.uint8)),
+        ("stack", rng.integers(0, 4000, size=(3, 64, 80), dtype=np.uint16)),
+    ]
+
+
+def test_qc_preview_matches_full_resolution_path_exactly(tmp_path: pathlib.Path) -> None:
+    items = _qc_sample_images()
+    previews = [reporting.make_qc_preview(arr, label=name) for name, arr in items]
+
+    for (name, arr), prev in zip(items, previews, strict=True):
+        proj = reporting._project_to_2d_or_rgb(arr)
+        assert prev.label == name
+        assert prev.stats == reporting._compute_stats(proj)
+        assert reporting._compute_stats(prev) == prev.stats
+        assert prev.hist_svg == reporting.build_histogram_svg(proj, title=name)
+        assert reporting.build_histogram_svg(prev) == prev.hist_svg
+        expected_tile = reporting._resize_rgb(reporting._to_uint8_rgb(proj, normalize=True), 128, 128)
+        assert np.array_equal(prev.thumbnail_rgb_u8, expected_tile)
+
+    # Montage tiles are the stored thumbnails verbatim (no second stretch / resize).
+    full = reporting.build_qc_montage([(name, arr) for name, arr in items])
+    compact = reporting.build_qc_montage(previews)
+    assert np.array_equal(full, compact)
+    mixed = reporting.build_qc_montage([items[0], previews[1], *previews[2:]])
+    assert np.array_equal(full, mixed)
+
+    # The exported report is identical apart from the generation timestamp. The batch path
+    # always handed export_qc_report the projected array, so that is the reference.
+    stamp = re.compile(r"&middot; [0-9: \-]+ UTC")
+    projected = [(name, reporting._project_to_2d_or_rgb(arr)) for name, arr in items]
+    full_html = reporting.export_qc_report(projected, tmp_path / "full.html").read_text(encoding="utf-8")
+    compact_html = reporting.export_qc_report(previews, tmp_path / "compact.html").read_text(encoding="utf-8")
+    assert stamp.sub("", full_html) == stamp.sub("", compact_html)
+
+
+def test_qc_preview_sidecar_and_tile_size_passthrough() -> None:
+    arr = np.arange(40 * 50, dtype=np.uint16).reshape(40, 50)
+    prev = reporting.make_qc_preview(arr, label="s", tile_size=(16, 24))
+    assert prev.thumbnail_rgb_u8.shape == (16, 24, 3)
+    assert prev.thumbnail_rgb_u8.dtype == np.uint8
+    side = reporting.build_bids_sidecar(prev, extra={"Label": "s"})
+    assert side["Label"] == "s"
+    assert side["ImageShape"] == [40, 50]
+    assert reporting.build_bids_sidecar(prev)["Software"] == "PyFiji"
+    # Montage resamples the stored thumbnail without re-stretching its values.
+    tile = reporting.build_qc_montage([prev], tile_size=(16, 24), pad=0)
+    assert np.array_equal(tile, prev.thumbnail_rgb_u8)
+
+
+def test_qc_preview_retained_memory_is_bounded_for_large_images() -> None:
+    # Build a few 4096x4096 previews, then scale the per-item retention to 100 items.
+    n_built, n_items = 3, 100
+    previews = []
+    for shift in range(n_built):
+        big = np.zeros((4096, 4096), dtype=np.uint16)
+        big[:: 7 + shift, ::5] = 40000
+        previews.append(reporting.make_qc_preview(big, label="big"))
+        del big
+
+    per_item = 0
+    for prev in previews:
+        thumb = prev.thumbnail_rgb_u8
+        assert thumb.dtype == np.uint8 and thumb.ndim == 3 and thumb.shape[2] == 3
+        assert thumb.shape[0] <= 128 and thumb.shape[1] <= 128
+        assert thumb.base is None or thumb.base.nbytes <= 128 * 128 * 3
+        per_item = max(per_item, thumb.nbytes + len(prev.hist_svg.encode("utf-8")))
+    full_res_bytes = n_items * 4096 * 4096 * 2  # ~3.13 GiB held by the old path
+    assert per_item * n_items < 16 * 1024 * 1024
+    assert per_item * n_items * 100 < full_res_bytes

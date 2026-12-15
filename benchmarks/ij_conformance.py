@@ -28,11 +28,16 @@ Guarded javassist redefinitions mirror desktop IJ1 and are reported in
 ``===PATCH ... hgd=... tables=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips
 null labels (GenericDialog.java:659), text areas and image choices read the macro options
 (``fix_hgd_text``/``fix_hgd_image``), and option-driven dialogs use the headless factory
-for nonblocking construction (``fix_hgd_nonblocking``) and register directory strings
-(``fix_hgd_dir_field``). ``Analyzer.displayResults`` returns when there
+for nonblocking construction (``fix_hgd_nonblocking``) and register directory and file strings
+(``fix_hgd_dir_field``/``fix_hgd_file_field``). ``ChannelArranger`` and ``AVI_Reader`` skip
+their AWT field wiring when the headless dialog has no field (``fix_command_dialogs``,
+``cmd=...``); ``Calibrator`` skips its Open/Save button panel (``fix_calibrator_panel``,
+``cal=...``). ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
-emulates TextWindows for show, measurement, activation, rename and close. A
+emulates TextWindows for show, measurement, activation, rename and close, and
+``fix_table_selection`` reads their row selection for ``Table.setSelection`` and its
+getters (TextPanel.java:923-941), keyed by table identity. A
 ``LegacyInjector`` "after" callback patches ``GenericDialog``, ``Functions`` and ``IJ`` during preinit.
 
 Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
@@ -150,6 +155,8 @@ CLASSIFICATIONS = (
     NOT_ARBITRABLE,
 )
 MATCH_KINDS = ("MATCH_EXACT", "MATCH_CLOSE")
+#: The classifications ImageJ grades; only their evidence-valid rows are comparable.
+GRADED_KINDS = (*MATCH_KINDS, "DIVERGENCE_BUG")
 _SKIPPED_KINDS = (NOT_ARBITRABLE, "LAYER_B_OR_FIJI_EXT", "HEADLESS_STILL_BLOCKED")
 
 
@@ -197,7 +204,7 @@ if (job.patch) {
     // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
     // Every edit to HeadlessGenericDialog lives in this one block: a class can be defined
     // only once, by the single hgd.toClass(...) below.
-    var patchHgd = job.fix_hgd_dir_field !== false;
+    var patchHgd = job.fix_hgd_dir_field !== false || job.fix_hgd_file_field !== false;
     if (job.fix_hgd !== false || job.fix_hgd_text !== false) {
         patchHgd = true;
     }
@@ -254,29 +261,162 @@ if (job.patch) {
                     "}");
                 notes.push("dir-field-ok");
             }
+            // GenericDialog.java:361-370 registers the path as a string field before
+            // the headless return; the patcher's addFileField drops it, so AVI_Reader's
+            // getNextString (AVI_Reader.java:533) read past an empty list.
+            if (job.fix_hgd_file_field !== false) {
+                var strT = pool.get("java.lang.String");
+                hgd.getDeclaredMethod("addFileField", Java.to([strT, strT], "javassist.CtClass[]")).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  int columns = $2!=null ? Math.max($2.length(), 25) : 25;" +
+                    "  if (columns>60) columns = 60;" +
+                    "  addStringField($1, $2, columns); return;" +
+                    "}");
+                hgd.getDeclaredMethod("addFileField", Java.to([strT, strT, CtClass.intType], "javassist.CtClass[]")).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) {" +
+                    "  addStringField($1, $2, $3); return;" +
+                    "}");
+                notes.push("file-field-ok");
+            }
             hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
             hgdNote = notes.join(",");
         } catch (e) {
             hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
-    // Override the patcher's empty image-choice methods on GenericDialog itself. This
-    // keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
+    // Override the patcher's choice and image-choice methods on GenericDialog itself.
+    // This keeps IJ1's saveLabel (:230-243) and getChoiceVariable (:1457-1473), including
     // numeric formatting and the stripped name if an &variable is unresolved.
+    //
+    // The patcher's HeadlessGenericDialog keeps its own choice list and index and looks
+    // each value up by its raw label, so IJ1's one per-dialog label sequence was lost: a
+    // second "Name" field read name= instead of name_0=. Every labelled field below
+    // allocates its key through saveLabel in add order, as IJ1 does, and every popup
+    // (plain, enum, image) shares one choice Vector and one choiceIndex.
     function patchImageChoices(gd) {
         var field = Java.type("javassist.CtField");
         var method = Java.type("javassist.CtNewMethod");
         // The patcher replaces java.awt.Dialog and both constructors call the
         // headless superclass directly. Capture the title and options in each.
         gd.addField(field.make("private String _ijcTitle;", gd));
+        gd.addField(field.make("private int _ijcRadioGroups;", gd));
         var capture = "{ _ijcTitle = $1; macroOptions = ij.Macro.getOptions(); }";
         gd.getConstructor("(Ljava/lang/String;)V").insertAfter(capture);
         gd.getConstructor("(Ljava/lang/String;Ljava/awt/Frame;)V").insertAfter(capture);
-        // GenericDialog.java:415-426,759-775. A token stands in for each AWT Choice.
-        // Choice.select(String) picks the first match, leaving the first item selected
-        // when the supplied default is absent.
+        // The key saveLabel stored: trimmed, trimKey'd, and _0, _1, ... if taken.
         gd.addMethod(method.make(
-            "public void addImageChoice(String label, String initial) {" +
+            "private String _ijcKey(String label) {" +
+            "  Object key = new Object();" +
+            "  saveLabel(key, label);" +
+            "  return (String)labels.get(key);" +
+            "}", gd));
+        // Fields the patcher reads at add time take the allocated key in place of the
+        // label. Each overload not listed here forwards to one of these.
+        gd.addMethod(method.make(
+            "public void addStringField(String label, String defaultText) {" +
+            "  super.addStringField(label==null ? label : _ijcKey(label), defaultText);" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addNumericField(String label, double defaultValue) {" +
+            "  super.addNumericField(label==null ? label : _ijcKey(label), defaultValue);" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addSlider(String label, double min, double max, double defaultValue) {" +
+            "  super.addSlider(label==null ? label : _ijcKey(label), min, max, defaultValue);" +
+            "}", gd));
+        // addCheckboxGroup forwards each cell here. IJ1 saves no label for the null and
+        // empty padding cells (:659-664), so they leave the sequence alone.
+        gd.addMethod(method.make(
+            "public void addCheckbox(String label, boolean defaultValue) {" +
+            "  if (label==null || label.length()==0) super.addCheckbox(label, defaultValue);" +
+            "  else super.addCheckbox(_ijcKey(label), defaultValue);" +
+            "}", gd));
+        // GenericDialog.java:709-728 names an unlabelled group rbg1, rbg2, ...
+        gd.addMethod(method.make(
+            "public void addRadioButtonGroup(String label, String[] items, int rows, int columns, String defaultItem) {" +
+            "  _ijcRadioGroups++;" +
+            "  if (label==null || label.equals(\"\")) label = \"rbg\"+_ijcRadioGroups;" +
+            "  super.addRadioButtonGroup(_ijcKey(label), items, rows, columns, defaultItem);" +
+            "}", gd));
+        // GenericDialog.java:736-776. A two-element token stands in for each AWT Choice:
+        // a copy of the items and the selected index. Choice.select(String) picks the
+        // first match and leaves the selection alone when there is none.
+        gd.addMethod(method.make(
+            "private int _ijcSelect(String[] items, String item) {" +
+            "  for (int i=0; i<items.length; i++)" +
+            "    if (items[i]!=null && items[i].equals(item)) return i;" +
+            "  return -1;" +
+            "}", gd));
+        gd.addMethod(method.make(
+            "public void addChoice(String label, String[] items, String defaultItem) {" +
+            "  if (choice==null) choice = new java.util.Vector(4);" +
+            "  if (defaultChoiceIndexes==null) defaultChoiceIndexes = new java.util.Vector(4);" +
+            "  String[] copy = new String[items.length];" +
+            "  System.arraycopy(items, 0, copy, 0, items.length);" +
+            "  int index = copy.length==0 ? -1 : 0;" +
+            "  if (defaultItem!=null && _ijcSelect(copy, defaultItem)>=0) index = _ijcSelect(copy, defaultItem);" +
+            "  int[] selected = new int[1];" +
+            "  selected[0] = index;" +
+            "  Object[] token = new Object[2];" +
+            "  token[0] = copy;" +
+            "  token[1] = selected;" +
+            "  choice.addElement(token);" +
+            "  defaultChoiceIndexes.addElement(Integer.valueOf(index));" +
+            "  saveLabel(token, label);" +
+            "}", gd));
+        // GenericDialog.java:1384-1399. The macro value comes back unchecked.
+        gd.addMethod(method.make(
+            "public String getNextChoice() {" +
+            "  if (choice==null) return \"\";" +
+            "  Object[] token = (Object[])choice.elementAt(choiceIndex);" +
+            "  String[] items = (String[])token[0];" +
+            "  int index = ((int[])token[1])[0];" +
+            "  String item = index<0 ? null : items[index];" +
+            "  if (macroOptions!=null) {" +
+            "    item = ij.Macro.getValue(macroOptions, (String)labels.get(token), item);" +
+            "    if (item!=null && item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return item;" +
+            "}", gd));
+        // GenericDialog.java:1402-1436. A bare string variable suppresses the error
+        // without a second select. IJ.error can abort before choiceIndex advances.
+        gd.addMethod(method.make(
+            "public int getNextChoiceIndex() {" +
+            "  if (choice==null) return -1;" +
+            "  Object[] token = (Object[])choice.elementAt(choiceIndex);" +
+            "  String[] items = (String[])token[0];" +
+            "  int[] selected = (int[])token[1];" +
+            "  int index = selected[0];" +
+            "  if (macroOptions!=null) {" +
+            "    String label = (String)labels.get(token);" +
+            "    String oldItem = index<0 ? null : items[index];" +
+            "    int oldIndex = index;" +
+            "    String item = ij.Macro.getValue(macroOptions, label, oldItem);" +
+            "    if (item!=null && item.startsWith(\"&\")) item = getChoiceVariable(item);" +
+            "    if (_ijcSelect(items, item)>=0) selected[0] = _ijcSelect(items, item);" +
+            "    index = selected[0];" +
+            "    if (index==oldIndex && item!=null && !item.equals(oldItem)) {" +
+            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
+            "      if (interp==null || interp.getStringVariable(item)==null)" +
+            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
+            "    }" +
+            "  }" +
+            "  choiceIndex++;" +
+            "  return index;" +
+            "}", gd));
+        // The patcher's showDialog resets its own counters before and after it calls a
+        // DialogListener, through a package-private resetCounters this class can neither
+        // override nor call. Reset the shared choice index at the same two points.
+        gd.addMethod(method.make(
+            "public void showDialog() {" +
+            "  choiceIndex = 0;" +
+            "  super.showDialog();" +
+            "  choiceIndex = 0;" +
+            "}", gd));
+        // GenericDialog.java:415-432: one window snapshot per dialog, then a plain choice.
+        gd.addMethod(method.make(
+            "public void addImageChoice(String label, String defaultImage) {" +
             "  if (windowTitles==null) {" +
             "    windowIDs = ij.WindowManager.getIDList();" +
             "    if (windowIDs==null) windowIDs = new int[0];" +
@@ -285,35 +425,13 @@ if (job.patch) {
             "      ij.ImagePlus image = ij.WindowManager.getImage(windowIDs[i]);" +
             "      windowTitles[i] = image==null ? \"\" : image.getTitle();" +
             "    }" +
-            "    choice = new java.util.Vector();" +
-            "    defaultChoiceIndexes = new java.util.Vector();" +
             "  }" +
-            "  Object key = new Object();" +
-            "  saveLabel(key, label);" +
-            "  choice.add(key);" +
-            "  int index = java.util.Arrays.asList((Object[])windowTitles).indexOf(initial);" +
-            "  defaultChoiceIndexes.add(Integer.valueOf(Math.max(0, index)));" +
+            "  addChoice(label, windowTitles, defaultImage);" +
             "}", gd));
-        // GenericDialog.java:1402-1435,429-432. A bare string variable suppresses the
-        // error without a second select. IJ.error can abort before choiceIndex advances.
         gd.addMethod(method.make(
             "public ij.ImagePlus getNextImage() {" +
-            "  if (choice==null || choiceIndex>=choice.size() || windowIDs.length==0) return null;" +
-            "  String label = (String)labels.get(choice.elementAt(choiceIndex));" +
-            "  int index = ((Integer)defaultChoiceIndexes.elementAt(choiceIndex)).intValue();" +
-            "  if (macroOptions!=null) {" +
-            "    String item = ij.Macro.getValue(macroOptions, label, windowTitles[index]);" +
-            "    if (item.startsWith(\"&\")) item = getChoiceVariable(item);" +
-            "    int selected = java.util.Arrays.asList((Object[])windowTitles).indexOf(item);" +
-            "    if (selected>=0) index = selected;" +
-            "    else {" +
-            "      ij.macro.Interpreter interp = ij.macro.Interpreter.getInstance();" +
-            "      if (interp==null || interp.getStringVariable(item)==null)" +
-            '        ij.IJ.error(_ijcTitle, "\\""+item+"\\" is not a valid choice for \\""+label+"\\"");' +
-            "    }" +
-            "  }" +
-            "  choiceIndex++;" +
-            "  return ij.WindowManager.getImage(windowIDs[index]);" +
+            "  int index = getNextChoiceIndex();" +
+            "  return index<0 ? null : ij.WindowManager.getImage(windowIDs[index]);" +
             "}", gd));
     }
     // Headless TextWindow emulation, part 1 of 2 (part 2 is the _headlessTables registry
@@ -393,6 +511,70 @@ if (job.patch) {
                         rt.addField(field.make(
                             "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();", rt));
                         rt.addField(field.make("public static ij.measure.ResultsTable _headlessFront;", rt));
+                        // Each emulated TextWindow's TextPanel state, keyed by the identity of
+                        // the table registered for it: {selStart, selEnd, iRowCount} and the
+                        // labels of its last setColumnHeadings (TextPanel.java:50,124-145). A
+                        // closed or replaced table drops its entry, so a reused title starts at
+                        // (-1, -1). iRowCount counts the rows the window last displayed, which
+                        // Table.set and Table.reset leave alone until the next show.
+                        rt.addField(field.make(
+                            "public static java.util.IdentityHashMap _headlessPanels = new java.util.IdentityHashMap();", rt));
+                        rt.addField(field.make(
+                            "public static java.util.IdentityHashMap _headlessHeadings = new java.util.IdentityHashMap();", rt));
+                        var newMethod = Java.type("javassist.CtNewMethod");
+                        [
+                            "public int[] _headlessPanel() {" +
+                            "  int[] p = (int[])_headlessPanels.get(this);" +
+                            "  if (p==null) { p = new int[3]; p[0] = -1; p[1] = -1; _headlessPanels.put(this, p); }" +
+                            "  return p;" +
+                            "}",
+                            // ResultsTable.java:1078-1131. Every show resets the panel through
+                            // setColumnHeadings, except one more row on the system table,
+                            // which the Results window appends (:1086-1091).
+                            "public void _headlessShowPanel(String name) {" +
+                            "  String n = name==null ? \"Results\" : name;" +
+                            "  Object old = _headlessTables.get(n);" +
+                            "  if (old!=null && old!=this) { _headlessPanels.remove(old); _headlessHeadings.remove(old); }" +
+                            "  String h = getColumnHeadings();" +
+                            "  int[] p = (int[])_headlessPanels.get(this);" +
+                            "  if (old==this && p!=null && n.equals(\"Results\") && p[2]>0 && p[2]==size()-1" +
+                            "      && getResultsTable()==this && h.equals(_headlessHeadings.get(this))) {" +
+                            "    p[2] = size(); return;" +
+                            "  }" +
+                            "  p = _headlessPanel(); p[0] = -1; p[1] = -1; p[2] = size();" +
+                            "  _headlessHeadings.put(this, h);" +
+                            "}",
+                            // TextPanel.java:923-930.
+                            "public void _headlessResetSelection() {" +
+                            "  int[] p = _headlessPanel(); p[0] = -1; p[1] = -1;" +
+                            "}",
+                            // TextPanel.java:933-941, clamping to the displayed rows. With none,
+                            // both ends land on -1.
+                            "public void _headlessSetSelection(int startLine, int endLine) {" +
+                            "  int[] p = _headlessPanel();" +
+                            "  int rowCount = p[2];" +
+                            "  if (startLine>endLine) endLine = startLine;" +
+                            "  if (startLine<0) startLine = 0;" +
+                            "  if (endLine<0) endLine = 0;" +
+                            "  if (startLine>=rowCount) startLine = rowCount-1;" +
+                            "  if (endLine>=rowCount) endLine = rowCount-1;" +
+                            "  p[0] = startLine; p[1] = endLine;" +
+                            "}",
+                            // TextPanel.java:1127-1135.
+                            "public int _headlessSelectionStart() { int[] p = _headlessPanel(); return p[0]; }",
+                            "public int _headlessSelectionEnd() { int[] p = _headlessPanel(); return p[1]; }",
+                            // TextPanel.java:898-903, through Analyzer.resetCounter (:958).
+                            "public void _headlessClearPanel() {" +
+                            "  int[] p = _headlessPanel(); p[0] = -1; p[1] = -1; p[2] = 0;" +
+                            "}",
+                            // Analyzer.java:848-864: the first row resets the headings, and
+                            // each Measure appends one line to the Results window.
+                            "public void _headlessAppendRow() {" +
+                            "  int[] p = _headlessPanel();" +
+                            "  if (size()==1) { p[0] = -1; p[1] = -1; _headlessHeadings.put(this, getColumnHeadings()); }" +
+                            "  p[2] = size();" +
+                            "}"
+                        ].forEach(function (src) { rt.addMethod(newMethod.make(src, rt)); });
                         var str = tablePool.get("java.lang.String");
                         var one = Java.to([str], "javassist.CtClass[]");
                         var two = Java.to([str, str], "javassist.CtClass[]");
@@ -452,11 +634,44 @@ if (job.patch) {
                             "      if (key.equals(\"Results\")) {" +
                             "        resultsPending = false; ij.plugin.filter.Analyzer.resetCounter();" +
                             "      }" +
+                            // The disposed TextPanel takes its selection with it.
+                            "      ij.measure.ResultsTable._headlessPanels.remove(r);" +
+                            "      ij.measure.ResultsTable._headlessHeadings.remove(r);" +
                             "      it.remove();" +
                             "    }" +
                             "  }" +
                             "}");
                         if (closeLine != 3376) throw new Error("Functions.close line " + closeLine);
+                        // Functions.java:7342,7359,7372: each Table.*Selection call looks for a
+                        // TextWindow titled rt.getTitle(). Read the emulated window there and
+                        // return; with none, IJ1's own branch errors (:7351,:7378) or returns
+                        // -1 (:7365).
+                        var selectionNote = "";
+                        if (job.fix_table_selection !== false) {
+                            var findWindow =
+                                "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                                "    ij.measure.ResultsTable._headlessTables.get(title)!=null) {" +
+                                "  ij.measure.ResultsTable w =" +
+                                "    (ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(title);";
+                            var selectionHooks = [
+                                ["setSelection", 7342, findWindow +
+                                 "  if (from==-1 && to==-1) w._headlessResetSelection();" +
+                                 "  else w._headlessSetSelection((int)from, (int)to);" +
+                                 "  return null;" +
+                                 "}"],
+                                ["getSelectionStart", 7359, findWindow +
+                                 "  return new ij.macro.Variable((double)w._headlessSelectionStart());" +
+                                 "}"],
+                                ["getSelectionEnd", 7372, findWindow +
+                                 "  return new ij.macro.Variable((double)w._headlessSelectionEnd());" +
+                                 "}"]
+                            ];
+                            selectionHooks.forEach(function (hook) {
+                                var at = funcs.getDeclaredMethod(hook[0]).insertAt(hook[1], hook[2]);
+                                if (at != hook[1]) throw new Error("Functions." + hook[0] + " line " + at);
+                            });
+                            selectionNote = ",selection-ok";
+                        }
                         // IJ.java:644-675 selects the front table, falling back to an open
                         // Results window. A fresh Analyzer table alone is not an open window.
                         ij.getDeclaredMethod("renameResults", one).insertBefore(
@@ -501,7 +716,7 @@ if (job.patch) {
                             "}";
                         funcs.getDeclaredMethod("renameResults").insertAfter(discardDisplaced);
                         funcs.getDeclaredMethod("overlay").insertAfter(discardDisplaced);
-                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
+                        tablesNote = "tables=functions-getRT-ok,lifecycle-ok" + selectionNote;
                     } catch (e) {
                         tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
@@ -539,6 +754,68 @@ if (job.patch) {
             patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
         }
     }
+    // Command dialogs that reach into the AWT fields of their GenericDialog. The
+    // patcher's HeadlessGenericDialog returns null from getStringFields and
+    // getNumericFields, so the field wiring alone NPE'd before showDialog. Each guard
+    // fires only on a null field in a headless JVM and is scoped to one method; macro
+    // option parsing, validation and the command's real work run unchanged.
+    if (job.fix_command_dialogs !== false) {
+        try {
+            var CL2 = Java.type("java.lang.ClassLoader");
+            var flc2 = CL2.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc2.setAccessible(true);
+            if (flc2.invoke(loader, "ij.plugin.ChannelArranger") !== null ||
+                flc2.invoke(loader, "ij.plugin.AVI_Reader") !== null) {
+                hgdNote += " cmd=FAILED-already-loaded";
+            } else {
+                var cmdPool = new (Java.type("javassist.ClassPool"))(true);
+                cmdPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var MethodCall = Java.type("javassist.expr.MethodCall");
+                var Editor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var headless = "java.awt.GraphicsEnvironment.isHeadless()";
+                // Each table maps "Class.method" -> replacement for one call site kind.
+                function guardCalls(method, table) {
+                    var hits = {};
+                    method.instrument(new Editor({
+                        edit: function (m) {
+                            if (!(m instanceof MethodCall)) return;
+                            var key = m.getClassName() + "." + m.getMethodName();
+                            if (table[key] === undefined) return;
+                            m.replace(table[key]);
+                            hits[key] = (hits[key] || 0) + 1;
+                        }
+                    }));
+                    for (var k in table)
+                        if (!hits[k]) throw new Error(method.getLongName() + " has no call to " + k);
+                }
+                // ChannelArranger.java:37-47. The thumbnails canvas and panel construct
+                // headlessly; the order field is a null element of a null Vector.
+                var ca = cmdPool.get("ij.plugin.ChannelArranger");
+                guardCalls(ca.getDeclaredMethod("run", Java.to([cmdPool.get("java.lang.String")], "javassist.CtClass[]")), {
+                    "java.util.Vector.elementAt":
+                        "if (" + headless + " && ($0==null || $1>=$0.size())) $_ = null; else $_ = $proceed($$);",
+                    "java.awt.TextField.addTextListener":
+                        "if (!(" + headless + " && $0==null)) $proceed($$);"
+                });
+                // AVI_Reader.java:525-527,544-546. An empty Last field reads as "0"
+                // (reading to the end); with no field the dialog's own default stands.
+                var avi = cmdPool.get("ij.plugin.AVI_Reader");
+                guardCalls(avi.getDeclaredMethod("showDialog"), {
+                    "java.util.Vector.lastElement":
+                        "if (" + headless + " && ($0==null || $0.isEmpty())) $_ = null; else $_ = $proceed($$);",
+                    "java.awt.TextField.setText":
+                        "if (!(" + headless + " && $0==null)) $proceed($$);",
+                    "java.awt.TextField.getText":
+                        "if (" + headless + " && $0==null) $_ = \"0\"; else $_ = $proceed($$);"
+                });
+                ca.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                avi.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " cmd=channel-arranger-ok,avi-reader-ok";
+            }
+        } catch (e) {
+            hgdNote += " cmd=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
     // Emulate the desktop "Results" window. With no ImageJ frame IJ.getTextPanel() is
     // null forever (IJ.java:730-733), so Analyzer.displayResults' "delete rt rows added
     // by particle analyzer" block (Analyzer.java:851-858) deleted every earlier row on
@@ -568,7 +845,8 @@ if (job.patch) {
                     "if (ij.IJ.getTextPanel()==null) {" +
                     (job.fix_headless_tables !== false ?
                      "  if (rt==ij.plugin.filter.Analyzer.getResultsTable() &&" +
-                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" : "") +
+                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" +
+                     "  else if (ij.measure.ResultsTable._headlessTables.get(\"Results\")==rt) rt._headlessAppendRow();" : "") +
                     "  return; }");
                 rtc.getDeclaredMethod("show", sigS).insertBefore(
                     "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
@@ -581,6 +859,7 @@ if (job.patch) {
                 if (job.fix_headless_tables !== false) {
                     rtc.addMethod(Java.type("javassist.CtNewMethod").make(
                         "public void _headlessRegister(String name) {" +
+                        "  _headlessShowPanel(name);" +
                         "  title = name==null ? \"Results\" : name;" +
                         "  _headlessTables.put(title, this); _headlessFront = this;" +
                         "}", rtc));
@@ -596,6 +875,11 @@ if (job.patch) {
                         "  $_ = (ij.measure.ResultsTable)_headlessTables.get($1);");
                     rtc.getDeclaredMethod("getActiveTable").insertAfter(
                         "if ($_==null && java.awt.GraphicsEnvironment.isHeadless()) $_ = _headlessFront;");
+                    // Analyzer.java:955-958 clears an open Results window with the counter.
+                    an.getDeclaredMethod("resetCounter").insertAfter(
+                        "if ($_ && java.awt.GraphicsEnvironment.isHeadless() &&" +
+                        "    ij.measure.ResultsTable._headlessTables.get(\"Results\")!=null)" +
+                        "  ((ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(\"Results\"))._headlessClearPanel();");
                     hgdNote += " rw=headless-tables-ok";
                 }
                 rtc.toClass(loader, LegacyInjector.class.getProtectionDomain());
@@ -604,6 +888,52 @@ if (job.patch) {
             }
         } catch (e) {
             hgdNote += " rw=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
+    // Analyze>Calibrate... builds its Open.../Save... button panel before the dialog
+    // reads any option (Calibrator.java:100,123-133); new Panel() throws HeadlessException.
+    // Headless only, the panel is null and never added. The macro option reads
+    // (Calibrator.java:109-114) and calibrate(imp) (Calibrator.java:137) are untouched.
+    if (job.fix_calibrator_panel !== false) {
+        try {
+            var CL3 = Java.type("java.lang.ClassLoader");
+            var flc3 = CL3.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc3.setAccessible(true);
+            if (flc3.invoke(loader, "ij.plugin.filter.Calibrator") !== null) {
+                hgdNote += " cal=FAILED-already-loaded";
+            } else {
+                var calPool = new (Java.type("javassist.ClassPool"))(true);
+                calPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var CalCall = Java.type("javassist.expr.MethodCall");
+                var CalEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var calHeadless = "java.awt.GraphicsEnvironment.isHeadless()";
+                // "Class.method" -> replacement; a call site that has gone is an error.
+                var guardCalibratorCalls = function (method, table) {
+                    var hits = {};
+                    method.instrument(new CalEditor({
+                        edit: function (m) {
+                            if (!(m instanceof CalCall)) return;
+                            var key = m.getClassName() + "." + m.getMethodName();
+                            if (table[key] === undefined) return;
+                            m.replace(table[key]);
+                            hits[key] = (hits[key] || 0) + 1;
+                        }
+                    }));
+                    for (var k in table)
+                        if (!hits[k]) throw new Error(method.getLongName() + " has no call to " + k);
+                };
+                var calc = calPool.get("ij.plugin.filter.Calibrator");
+                guardCalibratorCalls(calc.getDeclaredMethod("showDialog", Java.to([calPool.get("ij.ImagePlus")], "javassist.CtClass[]")), {
+                    "ij.plugin.filter.Calibrator.makeButtonPanel":
+                        "if (" + calHeadless + ") $_ = null; else $_ = $proceed($$);",
+                    "ij.gui.GenericDialog.addPanel":
+                        "if (!(" + calHeadless + " && $1==null)) $proceed($$);"
+                });
+                calc.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " cal=calibrator-ok";
+            }
+        } catch (e) {
+            hgdNote += " cal=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
 }
@@ -972,8 +1302,9 @@ def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
         try:
             # ImageJ prints Windows-1252 bytes (the micron sign is 0xb5) on calibrated
             # macros; a strict decode raises inside subprocess's reader thread.
+            # cwd=jd: the JVM's relative paths land in the job's temp dir, never the checkout.
             p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=timeout_s)
+                               errors="replace", timeout=timeout_s, cwd=jd)
             out, err, rc = p.stdout or "", p.stderr or "", p.returncode
         except subprocess.TimeoutExpired as exc:
             out, err, rc = _as_text(exc.stdout), _as_text(exc.stderr), -9
@@ -985,6 +1316,7 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
     patch_note, job_ms, job_err = "", None, ""
     diag: dict = {}
     body: list[str] = []
+    window: list[str] = []  # body lines between ===PATCH and ===JOB_DIAG, the only metric source
     markers = []
     marker_errors = []
     for line in out.splitlines():
@@ -992,6 +1324,14 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
         # HeadlessToolkit.beep writes BEL without a newline before the next metric or marker.
         line = line.lstrip("\x07")
         s = line.strip()
+        if s.startswith("METRIC"):
+            if "PATCH" not in markers or "JOB_DIAG" in markers:
+                where = "before ===PATCH===" if "PATCH" not in markers else "after ===JOB_DIAG==="
+                marker_errors.append(f"METRIC {where}: {s[:120]}")
+            else:
+                window.append(line)
+            body.append(line)
+            continue
         m = re.match(r"^===PATCH (.*)===$", s)
         if m:
             markers.append("PATCH")
@@ -1035,8 +1375,24 @@ def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bo
     if r["error_reasons"] and not r["err"]:
         # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
         r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
-    r["metrics"] = parse_metrics(body)
+    r["metrics"], r["metric_issues"] = merge_ij1_metrics(window, r["ij_log"])
     return r
+
+
+def merge_ij1_metrics(stdout_lines: list[str], ij_log) -> tuple[dict, list[str]]:
+    """IJ1's metrics from both raw streams, and every reason they cannot be trusted.
+
+    ``print`` reaches stdout and the Log window alike; a key either stream carries is a
+    measurement. An identical repeat is one measurement, a disagreement is no measurement,
+    and a malformed ``METRIC`` line in the log fails as it would on stdout.
+    """
+    log_lines = str(ij_log).splitlines() if isinstance(ij_log, str) else []
+    issues = [f"IJ1 log: {v}" for v in validate_metric_lines(log_lines)]
+    out_m, log_m = parse_metrics(stdout_lines), parse_metrics(log_lines)
+    for k in sorted(set(out_m) & set(log_m)):
+        if out_m[k] != log_m[k]:
+            issues.append(f"IJ1 stdout vs log conflict: {k} stdout={out_m[k]!r} log={log_m[k]!r}")
+    return {**log_m, **out_m}, issues
 
 
 #: Lines IJ1 / the patcher print that are not errors.
@@ -1232,9 +1588,11 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         for side, lines in (("PyFiji", py_r.logs), ("IJ1", ij_r.get("stdout_lines") or []))
         for issue in validate_metric_lines(lines)
     ]
+    # The IJ1 Log window's METRIC lines, already merged into ij_m by parse_driver_output.
+    metric_errors += list(ij_r.get("metric_issues") or [])
     if not py_m or py_m.keys() != ij_m.keys():
         metric_errors.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
-    diffs_abs, diffs_rel, detail = [], [], []
+    diffs_abs, diffs_rel, detail, nonfinite = [], [], [], []
     for k in shared:
         pv, iv = py_m[k], ij_m[k]
         try:
@@ -1249,6 +1607,7 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
             diffs_abs.append(k)
             diffs_rel.append(k)
             detail.append(f"{k}: nonfinite metric py={pv!r} ij1={iv!r}")
+            nonfinite.append(f"nonfinite metric {k}: py={pv!r} ij1={iv!r}")
             continue
         d = abs(pf - ivf)
         if d > ABS_TOL:
@@ -1289,6 +1648,12 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         cls = "OTHER_ERROR"
         detail.append(f"PyFiji side errored: {py_r.errors[0][:160]}")
 
+    # Only a clean run on both sides whose measurements are complete, well-formed and
+    # finite is evidence; a DIVERGENCE_BUG without it is a failure the rate cannot count.
+    evidence_issues = metric_errors + nonfinite
+    if cls not in GRADED_KINDS:
+        evidence_issues.insert(0, f"no comparable run: {cls}")
+
     row = {
         "id": spec.id, "category": spec.category, "title": spec.title,
         "fiji_compatible": spec.fiji_compatible,
@@ -1309,6 +1674,8 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         "n_diff_abs": len(diffs_abs), "n_diff_rel": len(diffs_rel),
         "diff_detail": detail[:12],
         "py_metrics": py_m, "ij1_metrics": ij_m,
+        "evidence_valid": not evidence_issues,
+        "evidence_issues": evidence_issues[:20],
     }
     if keep_log:
         row["ij1_stdout_lines"] = ij_r.get("stdout_lines") or []
@@ -1425,6 +1792,38 @@ def contract_outcome(row: dict) -> tuple[str, str]:
     return "error", "error"
 
 
+def row_evidence(row: dict) -> tuple[bool, list[str]]:
+    """``(evidence_valid, evidence_issues)`` for one ``compare`` row.
+
+    A row ``compare`` wrote carries its own verdict. A historical row, written before the
+    fields existed, is re-derived conservatively from what it kept: a graded row with
+    nonempty, equal-keyed, finite metrics is evidence unless the raw streams it kept
+    under ``--keep-log`` (``ij1_stdout_lines``, ``ij1_log``) say otherwise.
+    """
+    if "evidence_valid" in row:
+        return row["evidence_valid"] is True, list(row.get("evidence_issues") or [])
+    cls = row.get("classification")
+    if cls not in GRADED_KINDS:
+        return False, [f"no comparable run: {cls}"]
+    py_m, ij_m = dict(row.get("py_metrics") or {}), dict(row.get("ij1_metrics") or {})
+    issues = []
+    if not py_m or py_m.keys() != ij_m.keys():
+        issues.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
+    for side, m in (("py", py_m), ("ij1", ij_m)):
+        for k, v in sorted(m.items()):
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(f):
+                issues.append(f"nonfinite metric {k}: {side}={v!r}")
+    if "ij1_stdout_lines" in row or "ij1_log" in row:
+        lines = [str(x) for x in row.get("ij1_stdout_lines") or []]
+        issues += [f"IJ1: {v}" for v in validate_metric_lines(lines)]
+        issues += merge_ij1_metrics(lines, row.get("ij1_log"))[1]
+    return not issues, issues
+
+
 def template_hash(specs) -> str:
     """sha256 over the evaluated specs' ids and IJM sources, in id order."""
     h = hashlib.sha256()
@@ -1456,8 +1855,9 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
     """
     counts = Counter(r["classification"] for r in rows)
     n = len(rows)
+    evidence = [row_evidence(r) for r in rows]
     results = []
-    for r in rows:
+    for r, (ev_ok, ev_issues) in zip(rows, evidence, strict=True):
         outcome, label = contract_outcome(r)
         res = {
             "template_id": r["id"],
@@ -1472,6 +1872,8 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             "ij1_ms": r.get("ij1_ms"),
             "pyfiji_ms": r.get("pyfiji_ms"),
             "detail": "; ".join(r.get("diff_detail") or []) or (r.get("ij1_err") or "")[:300],
+            "evidence_valid": ev_ok,
+            "evidence_issues": ev_issues,
         }
         if isinstance(r.get("pyfiji_ms"), (int, float)) and r["pyfiji_ms"] >= 0:
             res["wall_ms"] = float(r["pyfiji_ms"])
@@ -1484,11 +1886,17 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             h = hashlib.sha256("\n".join(sorted(r["id"] for r in rows)).encode("utf-8"))
             template_hash_value = "sha256:" + h.hexdigest()
 
-    n_verified = sum(counts[k] for k in MATCH_KINDS)
+    # The comparable population is the graded rows whose evidence is valid: a malformed,
+    # partial, conflicting or nonfinite DIVERGENCE_BUG still fails, but is not a measured
+    # disagreement between the engines and cannot move the rate.
+    graded = [(r["classification"], ok) for r, (ok, _) in zip(rows, evidence, strict=True)
+              if r["classification"] in GRADED_KINDS]
+    n_verified = sum(ok for cls, ok in graded if cls in MATCH_KINDS)
+    n_wrong = sum(ok for cls, ok in graded if cls == "DIVERGENCE_BUG")
+    comparable = n_verified + n_wrong
+    n_invalid = len(graded) - comparable
     n_ext = counts[NOT_ARBITRABLE]
     n_other = n - n_verified - n_ext
-    n_wrong = counts["DIVERGENCE_BUG"]
-    comparable = n_verified + n_wrong
     report = {
         "schema_version": CONTRACT_SCHEMA_VERSION,
         "harness_version": HARNESS_VERSION,
@@ -1510,11 +1918,24 @@ def build_contract_report(rows: list[dict], specs=None, *, release_date: str | N
             "fijera-trusted": {"n_rows": n - comparable, "pass": 0, "pass_rate": 0.0},
         },
         "engine_disagreement_rate": round(n_wrong / comparable, 4) if comparable else 0.0,
+        "evidence_validity": {
+            "n_comparable": comparable,
+            "n_agree": n_verified,
+            "n_disagree": n_wrong,
+            "n_graded_evidence_invalid": n_invalid,
+            "n_rows_rederived": sum("evidence_valid" not in r for r in rows),
+            "rule": ("comparable = MATCH_EXACT/MATCH_CLOSE/DIVERGENCE_BUG rows from clean runs "
+                     "whose metrics are nonempty, equal-keyed, well-formed, finite and "
+                     "consistent across IJ1 stdout and Log; engine_disagreement_rate = "
+                     "n_disagree / n_comparable"),
+        },
         "self_judging_disclosure": (
             f"Only the {comparable} of {n} rows where both engines produced comparable "
             f"measurements are arbitrated by unmodified ImageJ 1.54p (patched in-process by "
             f"ij1-patcher 1.2.6, headless); the other {n - comparable} are not graded here "
-            f"and carry no ImageJ verdict."
+            f"and carry no ImageJ verdict, among them {n_invalid} rows that fail because their "
+            f"measurements were empty, partial, malformed, conflicting or nonfinite, which "
+            f"therefore stay out of the disagreement rate."
         ),
         "results": results,
     }

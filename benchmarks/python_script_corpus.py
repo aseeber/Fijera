@@ -1239,21 +1239,26 @@ def run_single_script(spec: ScriptSpec, *, measure_memory: bool = True) -> Scrip
     def _once(workdir: pathlib.Path, *, trace_mem: bool):
         reset_pyfiji_state()
         arg = str(workdir).replace("\\", "/") + ";" + spec.arg
-        if trace_mem:
+        # Never clobber (or leave dangling) tracing that was already active.
+        started_here = bool(trace_mem) and not tracemalloc.is_tracing()
+        if started_here:
             tracemalloc.start()
+        peak_kb: float | None = None
         t0 = time.perf_counter()
         err: str | None = None
         out: str | None = None
         try:
-            out = Macro_Runner().run_python(spec.code, arg)
-        except Exception as exc:
-            err = f"{type(exc).__name__}: {exc}"
-        wall_ms = (time.perf_counter() - t0) * 1000.0
-        peak_kb: float | None = None
-        if trace_mem:
-            _, peak_bytes = tracemalloc.get_traced_memory()
-            tracemalloc.stop()
-            peak_kb = peak_bytes / 1024.0
+            try:
+                out = Macro_Runner().run_python(spec.code, arg)
+            except Exception as exc:
+                err = f"{type(exc).__name__}: {exc}"
+            wall_ms = (time.perf_counter() - t0) * 1000.0
+            if trace_mem and tracemalloc.is_tracing():
+                _, peak_bytes = tracemalloc.get_traced_memory()
+                peak_kb = peak_bytes / 1024.0
+        finally:
+            if started_here and tracemalloc.is_tracing():
+                tracemalloc.stop()
         return out, wall_ms, peak_kb, err
 
     try:
@@ -1272,7 +1277,24 @@ def run_single_script(spec: ScriptSpec, *, measure_memory: bool = True) -> Scrip
             peak_kb: float | None = None
             if measure_memory:
                 with tempfile.TemporaryDirectory(prefix=f"pyfiji_pymem_{spec.id}_") as td2:
-                    _, _, peak_kb, _ = _once(pathlib.Path(td2), trace_mem=True)
+                    out_m, _, peak_kb, err_m = _once(pathlib.Path(td2), trace_mem=True)
+                if passed:
+                    # The memory pass reruns the script under tracemalloc; it must also
+                    # succeed, or the reported peak belongs to a failing run.
+                    if err_m is not None:
+                        passed, detail = False, f"memory pass script error: {err_m[:180]}"
+                        err = err_m
+                    else:
+                        values_m = parse_result(out_m)
+                        if not values_m:
+                            passed, detail = False, "memory pass returned no key=value result"
+                        else:
+                            try:
+                                passed_m, detail_m = spec.check(values_m)
+                            except Exception as exc:
+                                passed_m, detail_m = False, f"{type(exc).__name__}: {exc}"
+                            if not passed_m:
+                                passed, detail = False, f"memory pass check failed: {detail_m}"
             return ScriptRunResult(
                 script_id=spec.id,
                 category=spec.category,

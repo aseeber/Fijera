@@ -4,6 +4,9 @@ QUAREP-LiMi reproducibility helpers (`pyfiji.ext.reproducibility`),
 """
 from __future__ import annotations
 
+import datetime
+import importlib
+import importlib.metadata
 import json
 import os
 import pathlib
@@ -319,6 +322,109 @@ def test_session_info_image_metadata_and_export_report_roundtrip(tmp_path: pathl
     assert parsed["images"][1]["channel_names"] == ["DAPI", "GFP"]
     assert parsed["images"][1]["calibration"]["unit"] == "µm"
     assert parsed["extra"] == {"experiment": "B22-3", "pixel_count": 65536}
+
+
+def test_session_info_and_export_report_clock_is_deterministic(
+    tmp_path: pathlib.Path,
+) -> None:
+    t1 = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
+    t2 = datetime.datetime(2026, 1, 2, 3, 4, 6, tzinfo=datetime.timezone.utc)
+
+    assert reproducibility.session_info(clock=lambda: t1)["timestamp_utc"] == (
+        "2026-01-02T03:04:05Z"
+    )
+    # A naive datetime is taken as UTC; a non-UTC aware one is converted.
+    naive = datetime.datetime(2026, 1, 2, 3, 4, 5)
+    assert reproducibility.session_info(clock=lambda: naive)["timestamp_utc"] == (
+        "2026-01-02T03:04:05Z"
+    )
+    plus2 = datetime.timezone(datetime.timedelta(hours=2))
+    shifted = datetime.datetime(2026, 1, 2, 5, 4, 5, tzinfo=plus2)
+    assert reproducibility.session_info(clock=lambda: shifted)["timestamp_utc"] == (
+        "2026-01-02T03:04:05Z"
+    )
+
+    blobs = api.sample_image("blobs")
+    a = reproducibility.export_report(tmp_path / "a.json", images=blobs, clock=lambda: t1)
+    b = reproducibility.export_report(tmp_path / "b.json", images=blobs, clock=lambda: t1)
+    c = reproducibility.export_report(tmp_path / "c.json", images=blobs, clock=lambda: t2)
+    assert a.read_bytes() == b.read_bytes()
+    assert a.read_bytes() != c.read_bytes()
+
+    parsed_a = json.loads(a.read_bytes().decode("utf-8"))
+    parsed_c = json.loads(c.read_bytes().decode("utf-8"))
+    assert parsed_a["session"]["timestamp_utc"] == "2026-01-02T03:04:05Z"
+    assert parsed_c["session"]["timestamp_utc"] == "2026-01-02T03:04:06Z"
+    parsed_a["session"]["timestamp_utc"] = parsed_c["session"]["timestamp_utc"]
+    assert parsed_a == parsed_c
+
+    # Default (no clock) is still a live UTC timestamp.
+    assert reproducibility.session_info()["timestamp_utc"].endswith("Z")
+
+
+def test_session_info_records_backends_by_metadata_without_importing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_versions = {
+        "simplejpeg": "1.2.3",
+        "imagecodecs": "2024.1.1",
+        "czifile": "2019.7.2",
+        "pylibCZIrw": "4.0.0",
+        "h5py": "3.10.0",
+        "ome-types": "0.5.0",
+        "readlif": "0.6.5",
+        "nd2": "0.9.0",
+        "zarr": "2.18.0",
+        "tifffile": "2024.2.12",
+        "scipy": "1.12.0",
+        "scikit-image": "0.22.0",
+    }
+    real_version = importlib.metadata.version
+
+    def fake_version(name: str) -> str:
+        if name in fake_versions:
+            return fake_versions[name]
+        return real_version(name)
+
+    imported: list[str] = []
+    real_import = importlib.import_module
+
+    def spy_import(name: str, package: str | None = None):
+        imported.append(name)
+        return real_import(name, package)
+
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)
+    monkeypatch.setattr(importlib, "import_module", spy_import)
+    qt_before = {m for m in sys.modules if m.startswith("PySide6")}
+
+    pkgs = reproducibility.session_info()["packages"]
+    for dist, ver in fake_versions.items():
+        assert pkgs[dist] == ver
+
+    backend_modules = {
+        "simplejpeg", "imagecodecs", "czifile", "pylibCZIrw", "h5py", "ome_types",
+        "readlif", "nd2", "zarr", "scipy", "skimage", "xarray", "pandas",
+    }
+    assert not backend_modules & set(imported), imported
+    # Other tests may have loaded Qt already; session_info must not load any more.
+    assert {m for m in sys.modules if m.startswith("PySide6")} == qt_before
+
+
+def test_package_version_metadata_only_never_imports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(name: str) -> str:
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    def boom(name: str, package: str | None = None):
+        raise AssertionError(f"unexpected import of {name}")
+
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+    monkeypatch.setattr(importlib, "import_module", boom)
+    assert reproducibility._package_version("x", "x", metadata_only=True) is None
+    # The default keeps the import fallback (it reaches the patched import).
+    with pytest.raises(AssertionError, match="unexpected import"):
+        reproducibility._package_version("x", "x")
 
 
 # ---------------------------------------------------------------------------

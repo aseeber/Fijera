@@ -1319,17 +1319,21 @@ def _build_dependency_graph(
 
         for token, is_template in raw_refs:
             base = token.split(".", 1)[0]
-            if is_template and (token in known_vars or base in known_vars):
-                continue
+            # Same order as runtime `_lookup_binding`: step bindings beat variables,
+            # exact token before dotted base.
             target_step: str | None = None
-            if token in step_ids:
-                target_step = token
-            elif base in step_ids:
-                target_step = base
-            elif token in output_to_step:
-                target_step = output_to_step[token]
-            elif base in output_to_step:
-                target_step = output_to_step[base]
+            shadowed_by_var = False
+            for name in (token, base):
+                if name in step_ids:
+                    target_step = name
+                elif name in output_to_step:
+                    target_step = output_to_step[name]
+                elif is_template and name in known_vars:
+                    shadowed_by_var = True
+                if target_step is not None or shadowed_by_var:
+                    break
+            if shadowed_by_var:
+                continue
 
             if target_step is None:
                 if is_template:
@@ -1345,6 +1349,28 @@ def _build_dependency_graph(
             deps[sid].add(target_step)
 
     return deps, errors
+
+
+def _collect_output_aliases(
+    steps: list[dict[str, Any]], step_ids: set[str]
+) -> tuple[dict[str, str], list[str]]:
+    """Map symbolic `output` aliases to step ids; flag duplicates and step-id collisions."""
+    alias_to_step: dict[str, str] = {}
+    errors: list[str] = []
+    for step in steps:
+        sid = str(step["id"])
+        sym = _symbolic_output_name(step.get("output"))
+        if sym is None or sym == sid:
+            continue
+        if sym in step_ids:
+            errors.append(f"Step '{sid}' output '{sym}' collides with step id '{sym}'")
+        elif sym in alias_to_step:
+            errors.append(
+                f"Duplicate output name '{sym}' declared by steps '{alias_to_step[sym]}' and '{sid}'"
+            )
+        else:
+            alias_to_step[sym] = sid
+    return alias_to_step, errors
 
 
 def _topological_order(step_order: list[str], deps: dict[str, set[str]]) -> tuple[list[str], list[str]]:
@@ -1399,7 +1425,6 @@ def validate_pipeline(
     errors: list[str] = []
     valid_steps: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    output_to_step: dict[str, str] = {}
 
     for idx, raw_step in enumerate(raw_steps):
         step_dict, err = _coerce_step_mapping(raw_step, idx)
@@ -1425,10 +1450,6 @@ def validate_pipeline(
         elif not _is_known_op(op_name.strip()):
             errors.append(f"Unknown step operation '{op_name}' in step '{sid}'")
 
-        sym_out = _symbolic_output_name(step_dict.get("output"))
-        if sym_out is not None and sym_out != sid:
-            output_to_step.setdefault(sym_out, sid)
-
         valid_steps.append(step_dict)
 
     known_vars: set[str] = set()
@@ -1439,7 +1460,9 @@ def validate_pipeline(
         known_vars.update(str(k) for k in variables.keys())
 
     if valid_steps:
-        deps, ref_errors = _build_dependency_graph(valid_steps, seen_ids, output_to_step, known_vars)
+        output_to_step, alias_errors = _collect_output_aliases(valid_steps, seen_ids)
+        errors.extend(alias_errors)
+        deps, ref_errors =_build_dependency_graph(valid_steps, seen_ids, output_to_step, known_vars)
         errors.extend(ref_errors)
         order_ids = [str(s["id"]) for s in valid_steps]
         _, cycle_ids = _topological_order(order_ids, deps)
@@ -1605,12 +1628,27 @@ def pipeline_result_to_dict(result: PipelineResult) -> dict[str, Any]:
     }
 
 
+def _is_zarr_store(p: pathlib.Path) -> bool:
+    """True for a directory that is a Zarr store (`.zarr`/`.ome.zarr` suffix or Zarr metadata file)."""
+    if not p.is_dir():
+        return False
+    return p.name.lower().endswith(".zarr") or any(
+        (p / meta).is_file() for meta in ("zarr.json", ".zarray", ".zgroup")
+    )
+
+
+def _write_report(result: PipelineResult, report_path: str | os.PathLike[str]) -> None:
+    rp = pathlib.Path(report_path)
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    rp.write_bytes((json.dumps(pipeline_result_to_dict(result), indent=2) + "\n").encode("utf-8"))
+
+
 def _collect_existing_file_paths(value: Any) -> list[pathlib.Path]:
     paths: list[pathlib.Path] = []
     if isinstance(value, (str, pathlib.Path)):
         try:
             p = pathlib.Path(value)
-            if p.is_file():
+            if p.is_file() or _is_zarr_store(p):
                 paths.append(p)
         except OSError:
             pass
@@ -1683,13 +1721,21 @@ def run_pipeline(
     variables: Mapping[str, Any] | None = None,
     dry_run: bool = False,
     report_path: str | os.PathLike[str] | None = None,
+    release_intermediates: bool = False,
 ) -> PipelineResult:
     """Validate and execute a declarative pipeline headlessly.
 
     Expands `${var}` variables and `${step_id}` bindings, runs enabled steps in
     dependency order (or plans without mutating files when `dry_run=True`), records
     SHA-256 checksums for existing input/output paths, and optionally writes a JSON
-    provenance report to `report_path`.
+    provenance report to `report_path`. If a step raises, the partial report (with
+    the failing step recorded as `"status": "error"`) is written before the original
+    exception propagates.
+
+    With `release_intermediates=True`, a step's value is dropped from the bindings
+    and from `result.outputs` once its last enabled consumer has finished, so
+    only terminal (unconsumed) steps remain in `result.outputs`. The default keeps
+    every step's output.
     """
     loaded = load_pipeline(spec)
     pipeline_name = str(loaded.get("name") or (pathlib.Path(spec).stem if isinstance(spec, (str, os.PathLike)) else "pipeline"))
@@ -1706,7 +1752,6 @@ def run_pipeline(
 
     steps_by_id: dict[str, PipelineStep] = {}
     raw_steps_list: list[dict[str, Any]] = []
-    output_to_step: dict[str, str] = {}
     declaration_order: list[str] = []
 
     for raw in loaded["steps"]:
@@ -1723,10 +1768,8 @@ def run_pipeline(
         steps_by_id[sid] = step_obj
         declaration_order.append(sid)
         raw_steps_list.append({**step_dict, "id": sid, "op": step_obj.op})
-        sym = _symbolic_output_name(step_obj.output)
-        if sym is not None and sym != sid:
-            output_to_step.setdefault(sym, sid)
 
+    output_to_step, _ = _collect_output_aliases(raw_steps_list, set(declaration_order))
     deps, _ = _build_dependency_graph(
         raw_steps_list,
         set(declaration_order),
@@ -1799,9 +1842,7 @@ def run_pipeline(
             dry_run=True,
         )
         if report_path is not None:
-            rp = pathlib.Path(report_path)
-            rp.parent.mkdir(parents=True, exist_ok=True)
-            rp.write_bytes((json.dumps(pipeline_result_to_dict(result), indent=2) + "\n").encode("utf-8"))
+            _write_report(result, report_path)
         return result
 
     ext.install(None)
@@ -1815,6 +1856,13 @@ def run_pipeline(
         "outputs": outputs,
         "artifacts": artifacts,
     }
+
+    # Enabled consumers still to run per step (only used by `release_intermediates`).
+    pending: dict[str, set[str]] = {sid: set() for sid in exec_order}
+    for sid in exec_order:
+        if steps_by_id[sid].enabled:
+            for up in deps[sid]:
+                pending[up].add(sid)
 
     try:
         for sid in exec_order:
@@ -1852,6 +1900,25 @@ def run_pipeline(
                     "elapsed_ms": step_ms,
                     "error": str(exc) or type(exc).__name__,
                 })
+                if report_path is not None:
+                    try:  # a failing report write must never mask the step's own exception
+                        _write_report(
+                            PipelineResult(
+                                name=pipeline_name,
+                                steps=step_records,
+                                artifacts=artifacts,
+                                outputs=outputs,
+                                elapsed_ms=round((time.perf_counter() - start_total) * 1000.0, 3),
+                                provenance=_build_provenance(
+                                    pipeline_name, merged_vars, input_checksums,
+                                    output_checksums, dry_run=False,
+                                ),
+                                dry_run=False,
+                            ),
+                            report_path,
+                        )
+                    except Exception:
+                        pass
                 raise
 
             step_ms = round((time.perf_counter() - step_start) * 1000.0, 3)
@@ -1883,6 +1950,15 @@ def run_pipeline(
                 "artifact": artifact_str,
                 "output_summary": _summarize_value_json(step_val),
             })
+
+            if release_intermediates:
+                for up in deps[step.id]:
+                    pending[up].discard(step.id)
+                    if not pending[up]:
+                        for key in (up, _symbolic_output_name(steps_by_id[up].output)):
+                            if key is not None:
+                                bindings.pop(key, None)
+                                outputs.pop(key, None)
     finally:
         macro.set_options(None)
         IJ.log_listener = prev_log_listener
@@ -1902,9 +1978,7 @@ def run_pipeline(
         dry_run=False,
     )
     if report_path is not None:
-        rp = pathlib.Path(report_path)
-        rp.parent.mkdir(parents=True, exist_ok=True)
-        rp.write_bytes((json.dumps(pipeline_result_to_dict(result), indent=2) + "\n").encode("utf-8"))
+        _write_report(result, report_path)
     return result
 
 

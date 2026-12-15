@@ -25,6 +25,7 @@ import os
 import pathlib
 import shutil
 import sys
+import tempfile
 import zlib
 from collections.abc import Iterable, Sequence
 from typing import Any
@@ -48,6 +49,10 @@ __all__ = [
 ]
 
 _CANONICAL_AXIS_ORDER: tuple[str, ...] = ("t", "c", "z", "y", "x")
+
+# Leading "." keeps staging/backup siblings invisible to `batch._is_hidden_or_temp`.
+_STAGING_PREFIX = ".tmp_ome_zarr_"
+_BACKUP_PREFIX = ".bak_ome_zarr_"
 
 _NGFF_SPACE_UNITS: dict[str, str] = {
     "um": "micrometer",
@@ -159,7 +164,7 @@ def _missing_zarr_error() -> ImportError:
         "Writing OME-NGFF (.ome.zarr / .zarr) stores requires the optional `zarr` "
         "package, which is not installed. Install all optional microscope format "
         "support with:\n"
-        '    pip install "pyfiji[formats]"\n'
+        '    pip install "fijera[formats]"\n'
         "Or install just zarr with:\n"
         "    pip install zarr"
     )
@@ -633,8 +638,13 @@ def _create_zarr_array(
     dtype: np.dtype | None = None,
     chunks: tuple[int, ...] | None = None,
     overwrite: bool = True,
+    dimension_names: Sequence[str] | None = None,
 ) -> Any:
-    """Create a Zarr array using v3 `create_array` or v2 `create_dataset`."""
+    """Create a Zarr array using v3 `create_array` or v2 `create_dataset`.
+
+    `dimension_names` (OME-NGFF v0.5 axis names) is forwarded only to backends whose creator
+    accepts it, so external backends without it ignore it gracefully.
+    """
     creator = getattr(group, "create_array", None)
     if creator is None:
         creator = getattr(group, "create_dataset", None)
@@ -654,6 +664,8 @@ def _create_zarr_array(
         candidates["chunks"] = chunks
     if overwrite:
         candidates["overwrite"] = True
+    if dimension_names is not None:
+        candidates["dimension_names"] = list(dimension_names)
 
     kwargs = _accepted_kwargs(creator, candidates)
     return creator(name, **kwargs)
@@ -733,12 +745,16 @@ def _write_virtual_levels(
     chunks: tuple[int, ...] | None,
     overwrite: bool,
     downsample_mode: str = "mean",
+    dimension_names: Sequence[str] | None = None,
 ) -> None:
     """Stream `VirtualImagePlus` (or non-ArrayPlanes) plane-by-plane across all pyramid levels."""
     planes = imp.planes
     is_rgb = imp.image_type == COLOR_RGB
-    first_plane = np.asarray(planes.plane(0, 0, 0))
-    target_dtype = _target_dtype_for_image_type(imp.image_type, first_plane.dtype)
+    source_dtype = getattr(planes, "dtype", None)
+    if source_dtype is None:
+        # Only a source without a declared dtype costs an extra plane read.
+        source_dtype = np.asarray(planes.plane(0, 0, 0)).dtype
+    target_dtype = _target_dtype_for_image_type(imp.image_type, np.dtype(source_dtype))
 
     n_t = max(1, int(imp.n_frames))
     n_z = max(1, int(imp.n_slices))
@@ -760,9 +776,13 @@ def _write_virtual_levels(
                 dtype=target_dtype,
                 chunks=lvl_chunks,
                 overwrite=overwrite,
+                dimension_names=dimension_names,
             )
             level_arrays.append(ds)
-    except (AttributeError, TypeError, ValueError):
+    except (AttributeError, TypeError):
+        # Strictly an unsupported-API signal (no `create_array`/`create_dataset`, or a creator
+        # that rejects the arguments). Real I/O, value and runtime errors must propagate rather
+        # than silently materializing the whole volume in RAM.
         supports_streaming = False
 
     if not supports_streaming:
@@ -782,7 +802,14 @@ def _write_virtual_levels(
         cur = full_lvl0
         for lvl, _, _ in level_specs:
             lvl_chunks = _clamp_chunks(chunks, cur.shape)
-            _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+            _create_zarr_array(
+                root,
+                str(lvl),
+                data=cur,
+                chunks=lvl_chunks,
+                overwrite=overwrite,
+                dimension_names=dimension_names,
+            )
             if lvl + 1 < len(level_specs):
                 cur = _downsample_2x_array(cur, downsample_mode)
         return
@@ -851,8 +878,14 @@ class _PureZarrArrayWriter:
         dtype: np.dtype,
         chunks: tuple[int, ...],
         zarr_format: int,
+        dimension_names: Sequence[str] | None = None,
     ) -> None:
         self._dir = array_dir
+        self._dimension_names = None if dimension_names is None else [str(n) for n in dimension_names]
+        if self._dimension_names is not None and len(self._dimension_names) != len(shape):
+            raise ValueError(
+                f"dimension_names has {len(self._dimension_names)} entries for a {len(shape)}-D array"
+            )
         self.shape = tuple(int(s) for s in shape)
         self.dtype = _little_endian_dtype(dtype)
         self.chunks = tuple(int(c) for c in chunks)
@@ -907,6 +940,8 @@ class _PureZarrArrayWriter:
                     {"name": "gzip", "configuration": {"level": 5}},
                 ],
             }
+            if self._dimension_names is not None:
+                meta_v3["dimension_names"] = list(self._dimension_names)
             (self._dir / "zarr.json").write_text(json.dumps(meta_v3, indent=2) + "\n", encoding="utf-8")
 
     def _encode(self, raw_bytes: bytes) -> bytes:
@@ -998,17 +1033,14 @@ class _PureZarrArrayWriter:
 class _PureZarrGroup:
     """Adapter exposing `create_array` / `attrs` for pure-Python Zarr v2/v3 stores."""
 
-    def __init__(self, root: pathlib.Path, *, zarr_format: int, overwrite: bool) -> None:
+    def __init__(self, root: pathlib.Path, *, zarr_format: int) -> None:
+        # The group never deletes anything: `save_ome_zarr` always hands it a fresh path inside
+        # a staging directory and swaps the finished store into place afterwards.
         self._root = root
         self._zarr_format = zarr_format
         if root.exists():
-            if not overwrite:
-                raise FileExistsError(f"Destination already exists and overwrite=False: {root}")
-            if root.is_dir():
-                shutil.rmtree(root)
-            else:
-                root.unlink()
-        root.mkdir(parents=True, exist_ok=True)
+            raise FileExistsError(f"Refusing to write into an existing path: {root}")
+        root.mkdir(parents=True)
         self.attrs: dict[str, Any] = {}
         if zarr_format == 2:
             (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}, indent=2) + "\n", encoding="utf-8")
@@ -1022,6 +1054,7 @@ class _PureZarrGroup:
         dtype: np.dtype | None = None,
         chunks: tuple[int, ...] | None = None,
         overwrite: bool = True,
+        dimension_names: Sequence[str] | None = None,
     ) -> _PureZarrArrayWriter:
         del overwrite
         if data is not None:
@@ -1039,6 +1072,7 @@ class _PureZarrGroup:
             dtype=arr_dtype,
             chunks=resolved_chunks,
             zarr_format=self._zarr_format,
+            dimension_names=dimension_names,
         )
         if data is not None:
             writer.write_full(arr)
@@ -1155,6 +1189,49 @@ def save_ome_zarr(
         except ImportError:
             zarr_mod = None
 
+    # Stage the whole write in a hidden sibling directory, validate it, and only then swap it
+    # over `out_path`: a failure mid-write must never destroy a pre-existing destination.
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    staging_dir = pathlib.Path(tempfile.mkdtemp(dir=out_path.parent, prefix=_STAGING_PREFIX))
+    try:
+        staged = staging_dir / out_path.name
+        _write_store(
+            imp,
+            staged,
+            zarr_mod=zarr_mod,
+            zarr_fmt=zarr_fmt,
+            axes_names=axes_names,
+            base_shape=base_shape,
+            level_specs=level_specs,
+            chunks=chunks,
+            ds_mode=ds_mode,
+            overwrite=overwrite,
+            multiscale_meta=multiscale_meta,
+            omero_meta=omero_meta,
+        )
+        _validate_staged_store(staged, zarr_fmt, level_specs, axes_names, external=zarr_mod is not None)
+        _commit_staged_store(staged, out_path, overwrite=overwrite)
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+    return out_path
+
+
+def _write_store(
+    imp: ImagePlus,
+    out_path: pathlib.Path,
+    *,
+    zarr_mod: Any,
+    zarr_fmt: int,
+    axes_names: list[str],
+    base_shape: tuple[int, ...],
+    level_specs: list[tuple[int, int, int]],
+    chunks: tuple[int, ...] | None,
+    ds_mode: str,
+    overwrite: bool,
+    multiscale_meta: dict[str, Any],
+    omero_meta: dict[str, Any],
+) -> None:
+    """Write the complete store for `imp` at the (fresh) path `out_path`."""
     if zarr_mod is not None:
         root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite)
         if isinstance(imp.planes, ArrayPlanes):
@@ -1177,9 +1254,9 @@ def save_ome_zarr(
             )
         root.attrs["multiscales"] = [multiscale_meta]
         root.attrs["omero"] = omero_meta
-        return out_path
+        return
 
-    pure_root = _PureZarrGroup(out_path, zarr_format=zarr_fmt, overwrite=overwrite)
+    pure_root = _PureZarrGroup(out_path, zarr_format=zarr_fmt)
     if isinstance(imp.planes, ArrayPlanes):
         cur = _prepare_eager_level0(imp, axes_names)
         for lvl, _, _ in level_specs:
@@ -1193,6 +1270,7 @@ def save_ome_zarr(
                 data=cur,
                 chunks=lvl_chunks,
                 overwrite=overwrite,
+                dimension_names=axes_names,
             )
             if lvl + 1 < len(level_specs):
                 cur = _downsample_2x_array(cur, ds_mode)
@@ -1207,7 +1285,86 @@ def save_ome_zarr(
             effective_chunks,
             overwrite,
             downsample_mode=ds_mode,
+            dimension_names=axes_names,
         )
 
     pure_root.finalize_metadata(multiscale_meta, omero_meta)
-    return out_path
+
+
+def _validate_staged_store(
+    store: pathlib.Path,
+    zarr_fmt: int,
+    level_specs: list[tuple[int, int, int]],
+    axes_names: list[str],
+    *,
+    external: bool,
+) -> None:
+    """Check the staged store carries readable root metadata and every pyramid level."""
+    if not store.is_dir():
+        raise RuntimeError(f"Staged OME-Zarr store was not created: {store}")
+    if zarr_fmt == 3:
+        root_doc = json.loads((store / "zarr.json").read_text(encoding="utf-8"))
+        ome = root_doc["attributes"]["ome"]
+        datasets = ome["multiscales"][0]["datasets"]
+    else:
+        attrs_doc = json.loads((store / ".zattrs").read_text(encoding="utf-8"))
+        datasets = attrs_doc["multiscales"][0]["datasets"]
+    if len(datasets) != len(level_specs):
+        raise RuntimeError(
+            f"Staged OME-Zarr metadata lists {len(datasets)} levels, expected {len(level_specs)}"
+        )
+    for lvl, _, _ in level_specs:
+        if external:
+            # External backends choose their own on-disk layout (directory or `<level>.<ext>`).
+            if not any(p.name == str(lvl) or p.name.startswith(f"{lvl}.") for p in store.iterdir()):
+                raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
+            continue
+        level_dir = store / str(lvl)
+        if zarr_fmt == 3:
+            array_doc = json.loads((level_dir / "zarr.json").read_text(encoding="utf-8"))
+            if array_doc.get("dimension_names") != list(axes_names):
+                raise RuntimeError(f"Staged level {lvl} has wrong dimension_names: {array_doc.get('dimension_names')!r}")
+        elif not (level_dir / ".zarray").is_file():
+            raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
+
+
+def _remove_path(path: pathlib.Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
+def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwrite: bool) -> None:
+    """Swap `staged` over `out_path`, keeping any previous destination recoverable until done.
+
+    Windows cannot `os.replace` onto a non-empty directory, so a pre-existing destination
+    (directory or file) is first moved into a unique hidden backup holder, the staged store is
+    moved into place, and the backup is only deleted afterwards. If the final move fails the
+    backup is restored, so the previous destination survives intact.
+    """
+    exists = out_path.exists() or out_path.is_symlink()
+    if exists and not overwrite:
+        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    if not exists:
+        os.replace(staged, out_path)
+        return
+
+    holder = pathlib.Path(tempfile.mkdtemp(dir=out_path.parent, prefix=_BACKUP_PREFIX))
+    backup = holder / "previous"
+    try:
+        os.replace(out_path, backup)
+    except BaseException:
+        shutil.rmtree(holder, ignore_errors=True)
+        raise
+    try:
+        os.replace(staged, out_path)
+    except BaseException:
+        # Roll back: drop any partial destination and restore the original. If the restore
+        # itself fails the holder is deliberately left behind so the data is recoverable.
+        if out_path.exists() or out_path.is_symlink():
+            _remove_path(out_path)
+        os.replace(backup, out_path)
+        shutil.rmtree(holder, ignore_errors=True)
+        raise
+    shutil.rmtree(holder, ignore_errors=True)

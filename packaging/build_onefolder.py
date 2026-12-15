@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+import configparser
+import email.parser
 import importlib.util
 import pathlib
 import re
@@ -32,19 +34,35 @@ REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets")
 #: and `find_missing_dependency_licenses` checks that they arrived. Qt is covered
 #: separately by ``licenses/`` (ADR 0004).
 BUNDLED_DISTRIBUTIONS = ("numpy", "pillow", "tifffile", "simplejpeg")
+#: Optional native-codec distribution: the `fijera[codecs]` extra. A bundle built without it
+#: holds no `imagecodecs` files and is not failed for lacking its notice; a bundle that does
+#: carry `imagecodecs` must also carry its `.dist-info` licence files (`fijera.spec` copies them).
+OPTIONAL_BUNDLED_DISTRIBUTIONS = ("imagecodecs",)
 _LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE)", re.IGNORECASE)
+_IMAGECODECS_ARTIFACT = re.compile(r"^(lib)?_?imagecodecs", re.IGNORECASE)
+#: `[console_scripts]` the wheel must declare (pyproject.toml `[project.scripts]`).
+REQUIRED_CONSOLE_SCRIPTS = {
+    "fijera": "fijera.__main__:main",
+    "pyfiji": "pyfiji.__main__:main",
+}
+# `fijera.api` is alias-forwarded through `fijera/_alias.py`, so it is not a wheel entry.
 REQUIRED_WHEEL_ENTRIES = (
     "fijera/__init__.py",
     "fijera/__main__.py",
+    "fijera/_alias.py",
     "pyfiji/__init__.py",
+    "pyfiji/__main__.py",
+    "pyfiji/api.py",
     "ij/__init__.py",
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
 )
 REQUIRED_SRC_PATHS = (
     REPO_ROOT / "src" / "fijera" / "__init__.py",
     REPO_ROOT / "src" / "fijera" / "__main__.py",
+    REPO_ROOT / "src" / "fijera" / "_alias.py",
     REPO_ROOT / "src" / "pyfiji" / "__main__.py",
     REPO_ROOT / "src" / "pyfiji" / "__init__.py",
+    REPO_ROOT / "src" / "pyfiji" / "api.py",
     REPO_ROOT / "src" / "ij" / "__init__.py",
 )
 
@@ -224,8 +242,11 @@ def _normalized_distribution(name: str) -> str:
     return re.sub(r"[-_.]+", "_", name).lower()
 
 
-def dependency_licence_files(bundle_dir: pathlib.Path) -> dict[str, list[pathlib.Path] | None]:
-    """For each of ``BUNDLED_DISTRIBUTIONS``, the licence files its bundled ``.dist-info`` holds.
+def dependency_licence_files(
+    bundle_dir: pathlib.Path,
+    distributions: tuple[str, ...] = BUNDLED_DISTRIBUTIONS,
+) -> dict[str, list[pathlib.Path] | None]:
+    """For each of ``distributions``, the licence files its bundled ``.dist-info`` holds.
 
     ``None`` means no ``.dist-info`` for that distribution is in the bundle at all; an empty
     list means one is there but carries no licence file.
@@ -239,7 +260,7 @@ def dependency_licence_files(bundle_dir: pathlib.Path) -> dict[str, list[pathlib
             name = info.name[: -len(".dist-info")].rsplit("-", 1)[0]
             infos.setdefault(_normalized_distribution(name), []).append(info)
     found: dict[str, list[pathlib.Path] | None] = {}
-    for dist in BUNDLED_DISTRIBUTIONS:
+    for dist in distributions:
         dist_infos = infos.get(_normalized_distribution(dist))
         found[dist] = None if not dist_infos else [
             f for info in dist_infos for f in sorted(info.rglob("*"))
@@ -248,10 +269,39 @@ def dependency_licence_files(bundle_dir: pathlib.Path) -> dict[str, list[pathlib
     return found
 
 
+def bundle_has_imagecodecs(bundle_dir: pathlib.Path) -> bool:
+    """True when the bundle holds any ``imagecodecs`` artifact (package dir, native lib, or dist-info)."""
+    bundle_dir = pathlib.Path(bundle_dir)
+    for root in (bundle_dir / "_internal", bundle_dir):
+        if not root.is_dir():
+            continue
+        for entry in root.iterdir():
+            if entry.is_dir():
+                # `imagecodecs/` itself, or the `imagecodecs.libs/` a repaired wheel vendors.
+                if _normalized_distribution(entry.name) in ("imagecodecs", "imagecodecs_libs"):
+                    return True
+                if entry.name.endswith(".dist-info"):
+                    stem = entry.name[: -len(".dist-info")].rsplit("-", 1)[0]
+                    if _normalized_distribution(stem) == "imagecodecs":
+                        return True
+            elif _IMAGECODECS_ARTIFACT.match(entry.name) and (
+                entry.suffix.lower() in (".pyd", ".so", ".dylib") or ".so." in entry.name
+            ):
+                return True
+    return False
+
+
 def find_missing_dependency_licenses(bundle_dir: pathlib.Path) -> list[str]:
-    """Each of ``BUNDLED_DISTRIBUTIONS`` must arrive with its ``.dist-info`` and a licence file."""
+    """Each of ``BUNDLED_DISTRIBUTIONS`` must arrive with its ``.dist-info`` and a licence file.
+
+    When the bundle carries ``imagecodecs`` (built with ``fijera[codecs]``), that distribution's
+    notice is required too; a bundle without any ``imagecodecs`` file is not failed for it.
+    """
     errors: list[str] = []
-    for dist, files in dependency_licence_files(bundle_dir).items():
+    distributions = BUNDLED_DISTRIBUTIONS
+    if bundle_has_imagecodecs(bundle_dir):
+        distributions = BUNDLED_DISTRIBUTIONS + OPTIONAL_BUNDLED_DISTRIBUTIONS
+    for dist, files in dependency_licence_files(bundle_dir, distributions).items():
         if files is None:
             errors.append(f"missing {dist} licence notices: no {dist}-*.dist-info under {bundle_dir}")
         elif not files:
@@ -266,6 +316,29 @@ def _current_package_version() -> str:
     import pyfiji
 
     return pyfiji.__version__
+
+
+def _console_script_errors(text: str, entry_points: str) -> list[str]:
+    """Check ``[console_scripts]`` maps each of ``REQUIRED_CONSOLE_SCRIPTS`` (whitespace-tolerant)."""
+    parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+    parser.optionxform = str  # script names are case-sensitive
+    try:
+        parser.read_string(text)
+    except configparser.Error as exc:
+        return [f"{entry_points} is not parseable: {exc}"]
+    if not parser.has_section("console_scripts"):
+        return [f"{entry_points} has no [console_scripts] section"]
+    scripts = parser["console_scripts"]
+    errors: list[str] = []
+    for script, target in REQUIRED_CONSOLE_SCRIPTS.items():
+        found = scripts.get(script)
+        if found is None:
+            errors.append(f"{entry_points} [console_scripts] missing {script} = {target}")
+        elif found.strip() != target:
+            errors.append(
+                f"{entry_points} [console_scripts] {script} = {found.strip()!r}, expected {target!r}"
+            )
+    return errors
 
 
 def verify_wheel(
@@ -295,20 +368,39 @@ def verify_wheel(
                 errors.append("wheel missing *.dist-info/METADATA")
             else:
                 meta_name = metadata_entries[0]
+                dist_info = meta_name[: -len("METADATA")]
                 meta_text = zf.read(meta_name).decode("utf-8", errors="replace")
-                found_version: str | None = None
-                for line in meta_text.splitlines():
-                    if not line.strip():
-                        break
-                    key, sep, val = line.partition(":")
-                    if sep and key.strip().lower() == "version":
-                        found_version = val.strip()
-                        break
+                headers = email.parser.Parser().parsestr(meta_text, headersonly=True)
+                found_version = headers.get("Version")
                 if found_version is None:
                     errors.append(f"{meta_name} missing Version header")
-                elif found_version != version:
+                elif found_version.strip() != version:
                     errors.append(
-                        f"{meta_name} Version={found_version!r} does not match expected {version!r}"
+                        f"{meta_name} Version={found_version.strip()!r} does not match expected {version!r}"
+                    )
+                found_name = headers.get("Name")
+                if found_name is None or found_name.strip() != "fijera":
+                    errors.append(f"{meta_name} Name={found_name!r} is not 'fijera'")
+                extras = {e.strip().lower() for e in headers.get_all("Provides-Extra") or []}
+                requires = [r.strip().lower() for r in headers.get_all("Requires-Dist") or []]
+                if "codecs" not in extras:
+                    errors.append(f"{meta_name} missing Provides-Extra: codecs")
+                if not any(r.startswith("imagecodecs") for r in requires):
+                    errors.append(f"{meta_name} missing Requires-Dist: imagecodecs")
+
+                if not any(
+                    f"{dist_info}{sub}" in names for sub in ("LICENSE", "licenses/LICENSE")
+                ):
+                    errors.append(f"wheel missing {dist_info}LICENSE or {dist_info}licenses/LICENSE")
+
+                entry_points = f"{dist_info}entry_points.txt"
+                if entry_points not in names:
+                    errors.append(f"wheel missing {entry_points}")
+                else:
+                    errors.extend(
+                        _console_script_errors(
+                            zf.read(entry_points).decode("utf-8", errors="replace"), entry_points
+                        )
                     )
     except zipfile.BadZipFile as exc:
         return [f"invalid wheel zip archive {wheel}: {exc}"]

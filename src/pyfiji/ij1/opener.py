@@ -329,7 +329,7 @@ def refuse_compression(code: int, page: int) -> None:
         raise CompressionNotAvailable(
             f"page {page} is LZW-compressed (TIFF compression {code}). ij1 reads "
             "it and tifffile cannot without `imagecodecs`: run "
-            '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+            '`pip install "fijera[codecs]"` to install LZW codec support. '
             "ADR 0012")
     raise NotTranscribed(
         f"page {page} uses TIFF compression {code}, which ij1 does not read "
@@ -1063,7 +1063,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                     raise CompressionNotAvailable(
                         f"page {slice_index} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
-                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
                     ) from exc
             return [plane], header
@@ -1091,7 +1091,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                     raise CompressionNotAvailable(
                         f"page {i + 1} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
-                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
                     ) from exc
             out.append(plane)
@@ -2324,6 +2324,41 @@ def _normalize_planar_page(page_arr: np.ndarray, header: TiffHeader) -> np.ndarr
     return page_arr
 
 
+def _normalize_samples(page_arr: np.ndarray) -> np.ndarray:
+    """The three sample types `ImageReader` converts on the way in, as tifffile hands them.
+
+    tifffile returns the TIFF's own sample type; ij1's readers return the processor's.
+    Each arm is the `ImageReader` method `FileOpener.readPixels` dispatches to for the
+    `fileType` `_file_type` derives from the same tags, and matches the raw-file port in
+    `image_reader.py` statement for statement:
+
+    * **`int16`** (`GRAY16_SIGNED`) — `read16bitImage`'s `+32768`
+      (`ImageReader.java:131-145`), arithmetic modulo 65536 into a `short[]` that
+      `ShortProcessor` reads as unsigned; `ImageReader.read_16bit_image`'s
+      `values + np.uint16(32768)`. The calibration that maps it back is
+      `set_calibration`'s first arm (`FileOpener.java:391-394`).
+    * **`int32` and `uint32`** (`GRAY32_INT`) — `read32bitImage`'s `else pixels[i] = tmp`
+      (`:240-241`), where `tmp` is a Java `int`. TiffDecoder never produces
+      `GRAY32_UNSIGNED` (`TiffDecoder.java:432-433`, `:541-543`), so an unsigned 32-bit
+      TIFF is read **signed**: `0x80000001` opens as `-2147483647`. Hence the view.
+    * **`bool`** (`BITMAP`) — `read1bitImage`'s `? 255 : 0` (`:772-794`). tifffile has
+      already unpacked high bit first and dropped each row's padding bits, which is
+      `scan = ceil(width/8)` and the `index<pixels.length` guard. The value is the *bit*,
+      not the photometric reading of it: MINISWHITE is the inverting LUT `_open_tiff`
+      attaches, never a second inversion of the pixels.
+    """
+    if page_arr.dtype.byteorder not in ("=", "|"):
+        # A big-endian `>i2` compares unequal to `np.int16`; native first, or no arm fires.
+        page_arr = page_arr.astype(page_arr.dtype.newbyteorder("="), copy=False)
+    if page_arr.dtype == np.int16:
+        return page_arr.view(np.uint16) + np.uint16(32768)
+    if page_arr.dtype in (np.int32, np.uint32):
+        return page_arr.view(np.int32).astype(np.float32)
+    if page_arr.dtype == np.bool_:
+        return page_arr.astype(np.uint8) * np.uint8(255)
+    return page_arr
+
+
 def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     """The shared body — ij1's `openTiff2` plus `FileOpener`'s header work.
 
@@ -2337,7 +2372,7 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     pages, header = result
     if not pages:
         raise ValueError(f"{name}: no pages")
-    pages = [_normalize_planar_page(p, header) for p in pages]
+    pages = [_normalize_samples(_normalize_planar_page(p, header)) for p in pages]
     if any(p.ndim > 5 for p in pages):
         max_ndim = max(p.ndim for p in pages)
         raise NotTranscribed(
@@ -3243,6 +3278,14 @@ def set_calibration(imp, header):
     """
     cal = imp.calibration
     props = header.props
+
+    # :391-394 — the signed 16-bit calibration, **before** anything the description says,
+    # so a `vunit`/`cf` pair below still overrides it exactly as ij1's `setFunction` would.
+    # `_normalize_samples` added the 32768 this subtracts back out. Guarded on GRAY16 as
+    # `Calibration.setImage` guards on `bitDepth==16`: a virtual open hands this a GRAY32
+    # image of the *unshifted* int16 values, which a -32768 offset would corrupt.
+    if header.file_type == TYPE_GRAY16_SIGNED and imp.image_type == GRAY16:
+        cal.set_signed_16bit()
 
     # -- decodeDescriptionString's mutations, FileOpener.java:617-645 ----------
     unit = header.unit

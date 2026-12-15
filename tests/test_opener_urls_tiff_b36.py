@@ -595,5 +595,9 @@ def test_invalid_and_unsupported_ij1_guards_remain_honest(tmp_path):
     with pytest.raises(NotTranscribed, match="getFileType returned"):
         opener.open_image(unk_path)
 
-    with pytest.raises(NotTranscribed, match="int32"):
-        opener._image_type(np.zeros((1, 4, 4), dtype=np.int32), "bad.tif")
+    # int16, int32/uint32 and bool are converted before `_image_type` sees them (W15.2,
+    # `tests/test_tiff_numeric_w15.py`); what reaches it unconverted is still refused.
+    with pytest.raises(NotTranscribed, match="float64"):
+        opener._image_type(np.zeros((1, 4, 4), dtype=np.float64), "bad.tif")
+    with pytest.raises(NotTranscribed, match="int64"):
+        opener._image_type(np.zeros((1, 4, 4), dtype=np.int64), "bad.tif")

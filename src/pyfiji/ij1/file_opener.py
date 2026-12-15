@@ -704,13 +704,18 @@ class FileOpener:
         two statements a `FileInfo` answers that a `TiffHeader` cannot, and then a
         delegation:
 
-        1. `:391-394`, the signed 16-bit calibration. It reads `fi.fileType` — a field
-           `TiffHeader` carries as `file_type` but `opener.set_calibration` never consults,
-           because tifffile reports a signed 16-bit TIFF as `int16` and `opener._file_type`
-           has no arm for it. `Raw...`'s `16-bit Signed` is the only door in this port that
-           reaches `Calibration.setSigned16BitCalibration`.
+        1. `:391-394`, the signed 16-bit calibration, reads `fi.fileType` — which
+           `_header_for` carries across as `TiffHeader.file_type`, and which
+           `opener.set_calibration` tests **first**, before any description property can
+           set a function of its own. So it is delegated with the rest rather than spelt
+           here as well: one call site, one order. `opener._file_type` derives
+           `GRAY16_SIGNED` from SampleFormat (`TiffDecoder.java:541-549`) and
+           `opener._normalize_samples` adds the 32768 (`ImageReader.java:131-145`), so a
+           signed 16-bit TIFF reaches `Calibration.setSigned16BitCalibration` through
+           `File ▸ Open` as well as `Raw...`'s `16-bit Signed`.
         2. `:395`, `decodeDescriptionString(fi)`, which **mutates the FileInfo** — see
-           `decode_description_string` below.
+           `decode_description_string` below. It touches no calibration field, so running
+           it before the signed arm rather than after changes nothing.
         3. `:398-482`, which is arithmetic over the description's properties and the
            spatial tags. Delegated to `opener.set_calibration` through a `TiffHeader`
            carrying this `FileInfo`'s own fields, rather than respelt.
@@ -730,8 +735,7 @@ class FileOpener:
         conjunct. That is the whole of what `Raw...`'s cell runs through this method.
         """
         fi = self.fi
-        if fi.file_type == fi_module.GRAY16_SIGNED:               # :391
-            imp.calibration.set_signed_16bit()                    # :393
+        # :391-394 run inside the delegation below, as its first statement.
         self.decode_description_string(fi)                        # :395
         # `:433-434`, and it is the **fourth** statement a `FileInfo` answers that a
         # `TiffHeader` cannot: ij1 reads `fi.frameInterval` here where

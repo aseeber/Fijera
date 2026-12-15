@@ -272,3 +272,55 @@ def test_readme_links_and_release_highlights():
         "licenses/OFL-1.1.txt",
     ):
         assert (ROOT / rel).is_file(), f"linked file missing: {rel}"
+
+
+def test_changelog_unreleased_precedes_v050_with_wave_markers():
+    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-19 milestones."""
+    raw = (ROOT / "CHANGELOG.md").read_bytes()
+    assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
+    text = raw.decode("utf-8")
+    assert text.count("## [Unreleased]") == 1
+    start = text.index("## [Unreleased]")
+    end = text.index("## [0.5.0] - 2026-12-07")
+    assert start < end
+    section = text[start:end]
+    for marker in ("108", "21", "validate_scoreboard.py", "ZIP64", "200", "117/240"):
+        assert marker in section, f"[Unreleased] missing {marker!r}"
+    assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
+
+
+def test_handover_and_scripting_reflect_wave_19():
+    """handover.md and scripting.md carry Wave 19 counts, keep section 2 rules, and link cleanly."""
+    for rel in ("docs/agents/handover.md", "docs/scripting.md"):
+        path = ROOT / rel
+        raw = path.read_bytes()
+        assert b"\r\n" not in raw, f"{rel} must use LF line endings"
+        text = raw.decode("utf-8")
+        assert "13 of them" not in text and "90 `NotTranscribed`" not in text
+        for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+            target = match.group(1).split("#", 1)[0].strip()
+            if not target or "://" in target or target.startswith("mailto:"):
+                continue
+            resolved = (path.parent / target).resolve()
+            assert resolved.exists(), f"{rel} broken link: {target!r} -> {resolved}"
+
+    scripting = (ROOT / "docs" / "scripting.md").read_text(encoding="utf-8")
+    assert "14 of them" in scripting
+
+    handover = (ROOT / "docs" / "agents" / "handover.md").read_text(encoding="utf-8")
+    for expected in (
+        "## 2. Hard rules",
+        "Never launch Fiji or ImageJ with a window",
+        "`C:\\Utility\\Fiji.app`",
+        "~/.imagej/IJ_Prefs.txt",
+        "`hel1.tif`",
+        "`smFRETAnalyzer-1.0.0-SNAPSHOT.jar`",
+        "`AGENTS.md`",
+        "--no-verify",
+        "`81`",
+        "`108/108`",
+        "`200`",
+        "validate_scoreboard.py",
+        "BATCH_GATE_PYTEST_CAP",
+    ):
+        assert expected in handover, f"handover.md missing {expected!r}"

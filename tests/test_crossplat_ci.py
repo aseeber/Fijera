@@ -29,6 +29,55 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_lgpl_about_notice.py",
     "tests/test_fast_gate.py",
     "tests/test_crossplat_ci.py",
+    # Admitted to Tier-1 in Wave 14 (W5-12 test files plus three modified offline files).
+    "tests/test_line_float_bounds_w5.py",
+    "tests/test_opener_zip_stream_w5.py",
+    "tests/test_avi2_index_w6.py",
+    "tests/test_macro_fidelity_w6.py",
+    "tests/test_threshold_dispatch_w6.py",
+    "tests/test_tiff_utf16_w6.py",
+    "tests/test_avi_offset_wrap_w7.py",
+    "tests/test_ij_table_lifecycle_w7.py",
+    "tests/test_oval_maxima_w7.py",
+    "tests/test_ij_conformance_diagnostics.py",
+    "tests/test_ome_roundtrip_w9.py",
+    "tests/test_reader_axes_w10.py",
+    "tests/test_ij_conformance_ci_w11.py",
+    "tests/test_reproduce_validation.py",
+    "tests/test_unpatched_oracle_w11.py",
+    "tests/test_validation_examples_w12.py",
+    "tests/test_bench_core.py",
+    "tests/test_ij_conformance.py",
+    "tests/test_virtual_stack.py",
+    # Admitted in Stage 2 (W19.3): fast pure-Python files measured at <~3s each.
+    "tests/test_png_writer.py",
+    "tests/test_tiff_numeric_w15.py",
+    "tests/test_zip_output_stream.py",
+    "tests/test_workflow_scoreboard.py",
+    "tests/test_fijera_alias_order.py",
+    "tests/test_ij_command_dialogs.py",
+    "tests/test_ij_calibration_options.py",
+    "tests/test_zarr_reader_integrity.py",
+    "tests/test_commands.py",
+    "tests/test_composite_image.py",
+    "tests/test_dicom.py",
+    "tests/test_fft.py",
+    "tests/test_fitter.py",
+    "tests/test_generic_dialog.py",
+    "tests/test_hyper_stack_maker.py",
+    "tests/test_lut_loader.py",
+    "tests/test_memory_monitor.py",
+    "tests/test_non_blocking_dialogs.py",
+    "tests/test_prefs.py",
+    "tests/test_results_table.py",
+    "tests/test_roi.py",
+    "tests/test_roi_decoder.py",
+    "tests/test_toolbar.py",
+    "tests/test_undo.py",
+    "tests/test_opener_missing_file.py",
+    "tests/test_unknown_run_command.py",
+    "tests/test_macro_1_54p_fidelity.py",
+    "tests/test_clipboard.py",
 )
 
 
@@ -94,10 +143,10 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
         assert pkg in text, f"ci.yml missing Ubuntu dependency {pkg}"
     assert "QT_QPA_PLATFORM=offscreen" in text
 
-    # Workflow scoreboard check (0 wrong, 0 error, 0 absent) + Tier-1 fast pytest suite
+    # Workflow scoreboard check delegated to the strict validator + Tier-1 fast pytest suite
     assert "workflows/run.py" in text
-    for outcome in ("wrong", "error", "absent"):
-        assert outcome in text
+    assert "workflows/validate_scoreboard.py" in text
+    assert "wrong != 0 or error != 0 or absent != 0" not in text
     for test_path in EXPECTED_TIER1_FAST_TESTS:
         assert test_path in text, f"ci.yml missing Tier-1 fast test {test_path}"
 
@@ -128,6 +177,10 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     files = conftest.tier1_files()
     ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
     assert {"test_provenance.py", "test_api.py", "test_crossplat_ci.py"} <= files
+    # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
+    # (not `== 172`) lets later admissions land without breaking this check.
+    assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
+    assert len(files) >= 200, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
@@ -260,3 +313,22 @@ def test_ui_fonts_cross_platform_fallback_chain_and_resolution(tmp_path: pathlib
             live_resolved,
             *[fam for fam in ui_fonts.fallback_families() if fam != live_resolved],
         ]
+
+
+def test_formats_zarr_job_and_bare_tier1_install_purity() -> None:
+    """`formats-zarr` covers zarr 2 and 3; the ordinary test/headless jobs never install optional readers."""
+    text = CI_WORKFLOW.read_text(encoding="utf-8")
+    start = text.index("\n  formats-zarr:\n")
+    end = text.index("\n  packaging:\n")
+    zarr_job = text[start:end]
+    assert '"zarr>=2.16,<3"' in zarr_job and '"zarr>=3,<4"' in zarr_job
+    assert "fail-fast: false" in zarr_job
+    assert 'pip install "${{ matrix.zarr-spec }}"' in zarr_job
+    assert "tests/test_ome_zarr_writer.py" in zarr_job
+    assert "tests/test_zarr_reader_integrity.py" in zarr_job
+    test_job = text[text.index("\n  test:\n"):start]
+    headless_job = text[text.index("\n  headless:\n"):]
+    for job in (test_job, headless_job):
+        for line in job.splitlines():
+            if "pip install" in line:
+                assert not re.search(r"\b(zarr|nd2|czifile|readlif)\b", line), line

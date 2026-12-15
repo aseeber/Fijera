@@ -42,23 +42,7 @@ t_wf1=$(date +%s)
 wf_secs=$((t_wf1 - t_wf0))
 
 wf_grade_rc=0
-wf_summary="$(py -c "
-import collections, json, pathlib, sys
-sb = pathlib.Path(sys.argv[1]) / 'scoreboard.json'
-if not sb.exists():
-    print('missing scoreboard.json')
-    sys.exit(2)
-data = json.loads(sb.read_text(encoding='utf-8'))
-steps = data.get('steps', [])
-counts = collections.Counter(r.get('outcome') for r in steps)
-wrong = counts.get('wrong', 0)
-err = counts.get('error', 0)
-passed = counts.get('pass', 0)
-graded = len([r for r in steps if r.get('outcome') not in ('needs-network', 'ungraded')])
-print(f'workflows: {passed}/{graded} graded passed ({len(steps)} total; wrong={wrong}, error={err}, refused={counts.get(\"refused\", 0)}, absent={counts.get(\"absent\", 0)})')
-if wrong or err:
-    sys.exit(1)
-" "$wf_out_win")" || wf_grade_rc=$?
+wf_summary="$(py workflows/validate_scoreboard.py "$wf_out_win/scoreboard.json")" || wf_grade_rc=$?
 
 # 2. Tier-1 fast pytest slice + any caller-supplied test paths
 t_pt0=$(date +%s)

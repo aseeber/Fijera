@@ -88,6 +88,17 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "ij",
 )
 
+#: Extra modules an *installed* artifact must import cleanly (run via `check_display_free_imports`
+#: given ``cwd=<temp dir>``). Kept apart from `PUBLIC_DISPLAY_FREE_MODULES`, whose 38-module
+#: contract and the default 6-check run are unchanged.
+INSTALLED_ARTIFACT_PROBE_MODULES = (
+    "fijera",
+    "fijera.api",
+    "pyfiji",
+    "pyfiji.api",
+    "ij",
+)
+
 
 def _ensure_src_on_path() -> None:
     src_str = str(SRC_DIR)
@@ -95,8 +106,17 @@ def _ensure_src_on_path() -> None:
         sys.path.insert(0, src_str)
 
 
-def _subprocess_env() -> dict[str, str]:
+def _subprocess_env(*, clear_pythonpath: bool = False) -> dict[str, str]:
+    """Environment for probe subprocesses.
+
+    By default ``src/`` is put on ``PYTHONPATH`` (checkout checks). ``clear_pythonpath=True``
+    removes ``PYTHONPATH`` instead, so an installed wheel or bundle is probed without
+    source-tree leakage.
+    """
     env = os.environ.copy()
+    if clear_pythonpath:
+        env.pop("PYTHONPATH", None)
+        return env
     src_str = str(SRC_DIR)
     existing = env.get("PYTHONPATH", "")
     if existing:
@@ -106,6 +126,28 @@ def _subprocess_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+def run_isolated_probe(
+    code: str,
+    *,
+    cwd: pathlib.Path,
+    python: str | None = None,
+    timeout: int = 60,
+) -> subprocess.CompletedProcess[str]:
+    """Run ``code`` with ``PYTHONPATH`` cleared from ``cwd`` (a non-checkout temp dir).
+
+    For verifying an installed wheel / artifact: neither ``src/`` nor the checkout root is
+    importable by accident.
+    """
+    return subprocess.run(
+        [python or sys.executable, "-c", code],
+        cwd=str(cwd),
+        env=_subprocess_env(clear_pythonpath=True),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
 
 
 def _load_build_onefolder() -> Any:
@@ -200,11 +242,20 @@ def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[st
     return errors
 
 
-def check_display_free_imports() -> list[str]:
-    """Verify public modules import cleanly in a fresh subprocess without PySide6."""
+def check_display_free_imports(
+    modules: tuple[str, ...] = PUBLIC_DISPLAY_FREE_MODULES,
+    *,
+    cwd: pathlib.Path | None = None,
+) -> list[str]:
+    """Verify public modules import cleanly in a fresh subprocess without PySide6.
+
+    The default probes ``modules`` against ``src/`` from the checkout. With ``cwd`` given
+    (a non-checkout temp dir) it probes an installed artifact: ``PYTHONPATH`` is cleared and
+    nothing from ``src/`` is injected.
+    """
     probe = (
         "import importlib, sys\n"
-        f"mods = {PUBLIC_DISPLAY_FREE_MODULES!r}\n"
+        f"mods = {tuple(modules)!r}\n"
         "for m in mods:\n"
         "    importlib.import_module(m)\n"
         "qt = sorted(m for m in sys.modules if m.startswith('PySide6'))\n"
@@ -212,14 +263,17 @@ def check_display_free_imports() -> list[str]:
         "    print('unexpected PySide6 imports: ' + ', '.join(qt), file=sys.stderr)\n"
         "    raise SystemExit(2)\n"
     )
-    proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_subprocess_env(),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    if cwd is not None:
+        proc = run_isolated_probe(probe, cwd=cwd, timeout=30)
+    else:
+        proc = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(REPO_ROOT),
+            env=_subprocess_env(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
         return [f"display-free import probe failed: {detail}"]
@@ -350,6 +404,9 @@ def run_release_checks(
 
     if dist_path is not None:
         dist_errs = list(build_onefolder.verify_bundle(dist_path))
+        dist_errs += build_onefolder.find_missing_dependency_licenses(
+            pathlib.Path(dist_path) / "fijera"
+        )
         _record("one-folder dist", dist_errs, f"{dist_path} verified")
 
     return summary, all_errors
