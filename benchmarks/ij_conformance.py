@@ -461,6 +461,9 @@ if (job.patch) {
     if (job.fix_roimanager !== false) {
         useCallback = true;
     }
+    if (job.fix_headless_clipboard !== false || job.fix_headless_histogram !== false) {
+        useCallback = true;
+    }
     if (useCallback) {
         var applying = false;
         try {
@@ -477,6 +480,12 @@ if (job.patch) {
             // when patchTables is off (:504), which leaves the patch unapplied, not failed.
             var rmNote = job.fix_roimanager === false ? "rm=skipped"
                 : (patchTables ? "rm=FAILED-callback-not-run" : "rm=skipped-no-tables");
+            // The clipboard and histogram bridges follow the same rule (own try/catch, own
+            // note). A skipped note must not contain FAILED: _driver_errors flags that word.
+            var clipNote = job.fix_headless_clipboard === false ? "clip=skipped"
+                : (patchTables ? "clip=FAILED-callback-not-run" : "clip=skipped-no-tables");
+            var histNote = job.fix_headless_histogram === false ? "hist=skipped"
+                : (patchTables ? "hist=FAILED-callback-not-run" : "hist=skipped-no-tables");
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
             var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
@@ -733,6 +742,122 @@ if (job.patch) {
                     } catch (e) {
                         tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
+                    // Headless String.copy / String.paste / List.copyResults (Functions.java:5059-5085):
+                    // the system clipboard throws HeadlessException, so it becomes an in-JVM string.
+                    // Own try/catch and note; every rewrite is guarded on isHeadless().
+                    if (job.fix_headless_clipboard !== false) {
+                        try {
+                            var fld = Java.type("javassist.CtField");
+                            funcs.addField(fld.make("public static String _ijcClip;", funcs));
+                            // Functions.java:5059-5065
+                            funcs.getDeclaredMethod("copyStringToClipboard").insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  _ijcClip = getStringArg(); return null; }");
+                            // Functions.java:5067-5075
+                            funcs.getDeclaredMethod("getClipboardContents").insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  interp.getParens(); return _ijcClip==null ? \"\" : _ijcClip; }");
+                            // Functions.java:5077-5085 with IJ.java:639-641 and TextPanel.java:768-812,814-822
+                            funcs.getDeclaredMethod("copyResults").insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  interp.getParens();" +
+                                "  ij.measure.ResultsTable rt = (ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(\"Results\");" +
+                                "  if (rt==null) interp.error(\"No results\");" +
+                                "  int[] p = rt._headlessPanel();" +
+                                "  int ss = p[0]; int se = p[1]; int n = p[2];" +
+                                "  boolean all = (ss==-1 || se==-1);" +
+                                "  if (all) { ss = 0; se = n-1; if (se-ss+1<=0) return null; }" +
+                                "  String labels = (String)ij.measure.ResultsTable._headlessHeadings.get(rt);" +
+                                "  StringBuffer sb = new StringBuffer();" +
+                                "  boolean hasRN = rt.showRowNumbers();" +
+                                "  if (ij.Prefs.copyColumnHeaders && labels!=null && !labels.equals(\"\") && ss==0 && se==n-1) {" +
+                                "    String s0 = labels;" +
+                                "    if (hasRN && ij.Prefs.noRowNumbers) { int ix = s0.indexOf(\"\\t\"); if (ix!=-1) s0 = s0.substring(ix+1); }" +
+                                "    sb.append(s0); sb.append('\\n');" +
+                                "  }" +
+                                "  for (int i=ss; i<=se; i++) {" +
+                                "    String s = rt.getRowAsString(i);" +
+                                "    if (s.endsWith(\"\\t\")) s = s.substring(0, s.length()-1);" +
+                                "    if (hasRN && ij.Prefs.noRowNumbers && labels!=null && !labels.equals(\"\")) {" +
+                                "      int ix = s.indexOf(\"\\t\"); if (ix!=-1) s = s.substring(ix+1);" +
+                                "    }" +
+                                "    sb.append(s);" +
+                                "    if (i<se || se>ss) sb.append('\\n');" +
+                                "  }" +
+                                "  _ijcClip = sb.toString();" +
+                                "  if (all) { p[0] = -1; p[1] = -1; }" +
+                                "  return null;" +
+                                "}");
+                            // IJ.java:639-641: textPanel!=null means a Results window is open.
+                            clipNote = "clip=headless-ok";
+                        } catch (e) {
+                            clipNote = "clip=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        }
+                    }
+                    // Headless HistogramWindow shell (HistogramWindow.java:57-72 minus super(plot), which
+                    // reaches Frame.<init>). Same ReflectionFactory allocation as the RoiManager shell.
+                    // Only the AWT peer constructor is skipped; list/XValues/YValues are IJ1's own.
+                    if (job.fix_headless_histogram !== false) {
+                        try {
+                            var hwCt = getCt.invoke(hacker, "ij.gui.HistogramWindow");
+                            var hpCt = getCt.invoke(hacker, "ij.gui.HistogramPlot");
+                            var hFld = Java.type("javassist.CtField");
+                            var hMeth = Java.type("javassist.CtNewMethod");
+                            hwCt.addField(hFld.make("public static java.util.IdentityHashMap _ijcWins = new java.util.IdentityHashMap();", hwCt));
+                            // HistogramWindow.java:57-72 minus super(plot) (ImageWindow -> Frame peer).
+                            hwCt.addMethod(hMeth.make(
+                                "public static ij.gui.HistogramWindow _ijcNew(ij.gui.HistogramPlot plot, ij.ImagePlus srcImp) {" +
+                                "  ij.gui.HistogramWindow hw = null;" +
+                                "  try {" +
+                                "    sun.reflect.ReflectionFactory rf = sun.reflect.ReflectionFactory.getReflectionFactory();" +
+                                "    java.lang.reflect.Constructor oc = Object.class.getDeclaredConstructor(new Class[0]);" +
+                                "    java.lang.reflect.Constructor k = rf.newConstructorForSerialization(ij.gui.HistogramWindow.class, oc);" +
+                                "    hw = (ij.gui.HistogramWindow)k.newInstance(new Object[0]);" +
+                                "    java.lang.reflect.Field tf = java.awt.Frame.class.getDeclaredField(\"title\");" +
+                                "    tf.setAccessible(true); tf.set(hw, plot.getTitle());" +
+                                "  } catch (Exception e) { throw new RuntimeException(\"alloc \"+e); }" +
+                                "  hw.srcImageID = srcImp.getID(); hw.frame = plot.frame; hw.histogram = plot.histogram;" +
+                                "  hw.cal = plot.cal; hw.stats = plot.stats; hw.yMax = plot.yMax;" +
+                                "  return hw;" +
+                                "}", hwCt));
+                            // HistogramPlot.java:369-381 with the window shell instead of the Frame.
+                            hpCt.getDeclaredMethod("show").insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  ij.gui.HistogramWindow hw = ij.gui.HistogramWindow._ijcNew(this, ij.WindowManager.getImage(srcImageID));" +
+                                "  ij.gui.HistogramWindow._ijcWins.put(this, hw);" +
+                                "  try {" +
+                                "    ij.measure.ResultsTable rt = hw.getResultsTable();" +
+                                "    int col = rt.getColumnIndex(\"value\"); float[] xv = rt.getColumn(col);" +
+                                "    col = rt.getColumnIndex(\"count\"); float[] yv = rt.getColumn(col);" +
+                                "    setProperty(\"XValues\", xv); setProperty(\"YValues\", yv);" +
+                                "  } catch (Exception e) {}" +
+                                "  super.show();" +
+                                "  return;" +
+                                "}");
+                            // Functions.java:7300-7313: the window is the shell registered above.
+                            funcs.getDeclaredMethod("tableList").insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  ij.ImagePlus img0 = ij.WindowManager.getCurrentImage();" +
+                                "  if (img0!=null) {" +
+                                "    Object hw0 = ij.gui.HistogramWindow._ijcWins.get(img0);" +
+                                "    if (hw0!=null) { ((ij.gui.HistogramWindow)hw0).showList(); return null; }" +
+                                "  }" +
+                                "}");
+                            // Histogram.java:131: the headless dialog has no Checkbox vector.
+                            var hgEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                            var hgCall = Java.type("javassist.expr.MethodCall");
+                            getCt.invoke(hacker, "ij.plugin.Histogram").getDeclaredMethod("showDialog",
+                                Java.to([getCt.invoke(hacker, "ij.ImagePlus")], "javassist.CtClass[]")).instrument(new hgEditor({
+                                edit: function (m) {
+                                    if (m instanceof hgCall && m.getClassName() === "java.util.Vector" && m.getMethodName() === "elementAt")
+                                        m.replace("if (java.awt.GraphicsEnvironment.isHeadless() && $0==null) $_ = null; else $_ = $proceed($$);");
+                                }
+                            }));
+                            histNote = "hist=headless-ok";
+                        } catch (e) {
+                            histNote = "hist=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        }
+                    }
                     // Headless RoiManager. RoiManager extends PlugInFrame extends java.awt.Frame
                     // (RoiManager.java:30, PlugInFrame.java:8). Both RoiManager() (:88) and
                     // RoiManager(boolean) (:107) call super("ROI Manager"), which reaches
@@ -837,6 +962,8 @@ if (job.patch) {
             hgdNote += imageNote + nonblockingNote;
             if (tablesNote) hgdNote += " " + tablesNote;
             if (rmNote) hgdNote += " " + rmNote;
+            if (clipNote) hgdNote += " " + clipNote;
+            if (histNote) hgdNote += " " + histNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
             if (applying) {
@@ -853,6 +980,52 @@ if (job.patch) {
             patchNote = "preinit-ok";
         } catch (e) {
             patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+        }
+    }
+    // Analyze>Color Table: LUT_Editor.run builds four Buttons and a Panel before the dialog
+    // (LUT_Editor.java:44-58); new Button throws HeadlessException. Headless only, each
+    // Button is null and the null receiver/argument calls are skipped. ColorPanel, applyLUT
+    // and the dialog itself run unmodified. Its own block and note, so the cmd= marker stays.
+    if (job.fix_lut_editor !== false) {
+        try {
+            var CLL = Java.type("java.lang.ClassLoader");
+            var flcl = CLL.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flcl.setAccessible(true);
+            if (flcl.invoke(loader, "ij.plugin.LUT_Editor") !== null) {
+                hgdNote += " lut=FAILED-already-loaded";
+            } else {
+                var lutPool = new (Java.type("javassist.ClassPool"))(true);
+                lutPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var LutNew = Java.type("javassist.expr.NewExpr");
+                var LutCall = Java.type("javassist.expr.MethodCall");
+                var LutEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var lutHits = {n: 0};
+                var lutCt = lutPool.get("ij.plugin.LUT_Editor");
+                lutCt.getDeclaredMethod("run").instrument(new LutEditor({
+                    edit: function (e) {
+                        if (e instanceof LutNew) {
+                            if (e.getClassName() === "java.awt.Button") {
+                                e.replace("if (java.awt.GraphicsEnvironment.isHeadless()) $_ = null; else $_ = $proceed($$);");
+                                lutHits.n++;
+                            }
+                        } else if (e instanceof LutCall) {
+                            var lutName = e.getMethodName();
+                            if (lutName === "addActionListener" && e.getClassName().indexOf("java.awt.") === 0) {
+                                e.replace("if (!(java.awt.GraphicsEnvironment.isHeadless() && $0==null)) $proceed($$);");
+                                lutHits.n++;
+                            } else if (lutName === "add" && e.getSignature().indexOf("(Ljava/awt/Component;)") === 0) {
+                                e.replace("if (java.awt.GraphicsEnvironment.isHeadless() && $1==null) $_ = null; else $_ = $proceed($$);");
+                                lutHits.n++;
+                            }
+                        }
+                    }
+                }));
+                if (lutHits.n == 0) throw new Error("LUT_Editor.run has no Button call");
+                lutCt.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " lut=lut-editor-ok";
+            }
+        } catch (e) {
+            hgdNote += " lut=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
     // Command dialogs that reach into the AWT fields of their GenericDialog. The
@@ -981,6 +1154,24 @@ if (job.patch) {
                         "if ($_ && java.awt.GraphicsEnvironment.isHeadless() &&" +
                         "    ij.measure.ResultsTable._headlessTables.get(\"Results\")!=null)" +
                         "  ((ij.measure.ResultsTable)ij.measure.ResultsTable._headlessTables.get(\"Results\"))._headlessClearPanel();");
+                    // Analyzer's own IJ.isResultsWindow() sites (Analyzer.java:430,450 reset()
+                    // when it is false) read the emulated Results window. Scoped to Analyzer:
+                    // hooking IJ.isResultsWindow itself sends MeasurementsWriter.java:21-26 down
+                    // the null-TextPanel branch and saveAs("Results") writes nothing.
+                    var anEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                    var anCall = Java.type("javassist.expr.MethodCall");
+                    var anHits = 0;
+                    an.instrument(new anEditor({
+                        edit: function (m) {
+                            if (m instanceof anCall && m.getClassName() === "ij.IJ" && m.getMethodName() === "isResultsWindow") {
+                                m.replace("if (java.awt.GraphicsEnvironment.isHeadless())" +
+                                          " $_ = ij.measure.ResultsTable._headlessTables.get(\"Results\")!=null;" +
+                                          " else $_ = $proceed($$);");
+                                anHits++;
+                            }
+                        }
+                    }));
+                    if (anHits == 0) throw new Error("Analyzer has no IJ.isResultsWindow call");
                     hgdNote += " rw=headless-tables-ok";
                 }
                 rtc.toClass(loader, LegacyInjector.class.getProtectionDomain());
