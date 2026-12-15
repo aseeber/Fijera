@@ -83,25 +83,39 @@ def load(path: pathlib.Path = ASSET) -> list[str]:
     return path.read_text(encoding="utf-8").splitlines()
 
 
-def problems(rows: list[str]) -> list[str]:
-    """Everything the table has to be for `getDictionary()`'s positional split to work."""
-    out = []
+def findings(rows: list[str] | None = None, digest: str | None = None,
+             fresh: list[str] | None = None) -> list[str]:
+    """Every complaint about the table, each tagged. `fresh=None` means no ij1 source."""
+    bad: list[str] = []
+    if rows is None:
+        rows = load()
+    if digest is None:
+        digest = hashlib.sha256(_normalized_bytes(ASSET)).hexdigest()
     if len(rows) != 5126:
-        out.append(f"expected 5126 entries, got {len(rows)}")
+        bad.append(f"count: expected 5126 entries, got {len(rows)}")
     seen = {}
     for i, row in enumerate(rows):
         if len(row) < 11 or row[8] != "=":
-            out.append(f"line {i + 1}: not `XXXXXXXX=VR…`: {row!r}")
+            bad.append(f"shape: line {i + 1}: not `XXXXXXXX=VR…`: {row!r}")
             continue
         key, value = row[:8], row[9:]
         if not re.fullmatch(r"[0-9A-Fx]{8}", key):
-            out.append(f"line {i + 1}: key {key!r} is not eight hex digits or `x`")
+            bad.append(f"key: line {i + 1}: key {key!r} is not eight hex digits or `x`")
         if value[:2] not in VR_NAMES:
-            out.append(f"line {i + 1}: {value[:2]!r} is not a VR")
+            bad.append(f"vr: line {i + 1}: {value[:2]!r} is not a VR")
         if key in seen:
-            out.append(f"line {i + 1}: key {key} repeats line {seen[key] + 1}")
+            bad.append(f"dup: line {i + 1}: key {key} repeats line {seen[key] + 1}")
         seen[key] = i
-    return out
+    if digest != DIGEST:
+        bad.append(f"digest: {digest} != pinned {DIGEST}")
+    if fresh is not None and fresh != rows:
+        bad.append(f"drift: re-extracted {len(fresh)} entries differ from the asset")
+    return bad
+
+
+def problems(rows: list[str]) -> list[str]:
+    """Everything the table has to be for `getDictionary()`'s positional split to work."""
+    return findings(rows, digest=DIGEST)
 
 
 def main(argv):
@@ -114,7 +128,6 @@ def main(argv):
 
     rows = load()
     digest = hashlib.sha256(_normalized_bytes(ASSET)).hexdigest()
-    bad = problems(rows)
     wildcards = [r for r in rows if "x" in r[:8]]
 
     if "--check" not in argv:
@@ -125,19 +138,13 @@ def main(argv):
               f"(the VR and nothing else)")
         return 0
 
+    fresh = extract(JAVA) if JAVA.exists() else None
+    bad = findings(rows, digest, fresh)
     for line in bad:
         print("  BAD", line)
-    if digest != DIGEST:
-        print(f"  BAD digest {digest} != pinned {DIGEST}")
-        bad.append("digest")
-    if JAVA.exists():
-        fresh = extract(JAVA)
-        if fresh != rows:
-            print(f"  BAD re-extracted {len(fresh)} entries differ from the asset")
-            bad.append("drift")
-        else:
-            print(f"  ok  re-extracted from {JAVA.name} and identical")
-    else:
+    if fresh is not None and not any(b.startswith("drift") for b in bad):
+        print(f"  ok  re-extracted from {JAVA.name} and identical")
+    elif fresh is None:
         print(f"  --  no ij1 source at {JAVA.relative_to(ROOT)}; digest only")
     if bad:
         return 1
