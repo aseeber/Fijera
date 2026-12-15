@@ -24,6 +24,8 @@ failure mode and it is not the one people expect.
 """
 from __future__ import annotations
 
+import copy
+import functools
 import pathlib
 import re
 import sys
@@ -35,6 +37,47 @@ import claim_audit as ca
 import command_survey as cs
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _what_the_audit_reads() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every function, path and pattern in `claim_audit`, plus strong refs.
+
+    A test that swaps a helper (`gapped_rows`, `owed_by_a_prose_ruling`, ...) changes this, so
+    it misses the cache and reaches the real audit with its swap in place. The strong refs are
+    held beside the key so CPython cannot hand a freed lambda's address to a later swap.
+    """
+    objs = tuple(v for v in vars(ca).values()
+                 if callable(v) or isinstance(v, (pathlib.Path, tuple, str, frozenset))
+                 or hasattr(v, "pattern"))
+    return tuple(id(v) for v in objs), objs
+
+
+def _memoised_audit(real):
+    """`audit()` over the live tree, answered on a repeat from a deep copy of the first answer.
+
+    Three tests walk every tracked file for the same `Audit`. A call with a path list goes
+    straight to the real function, so every planted file still runs the real rule; every hit is
+    a deep copy, so no test can taint another through a result.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if args or kwargs:
+            return real(*args, **kwargs)
+        key, refs = _what_the_audit_reads()
+        if key not in seen:
+            seen[key] = (refs, real())
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _audit_the_live_tree_once():
+    patch = pytest.MonkeyPatch()
+    patch.setattr(ca, "audit", _memoised_audit(ca.audit))
+    yield
+    patch.undo()
 
 
 # ------------------------------------------------- 1. the tree agrees with itself
