@@ -12795,7 +12795,7 @@ print("METRIC prof_min=" + d2s(profMin, 4));
         ijm=r'''
 setBatchMode(false);
 methods = getList("threshold.methods");
-roiManager("Open", "{WORKDIR}/RoiSet_90.zip");
+open("{WORKDIR}/RoiSet_90.zip");
 nRois = roiManager("Count");
 roiManager("Select", 0);
 roiManager("Set Color", "yellow");

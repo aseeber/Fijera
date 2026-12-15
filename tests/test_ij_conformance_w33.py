@@ -167,11 +167,15 @@ def test_live_roimanager_specs_match_exactly_in_a_headless_jvm(tmp_path):
 
 
 # ----------------------------------------------------------------------------- W33.2 corpus idioms
-# Opener.java:1042-1045 refuses open(RoiSet.zip) in a batch-mode macro; RoiManager.multiCrop
-# (RoiManager.java:1380-1421) never calls mkdir() before FileSaver.java:127.
+# Opener.java:1042-1043 refuses open(RoiSet.zip) in batch-mode macros (specs 81 and 85), instructing
+# callers to use roiManager("Open", path). Spec 90 runs with setBatchMode(false) and stays untouched
+# as an honest headless NO-GO (Opener.java:1045 -> Interpreter.java:103-104 forces batchMode=true
+# inside the nested IJ.runMacro when IJ.getInstance()==null, discarding the ephemeral RoiManager).
+# RoiManager.multiCrop (RoiManager.java:1380-1421) never calls mkdir() before FileSaver.java:127
+# (specs 119 and 120).
 
 _IDIOM_SPECS = ("81_roimanager_styling_translate_zip", "85_rounded_make_rectangle_overlay_measure",
-                "90_batch_single_slice_roiset_qc_pipeline", "119_roimanager_multicrop_patch_extraction",
+                "119_roimanager_multicrop_patch_extraction",
                 "120_b32_end_to_end_patch_profile_od_pipeline")
 
 
@@ -182,10 +186,12 @@ def _spec_ijm(spec_id: str) -> str:
 
 
 def test_zip_specs_load_the_roiset_through_roimanager_open():
-    for sid in _IDIOM_SPECS[:3]:
+    for sid in _IDIOM_SPECS[:2]:
         ijm = _spec_ijm(sid)
-        assert 'roiManager("Open", ' in ijm, sid
-        assert "\nopen(zipPath);" not in ijm and 'open("{WORKDIR}/RoiSet_90.zip")' not in ijm, sid
+        assert 'roiManager("Open", zipPath);' in ijm, sid
+        assert "\nopen(zipPath);" not in ijm, sid
+    assert 'open("{WORKDIR}/RoiSet_90.zip");' in _spec_ijm(
+        "90_batch_single_slice_roiset_qc_pipeline")
 
 
 def test_multicrop_specs_make_their_output_directory_first():
