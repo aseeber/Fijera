@@ -133,11 +133,14 @@ def quoted(value):
 class Report:
     def __init__(self):
         self.failures = 0
+        self.pane = ""
+        self.failed: list[tuple[str, str]] = []
 
     def row(self, label, got, want, note=""):
         ok = got == want
         if not ok:
             self.failures += 1
+            self.failed.append((self.pane, label))
         mark = "  ok " if ok else "FAIL"
         print(f"  {mark}  {label:<34} {got!r}")
         if not ok:
@@ -342,6 +345,29 @@ PANES = {"menu": pane_menu, "filter": pane_filter, "labels": pane_labels,
          "sequence": pane_sequence}
 
 
+def findings(report=None) -> list[str]:
+    """One tagged complaint per pane with a failed row. `report` is injectable."""
+    if report is None:
+        report = Report()
+        for name, pane in PANES.items():
+            report.pane = name
+            pane(report)
+    got: dict[str, list[str]] = {}
+    for pane, label in report.failed:
+        got.setdefault(pane, []).append(label)
+    bad: list[str] = []
+    if got.get("menu"):
+        bad.append(f"menu: {len(got['menu'])} menu row(s) disagree: {got['menu'][:3]}")
+    if got.get("filter"):
+        bad.append(f"filter: {len(got['filter'])} filter row(s) disagree: {got['filter'][:3]}")
+    if got.get("labels"):
+        bad.append(f"labels: {len(got['labels'])} label row(s) disagree: {got['labels'][:3]}")
+    if got.get("sequence"):
+        bad.append(f"sequence: {len(got['sequence'])} sequence row(s) disagree: "
+                   f"{got['sequence'][:3]}")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
@@ -355,12 +381,13 @@ def main(argv=None):
     sys.path.insert(0, str(ROOT / "src"))
     report = Report()
     for name in (args.pane or list(PANES)):
+        report.pane = name
         if name == "sequence":
             PANES[name](report, digests=args.digests)
         else:
             PANES[name](report)
     print()
-    if report.failures:
+    if findings(report):
         print(f"{report.failures} mismatch(es) against the reference")
         return 1
     print("every comparable row agrees with Fiji")
