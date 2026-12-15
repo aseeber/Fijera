@@ -91,14 +91,38 @@ def test_the_recipes_still_make_the_pixels_the_reference_measured():
         assert ces.in_digest(name) == theirs, f"{name} is not the specimen ij1 measured"
 
 
+_DRIVEN = {}
+
+
+@pytest.fixture
+def one_drive_per_row(monkeypatch):
+    """Drive each reference row once for the two tier-1 tests that walk all of them.
+
+    `ces.divergences` and `ces.refusals` both call `ces.pyfiji_row` on every row, so the
+    546-row pass was paid twice (~22 s each, almost all of it in `image_statistics`).
+    The whole returned dict is kept, so both walks still see the status, the note and
+    every cell. Function-scoped and requested only by those two tests: the tier-2
+    experiments plant faults in `ce.*` and must drive the real, patched code each time.
+    """
+    real = ces.pyfiji_row
+
+    def memoised(row):
+        key = tuple(sorted(row.items()))
+        if key not in _DRIVEN:
+            _DRIVEN[key] = real(row)
+        return _DRIVEN[key]
+
+    monkeypatch.setattr(ces, "pyfiji_row", memoised)
+
+
 @pytest.mark.parametrize("group", GROUPS)
-def test_every_answerable_cell_agrees_with_ij1(group):
+def test_every_answerable_cell_agrees_with_ij1(group, one_drive_per_row):
     """One test per group over `RESULT_COLUMNS`, exactly the walk `--compare` makes."""
     bad = ces.divergences(rows_of(group))
     assert not bad, "\n".join(bad[:20])
 
 
-def test_no_row_of_the_reference_is_refused_or_undriven():
+def test_no_row_of_the_reference_is_refused_or_undriven(one_drive_per_row):
     """Every one of the 546 rows drives, and none comes back `REFUSED` or `NO DOOR`.
 
     The complement of the test above, and it is not implied by it: `divergences` skips a
