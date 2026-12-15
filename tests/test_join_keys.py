@@ -32,6 +32,8 @@ and **wrong for all 36 of its collisions**. So the tests assert the two halves s
 from __future__ import annotations
 
 import collections
+import copy
+import functools
 import pathlib
 import sys
 
@@ -40,6 +42,38 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs
 import join_keys as jk
+
+#: Pure per-source scanners: a function of one source string and a tool name and nothing else.
+#: `sites()` and `accumulators()` walk every file in `tools/` through `_scan` on each call, and
+#: most of this module's runtime was that same walk repeated by every test that asks for one.
+_PURE_SCANS = ("_scan", "_scan_reads")
+
+
+def _memoised(real):
+    """`real`, answering a repeated call from a copy of the first answer.
+
+    Keyed on the arguments themselves, so a planted source is a different key and still reaches
+    the real function. Every hit is a deep copy, so no test can taint another through a result.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if kwargs:
+            return real(*args, **kwargs)
+        if args not in seen:
+            seen[args] = real(*args)
+        return copy.deepcopy(seen[args])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _scan_each_source_once():
+    patch = pytest.MonkeyPatch()
+    for name in _PURE_SCANS:
+        patch.setattr(jk, name, _memoised(getattr(jk, name)))
+    yield
+    patch.undo()
 
 
 def tags(found=None) -> set[str]:

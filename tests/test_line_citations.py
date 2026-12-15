@@ -22,6 +22,7 @@ minority of what those functions claim, which is the finding that ticket is real
 """
 from __future__ import annotations
 
+import copy
 import functools
 import pathlib
 import sys
@@ -53,6 +54,50 @@ def planted(monkeypatch):
                         {key: (n, "planted by tests/test_line_citations.py")
                          for key, n in PLANTED.items()})
     return PLANTED
+
+
+def _frozen(value):
+    return tuple(sorted(value)) if isinstance(value, (set, frozenset)) else repr(value)
+
+
+#: Each derivation over the live tree, and the key its answer is a pure function of. A key of
+#: `None` is a call with planted inputs, which goes to the real function and is never remembered.
+#: `audit` and `citations` read `src/pyfiji` and the vendored java tree: three of this module's
+#: tests ask for the same answer again, and `findings()` and `main()` each re-derive it inside.
+_LIVE_DERIVATIONS = {
+    "audit": lambda *a, **k: None if a or k else (lc.TREE, lc.SRC),
+    "citations": lambda *a, **k: None if a or k else (lc.SRC,),
+    "nearest_landing": lambda cite, reach=40: (
+        tuple((k, _frozen(v)) for k, v in sorted(vars(cite).items())), reach),
+}
+
+
+def _memoised(real, key):
+    """`real`, answering a repeated call from a copy of the first answer.
+
+    Every hit is a deep copy, so no test can taint another through a result, and a call whose
+    `key` is `None` is passed straight through.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        k = key(*args, **kwargs)
+        if k is None:
+            return real(*args, **kwargs)
+        if k not in seen:
+            seen[k] = real(*args, **kwargs)
+        return copy.deepcopy(seen[k])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _derive_the_live_tree_once():
+    patch = pytest.MonkeyPatch()
+    for name, key in _LIVE_DERIVATIONS.items():
+        patch.setattr(lc, name, _memoised(getattr(lc, name), key))
+    yield
+    patch.undo()
 
 
 needs_tree = pytest.mark.skipif(not lc.TREE.exists(),

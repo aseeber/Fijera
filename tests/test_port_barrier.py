@@ -23,14 +23,55 @@ THREE TIERS, AND THE THIRD IS THE ONE THE TICKET TURNS ON
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import pathlib
 import sys
 import textwrap
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import claim_audit as ca
 import port_barrier as pb
+
+
+def _memoised_per_graph(real):
+    """`real(g)`, answered once per `Graph` object and handed back as a fresh list each time.
+
+    `transcribed_methods` is a verdict walk for every method the port has transcribed -- about
+    four minutes over the real tree -- and every `findings()` and `check()` that is not handed
+    its `found` derives it again from the same `graph()`. Keyed on the graph itself, with the
+    graph held beside its answer so the key cannot be reused by another object: a planted
+    `Graph` is a different key and gets its own real walk.
+    """
+    seen: dict[int, tuple[pb.Graph, list]] = {}
+
+    @functools.wraps(real)
+    def wrapper(g=None):
+        graph = pb.graph() if g is None else g
+        if id(graph) not in seen:
+            seen[id(graph)] = (graph, real(graph))
+        return list(seen[id(graph)][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _walk_the_real_graph_once():
+    """One loose and one strict `Graph` for the module, and one walk of each.
+
+    `pb.graph` is `lru_cache(maxsize=1)` and is called both as `graph()` (`findings`) and as
+    `graph(False)` (`barrier`, `census`), which are two different keys for one answer: each call
+    evicts the other's slot and REBUILDS the graph. `Graph.walk` is memoised per graph object, so
+    every rebuild is a fresh four-minute walk of the same tree. One object per mode, keyed on the
+    mode alone, ends that; `Graph` is only read here.
+    """
+    patch = pytest.MonkeyPatch()
+    one_per_mode = functools.lru_cache(maxsize=None)(pb.graph.__wrapped__)
+    patch.setattr(pb, "graph", lambda strict=False: one_per_mode(bool(strict)))
+    patch.setattr(pb, "transcribed_methods", _memoised_per_graph(pb.transcribed_methods))
+    yield
+    patch.undo()
 
 
 def _plant(tmp_path: pathlib.Path, **modules: str) -> pb.Graph:

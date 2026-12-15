@@ -22,6 +22,8 @@ THREE TIERS, AND THE THIRD IS THE POINT
 from __future__ import annotations
 
 import contextlib
+import copy
+import functools
 import io
 import pathlib
 import sys
@@ -31,6 +33,55 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs
 import mechanism_reach as mr
+
+#: `calibrate` is a function of the tree it is handed, the rows, `SITES`, `READINGS` and whatever
+#: `barrier` and `transcribed` answer -- never of a pin. Every `findings()` here re-derived it, and
+#: the planted-pin tests (`SEALED_KEEPS`, `NARROW`, ...) are all asking the same clean question.
+_CALIBRATION_INPUTS = ("SITES", "READINGS", "_BARRIER", "_TRANSCRIBED")
+
+
+def _what_calibrate_consults() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every function in `mechanism_reach` and each table `calibrate` reads.
+
+    A test that swaps `barrier`, `transcribed`, `SITES` or `_BARRIER` changes this, so it misses
+    the cache and reaches the real derivation with its swap in place. Strong refs are returned
+    and held in `seen` so CPython cannot reuse a freed planted dict's or lambda's address.
+    """
+    objs = (
+        tuple(v for v in vars(mr).values() if callable(v))
+        + tuple(getattr(mr, name) for name in _CALIBRATION_INPUTS)
+    )
+    return tuple(id(v) for v in objs), objs
+
+
+def _memoised_calibrate(real):
+    """`real(tree, population)`, answered once per distinct tree, rows and fingerprint.
+
+    The tree and consulted objects are held beside the answer so no `id()` can be reused by a
+    later swap. Every hit is a deep copy: `findings` is handed rows that tests then edit to plant
+    a fault.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(tree, population=None):
+        consulted_ids, refs = _what_calibrate_consults()
+        key = (id(tree), None if population is None else
+               tuple(tuple(sorted(row.items())) for row in population),
+               consulted_ids)
+        if key not in seen:
+            seen[key] = (tree, refs, real(tree, population))
+        return copy.deepcopy(seen[key][2])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _calibrate_each_clean_question_once():
+    patch = pytest.MonkeyPatch()
+    patch.setattr(mr, "calibrate", _memoised_calibrate(mr.calibrate))
+    yield
+    patch.undo()
+
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
