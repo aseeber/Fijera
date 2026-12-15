@@ -164,3 +164,50 @@ def test_live_roimanager_specs_match_exactly_in_a_headless_jvm(tmp_path):
         assert r["classification"] == "MATCH_EXACT", r["id"]
         assert "rm=headless-ok" in r["ij1_patch"], r["id"]
     assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []
+
+
+# ----------------------------------------------------------------------------- W33.2 corpus idioms
+# Opener.java:1042-1045 refuses open(RoiSet.zip) in a batch-mode macro; RoiManager.multiCrop
+# (RoiManager.java:1380-1421) never calls mkdir() before FileSaver.java:127.
+
+_IDIOM_SPECS = ("81_roimanager_styling_translate_zip", "85_rounded_make_rectangle_overlay_measure",
+                "90_batch_single_slice_roiset_qc_pipeline", "119_roimanager_multicrop_patch_extraction",
+                "120_b32_end_to_end_patch_profile_od_pipeline")
+
+
+def _spec_ijm(spec_id: str) -> str:
+    import benchmarks.macro_corpus as macro_corpus
+
+    return next(s for s in macro_corpus.MACROS if s.id == spec_id).ijm
+
+
+def test_zip_specs_load_the_roiset_through_roimanager_open():
+    for sid in _IDIOM_SPECS[:3]:
+        ijm = _spec_ijm(sid)
+        assert 'roiManager("Open", ' in ijm, sid
+        assert "\nopen(zipPath);" not in ijm and 'open("{WORKDIR}/RoiSet_90.zip")' not in ijm, sid
+
+
+def test_multicrop_specs_make_their_output_directory_first():
+    for sid, name in (("119_roimanager_multicrop_patch_extraction", "cropDir"),
+                      ("120_b32_end_to_end_patch_profile_od_pipeline", "cropDir")):
+        ijm = _spec_ijm(sid)
+        assert f"File.makeDirectory({name});" in ijm, sid
+        assert ijm.index(f"File.makeDirectory({name});") < ijm.index("RoiManager.multiCrop("), sid
+
+
+@pytest.mark.fiji_live
+@pytest.mark.parametrize("core_only", [False, True])
+def test_live_corpus_idiom_specs_match_exactly(tmp_path, core_only):
+    out = tmp_path / "rows.json"
+    contract = tmp_path / "contract.json"
+    args = (["--core-only"] if core_only else []) + [
+        "--only", ",".join(_IDIOM_SPECS), "--workers", "2", "--out", str(out),
+        "--contract-out", str(contract)]
+    p = _run(args, tmp_path)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    rows = json.loads(out.read_text(encoding="utf-8"))["rows"]
+    assert sorted(r["id"] for r in rows) == sorted(_IDIOM_SPECS)
+    for r in rows:
+        assert r["classification"] == "MATCH_EXACT", r["id"]
+    assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []
