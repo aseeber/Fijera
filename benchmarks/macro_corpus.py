@@ -12509,7 +12509,7 @@ roiManager("Save", zipPath);
 roiManager("Reset");
 nReset = roiManager("Count");
 
-open(zipPath);
+roiManager("Open", zipPath);
 nReopen = roiManager("Count");
 roiManager("Select", 0);
 run("Clear Results");
@@ -12657,7 +12657,7 @@ ovSz = Overlay.size;
 zipPath = "{WORKDIR}/round_rect_85.zip";
 roiManager("Save", zipPath);
 roiManager("Reset");
-open(zipPath);
+roiManager("Open", zipPath);
 nRois = roiManager("Count");
 close("*");
 
@@ -14043,6 +14043,7 @@ makeRectangle(40, 36, 16, 16);
 roiManager("Add");
 
 cropDir = "{WORKDIR}/crops_119/";
+File.makeDirectory(cropDir);
 RoiManager.multiCrop(cropDir, "show save tif");
 cropSl = nSlices;
 ovSz = Overlay.size;
@@ -14094,6 +14095,7 @@ makeRectangle(12, 12, 8, 8);
 run("Enlarge...", "enlarge=2 pixel");
 roiManager("Add");
 cropDir = "{WORKDIR}/e2e_crops/";
+File.makeDirectory(cropDir);
 RoiManager.multiCrop(cropDir, "save png");
 pngOk = File.exists(cropDir + "0010-0010.png");
 
