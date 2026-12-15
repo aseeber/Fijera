@@ -30,7 +30,9 @@ the `asset` clause on its own.
 """
 from __future__ import annotations
 
+import copy
 import csv
+import functools
 import hashlib
 import io
 import pathlib
@@ -40,6 +42,54 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import static_writers as sw
+
+#: The no-argument derivations `findings()` re-runs on every call. Each is a function of the
+#: vendored ij1 tree, the committed references and the module's own helpers and tables -- so
+#: seventy tests that plant one fault and call `findings()` used to pay for all of them again.
+_LIVE_DERIVATIONS = ("build", "regex_reading", "dispatch_split", "raw_brace_sites",
+                     "eight_bit", "resume_boundaries", "census_labels")
+
+
+def _what_a_derivation_reads() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every name `static_writers` binds, plus strong refs to the objects.
+
+    A test that swaps a helper (`rows`, `old_rows`, `env`, `_method_start`, ...) or a table
+    (`AUTHORED`, `SHADOWED`, `PINS`, `ADR`, ...) rebinds a name, which changes this, so it misses
+    the cache and reaches the real derivation with its swap in place. The strong refs sit beside
+    the key so CPython cannot hand a freed stand-in's address to a later swap and alias an entry.
+    `_CACHE` is the tool's own memo and keeps one identity throughout, so it adds nothing.
+    """
+    objs = tuple(v for k, v in vars(sw).items() if not k.startswith("__"))
+    return tuple(id(v) for v in objs), objs
+
+
+def _memoised(real):
+    """`real()`, answering a repeated call from a deep copy of the first answer.
+
+    Keyed on `_what_a_derivation_reads()`. Every hit is a deep copy, so no test can taint another
+    through a result -- including the ones that `dict(...)` an answer and rebuild it -- and a call
+    with arguments goes straight to the real function.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if args or kwargs:
+            return real(*args, **kwargs)
+        key, refs = _what_a_derivation_reads()
+        if key not in seen:
+            seen[key] = (refs, real())
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _derive_the_live_tree_once():
+    patch = pytest.MonkeyPatch()
+    for name in _LIVE_DERIVATIONS:
+        patch.setattr(sw, name, _memoised(getattr(sw, name)))
+    yield
+    patch.undo()
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
