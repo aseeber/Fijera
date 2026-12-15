@@ -26,6 +26,7 @@ FOUR TIERS
 """
 from __future__ import annotations
 
+import copy
 import pathlib
 import subprocess
 import sys
@@ -223,3 +224,154 @@ def test_no_tracked_file_carries_double_encoded_text():
     assert read > 600, f"only {read} files read as UTF-8; the sweep is not covering the tree"
     assert binary > 0, "no binary files at all, so the split is not being exercised"
     assert findings == [], findings
+
+
+# ------------- tier 5: every refusal `findings()` can make fires on a plant, and says which one
+_REAL_READ = wc.read
+_REAL_ORDER = wc.reference_order()
+
+
+def _planted_read(monkeypatch, edit):
+    """`wc.read` over deep copies, with `edit(arm, rows)` planted on each; real tables untouched."""
+    def read(arm):
+        rows = copy.deepcopy(_REAL_READ(arm))
+        edit(arm, rows)
+        return rows
+    monkeypatch.setattr(wc, "read", read)
+
+
+def _hit(bad, needle):
+    assert any(needle in b for b in bad), bad
+
+
+def _effects(tmp_path, monkeypatch, rows):
+    """A stand-in `command-effects.tsv`; the real row order is pinned so only the join sees it."""
+    path = tmp_path / "effects.tsv"
+    lines = ["label\tklass\targ\tobs_a\tobs_b"] + ["\t".join(r) for r in rows]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setattr(wc, "EFFECTS", path)
+    monkeypatch.setattr(wc, "reference_order", lambda: _REAL_ORDER)
+
+
+def test_a_stale_row_index_in_the_instrument_is_refused(monkeypatch):
+    monkeypatch.setattr(wc, "instrument_rows",
+                        lambda: [(o + 1, label) for label, o in _REAL_ORDER.items()
+                                 if label in {e[0] for e in wc.EXPECTED}])
+    _hit(wc.findings(), "a stale index makes a run-order artefact unreadable")
+
+
+def test_an_instrument_without_a_rows_declaration_is_refused(monkeypatch):
+    def broken():
+        raise wc.Finding("window_census.js declares no `var ROWS = [...]`")
+    monkeypatch.setattr(wc, "instrument_rows", broken)
+    _hit(wc.findings(), "declares no `var ROWS")
+
+
+def test_an_unreadable_env_table_is_reported_against_its_arm(monkeypatch):
+    def unreadable(arm):
+        raise OSError(f"no env for {arm}")
+    monkeypatch.setattr(wc, "read_env", unreadable)
+    _hit(wc.findings(), "order: no env for order")
+
+
+def test_missing_arm_tables_stop_the_comparison_early(monkeypatch):
+    def gone(arm):
+        raise OSError("no table")
+    monkeypatch.setattr(wc, "ARMS", ())
+    monkeypatch.setattr(wc, "read", gone)
+    bad = wc.findings()
+    assert bad[-1] == "no table", bad
+    assert not any("in the reference's own row order" in b for b in bad)
+
+
+def test_a_wrong_in_order_mover_set_is_refused(monkeypatch):
+    monkeypatch.setattr(wc, "MOVES_IN_ORDER", ("Text Window",))
+    _hit(wc.findings(), "in the reference's own row order the term moves on")
+
+
+def test_a_wrong_second_invocation_mover_set_is_refused(monkeypatch):
+    monkeypatch.setattr(wc, "MOVES_TWICE_IN_ORDER", ())
+    _hit(wc.findings(), "should move on a second invocation in the `order` arm")
+
+
+def test_a_reset_row_that_stops_moving_is_refused(monkeypatch):
+    def edit(arm, rows):
+        for r in rows:
+            if arm == "reset" and r["label"] == "Text Window":
+                r["moved"] = "-"
+    _planted_read(monkeypatch, edit)
+    _hit(wc.findings(), "reset: 'Text Window' does not move the term from a clean precondition")
+
+
+def test_a_reset_rows_two_passes_that_disagree_are_refused(monkeypatch):
+    def edit(arm, rows):
+        for r in rows:
+            if arm == "reset" and r["label"] == "Text Window" and r["pass"] == "2":
+                r["moved"] = "unreg=other"
+    _planted_read(monkeypatch, edit)
+    _hit(wc.findings(), "reset: 'Text Window''s two passes disagree")
+
+
+def test_a_reset_row_that_starts_dirty_is_refused(monkeypatch):
+    def edit(arm, rows):
+        for r in rows:
+            if arm == "reset" and r["label"] == "Text Window":
+                r["before"] = "dirty"
+    _planted_read(monkeypatch, edit)
+    _hit(wc.findings(), "reset: 'Text Window' did not start from an empty census")
+
+
+def test_a_contamination_that_the_order_arm_does_not_show_is_refused(monkeypatch):
+    label, _, disposed = wc.CONTAMINATION
+    monkeypatch.setattr(wc, "CONTAMINATION", (label, "NOT-IN-ANY-CELL", disposed))
+    _hit(wc.findings(), "with the editor alive; the `order` arm says")
+
+
+def test_a_contamination_that_the_reset_arm_does_not_show_is_refused(monkeypatch):
+    label, alive, _ = wc.CONTAMINATION
+    monkeypatch.setattr(wc, "CONTAMINATION", (label, alive, "NOT-IN-ANY-CELL"))
+    _hit(wc.findings(), "once the editor has been disposed")
+
+
+def test_a_contamination_that_survives_the_dispose_is_refused(monkeypatch):
+    label, _, disposed = wc.CONTAMINATION
+    monkeypatch.setattr(wc, "CONTAMINATION", (label, "", disposed))
+    _hit(wc.findings(), "still opens its file after a dispose")
+
+
+def test_an_unreadable_reference_stops_the_join_early(monkeypatch, tmp_path):
+    monkeypatch.setattr(wc, "EFFECTS", tmp_path / "missing.tsv")
+    monkeypatch.setattr(wc, "reference_order", lambda: _REAL_ORDER)
+    bad = wc.findings()
+    assert "missing.tsv" in bad[-1], bad
+    assert not any("a dispose stalled" in b for b in bad), "the early return must skip the tail"
+
+
+def test_a_reference_with_the_wrong_newplugin_count_is_refused(monkeypatch, tmp_path):
+    _effects(tmp_path, monkeypatch, [("Text Window", "ij.plugin.NewPlugin", "text", "-", "-")])
+    _hit(wc.findings(), "holds 1 ij.plugin.NewPlugin rows, not the 9")
+
+
+def test_the_dialog_named_row_must_still_register_an_editor(monkeypatch, tmp_path):
+    _effects(tmp_path, monkeypatch,
+             [("Text Window+", "ij.plugin.NewPlugin", "text+dialog", "-", "-")])
+    _hit(wc.findings(), "is the dialog-named row and it must still register")
+
+
+def test_a_newplugin_row_that_disagrees_with_the_patcher_body_is_refused(monkeypatch, tmp_path):
+    _effects(tmp_path, monkeypatch,
+             [("Script", "ij.plugin.NewPlugin", "javascript", "-", "wins=1"),
+              ("Text", "ij.plugin.NewPlugin", "text", "wins=1", "-")])
+    bad = wc.findings()
+    _hit(bad, "'Script' ('javascript' -> 'Script.js'): the patcher's replaced createMacro body "
+              "says it should register an ij1 Editor and command-effects.tsv's obs_a says it did not")
+    _hit(bad, "'Text' ('text' -> 'Untitled.ijm'): the patcher's replaced createMacro body says "
+              "it should not register an ij1 Editor and command-effects.tsv's obs_a says it did")
+
+
+def test_a_stalled_dispose_is_refused(monkeypatch):
+    def edit(arm, rows):
+        if arm == "reset":
+            rows[1]["disposed"] = "STALLED 5000ms"
+    _planted_read(monkeypatch, edit)
+    _hit(wc.findings(), "a dispose stalled (1)")
