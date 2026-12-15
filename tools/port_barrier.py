@@ -4369,19 +4369,57 @@ class Graph:
                     chain.append(base)
                     frontier.extend(self.classes[(module, base)])
             self.mro[(module, qual)] = chain
+        self._module_set = set(self.modules)
+        self._module_memo: dict[str, str | None] = {}
+        self._precompute_adjacency()
+
+    def _precompute_adjacency(self) -> None:
+        """Resolve every static call edge ONCE, into integer-id adjacency for `walk`.
+
+        `walk` runs from every transcribed method, and each run used to re-resolve the same
+        edges; resolution is a pure function of `(bucket, payload)` and the finished index, so it
+        is hoisted here. `Graph.resolve` stays the single owner of what an edge means.
+        """
+        nodes = list(self.funcs)
+        self._id_to_node: list[tuple[str, str]] = nodes
+        self._node_to_id: dict[tuple[str, str], int] = {n: i for i, n in enumerate(nodes)}
+        self._is_refusing: list[bool] = [bool(self.funcs[n].refuses) for n in nodes]
+        self._has_opaque: list[bool] = []
+        self._adj: list[tuple[int, ...]] = []
+        for node in nodes:
+            opaque = False
+            seen: set[int] = set()
+            out: list[int] = []
+            for bucket, payload in self.funcs[node].calls:
+                landed, targets = self.resolve(bucket, payload)
+                if landed in ("dynamic", "unresolved"):
+                    opaque = True
+                for target in targets:
+                    tid = self._node_to_id.get(target)
+                    if tid is None or tid in seen:
+                        continue
+                    seen.add(tid)
+                    out.append(tid)
+            self._has_opaque.append(opaque)
+            self._adj.append(tuple(out))
 
     # -- resolving ----------------------------------------------------------
     def _module_for(self, dotted: str) -> str | None:
         """`pyfiji.ij1.file_saver` or `pyfiji.ij1.file_saver.FileSaver` -> `ij1/file_saver.py`."""
-        if not dotted.startswith("pyfiji."):
-            return None
-        parts = dotted.split(".")[1:]
-        while parts:
-            candidate = "/".join(parts) + ".py"
-            if candidate in self.modules:
-                return candidate
-            parts.pop()
-        return None
+        memo = self._module_memo
+        if dotted in memo:
+            return memo[dotted]
+        found: str | None = None
+        if dotted.startswith("pyfiji."):
+            parts = dotted.split(".")[1:]
+            while parts:
+                candidate = "/".join(parts) + ".py"
+                if candidate in self._module_set:
+                    found = candidate
+                    break
+                parts.pop()
+        memo[dotted] = found
+        return found
 
     def resolve(self, bucket: str, payload: str) -> tuple[str, list[tuple[str, str]]]:
         """One call -> `(bucket it really lands in, the nodes it reaches)`.
@@ -4480,33 +4518,49 @@ class Graph:
         """
         if node not in self.funcs:
             return "unresolved", ()
-        order: dict[tuple[str, str], int] = {node: 0}
-        queue = collections.deque([node])
+        start = self._node_to_id[node]
+        order: dict[int, int] = {start: 0}
+        queue = collections.deque([start])
         opaque = False
         refusals: list[tuple[int, tuple[str, str]]] = []
-        if self.funcs[node].refuses:
+        if self._is_refusing[start]:
             refusals.append((0, node))
         while queue:
             here = queue.popleft()
-            for bucket, payload in self.funcs[here].calls:
-                landed, targets = self.resolve(bucket, payload)
-                if landed in ("dynamic", "unresolved"):
-                    opaque = True
-                for target in targets:
-                    if target in order or target not in self.funcs:
-                        continue
-                    order[target] = order[here] + 1
-                    if self.funcs[target].refuses:
-                        refusals.append((order[target], target))
-                    queue.append(target)
+            if self._has_opaque[here]:
+                opaque = True
+            depth = order[here] + 1
+            for target in self._adj[here]:
+                if target in order:
+                    continue
+                order[target] = depth
+                if self._is_refusing[target]:
+                    refusals.append((depth, self._id_to_node[target]))
+                queue.append(target)
         if refusals:
             return "refuses", tuple(n for _d, n in sorted(refusals))
         return ("unresolved" if opaque else "built"), ()
 
 
-@functools.lru_cache(maxsize=1)
+def _build_graph(strict: bool = False) -> Graph:
+    return Graph(strict=bool(strict))
+
+
+_graph_cached = functools.lru_cache(maxsize=2)(_build_graph)
+
+
 def graph(strict: bool = False) -> Graph:
-    return Graph(strict=strict)
+    """The one `Graph` per mode: `graph()`, `graph(False)` and `graph(strict=False)` share a slot.
+
+    Keyed on `bool(strict)` so the two spellings of the loose graph cannot evict each other and
+    rebuild (and re-walk) the whole tree.
+    """
+    return _graph_cached(bool(strict))
+
+
+graph.__wrapped__ = _build_graph  # type: ignore[attr-defined]  -- the uncached builder
+graph.cache_clear = _graph_cached.cache_clear  # type: ignore[attr-defined]
+graph.cache_info = _graph_cached.cache_info  # type: ignore[attr-defined]
 
 
 # --------------------------------------------------------------------------- the oracle

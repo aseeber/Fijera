@@ -60,11 +60,11 @@ def _memoised_per_graph(real):
 def _walk_the_real_graph_once():
     """One loose and one strict `Graph` for the module, and one walk of each.
 
-    `pb.graph` is `lru_cache(maxsize=1)` and is called both as `graph()` (`findings`) and as
-    `graph(False)` (`barrier`, `census`), which are two different keys for one answer: each call
-    evicts the other's slot and REBUILDS the graph. `Graph.walk` is memoised per graph object, so
-    every rebuild is a fresh four-minute walk of the same tree. One object per mode, keyed on the
-    mode alone, ends that; `Graph` is only read here.
+    `pb.graph` normalises `bool(strict)` before its `lru_cache(maxsize=2)`, so `graph()` and
+    `graph(False)` share one slot; `pb.graph.__wrapped__` stays the uncached builder. This fixture
+    still pins one object per mode for the module, keyed on the mode alone, so a planted
+    `cache_clear` elsewhere cannot make a test rebuild and re-walk the real tree; `Graph` is only
+    read here.
     """
     patch = pytest.MonkeyPatch()
     one_per_mode = functools.lru_cache(maxsize=None)(pb.graph.__wrapped__)
@@ -115,6 +115,148 @@ def test_a_refusal_behind_a_self_call_denies_the_barrier(tmp_path):
     ''')
     assert _verdict(g, "file_saver", "FileSaver.save_as_tiff") == "refuses"
     assert _verdict(g, "file_saver", "FileSaver.encode") == "built"
+
+
+def _reference_walk(g: pb.Graph, node: tuple[str, str]) -> tuple[str, tuple[tuple[str, str], ...]]:
+    """The walk as it was before the edges were precomputed: `resolve` on every edge, every time."""
+    if node not in g.funcs:
+        return "unresolved", ()
+    order = {node: 0}
+    queue = [node]
+    opaque = False
+    refusals = [(0, node)] if g.funcs[node].refuses else []
+    while queue:
+        here = queue.pop(0)
+        for bucket, payload in g.funcs[here].calls:
+            landed, targets = g.resolve(bucket, payload)
+            if landed in ("dynamic", "unresolved"):
+                opaque = True
+            for target in targets:
+                if target in order or target not in g.funcs:
+                    continue
+                order[target] = order[here] + 1
+                if g.funcs[target].refuses:
+                    refusals.append((order[target], target))
+                queue.append(target)
+    if refusals:
+        return "refuses", tuple(n for _d, n in sorted(refusals))
+    return ("unresolved" if opaque else "built"), ()
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_the_precomputed_walk_matches_an_uncached_resolve_walk_node_for_node(tmp_path, strict):
+    """Diamonds, a cycle back to the start, two refusals tied at one depth, a by-name widening,
+    a `getattr` (opaque), an imported call and a call to a name nothing defines -- on a planted
+    package, in both modes. The walk must agree with the reference on the verdict AND on the
+    refusing nodes in order, which is what a denied barrier cites."""
+    root = tmp_path / "pyfiji"
+    root.mkdir()
+    (root / "a.py").write_text(textwrap.dedent('''
+        class A:
+            def start(self):
+                self.left()
+                self.right()
+                self.cyc()
+
+            def left(self):
+                self.sink_z()
+                self.sink_b()
+
+            def right(self):
+                self.sink_b()
+                self.sink_z()
+
+            def sink_z(self):
+                raise NotTranscribed("needs z")
+
+            def sink_b(self):
+                raise NotTranscribed("needs b")
+
+            def cyc(self):
+                self.start()
+
+            def dyn(self):
+                return getattr(self, "n")()
+
+            def widen(self):
+                self.helper()
+
+            def ghost(self):
+                return nowhere_defined()
+
+            def clean(self):
+                return self.ghost()
+
+        class B:
+            def helper(self):
+                return 1
+
+        class C:
+            def helper(self):
+                return 2
+
+        def top():
+            raise NotTranscribed("needs top")
+    '''), encoding="utf-8")
+    (root / "b.py").write_text(textwrap.dedent('''
+        from pyfiji import a
+
+        def go():
+            a.top()
+
+        def calm():
+            return a.A.clean(None)
+    '''), encoding="utf-8")
+    g = pb.Graph(root, strict=strict)
+
+    verdicts = set()
+    for node in g.funcs:
+        got = g.walk(node)
+        assert got == _reference_walk(g, node), node
+        verdicts.add(got[0])
+    assert g.walk(("nope.py", "missing")) == ("unresolved", ())
+    assert verdicts >= {"refuses", "built", "unresolved"}
+    tied = g.walk(("a.py", "A.start"))
+    assert tied[1] == (("a.py", "A.sink_b"), ("a.py", "A.sink_z"))   # tie broken by node, not id
+    assert g.walk(("a.py", "A.cyc"))[1] == tied[1]                    # the cycle is not recounted
+    assert g.walk(("a.py", "A.dyn"))[0] == "unresolved"
+    assert g.walk(("b.py", "go"))[1] == (("a.py", "top"),)
+    # `by-name` is a widening in the loose graph and an opacity in the strict one
+    assert g.walk(("a.py", "A.widen"))[0] == ("unresolved" if strict else "built")
+
+
+def test_graph_spellings_share_one_cached_loose_graph():
+    """`graph()`, `graph(False)` and `graph(strict=False)` are ONE object, and `__wrapped__`
+    stays the uncached builder; otherwise `--check` builds and walks the whole tree twice."""
+    import importlib.util
+
+    # a private copy of the module, because the autouse fixture has replaced `pb.graph`
+    spec = importlib.util.spec_from_file_location("_port_barrier_copy", pb.__file__)
+    fresh = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = fresh
+    try:
+        spec.loader.exec_module(fresh)
+        built: list[bool] = []
+
+        class _Probe:
+            def __init__(self, strict=False):
+                built.append(strict)
+
+        fresh.Graph = _Probe
+        loose = fresh.graph()
+        assert fresh.graph(False) is loose and fresh.graph(strict=False) is loose
+        assert built == [False]
+        strict = fresh.graph(True)
+        assert fresh.graph(strict=True) is strict and strict is not loose
+        assert fresh.graph() is loose                  # two slots: neither evicts the other
+        assert built == [False, True]
+        uncached = fresh.graph.__wrapped__
+        assert not hasattr(uncached, "cache_info")
+        assert uncached() is not uncached()
+        fresh.graph.cache_clear()
+        assert fresh.graph() is not loose
+    finally:
+        del sys.modules[spec.name]
 
 
 def test_a_refusal_on_a_branch_is_a_refusal_which_is_where_the_owner_stops(tmp_path):
