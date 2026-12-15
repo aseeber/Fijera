@@ -275,7 +275,7 @@ def test_readme_links_and_release_highlights():
 
 
 def test_changelog_unreleased_precedes_v050_with_wave_markers():
-    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-37 milestones."""
+    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-45 milestones."""
     raw = (ROOT / "CHANGELOG.md").read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
@@ -284,13 +284,24 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
     end = text.index("## [0.5.0] - 2026-12-07")
     assert start < end
     section = text[start:end]
-    for marker in ("140", "21", "validate_scoreboard.py", "ZIP64", "266", "144/240", "226 -> 3"):
+    for marker in (
+        "140",
+        "149",
+        "21",
+        "21 -> 13",
+        "validate_scoreboard.py",
+        "ZIP64",
+        "266",
+        "282",
+        "153/240",
+        "226 -> 3",
+    ):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
 
 
-def test_handover_and_scripting_reflect_wave_37():
-    """handover.md carries Wave 37 counts, keeps section 2 rules, and both files link cleanly."""
+def test_handover_and_scripting_reflect_wave_45():
+    """handover.md carries Wave 45 counts, keeps section 2 rules, and both files link cleanly."""
     for rel in ("docs/agents/handover.md", "docs/scripting.md"):
         path = ROOT / rel
         raw = path.read_bytes()
@@ -318,11 +329,12 @@ def test_handover_and_scripting_reflect_wave_37():
         "`AGENTS.md`",
         "--no-verify",
         "`81`",
-        "`140/140`",
-        "`266`",
-        "`144/240`",
+        "`149/149`",
+        "`282`",
+        "`153/240`",
         "226 -> 3",
-        "7c4705a8",
+        "21 -> 13",
+        "33095388",
         "validate_scoreboard.py",
         "BATCH_GATE_PYTEST_CAP",
     ):
