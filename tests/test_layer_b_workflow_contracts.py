@@ -246,6 +246,11 @@ def test_qc_report_html_escaping_and_bids_sidecar(tmp_path: pathlib.Path) -> Non
     assert "T&lt;script&gt;" in text
     assert "data:image/png;base64," in text
     assert b"\r\n" not in out.read_bytes()
+    bids_path = out.with_suffix(".bids.json")
+    assert bids_path.is_file()
+    bids_data = json.loads(bids_path.read_text(encoding="utf-8"))
+    assert isinstance(bids_data, dict)
+    assert bids_data["Software"] == "PyFiji" and bids_data["ImageShape"] == [8, 8]
     with pytest.raises(TypeError):
         reporting.export_qc_report({"unrelated": 1}, tmp_path / "bad.html")
 
@@ -363,6 +368,36 @@ def test_entry_points_bare_install_invents_nothing() -> None:
     assert dict(executer.COMMANDS) == before
     assert entry_points._REGISTERED_LABELS == labels
     assert entry_points.discover(entry_points_provider=[]) == []
+    # Also exercise the real importlib.metadata default provider on a bare install.
+    assert entry_points.discover() == []
+    assert entry_points.install(None) == []
+    assert dict(executer.COMMANDS) == before
+
+
+def test_layer_b_workflows_never_import_pyside6_at_runtime(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    class _BlockPySide6:
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == "PySide6" or fullname.startswith("PySide6."):
+                raise AssertionError(f"Layer-B workflows attempted to import {fullname}")
+            return None
+
+    saved = {k: v for k, v in sys.modules.items() if k == "PySide6" or k.startswith("PySide6.")}
+    for k in saved:
+        monkeypatch.delitem(sys.modules, k, raising=False)
+    monkeypatch.setattr(sys, "meta_path", [_BlockPySide6(), *sys.meta_path])
+
+    assert doctor.check_macro_text('open("a.tif");')["ok"] is True
+    assert entry_points.discover(entry_points_provider=[]) == []
+    assert scripting.run_fiji_python("#@output x\nfrom ij import IJ\nx = IJ is not None\n") == {
+        "x": True
+    }
+    arr = np.zeros((4, 4), dtype=np.uint8)
+    reporting.export_qc_report([("img", arr)], tmp_path / "qt_free.html", include_bids_json=True)
+    assert not any(k == "PySide6" or k.startswith("PySide6.") for k in sys.modules)
 
 
 def test_entry_points_discover_is_sorted_and_survives_bad_loader() -> None:
