@@ -1627,3 +1627,196 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"
+
+
+# ------------------------------------------------ 9. every `findings` clause fires on its own fault
+#
+# `check_clauses` calls a clause whose append never runs during its own tool's tests a guaranteed
+# mutation survivor. Each test below plants the one fault a clause exists to catch and asserts the
+# clause's own words. `calibrate` is stubbed wherever `SITES` or a reading is planted, so no test
+# here re-derives the calibration (the module memo would miss on a swapped `SITES`).
+
+_NOWHERE = mr.ROOT / "build" / "no-such-place" / "x.tsv"
+
+
+def _fast_calibrate(monkeypatch, calibration=()):
+    monkeypatch.setattr(mr, "calibrate",
+                        lambda tree=None, population=None: [dict(r) for r in calibration])
+
+
+def _said(found, needle):
+    assert any(needle in line for line in found), (needle, found)
+
+
+def _no_tree(monkeypatch):
+    monkeypatch.setattr(mr, "TREE", _NOWHERE)
+
+
+def test_a_declared_mechanism_with_no_site_is_a_finding(monkeypatch):
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (("a mechanism", "x"),))
+    _no_tree(monkeypatch)
+    _said(mr.findings()[0], "MECHANISM_NAMES declares 'a mechanism'")
+
+
+def test_a_site_set_for_a_retired_mechanism_is_a_finding(monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"orphan": frozenset()})
+    _no_tree(monkeypatch)
+    _said(mr.findings()[0], "SITES names 'orphan'")
+
+
+def test_a_repeated_label_is_a_finding(monkeypatch):
+    monkeypatch.setattr(mr, "rows", lambda *a, **k: [{"label": "A"}, {"label": "A"}])
+    _no_tree(monkeypatch)
+    _said(mr.findings()[0], "the label is not a key in the effect reference")
+
+
+def test_no_tree_and_no_asset_is_a_finding_that_names_both(monkeypatch):
+    _no_tree(monkeypatch)
+    monkeypatch.setattr(mr, "ASSET", _NOWHERE)
+    found, rederived = mr.findings()
+    _said(found, "no tree at build/no-such-place/x.tsv")
+    _said(found, "no asset at build/no-such-place/x.tsv")
+    assert not rederived
+
+
+def test_without_a_tree_an_asset_that_is_not_the_pinned_text_is_a_finding(monkeypatch, tmp_path):
+    asset = tmp_path / "asset.tsv"
+    asset.write_text("not the pinned calibration\n", encoding="utf-8")
+    _no_tree(monkeypatch)
+    monkeypatch.setattr(mr, "ASSET", asset)
+    _said(mr.findings()[0], "asset digest")
+
+
+def test_without_a_tree_a_calibration_of_the_wrong_length_is_a_finding(monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset()})
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (("m", "x"),))
+    _no_tree(monkeypatch)
+    _said(mr.findings()[0], "the calibration has")
+
+
+def test_a_site_in_a_class_the_tree_lacks_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset({("no.Such", "<init>")})})
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "'m': no class no.Such in the tree")
+
+
+def test_a_site_on_a_method_the_class_lacks_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset({("ij.IJ", "noSuchMethod")})})
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "ij.IJ declares no method 'noSuchMethod'")
+
+
+def test_the_ambiguous_names_pin_fires(tree, monkeypatch):
+    monkeypatch.setattr(mr, "AMBIGUOUS", ())
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "ij1's ambiguous simple names are")
+
+
+def test_the_giant_component_size_pin_fires(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SCC_SIZE", 1)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "the giant strongly-connected component is")
+
+
+def test_a_hub_outside_the_giant_component_fires_both_of_its_clauses(tree, monkeypatch):
+    giant = set(tree.scc()[0])
+    outsider = next(k for k in sorted(tree.paths) if k not in giant)
+    monkeypatch.setattr(mr, "SCC_MEMBER", outsider)
+    _fast_calibrate(monkeypatch)
+    found = mr.findings(tree)[0]
+    _said(found, f"{outsider} is no longer in the giant component")
+    _said(found, "the free control disagrees with the component walk")
+
+
+def test_a_derives_pin_on_a_vanished_row_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "DERIVES", {"No Such Row": ("m", ("a.B", "c"))})
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "DERIVES names 'No Such Row'")
+
+
+def test_a_derives_pin_whose_row_no_longer_reaches_the_mechanism_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset({("ij.IJ", "<init>")})})
+    monkeypatch.setattr(mr, "DERIVES", {"Quit": ("m", ("a.B", "c"))})
+    monkeypatch.setattr(mr.Tree, "witness", lambda self, *a, **k: None)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "'Quit' no longer reaches 'm' on its own arm")
+
+
+def test_a_derives_pin_whose_hop_is_off_the_path_is_a_finding(tree, monkeypatch):
+    dist = tree.walk(_QUIT["klass"], _QUIT["arg"], guards=True)
+    site = next(n for n in sorted(dist) if dist[n][1] is not None)
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset({site})})
+    monkeypatch.setattr(mr, "DERIVES", {"Quit": ("m", ("no.Such", "hop"))})
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "reaches 'm' without passing no.Such.hop")
+
+
+def test_a_ground_truth_row_count_pin_fires(tree, monkeypatch):
+    monkeypatch.setattr(mr, "GROUND_TRUTH", {"ij.plugin.Options": (999, 1)})
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "ij.plugin.Options backs ")
+
+
+def test_a_walk_that_reproduces_the_authored_contrastadjuster_verdict_is_a_finding(
+        tree, monkeypatch):
+    monkeypatch.setattr(mr, "QUESTION_SITES", frozenset())
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "the walk now reproduces #150's authored 0 of 3")
+
+
+def test_the_constructor_pin_fires(tree, monkeypatch):
+    monkeypatch.setattr(mr, "CONSTRUCTORS", 0)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "classes have a constructor span, CONSTRUCTORS pins 0")
+
+
+def test_the_one_liner_pin_fires(tree, monkeypatch):
+    monkeypatch.setattr(mr, "ONE_LINERS", 0)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "one-line method bodies call out, ONE_LINERS pins 0")
+
+
+def test_a_tree_where_no_class_has_an_exact_entry_fires_the_three_entry_clauses(tree,
+                                                                                monkeypatch):
+    monkeypatch.setattr(mr.mf, "entry_methods", lambda *a, **k: frozenset())
+    # Every row-backing class is inexact now, yet only the same 8 declare neither `run` nor
+    # `setup`, so the real pin still agrees; move it to fault the second clause on its own terms.
+    monkeypatch.setattr(mr, "ENTRY_FROM_BASE", -1)
+    _fast_calibrate(monkeypatch)
+    found = mr.findings(tree)[0]
+    _said(found, "row-backing classes have no signature-matching entry, ENTRY_INEXACT pins")
+    _said(found, "declare no `run` or `setup` at all")
+    _said(found, "a class outside `ij.plugin.frame` now has no signature-matching entry")
+
+
+def test_a_row_backing_class_with_no_seed_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr.Tree, "entries", lambda self, klass: ())
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "row-backing class(es) get no seed at all")
+
+
+def test_a_class_reading_that_rules_something_out_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset()})
+    _fast_calibrate(monkeypatch, [{"mechanism": "m", "reading": "class", "reaches": "5",
+                                   "ruled_out": "5", "of_rows": "10"}])
+    _said(mr.findings(tree)[0], "the `class` reading now rules something out")
+
+
+def test_a_partial_reading_that_rules_out_no_more_than_guarded_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "SITES", {"m": frozenset()})
+    _fast_calibrate(monkeypatch, [
+        {"mechanism": "m", "reading": r, "reaches": "10", "ruled_out": "0", "of_rows": "100"}
+        for r in ("partial", "guarded")])
+    _said(mr.findings(tree)[0], "the `partial` reading no longer rules out more than `guarded`")
+
+
+def test_a_digest_pin_that_is_not_the_assets_text_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "DIGEST", "0" * 64)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "asset digest")
+
+
+def test_a_missing_asset_with_a_tree_is_a_finding(tree, monkeypatch):
+    monkeypatch.setattr(mr, "ASSET", _NOWHERE)
+    _fast_calibrate(monkeypatch)
+    _said(mr.findings(tree)[0], "no asset at build/no-such-place/x.tsv; run --write")
