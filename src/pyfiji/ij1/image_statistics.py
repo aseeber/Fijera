@@ -809,28 +809,29 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     # poisons `acc`, so that rare table keeps every bin. The bin indices (`:111`) are
     # computed in one vectorised cast instead of one `java_int` call per bin: with
     # 65,536 bins that call was ~93% of a ContrastEnhancer pass.
-    sub = np.asarray(hist)[lo_i:hi_i + 1]
-    if c_table is None or np.all(np.isfinite(np.asarray(c_table[lo_i:hi_i + 1],
-                                                         dtype=np.float64))):
-        visit = np.flatnonzero(sub)
-    else:
-        visit = np.arange(sub.size)
-    bins = visit + lo_i
-    with np.errstate(invalid="ignore", over="ignore"):
-        indices = float_processor.java_int(scale * (bins - h_min))        # :111
-    indices = np.where(indices >= st.n_bins, st.n_bins - 1, indices)      # :112-113
-    counts = sub[visit]
-    np.add.at(st.histogram, indices, counts)                              # :114
-    for i, count in zip(bins, counts, strict=True):
-        i = int(i)
-        count = int(count)
-        if count > local_max_count:                      # :103-106
-            local_max_count = count
-            st.dmode = float(i)
-        total += count
-        value = float(i) if c_table is None else float(c_table[i])   # :108
-        acc += value * count                                         # :109
-        acc2 += (value * value) * count                              # :110
+    if hi_i >= lo_i:
+        sub = np.asarray(hist)[lo_i:hi_i + 1]
+        if c_table is None or np.all(np.isfinite(np.asarray(c_table[lo_i:hi_i + 1],
+                                                             dtype=np.float64))):
+            visit = np.flatnonzero(sub)
+        else:
+            visit = np.arange(sub.size)
+        bins = visit + lo_i
+        with np.errstate(invalid="ignore", over="ignore"):
+            indices = float_processor.java_int(scale * (bins - h_min))    # :111
+        indices = np.where(indices >= st.n_bins, st.n_bins - 1, indices)  # :112-113
+        counts = sub[visit]
+        np.add.at(st.histogram, indices, counts)                          # :114
+        for i, count in zip(bins, counts, strict=True):
+            i = int(i)
+            count = int(count)
+            if count > local_max_count:                  # :103-106
+                local_max_count = count
+                st.dmode = float(i)
+            total += count
+            value = float(i) if c_table is None else float(c_table[i])    # :108
+            acc += value * count                                          # :109
+            acc2 += (value * value) * count                               # :110
     st.pixel_count = total
     st.long_pixel_count = total
     st.area = total * st.pw * st.ph                      # :116

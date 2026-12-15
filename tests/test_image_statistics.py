@@ -256,13 +256,17 @@ def _short_cases():
     nan_table[5000] = np.nan            # an empty bin, which `NaN * 0` would poison
     inf_table = ident * 2.0 - 3.0
     inf_table[6] = np.inf
+    tied = np.array([[100, 100, 200, 200], [300, 100, 200, 300]], dtype=np.uint16)
     return {
         "sparse": (sparse, None, 0.0, 0.0),
         "dense": (dense, None, 0.0, 0.0),
         "narrow": (narrow, None, 0.0, 0.0),
         "single_valued": (single, None, 0.0, 0.0),
+        "tied_mode": (tied, None, 0.0, 0.0),
         "custom_range": (dense, None, 20000.0, 50000.0),
         "custom_range_inside": (narrow, None, 1100.0, 1200.0),
+        "empty_above_range": (narrow, None, 60000.0, 65000.0),
+        "empty_negative_range": (narrow, None, -100.0, -5.0),
         "calibrated_finite": (sparse, ident * 0.25 - 17.0, 0.0, 0.0),
         "calibrated_nan": (sparse, nan_table, 0.0, 0.0),
         "calibrated_inf": (narrow % 50, inf_table, 0.0, 0.0),
