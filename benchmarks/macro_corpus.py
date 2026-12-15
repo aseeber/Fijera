@@ -13588,7 +13588,7 @@ scHi = getPixel(20, 20);
 close();
 
 open("{WORKDIR}/f32_107.tif");
-run("Conversions...", "");
+run("Conversions...", " ");
 run("8-bit");
 unLo = getPixel(2, 2);
 unMid = getPixel(20, 2);
