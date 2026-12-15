@@ -52,6 +52,24 @@ PLANES = {name: fms.BUILDERS[name]() for name in fms.SPECIMENS}
 CELLS = ("outcome", "out_md5", "nonzero", "npoints", "coords_md5", "coords")
 
 
+_ROW_MEMO: dict = {}
+
+
+def pyfiji_row_cached(r, plane):
+    """`fms.pyfiji_row`, computed once per (row, specimen) for the whole module.
+
+    Returns a deep copy so no test can mutate what another test will read. The key is
+    the row's identity within REF (stable for the module's life) and the plane's.
+    """
+    import copy
+    fields = ("specimen", "tol", "out", "roi", "thr", "strict", "excl", "static_excl",
+              "setup", "door", "is_edm")
+    key = (id(plane), *(r[f] for f in fields))
+    if key not in _ROW_MEMO:
+        _ROW_MEMO[key] = fms.pyfiji_row(r, plane)
+    return copy.deepcopy(_ROW_MEMO[key])
+
+
 def rows_for(specimen):
     return [r for r in REF if r["specimen"] == specimen]
 
@@ -81,7 +99,7 @@ def test_every_answerable_cell_matches_ij1(specimen):
     bad = []
     answered = 0
     for r in rows_for(specimen):
-        got = fms.pyfiji_row(r, plane)
+        got = pyfiji_row_cached(r, plane)
         if got["outcome"] in ("REFUSED", "NOT RUN"):
             continue
         answered += 1
@@ -268,7 +286,7 @@ def test_every_segmented_row_the_reference_measured_is_now_asserted():
     assert len(segmented) == 320
     assert all(r["outcome"] == "OK" for r in segmented)
     assert all(r["out_md5"] != "-" for r in segmented)
-    outcomes = {fms.pyfiji_row(r, PLANES[r["specimen"]])["outcome"] for r in segmented}
+    outcomes = {pyfiji_row_cached(r, PLANES[r["specimen"]])["outcome"] for r in segmented}
     assert outcomes == {"OK"}
 
 

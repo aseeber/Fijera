@@ -415,7 +415,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
             time.sleep(120)
         """)
     t0 = time.monotonic()
-    run = stub.run_gate(cap=10)
+    run = stub.run_gate(cap=5)
     elapsed = time.monotonic() - t0
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
@@ -423,7 +423,7 @@ def test_timeout_before_summary_is_incomplete_and_keeps_its_reds(stub):
     assert run.completion["timed_out"] is True
     assert run.completion["session_finished"] is False
     assert run.completion["hang_after_session"] is False
-    assert elapsed < 105, f"the gate took {elapsed:.0f}s past a 10s pytest cap"
+    assert elapsed < 105, f"the gate took {elapsed:.0f}s past a 5s pytest cap"
     # The red that ran before the deadline survives the kill.
     red = "tests/test_hang.py::test_a_fails_first"
     assert red in run.completion["ledger_reds"], run.explain()
@@ -447,7 +447,7 @@ def test_hang_after_sessionfinish_is_incomplete(stub):
         def pytest_unconfigure(config):
             time.sleep(120)  # a reconciler fixture that never lets go
         """)
-    run = stub.run_gate(cap=10)
+    run = stub.run_gate(cap=5)
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
     assert run.completion["session_finished"] is True, run.explain()
