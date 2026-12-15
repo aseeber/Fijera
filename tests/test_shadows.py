@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -49,6 +50,19 @@ GROUPS = sorted({r["group"] for r in REF})
 
 _TYPE = {8: image_plus.GRAY8, 16: image_plus.GRAY16, 32: image_plus.GRAY32,
          24: image_plus.COLOR_RGB}
+
+
+@pytest.fixture(autouse=True)
+def _record_the_demos_waits_without_sleeping_them(monkeypatch):
+    """`IJ.wait` records its argument and then really sleeps it (`ij.py`, `IJ.wait`).
+
+    The demo loop waits fifty milliseconds a direction, 160 times a run, so each of the three
+    demo runs in this module spent eight seconds on the clock and none of it on an answer.
+    What is asserted is the *record* -- `IJ.waits == [50] * 160` -- and that is still written
+    by the real `IJ.wait`; only the `time.sleep` beneath it is stood down, which is the same
+    trade `test_the_escape_branch_is_a_condition_rather_than_a_gap` already makes.
+    """
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
 
 
 def _plane(name):
