@@ -63,7 +63,7 @@ def test_nifti_open_extra_dispatch_and_corrupt_input(tmp_path):
     assert readers.open_extra(tmp_path / "a.unknown") is None
     bad = tmp_path / "bad.nii"
     bad.write_bytes(b"\x00" * 16)
-    with pytest.raises(Exception):  # noqa: B017 - truncated header, any refusal
+    with pytest.raises(ValueError):
         readers.open_nifti(bad)
 
 
@@ -77,16 +77,26 @@ def test_nifti_excess_dimension_refused(tmp_path):
 # ---------------------------------------------------------------- MRC
 
 
-@pytest.mark.parametrize("dtype", [np.int16, np.uint16, np.float32])
-def test_mrc_round_trip_values_and_cell_size(tmp_path, dtype):
+@pytest.mark.parametrize(
+    ("dtype", "expected_dtype", "expected_type"),
+    [
+        (np.int16, np.float32, GRAY32),
+        (np.uint16, np.uint16, GRAY16),
+        (np.float32, np.float32, GRAY32),
+    ],
+)
+def test_mrc_round_trip_values_and_cell_size(tmp_path, dtype, expected_dtype, expected_type):
     vol = _vol(dtype)
     out = writers.save_mrc(_calibrated(vol), tmp_path / "v.mrc")
     raw = out.read_bytes()
     assert (len(raw) - 1024) % vol.size == 0  # 1024-byte header + whole-pixel payload
     assert raw[208:212] == b"MAP "
     imp = readers.open_mrc(out)
+    assert imp.image_type == expected_type
     assert (imp.width, imp.height, imp.stack_size()) == (7, 5, 3)
-    assert np.array_equal(_planes(imp).astype(np.float64), vol.astype(np.float64))
+    got = _planes(imp)
+    assert got.dtype == np.dtype(expected_dtype)
+    assert np.array_equal(got.astype(np.float64), vol.astype(np.float64))
     # cell dimensions are pixel size (Angstrom) * count: 0.5 um = 5000 A
     assert np.frombuffer(raw[40:52], "<f4").tolist() == pytest.approx([5000.0 * 7, 2500.0 * 5, 20000.0 * 3])
     cal = imp.calibration  # MRC stores Angstrom; the reader keeps that unit
@@ -103,7 +113,7 @@ def test_mrc_uint8_widened_and_excess_dim_refused(tmp_path):
         writers.save_mrc(np.zeros((2, 2, 2, 2, 2), dtype=np.uint8), tmp_path / "x.mrc")
     bad = tmp_path / "bad.mrc"
     bad.write_bytes(b"\x01" * 100)
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(ValueError):
         readers.open_mrc(bad)
 
 
@@ -134,7 +144,7 @@ def test_nrrd_header_axes_and_bad_encoding(tmp_path):
         writers.save_nrrd(_vol(np.uint8), tmp_path / "z.nrrd", encoding="bzip9")
     bad = tmp_path / "bad.nrrd"
     bad.write_bytes(b"not an nrrd file\n")
-    with pytest.raises(Exception):  # noqa: B017
+    with pytest.raises(ValueError):
         readers.open_nrrd(bad)
 
 
@@ -214,26 +224,33 @@ def _write_stack(tmp_path, n=12):
 
 
 def test_virtual_stack_lazy_access_is_o1_and_exact(tmp_path):
-    path, vol = _write_stack(tmp_path)
-    with open_virtual_tiff(path, cache_size=2) as imp:
-        assert isinstance(imp, VirtualImagePlus)
-        assert isinstance(imp.planes, TiffVirtualStack)
-        stack = imp.planes
-        assert imp.is_virtual()
-        assert (imp.width, imp.height, imp.stack_size()) == (9, 6, 12)
-        assert imp.image_type == GRAY16
-        assert stack.cache_misses <= 1  # opening decodes at most slice 1
-        base = stack.cache_misses
-        assert np.array_equal(stack.get_pixels(7), vol[6])
-        assert stack.cache_misses == base + 1  # one decode, not one per stack plane
-        assert np.array_equal(stack.get_pixels(7), vol[6])
-        assert stack.cache_misses == base + 1 and stack.cache_hits >= 1
-        for n in (1, 12, 5, 9):
-            assert np.array_equal(stack.get_pixels(n), vol[n - 1])
-        assert len(stack.cached_slices()) <= 2
-        assert imp.calibration.pixel_width == pytest.approx(0.25)
-        assert imp.calibration.pixel_height == pytest.approx(0.5)
-        assert imp.calibration.pixel_depth == pytest.approx(1.5)
+    deltas = []
+    for n_slices in (12, 120):
+        sub = tmp_path / f"d{n_slices}"
+        sub.mkdir()
+        path, vol = _write_stack(sub, n=n_slices)
+        with open_virtual_tiff(path, cache_size=2) as imp:
+            assert isinstance(imp, VirtualImagePlus)
+            assert isinstance(imp.planes, TiffVirtualStack)
+            stack = imp.planes
+            assert imp.is_virtual()
+            assert (imp.width, imp.height, imp.stack_size()) == (9, 6, n_slices)
+            assert imp.image_type == GRAY16
+            assert stack.cache_misses <= 1  # opening decodes at most slice 1
+            base = stack.cache_misses
+            mid = n_slices // 2 + 1
+            assert np.array_equal(stack.get_pixels(mid), vol[mid - 1])
+            deltas.append(stack.cache_misses - base)
+            assert stack.cache_misses == base + 1  # one decode, not O(stack depth)
+            assert np.array_equal(stack.get_pixels(mid), vol[mid - 1])
+            assert stack.cache_misses == base + 1 and stack.cache_hits >= 1
+            for n in (1, n_slices, 5, mid):
+                assert np.array_equal(stack.get_pixels(n), vol[n - 1])
+            assert len(stack.cached_slices()) <= 2
+            assert imp.calibration.pixel_width == pytest.approx(0.25)
+            assert imp.calibration.pixel_height == pytest.approx(0.5)
+            assert imp.calibration.pixel_depth == pytest.approx(1.5)
+    assert deltas == [1, 1]
 
 
 def test_virtual_stack_bounds_errors_and_close(tmp_path):
@@ -256,8 +273,20 @@ def test_virtual_stack_bounds_errors_and_close(tmp_path):
 # ---------------------------------------------------------------- zero-Qt
 
 
-def test_layer_b_io_never_imports_pyside6(tmp_path):
-    qt_before = "PySide6" in sys.modules
+def test_layer_b_io_never_imports_pyside6(tmp_path, monkeypatch):
+    class _BlockPySide6:
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == "PySide6" or fullname.startswith("PySide6."):
+                raise AssertionError(f"Layer-B I/O attempted to import {fullname}")
+            return None
+
+    # Temporarily hide any PySide6 already cached by conftest.py and install a meta_path blocker
+    # so any live import attempt inside Layer-B I/O fails loudly without spawning a subprocess.
+    saved = {k: v for k, v in sys.modules.items() if k == "PySide6" or k.startswith("PySide6.")}
+    for k in saved:
+        monkeypatch.delitem(sys.modules, k, raising=False)
+    monkeypatch.setattr(sys, "meta_path", [_BlockPySide6(), *sys.meta_path])
+
     vol = _vol(np.uint8)
     imp = _calibrated(vol)
     writers.save_nifti(imp, tmp_path / "q.nii")
@@ -270,10 +299,13 @@ def test_layer_b_io_never_imports_pyside6(tmp_path):
     readers.open_zarr(tmp_path / "q.ome.zarr")
     tifffile.imwrite(str(tmp_path / "q.tif"), vol, photometric="minisblack")
     open_virtual_tiff(tmp_path / "q.tif").close()
-    # Another test module in the same session may have imported Qt legitimately; only
-    # assert the I/O contracts did not pull it in when it was absent beforehand.
-    if not qt_before:
-        assert "PySide6" not in sys.modules
+
+    assert not any(k == "PySide6" or k.startswith("PySide6.") for k in sys.modules)
     for mod in (readers, writers, zarr_writer, virtual_stack):
-        held = {n for n, v in vars(mod).items() if getattr(v, "__name__", "").startswith("PySide6")}
+        held = {
+            n
+            for n, v in vars(mod).items()
+            if getattr(v, "__name__", "").startswith("PySide6")
+            or getattr(v, "__module__", "").startswith("PySide6")
+        }
         assert not held
