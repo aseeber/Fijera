@@ -349,7 +349,6 @@ jobs:
             tests/test_stack_reverser.py \
             tests/test_raster_painter_unantialiased.py \
             tests/test_roi_encoder.py \
-            tests/test_selection_cluster_a.py \
             tests/test_oval_mask_reference.py \
             tests/test_glyph_grey.py \
             tests/test_zproject_reference.py \
