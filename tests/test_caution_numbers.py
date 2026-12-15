@@ -358,6 +358,10 @@ def test_the_widening_lost_nothing_the_old_pattern_could_see(audit: cnum.Audit):
         rf"\b((?:{cnum._ANY_WORD})(?:{cnum._JOIN}(?:{cnum._ANY_WORD})){{0,7}})\s+cautions?\b",
         re.I)
     before_digits = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
+    # Every pattern above ends in `cautions?\b` under `re.I`, so a file the same flag cannot find
+    # `caution` in holds no match for any of them. `str.lower()` is not that test -- `re.I` and
+    # `lower()` fold Turkish `İ`/`ı` differently -- so the prefilter is the same engine and flag.
+    has_caution = re.compile(r"caution", re.I).search
     checked = 0
     for rel in cnum._tracked():
         try:
@@ -365,6 +369,8 @@ def test_the_widening_lost_nothing_the_old_pattern_could_see(audit: cnum.Audit):
         except (UnicodeDecodeError, OSError):
             continue
         checked += 1
+        if not has_caution(text):
+            continue
         for old, new in ((before, cnum.CITATION), (before_digits, cnum.CITATION_DIGITS)):
             now = {m.start() for m in new.finditer(text)}
             for m in old.finditer(text):

@@ -20,6 +20,7 @@ Three halves, and the split is `docs/agents/testing-instruments.md`'s with one a
 """
 from __future__ import annotations
 
+import copy
 import functools
 import pathlib
 import sys
@@ -40,6 +41,45 @@ needs_tree = pytest.mark.skipif(not rc.TREE.exists(),
 CONTROL = ("the arm reaches `captureScreen()`. `image` and `flatten` go to `captureImage()`, "
            "which reads `IJ.getImage()` and constructs no Robot "
            "(ScreenGrabber.java~15-23, ~56-60)")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _one_live_walk_and_one_live_audit():
+    """Share one tracked-file walk and one live audit across the module.
+
+    `rc.findings()`, `rc.main(["--check"])` and `real_audit()` all call `rc.audit()` /
+    `rc.citations()` with no arguments, and each of those re-walked ~1,800 tracked files. Only the
+    bare default call is memoized -- any argument (a synthetic corpus, a root) goes straight to
+    the real function, so no planted fault is ever answered from the cache. The cache is keyed on
+    the globals the two functions read: `citations()` reads `ROOT`; `audit()` reads `ROOT` through
+    `citations()` and `TREE` through `java()`, so a test that moves `TREE` misses and recomputes.
+    `Cite` and `Verdict` are plain mutable classes, so the strong reference stays here and every
+    caller gets a deep copy.
+    """
+    real_citations, real_audit_fn = rc.citations, rc.audit
+    held: dict = {}
+
+    def citations(*args, **kwargs):
+        if args or kwargs:
+            return real_citations(*args, **kwargs)
+        key = ("citations", rc.ROOT)
+        if key not in held:
+            held[key] = real_citations()
+        return copy.deepcopy(held[key])
+
+    def audit(*args, **kwargs):
+        if args or kwargs:
+            return real_audit_fn(*args, **kwargs)
+        key = ("audit", rc.TREE, rc.ROOT)
+        if key not in held:
+            held[key] = real_audit_fn()
+        return copy.deepcopy(held[key])
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(rc, "citations", citations)
+        mp.setattr(rc, "audit", audit)
+        yield
+    held.clear()
 
 
 @functools.lru_cache(maxsize=1)
@@ -211,13 +251,14 @@ def test_without_the_tree_the_only_finding_is_a_note_and_the_check_still_passes(
     """The unfireable clause, fired. Without the vendored tree there is no oracle, so refusing
     loudly would make the instrument red in every clone -- it says so instead and exits 0."""
     monkeypatch.setattr(rc, "TREE", REPO / "build" / "no-such-tree")
-    rc._reset_cache()
-    try:
-        assert tags() == {"NOTE"}
-        assert rc.findings()[0].startswith("NOTE:")
-        assert rc.main(["--check"]) == 0
-    finally:
-        rc._reset_cache()
+    # `_cache` and `_index` are the module's only two caches. Swapping them through `monkeypatch`
+    # forgets the parsed tree for this test and hands the already-parsed one back on undo, where
+    # `_reset_cache()` made every later test parse the Java tree again.
+    monkeypatch.setattr(rc, "_cache", {})
+    monkeypatch.setattr(rc, "_index", None)
+    assert tags() == {"NOTE"}
+    assert rc.findings()[0].startswith("NOTE:")
+    assert rc.main(["--check"]) == 0
 
 
 # -------------------------------------------------------------------------------- the gates
