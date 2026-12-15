@@ -305,7 +305,37 @@ jobs:
             tests/test_opener_missing_file.py \
             tests/test_unknown_run_command.py \
             tests/test_macro_1_54p_fidelity.py \
-            tests/test_clipboard.py
+            tests/test_clipboard.py \
+            tests/test_analyzer_feret_limit.py \
+            tests/test_composite_to_rgb.py \
+            tests/test_crossplat_core.py \
+            tests/test_display_range.py \
+            tests/test_edit_options_dialogs.py \
+            tests/test_executer_open_recent.py \
+            tests/test_fiji_hooks.py \
+            tests/test_fills.py \
+            tests/test_format_roundtrips.py \
+            tests/test_icon_strings.py \
+            tests/test_ij_compat.py \
+            tests/test_image_canvas.py \
+            tests/test_image_info.py \
+            tests/test_image_statistics.py \
+            tests/test_image_window.py \
+            tests/test_macro_runner_python.py \
+            tests/test_memory_and_arrow_options.py \
+            tests/test_opener_text_and_scripts.py \
+            tests/test_readers.py \
+            tests/test_refusal_hierarchy.py \
+            tests/test_roi_feret.py \
+            tests/test_roi_handles.py \
+            tests/test_roi_manager_macro.py \
+            tests/test_search_and_tasks.py \
+            tests/test_stack_writer.py \
+            tests/test_status_bar.py \
+            tests/test_wand_do_wand.py \
+            tests/test_window_organizer.py \
+            tests/test_window_organizer_qt.py \
+            tests/test_zoom.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
