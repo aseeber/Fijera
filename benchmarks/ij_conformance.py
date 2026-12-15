@@ -941,6 +941,7 @@ print("===PATCH " + patchNote + " hgd=" + hgdNote + "===");
 
 var IJ = Java.type("ij.IJ");
 var Menus = Java.type("ij.Menus");
+var KeyEvent = Java.type("java.awt.event.KeyEvent");
 var Interpreter = Java.type("ij.macro.Interpreter");
 var ResultsTable = Java.type("ij.measure.ResultsTable");
 var Prefs = Java.type("ij.Prefs");
@@ -968,6 +969,17 @@ function seedPluginsTable(extra) {
             var q2 = rhs.indexOf('"', q1 + 1);
             if (q2 < 0) continue;
             var label = rhs.substring(q1 + 1, q2);
+            // Menus.java:529-538, transcribed: a trailing [shortcut] leaves the label only when it
+            // converts to a positive, non-function-key code; no trim afterwards, as in IJ1.
+            if (label.length > 0 && label.charAt(label.length - 1) === ']') {
+                var ob = label.lastIndexOf('[');
+                if (ob > 0) {
+                    var sc = label.substring(ob + 1, label.length - 1);
+                    var kc = Menus.convertShortcutToCode(sc);
+                    var isFKey = kc >= KeyEvent.VK_F1 && kc <= KeyEvent.VK_F12;
+                    if (kc > 0 && !isFKey) label = label.substring(0, ob);
+                }
+            }
             var comma = rhs.indexOf(',', q2 + 1);
             if (comma < 0) continue;
             var cmd = rhs.substring(comma + 1).trim();
