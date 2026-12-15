@@ -7,23 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Pre-release engineering after `0.5.0` (Waves 13–24); the version stays `0.5.0`.
+Pre-release engineering after `0.5.0` (Waves 13–27); the version stays `0.5.0`.
 
 ### Added
 
-- **Conformance and CI:** `batch-gate` ledger with `pytest-completion.json`, `gate-verdict.json` and phase timings; shared `workflows/validate_scoreboard.py`; portable 3-jar CI conformance grown `17 -> 50 -> 108 -> 116` `MATCH_EXACT` specs (`116/116`); Tier-1 CI matrix grown `153 -> 172 -> 200 -> 230` files plus an isolated `formats-zarr` job (`zarr` 2 and 3); fail-closed worktree-known-red `check_sweep` reconciliation in `batch_gate_report.py`.
+- **Conformance and CI:** `batch-gate` ledger with `pytest-completion.json`, `gate-verdict.json` and phase timings; shared `workflows/validate_scoreboard.py`; portable 3-jar CI conformance grown `17 -> 50 -> 108 -> 116 -> 117` `MATCH_EXACT` specs (`117/117`); Tier-1 CI matrix grown `153 -> 172 -> 200 -> 230 -> 238` files plus an isolated `formats-zarr` job (`zarr` 2 and 3); fail-closed worktree-known-red `check_sweep` reconciliation in `batch_gate_report.py`.
 - **Formats, I/O and memory:** CZI and Zarr v2/v3 readers (`dimension_names`, atomic staging), RGB16 and grayscale PNG parity, numeric TIFF `int16` / `int32` / `uint32` / bilevel, JDK 8u322 ZIP64 parity retiring `ZipOutputStream` refusals (`83 -> 81` `NotTranscribed` defs), and a 2D-tiled `segmentation.py`.
 - **Layer B, CLI and packaging:** analytical validation suites grown `12 -> 21`, batch safety and QC thumbnails, pipeline provenance, `--doctor` Zarr checks and `fijera._alias`, `fijera[...]` install hints, `python_script_corpus` memory pass and `api_bench --scaling`, wheel / one-folder / license checks.
 
 ### Changed
 
-- Patched headless conformance `111 -> 117 -> 119/240` `MATCH_EXACT` (`119/126` comparable) after `GenericDialog`, `ChannelArranger`, `AVI_Reader`, `ResultsTable` and `Calibrator` fixes, the macro `79` version decoupling, and `Menus.java:529-538` conditional `[shortcut]` stripping in `seedPluginsTable`; `ij_conformance.py` now fails closed and runs in a headless containment.
+- Patched headless conformance `111 -> 117 -> 119 -> 120/240` `MATCH_EXACT` (`120/127` comparable) after `GenericDialog`, `ChannelArranger`, `AVI_Reader`, `ResultsTable` and `Calibrator` fixes, the macro `79` version decoupling, `Menus.java:529-538` conditional `[shortcut]` stripping in `seedPluginsTable`, and spec `107` passing a non-empty macro options string (`Macro.java:99-100`); `ij_conformance.py` now fails closed and runs in a headless containment.
 - Unpatched oracle parity now covers `14/14` selected macros.
 - **Performance and test hygiene:** viewport-clipped `_bresenham_clipped` in `src/pyfiji/raster_painter.py` with an RSS mock in `tests/test_memory_monitor.py` (`1,278 s -> ~1 s`); module-scoped live-tree fixtures across 6 slow tool test modules (`2,471 s -> ~575 s`, `-76.7%`, zero `check_clauses` regressions); and a refreshed `samples_survey.TRACKED_BYTES` headroom.
+- **Performance (Waves 25–26):** `test_macro_corpus_b36..b41` summary tests scoped to their 20-macro slices (`~215 s -> ~33 s`); 3-file tool-test memoization Round 2 in `test_prose_pins`, `test_static_writers` and `test_claim_audit` (`175 s -> 69 s`, zero `check_clauses` regressions); and a uint8 copy fast path in `blitter.byte_blit` with a cached silhouette mask in `SurfacePlotter` (`245 s -> 110 s`, `-55%`, bit-exact `2,380/2,380`).
+- **Test hygiene and clause burn-down (Waves 25–26):** `prefs_isolation` and `test_fiji_locks::test_compare_re_measures_the_jjs_arms_and_agrees` pruned from `worktree-known-red.txt` after passing in fresh worktrees, leaving `session_witness` as the only worktree-known-red `--check` tool; `check_clauses` debt burned down `241 -> 226` (`empty_cells 7 -> 1`, `recorded_defaults 9 -> 0`) with synthetic-fault tests.
 
 ### Fixed
 
 - Wave 13/15 TIFF and PNG decoder digests verified headless against ImageJ.
+- `tests/test_macro_fidelity_w6.py` restores the `IJ.redirect_error_messages(False)` and `IJ.logs` cleanup that a macro-log leak had dropped (`251/251` in `w6` plus corpus order).
 
 ## [0.5.0] - 2026-12-07
 
