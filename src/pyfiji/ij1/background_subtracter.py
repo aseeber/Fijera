@@ -163,6 +163,12 @@ CURVATURE_SLACK = np.float32(1.999)
 #: measurement and not an argument; see `MUTANTS_WORTH`.
 SEARCH_LIMIT_DELAY = -3
 
+#: How `filter_1d` batches the independent lines of one pass: the longest line it gathers into
+#: a dense slope table, and the most `lines x length x length` cells one table may hold. Past
+#: either, the pass runs `line_slide_parabola` line by line, as ij1 does.
+BATCH_MAX_LENGTH = 128
+BATCH_MAX_CELLS = 1 << 20
+
 #: `:514-517` — `corners[i]/3`, and the three is the number of **directions** each corner was
 #: estimated from (its two edges and its diagonal), not a constant of the geometry.
 CORNER_DIRECTIONS = np.float32(3)
@@ -668,6 +674,8 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
     elif direction == DIAGONAL_2B:                           # :359-364
         start_line, n_lines, line_inc, point_inc = 0, height - 2, width, width - 1
 
+    starts = []
+    lengths = []
     for i in range(start_line, n_lines):                     # :366
         start_pixel = i * line_inc                           # :371
         if direction == DIAGONAL_2B:                         # :372
@@ -680,7 +688,143 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
             length = min(height, i + 1)
         elif direction == DIAGONAL_2B:                       # :377
             length = min(width, height - i)
-        line_slide_parabola(pixels, start_pixel, point_inc, length, coeff2,
+        starts.append(start_pixel)
+        lengths.append(length)
+
+    # The lines of one pass share no pixel, so ij1's sequential `:379` calls can be answered
+    # together. The chain of `lineSlideParabola:428-455` stays a chain, walked below in
+    # ij1's order over Python floats that are exactly the `float` values; what is lifted out
+    # of it is the arithmetic that does not depend on the chain — the second differences
+    # (`:418`), the slope of every pair (`:437`), the `(v1-minValue)/coeff2` term (`:445`)
+    # and the parabola fill (`:452-453`) — each one the same float32 operation, in the same
+    # order, on the whole pass at once. A pass the table cannot hold, or one that meets a
+    # non-finite value or a line whose every slope fails `:438` (ij1 spins there; the loop
+    # below raises), is handed unchanged to `line_slide_parabola` from the first line not yet
+    # written. `cache` and `next_point` are scratch that every call refills before reading,
+    # and the batch does not touch them.
+    done = 0
+    n_total = len(starts)
+    max_length = max(lengths) if lengths else 0
+    coeff2_32 = np.float32(coeff2)
+    coeff2_py = float(coeff2_32)
+    if (n_total and min(lengths) >= 3 and max_length <= BATCH_MAX_LENGTH
+            and pixels.ndim == 1 and coeff2_py != 0.0):
+        curvature_test = CURVATURE_SLACK * coeff2_32         # :410
+        search_delay = SEARCH_LIMIT_DELAY                    # :441
+        half = np.float32(0.5)
+        step = max(1, BATCH_MAX_CELLS // (max_length * max_length))
+        columns = np.arange(max_length)
+        gap = columns.astype(np.float32)[None, :] - columns.astype(np.float32)[:, None]
+        with np.errstate(all="ignore"):
+            while done < n_total:
+                stop_line = min(n_total, done + step)
+                n_batch = stop_line - done
+                lens = np.array(lengths[done:stop_line])
+                # Positions past a line's end repeat its last pixel, so the minimum and the
+                # finiteness test below see nothing that is not on the line.
+                index = (np.array(starts[done:stop_line])[:, None]
+                         + point_inc * np.minimum(columns[None, :], (lens - 1)[:, None]))
+                gathered = pixels[index].astype(np.float32, copy=False)
+                if not np.isfinite(gathered).all():
+                    break
+                min_value = gathered.min(axis=1)             # :416
+                middle = gathered[:, 1:-1]
+                chain_mask = np.zeros(gathered.shape, dtype=bool)
+                chain_mask[:, 1:-1] = ((((middle + middle) - gathered[:, :-2])
+                                        - gathered[:, 2:] < curvature_test)
+                                       & (columns[None, 1:-1] < (lens - 1)[:, None]))  # :418
+                chain_mask[:, 0] = True                      # :405
+                chain_mask[np.arange(n_batch), lens - 1] = True  # :424
+                counts = chain_mask.sum(axis=1).tolist()
+                chain_columns = np.nonzero(chain_mask)[1].tolist()
+                slopes = ((gathered[:, None, :] - gathered[:, :, None]) / gap
+                          + coeff2_32 * gap)                 # :437
+                limit_terms = ((gathered - min_value[:, None]) / coeff2_32).tolist()  # :445
+                fill_line = []
+                fill_i1 = []
+                fill_i2 = []
+                fill_slope = []
+                stuck = False
+                offset = 0
+                for line in range(n_batch):
+                    chain = chain_columns[offset:offset + counts[line]]
+                    offset += counts[line]
+                    n_chain = counts[line]
+                    line_slopes = slopes[line]
+                    line_terms = limit_terms[line]
+                    length = lengths[done + line]
+                    i1 = 0                                   # :427
+                    at = 0
+                    while i1 < length - 1:                   # :428
+                        row = line_slopes[i1].tolist()
+                        min_slope = FLOAT_MAX                # :430
+                        i2 = 0                               # :431
+                        at2 = 0
+                        search_to = length                   # :432
+                        recalculate_limit_now = 0            # :433
+                        for k in range(at + 1, n_chain):     # :435
+                            j = chain[k]
+                            if j >= search_to:
+                                break
+                            slope = row[j]                   # :437
+                            if slope < min_slope:            # :438
+                                min_slope = slope            # :439
+                                i2 = j                       # :440
+                                at2 = k
+                                recalculate_limit_now = search_delay  # :441
+                            if recalculate_limit_now == 0:   # :443
+                                # `:444` — `0.5f*minSlope` is exact in float32 unless the
+                                # slope is a tiny subnormal-range number; the quotient is
+                                # then one float32 rounding of the exact double one.
+                                if 0.0 < min_slope < 1e-37 or -1e-37 < min_slope < 0.0:
+                                    b = float(half * np.float32(min_slope) / coeff2_32)
+                                else:
+                                    b = float(np.float32(0.5 * min_slope / coeff2_py))
+                                # `:445` — `_jsqrt`, `_jint` and `_java_int_add` spelled
+                                # out, as this runs once per slope improvement.
+                                root = b * b + line_terms[i1]
+                                root = b + (math.sqrt(root) if root >= 0.0
+                                            else float("nan")) + 1
+                                if root != root:
+                                    max_search = i1
+                                elif root >= 2147483647.0:
+                                    max_search = ((i1 + 2147483647 + 2 ** 31) % 2 ** 32) - 2 ** 31
+                                elif root <= -2147483648.0:
+                                    max_search = ((i1 - 2147483648 + 2 ** 31) % 2 ** 32) - 2 ** 31
+                                else:
+                                    max_search = i1 + int(root)
+                                if max_search < search_to and max_search > 0:         # :446
+                                    search_to = max_search
+                            recalculate_limit_now += 1
+                        if i2 <= i1:
+                            stuck = True
+                            break
+                        if i2 - i1 > 1:                      # :452
+                            fill_line.append(line)
+                            fill_i1.append(i1)
+                            fill_i2.append(i2)
+                            fill_slope.append(min_slope)
+                        i1 = i2                              # :454
+                        at = at2
+                    if stuck:
+                        break
+                if stuck:
+                    break
+                if fill_line:                                # :452-453
+                    first = np.array(fill_i1)
+                    interior = np.array(fill_i2) - first - 1
+                    segment = np.repeat(np.arange(len(first)), interior)
+                    along = (np.arange(int(interior.sum()))
+                             - (np.cumsum(interior) - interior)[segment] + 1)
+                    line_of = np.array(fill_line)[segment]
+                    along_f = along.astype(np.float32)
+                    pixels[index[line_of, first[segment] + along]] = (
+                        gathered[line_of, first[segment]]
+                        + along_f * (np.array(fill_slope, dtype=np.float32)[segment]
+                                     - along_f * coeff2_32))
+                done = stop_line
+    for i in range(done, n_total):
+        line_slide_parabola(pixels, starts[i], point_inc, lengths[i], coeff2,
                             cache, next_point, None)         # :379
 
 
