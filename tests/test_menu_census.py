@@ -26,6 +26,7 @@ FIVE TIERS
 """
 from __future__ import annotations
 
+import copy
 import pathlib
 import re
 import sys
@@ -371,3 +372,203 @@ def test_the_fourteen_new_terms_are_not_yet_keys_in_the_harness():
             continue
         assert f'"{term}"' not in keys, f"{term} became a key without going through #202"
     assert len(re.findall(r'"[a-z0-9.]+"', keys)) == 42
+
+
+# ------------------------------------- 6. every complaint `findings()` can make, planted
+# `findings()` is the clause list and `test_the_committed_tables_say_what_the_ruling_says_they_say`
+# only ever sees it empty, so a clause deleted from it would change nothing the suite observes.
+# Each case below corrupts one cell of a deep copy of the committed tables (never the cache) and
+# holds `findings()` to the specific complaint, named by a substring of its own text.
+class _HiddenColumn(dict):
+    """A row that still answers `row[term]` but denies `term in row`, so the shape clause fires
+    without the later clauses dying on a KeyError."""
+
+    def __contains__(self, key):
+        return key != "winmenu" and super().__contains__(key)
+
+
+def _cell(T, key, pos, term, old, new):
+    row = mc.by_pos(T[key])[pos]
+    assert old in row[term], f"{key}/{pos}/{term}: `{old}` not in `{row[term]}`"
+    row[term] = row[term].replace(old, new, 1)
+
+
+def _set(T, key, pos, term, value):
+    mc.by_pos(T[key])[pos][term] = value
+
+
+def _drop_arm(T, E, mp):
+    T["rm.a"] = [r for r in T["rm.a"] if r["pos"] != "arm"]
+
+
+def _rename_arm(T, E, mp):
+    _set(T, "rm.a", "arm", "pos", "arm2")
+
+
+def _hide_column(T, E, mp):
+    T["rm.a"][0] = _HiddenColumn(T["rm.a"][0])
+
+
+def _leak_reach(total, per):
+    def edit(T, E, mp):
+        mp.setattr(mc, "leak_reach", lambda: (total, per))
+    return edit
+
+
+def _leaks_with_tool(T, E, mp):
+    mp.setattr(mc, "LEAKS", dict(mc.LEAKS, rm=mc.LEAKS["rm"] + ("tool",)))
+
+
+def _tops(T, E, mp):
+    mp.setattr(mc, "native_tops", lambda: mc.NATIVE_TOPS[::-1])
+
+
+def _restore_is_sentinel(T, E, mp):
+    for term in mc.TERMS:
+        _set(T, "rm.a", "restore", term, mc.by_pos(T["rm.a"])["sentinel"][term])
+
+
+def _env(value):
+    def edit(T, E, mp):
+        E["rm.a"]["restoreStatics()"] = value
+    return edit
+
+
+def _cell_edit(key, pos, term, old, new):
+    return lambda T, E, mp: _cell(T, key, pos, term, old, new)
+
+
+def _set_edit(key, pos, term, value):
+    return lambda T, E, mp: _set(T, key, pos, term, value)
+
+
+def _orphan_comes_back_clean(T, E, mp):
+    _set(T, "mr.a", "sentinel", mc.REFRESH_LEAVES_ORPHAN,
+         mc.by_pos(T["mr.a"])["control"][mc.REFRESH_LEAVES_ORPHAN])
+
+
+def _slot22_not_last(T, E, mp):
+    row = mc.by_pos(T["mr.a"])["first"]
+    head, sep, tail = row["tools"].rpartition("|22:")
+    assert sep
+    row["tools"] = head + "|23:" + tail
+
+
+_MAGIC_FIRST = ("mr.a", "first")
+_PLANTED = [
+    ("shape-row-count", _drop_arm, "rm.a: 6 rows, expected 7"),
+    ("shape-positions", _rename_arm, "rm.a: positions"),
+    ("shape-column", _hide_column, "rm.a: no `winmenu` column"),
+    ("shape-outcome", _set_edit("rm.a", "arm", "outcome", "BOGUS"), "rm.a/arm: outcome BOGUS"),
+    ("control-moved", _set_edit("rm.a", "control", "moved", "menubar"), "rm.a: the control moved"),
+    ("invariance-columns", _cell_edit("rm.b", "control", "cmds", "917", "918"),
+     "rm: columns differing across specimens"),
+    ("invariance-menubarx", _set_edit("rm.b", "control", "menubarx", "x>x"),
+     "`menubarx` is supposed to be the invariant form"),
+    ("pristine-label", _set_edit("rm.a", "first", "label", "Nope"),
+     "expected Refresh Menus first in its order, found Nope"),
+    ("pristine-idx", _set_edit("rm.a", "first", "idx", "5"), "Refresh Menus: idx 5, expected 421"),
+    ("pristine-moved", _set_edit("rm.a", "first", "moved", "menubar"),
+     "Refresh Menus from pristine moved"),
+    ("refresh-subs", _cell_edit("rm.a", "first", "menubar", "8/108/", "8/109/"),
+     "Refresh Menus: menubar subs 109>95"),
+    ("refresh-leaves", _cell_edit("rm.a", "first", "menubar", "/1144/", "/1145/"),
+     "Refresh Menus: menubar leaves 1145>1018"),
+    ("refresh-cmds", _cell_edit("rm.a", "first", "cmds", "917>", "918>"),
+     "Refresh Menus: cmds 918>812"),
+    ("refresh-winmenu", _cell_edit("rm.a", "first", "winmenu", "10:Show", "11:Show"),
+     "Refresh Menus: winmenu items 11>6"),
+    ("refresh-mbgen-new-object", _cell_edit("rm.a", "first", "mbgen", ">gen2", ">gen1"),
+     "the rebuild must produce a NEW MenuBar object"),
+    ("refresh-mbgen-worn", _cell_edit("rm.a", "first", "mbgen", "gen1/worn>gen2/worn",
+                                      "gen1/bare>gen2/bare"),
+     "the frame must be wearing the bar both sides"),
+    ("refresh-dlg", _set_edit("rm.a", "first", "dlg", "-"), "dlg is `-`"),
+    ("magic-filled-slots", _cell_edit(*_MAGIC_FIRST, "tools", ">n8/", ">n9/"),
+     "Magic Montage Tools: filled tool slots n7>n9"),
+    ("magic-extra-tools", _cell_edit(*_MAGIC_FIRST, "tools", ">n8/x0", ">n8/x1"),
+     "nExtraTools moved (x0>x1)"),
+    ("magic-montage-names", _cell_edit(*_MAGIC_FIRST, "tools", "Annotation Tool", "Zzz Tool"),
+     "6 montage-named tool slots, expected 7"),
+    ("magic-slot-22", _slot22_not_last, "slot 22 is not the last filled one"),
+    ("magic-popup-count", _cell_edit(*_MAGIC_FIRST, "popup", ">25:", ">24:"),
+     "popup items 13>24, expected 13>25"),
+    ("magic-popup-head", _cell_edit(*_MAGIC_FIRST, "popup", ">25:Copy|", ">25:Xopy|"),
+     "the popup does not begin with the macro set's own command list"),
+    ("magic-macros", _cell_edit(*_MAGIC_FIRST, "macros", ">16:Install", ">17:Install"),
+     "Plugins>Macros items 12>17, expected 12>16"),
+    ("magic-shortcuts", _cell_edit(*_MAGIC_FIRST, "shortcuts", ">62/0", ">62/1"),
+     "Magic Montage Tools: shortcuts 57/1/74>62/1"),
+    ("magic-tool-moved", _set_edit("mr.a", "first", "tool", "0:rectangle>1:pencil"),
+     "`tool` moved 0:rectangle>1:pencil"),
+    ("magic-frame-moved", _set_edit("mr.a", "first", "frame", "625x116>625x200"),
+     "`frame` moved 625x116>625x200"),
+    ("leaks-per-cell", _cell_edit("rm.a", "sentinel", "frame", "625x116>", "1x1>"),
+     "rm.a: leaks"),
+    ("leaks-stable-terms", _leaks_with_tool, "terms that never leak are"),
+    ("reach-total", _leak_reach(1807, {"tools": 225, "cmds": 2}),
+     "leak reach re-derives to 1807 cells"),
+    ("reach-per-term", _leak_reach(1806, {"tools": 224, "cmds": 2}),
+     "per-term reach wrong: tools=224"),
+    ("reach-vs-174", _leak_reach(1034, {"tools": 225, "cmds": 2}),
+     "the reach 1034 is not larger than #174's 1034"),
+    ("repairs-exactly", _set_edit("mr.a", "sentinel", "tools", "zzz>zzz"),
+     "mr.a: `tools` was supposed to come back exactly"),
+    ("orphan-clean", _orphan_comes_back_clean, "`menutool` came back clean"),
+    ("orphan-not-prefix", _set_edit("mr.a", "sentinel", "menutool", "zzz>zzz"),
+     "expected the control's reading plus an orphan slot"),
+    ("restore-residue", _set_edit("rm.a", "restore", "frame", "1x1>1x1"),
+     "rm.a: restore residue ('frame',)"),
+    ("restore-measures-nothing", _restore_is_sentinel, "so it is measuring nothing"),
+    ("restore-failed", _env("68 restored, 9 refilled in place, 1 failed"),
+     "rm.a: restoreStatics() reports `68 restored, 9 refilled in place, 1 failed`"),
+    ("restore-no-refill", _env("68 restored, 0 failed"), "no longer refills anything in place"),
+    ("click-label", _set_edit("rm.a", "click", "label", "Nope"),
+     "rm.a: the click row drives Nope"),
+    ("click-unarmed", _set_edit("rm.a", "click", "macroinst",
+                                "gen1/unarmed/AutoRun>gen4/unarmed/AutoRun"),
+     "the click path left macroinst `gen4/unarmed/AutoRun`"),
+    ("run-path-armed", _set_edit("rm.a", "first", "macroinst",
+                                 "gen1/unarmed/AutoRun>gen2/ARMED/AutoRun"),
+     "the IJ.run path left macroinst `gen2/ARMED/AutoRun`"),
+    ("native-tops", _tops, "pyfiji.fiji_menubar.LABEL_WIDTHS is now"),
+    ("barlabels-order", _cell_edit("rm.a", "control", "barlabels", "File|Edit", "Edit|File"),
+     "rm.a/control: top-level labels Edit|File|Image"),
+    ("barlabels-count", _cell_edit("rm.a", "control", "barlabels", "8+0:", "8+1:"),
+     "rm.a/control: barlabels counts `8+1`"),
+]
+
+
+@pytest.mark.parametrize("name,edit,complaint", _PLANTED, ids=[p[0] for p in _PLANTED])
+def test_findings_names_each_planted_fault(monkeypatch, tmp_path, name, edit, complaint):
+    T, E = copy.deepcopy(mc.tables()), copy.deepcopy(mc.envs())
+    monkeypatch.setattr(mc, "IJ_SRC", tmp_path / "absent")
+    edit(T, E, monkeypatch)
+    monkeypatch.setattr(mc, "tables", lambda: T)
+    monkeypatch.setattr(mc, "envs", lambda: E)
+    bad = mc.findings()
+    assert any(complaint in b for b in bad), f"{complaint!r} not in {bad}"
+
+
+def _plant_source(monkeypatch, tmp_path, readers, backed):
+    root = tmp_path / "ImageJ-1.54p"
+    root.mkdir()
+    monkeypatch.setattr(mc, "IJ_SRC", root)
+    monkeypatch.setattr(mc, "flag_readers", lambda: readers)
+    monkeypatch.setattr(mc, "corpus_rows_backed_by", lambda files: backed)
+
+
+def test_a_drifted_flag_reader_population_is_named(monkeypatch, tmp_path):
+    _plant_source(monkeypatch, tmp_path, (set(), 0), [{}] * mc.MACRO_FLAG_CORPUS_ROWS)
+    bad = mc.findings()
+    assert any("IJ.isMacro()/macroRunning() readers are now 0 files / 0 sites" in b for b in bad)
+    assert not any("corpus rows are backed" in b for b in bad)
+
+
+def test_a_drifted_backed_row_count_is_named(monkeypatch, tmp_path):
+    readers = ({f"ij/F{i}.java" for i in range(mc.MACRO_FLAG_READERS_FILES)},
+               mc.MACRO_FLAG_READERS_SITES)
+    _plant_source(monkeypatch, tmp_path, readers, [])
+    bad = mc.findings()
+    assert any("0 corpus rows are backed by a class that reads the flag" in b for b in bad)
+    assert not any("readers are now" in b for b in bad)
