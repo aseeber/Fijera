@@ -184,7 +184,8 @@ CLAUSE_DEBT = {
     # corpus tripped everything, here the real one trips nothing.
     "fiji_locks": 0,
     "ij_fixture": 0,
-    "image_census": 40,
+    # 40 -> 0 in Wave 31.2 (batch/next-31-32): synthetic-fault tests in test_image_census.py fire all 40 clauses.
+    "image_census": 0,
     "interlaunch": 0,
     "jdk_decoders": 0,
     "join_keys": 0,
@@ -193,7 +194,8 @@ CLAUSE_DEBT = {
     # (`TERMINAL_ELSE`, `SPAN_UNION`) with a fault-planting test each and gave `OVERLAP` the one
     # it had never had. That last is the load-bearing half: the number #225's entire finding is
     # about was asserted by a clause nothing could tell from being deleted.
-    "macro_fork": 11,
+    # 11 -> 0 in Wave 32.2 (batch/next-31-32): synthetic-fault tests in test_macro_fork.py fire all 28 fireable clauses (+1 unfireable).
+    "macro_fork": 0,
     # 30 until [#193](https://github.com/aseeber/PyFiji/issues/193), which added eight clauses,
     # gave seven of them a test that plants a fault only that one catches, marked the eighth
     # unfireable with its reason, and split `check` into a `findings` seam so a test could read
@@ -235,9 +237,12 @@ CLAUSE_DEBT = {
     # later.** A pin lowered without the reading that would attribute the fall is a number nobody
     # measured, and here it was wrong in the direction that turns a ratchet red for every ticket
     # behind it. A count that falls is a pin to lower *once somebody has watched it fall*.
-    "mechanism_reach": 27,
-    "menu_census": 45,
-    "options_census": 58,
+    # 27 -> 0 in Wave 31.3 (batch/next-31-32): synthetic-fault tests in test_mechanism_reach.py fire all 37 fireable clauses (+1 unfireable).
+    "mechanism_reach": 0,
+    # 45 -> 0 in Wave 32.1 (batch/next-31-32): synthetic-fault tests in test_menu_census.py fire all 45 clauses.
+    "menu_census": 0,
+    # 58 -> 0 in Wave 31.1 (batch/next-31-32): synthetic-fault tests in test_options_census.py fire all 58 clauses.
+    "options_census": 0,
     "outside_jvm": 0,
     # 0 from the first run of a new tool, after the same treatment #193 gave `mechanism_reach`:
     # eleven clauses, ten with a fault-planting test, one import guard marked unfireable.
@@ -289,8 +294,10 @@ CLAUSE_DEBT = {
     "static_writers": 0,
     "tracked_size": 0,
     "unreset_channel": 0,
-    "window_census": 17,
-    "write_census": 25,
+    # 17 -> 0 in Wave 31.2 (batch/next-31-32): synthetic-fault tests in test_window_census.py fire all 17 clauses.
+    "window_census": 0,
+    # 25 -> 0 in Wave 32.2 (batch/next-31-32): synthetic-fault tests in test_write_census.py fire all 35 clauses.
+    "write_census": 0,
 }
 
 # A red test module makes every clause verdict unsound -- a failure can abort the run before a

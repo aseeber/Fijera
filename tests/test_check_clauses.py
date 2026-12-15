@@ -272,18 +272,19 @@ def test_the_grew_clause_fires_when_a_tool_gains_an_unaddressable_clause():
     assert "1000" in fired[0], "the finding must name where the new clauses are"
 
 
-def test_the_paid_clause_fires_when_a_tool_addresses_one_and_asks_for_a_lower_pin():
+def test_the_paid_clause_fires_when_a_tool_addresses_one_and_asks_for_a_lower_pin(monkeypatch):
     """A debt that falls is not a pass -- an unread pin is how a debt stops being one."""
-    assert tags(cc.findings(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"] - 1))) == {"paid"}
+    monkeypatch.setattr(cc, "CLAUSE_DEBT", dict(cc.CLAUSE_DEBT, macro_fork=3))
+    assert tags(cc.findings(one("macro_fork", never=2))) == {"paid"}
 
 
-def test_the_grew_and_paid_clauses_are_two_pins_and_not_one():
+def test_the_grew_and_paid_clauses_are_two_pins_and_not_one(monkeypatch):
     """They differ only in the direction of one comparison, so a test that asserted a non-zero
     exit would be satisfied by either -- #157's finding, in this tool's own check."""
-    pinned = cc.CLAUSE_DEBT["macro_fork"]
-    assert tags(cc.findings(one("macro_fork", never=pinned))) == set()
-    assert tags(cc.findings(one("macro_fork", never=pinned + 1))) == {"grew"}
-    assert tags(cc.findings(one("macro_fork", never=pinned - 1))) == {"paid"}
+    monkeypatch.setattr(cc, "CLAUSE_DEBT", dict(cc.CLAUSE_DEBT, macro_fork=3))
+    assert tags(cc.findings(one("macro_fork", never=3))) == set()
+    assert tags(cc.findings(one("macro_fork", never=4))) == {"grew"}
+    assert tags(cc.findings(one("macro_fork", never=2))) == {"paid"}
 
 
 def test_the_red_clause_fires_because_a_failing_module_makes_its_own_verdict_unsound():
