@@ -351,6 +351,64 @@ def test_check_fires_when_the_free_control_breaks(monkeypatch):
     assert "the free control fails" in out
 
 
+def _left_labels():
+    """Labels for the `LEFT` guards, derived from the data rather than named.
+
+    Returns (in the population, filled-with-both-cells-empty-but-outside-it, filled-and-outside-it).
+    The last two are in the reference, not in the population and not in `RULINGS`, so planting
+    one in `LEFT` trips exactly one guard apiece.
+    """
+    raw = ec.effects()
+    in_pop = {r["label"] for r in ec.population(raw)}
+    outside = [r for r in raw if r["label"] not in in_pop and r["label"] not in ec.RULINGS]
+    both_empty = next(r["label"] for r in outside
+                      if r["after_a"] in ("-", "") and r["after_b"] in ("-", ""))
+    filled = next(r["label"] for r in outside
+                  if r["after_a"] not in ("-", "") or r["after_b"] not in ("-", ""))
+    return sorted(in_pop)[0], both_empty, filled
+
+
+def test_check_fires_on_a_left_label_back_in_the_population(monkeypatch):
+    label, _empty, _filled = _left_labels()
+    status, out = _findings(monkeypatch, LEFT={label: "DISCHARGED x"})
+    assert status == 1
+    assert f"LEFT names {label!r} and it is back in the population" in out
+
+
+def test_check_fires_on_a_left_label_the_reference_no_longer_holds(monkeypatch):
+    status, out = _findings(monkeypatch, LEFT={"No Such Label...": "DISCHARGED x"})
+    assert status == 1
+    assert "LEFT names 'No Such Label...', which the reference no longer holds at all" in out
+
+
+def test_check_fires_on_a_left_label_whose_cells_are_still_empty(monkeypatch):
+    _pop, empty, _filled = _left_labels()
+    status, out = _findings(monkeypatch, LEFT={empty: "DISCHARGED x"})
+    assert status == 1
+    assert f"LEFT names {empty!r} as having filled and both its cells are empty" in out
+
+
+def test_check_fires_on_a_left_label_that_still_has_a_ruling(monkeypatch):
+    label, _empty, _filled = _left_labels()
+    assert label in ec.RULINGS
+    status, out = _findings(monkeypatch, LEFT={label: "DISCHARGED x"})
+    assert status == 1
+    assert f"{label!r} is in LEFT and still has a ruling" in out
+
+
+def test_check_fires_on_a_left_reason_that_names_neither_outcome(monkeypatch):
+    _pop, _empty, filled = _left_labels()
+    status, out = _findings(monkeypatch, LEFT={filled: "because"})
+    assert status == 1
+    assert f"LEFT's reason for {filled!r} says neither DISCHARGED nor NOT A FIX" in out
+
+
+def test_check_fires_when_the_asset_is_missing(monkeypatch):
+    status, out = _findings(monkeypatch, ASSET=ec.ROOT / "does-not-exist.tsv")
+    assert status == 1
+    assert "no asset at does-not-exist.tsv; run --write" in out
+
+
 def test_the_two_predicates_read_the_two_columns_they_name(monkeypatch):
     """Synthetic rows, because the committed data cannot separate these.
 
