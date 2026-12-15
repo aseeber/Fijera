@@ -385,7 +385,9 @@ jobs:
             tests/test_calibrate.py \
             tests/test_plugin_filter_runner.py \
             tests/test_stack_editor.py \
-            tests/test_image_color_rows.py
+            tests/test_image_color_rows.py \
+            tests/test_layer_b_io_contracts.py \
+            tests/test_layer_b_workflow_contracts.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
