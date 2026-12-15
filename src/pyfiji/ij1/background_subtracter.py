@@ -591,7 +591,14 @@ _INT_MAX = 2 ** 31 - 1
 def _jint(value: float) -> int:
     """A Java `(int)` cast of a `double`, as a Python `int`. `float_processor.java_int`'s
     scalar door — NaN is 0, `±Infinity` saturates, and the truncation is toward zero."""
-    return int(java_int(value))
+    v = float(value)
+    if v != v:
+        return 0
+    if v >= 2147483647.0:
+        return 2147483647
+    if v <= -2147483648.0:
+        return -2147483648
+    return int(v)
 
 
 def _jsqrt(value: float) -> float:
@@ -853,30 +860,30 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
     all. `np.fmax` would be wrong for the second one; `np.where(out < zmin, …)` is the
     comparison ij1 writes.
     """
-    z_ball = ball.data                                       # :597
+    z_ball = np.asarray(ball.data, dtype=np.float32)         # :597
     ball_width = ball.width                                  # :598
     radius = ball_width // 2                                 # :599
-    src = pixels.reshape(height, width).copy()               # the cache, :614
+    src = np.array(pixels.reshape(height, width), dtype=np.float32, copy=True)   # the cache, :614
     out = np.full((height, width), np.float32(-FLOAT_MAX), dtype=np.float32)     # :616
-    for y in range(-radius, height + radius):                # :604
-        y0 = max(y - radius, 0)                              # :618-619
-        y_ball0 = y0 - y + radius                            # :620
-        yend = min(y + radius, height - 1)                   # :621-622
-        rows = slice(y0, yend + 1)
-        ball_rows = slice(y_ball0, y_ball0 + (yend - y0 + 1))
-        for x in range(-radius, width + radius):             # :623
-            x0 = max(x - radius, 0)                          # :625-626
-            x_ball0 = x0 - x + radius                        # :627
-            xend = min(x + radius, width - 1)                # :628-629
-            cols = slice(x0, xend + 1)
-            patch = z_ball[ball_rows, x_ball0:x_ball0 + (xend - x0 + 1)]
-            with _quiet():
-                reduced = (src[rows, cols] - patch).astype(np.float32)           # :633
-                z = np.fmin.reduce(reduced, axis=None,
-                                   initial=np.float32(FLOAT_MAX))                # :624, :634-635
-                target = out[rows, cols]
-                z_min = (z + patch).astype(np.float32)       # :640
-                np.copyto(target, z_min, where=target < z_min)                   # :641-642
+    # Ball centre (y, x) is stored at `[y + radius, x + radius]` of `z_grid`, which spans every
+    # centre `-radius .. height+radius-1`. Ball offset (by, bx) over centre (y, x) covers pixel
+    # (y - radius + by, x - radius + bx), so the pixel (py, px) sees centre `py + 2*radius - by`
+    # — a plain shifted window `z_grid[2*radius - by :][:height]`, one per ball offset.
+    z_grid = np.full((height + 2 * radius, width + 2 * radius), np.float32(FLOAT_MAX),
+                     dtype=np.float32)                       # :624
+    with _quiet():
+        for by in range(ball_width):                         # :604, :620
+            y_off = 2 * radius - by
+            for bx in range(ball_width):                     # :623, :627
+                x_off = 2 * radius - bx
+                z_view = z_grid[y_off:y_off + height, x_off:x_off + width]
+                np.fmin(z_view, src - z_ball[by, bx], out=z_view)                # :633-635
+        for by in range(ball_width):
+            y_off = 2 * radius - by
+            for bx in range(ball_width):
+                x_off = 2 * radius - bx
+                cand = z_grid[y_off:y_off + height, x_off:x_off + width] + z_ball[by, bx]  # :640
+                np.copyto(out, cand, where=out < cand)                           # :641-642
     pixels[:] = out.reshape(-1)
 
 

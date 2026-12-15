@@ -189,6 +189,10 @@ def test_without_the_tree_the_only_finding_is_a_note_and_the_check_still_passes(
     """The unfireable clause, fired. Without the tree there is no oracle, so refusing loudly
     would make the instrument red in every clone -- it says so instead, and `--check` exits 0."""
     monkeypatch.setattr(lc, "TREE", REPO / "build" / "no-such-tree")
+    # `lc._java` is keyed by file name alone, so one left over from the live-tree test above would
+    # answer for the tree that is not there and send `audit()` through every verdict again (~14 s).
+    # Empty, it has no tree to read: every citation is `no_tree`, which is the state under test.
+    monkeypatch.setattr(lc, "_java", {})
     assert tags() == {"NOTE"}
     assert lc.findings()[0].startswith("NOTE:")
     assert lc.main(["--check"]) == 0

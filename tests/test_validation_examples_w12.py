@@ -101,13 +101,14 @@ def test_info_json_is_headless_and_bench_readme_uses_public_templates(tmp_path):
     assert "--mode ci-audit --templates-set public" in bench
 
 
-def test_validation_docs_agree_with_portable_manifest_and_wave27_snapshot():
+def test_validation_docs_agree_with_portable_manifest_and_wave37_snapshot():
     manifest = json.loads((ROOT / "benchmarks" / "ij_portable.json").read_text(encoding="utf-8"))
     active = manifest["expected_counts"]["active_total"]
     paths = {
         "validation": ROOT / "docs" / "validation.md",
         "bench": ROOT / "benchmarks" / "README.md",
         "readme": ROOT / "README.md",
+        "inventory": ROOT / "docs" / "unbuilt-inventory.md",
     }
     raw = {name: path.read_bytes() for name, path in paths.items()}
     assert all(b"\r" not in data for data in raw.values())
@@ -116,10 +117,13 @@ def test_validation_docs_agree_with_portable_manifest_and_wave27_snapshot():
     assert f"**{active} active portable specs**" in text["bench"]
     assert f"**{active} / {active} `MATCH_EXACT`**" in text["bench"]
     assert f"{active}/{active} portable 3-jar CI specs" in text["readme"]
-    for name in ("validation", "bench"):
-        assert "49064941" in text[name]
-    assert "120/240" in text["validation"]
-    assert "120 exact matches" in text["readme"]
+    for name in ("validation", "bench", "inventory"):
+        assert "7c4705a8" in text[name]
+    assert "144/240" in text["validation"]
+    assert "144 exact matches" in text["readme"]
     assert "Opener.java:871" in text["bench"]
     assert "Macro.java:99-100" in text["bench"]
     assert "Editor.java:523-547" in text["bench"]
+    assert "Opener.java:168" in text["bench"]
+    assert "Interpreter.java:103-104" in text["bench"]
+    assert "RoiManager.java:1380-1421" in text["bench"]

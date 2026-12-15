@@ -2647,3 +2647,111 @@ def test_the_seed_price_contrasts_the_two_readings_rather_than_one_with_itself()
         f"contrasting the seedless reading against the seeded one at all")
     assert mfk.ctor_seed_price() == mfk.CTOR_SEED_PRICE == {
         "attributions": 0, "rows": 0, "classes": 0}, "and the real seed still costs nothing"
+
+
+# ------------------------------------------- the shape-and-digest clauses of `check()`, each fired
+def _printed_by_check(capsys) -> tuple[int, str]:
+    capsys.readouterr()
+    rc = mfk.check()
+    return rc, capsys.readouterr().out
+
+
+def _no_tree(monkeypatch):
+    """Keep `check()` off the slow derivations: a swapped Path misses the memo, so absent TREE."""
+    monkeypatch.setattr(mfk, "TREE", mfk.ROOT / "build" / "nope")
+
+
+def test_check_reports_an_effects_reference_with_a_row_fewer(monkeypatch, tmp_path, capsys):
+    lines = mfk.EFFECTS.read_bytes().split(b"\n")
+    del lines[-2]
+    short = tmp_path / "command-effects.tsv"
+    short.write_bytes(b"\n".join(lines))
+    monkeypatch.setattr(mfk, "EFFECTS", short)
+    _no_tree(monkeypatch)
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "asset has " in out and "command-effects.tsv has " in out
+
+
+def test_check_reports_effects_labels_out_of_order(monkeypatch, tmp_path, capsys):
+    lines = mfk.EFFECTS.read_bytes().split(b"\n")
+    lines[1], lines[2] = lines[2], lines[1]
+    swapped = tmp_path / "command-effects.tsv"
+    swapped.write_bytes(b"\n".join(lines))
+    monkeypatch.setattr(mfk, "EFFECTS", swapped)
+    _no_tree(monkeypatch)
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "asset labels are not command-effects.tsv's labels, in order" in out
+
+
+def test_check_reports_verdicts_outside_the_partition(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "VERDICTS", ())
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "verdicts outside the partition:" in out
+    assert "the verdict buckets do not partition the rows" in out
+
+
+def test_check_reports_an_arm_case_the_reference_lacks(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "ARMS_EXPECTED",
+                        dict(mfk.ARMS_EXPECTED, **{"no-such-case": ("1", "false")}))
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "macro-fork-arms.tsv has no case 'no-such-case'" in out
+
+
+def test_check_reports_an_arm_that_measured_something_else(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "ARMS_EXPECTED",
+                        dict(mfk.ARMS_EXPECTED, **{"stack-harness": ("999", "false")}))
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "arm stack-harness: measured returned=15 does_stacks=false, expected 999/false" in out
+
+
+def _arms_with(tmp_path, old: bytes, new: bytes):
+    data = mfk.ARMS.read_bytes()
+    assert old in data
+    edited = tmp_path / "macro-fork-arms.tsv"
+    edited.write_bytes(data.replace(old, new))
+    return edited
+
+
+def test_check_reports_arms_whose_probe_predicted_wrongly(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(mfk, "ARMS", _arms_with(tmp_path, b"disagreements=0", b"disagreements=1"))
+    _no_tree(monkeypatch)
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "env row does not say disagreements=0" in out
+
+
+def test_check_reports_arms_measured_against_a_preference_file(monkeypatch, tmp_path, capsys):
+    edited = _arms_with(tmp_path, b"prefs_ijPrefs_after=0", b"prefs_ijPrefs_after=3")
+    monkeypatch.setattr(mfk, "ARMS", edited)
+    _no_tree(monkeypatch)
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "env row no longer reports ijPrefs empty on both sides" in out
+
+
+def test_check_reports_an_asset_digest_that_moved(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "DIGEST", "0" * 64)
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert f"!= pinned {'0' * 64}" in out
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_family_whose_site_count_moved(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "SITE_COUNTS", dict(mfk.SITE_COUNTS, checkbox=1))
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "checkbox: tree has 245 sites, SITE_COUNTS pins 1" in out
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_rederivation_that_does_not_reproduce_the_asset(monkeypatch, capsys):
+    monkeypatch.setattr(mfk, "COLUMNS", tuple(c for c in mfk.COLUMNS if c != "wrote"))
+    rc, out = _printed_by_check(capsys)
+    assert rc == 1
+    assert "re-deriving from build/ij1src does not reproduce the asset" in out

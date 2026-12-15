@@ -26,6 +26,7 @@ FOUR TIERS
 """
 from __future__ import annotations
 
+import copy
 import csv
 import pathlib
 import sys
@@ -185,3 +186,187 @@ def test_the_four_new_keys_are_named_and_none_of_them_is_in_the_harness_yet():
             f"{key!r} is already in the harness's KEYS; #173's pricing needs re-reading"
     assert keys_block.count('"') // 2 == 42, \
         "KEYS is no longer 42 entries, which is the count #173's pricing rests on"
+
+
+# ------------- tier 5: every refusal `findings()` can make fires on a plant, and says which one
+_REAL_READ = ic._read
+
+
+def _row(T, launch, label):
+    return next(r for r in T[launch] if r["label"] == label)
+
+
+def _plant(monkeypatch, tables=None, envs=None, corpus=None):
+    """Run `findings()` over deep copies with one edit planted; the shared caches stay whole."""
+    T, E = copy.deepcopy(ic.tables()), copy.deepcopy(ic.envs())
+    C = copy.deepcopy(_REAL_READ(ic.CORPUS))
+    for edit, target in ((tables, T), (envs, E), (corpus, C)):
+        if edit is not None:
+            edit(target)
+    monkeypatch.setattr(ic, "tables", lambda: T)
+    monkeypatch.setattr(ic, "envs", lambda: E)
+    monkeypatch.setattr(ic, "_read", lambda name: C if name == ic.CORPUS else _REAL_READ(name))
+    return ic.findings()
+
+
+def _set(launch, label, col, value):
+    def edit(T):
+        _row(T, launch, label)[col] = value
+    return edit
+
+
+def _drop_row(T):
+    del T["pristine.a"][3]
+
+
+def _bad_control(T):
+    T["pristine.a"][0]["outcome"] = "NOPE"
+
+
+def _bad_sentinel(T):
+    T["armed.b"][-1]["label"] = "NOPE"
+
+
+def _bad_arm_label(T):
+    T["armed.a"][4]["arm"] = "pristine"
+
+
+# Shape failures `return bad` early, so each is planted alone.
+@pytest.mark.parametrize("edit, needle", [
+    (_drop_row, "rows, expected"),
+    (_bad_control, "the first row is not the control"),
+    (_bad_sentinel, "the last row is not the sentinel"),
+    (_bad_arm_label, "a row is labelled arm="),
+])
+def test_a_malformed_table_shape_is_refused_by_name(monkeypatch, edit, needle):
+    bad = _plant(monkeypatch, tables=edit)
+    assert any(needle in b for b in bad), bad
+    assert not any("the nine rows are" in b for b in bad), "shape must short-circuit"
+
+
+def _swap_label(T):
+    T["pristine.a"][1]["order"] = "999"
+
+
+def _not_ok(T):
+    T["armed.a"][2]["outcome"] = "FAIL"
+
+
+def _control_moved(T):
+    T["armed.b"][0]["moved"] = "roi"
+
+
+def _specimens_differ(T):
+    _row(T, "pristine.b", "Scale to Fit")["roi"] = "different"
+
+
+def _wrong_moved(T):
+    _row(T, "armed.a", "Stop Animation")["moved"] = "-"
+
+
+@pytest.mark.parametrize("edit, needle", [
+    (_swap_label, "the nine rows are"),
+    (_not_ok, "came back 'FAIL', not OK"),
+    (_control_moved, "the control moved"),
+    (_specimens_differ, "differs between specimens on roi"),
+    (_wrong_moved, "the ruling says ('animate',)"),
+    (_set("pristine.a", "Hide Overlay", "moved", "hideovl,roi"), "separate ONLY on hideovl"),
+    (_set("pristine.a", "Hide Overlay", "hideovl", "0>0"), "Hide Overlay reads"),
+    (_set("armed.a", "Show Overlay", "hideovl", "1>1"), "Show Overlay reads"),
+    (_set("pristine.b", "Toggle Overlay", "hideovl", "0>0"), "Toggle Overlay reads"),
+    (_set("pristine.a", "Image to Selection...", "moved", "roi0"), "must move the WIDENED roi"),
+    (_set("pristine.a", "Image to Selection...", "roi", "x>y"), "does not read Roi>ImageRoi"),
+    (_set("armed.a", "Image to Selection...", "moved", "roi"), "roi0 MUST move"),
+    (_set("pristine.a", "Properties... ", "moved", "roi"), "rests on it moving NOTHING"),
+    (_set("armed.a", "Properties... ", "moved", "-"), "expected exactly ('roi',)"),
+    (_set("armed.a", "Properties... ", "roi", "name=dressed/pos=2/grp=4/sw=3/corner=6>"
+          "name=dressed/pos=2/grp=4/sw=3/corner=6"), "the fill colour must go"),
+    (_set("armed.b", "Properties... ", "roi", "fill=0xff0000ff>fill=null"), "must survive on BOTH"),
+    (_set("armed.a", "Stop Animation", "animate", "0>0"), "Stop Animation's other arm"),
+    (_set("armed.b", "Scale to Fit", "scalefit", "0>0"), "second-invocation arm"),
+    (_set("armed.a", "Overlay Options...", "moved", "roi"), "must move nothing"),
+    (_set("pristine.a", "Scale to Fit", "scalefit", "1>1"), "Scale to Fit must read scalefit 0>1"),
+    (_set("pristine.b", "Overlay Options...", "drawlabels", "0>0"), "must read drawlabels 1>0"),
+    (_set("pristine.a", "Overlay Options...", "ovllab", "x"), "the overlay's label state"),
+])
+def test_a_planted_deviation_in_the_tables_is_refused_by_its_own_message(monkeypatch, edit, needle):
+    bad = _plant(monkeypatch, tables=edit)
+    assert any(needle in b for b in bad), bad
+
+
+def _leak_gone(T):
+    T["armed.a"][0][ic.LEAK_TERM] = "0>0"
+
+
+def _sentinel_moved(T):
+    T["pristine.b"][-1]["moved"] = "roi"
+
+
+def _other_term_leaks(T):
+    T["armed.b"][-1]["roi"] = "leaked"
+
+
+def _corner_moves(T):
+    _row(T, "pristine.a", "Scale to Fit")["roi"] = "corner=1>corner=2"
+
+
+@pytest.mark.parametrize("edit, needle", [
+    (_leak_gone, "the leak reads control="),
+    (_sentinel_moved, "the sentinel drove nothing"),
+    (_other_term_leaks, "the leak is claimed to be drawlabels alone"),
+    (_corner_moves, "ruling records it as inert"),
+])
+def test_the_leak_and_the_inert_term_refuse_a_plant(monkeypatch, edit, needle):
+    bad = _plant(monkeypatch, tables=edit)
+    assert any(needle in b for b in bad), bad
+
+
+def test_the_two_arm_split_pin_is_checked_against_moved(monkeypatch):
+    monkeypatch.setattr(ic, "BOTH_ARMS", ())
+    bad = _plant(monkeypatch)
+    assert any("moves in both arms = True, but BOTH_ARMS says False" in b for b in bad), bad
+
+
+def test_a_row_that_moves_nothing_in_either_arm_is_refused(monkeypatch):
+    moved = copy.deepcopy(ic.MOVED)
+    moved["armed"]["Stop Animation"] = ()
+    monkeypatch.setattr(ic, "MOVED", moved)
+    bad = _plant(monkeypatch)
+    assert any("moves nothing in EITHER arm" in b for b in bad), bad
+
+
+def test_a_corpus_of_the_wrong_length_is_refused(monkeypatch):
+    bad = _plant(monkeypatch, corpus=lambda C: C.pop())
+    assert any(f"is pinned at {ic.CORPUS_ROWS}" in b for b in bad), bad
+
+
+def test_a_corpus_row_with_the_wrong_label_is_refused(monkeypatch):
+    def edit(C):
+        C[ic.EXPECTED[0][0]]["label"] = "Properties..."
+    bad = _plant(monkeypatch, corpus=edit)
+    assert any("the trailing space" in b for b in bad), bad
+    assert any("has no row labelled 'Properties... '" in b for b in bad), bad
+
+
+def test_a_wrong_leak_row_count_is_refused(monkeypatch):
+    monkeypatch.setattr(ic, "LEAK_ROWS", ic.LEAK_ROWS + 1)
+    bad = _plant(monkeypatch)
+    assert any("rows are claimed to follow row" in b for b in bad), bad
+
+
+def test_a_nine_row_that_gained_an_observable_is_refused(monkeypatch):
+    def edit(C):
+        next(r for r in C if r["label"] == "Hide Overlay")["obs_a"] = "wins=1"
+    bad = _plant(monkeypatch, corpus=edit)
+    assert any("is no longer an empty cell" in b for b in bad), bad
+
+
+@pytest.mark.parametrize("edit, needle", [
+    (lambda E: E["armed.a"].__setitem__("arm", "pristine"), "the env table's `arm` reads"),
+    (lambda E: E["pristine.b"].__setitem__("specimen", "a"), "the env table's `specimen` reads"),
+    (lambda E: E["armed.b"].__setitem__("reset restored drawlabels", "yes"),
+     "must record the leak as NO"),
+])
+def test_a_planted_env_table_is_refused(monkeypatch, edit, needle):
+    bad = _plant(monkeypatch, envs=edit)
+    assert any(needle in b for b in bad), bad

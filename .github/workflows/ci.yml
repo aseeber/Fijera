@@ -343,7 +343,35 @@ jobs:
             tests/test_macro_builtins_b15.py \
             tests/test_macro_builtins_image_io.py \
             tests/test_macro_builtins_str_math.py \
-            tests/test_options.py
+            tests/test_options.py \
+            tests/test_analyzer_redirect_and_oval.py \
+            tests/test_options_overlay.py \
+            tests/test_stack_reverser.py \
+            tests/test_raster_painter_unantialiased.py \
+            tests/test_roi_encoder.py \
+            tests/test_oval_mask_reference.py \
+            tests/test_glyph_grey.py \
+            tests/test_zproject_reference.py \
+            tests/test_affine_fit.py \
+            tests/test_headless_message_box.py \
+            tests/test_transformer.py \
+            tests/test_filler.py \
+            tests/test_convert.py \
+            tests/test_convert32.py \
+            tests/test_image_plus.py \
+            tests/test_roi_bounds.py \
+            tests/test_image_math.py \
+            tests/test_substack_maker.py \
+            tests/test_adjust_rows.py \
+            tests/test_selection_rows.py \
+            tests/test_resizer.py \
+            tests/test_file_field.py \
+            tests/test_rgb_stack_merge.py \
+            tests/test_filters.py \
+            tests/test_image_calculator.py \
+            tests/test_scaler.py \
+            tests/test_gaussian_blur.py \
+            tests/test_filters3d.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

@@ -72,9 +72,17 @@ ROW = {r["label"]: r for r in cs.effects()}["Gif..."]
 
 
 # ------------------------------------------------------------------ 1. the committed cell
-@pytest.fixture(params=["a", "b"])
-def ran(request, tmp_path):
+@pytest.fixture(scope="module", params=["a", "b"])
+def ran(request, tmp_path_factory):
     """Drive `File ▸ Save As ▸ Gif...` under the reference's own options string.
+
+    **Module-scoped, because all five consumers are read-only on `o.tif`.** Function scope
+    re-ran the whole drive five times on `b` — 5 × 5.8 s, the 30 s this module took in
+    Wave 27's Tier-2 gate. The consumers read the file and the two live reads they used to
+    make, so those two are taken here, once, straight after the run, and returned: the
+    `observable` snapshot and `animator.frame_rate()`. Both depend on state that
+    `conftest.py`'s per-test teardown clears, so a consumer that read them later would
+    depend on test order (`--lf`, `-k`) rather than on the file.
 
     The key is `save` and not `gif`: `Macro.trimKey` cuts `"GIF"`'s chooser title at the
     first space, so all eleven of `FileSaver`'s choosers share one macro key —
@@ -92,8 +100,7 @@ def ran(request, tmp_path):
     alone this file passed without the line; it is here because the full suite found it.
     """
     which = request.param
-    directory = tmp_path / which
-    directory.mkdir()
+    directory = tmp_path_factory.mktemp(f"gif_{which}")
     cs.precondition(which, directory)
     animator.reset()
     threading.current_thread().name = f"Run$_test_gif_{which}"
@@ -103,19 +110,20 @@ def ran(request, tmp_path):
         executer.run("Gif...")
     finally:
         macro.set_options(None)
-    return which, directory
+    recorded = ROW["after_" + which]
+    producible = [key for key, _value in cs.cell_keys(recorded) if key in cs.PRODUCED]
+    return which, directory, cs.observable(producible), animator.frame_rate()
 
 
 def test_the_row_reproduces_every_producible_term_of_its_committed_cell(ran):
     """`command-effects.tsv:71`, five of six terms, re-serialised in the reference's order."""
-    which, _directory = ran
+    which, _directory, observed, _fps = ran
     recorded = ROW["after_" + which]
     keys = [key for key, _value in cs.cell_keys(recorded)]
     assert keys == ["titles", "front", "files", "img.title", "img.chg", "img.fi"]
-    producible = [key for key in keys if key in cs.PRODUCED]
     assert "files" not in cs.PRODUCED                      # the one exclusion, named
     expected = "; ".join(f"{k}={v}" for k, v in cs.cell_keys(recorded) if k in cs.PRODUCED)
-    assert cs.observable(producible) == expected
+    assert observed == expected
 
 
 def test_the_file_the_row_writes_is_fijis_length_and_fijis_digest(ran):
@@ -127,7 +135,7 @@ def test_the_file_the_row_writes_is_fijis_length_and_fijis_digest(ran):
     descriptor, a loop extension and then nothing but image data — so the term is graded
     whole, and the file named `o.tif` is an animated GIF byte for byte.
     """
-    which, directory = ran
+    which, directory, _observed, _fps = ran
     fiji = dict(part.split(":", 1)
                 for part in dict(cs.cell_keys(ROW["after_" + which]))["files"].split(";"))
     live = {p.name: f"{p.stat().st_size}:{hashlib.sha256(p.read_bytes()).hexdigest()[:8]}"
@@ -149,7 +157,7 @@ def test_the_two_specimens_land_on_two_different_quantisers(ran):
     Read off the reference's own pre-state columns rather than off an object this fixture
     has let go, and off the palette lengths in the files, which is where the fork shows.
     """
-    which, directory = ran
+    which, directory, _observed, _fps = ran
     assert "8bit" in ROW["pre_a"] and "16bit" in ROW["pre_b"]
     assert "ovl=1:4,4,8,8" in ROW["pre_" + which]
     frames = _frames(( directory / "o.tif").read_bytes())
@@ -177,8 +185,7 @@ def test_the_frame_delay_is_three_operations_and_the_row_loses_ten_frames_a_seco
     in every frame of the file this port wrote — which is in turn checked against Fiji's
     digest by the test above, so the whole chain is graded.
     """
-    _which, directory = ran
-    fps = animator.frame_rate()
+    _which, directory, _observed, fps = ran
     assert fps == 60.0 and not fps > 60.0
     ms = int((1.0 / fps) * 1000.0)
     expected = int(np.floor(np.float32(ms) / np.float32(10.0) + np.float32(0.5)))
@@ -194,7 +201,7 @@ def test_the_files_length_is_a_sum_this_test_can_do_itself(ran):
     NETSCAPE loop extension), then per slice an 8-byte graphic control extension, a 10-byte
     image descriptor, 768 bytes of local colour table and the LZW stream, then one trailer.
     """
-    which, directory = ran
+    which, directory, _observed, _fps = ran
     blob = (directory / "o.tif").read_bytes()
     frames = _frames(blob)
     n_slices = int(ROW["pre_" + which].split("img=")[1].split(":")[0].split("x")[2])
