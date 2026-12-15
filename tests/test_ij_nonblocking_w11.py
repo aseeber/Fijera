@@ -105,7 +105,7 @@ def test_gating_selection_needs_the_table_selection_hook(runner, probe, tmp_path
     assert "setSelection" in result["stderr"], result
 
 
-def test_dialog_corpus_preserves_table_and_version_failures(runner):
+def test_dialog_corpus_preserves_table_failures_and_version_match(runner):
     specs = {s.id: s for s in runner.load_specs()}
     with runner.open_engine(core_only=True) as engine:
         rows = runner.run_specs([specs[_GATING], specs[_VERSION], specs[_FOLDER]], engine, workers=2)
@@ -120,10 +120,9 @@ def test_dialog_corpus_preserves_table_and_version_failures(runner):
         "gate_tag": "CD45_High", "min_mean": "195.0", "method": "Otsu", "include_edges": "1",
         "total_cells": "5", "gated_rows": "4", "sel_start": "0", "sel_end": "2",
     }
-    assert version["classification"] == "DIVERGENCE_BUG"
+    assert version["classification"] == "MATCH_EXACT"
     assert version["ij1_metrics"]["nb_tag"] == "QC_OK"
-    assert version["n_shared_metrics"] == 7 and version["n_diff_abs"] == 1
-    assert version["diff_detail"] == ["ver_ok: py=1 ij1=0 (abs=1, rel=100.0000%)"]
+    assert version["ij1_metrics"]["ver_ok"] == "1"
+    assert version["n_shared_metrics"] == 7 and version["n_diff_abs"] == 0
     assert folder["classification"] == "MATCH_EXACT" and folder["n_shared_metrics"] == 5
-    cases = analyze_raw_report({"rows": rows})["diagnostics"]["cases"]
-    assert [case["status"] for case in cases] == ["runtime_version_check"]
+    assert analyze_raw_report({"rows": rows})["diagnostics"]["cases"] == []

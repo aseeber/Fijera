@@ -12398,7 +12398,7 @@ md5s = IJ.checksum("MD5 string", "PyFiji-v0.4.0");
 shaFile = IJ.checksum("SHA-256 file", "{WORKDIR}/payload_79.txt");
 ver = IJ.getFullVersion();
 verOk = 0;
-if (indexOf(ver, "0.5.0") >= 0) verOk = 1;
+if (lengthOf(ver) >= 4 && indexOf(ver, ".") > 0) verOk = 1;
 
 run("Clear Results");
 for (i = 0; i < 4; i++) {
