@@ -40,3 +40,30 @@ def test_redirect_captures_missing_file_error(tmp_path):
     ''')
     assert corpus._MACRO_ERRORS == []
     assert corpus.parse_metrics(corpus._LOG_CAPTURE)["has_redir"] == "1"
+
+
+def test_version_macro_matches_imagej_with_decoupled_version_check():
+    # ver_ok checks for a plausible version string, not Fijera's 0.5.0, so 79 matches IJ1 exactly.
+    spec = next(spec for spec in corpus.MACROS if spec.id == "79_string_format_checksum_ij_utils")
+    result = corpus.run_single_macro(spec, measure_memory=False)
+    assert result.passed, result.detail
+    assert result.metrics["formatted"] == "Well_07_SNR=12.35"
+    assert result.metrics["nb_tag"] == "QC_OK"
+    assert float(result.metrics["rem"]) == 2
+    assert float(result.metrics["v1"]) == 40
+    assert float(result.metrics["ver_ok"]) == 1
+
+
+def test_fijera_full_version_carries_package_version():
+    from pyfiji import __version__
+
+    corpus.ensure_headless_pyfiji()
+    corpus.reset_pyfiji_state()
+    Interpreter().run('''
+        setBatchMode(true);
+        print("\\\\Clear");
+        print("METRIC full=" + IJ.getFullVersion());
+    ''')
+    assert corpus._MACRO_ERRORS == []
+    full = corpus.parse_metrics(corpus._LOG_CAPTURE)["full"]
+    assert __version__ in full
