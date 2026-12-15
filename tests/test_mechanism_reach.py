@@ -22,6 +22,8 @@ THREE TIERS, AND THE THIRD IS THE POINT
 from __future__ import annotations
 
 import contextlib
+import copy
+import functools
 import io
 import pathlib
 import sys
@@ -31,6 +33,49 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs
 import mechanism_reach as mr
+
+#: `calibrate` is a function of the tree it is handed, the rows, `SITES`, `READINGS` and whatever
+#: `barrier` and `transcribed` answer -- never of a pin. Every `findings()` here re-derived it, and
+#: the planted-pin tests (`SEALED_KEEPS`, `NARROW`, ...) are all asking the same clean question.
+_CALIBRATION_INPUTS = ("SITES", "READINGS", "_BARRIER", "_TRANSCRIBED")
+
+
+def _what_calibrate_consults() -> tuple:
+    """The identity of every function in `mechanism_reach` and of each table `calibrate` reads.
+
+    A test that swaps `barrier`, `transcribed`, `SITES` or `_BARRIER` changes this, so it misses
+    the cache and reaches the real derivation with its swap in place.
+    """
+    fns = tuple(id(v) for v in vars(mr).values() if callable(v))
+    return fns + tuple(id(getattr(mr, name)) for name in _CALIBRATION_INPUTS)
+
+
+def _memoised_calibrate(real):
+    """`real(tree, population)`, answered once per distinct tree, rows and fingerprint.
+
+    The tree is held beside its answer so its identity cannot be reused by another object. Every
+    hit is a deep copy: `findings` is handed rows that tests then edit to plant a fault.
+    """
+    seen: dict = {}
+
+    @functools.wraps(real)
+    def wrapper(tree, population=None):
+        key = (id(tree), None if population is None else
+               tuple(tuple(sorted(row.items())) for row in population),
+               _what_calibrate_consults())
+        if key not in seen:
+            seen[key] = (tree, real(tree, population))
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _calibrate_each_clean_question_once():
+    patch = pytest.MonkeyPatch()
+    patch.setattr(mr, "calibrate", _memoised_calibrate(mr.calibrate))
+    yield
+    patch.undo()
+
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
