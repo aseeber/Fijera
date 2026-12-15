@@ -31,6 +31,7 @@ WHAT THIS FILE IS FOR
 """
 from __future__ import annotations
 
+import copy
 import pathlib
 import sys
 
@@ -40,6 +41,50 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import bullet_citations as bc
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+#: The real-tree tests each audit the whole corpus, and `main(["--check"])` does it a fourth
+#: time through its own `corpus()` call. The wrappers below serve the unpatched live tree from
+#: one read and one audit. Strong references to every original global live in this snapshot for
+#: the whole session, and a call is served from the memo only while *every* module global still
+#: `is` its snapshot value, so a test that patches anything the audit reads bypasses the memo.
+_ORIGINAL_GLOBALS = dict(vars(bc))
+_ORIGINAL_CORPUS = bc.corpus
+_ORIGINAL_AUDIT = bc.audit
+
+
+def _pristine() -> bool:
+    live = vars(bc)
+    return all(live.get(k) is v for k, v in _ORIGINAL_GLOBALS.items()
+               if k not in ("corpus", "audit"))
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_live_audit():
+    """Read the tracked corpus and audit it once per module, returning copies every time."""
+    corpus_memo: list = []
+    audit_memo: list = []
+
+    def corpus(root=None):
+        if root is not None or not _pristine():
+            return _ORIGINAL_CORPUS(root)
+        if not corpus_memo:
+            corpus_memo.append(_ORIGINAL_CORPUS())
+        return list(corpus_memo[0])  # the `(path, str)` tuples are immutable
+
+    def audit(cites=None, pairs=None, root=None, targets=None):
+        live = (cites is None and root is None and _pristine()
+                and (pairs is None or (corpus_memo and pairs == corpus_memo[0]))
+                and (targets is None or (corpus_memo and targets == corpus_memo[0])))
+        if not live:
+            return _ORIGINAL_AUDIT(cites, pairs, root, targets)
+        if not audit_memo:
+            audit_memo.append(_ORIGINAL_AUDIT())
+        return copy.deepcopy(audit_memo[0])
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bc, "corpus", corpus)
+        mp.setattr(bc, "audit", audit)
+        yield
 
 #: The word a position word precedes, never written next to one in this file's source.
 NOUN = "bullet"
