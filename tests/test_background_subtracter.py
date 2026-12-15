@@ -661,30 +661,40 @@ def _mutate(monkeypatch, name: str) -> None:
         raise AssertionError(f"unknown mutant {name!r}")
 
 
-def _cells_moved(reference) -> int:
-    """Reference cells PyFiji no longer answers, with the mutant installed."""
-    sv._CASES.clear()
+def _cells_moved(reference, reuse_cases: bool = False) -> int:
+    """Reference cells PyFiji no longer answers, with the mutant installed.
+
+    `reuse_cases` keeps the populated `sv._CASES` instead of clearing it first — only sound
+    for the unmutated tree, whose answers `test_every_cell_of_the_reference_agrees` just
+    cached. Every mutant run starts and ends with a clean cache.
+    """
+    if not reuse_cases:
+        sv._CASES.clear()
     moved = 0
-    for row in reference:
-        try:
-            answers = sv.case_answers(row)
-        except Exception as exc:
-            answers = {"outcome": f"{type(exc).__name__}"}
-            sv._CASES[sv.case_key(row)] = answers
-        if answers["outcome"] != row["outcome"]:
-            moved += 1
-            continue
-        if row["outcome"] != "OK":
-            continue
-        if not sv.agrees(sv.unescape(row["value"]),
-                         answers.get(row["field"], sv.MISSING)):
-            moved += 1
-    sv._CASES.clear()
+    try:
+        for row in reference:
+            try:
+                answers = sv.case_answers(row)
+            except Exception as exc:
+                answers = {"outcome": f"{type(exc).__name__}"}
+                sv._CASES[sv.case_key(row)] = answers
+            if answers["outcome"] != row["outcome"]:
+                moved += 1
+                continue
+            if row["outcome"] != "OK":
+                continue
+            if not sv.agrees(sv.unescape(row["value"]),
+                             answers.get(row["field"], sv.MISSING)):
+                moved += 1
+    finally:
+        sv._CASES.clear()
     return moved
 
 
 def test_the_unmutated_tree_moves_nothing(reference):
-    assert _cells_moved(reference) == 0
+    # `test_every_cell_of_the_reference_agrees` ran the same unmutated pass and left its
+    # answers in `sv._CASES`; reuse them rather than driving all 3,105 rows again.
+    assert _cells_moved(reference, reuse_cases=True) == 0
 
 
 @pytest.mark.parametrize("name", sorted(MUTANTS_WORTH))
