@@ -201,3 +201,93 @@ def test_rgb_moments_median_ellipse_and_no_area_fraction():
     assert st.kurtosis == -0.9470673963341856
     assert st.median == 85.0
     assert st.area_fraction == 0.0
+
+
+class _TableCal(calibration.Calibration):
+    """A `Calibration` whose `getCTable()` is a fixed array (finite, or holding NaN/Inf)."""
+
+    def __init__(self, table):
+        super().__init__()
+        self._table = table
+
+    def c_table(self):
+        return self._table
+
+
+def _short_reference_loop(st, c_table):
+    """The per-bin `ShortStatistics.java:101-115` loop, verbatim, over `st.histogram16`.
+
+    `st.min`/`st.max` are the raw (uncalibrated) extremes and `st.hist_min`/`hist_max`
+    the resolved range, which is all `:90-96` needs to rebuild `lo`/`hi`/`scale`.
+    """
+    from pyfiji.ij1 import float_processor
+
+    hist = st.histogram16
+    lo_i = max(int(st.min), int(st.hist_min))
+    hi_i = min(int(st.max), int(st.hist_max))
+    scale = 1.0 / st.bin_size
+    h_min = int(st.hist_min)
+    histogram = np.zeros(st.n_bins, dtype=np.int64)
+    total, acc, acc2, local_max, dmode = 0, 0.0, 0.0, 0, None
+    for i in range(lo_i, hi_i + 1):
+        count = int(hist[i])
+        if count > local_max:
+            local_max, dmode = count, float(i)
+        total += count
+        value = float(i) if c_table is None else float(c_table[i])
+        acc += value * count
+        acc2 += (value * value) * count
+        index = int(float_processor.java_int(scale * (i - h_min)))
+        if index >= st.n_bins:
+            index = st.n_bins - 1
+        histogram[index] += count
+    return total, acc, acc2, dmode, histogram
+
+
+def _short_cases():
+    rng = np.random.default_rng(30)
+    sparse = np.full((40, 40), 100, dtype=np.uint16)
+    sparse[3, 3], sparse[9, 9], sparse[20, 20] = 65535, 40000, 7
+    dense = rng.integers(0, 65536, size=(60, 60))
+    narrow = rng.integers(1000, 1300, size=(30, 30))
+    single = np.full((8, 8), 4242, dtype=np.uint16)
+    ident = np.arange(65536, dtype=np.float64)
+    nan_table = ident * 0.5
+    nan_table[5000] = np.nan            # an empty bin, which `NaN * 0` would poison
+    inf_table = ident * 2.0 - 3.0
+    inf_table[6] = np.inf
+    tied = np.array([[100, 100, 200, 200], [300, 100, 200, 300]], dtype=np.uint16)
+    return {
+        "sparse": (sparse, None, 0.0, 0.0),
+        "dense": (dense, None, 0.0, 0.0),
+        "narrow": (narrow, None, 0.0, 0.0),
+        "single_valued": (single, None, 0.0, 0.0),
+        "tied_mode": (tied, None, 0.0, 0.0),
+        "custom_range": (dense, None, 20000.0, 50000.0),
+        "custom_range_inside": (narrow, None, 1100.0, 1200.0),
+        "empty_above_range": (narrow, None, 60000.0, 65000.0),
+        "empty_negative_range": (narrow, None, -100.0, -5.0),
+        "calibrated_finite": (sparse, ident * 0.25 - 17.0, 0.0, 0.0),
+        "calibrated_nan": (sparse, nan_table, 0.0, 0.0),
+        "calibrated_inf": (narrow % 50, inf_table, 0.0, 0.0),
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_short_cases()))
+def test_short_statistics_skips_empty_bins_bit_identically(name):
+    """`_short_statistics`' vectorised bin loop equals the per-bin transcription, bit for bit."""
+    pixels, table, h_min, h_max = _short_cases()[name]
+    plane = image_processor.Plane(np.asarray(pixels, dtype=np.uint16), image_plus.GRAY16)
+    cal = None if table is None else _TableCal(table)
+    st = is_.get_statistics(plane, M.AREA | M.MEAN | M.STD_DEV, cal, None, None,
+                            256, h_min, h_max)
+    total, acc, acc2, dmode, histogram = _short_reference_loop(st, table)
+    if dmode is None:
+        dmode = st.dmode                           # no occupied bin: dmode never written
+    elif table is not None:
+        dmode = float(table[int(dmode)])
+    got = [st.pixel_count, st.mean, st.std_dev, st.dmode]
+    got_hist = st.histogram.copy()
+    st._calculate_std_dev(float(total), acc, acc2)
+    np.testing.assert_array_equal(got, [total, is_._div(acc, float(total)), st.std_dev, dmode])
+    np.testing.assert_array_equal(got_hist, histogram)
