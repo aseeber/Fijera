@@ -786,3 +786,41 @@ def test_the_row_classifies_as_runs():
     # And the queue no longer holds it.
     assert LABEL not in {label for label, _ in cs.mechanism_queue()} \
         if hasattr(cs, "mechanism_queue") else True
+
+
+def test_the_uint8_copy_fast_path_equals_the_int64_arms_and_clear_above_profile_is_unchanged():
+    """`byte_blit`'s three copy arms skip the `int64` round trip on two uint8 planes; the
+    pixels must be the ones `np.where` over int64 gives, and `clear_above_profile` must
+    still be `:408-418`'s loop."""
+    rng = np.random.default_rng(7)
+    src = rng.integers(0, 256, (9, 11), dtype=np.uint8)
+    src[::3, ::2] = 255
+    src[1::4, 1::3] = 0
+    base = rng.integers(0, 256, (12, 14), dtype=np.uint8)
+    for mode in (blitter.COPY, blitter.COPY_TRANSPARENT, blitter.COPY_ZERO_TRANSPARENT):
+        for transparent in (255, 0, 17, 300, -1):
+            for xloc, yloc in ((0, 0), (3, 2), (-4, -3), (10, 9), (20, 20)):
+                got = base.copy()
+                blitter.byte_blit(got, src, xloc, yloc, mode, transparent)
+                want = base.copy()
+                region = blitter._region(want.shape, src.shape, xloc, yloc)
+                if region is not None:
+                    d, s = region
+                    a, b = src[s].astype(np.int64), want[d].astype(np.int64)
+                    key = {blitter.COPY: None, blitter.COPY_TRANSPARENT: transparent,
+                           blitter.COPY_ZERO_TRANSPARENT: 0}[mode]
+                    out = a if key is None else np.where(a == key, b, a)
+                    want[d] = out.astype(np.uint8)
+                assert np.array_equal(got, want), (mode, transparent, xloc, yloc)
+
+    height, width, yinc2 = 40, 25, 0.261
+    profile = rng.uniform(0, 30, width)
+    plane = Plane(rng.integers(0, 255, (height, width), dtype=np.uint8), image_plus.GRAY8)
+    expect = plane.pixels.copy()
+    ydelta = 0.0
+    for x in range(width):
+        ydelta += yinc2
+        top = height - int(profile[x] + ydelta)
+        expect[:max(top, 0), x] = 255
+    surface_plotter.clear_above_profile(plane, profile, width, yinc2)
+    assert np.array_equal(plane.pixels, expect)

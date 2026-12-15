@@ -192,6 +192,28 @@ def _region(dst_shape, src_shape, xloc, yloc):
     return dst_view, src_view
 
 
+_BYTE_COPY_MODES = frozenset((COPY, COPY_TRANSPARENT, COPY_ZERO_TRANSPARENT))
+
+
+def _byte_copy_fast(d_view, s_view, mode, transparent):
+    """The three copy arms of `byte_blit` without the `int64` round trip.
+
+    Both planes are already `uint8`, so each arm is a masked `copyto` on the views:
+    `COPY` takes every source pixel, `COPY_TRANSPARENT` every one that is not
+    `transparent`, `COPY_ZERO_TRANSPARENT` every one that is not 0. Equal to the
+    `np.where(a == t, b, a)` spelling in `byte_blit` pixel for pixel — a `transparent`
+    outside 0..255 matches nothing, as it does there (the mask is then all-true).
+    """
+    if mode == COPY:
+        np.copyto(d_view, s_view)
+        return
+    t = 0 if mode == COPY_ZERO_TRANSPARENT else transparent
+    if not 0 <= t <= 255:
+        np.copyto(d_view, s_view)
+        return
+    np.copyto(d_view, s_view, where=(s_view != t))
+
+
 def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     """`ByteBlitter.copyBits`, ByteBlitter.java:25-168, on two uint8 planes.
 
@@ -226,6 +248,10 @@ def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     if region is None:
         return
     d, s = region
+    if (src.dtype == np.uint8 and dst.dtype == np.uint8
+            and mode in _BYTE_COPY_MODES and type(transparent) is int):
+        _byte_copy_fast(dst[d], src[s], mode, transparent)
+        return
     a = src[s].astype(np.int64)                    # `srcPixels[srcIndex]&255`
     b = dst[d].astype(np.int64)                    # `pixels[dstIndex]&255`
     if mode == COPY:                                                    # :60-63

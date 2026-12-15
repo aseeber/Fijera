@@ -377,16 +377,49 @@ def clear_above_profile(ip_profile: Plane, profile, width: int, yinc2: float) ->
 
     Mutates `ip_profile.pixels` in place, as ij1 writes through `getPixels()`.
     """
-    height = ip_profile.height                                       # :411
-    ydelta = np.cumsum(np.full(width, float(yinc2), dtype=np.float64))   # :410, :413
+    mask = _silhouette_mask(ip_profile.height, profile, width, yinc2)
+    np.copyto(ip_profile.pixels[:, :width], np.uint8(255), where=mask)
+    return ip_profile
+
+
+_YDELTA_CACHE: dict = {}
+_ROWS_CACHE: dict = {}
+
+
+def _ydelta(width: int, yinc2: float):
+    """`:410`/`:413`'s running sum, `ydelta += yinc2` `width` times — read-only, memoised.
+
+    The same `np.cumsum` of a constant column as before, so every entry is the
+    accumulated `double` and never `x*yinc2`; only the allocation is saved.
+    """
+    key = (int(width), float(yinc2))
+    cached = _YDELTA_CACHE.get(key)
+    if cached is None:
+        cached = np.cumsum(np.full(key[0], key[1], dtype=np.float64))
+        cached.setflags(write=False)
+        if len(_YDELTA_CACHE) > 16:
+            _YDELTA_CACHE.clear()
+        _YDELTA_CACHE[key] = cached
+    return cached
+
+
+def _silhouette_mask(height: int, profile, width: int, yinc2: float):
+    """`(height, width)` bool: `y < top[x]`, the pixels `clearAboveProfile` writes 255 to.
+
+    `top = height - (int)(profile[x]+ydelta)` is `:414` unchanged. ij1's `top` is not
+    clamped and `y < top` for a negative `top` runs no iterations, which is what the
+    comparison below does by itself, so no clip is needed.
+    """
+    rows = _ROWS_CACHE.get(height)
+    if rows is None:
+        rows = np.arange(height)[:, None]
+        if len(_ROWS_CACHE) > 16:
+            _ROWS_CACHE.clear()
+        _ROWS_CACHE[height] = rows
     # `(int)(profile[x]+ydelta)` — truncation toward zero of a non-negative sum.
     top = height - np.trunc(np.asarray(profile[:width], dtype=np.float64)
-                            + ydelta).astype(np.int64)               # :414
-    top = np.clip(top, 0, height)
-    rows = np.arange(height)[:, None]
-    ip_profile.pixels[:, :width] = np.where(rows < top[None, :], np.uint8(255),
-                                            ip_profile.pixels[:, :width])
-    return ip_profile
+                            + _ydelta(width, yinc2)).astype(np.int64)   # :414
+    return rows < top[None, :]
 
 
 def trim_plot(plot: Plane, max_trim: int) -> Plane:
@@ -633,12 +666,15 @@ def make_surface_plot(ip: Plane, *, roi, calibration=None, bit_depth: int = 8,
         # carries the measurement.
         profile = image_processor.get_line(ip, 0, row, width - 1, row,   # :216
                                            interpolate=not one_to_one)
-        clear_above_profile(ip_profile, profile, width, YINC2)       # :217
+        # `clear_above_profile`, with its mask kept: only those pixels differ from the
+        # snapshot, so `:222`'s reset below puts back exactly them.
+        mask = _silhouette_mask(ip_profile.height, profile, width, YINC2)   # :217
+        np.copyto(ip_profile.pixels[:, :width], np.uint8(255), where=mask)
         ixstart = java_int_cast(xstart + 0.5)                        # :218
         iystart = java_int_cast(ystart + 0.5)                        # :219
         image_processor.copy_bits(ip2, ip_profile, ixstart,          # :221
                                   iystart - ybase, blitter.COPY_TRANSPARENT)
-        ip_profile.pixels[:, :] = snapshot                           # :222
+        np.copyto(ip_profile.pixels[:, :width], snapshot[:, :width], where=mask)   # :222
         if show_wireframe:                                           # :224
             _wireframe(ip2, profile, width, ixstart, iystart, ystart)  # :225-235
         xstart += xinc                                               # :237
