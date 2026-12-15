@@ -337,8 +337,8 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `OME-TIFF...`).
 
 The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
-Wave 27 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
-tolerance-only matches or failures (**879.4 ms** Fijera vs **271.6 ms** IJ1 in-JVM, **1,191.3 ms**
+Wave 37 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+tolerance-only matches or failures (**869.4 ms** Fijera vs **290.5 ms** IJ1 in-JVM, **1,357.2 ms**
 including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
@@ -423,23 +423,23 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 27 results (2026-12-15, SHA `49064941`, `v0.5.0`)
+### Frozen Wave 37 results (2026-12-15, SHA `7c4705a8`, `v0.5.0`)
 
-The local-Fiji raw report contained 240 rows, with **120 exact matches** and zero close
-matches. The agreement rate among the 127 comparable rows was **120 / 127 (94.49%)**
-(Wave 19 recorded 117 exact of 124 comparable rows, Wave 11 111 of 117).
+The local-Fiji raw report contained 240 rows, with **144 exact matches** and zero close
+matches. The agreement rate among the 151 comparable rows was **144 / 151 (95.36%)**
+(Wave 27 recorded 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
-| `MATCH_EXACT` | 120 | `pass` |
+| `MATCH_EXACT` | 144 | `pass` |
 | `MATCH_CLOSE` | 0 | `pass` |
 | `DIVERGENCE_BUG` | 7 | `wrong` |
-| `HEADLESS_STILL_BLOCKED` | 35 | `blocked` |
+| `HEADLESS_STILL_BLOCKED` | 6 | `blocked` |
 | `LAYER_B_OR_FIJI_EXT` | 8 | `blocked` |
 | `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
-| `OTHER_ERROR` | 11 | `error` |
+| `OTHER_ERROR` | 16 | `error` |
 
-The contract recorded 120 passes, 7 wrong, 102 blocked and 11 errors. The full local run
+The contract recorded 144 passes, 7 wrong, 73 blocked and 16 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
 Portable 3-jar CI (`ij_portable.json`): **140 / 140 `MATCH_EXACT`** (10 / 10 core plus
@@ -504,6 +504,36 @@ exact.
 - **#107, now exact (Wave 26.1).** `Macro.java:99-100` clears the options on `""`, so
   `Options.java:169-197` opens a modal dialog. `" "` is the IJ1 macro-mode idiom for all
   checkboxes unchecked.
+
+#### Wave 33–34 Round 3 Audit & Headless `RoiManager`
+
+- **Headless `RoiManager` (`fix_roimanager`, Wave 33.1).** `RoiManager` extends
+  `PlugInFrame` (`RoiManager.java:30`, `PlugInFrame.java:8`) and calls
+  `super("ROI Manager")` in both constructors (`RoiManager.java:88`, `:107`), which throws
+  in headless mode. A guarded Javassist allocation via `ReflectionFactory` on Zulu 8
+  (`GraphicsEnvironment.isHeadless()`) bypasses only AWT peer construction while running
+  the unmodified IJ1 1.54p `RoiManager` logic (+20 specs, 5 / 5 canaries PASS).
+- **Corpus idioms (#81, #85, #119, #120, Wave 33.2).** #81 and #85 run under
+  `setBatchMode(true)`, where `Opener.java:1042-1043` instructs callers to use
+  `roiManager("Open", path)`. #119 and #120 add `File.makeDirectory(cropDir)` before
+  `RoiManager.multiCrop` (`RoiManager.java:1380-1421` calls `IJ.saveAs` at
+  `RoiManager.java:1405` without creating parent directories).
+- **#90, honest headless NO-GO.** #90 calls `setBatchMode(false)` then
+  `open(RoiSet_90.zip)`. `Opener.java:1045` runs a nested
+  `IJ.runMacro("roiManager(\"Open\", ...)")`, where `Interpreter.java:103-104` calls
+  `setBatchMode(true)` whenever `IJ.getInstance()==null`, loading the ROIs into an
+  ephemeral batch-mode `RoiManager` (`Functions.java:3117-3118`) that is discarded on
+  return. Left untouched.
+- **#44, #58, #78, unsupported-format `OTHER_ERROR`.** `Opener.java:168`
+  (`IJ.error("Opener", msg)` / `Macro.abort`) fires on the generic unsupported-format or
+  missing-reader-plugin branch for these OME-TIFF specs in headless mode; kept honestly
+  as `OTHER_ERROR`.
+- **Newly unblocked `OTHER_ERROR` rows (#65, #140, #94, #160).** Unblocking `RoiManager`
+  revealed deeper limits in #65 and #140 (`Functions.copyResults` headless clipboard,
+  alongside #70 from Wave 25.6), #94 (`Functions.getResult` after headless plot/measure)
+  and #160 (`DataFormatException` on a compressed multi-page TIFF, the same upstream
+  `Opener.java:871` class as #142). The remaining 6 `HEADLESS_STILL_BLOCKED` specs are
+  #61, #77, #133, #143, #144 and #159.
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in
