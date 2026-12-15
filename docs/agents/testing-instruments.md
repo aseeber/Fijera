@@ -515,8 +515,9 @@ whose twenty prose `out.append` lines and an `audit()` appending `Finding` *obje
 rename away from the seam, and `class_census` and `jdk_decoders` each had a `check()` already —
 renaming any of them would have minted dozens of clauses nothing could plant, so each kept its
 name and a narrow `findings()` was added beside it. That is `settle_and_sweep.sections()`'s
-precedent, taken again rather than re-argued. The residue the ruling was *about* is untouched:
-21 `--check` tools still have neither a seam nor a pair, and `NO_TEST_FIRST` still counts 21.
+precedent, taken again rather than re-argued. At #214's close 21 `--check` tools still had
+neither a seam nor a pair; Wave 42 (`batch/next-42-43`) moved the 8 pure-offline ones into the
+sweep at 0 never-firing clauses each, so `NO_TEST_FIRST` now counts 13.
 Both tuples stay pinned, because an entry in either is still a finding — the clause tests plant
 one synthetically for exactly that reason.
 

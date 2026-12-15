@@ -55,7 +55,7 @@ def test_install_tag(tmp_path):
 
 def test_differs_tag(tmp_path):
     rows, _d = _population(tmp_path)
-    install =tmp_path / "fiji"
+    install = tmp_path / "fiji"
     (install / "samples").mkdir(parents=True)
     (install / "samples" / "f0.bin").write_bytes(b"sample X")
     got = samples_survey.findings(rows, tmp_path / "absent", str(install))
