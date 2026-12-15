@@ -370,8 +370,8 @@ python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 
 `--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
 the specs (a different flag family). `--core-subset` runs the ten built-in specs and
 requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
-unknown IDs. [`ij_portable.json`](ij_portable.json) lists **140 active portable specs**:
-10 core, plus 130 `active_extended` (`extended_initial` + `stage_a`), derived from the
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **149 active portable specs**:
+10 core, plus 139 `active_extended` (`extended_initial` + `stage_a`), derived from the
 manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 3 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
 matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
@@ -442,8 +442,8 @@ matches. The agreement rate among the 151 comparable rows was **144 / 151 (95.36
 The contract recorded 144 passes, 7 wrong, 73 blocked and 16 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
-Portable 3-jar CI (`ij_portable.json`): **140 / 140 `MATCH_EXACT`** (10 / 10 core plus
-130 / 130 active extended, with 5 / 5 canaries and probes passing on the
+Portable 3-jar CI (`ij_portable.json`): **149 / 149 `MATCH_EXACT`** (10 / 10 core plus
+139 / 139 active extended, with 5 / 5 canaries and probes passing on the
 `--canaries --core-subset` run).
 
 #### Documented Non-Actionable Conformance Divergences & Headless Limits (Wave 21.6 Audit)
