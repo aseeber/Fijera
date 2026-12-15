@@ -40,32 +40,38 @@ import mechanism_reach as mr
 _CALIBRATION_INPUTS = ("SITES", "READINGS", "_BARRIER", "_TRANSCRIBED")
 
 
-def _what_calibrate_consults() -> tuple:
-    """The identity of every function in `mechanism_reach` and of each table `calibrate` reads.
+def _what_calibrate_consults() -> tuple[tuple[int, ...], tuple]:
+    """The identity of every function in `mechanism_reach` and each table `calibrate` reads.
 
     A test that swaps `barrier`, `transcribed`, `SITES` or `_BARRIER` changes this, so it misses
-    the cache and reaches the real derivation with its swap in place.
+    the cache and reaches the real derivation with its swap in place. Strong refs are returned
+    and held in `seen` so CPython cannot reuse a freed planted dict's or lambda's address.
     """
-    fns = tuple(id(v) for v in vars(mr).values() if callable(v))
-    return fns + tuple(id(getattr(mr, name)) for name in _CALIBRATION_INPUTS)
+    objs = (
+        tuple(v for v in vars(mr).values() if callable(v))
+        + tuple(getattr(mr, name) for name in _CALIBRATION_INPUTS)
+    )
+    return tuple(id(v) for v in objs), objs
 
 
 def _memoised_calibrate(real):
     """`real(tree, population)`, answered once per distinct tree, rows and fingerprint.
 
-    The tree is held beside its answer so its identity cannot be reused by another object. Every
-    hit is a deep copy: `findings` is handed rows that tests then edit to plant a fault.
+    The tree and consulted objects are held beside the answer so no `id()` can be reused by a
+    later swap. Every hit is a deep copy: `findings` is handed rows that tests then edit to plant
+    a fault.
     """
     seen: dict = {}
 
     @functools.wraps(real)
     def wrapper(tree, population=None):
+        consulted_ids, refs = _what_calibrate_consults()
         key = (id(tree), None if population is None else
                tuple(tuple(sorted(row.items())) for row in population),
-               _what_calibrate_consults())
+               consulted_ids)
         if key not in seen:
-            seen[key] = (tree, real(tree, population))
-        return copy.deepcopy(seen[key][1])
+            seen[key] = (tree, refs, real(tree, population))
+        return copy.deepcopy(seen[key][2])
     return wrapper
 
 
