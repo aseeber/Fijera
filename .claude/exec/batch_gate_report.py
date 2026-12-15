@@ -100,10 +100,86 @@ def read_known_reds(paths: list[pathlib.Path]) -> list[str]:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
+            if _SWEEP_DECL.match(stripped):
+                continue
             nodeid = normalize_nodeid(stripped)
             if nodeid:
                 ids.add(nodeid)
     return sorted(ids)
+
+
+_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_SWEEP_DECL = re.compile(r"^check_sweep\s*:")
+_SWEEP_STRUCTURED = re.compile(r"^check_sweep\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:#.*)?$")
+_SWEEP_TRIGGER = "`--check` tools red in a worktree"
+
+
+def read_known_check_sweep_reds(paths: list[pathlib.Path]) -> list[str]:
+    """`--check` tools declared red in a worktree, from `check_sweep:<tool>` lines and
+    from the single `#   a, b` comment line right after the trigger comment line."""
+    tools: set[str] = set()
+    for path in paths:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            m = _SWEEP_STRUCTURED.match(stripped)
+            if m:
+                tools.add(m.group(1))
+                continue
+            if stripped.startswith("#") and _SWEEP_TRIGGER in stripped \
+                    and i + 1 < len(lines):
+                nxt = lines[i + 1].strip()
+                if not nxt.startswith("#"):
+                    continue
+                tokens = [t.strip() for t in nxt[1:].split(",")]
+                if tokens and all(_IDENT.match(t) for t in tokens):
+                    tools.update(tokens)
+    return sorted(tools)
+
+
+_SWEEP_OUTCOMES = ("green", "red", "refused", "not-run", "threw", "timed-out")
+_SWEEP_ROW = re.compile(r"^  ([A-Za-z_][A-Za-z0-9_]*)\s+(" + "|".join(_SWEEP_OUTCOMES)
+                        + r")\s+(\S+)\s+(\S+)")
+_SWEEP_UNDECLARED = re.compile(r"^undeclared: ([A-Za-z_][A-Za-z0-9_]*) --check is red \(")
+
+
+def parse_check_sweep_log(log_text: str, rc: int | None = None) -> dict:
+    """Fail-closed reading of the check_sweep step's output."""
+    rows: dict[str, str] = {}
+    fail_lines: list[str] = []
+    in_table = False
+    for raw in log_text.splitlines():
+        line = raw.rstrip("\r\n")
+        words = line.split()
+        if words[:4] == ["tool", "measured", "exit", "sec"]:
+            in_table = True
+            continue
+        if in_table:
+            m = _SWEEP_ROW.match(line)
+            if m:
+                rows[m.group(1)] = m.group(2)
+        if line.startswith("  FAIL  "):
+            fail_lines.append(line[len("  FAIL  "):].strip())
+    red_tools = sorted(t for t, o in rows.items() if o == "red")
+    green_tools = sorted(t for t, o in rows.items() if o == "green")
+    crashed_tools = sorted(t for t, o in rows.items() if o in ("threw", "timed-out"))
+    undeclared_fail_tools: list[str] = []
+    other_fail_lines: list[str] = []
+    for text in fail_lines:
+        m = _SWEEP_UNDECLARED.match(text)
+        if m:
+            undeclared_fail_tools.append(m.group(1))
+        else:
+            other_fail_lines.append(text)
+    parsed = bool(in_table and rows and (rc == 0 or fail_lines))
+    return {"parsed": parsed, "rows": rows, "red_tools": red_tools,
+            "green_tools": green_tools, "crashed_tools": crashed_tools,
+            "fail_lines": fail_lines,
+            "undeclared_fail_tools": sorted(set(undeclared_fail_tools)),
+            "other_fail_lines": other_fail_lines}
 
 
 _SUMMARY_HEADER = re.compile(r"^=+ short test summary info =+$")
@@ -412,6 +488,11 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
     summary_present, log_reds = parse_log_reds(log_text)
     known = read_known_reds(known_red_files)
     known_set = set(known)
+    known_sweep_set = set(read_known_check_sweep_reds(known_red_files))
+    try:
+        sweep_text = (out / "check_sweep.log").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        sweep_text = ""
     reds = sorted(ledger_reds | set(log_reds))  # fail closed: either source counts
     unexpected = [r for r in reds if r not in known_set]
     known_seen = [r for r in reds if r in known_set]
@@ -427,12 +508,29 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
     fail: list[str] = []
     unreconciled: list[str] = []
 
+    sweep_step = steps.get("check_sweep")
+    sweep = parse_check_sweep_log(sweep_text, sweep_step["rc"] if sweep_step else None)
+    red_set = set(sweep["red_tools"])
+    check_sweep_explained = bool(
+        sweep_step is not None and sweep_step["rc"] != 0
+        and sweep_step["rc"] not in TIMEOUT_RCS
+        and sweep["parsed"] and known_sweep_set
+        and sweep["red_tools"] and sweep["fail_lines"]
+        and not sweep["crashed_tools"] and not sweep["other_fail_lines"]
+        and red_set <= known_sweep_set
+        and set(sweep["undeclared_fail_tools"]) <= known_sweep_set)
+    sweep_known_seen = sorted(red_set & known_sweep_set)
+    sweep_unexpected = sorted((red_set - known_sweep_set) | set(sweep["crashed_tools"]))
+    sweep_now_passing = sorted(known_sweep_set & set(sweep["green_tools"]))
+
     for name in GATE_STEPS:
         step = steps.get(name)
         if step is None:
             incomplete.append(f"step {name} has no recorded rc")
         elif step["rc"] in TIMEOUT_RCS:
             incomplete.append(f"step {name} timed out (rc={step['rc']})")
+        elif name == "check_sweep" and check_sweep_explained:
+            continue
         elif name != "pytest" and step["rc"] != 0:
             fail.append(f"step {name} rc={step['rc']}")
     if watchdog:
@@ -498,8 +596,11 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
         verdict = "PASS_WITH_KNOWN_REDS"
     else:
         verdict = "PASS"
+    if verdict == "PASS" and check_sweep_explained:
+        verdict = "PASS_WITH_KNOWN_REDS"
     if verdict in ("PASS", "PASS_WITH_KNOWN_REDS") and any(
-            steps[s]["rc"] != 0 for s in GATE_STEPS if s != "pytest"):
+            steps[s]["rc"] != 0 for s in GATE_STEPS
+            if s != "pytest" and not (s == "check_sweep" and check_sweep_explained)):
         verdict = "FAIL"
     exit_code = 0 if verdict in ("PASS", "PASS_WITH_KNOWN_REDS") else 1
 
@@ -541,6 +642,10 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
         "known_reds_seen": known_seen,
         "known_red_count": len(known_seen),
         "known_red_files": [str(p) for p in known_red_files],
+        "check_sweep_known_reds_seen": sweep_known_seen,
+        "check_sweep_unexpected_reds": sweep_unexpected,
+        "check_sweep_known_reds_now_passing": sweep_now_passing,
+        "check_sweep_explained": check_sweep_explained,
     }
     for name, ids in (("pytest-failed.txt", reds), ("known-red-all.txt", known),
                       ("unexpected-reds.txt", unexpected)):
@@ -557,6 +662,10 @@ def summary_lines(gate: dict) -> list[str]:
              f"unexpected pytest reds: {gate['unexpected_count']} "
              "(listed in unexpected-reds.txt)",
              f"known reds seen: {gate['known_red_count']}"]
+    seen = gate.get("check_sweep_known_reds_seen") or []
+    passing = gate.get("check_sweep_known_reds_now_passing") or []
+    if seen or passing:
+        lines.append(f"check_sweep known reds seen: {seen}; now passing: {passing}")
     lines += [f"reason: {r}" for r in gate["reasons"]]
     return lines
 
