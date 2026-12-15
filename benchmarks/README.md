@@ -370,7 +370,7 @@ python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 
 `--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
 the specs (a different flag family). `--core-subset` runs the ten built-in specs and
 requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
-unknown IDs. [`ij_portable.json`](ij_portable.json) lists **117 active portable specs**:
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **140 active portable specs**:
 10 core, plus 107 `active_extended` (`extended_initial` + `stage_a`), derived from the
 manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 3 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
@@ -442,7 +442,7 @@ matches. The agreement rate among the 127 comparable rows was **120 / 127 (94.49
 The contract recorded 120 passes, 7 wrong, 102 blocked and 11 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
-Portable 3-jar CI (`ij_portable.json`): **117 / 117 `MATCH_EXACT`** (10 / 10 core plus
+Portable 3-jar CI (`ij_portable.json`): **140 / 140 `MATCH_EXACT`** (10 / 10 core plus
 107 / 107 active extended, with 5 / 5 canaries and probes passing on the
 `--canaries --core-subset` run).
 
