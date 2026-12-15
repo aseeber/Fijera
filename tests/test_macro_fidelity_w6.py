@@ -3,6 +3,7 @@
 import pytest
 
 from benchmarks import macro_corpus as corpus
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.interpreter import Interpreter
 
 
@@ -29,17 +30,22 @@ def test_redirect_captures_missing_file_error(tmp_path):
     corpus.ensure_headless_pyfiji()
     corpus.reset_pyfiji_state()
     missing = (tmp_path / "missing.tif").as_posix()
-    Interpreter().run(f'''
-        setBatchMode(true);
-        print("\\\\Clear");
-        IJ.redirectErrorMessages();
-        open("{missing}");
-        logTxt = getInfo("log");
-        hasRedir = (indexOf(logTxt, "Opener: File not found") >= 0);
-        print("METRIC has_redir=" + hasRedir);
-    ''')
-    assert corpus._MACRO_ERRORS == []
-    assert corpus.parse_metrics(corpus._LOG_CAPTURE)["has_redir"] == "1"
+    prior_logs = list(IJ.logs)
+    try:
+        Interpreter().run(f'''
+            setBatchMode(true);
+            print("\\\\Clear");
+            IJ.redirectErrorMessages();
+            open("{missing}");
+            logTxt = getInfo("log");
+            hasRedir = (indexOf(logTxt, "Opener: File not found") >= 0);
+            print("METRIC has_redir=" + hasRedir);
+        ''')
+        assert corpus._MACRO_ERRORS == []
+        assert corpus.parse_metrics(corpus._LOG_CAPTURE)["has_redir"] == "1"
+    finally:
+        IJ.redirect_error_messages(False)
+        IJ.logs[:] = prior_logs
 
 
 def test_version_macro_matches_imagej_with_decoupled_version_check():
