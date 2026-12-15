@@ -327,9 +327,19 @@ def test_doctor_does_not_register_and_formats_text(tmp_path: pathlib.Path) -> No
 # ---------------------------------------------------------------------------
 
 
-def test_scripting_ij_shim_imports_without_jvm_and_restores_modules() -> None:
+def _hide_ij_modules(monkeypatch: pytest.MonkeyPatch) -> None:
     import sys
 
+    for k in [k for k in sys.modules if k == "ij" or k.startswith("ij.")]:
+        monkeypatch.delitem(sys.modules, k, raising=False)
+
+
+def test_scripting_ij_shim_imports_without_jvm_and_restores_modules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    _hide_ij_modules(monkeypatch)
     before_meta = list(sys.meta_path)
     out = scripting.run_fiji_python(
         "#@ int(value=3) factor\n"
@@ -346,9 +356,12 @@ def test_scripting_ij_shim_imports_without_jvm_and_restores_modules() -> None:
     assert [p["name"] for p in params] == ["s"] and outputs == ["r"]
 
 
-def test_scripting_restores_state_when_script_raises() -> None:
+def test_scripting_restores_state_when_script_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import sys
 
+    _hide_ij_modules(monkeypatch)
     before_meta = list(sys.meta_path)
     with pytest.raises(ZeroDivisionError):
         scripting.run_fiji_python("from ij import IJ\n1 / 0\n")
