@@ -97,6 +97,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import json
 import pathlib
 import subprocess
@@ -406,6 +407,12 @@ def clauses(tool: str) -> list[Clause]:
 
 def clauses_in(src: str, tool: str = "<source>") -> list[Clause]:
     """The same reading, off a string, so a test can plant a clause shape rather than find one."""
+    return list(_clauses_in_cached(src, tool))
+
+
+@functools.lru_cache(maxsize=256)
+def _clauses_in_cached(src: str, tool: str) -> tuple[Clause, ...]:
+    """Keyed on the text itself, so a planted edit never meets a stale parse."""
     lines = src.splitlines()
     found: list[Clause] = []
     for fn in (n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)):
@@ -429,7 +436,7 @@ def clauses_in(src: str, tool: str = "<source>") -> list[Clause]:
                     break
             found.append(Clause(tool, fn.name, node.lineno,
                                 _const_prefix(node.value.args[0]).strip(), why))
-    return sorted(found, key=lambda c: c.line)
+    return tuple(sorted(found, key=lambda c: c.line))
 
 
 def instrumented(tool: str, sink: str = "_CC_FIRE") -> types.CodeType:
