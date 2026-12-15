@@ -191,7 +191,7 @@ def _feed(monkeypatch, samples):
     monkeypatch.setattr(memory_monitor, "current_memory", lambda: next(feed))
 
 
-def test_the_buffer_is_the_plots_width_plus_one_and_the_extra_slot_is_skipped(app):
+def test_the_buffer_is_the_plots_width_plus_one_and_the_extra_slot_is_skipped(app, monkeypatch):
     """`:61`'s `mem = new double[width+1]` against `:96`'s `index2 = index+1`.
 
     251 slots for a 250 pixel plot, and the one that is never drawn is the **oldest**:
@@ -211,6 +211,7 @@ def test_the_buffer_is_the_plots_width_plus_one_and_the_extra_slot_is_skipped(ap
     monitor.mem = [float(i) for i in range(251)]
     monitor.index = 0
     monitor.max = 251.0
+    _feed(monkeypatch, [100.0])
     points = monitor.update_plot()
     assert len(points) == memory_monitor.WIDTH == 250
     assert [x for x, _ in points] == list(range(250))

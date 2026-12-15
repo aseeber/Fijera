@@ -211,6 +211,64 @@ def _bresenham(x1: int, y1: int, x2: int, y2: int):
     return points
 
 
+def _bresenham_clipped(x1: int, y1: int, x2: int, y2: int,
+                       min_x: int, max_x: int, min_y: int, max_y: int):
+    """`_bresenham` restricted to `[min_x, max_x] x [min_y, max_y]`, in O(visible pixels).
+
+    The result is exactly `[p for p in _bresenham(...) if p is in the box]`, but the
+    index range `i` is solved analytically so an off-canvas segment 10**8 long costs
+    nothing. Equal endpoints (which `_bresenham` cannot take) give the one pixel or none.
+    """
+    if min_x > max_x or min_y > max_y:
+        return []
+    if x1 == x2 and y1 == y2:
+        return [(x1, y1)] if min_x <= x1 <= max_x and min_y <= y1 <= max_y else []
+    if (max(x1, x2) < min_x or min(x1, x2) > max_x
+            or max(y1, y2) < min_y or min(y1, y2) > max_y):
+        return []
+    dx, dy = x2 - x1, y2 - y1
+    ax, ay = abs(dx), abs(dy)
+    x_major = ax >= ay
+    major, minor = (ax, ay) if x_major else (ay, ax)
+    sx = 1 if dx > 0 else -1
+    sy = 1 if dy > 0 else -1
+    if x_major:
+        m1, sm, lo_m, hi_m = x1, sx, min_x, max_x
+        n1, sn, lo_n, hi_n = y1, sy, min_y, max_y
+    else:
+        m1, sm, lo_m, hi_m = y1, sy, min_y, max_y
+        n1, sn, lo_n, hi_n = x1, sx, min_x, max_x
+    if sm > 0:
+        i_lo, i_hi = lo_m - m1, hi_m - m1
+    else:
+        i_lo, i_hi = m1 - hi_m, m1 - lo_m
+    i_lo, i_hi = max(i_lo, 0), min(i_hi, major)
+    if minor == 0:
+        if not lo_n <= n1 <= hi_n:
+            return []
+    else:
+        if sn > 0:
+            s_lo, s_hi = lo_n - n1, hi_n - n1
+        else:
+            s_lo, s_hi = n1 - hi_n, n1 - lo_n
+        s_lo, s_hi = max(s_lo, 0), min(s_hi, minor)
+        if s_lo > s_hi:
+            return []
+        # step = (2*i*minor + major) // (2*major) is non-decreasing in i.
+        i_lo = max(i_lo, -((major - 2 * s_lo * major) // (2 * minor)))
+        i_hi = min(i_hi, ((2 * s_hi + 1) * major - 1) // (2 * minor))
+    points = []
+    for i in range(i_lo, i_hi + 1):
+        step = (2 * i * minor + major) // (2 * major)
+        if x_major:
+            px, py = x1 + sx * i, y1 + sy * step
+        else:
+            px, py = x1 + sx * step, y1 + sy * i
+        if min_x <= px <= max_x and min_y <= py <= max_y:
+            points.append((px, py))
+    return points
+
+
 def _flatten_cubic(x0: float, y0: float, x1: float, y1: float,
                    x2: float, y2: float, x3: float, y3: float,
                    flat_sq: float, out: list[tuple[float, float]],
@@ -424,7 +482,8 @@ class RasterPainter(Painter):
             lo, hi = min(y1, y2), max(y1, y2)
             self._fill(x1, lo, 1, hi - lo + 1)
         else:
-            for px, py in _bresenham(x1, y1, x2, y2):
+            for px, py in _bresenham_clipped(x1, y1, x2, y2, 0, self.width - 1,
+                                             0, self.height - 1):
                 self._fill(px, py, 1, 1)
 
     # -- the primitives that refuse when antialiased -------------------------
@@ -455,7 +514,9 @@ class RasterPainter(Painter):
             if ix1 == ix2 and iy1 == iy2:
                 self._fill(ix1 - half, iy1 - half, k, k)
             else:
-                for px, py in _bresenham(ix1, iy1, ix2, iy2):
+                for px, py in _bresenham_clipped(
+                        ix1, iy1, ix2, iy2, half - k + 1, self.width - 1 + half,
+                        half - k + 1, self.height - 1 + half):
                     self._fill(px - half, py - half, k, k)
 
     def fill_oval(self, x: int, y: int, w: int, h: int) -> None:
@@ -549,7 +610,9 @@ class RasterPainter(Painter):
                 # guarded against in theory.
                 self._fill(x1 - half, y1 - half, k, k)
                 continue
-            for px, py in _bresenham(x1, y1, x2, y2):
+            for px, py in _bresenham_clipped(
+                    x1, y1, x2, y2, half - k + 1, self.width - 1 + half,
+                    half - k + 1, self.height - 1 + half):
                 self._fill(px - half, py - half, k, k)
 
     def fill_polygon(self, pts) -> None:
