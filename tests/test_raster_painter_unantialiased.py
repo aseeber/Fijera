@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import pathlib
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -21,7 +22,7 @@ from pyfiji.ij1 import executer, fonts, roi as roi_module, roi_decoder, text_roi
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.raster_painter import OPAQUE, RasterPainter
+from pyfiji.raster_painter import OPAQUE, RasterPainter, _bresenham, _bresenham_clipped
 
 ENV_PATH = (pathlib.Path(__file__).resolve().parent.parent
             / "docs" / "wayfinder" / "drawstring-unantialiased-env.tsv")
@@ -223,3 +224,91 @@ def test_unantialiased_leaves_uninked_translucent_pixels_untouched():
     untouched = p.buffer == 0x80112233
     assert int(np.count_nonzero(inked)) > 0
     assert np.all(inked | untouched)
+
+
+# ===========================================================================
+# `_bresenham_clipped` -- the viewport clip of `_bresenham`
+# ===========================================================================
+
+_CLIP_SEGMENTS = [
+    (2, 2, 14, 5), (2, 2, 14, -3), (14, 2, 2, 5), (14, 12, 2, 3),    # x-major octants
+    (2, 2, 5, 14), (2, 14, 5, 2), (14, 2, 5, 14), (14, 14, 5, 2),    # y-major octants
+    (2, 2, 14, 14), (14, 2, 2, 14),                                  # diagonals
+    (2, 3, 3, 7), (2, 11, 3, 7), (3, 2, 7, 3), (2, 2, 6, 5),         # measured ties
+    (3, 3, 2, 7), (2, 2, 6, -1), (6, 6, 2, 5), (5, 9, 4, 5),
+    (0, 4, 15, 4), (15, 4, 0, 4), (4, 0, 4, 15), (4, 15, 4, 0),      # axis-aligned
+    (-9, 4, 30, 4), (-9, 40, 30, 40), (4, -9, 4, 30), (40, -9, 40, 30),
+    (-7, -3, 20, 11), (20, 18, -6, -5), (-4, 20, 9, -8),             # partly off-canvas
+]
+_CLIP_BOXES = [(0, 15, 0, 15), (3, 9, 2, 7), (-2, 5, -2, 5), (10, 4, 0, 15),
+               (0, 15, 12, 3), (100, 120, 100, 120), (7, 7, 0, 15)]
+
+
+@pytest.mark.parametrize("seg", _CLIP_SEGMENTS)
+@pytest.mark.parametrize("box", _CLIP_BOXES)
+def test_bresenham_clipped_is_the_unclipped_walk_filtered_to_the_box(seg, box):
+    min_x, max_x, min_y, max_y = box
+    expected = [p for p in _bresenham(*seg)
+                if min_x <= p[0] <= max_x and min_y <= p[1] <= max_y]
+    assert _bresenham_clipped(*seg, min_x, max_x, min_y, max_y) == expected
+
+
+@pytest.mark.parametrize("pt, inside", [((3, 4), True), ((30, 4), False), ((3, -1), False)])
+def test_bresenham_clipped_degenerate_segment_is_one_pixel_or_none(pt, inside):
+    got = _bresenham_clipped(*pt, *pt, 0, 15, 0, 15)
+    assert got == ([pt] if inside else [])
+
+
+@pytest.mark.parametrize("k", [1, 3])
+@pytest.mark.parametrize("seg", _CLIP_SEGMENTS)
+def test_polyline_stamps_match_the_unclipped_walk(k, seg):
+    w, h = 16, 12
+    half = (k - 1) // 2
+    if k > 1 and seg[0] != seg[2] and seg[1] != seg[3]:
+        # `draw_polyline` refuses a slanted k>1 stroke; grade the stamp window directly.
+        lo, hx, hy = half - k + 1, w - 1 + half, h - 1 + half
+        got = RasterPainter(w, h)
+        got.set_stroke_width(k)
+        for px, py in _bresenham_clipped(*seg, lo, hx, lo, hy):
+            got._fill(px - half, py - half, k, k)
+        ref = RasterPainter(w, h)
+        ref.set_stroke_width(k)
+        for px, py in _bresenham(*seg):
+            ref._fill(px - half, py - half, k, k)
+        assert np.array_equal(got.buffer, ref.buffer)
+        return
+    painter = RasterPainter(w, h)
+    painter.set_stroke_width(k)
+    painter.draw_polyline([seg[:2], seg[2:]])
+    ref = RasterPainter(w, h)
+    ref.set_stroke_width(k)
+    for px, py in _bresenham(*seg):
+        ref._fill(px - half, py - half, k, k)
+    assert np.array_equal(painter.buffer, ref.buffer)
+
+
+def test_extreme_off_canvas_segments_are_instant_and_exact():
+    big = 10**8
+    t0 = time.perf_counter()
+    p = RasterPainter(250, 90)
+    p.draw_line(-big, -5, big, -4)               # wholly outside
+    p.draw_polyline([(-big, -3), (big, -3)])     # axis-aligned, out of range
+    assert not p.buffer.any()
+    p.draw_line(-big, 45, big, 46)               # crosses the canvas, row 46 throughout
+    p.draw_polyline([(-big, -big), (big, big)])  # diagonal: (x, x) for x < 90
+    p.draw_polyline([(-big, 5), (big, 5)])       # axis-aligned crossing
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.05
+    expected = np.zeros((90, 250), dtype=bool)
+    expected[46, :] = True
+    expected[5, :] = True
+    for i in range(90):
+        expected[i, i] = True
+    assert np.array_equal(p.buffer != 0, expected)
+
+
+def test_zero_size_canvas_still_refuses_an_antialiased_slanted_line():
+    painter = RasterPainter(0, 0)
+    painter.set_antialias(True)
+    with pytest.raises(NotTranscribed):
+        painter.draw_line(0, 0, 5, 3)
