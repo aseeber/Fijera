@@ -203,6 +203,17 @@ def test_driver_errors_flag_a_failed_clipboard_or_histogram_patch():
         assert reasons and bad.split()[0] in reasons[0], bad
 
 
+def test_spec_61_calls_table_list_without_parens():
+    # Functions.java:7300-7313 (tableList) never calls interp.getParens(), so ImageJ 1.54p
+    # macro syntax is `Table.list;`; `Table.list();` is refused with "Number or numeric
+    # function expected" (line 6 of the spec).
+    import benchmarks.macro_corpus as mc
+    spec = next(m for m in mc.MACROS if m.id == "61_histogram_table_selection_qc")
+    lines = [ln.strip() for ln in spec.ijm.splitlines()]
+    assert "Table.list;" in lines
+    assert "Table.list();" not in spec.ijm
+
+
 # ----------------------------------------------------------------------------- live
 
 def _run(args: list[str], tmp_path: pathlib.Path) -> subprocess.CompletedProcess:
@@ -239,4 +250,19 @@ def test_live_flipped_specs_match_exactly(tmp_path, core_only):
     for r in rows:
         assert r["classification"] == "MATCH_EXACT", r["id"]
         assert "clip=headless-ok" in r["ij1_patch"], r["id"]
+    assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []
+
+
+@pytest.mark.fiji_live
+@pytest.mark.parametrize("core_only", [False, True])
+def test_live_spec_61_table_list_matches_exactly(tmp_path, core_only):
+    spec_id = "61_histogram_table_selection_qc"
+    out = tmp_path / "row61.json"
+    contract = tmp_path / "contract61.json"
+    args = ["--only", spec_id, "--out", str(out), "--contract-out", str(contract)]
+    p = _run((["--core-only"] if core_only else []) + args, tmp_path)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    rows = json.loads(out.read_text(encoding="utf-8"))["rows"]
+    assert [r["id"] for r in rows] == [spec_id]
+    assert rows[0]["classification"] == "MATCH_EXACT"
     assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []
