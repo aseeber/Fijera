@@ -24,6 +24,7 @@ FOUR TIERS
 """
 from __future__ import annotations
 
+import copy
 import pathlib
 import re
 import sys
@@ -260,3 +261,259 @@ def test_the_four_new_keys_are_not_yet_in_the_harness():
 @pytest.mark.parametrize("term", oc.TERMS)
 def test_each_term_has_a_named_owner(term):
     assert oc.OWNER.get(term)
+
+
+# ------------------------------------- tier 5: every complaint `findings()` can make is planted
+# A complaint nothing ever provokes is a guaranteed mutation survivor. Each case below plants ONE
+# fault into a private deep copy of the committed tables (never the shared ones) and asserts the
+# specific complaint, so deleting that clause -- or its tag -- fails exactly one case. The
+# machine-independent scaffolding: `IJ_SRC` points at a scratch tree and `bit_names` is a stub, so
+# the verdicts are the same with or without `build/ij1src`.
+_BIT_NAMES = ({1 << 22: "RUN_SOCKET_LISTENER", 1 << 24: "ROTATE_YZ", 1 << 25: "FLIP_XZ"},
+              {1 << 11: "IGNORE_RESCALE_SLOPE", 1 << 13: "FIXED_DICOM_SCALING"})
+
+_GOOD_FUNCTIONS = (
+    "\tvoid saveSettings() {\n"
+    "\t\ta = Prefs.requireControlKey; b = Prefs.pointAutoMeasure;\n"
+    "\t}\n"
+    "\tvoid restoreSettings() {\n"
+    "\t\tImageConverter.setDoScaling(a); IJ.setDebugMode(b);\n"
+    "\t\tAnalyzer.setMeasurements(c); FloatBlitter.divideByZeroValue = d;\n"
+    "\t}\n"
+)
+
+
+def _row(T, key, label):
+    return next(r for r in T[key] if r["label"] == label)
+
+
+def _plant(monkeypatch, tmp_path, *, tables=None, envs=None, corpus=None, consts=None,
+           functions=_GOOD_FUNCTIONS):
+    """Run `findings()` against deep copies mutated by the given callables."""
+    real_t, real_e, real_read = oc.tables(), oc.envs(), oc._read
+    T, E = copy.deepcopy(real_t), copy.deepcopy(real_e)
+    if tables:
+        tables(T)
+    if envs:
+        envs(E)
+    (tmp_path / "macro").mkdir()
+    (tmp_path / "macro" / "Functions.java").write_text(functions, encoding="utf-8")
+    monkeypatch.setattr(oc, "IJ_SRC", tmp_path)
+    monkeypatch.setattr(oc, "bit_names", lambda: _BIT_NAMES)
+    monkeypatch.setattr(oc, "tables", lambda: T)
+    monkeypatch.setattr(oc, "envs", lambda: E)
+    for name, value in (consts or {}).items():
+        monkeypatch.setattr(oc, name, value)
+    if corpus:
+        def read(name):
+            rows = copy.deepcopy(real_read(name))
+            if name == oc.CORPUS:
+                corpus(rows)
+            return rows
+        monkeypatch.setattr(oc, "_read", read)
+    return oc.findings()
+
+
+def _set(key, label, col, value):
+    def go(T):
+        _row(T, key, label)[col] = value
+    return go
+
+
+def _drop_row(key):
+    def go(T):
+        T[key].pop(3)
+    return go
+
+
+def _set_idx(key, idx, col, value):
+    def go(T):
+        T[key][idx][col] = value
+    return go
+
+
+def _env(key, what, value):
+    def go(E):
+        E[key][what] = value
+    return go
+
+
+def _corpus_label(i, col, value):
+    def go(rows):
+        rows[i][col] = value
+    return go
+
+
+def _corpus_by_label(label, col, value):
+    def go(rows):
+        next(r for r in rows if r["label"] == label)[col] = value
+    return go
+
+
+_BAD = "x>y"
+_TABLE_FAULTS = {
+    # ---- shape (each returns early, so each is its own call)
+    "rows-count": (_drop_row("pristine.a"), "rows, expected"),
+    "no-control": (_set_idx("pristine.a", 0, "outcome", "X"), "the first row is not the control"),
+    "no-sentinel": (_set_idx("pristine.a", -2, "label", "X"), "is not the sentinel"),
+    "no-restore": (_set_idx("pristine.a", -1, "outcome", "X"), "is not the restore probe"),
+    "mislabelled": (_set_idx("pristine.a", 3, "arm", "zz"), "a row is labelled arm='zz'"),
+    # ---- the seven, the control, the invariance
+    "order": (_set_idx("pristine.a", 1, "order", "999"), "the seven rows are"),
+    "outcome": (_set("pristine.a", "DICOM...", "outcome", "FAIL"), "came back 'FAIL', not OK"),
+    "control-moved": (_set_idx("pristine.a", 0, "moved", "opts"), "the control moved 'opts'"),
+    "moved": (_set("pristine.a", "Page Setup...", "moved", "opts"),
+              "moved ('opts',), the ruling says ('printer',)"),
+    # ---- the digest question
+    "digest-covers": (_set("pristine.a", "Page Setup...", "moved", "printer,opts"),
+                      "the proposed digest moves for"),
+    "digest-blind": (_set("pristine.a", "Page Setup...", "moved", "printer,opts"),
+                     "moved the digest, so its product is not outside"),
+    "digest-partial": (_set("armed.a", "Conversions...", "moved", "opts"),
+                       "must also move ('prefsx', 'conv')"),
+    # ---- per-row arms
+    "page-bare": (_set("pristine.a", "Page Setup...", "printer", _BAD),
+                  "Page Setup...'s bare arm must flip `center`"),
+    "page-armed": (_set("armed.a", "Page Setup...", "printer", _BAD),
+                   "Page Setup...'s other arm must set sc=50"),
+    "page-center": (_set("armed.a", "Page Setup...", "printer",
+                         "a>sc=50/bd=1/ct=0/lb=1/ps=1/rt=1/as=1"),
+                    "with `center` in the options string it must NOT move"),
+    "conv-bare": (_set("pristine.a", "Conversions...", "conv", _BAD),
+                  "Conversions... must flip ImageConverter.doScaling 1>0"),
+    "conv-weighted": (_set("armed.a", "Conversions...", "conv", _BAD),
+                      "the weighted arm must set ColorProcessor's weights"),
+    "conv-prefsx": (_set("armed.a", "Conversions...", "prefsx", _BAD),
+                    "must set calibrateConversions and fullRange16bitInversions"),
+    "dicom-identity": (_set("pristine.a", "DICOM...", "moved", "opts"),
+                       "DICOM... must move NOTHING"),
+    "dicom-float": (_set("armed.a", "DICOM...", "prefsx", _BAD),
+                    "openDicomsAsFloat must go 0>1"),
+    "dicom-bits": (_set("armed.a", "DICOM...", "opts", "0/0>0/0"),
+                   "DICOM...'s other arm must set ROTATE_YZ"),
+    "misc-bare": (_set("pristine.a", "Misc...", "opts", "549601296/2>549601296/2"),
+                  "Misc...'s bare arm must move RUN_SOCKET_LISTENER 1>0"),
+    "misc-ijx": (_set("armed.a", "Misc...", "ijx", _BAD),
+                 "the other arm must set both IJ statics"),
+    "misc-divzero": (_set("armed.a", "Misc...", "divzero", _BAD),
+                     "divide=0 must reach FloatBlitter.divideByZeroValue"),
+    "startup-bare": (_set("pristine.a", "Startup...", "startup", "x"),
+                     "Startup... must move nothing"),
+    "startup-armed": (_set("armed.a", "Startup...", "startup", "x"),
+                      "the row must write it back at 0 bytes"),
+    "startup-how": (_set("armed.a", "Startup...", "armed_how", "x"),
+                    "the armed_how column must say the file was deleted"),
+    "meas-bare": (_set("pristine.a", "Set Measurements...", "meas", _BAD),
+                  "systemMeasurements must go 19>0"),
+    "meas-title": (_set("pristine.a", "Set Measurements...", "meas", "m=19/p=3>m=0/p=3"),
+                   "redirectTitle must go empty>None"),
+    "meas-armed": (_set("armed.a", "Set Measurements...", "meas", _BAD),
+                   "the other arm must reach m=147"),
+    "shortcuts-start": (_set_idx("pristine.a", 0, "shortcuts", _BAD),
+                        "Menus.pluginsPrefs must hold 4 entries"),
+    "shortcuts-one": (_set("pristine.a", "Remove Shortcut...", "shortcuts", _BAD),
+                      "the bare arm must remove exactly one"),
+    "shortcuts-which": (_set("pristine.a", "Remove Shortcut...", "shortcuts", "n=4/x>n=3/x"),
+                        "the entry removed must be '*PNG...[0]'"),
+    "shortcuts-armed": (_set("armed.a", "Remove Shortcut...", "shortcuts", _BAD),
+                        "`remove ` must empty the Vector"),
+    # ---- the leak, the repair, the anomaly
+    "leak-terms": (_set_idx("pristine.a", 0, "drawlab", "0"),
+                   "the terms that leak past reset() are"),
+    "sentinel-moved": (_set_idx("pristine.a", -2, "moved", "opts"),
+                       "the sentinel drove nothing"),
+    "restore-residue": (_set_idx("pristine.a", -1, "drawlab", "0"),
+                        "after restoreStatics() the terms still differing"),
+    "restore-moved": (_set_idx("pristine.a", -1, "moved", "opts"),
+                      "the restore probe drove nothing"),
+    "restore-note": (_set_idx("pristine.a", -1, "note", "x"),
+                     "the restore probe's note must carry"),
+    "debug-survives": (_set("armed.a", "Startup...", "ijx", _BAD),
+                       "IJ.debugMode must still be set on the Startup... row"),
+    "debug-asymmetry": (_set("armed.a", "Set Measurements...", "ijx", _BAD),
+                        "by the next row IJ.debugMode is false"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_TABLE_FAULTS))
+def test_each_table_fault_draws_its_own_complaint(case, monkeypatch, tmp_path):
+    mutate, expect = _TABLE_FAULTS[case]
+    got = _plant(monkeypatch, tmp_path, tables=mutate)
+    assert any(expect in msg for msg in got), f"{expect!r} not in {got!r}"
+
+
+def test_the_scaffolding_itself_is_clean(monkeypatch, tmp_path):
+    """Every planted case rests on this: with nothing planted the stubbed run is empty, so a
+    complaint in a case is the plant's and not the scaffold's."""
+    assert _plant(monkeypatch, tmp_path) == []
+
+
+def test_a_one_term_leak_set_is_refused_for_every_term_a_row_moves(monkeypatch, tmp_path):
+    leaks = dict(oc.LEAKS, pristine=tuple(t for t in oc.LEAKS["pristine"] if t != "printer"))
+    got = _plant(monkeypatch, tmp_path, consts={"LEAKS": leaks})
+    assert any("printer is moved by a row and is not in the leak set" in m for m in got)
+
+
+def test_the_specimen_pair_must_agree_on_a_column_other_than_spec_and_ms(monkeypatch, tmp_path):
+    got = _plant(monkeypatch, tmp_path, tables=_set("pristine.b", "DICOM...", "note", "other"))
+    assert any("'DICOM...' differs between specimens on note" in m for m in got)
+
+
+_ENV_FAULTS = {
+    "arm": (_env("armed.a", "arm", "zz"), "the env table's `arm` reads 'zz'"),
+    "specimen": (_env("armed.a", "specimen", "zz"), "the env table's `specimen` reads 'zz'"),
+    "tally": (_env("armed.a", "restoreStatics()", "0 restored"), "restoreStatics() reports"),
+    "file": (_env("armed.a", "startup macro restored", "no"),
+             "does not say it was put back"),
+    "leak": (_env("armed.a", "terms that leak past reset()", "x"),
+             "the env table's leak line reads 'x'"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_ENV_FAULTS))
+def test_each_env_table_fault_draws_its_own_complaint(case, monkeypatch, tmp_path):
+    mutate, expect = _ENV_FAULTS[case]
+    got = _plant(monkeypatch, tmp_path, envs=mutate)
+    assert any(expect in msg for msg in got), f"{expect!r} not in {got!r}"
+
+
+_CORPUS_FAULTS = {
+    "rows": (lambda rows: rows.pop(), "this reader is pinned at 424"),
+    "label": (_corpus_label(86, "label", "Zzz"), "row 86 is 'Zzz', this reader expects"),
+    "absent": (_corpus_label(86, "label", "Zzz"), "has no row labelled 'Page Setup...'"),
+    "observable": (_corpus_by_label("DICOM...", "obs_a", "seen"),
+                   "'DICOM...' is no longer an empty cell"),
+    "tier": (_corpus_by_label("DICOM...", "tier", "x"), "'DICOM...' is tiered 'x'"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_CORPUS_FAULTS))
+def test_each_corpus_fault_draws_its_own_complaint(case, monkeypatch, tmp_path):
+    mutate, expect = _CORPUS_FAULTS[case]
+    got = _plant(monkeypatch, tmp_path, corpus=mutate)
+    assert any(expect in msg for msg in got), f"{expect!r} not in {got!r}"
+
+
+def test_a_stale_leak_reach_is_refused(monkeypatch, tmp_path):
+    got = _plant(monkeypatch, tmp_path, consts={"LEAK_REACH": 1})
+    assert any("leak in the reference's arm reach 1034 rows" in m for m in got)
+
+
+_FUNCTION_FAULTS = {
+    "not-captured": (_GOOD_FUNCTIONS.replace("Prefs.requireControlKey", "Prefs.other"),
+                     "saveSettings() no longer captures 'requireControlKey'"),
+    "now-restored": (_GOOD_FUNCTIONS.replace("FloatBlitter.divideByZeroValue = d;",
+                                             "Prefs.pointAutoMeasure = d;"),
+                     "restoreSettings() now restores 'pointAutoMeasure'"),
+    "lost-a-term": (_GOOD_FUNCTIONS.replace("IJ.setDebugMode(b);", ""),
+                    "restoreSettings() no longer contains 'IJ.setDebugMode'"),
+    "gained-a-term": (_GOOD_FUNCTIONS.replace("(c);", "(c); Printer.x();"),
+                      "restoreSettings() now mentions 'Printer'"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_FUNCTION_FAULTS))
+def test_each_ij1_restore_list_fault_draws_its_own_complaint(case, monkeypatch, tmp_path):
+    text, expect = _FUNCTION_FAULTS[case]
+    got = _plant(monkeypatch, tmp_path, functions=text)
+    assert any(expect in msg for msg in got), f"{expect!r} not in {got!r}"
