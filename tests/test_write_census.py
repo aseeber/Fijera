@@ -403,3 +403,190 @@ def test_the_install_agrees_with_a_table_fetched_three_weeks_before_this_ticket(
         assert row is not None, name
         assert int(row["bytes"]) == int(length), name
         assert row["sha256"].startswith(short), (name, row["sha256"], short)
+
+
+# ------------------------------------------- 8. every clause of findings() can be told apart
+def _tags(bad):
+    return {b.split(":", 1)[0] for b in bad}
+
+
+def _plant_rows(monkeypatch, edit):
+    """Run `findings()` over a deep copy of the census that `edit` has been let loose on."""
+    poisoned = [dict(r) for r in wc.census()]
+    edit(poisoned)
+    monkeypatch.setattr(wc, "census", lambda: poisoned)
+    return _tags(wc.findings())
+
+
+def _quiet_row(rows):
+    return next(r for r in rows if int(r["outside_w"] or 0) == 0 and r["outcome"] != "CONTROL")
+
+
+def _loud_row(rows):
+    return next(r for r in rows if r["label"] == "Cache Sample Images ")
+
+
+def test_a_census_missing_a_reference_row_goes_red(monkeypatch):
+    def edit(rows):
+        rows.remove(_quiet_row(rows))
+    assert "coverage" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_census_row_the_reference_lacks_goes_red(monkeypatch):
+    def edit(rows):
+        rows.append(dict(_quiet_row(rows), label="No Such Command..."))
+    assert "extra" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_census_missing_a_control_goes_red(monkeypatch):
+    def edit(rows):
+        rows[:] = [r for r in rows if r["label"] != "<no command>"]
+    assert "controls" in _plant_rows(monkeypatch, edit)
+
+
+def test_events_not_equal_to_inside_plus_outside_goes_red(monkeypatch):
+    def edit(rows):
+        r = _quiet_row(rows)
+        r["events"] = str(int(r["events"] or 0) + 1)
+    assert "arithmetic" in _plant_rows(monkeypatch, edit)
+
+
+def test_an_outside_write_with_no_destination_goes_red(monkeypatch):
+    def edit(rows):
+        _loud_row(rows)["destinations"] = "-"
+    assert "silent" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_destination_with_no_outside_write_goes_red(monkeypatch):
+    def edit(rows):
+        _quiet_row(rows)["destinations"] = "<tmp>=1"
+    assert "phantom" in _plant_rows(monkeypatch, edit)
+
+
+def test_outside_writes_with_the_wrong_number_of_vias_goes_red(monkeypatch):
+    def edit(rows):
+        _quiet_row(rows)["via"] = "java.io.File=1"
+    assert "via-arithmetic" in _plant_rows(monkeypatch, edit)
+
+
+def test_relative_over_events_goes_red(monkeypatch):
+    def edit(rows):
+        r = _quiet_row(rows)
+        r["relative"] = str(int(r["events"] or 0) + 1)
+    assert "relative" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_pinned_row_with_no_census_row_goes_red(monkeypatch):
+    def edit(rows):
+        rows[:] = [r for r in rows if r["label"] != "Measure..."]
+    assert "buckets" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_pinned_row_that_reached_another_bucket_goes_red(monkeypatch):
+    def edit(rows):
+        r = next(r for r in rows if r["label"] == "Measure...")
+        r["destinations"] = "<tmp>=" + r["destinations"].split("=", 1)[1]
+    assert "buckets" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_repinned_wrote_bytes_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "WROTE_BYTES", ("AVI... ",))
+    assert "wrote-bytes" in _tags(wc.findings())
+
+
+def test_a_via_outside_both_vocabularies_goes_red(monkeypatch):
+    def edit(rows):
+        r = _loud_row(rows)
+        r["via"] = "bogus.Writer=" + r["outside_w"]
+    assert "via-vocabulary" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_repinned_static_only_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "STATIC_ONLY", ("Phantom...",))
+    assert "static-only" in _tags(wc.findings())
+
+
+def test_a_repinned_runtime_only_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "RUNTIME_ONLY", ())
+    assert "runtime-only" in _tags(wc.findings())
+
+
+def test_a_repinned_crosses_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "CROSSES", wc.CROSSES + 1)
+    assert "crosses" in _tags(wc.findings())
+
+
+def test_a_repinned_crosses_live_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "CROSSES_LIVE", wc.CROSSES_LIVE + 1)
+    assert "crosses-live" in _tags(wc.findings())
+
+
+def test_a_write_on_the_forbidden_thread_goes_red(monkeypatch):
+    def edit(rows):
+        _loud_row(rows)["threads"] = wc.FORBIDDEN_THREAD
+    assert "attribution" in _plant_rows(monkeypatch, edit)
+
+
+def test_a_missing_snapshot_goes_red(monkeypatch):
+    kept = [dict(r) for r in wc.samples() if r["when"] != "end"]
+    monkeypatch.setattr(wc, "samples", lambda: kept)
+    assert "snapshots" in _tags(wc.findings())
+
+
+def test_a_moved_cache_file_goes_red_in_findings(monkeypatch):
+    poisoned = [dict(r) for r in wc.samples()]
+    for r in poisoned:
+        if r["when"] == "after":
+            first = r["cache"].split(";")[0]
+            name, _rest = first.split(":", 1)
+            r["cache"] = r["cache"].replace(first, f"{name}:0:deadbeef", 1)
+    monkeypatch.setattr(wc, "samples", lambda: poisoned)
+    assert "idempotence" in _tags(wc.findings())
+
+
+def test_a_listed_name_the_cache_does_not_hold_goes_red(monkeypatch):
+    poisoned = [dict(r) for r in wc.samples()]
+    for r in poisoned:
+        if r["when"] == "after":
+            r["listed"] = r["listed"] + ";extra.tif"
+    monkeypatch.setattr(wc, "samples", lambda: poisoned)
+    assert "listed" in _tags(wc.findings())
+
+
+def test_a_write_count_that_is_not_the_cache_size_goes_red(monkeypatch):
+    def edit(rows):
+        r = _loud_row(rows)
+        r["outside_w"] = str(int(r["outside_w"]) + 1)
+        r["events"] = str(int(r["events"]) + 1)
+    assert "writes" in _plant_rows(monkeypatch, edit)
+
+
+def test_an_env_table_missing_a_row_goes_red(monkeypatch):
+    e = {k: v for k, v in wc.envs().items() if k != "the recorder"}
+    monkeypatch.setattr(wc, "envs", lambda: e)
+    assert "env" in _tags(wc.findings())
+
+
+def test_a_control_row_without_warning_null_goes_red(monkeypatch):
+    e = dict(wc.envs())
+    e[wc.CONTROL_BEFORE] = e[wc.CONTROL_BEFORE].replace("warningString=null", "warningString=x")
+    e[wc.CONTROL_AFTER] = e[wc.CONTROL_BEFORE]
+    monkeypatch.setattr(wc, "envs", lambda: e)
+    assert "control-warning" in _tags(wc.findings())
+
+
+def test_a_changed_null_key_list_goes_red(monkeypatch):
+    e = dict(wc.envs())
+    e[wc.NULL_KEYS_ROW] = "image,file"
+    monkeypatch.setattr(wc, "envs", lambda: e)
+    assert "null-keys" in _tags(wc.findings())
+
+
+def test_a_missing_asset_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "DIGESTS", {"no-such-table.tsv": "ab" * 32})
+    assert "missing" in _tags(wc.findings())
+
+
+def test_a_mismatched_digest_goes_red(monkeypatch):
+    monkeypatch.setattr(wc, "DIGESTS", {"write-census.tsv": "0" * 64})
+    assert "digest" in _tags(wc.findings())
