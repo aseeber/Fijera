@@ -362,20 +362,58 @@ def pane_cast(report):
                   f"one")
 
 
+class _Tally(cs.Report):
+    """`command_survey.Report` that also says which pane each failure came from."""
+
+    def __init__(self):
+        super().__init__()
+        self.by_pane: dict[str, int] = {}
+        self.pane = ""
+
+    def fail(self, label, detail=""):
+        self.by_pane[self.pane] = self.by_pane.get(self.pane, 0) + 1
+        super().fail(label, detail)
+
+
+def panes():
+    """The seven panes `--check` runs, in order, keyed by name."""
+    return {"env": pane_env, "rgb": pane_rgb, "float": pane_float, "big": pane_big,
+            "sweep": pane_sweep, "nan": pane_nan, "cast": pane_cast}
+
+
+def findings(panes_=None) -> list[str]:
+    """Every pane that disagreed with its reference, tagged. `panes_` is injectable."""
+    panes_ = panes() if panes_ is None else panes_
+    report = _Tally()
+    for name, pane in panes_.items():
+        report.pane = name
+        pane(report)
+    got = report.by_pane
+    bad: list[str] = []
+    if got.get("env"):
+        bad.append(f"env: {got['env']} disagreement(s) in pane_env")
+    if got.get("rgb"):
+        bad.append(f"rgb: {got['rgb']} disagreement(s) in pane_rgb")
+    if got.get("float"):
+        bad.append(f"float: {got['float']} disagreement(s) in pane_float")
+    if got.get("big"):
+        bad.append(f"big: {got['big']} disagreement(s) in pane_big")
+    if got.get("sweep"):
+        bad.append(f"sweep: {got['sweep']} disagreement(s) in pane_sweep")
+    if got.get("nan"):
+        bad.append(f"nan: {got['nan']} disagreement(s) in pane_nan")
+    if got.get("cast"):
+        bad.append(f"cast: {got['cast']} disagreement(s) in pane_cast")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="exit 1 on any disagreement")
     args = ap.parse_args(argv)
 
-    report = cs.Report()
-    pane_env(report)
-    pane_rgb(report)
-    pane_float(report)
-    pane_big(report)
-    pane_sweep(report)
-    pane_nan(report)
-    pane_cast(report)
-    return (1 if report.failures else 0) if args.check else 0
+    bad = findings()
+    return (1 if bad else 0) if args.check else 0
 
 
 if __name__ == "__main__":

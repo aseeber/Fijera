@@ -242,6 +242,45 @@ def pane_justification(report):
                   f"oldWidth measured as {widths} — the 1 is Roi.java:147's width<1 clamp")
 
 
+class _Tally(cs.Report):
+    """`command_survey.Report` that also says which pane each failure came from."""
+
+    def __init__(self):
+        super().__init__()
+        self.by_pane: dict[str, int] = {}
+        self.pane = ""
+
+    def fail(self, label, detail=""):
+        self.by_pane[self.pane] = self.by_pane.get(self.pane, 0) + 1
+        super().fail(label, detail)
+
+
+def panes():
+    """The four panes `--check` runs, in order, keyed by name."""
+    return {"table": pane_table, "overlay": pane_overlay, "arrows": pane_arrows,
+            "justification": pane_justification}
+
+
+def findings(panes_=None) -> list[str]:
+    """Every pane that disagreed with its reference, tagged. `panes_` is injectable."""
+    panes_ = panes() if panes_ is None else panes_
+    report = _Tally()
+    for name, pane in panes_.items():
+        report.pane = name
+        pane(report)
+    got = report.by_pane
+    bad: list[str] = []
+    if got.get("table"):
+        bad.append(f"table: {got['table']} advance-table disagreement(s) with the evidence file")
+    if got.get("overlay"):
+        bad.append(f"overlay: {got['overlay']} overlay box(es) disagree with img.ovl")
+    if got.get("arrows"):
+        bad.append(f"arrows: {got['arrows']} Arrow.getBounds disagreement(s) with ij1")
+    if got.get("justification"):
+        bad.append(f"justification: {got['justification']} justification disagreement(s)")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
@@ -253,12 +292,8 @@ def main(argv=None):
     if args.measure:
         return measure()
 
-    report = cs.Report()
-    pane_table(report)
-    pane_overlay(report)
-    pane_arrows(report)
-    pane_justification(report)
-    return (1 if report.failures else 0) if args.check else 0
+    bad = findings()
+    return (1 if bad else 0) if args.check else 0
 
 
 if __name__ == "__main__":
