@@ -11595,7 +11595,7 @@ setBatchMode(false);
 open("{WORKDIR}/nuclei_hist_61.tif");
 run("Histogram");
 Table.showHistogramTable;
-Table.list();
+Table.list;
 tblName = "Histogram of nuclei_hist_61";
 tblRows = Table.size(tblName);
 
