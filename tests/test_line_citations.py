@@ -462,3 +462,25 @@ def test_the_population_is_printed_on_every_run_rather_than_implied():
     for bucket in ("no anchor", "not in the tree", "calling nothing ij1 calls",
                    "no literal ij1 writes"):
         assert bucket in text.replace("whose function and module name no .java", "no anchor")
+
+
+def test_single_pass_file_cites_separates_nested_functions_and_compound_calls():
+    """Nested functions own their own citations and compound headers do not swallow body calls."""
+    src = (
+        '"""Module anchor: Outer.java."""\n'
+        'def outer(x):\n'
+        '    """Inner.java."""\n'
+        '    def inner():\n'
+        '        """Sub.java."""\n'
+        '        return run_sub("sub_lit")  # :10\n'
+        '    if check_cond("cond_lit"):  # :20\n'
+        '        body_call("body_lit")  # :30\n'
+        '    return f"skip_{x}" + "kept"  # :40\n'
+    )
+    rows = lc._file_cites(src)
+    by_fn = {(fn, line): (anchor, have, calls) for fn, anchor, line, _a, _b, have, calls in rows}
+    assert by_fn[("outer", 7)] == ("Inner.java", ("cond_lit",), frozenset({"check_cond"}))
+    assert by_fn[("outer", 8)] == ("Inner.java", ("body_lit",), frozenset({"body_call"}))
+    assert by_fn[("outer", 9)] == ("Inner.java", ("kept",), frozenset())
+    assert by_fn[("inner", 6)] == ("Sub.java", ("sub_lit",), frozenset({"run_sub"}))
+    assert len(rows) == 4
