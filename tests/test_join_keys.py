@@ -1321,3 +1321,22 @@ def test_the_tree_is_green(capsys):
     # and the four that resolve to no committed table, each with its reason printed
     for kind in ("line:", "live:", "run:"):
         assert kind in out
+
+
+def test_scan_cache_returns_fresh_lists_and_tracks_nested_def_owner():
+    src = (
+        "def outer(rows):\n"
+        "    def inner():\n"
+        "        return {r['k']: r for r in rows}\n"
+        "    counts = {}\n"
+        "    for r in rows:\n"
+        "        counts[r['k']] = counts.get(r['k'], 0) + 1\n"
+        "    return inner(), counts\n"
+    )
+    lossy1, accum1 = jk._scan(src, "demo")
+    assert [(s.func, s.cols) for s in lossy1] == [("inner", ("k",))]
+    assert [(s.func, s.cols) for s in accum1] == [("outer", ("k",))]
+    lossy1.clear()
+    accum1.clear()
+    lossy2, accum2 = jk._scan(src, "demo")
+    assert len(lossy2) == 1 and len(accum2) == 1
