@@ -7,11 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Pre-release engineering after `0.5.0` (Waves 13–46); the version stays `0.5.0`.
+Pre-release engineering after `0.5.0` (Waves 13–48); the version stays `0.5.0`.
 
 ### Added
 
-- **Conformance and CI:** `batch-gate` ledger with `pytest-completion.json`, `gate-verdict.json` and phase timings; shared `workflows/validate_scoreboard.py`; portable 3-jar CI conformance grown `17 -> 50 -> 108 -> 116 -> 117 -> 140 -> 149` `MATCH_EXACT` specs (`149/149`); Tier-1 CI matrix grown `153 -> 172 -> 200 -> 230 -> 238 -> 266 -> 280 -> 282 -> 293` files plus an isolated `formats-zarr` job (`zarr` 2 and 3); fail-closed worktree-known-red `check_sweep` reconciliation in `batch_gate_report.py`; guarded Javassist headless `RoiManager` support (`fix_roimanager`, `rm=headless-ok(n)`) in `benchmarks/ij_conformance.py`.
+- **Conformance and CI:** `batch-gate` ledger with `pytest-completion.json`, `gate-verdict.json` and phase timings; shared `workflows/validate_scoreboard.py`; portable 3-jar CI conformance grown `17 -> 50 -> 108 -> 116 -> 117 -> 140 -> 149` `MATCH_EXACT` specs (`149/149`); Tier-1 CI matrix grown `153 -> 172 -> 200 -> 230 -> 238 -> 266 -> 280 -> 282 -> 293 -> 306` files plus an isolated `formats-zarr` job (`zarr` 2 and 3); fail-closed worktree-known-red `check_sweep` reconciliation in `batch_gate_report.py`; guarded Javassist headless `RoiManager` support (`fix_roimanager`, `rm=headless-ok(n)`) in `benchmarks/ij_conformance.py`.
 - **Headless conformance bridges and zero-Qt Layer-B contracts (Waves 38 and 44A):** Wave 38 added guarded headless bridges in `benchmarks/ij_conformance.py` (`fix_headless_clipboard`, an `Analyzer`-scoped `IJ.isResultsWindow()` rewrite, `fix_headless_histogram`, and `fix_lut_editor`). Wave 44A added two zero-Qt Layer-B contract suites, `tests/test_layer_b_io_contracts.py` and `tests/test_layer_b_workflow_contracts.py`, verified under `--noconftest` and `blockio`.
 - **Formats, I/O and memory:** CZI and Zarr v2/v3 readers (`dimension_names`, atomic staging), RGB16 and grayscale PNG parity, numeric TIFF `int16` / `int32` / `uint32` / bilevel, JDK 8u322 ZIP64 parity retiring `ZipOutputStream` refusals (`83 -> 81` `NotTranscribed` defs), and a 2D-tiled `segmentation.py`.
 - **Layer B, CLI and packaging:** analytical validation suites grown `12 -> 21`, batch safety and QC thumbnails, pipeline provenance, `--doctor` Zarr checks and `fijera._alias`, `fijera[...]` install hints, `python_script_corpus` memory pass and `api_bench --scaling`, wheel / one-folder / license checks.
@@ -30,12 +30,14 @@ Pre-release engineering after `0.5.0` (Waves 13–46); the version stays `0.5.0`
 - **Clause coverage (Wave 42, per-component):** `NO_TEST_FIRST` `21 -> 13` (8 pure-offline `--check` tools wired with injectable `findings()` seams and bare-stem synthetic-fault tests; `+43` clauses, `0` never, `47` swept tools, `CLAUSE_DEBT` held at `3`).
 - **Clause burn-down (Wave 46):** `CLAUSE_DEBT` `3 -> 2`. The `tools/empty_cells.py:1978` tautology is fixed to `set(counts) - set(OUTCOMES)`, a synthetic-fault test is added in `tests/test_empty_cells.py`, and `CLAUSE_DEBT["empty_cells"]` drops `1 -> 0`. Zero non-Fiji `CLAUSE_DEBT` remains across all `47` swept tools; only `qt_origins: 2` live-Fiji survives (`226 -> 3 -> 2`).
 - **Performance (Wave 45):** measured Tier-2 `batch-gate` total `2,767 s` (`46m07s`: `2,192 s` pytest, `1,475 s` exec across `18,465` tests, `438 s` `check_clauses` over `47` tools, `132 s` `check_sweep`, `5 s` `redaction_sweep`), `PASS_WITH_KNOWN_REDS` with `0` unexpected reds. That is `-13.2%` against Wave 37's `3,188 s` and `-43.9%` against Wave 27's `4,934 s`; merged on `main` at `89312bb7`.
+- **Performance (Wave 48, per-component):** `tools/caution_numbers.py` exact windowed scan + `bisect` lookup (`--check` `15.0 s -> 1.62 s`, `test_caution_numbers` `24.08 s -> 3.58 s`); `tools/silent_arms.py` single-pass content-keyed AST cache (`--check` `11.86 s -> 2.83 s`, `test_silent_arms` `30.46 s -> 7.11 s`); `tests/test_mechanism_reach.py` module `tree` fixture reuse + canonical `SITES`/`READINGS`/`ENTRY_FALLBACK` value keying (`69.04 s -> 54.06 s`); and bit-exact `SurfacePlotter` direct silhouette composite / shared wireframe pen + vectorized `ByteProcessor.filter_edge` `BLUR_MORE` (`test_surface_plotter` `50.44 s -> 25.82 s`, `2,380/2,380` cells exact, `0` new `def`s), all with zero `check_clauses` regressions.
 
 ### Fixed
 
 - Wave 13/15 TIFF and PNG decoder digests verified headless against ImageJ.
 - `tests/test_macro_fidelity_w6.py` restores the `IJ.redirect_error_messages(False)` and `IJ.logs` cleanup that a macro-log leak had dropped (`251/251` in `w6` plus corpus order).
 - Wave 46 made line endings deterministic: `newline="\n"` on the remaining 8 `write_text` calls in `src/pyfiji/ext/batch.py` and `src/pyfiji/ext/zarr_writer.py`, with byte-level LF checks in both zero-Qt Layer-B contract suites. Tier-1 CI Stage 7 admitted 11 more `blockio`-verified pure-offline files (`282 -> 293`).
+- Wave 48 fixed order-dependent `executer._previous_thread` state in `tests/test_save_as_dispatcher.py` and admitted 13 more `blockio`-verified pure-offline files in Tier-1 CI Stage 8 (`293 -> 306`, `+833` passing CI tests).
 
 ## [0.5.0] - 2026-12-07
 

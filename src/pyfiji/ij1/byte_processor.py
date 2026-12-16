@@ -631,6 +631,32 @@ def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
     smoothed image is a mean over a window with **repeated** pixels in it and not a mean
     over five or six, and `filters-reference.tsv`'s `tiny8` rows are where that shows.
     """
+    if filter_type == BLUR_MORE:                              # :701-704, :708-710
+        if n <= 0:
+            return
+        height, width = pixels2.shape
+        idx = np.arange(n, dtype=np.intp)
+        xs = x + idx * xinc
+        ys = y + idx * yinc
+        xm = np.clip(xs - 1, 0, width - 1)
+        x0 = np.clip(xs, 0, width - 1)
+        xp = np.clip(xs + 1, 0, width - 1)
+        ym = np.clip(ys - 1, 0, height - 1)
+        y0 = np.clip(ys, 0, height - 1)
+        yp = np.clip(ys + 1, 0, height - 1)
+        total = (
+            pixels2[ym, xm].astype(np.int32)
+            + pixels2[ym, x0].astype(np.int32)
+            + pixels2[ym, xp].astype(np.int32)
+            + pixels2[y0, xm].astype(np.int32)
+            + pixels2[y0, x0].astype(np.int32)
+            + pixels2[y0, xp].astype(np.int32)
+            + pixels2[yp, xm].astype(np.int32)
+            + pixels2[yp, x0].astype(np.int32)
+            + pixels2[yp, xp].astype(np.int32)
+        )
+        pixels[ys, xs] = ((total + 4) // 9).astype(pixels.dtype)
+        return
     fg = 255 - binary_background                              # :688
     bg = binary_background                                    # :689
     for _ in range(n):                                        # :692
