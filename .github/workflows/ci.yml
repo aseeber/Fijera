@@ -411,7 +411,20 @@ jobs:
             tests/test_stacks_tools_rows.py \
             tests/test_jpeg_writer.py \
             tests/test_avi_reader.py \
-            tests/test_calibration_bar.py
+            tests/test_calibration_bar.py \
+            tests/test_quit_qt.py \
+            tests/test_non_blocking_generic_dialog.py \
+            tests/test_flatten.py \
+            tests/test_macros_rows.py \
+            tests/test_new_plugin.py \
+            tests/test_plug_in_dialog.py \
+            tests/test_file_rows.py \
+            tests/test_save_as_rows.py \
+            tests/test_roi_manager.py \
+            tests/test_analyze_tools_rows.py \
+            tests/test_live_menu_bar.py \
+            tests/test_overlay_commands.py \
+            tests/test_command_thread.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
