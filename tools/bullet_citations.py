@@ -125,6 +125,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import functools
 import os
 import pathlib
 import re
@@ -219,7 +220,8 @@ def corpus(root: pathlib.Path | None = None) -> list[tuple[str, str]]:
     out = []
     for rel in tracked(root):
         try:
-            out.append((rel, open(os.path.join(str(root), rel), encoding="utf-8").read()))
+            with open(os.path.join(str(root), rel), encoding="utf-8") as fh:
+                out.append((rel, fh.read()))
         except (UnicodeDecodeError, OSError):
             continue
     return out
@@ -275,20 +277,27 @@ def bullets_in(block: list[str]) -> tuple[list[str], int]:
     return [" ".join(part) for part in items], lists
 
 
+@functools.lru_cache(maxsize=8)
+def _caution_index(text: str) -> tuple[tuple[str, ...], tuple[tuple[int, int], ...]]:
+    """Parse `CONTEXT.md` caution definitions once per file contents."""
+    defs, _ = cn.definitions(text)
+    return tuple(text.split("\n")), tuple((d.ordinal, d.line) for d in defs)
+
+
 def _caution_block(ordinal: int, root: pathlib.Path | None = None) -> list[str] | None:
     """`CONTEXT.md`'s paragraph for one caution ordinal, ending where the next one opens."""
     path = (root or ROOT) / "CONTEXT.md"
     if not path.exists():
         return None
-    text = open(path, encoding="utf-8").read()
-    defs, _ = cn.definitions(text)
-    here = [d for d in defs if d.ordinal == ordinal]
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    lines, defs = _caution_index(text)
+    here = [line for ord_, line in defs if ord_ == ordinal]
     if len(here) != 1:                     # 0 is a dangling citation, 2 is a duplicate heading
         return None
-    lines = text.split("\n")
-    starts = sorted(d.line for d in defs)
-    after = [s for s in starts if s > here[0].line]
-    return lines[here[0].line - 1:(after[0] - 1 if after else len(lines))]
+    starts = sorted(line for _ord, line in defs)
+    after = [s for s in starts if s > here[0]]
+    return list(lines[here[0] - 1:(after[0] - 1 if after else len(lines))])
 
 
 #: `## 7. Title` — the numbered section form every `docs/wayfinder` document uses. A document
@@ -527,11 +536,19 @@ def citations(pairs: list[tuple[str, str]] | None = None,
     pairs = corpus(root) if pairs is None else pairs
     out = []
     for path, text in pairs:
-        lines = text.split("\n")
+        if "bullet" not in text.lower():
+            continue
+        lines: list[str] | None = None
+        line_no = 1
+        prev_pos = 0
         for m in CITE.finditer(text):
-            line_no = text.count("\n", 0, m.start()) + 1
+            if lines is None:
+                lines = text.split("\n")
+            start = m.start()
+            line_no += text.count("\n", prev_pos, start)
+            prev_pos = start
             head = lines[line_no - 1]
-            column = m.start() - (text.rfind("\n", 0, m.start()) + 1)
+            column = start - (text.rfind("\n", 0, start) + 1)
             # The PREVIOUS line is folded in unconditionally, because the target wraps as
             # readily as the citation does and in the other direction: `CONTEXT.md:4235-4236`
             # ends one line with `the hundred-and-fourteenth` and opens the next with
