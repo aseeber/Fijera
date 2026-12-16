@@ -513,3 +513,18 @@ def test_this_test_module_cannot_be_its_own_hit():
 def test_every_ruled_path_is_still_in_the_tree(path):
     """A pin naming a file nobody can find is a ruling about nothing."""
     assert (ROOT / path).exists()
+
+
+def test_prefilter_and_incremental_line_numbers_handle_case_and_multi_hits():
+    """Prefilter handles uppercase hits and incremental line tracking matches direct counting."""
+    word = "BUL" + "LET"
+    text = (
+        "plain intro\n"
+        "§3's FIR" + f"ST {word} quotes \"alpha beta\".\n"
+        "middle line\n"
+        "another line\n"
+        "§3's la" + f"st {word.lower()}s quotes \"gamma delta\".\n"
+    )
+    found = bc.citations(pairs=[("none.md", "no hit here"), ("a.md", text)])
+    assert [(c.path, c.line, c.position) for c in found] == [("a.md", 2, 1), ("a.md", 5, -1)]
+    assert [c.anchor for c in found] == ["alpha beta", "gamma delta"]
