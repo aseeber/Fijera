@@ -13,6 +13,7 @@ import pathlib
 
 import numpy as np
 import pytest
+import tifffile
 
 from pyfiji.ext import (
     batch,
@@ -177,7 +178,25 @@ def test_batch_dry_run_summary_and_resume(tmp_path: pathlib.Path) -> None:
     assert [f["status"] for f in summary["files"]] == ["skipped", "planned"]
     assert not (out / "b.ome.tif").exists()
     assert json.loads(report.read_text(encoding="utf-8"))["total"] == 2
+    assert b"\r\n" not in report.read_bytes()
     assert batch.format_batch_text(summary)
+
+
+def test_batch_real_run_writes_lf_batch_summary(tmp_path: pathlib.Path) -> None:
+    src = tmp_path / "in"
+    out = tmp_path / "out"
+    src.mkdir()
+    tifffile.imwrite(
+        str(src / "a.tif"), np.zeros((4, 4), dtype=np.uint8), photometric="minisblack"
+    )
+    summary = batch.run_batch_folder(
+        src, out_dir=out, output_format="ome-tiff", dry_run=False, write_summary=True,
+    )
+    assert summary["total"] == 1 and summary["failed"] == 0
+    summary_file = out / "batch_summary.json"
+    assert summary_file.exists()
+    assert b"\r\n" not in summary_file.read_bytes()
+    assert json.loads(summary_file.read_text(encoding="utf-8"))["total"] == 1
 
 
 def test_batch_rejects_collisions_and_bad_arguments(tmp_path: pathlib.Path) -> None:

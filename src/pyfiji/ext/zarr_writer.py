@@ -914,8 +914,8 @@ class _PureZarrArrayWriter:
                 "shape": list(self.shape),
                 "zarr_format": 2,
             }
-            (self._dir / ".zarray").write_text(json.dumps(meta_v2, indent=2) + "\n", encoding="utf-8")
-            (self._dir / ".zattrs").write_text("{}\n", encoding="utf-8")
+            (self._dir / ".zarray").write_text(json.dumps(meta_v2, indent=2) + "\n", encoding="utf-8", newline="\n")
+            (self._dir / ".zattrs").write_text("{}\n", encoding="utf-8", newline="\n")
         else:
             meta_v3 = {
                 "zarr_format": 3,
@@ -942,7 +942,7 @@ class _PureZarrArrayWriter:
             }
             if self._dimension_names is not None:
                 meta_v3["dimension_names"] = list(self._dimension_names)
-            (self._dir / "zarr.json").write_text(json.dumps(meta_v3, indent=2) + "\n", encoding="utf-8")
+            (self._dir / "zarr.json").write_text(json.dumps(meta_v3, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     def _encode(self, raw_bytes: bytes) -> bytes:
         if self._zarr_format == 2:
@@ -1043,7 +1043,7 @@ class _PureZarrGroup:
         root.mkdir(parents=True)
         self.attrs: dict[str, Any] = {}
         if zarr_format == 2:
-            (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}, indent=2) + "\n", encoding="utf-8")
+            (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     def create_array(
         self,
@@ -1084,7 +1084,7 @@ class _PureZarrGroup:
                 "multiscales": [multiscale_meta],
                 "omero": omero_meta,
             }
-            (self._root / ".zattrs").write_text(json.dumps(attrs_doc, indent=2) + "\n", encoding="utf-8")
+            (self._root / ".zattrs").write_text(json.dumps(attrs_doc, indent=2) + "\n", encoding="utf-8", newline="\n")
         else:
             zarr_doc = {
                 "zarr_format": 3,
@@ -1097,7 +1097,7 @@ class _PureZarrGroup:
                     }
                 },
             }
-            (self._root / "zarr.json").write_text(json.dumps(zarr_doc, indent=2) + "\n", encoding="utf-8")
+            (self._root / "zarr.json").write_text(json.dumps(zarr_doc, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def save_ome_zarr(
