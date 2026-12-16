@@ -308,7 +308,7 @@ def test_the_abort_throw_the_options_door_tests_for_cannot_fire_here():
     assert macro.aborted() is False
 
 
-def test_the_options_door_clears_what_it_set_and_leaves_the_thread_renamed():
+def test_the_options_door_clears_what_it_set_and_leaves_the_thread_renamed(monkeypatch):
     """`run_with_options`' bracket, driven on a label that reads its options.
 
     The clear at the end is ij1's and is a **clear rather than a restore**, which is the one
@@ -320,6 +320,7 @@ def test_the_options_door_clears_what_it_set_and_leaves_the_thread_renamed():
 
     thread = threading.current_thread()
     name = thread.name
+    monkeypatch.setattr(executer, "_previous_thread", None)
     try:
         macro.set_options("save=/nowhere/x.tif", thread)
         with pytest.raises(NotTranscribed):
