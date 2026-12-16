@@ -3479,3 +3479,32 @@ def test_the_ceiling_is_an_argument_so_a_widening_needs_no_edit_to_the_pin():
     """`silent_arms`' rule: a figure taken over the real tree trips any synthetic fixture."""
     candidate = ca.Candidate(path=pathlib.Path("x.md"), lineno=1, line="", idiom="may")
     assert ca.findings(_audit(triage=[candidate]), ceiling=1) == []
+
+
+def test_joined_spans_and_whole_file_triage_match_line_scan(tmp_path):
+    """`_joined_spans` line mapping and whole-file triage match per-line scans (no newline bleed)."""
+    import bisect
+
+    sample = (
+        "plain text line\n"
+        f"# note about {ca._DEFER} and {ca._OPEN_ON} the same line\n"
+        "see #42\n"
+        "will not match across a newline\n"
+        "but #42  " + "will match on one line\n"
+        f"#: wrapped refuses at\n#: `{_GD}`.\n"
+    )
+    lines = sample.split("\n")
+    flat_old, owner = ca._joined(lines)
+    flat_new, ends = ca._joined_spans(lines)
+    assert flat_new == flat_old
+    for i in range(len(flat_old)):
+        assert bisect.bisect_right(ends, i) + 1 == owner[i]
+
+    planted = _plant(tmp_path, "sample.md", sample)
+    res = ca.audit([planted])
+    assert [(c.lineno, c.idiom) for c in res.triage] == [
+        (2, ca._DEFER),
+        (2, ca._OPEN_ON),
+        (5, "#N will"),
+    ]
+    assert [(f.lineno, f.target) for f in res.findings] == [(6, _GD)]
