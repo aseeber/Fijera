@@ -581,3 +581,32 @@ def test_the_one_pinned_citation_that_is_right_says_so():
     assert count == 1
     assert "RIGHT, and the oracle is short" in why
     assert sum("RIGHT" in w for _n, w in rc.CITATION_DEBT.values()) == 1
+
+
+def test_regex_strip_java_and_line_index_match_reference_edges():
+    """Tokenized `strip_java` and vectorized `_line_index` match char-by-char semantics."""
+    sample = (
+        'String s = "/* not a comment */ \\" { }"; // line comment with "unclosed\n'
+        "/* multi-line\n"
+        ' * comment with "quote" and { }\n'
+        " */\n"
+        "char c = '\\'';\n"
+        "void f() { int x = 1; }\n"
+        "/* unclosed comment\n"
+        "still inside"
+    )
+    bare = rc.strip_java(sample)
+    assert len(bare) == len(sample)
+    assert [i for i, ch in enumerate(bare) if ch == "\n"] == [
+        i for i, ch in enumerate(sample) if ch == "\n"
+    ]
+    assert bare.count("{") == 1 and bare.count("}") == 1
+    j = rc.Java(sample)
+    assert j.methods == {"f": [(6, 6)]}
+    expected_idx, ln = [], 1
+    for ch in bare:
+        expected_idx.append(ln)
+        if ch == "\n":
+            ln += 1
+    expected_idx.append(ln)
+    assert j._line_of == expected_idx
