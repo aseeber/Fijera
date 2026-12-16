@@ -315,6 +315,16 @@ def test_check_fires_when_an_outcome_bucket_moves(monkeypatch):
     assert "OUTCOMES pins" in out
 
 
+def test_check_fires_when_an_outcome_is_outside_outcomes(monkeypatch):
+    real = ec.population()
+    status, out = _findings(
+        monkeypatch,
+        population=lambda _raw=None: [dict(r, outcome="UNKNOWN") if i == 0 else r
+                                      for i, r in enumerate(real)])
+    assert status == 1
+    assert "outcomes outside OUTCOMES: ['UNKNOWN']" in out
+
+
 def test_check_fires_when_the_ij1_leaf_count_moves(monkeypatch):
     status, out = _findings(monkeypatch, IJ1_LEAVES=ec.IJ1_LEAVES - 1)
     assert status == 1
