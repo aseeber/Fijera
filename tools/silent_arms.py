@@ -164,6 +164,7 @@ import argparse
 import ast
 import collections
 import dataclasses
+import functools
 import os
 import pathlib
 import re
@@ -3123,22 +3124,54 @@ def _fold(lines: list[str]) -> str:
     return re.sub(r"\s+", " ", " ".join(ln.strip() for ln in lines)).strip()
 
 
-def prose_spans(src: str) -> list[tuple[int, int]]:
-    """Every run of prose, as 0-based `[lo, hi)` line ranges: docstrings and comment blocks.
+@functools.lru_cache(maxsize=512)
+def _ast_facts(src: str) -> tuple[
+    tuple[tuple[int, int], ...],
+    tuple[tuple[str, tuple[int, ...]], ...],
+    tuple[tuple[str, int], ...],
+    tuple[tuple[str, str, int, int, bool, bool], ...],
+]:
+    """Parse `src` once and derive immutable `(doc_spans, calls, defs, scope_facts)`.
 
-    Every walk in this module is clipped to one of these. Without it a bullet at the end of a
-    docstring runs past the closing quotes and swallows the `def` under it, which puts a LIVE
-    call inside the item that is supposed to say the call is absent -- a defect that reads as
-    the tool working and is exactly backwards.
+    One parse and one walk per source, memoised on the text itself, so the three scanners and
+    the site census share a single pass over each file instead of each re-parsing it.
     """
-    out: list[tuple[int, int]] = []
-    for node in ast.walk(ast.parse(src)):
+    tree = ast.parse(src)
+    doc_spans: list[tuple[int, int]] = []
+    call_map: dict[str, list[int]] = collections.defaultdict(list)
+    def_map: dict[str, int] = {}
+    for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             body = getattr(node, "body", [])
             if (body and isinstance(body[0], ast.Expr)
                     and isinstance(body[0].value, ast.Constant)
                     and isinstance(body[0].value.value, str)):
-                out.append((body[0].lineno - 1, body[0].end_lineno or body[0].lineno))
+                doc_spans.append((body[0].lineno - 1, body[0].end_lineno or body[0].lineno))
+        if isinstance(node, ast.Call):
+            f = node.func
+            name = getattr(f, "attr", None) or getattr(f, "id", None)
+            if name:
+                call_map[name].append(node.lineno)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = [a.arg for a in node.args.posonlyargs + node.args.args]
+            if args and args[0] in ("self", "cls"):
+                args = args[1:]
+            def_map[node.name] = len(args)
+    scope_facts = tuple(
+        (sk, name, lo, hi,
+         sk == "func" and _always_raises(list(getattr(node, "body", []))),
+         sk == "func" and _reaches_raise(node))
+        for sk, name, lo, hi, node in _scopes(tree)
+    )
+    calls = tuple((k, tuple(sorted(v))) for k, v in call_map.items())
+    defs = tuple(def_map.items())
+    return tuple(doc_spans), calls, defs, scope_facts
+
+
+@functools.lru_cache(maxsize=512)
+def _prose_spans_cached(src: str) -> tuple[tuple[int, int], ...]:
+    """Docstring and comment-block spans for `src`, sorted, as an immutable tuple."""
+    out: list[tuple[int, int]] = list(_ast_facts(src)[0])
     lines = src.split("\n")
     run: int | None = None
     for i, ln in enumerate(lines):
@@ -3149,7 +3182,18 @@ def prose_spans(src: str) -> list[tuple[int, int]]:
             run = None
     if run is not None:
         out.append((run, len(lines)))
-    return sorted(out)
+    return tuple(sorted(out))
+
+
+def prose_spans(src: str) -> list[tuple[int, int]]:
+    """Every run of prose, as 0-based `[lo, hi)` line ranges: docstrings and comment blocks.
+
+    Every walk in this module is clipped to one of these. Without it a bullet at the end of a
+    docstring runs past the closing quotes and swallows the `def` under it, which puts a LIVE
+    call inside the item that is supposed to say the call is absent -- a defect that reads as
+    the tool working and is exactly backwards.
+    """
+    return list(_prose_spans_cached(src))
 
 
 def _span_of(spans: list[tuple[int, int]], i: int, total: int) -> tuple[int, int]:
@@ -3304,24 +3348,21 @@ def sites(pairs: list[tuple[str, str]] | None = None) -> list[Site]:
         if BLOCK_MARKER not in src and INLINE_MARKER not in src:
             continue
         lines = src.split("\n")
-        scopes = _scopes(ast.parse(src))
+        scope_facts = _ast_facts(src)[3]
         spans = prose_spans(src)
 
         def bounds(i: int, spans=spans, lines=lines) -> tuple[int, int]:
             return _span_of(spans, i, len(lines))
 
-        def at(lineno: int, scopes=scopes) -> tuple[str, str, bool, bool]:
+        def at(lineno: int, scope_facts=scope_facts) -> tuple[str, str, bool, bool]:
             best = None
-            for sk, name, lo, hi, node in scopes:
+            for fact in scope_facts:
+                lo, hi = fact[2], fact[3]
                 if lo <= lineno <= hi and (best is None or lo > best[2]):
-                    best = (sk, name, lo, hi, node)
+                    best = fact
             if best is None:
                 return "module", "", False, False
-            is_func = best[0] == "func"
-            body = [s for s in getattr(best[4], "body", [])]
-            return (best[0], best[1],
-                    is_func and _always_raises(body),
-                    is_func and _reaches_raise(best[4]))
+            return best[0], best[1], best[4], best[5]
 
         claimed: set[int] = set()
         for i, line in enumerate(lines):
@@ -3374,26 +3415,12 @@ def live_calls(src: str) -> dict[str, tuple[int, ...]]:
     An `ast.Call` is by construction not inside a docstring or a comment, so the prose/live
     split needs no separate line map: the AST is the filter.
     """
-    out: dict[str, list[int]] = collections.defaultdict(list)
-    for node in ast.walk(ast.parse(src)):
-        if isinstance(node, ast.Call):
-            f = node.func
-            name = getattr(f, "attr", None) or getattr(f, "id", None)
-            if name:
-                out[name].append(node.lineno)
-    return {k: tuple(sorted(v)) for k, v in out.items()}
+    return dict(_ast_facts(src)[1])
 
 
 def live_defs(src: str) -> dict[str, int]:
     """snake name -> its positional parameter count, `self`/`cls` dropped."""
-    out: dict[str, int] = {}
-    for node in ast.walk(ast.parse(src)):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            args = [a.arg for a in node.args.posonlyargs + node.args.args]
-            if args and args[0] in ("self", "cls"):
-                args = args[1:]
-            out[node.name] = len(args)
-    return out
+    return dict(_ast_facts(src)[2])
 
 
 def _args_in(spelled: str) -> int:
@@ -3425,6 +3452,7 @@ def stale(pairs: list[tuple[str, str]] | None = None,
     calls: dict[str, dict[str, tuple[int, ...]]] = {}
     defs: dict[str, dict[str, int]] = {}
     spans: dict[str, list[tuple[int, int]]] = {}
+    lines_by_path: dict[str, list[str]] = {}
     out: list[Stale] = []
     for site in found:
         src = by_path.get(site.path)
@@ -3439,7 +3467,9 @@ def stale(pairs: list[tuple[str, str]] | None = None,
         # deliberately not the paragraph: inside a block, every item's paragraph is the whole
         # block, so a paragraph window would attribute each item's calls to all of them and the
         # gate's census would measure the block's length instead of the gate.
-        lines = src.split("\n")
+        if site.path not in lines_by_path:
+            lines_by_path[site.path] = src.split("\n")
+        lines = lines_by_path[site.path]
         i = site.lineno - 1
         if site.path not in spans:
             spans[site.path] = prose_spans(src)

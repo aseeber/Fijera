@@ -17,8 +17,6 @@ it stops reading the file nobody else checks.
 from __future__ import annotations
 
 import ast
-import copy
-import functools
 import importlib
 import pathlib
 import subprocess
@@ -32,36 +30,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 sa = importlib.import_module("silent_arms")
 
-#: Pure per-source scanners: a function of one source string and nothing else. Most of this
-#: module's runtime was the same live files being re-parsed by every test that runs `audit()`.
-_PURE_SCANS = ("prose_spans", "live_calls", "live_defs")
-
-
-def _memoised(real):
-    """`real`, answering a repeated call from a copy of the first answer.
-
-    Keyed on the arguments themselves, so a planted source is a different key and still reaches
-    the real function. Every hit is a deep copy, so no test can taint another through a result.
-    """
-    seen: dict = {}
-
-    @functools.wraps(real)
-    def wrapper(*args, **kwargs):
-        if kwargs:
-            return real(*args, **kwargs)
-        if args not in seen:
-            seen[args] = real(*args)
-        return copy.deepcopy(seen[args])
-    return wrapper
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _scan_each_source_once():
-    patch = pytest.MonkeyPatch()
-    for name in _PURE_SCANS:
-        patch.setattr(sa, name, _memoised(getattr(sa, name)))
-    yield
-    patch.undo()
+# The per-source scanners (`prose_spans`, `live_calls`, `live_defs`) are memoised inside the
+# tool itself on the source text, and each returns a fresh copy, so no test needs a wrapper here.
 
 
 # --------------------------------------------------------------------------------------
@@ -92,6 +62,51 @@ def pairs(src: str, path: str = "src/pyfiji/ij1/fixture.py"):
 # --------------------------------------------------------------------------------------
 # The site model
 # --------------------------------------------------------------------------------------
+
+def test_ast_facts_matches_direct_scans():
+    """The one-pass cache answers what the direct walks answered, and a caller cannot poison it.
+
+    `prose_spans`, `live_calls` and `live_defs` are views of one memoised parse. The expected
+    values are worked by hand from the source, so a drift in walk order or sort shows up here
+    and not only in the corpus census.
+    """
+    src = ('"""Module doc."""\n'
+           "# a comment\n"
+           "# block\n"
+           "\n"
+           "def f(a, b):\n"
+           '    """Doc of f."""\n'
+           "    return g(a) + g(b)\n"
+           "\n"
+           "class K:\n"
+           "    def m(self, x):\n"
+           "        return f(x, 1).strip()\n"
+           "\n"
+           "class J:\n"
+           "    def f(self, q):\n"
+           "        pass\n")
+    spans = [(0, 1), (1, 3), (5, 6)]
+    calls = {"g": (7, 7), "f": (11,), "strip": (11,)}
+    # `J.f` is walked after the top-level `f`, so its one argument wins.
+    defs = {"f": 1, "m": 1}
+    assert sa.prose_spans(src) == spans
+    assert sa.live_calls(src) == calls
+    assert sa.live_defs(src) == defs
+    # Mutating what came back must not reach the next caller.
+    sa.prose_spans(src).clear()
+    sa.live_calls(src).clear()
+    sa.live_defs(src)["f"] = 99
+    assert sa.prose_spans(src) == spans
+    assert sa.live_calls(src) == calls
+    assert sa.live_defs(src) == defs
+    # Sites over the same text are the same on every call.
+    doc = (inline_doc("`o.alphaBeta()` (`:122`) is a " + mark("inline") + ".") +
+           "def f(o):\n"
+           "    return o.gamma_three()\n")
+    first = sa.sites(pairs(doc))
+    assert len(first) == 1
+    assert sa.sites(pairs(doc)) == first
+
 
 def test_a_block_heading_contributes_its_items_and_not_itself():
     """The unit is the item. #195's first draft recorded the heading and lost every call the
