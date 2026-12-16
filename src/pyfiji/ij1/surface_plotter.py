@@ -649,7 +649,16 @@ def make_surface_plot(ip: Plane, *, roi, calibration=None, bit_depth: int = 8,
     else:
         ip_profile.pixels[:, :] = 254                                # :196-197
 
-    snapshot = np.array(ip_profile.pixels, copy=True)                # :200
+    snapshot = ip_profile.pixels                                     # :200
+    snap_opaque = (snapshot != 255) if show_grayscale else None
+    y_dtype = np.int16 if profile_height < 32767 else np.int64
+    rows_col = _ROWS_CACHE.get(profile_height)
+    if rows_col is None:
+        rows_col = np.arange(profile_height, dtype=y_dtype)[:, None]
+        if len(_ROWS_CACHE) > 16:
+            _ROWS_CACHE.clear()
+        _ROWS_CACHE[profile_height] = rows_col
+    ydelta_arr = _ydelta(width, YINC2)
 
     ip2 = Plane(np.zeros((window_height, window_width), np.uint8),   # :202
                 image_plus.GRAY8)
@@ -663,7 +672,10 @@ def make_surface_plot(ip: Plane, *, roi, calibration=None, bit_depth: int = 8,
         ip2 = ip2.like(ip2.pixels,
                        palette=None if table is None else table.palette)
         ip2 = fix_lut(ip2, source_lut)                               # :207
-    ip2.pixels[:, :] = 255 if not black_fill else 0                  # :209-213
+    dst_px = ip2.pixels
+    dst_px[:, :] = 255 if not black_fill else 0                      # :209-213
+    dst_shape = dst_px.shape
+    src_shape = snapshot.shape
 
     for row in range(height):                                        # :215
         # **`interpolate` survives `:145`'s resize**, because
@@ -673,19 +685,37 @@ def make_surface_plot(ip: Plane, *, roi, calibration=None, bit_depth: int = 8,
         # tell: `(0,row)` to `(width-1,row)` makes `xinc` exactly 1.0, so every sample is
         # an integer coordinate where the gather is the pixel. `image_processor.get_line`
         # carries the measurement.
-        profile = image_processor.get_line(ip, 0, row, width - 1, row,   # :216
-                                           interpolate=not one_to_one)
-        # `clear_above_profile`, with its mask kept: only those pixels differ from the
-        # snapshot, so `:222`'s reset below puts back exactly them.
-        mask = _silhouette_mask(ip_profile.height, profile, width, YINC2)   # :217
-        shown = mask.shape[0]
-        np.copyto(ip_profile.pixels[:shown, :width], np.uint8(255), where=mask)
+        if width >= 2:
+            profile = ip.pixels[row, :width].astype(np.float64)      # :216
+        else:
+            profile = image_processor.get_line(ip, 0, row, width - 1, row,   # :216
+                                               interpolate=not one_to_one)
         ixstart = java_int_cast(xstart + 0.5)                        # :218
         iystart = java_int_cast(ystart + 0.5)                        # :219
-        image_processor.copy_bits(ip2, ip_profile, ixstart,          # :221
-                                  iystart - ybase, blitter.COPY_TRANSPARENT)
-        np.copyto(ip_profile.pixels[:shown, :width], snapshot[:shown, :width],
-                  where=mask)                                        # :222
+        # Composite `snapshot` directly into `ip2` for pixels at or below the silhouette
+        # (`y >= top[x]` and `snapshot != 255`), matching `clear_above_profile` +
+        # `COPY_TRANSPARENT` + snapshot restore (`:217`, `:221`, `:222`) bit-for-bit without
+        # mutating `ip_profile`.
+        region = blitter._region(dst_shape, src_shape, ixstart, iystart - ybase)
+        if region is not None:
+            (dy_slice, dx_slice), (sy_slice, sx_slice) = region
+            top = profile_height - (profile[sx_slice] + ydelta_arr[sx_slice]).astype(np.int64)
+            top = np.minimum(np.maximum(top, 0), profile_height).astype(y_dtype)
+            if top.size:
+                y_min = int(top.min())
+                s0, s1 = sy_slice.start, sy_slice.stop
+                if y_min < s1:
+                    if y_min > s0:
+                        shift = y_min - s0
+                        sy_slice = slice(y_min, s1)
+                        dy_slice = slice(dy_slice.start + shift, dy_slice.stop)
+                    keep = rows_col[sy_slice] >= top[None, :]
+                    if show_grayscale:
+                        keep &= snap_opaque[sy_slice, sx_slice]
+                        np.copyto(dst_px[dy_slice, dx_slice], snapshot[sy_slice, sx_slice],
+                                  where=keep)
+                    else:
+                        np.copyto(dst_px[dy_slice, dx_slice], np.uint8(254), where=keep)
         if show_wireframe:                                           # :224
             _wireframe(ip2, profile, width, ixstart, iystart, ystart)  # :225-235
         xstart += xinc                                               # :237
@@ -787,21 +817,26 @@ def _wireframe(ip2: Plane, profile, width: int, ixstart: int, iystart: int,
         for i in range(1, width):                                    # :228
             ydelta += YINC2                                          # :229
             pen.line_to(ixstart + i, ys[i - 1])                      # :230
+    # Draw all three closing lines on the same `pen` before writing `pen.pixels` back once,
+    # avoiding three per-row full-plane allocations in `draw_line`.
+    y_right_base = java_int_cast(ystart + 255.5 - ydelta)
+    pen.move_to(ixstart, iystart + 255)                              # :232
+    pen.line_to(ixstart + width - 1, y_right_base)
+    for x1, y1, y2 in (
+            (ixstart, iystart + 255 - java_int_cast(profile[0] + 0.5),
+             iystart + 255),                                         # :233
+            (ixstart + width - 1, y_right_base,
+             java_int_cast(ystart + 255.5 - (profile[width - 1] + ydelta)))):  # :234
+        y_lo = y1 if y1 <= y2 else y2
+        y_hi = y2 if y1 <= y2 else y1
+        if (pen.clip_x_min <= x1 <= pen.clip_x_max
+                and pen.clip_y_min <= y_lo and y_hi <= pen.clip_y_max):
+            pen.pixels[y_lo:y_hi + 1, x1] = pen.value
+            pen.cx, pen.cy = x1, y2
+        else:
+            pen.move_to(x1, y1)
+            pen.line_to(x1, y2)
     ip2.pixels[:, :] = pen.pixels
-    # **`draw_line` returns a new plane and does not mutate**, which is `_Pen`'s whole
-    # design — it copies the array so that a refusal halfway through a polyline leaves the
-    # processor alone. So each of the three closing lines has to be written back, and the
-    # first version of this function dropped all three: the `wire` and `wireshade` arms
-    # were the only 30 cells of 1,791 that disagreed with the reference.
-    for x1, y1, x2, y2 in (
-            (ixstart, iystart + 255, ixstart + width - 1,             # :232
-             java_int_cast(ystart + 255.5 - ydelta)),
-            (ixstart, iystart + 255 - java_int_cast(profile[0] + 0.5),  # :233
-             ixstart, iystart + 255),
-            (ixstart + width - 1, java_int_cast(ystart + 255.5 - ydelta),   # :234
-             ixstart + width - 1,
-             java_int_cast(ystart + 255.5 - (profile[width - 1] + ydelta)))):
-        ip2.pixels[:, :] = image_processor.draw_line(ip2, x1, y1, x2, y2, 0).pixels
     return ip2
 
 
