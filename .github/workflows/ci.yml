@@ -398,7 +398,20 @@ jobs:
             tests/test_ij_conformance_w38.py \
             tests/test_slice_readers.py \
             tests/test_event_listener.py \
-            tests/test_import_sequence.py
+            tests/test_import_sequence.py \
+            tests/test_directory_chooser.py \
+            tests/test_interactive_interpreter.py \
+            tests/test_import_rows.py \
+            tests/test_save_as_dispatcher.py \
+            tests/test_search_row.py \
+            tests/test_threshold_adjuster.py \
+            tests/test_images_to_stack.py \
+            tests/test_compiler_rows.py \
+            tests/test_command_lister.py \
+            tests/test_stacks_tools_rows.py \
+            tests/test_jpeg_writer.py \
+            tests/test_avi_reader.py \
+            tests/test_calibration_bar.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
