@@ -2755,3 +2755,17 @@ def test_check_reports_a_rederivation_that_does_not_reproduce_the_asset(monkeypa
     rc, out = _printed_by_check(capsys)
     assert rc == 1
     assert "re-deriving from build/ij1src does not reproduce the asset" in out
+
+
+def test_cached_self_calls_returns_fresh_sets_and_edges_fast_path_matches():
+    """`_self_calls` returns fresh mutable sets and `_edges_on` fast paths preserve semantics."""
+    line = '    helper(); Recorder.recordString("hidden()");'
+    first = mfk._self_calls(line)
+    assert first == {"helper"}
+    first.add("mutated")
+    assert mfk._self_calls(line) == {"helper"}
+    assert mfk._edges_on("    plain_call();", {"plain_call"}, {}, {}) == {"plain_call"}
+    assert mfk._edges_on("    x = 1;", {"plain_call"}, {}, {}) == set()
+    assert list(mfk._guard_walk(["a", "b", "c"], 0, 3, None)) == [
+        (0, None, None), (1, None, None), (2, None, None)
+    ]

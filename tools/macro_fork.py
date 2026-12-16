@@ -948,6 +948,8 @@ def _branch_opener(line: str) -> str | None:
     widens the else's guard rather than narrowing it. `terminal_else_regions()` is the census that
     would show it arriving.
     """
+    if "if" not in line and "else" not in line:
+        return None
     m = _BRANCH.match(line)
     if not m:
         return None
@@ -1010,6 +1012,8 @@ def _line_depth(line: str, depth: int) -> int:
     character count, so a line that closes a block and opens an unrelated one is read at the depth
     it closes to.
     """
+    if "}" not in line:
+        return depth
     closing = 0
     for ch in line:
         if ch.isspace():
@@ -1082,6 +1086,18 @@ _NEGATION = "not:"
 _SELF_CALL = re.compile(r"(?<![\w.])(?P<name>[a-z]\w*)\s*\(")
 
 
+@functools.lru_cache(maxsize=65536)
+def _self_calls_cached(line: str) -> frozenset[str]:
+    """`_self_calls` as an immutable frozenset, cached per source line."""
+    if "(" not in line or _signature(line):
+        return frozenset()
+    quoted = _string_spans(line)
+    if not quoted:
+        return frozenset(m.group("name") for m in _SELF_CALL.finditer(line))
+    return frozenset(m.group("name") for m in _SELF_CALL.finditer(line)
+                     if not any(lo < m.start("name") < hi for lo, hi in quoted))
+
+
 def _self_calls(line: str) -> set[str]:
     """The methods of this class `line` calls, with a **declaration** calling nothing.
 
@@ -1109,11 +1125,7 @@ def _self_calls(line: str) -> set[str]:
     macro source as text. A spurious edge **widens**, so this narrows, and it narrows exactly where
     Java would not compile a call.
     """
-    if _signature(line):
-        return set()
-    quoted = _string_spans(line)
-    return {m.group("name") for m in _SELF_CALL.finditer(line)
-            if not any(lo < m.start("name") < hi for lo, hi in quoted)}
+    return set(_self_calls_cached(line))
 
 
 #: A Java string literal, with `\\"` escaped inside it. Used three ways and in one direction each:
@@ -1125,6 +1137,8 @@ _STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 def _string_spans(line: str) -> list[tuple[int, int]]:
     """The `(start, end)` of every string literal on `line`, half-open over the quotes."""
+    if '"' not in line:
+        return []
     return [(m.start(), m.end()) for m in _STRING_LITERAL.finditer(line)]
 
 
@@ -1152,6 +1166,8 @@ def _literal_calls(line: str) -> dict[str, frozenset[str]]:
 @functools.lru_cache(maxsize=65536)
 def _literal_calls_cached(line: str) -> tuple[tuple[str, frozenset[str]], ...]:
     """`_literal_calls` as nested immutable tuples, so no caller can mutate a cached entry."""
+    if '"' not in line or "(" not in line:
+        return ()
     quoted = _string_spans(line)
     out: dict[str, set[str]] = collections.defaultdict(set)
     for m in _LITERAL_CALL.finditer(line):
@@ -1244,9 +1260,15 @@ def _edges_on(line: str, names: set[str], overloads: dict[str, list[tuple[str, .
     here and nowhere else, so a census that re-derived them would be a second reading of the same
     lines.
     """
-    lits = _literal_calls(line)
+    called = _self_calls_cached(line) & names
+    if not called:
+        return set()
+    lits_tuple = _literal_calls_cached(line)
+    if not lits_tuple:
+        return set(called)
+    lits = dict(lits_tuple)
     out: set[str | tuple[str, str]] = set()
-    for name in _self_calls(line) & names:
+    for name in called:
         passed = lits.get(name, frozenset())
         if _inherited_call(name, bool(passed), overloads):
             continue
@@ -1736,12 +1758,17 @@ def _guard_walk(lines: list[str], lo: int, hi: int, pattern: re.Pattern | None,
     The index is 0-based into `lines`, matching `reach`'s own convention; the signature line is
     not walked.
     """
+    end = min(hi, len(lines))
+    if pattern is None:
+        for k in range(lo, end):
+            yield k, None, None
+        return
     guard: str | None = None
     guard_depth = 0
     depth = 0
     chain: list[str] = []
     chain_depth = 0
-    for k in range(lo, min(hi, len(lines))):
+    for k in range(lo, end):
         line = lines[k]
         here = _line_depth(line, depth)
         closes_at = here if closing == "statement" else depth
