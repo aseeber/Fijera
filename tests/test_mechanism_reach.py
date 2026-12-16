@@ -34,24 +34,36 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs
 import mechanism_reach as mr
 
-#: `calibrate` is a function of the tree it is handed, the rows, `SITES`, `READINGS` and whatever
-#: `barrier` and `transcribed` answer -- never of a pin. Every `findings()` here re-derived it, and
-#: the planted-pin tests (`SEALED_KEEPS`, `NARROW`, ...) are all asking the same clean question.
-_CALIBRATION_INPUTS = ("SITES", "READINGS", "_BARRIER", "_TRANSCRIBED")
+#: `calibrate` is a function of the tree it is handed, the rows, `SITES`, `READINGS`,
+#: `ENTRY_FALLBACK` and whatever `barrier` and `transcribed` answer -- never of a pin. Every
+#: `findings()` here re-derived it, and the planted-pin tests (`SEALED_KEEPS`, `NARROW`, ...) are
+#: all asking the same clean question.
 
 
-def _what_calibrate_consults() -> tuple[tuple[int, ...], tuple]:
-    """The identity of every function in `mechanism_reach` and each table `calibrate` reads.
+def _what_calibrate_consults() -> tuple[tuple[int, ...], tuple, tuple]:
+    """What `calibrate` reads, as `(identities, values, refs)`.
 
-    A test that swaps `barrier`, `transcribed`, `SITES` or `_BARRIER` changes this, so it misses
-    the cache and reaches the real derivation with its swap in place. Strong refs are returned
-    and held in `seen` so CPython cannot reuse a freed planted dict's or lambda's address.
+    * **Identities** of every callable in `mechanism_reach` except `calibrate` itself, and of the
+      two mutable caches `_BARRIER` and `_TRANSCRIBED`. A test that swaps `barrier`,
+      `transcribed` or a cache dict misses the cache and reaches the real derivation with its
+      swap in place. `calibrate` is excluded because it never calls itself: a test that
+      monkeypatches `calibrate` to wrap the real one (`one_narrow`, `widened`) must still share
+      the cached derivation.
+    * **Values** of the tables `calibrate` reads: `SITES`, `READINGS` and `ENTRY_FALLBACK`. These
+      are keyed by value, not identity, because a freshly built dict literal with the same
+      contents gives the same answer and should hit the cache.
+
+    `refs` are strong references, held in `seen` so CPython cannot reuse a freed planted dict's
+    or lambda's address.
     """
-    objs = (
-        tuple(v for v in vars(mr).values() if callable(v))
-        + tuple(getattr(mr, name) for name in _CALIBRATION_INPUTS)
+    fns = tuple(v for k, v in vars(mr).items() if callable(v) and k != "calibrate")
+    refs = (*fns, mr._BARRIER, mr._TRANSCRIBED)
+    values = (
+        tuple(sorted((k, frozenset(v)) for k, v in mr.SITES.items())),
+        tuple(mr.READINGS),
+        tuple(mr.ENTRY_FALLBACK),
     )
-    return tuple(id(v) for v in objs), objs
+    return tuple(id(v) for v in refs), values, refs
 
 
 def _memoised_calibrate(real):
@@ -65,10 +77,10 @@ def _memoised_calibrate(real):
 
     @functools.wraps(real)
     def wrapper(tree, population=None):
-        consulted_ids, refs = _what_calibrate_consults()
+        consulted_ids, consulted_values, refs = _what_calibrate_consults()
         key = (id(tree), None if population is None else
                tuple(tuple(sorted(row.items())) for row in population),
-               consulted_ids)
+               consulted_ids, consulted_values)
         if key not in seen:
             seen[key] = (tree, refs, real(tree, population))
         return copy.deepcopy(seen[key][2])
@@ -247,7 +259,7 @@ def test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one():
         assert per[("partial", mechanism)] == per[("guarded", mechanism)], mechanism
 
 
-def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
+def test_the_narrow_pin_fires_in_both_directions(tree, monkeypatch):
     """The two clauses #305 added, each planted rather than argued.
 
     `NARROW` exempts its members from one inequality and from the `discrimination` spread, so
@@ -532,7 +544,7 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", ("a non-image top-level window",))
-    over, _ = mr.findings()
+    over, _ = mr.findings(tree)
     assert any("NARROW pins" in f for f in over), over
 
     real = mr.calibrate
@@ -553,12 +565,12 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
 
     monkeypatch.setattr(mr, "NARROW", ())
     monkeypatch.setattr(mr, "calibrate", one_narrow)
-    under, _ = mr.findings()
+    under, _ = mr.findings(tree)
     assert any("NARROW pins" in f for f in under), under
     assert not any("no longer rules out more than" in f for f in under), under
 
 
-def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypatch):
+def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(tree, monkeypatch):
     """The other new clause, and it is the one that catches a mechanism ceasing to be narrow.
 
     `partial == guarded` is the whole content of the exemption: if the walk's three completions
@@ -593,7 +605,7 @@ def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypa
         return rows
 
     monkeypatch.setattr(mr, "calibrate", widened)
-    found, _ = mr.findings()
+    found, _ = mr.findings(tree)
     assert any("is NARROW" in f and planted in f for f in found), found
 
 
