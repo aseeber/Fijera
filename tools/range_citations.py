@@ -337,6 +337,22 @@ def tracked(root: pathlib.Path | None = None) -> list[str]:
     return [f for f in _run_git(["ls-files"], root or ROOT).split("\n") if f.strip()]
 
 
+_JAVA_TOKEN = re.compile(
+    r"//[^\n]*"
+    r"|/\*[\s\S]*?(?:\*/|$)"
+    r'|"(?:\\[\s\S]|[^"\\\n])*(?:"|\n|\\|$)'
+    r"|'(?:\\[\s\S]|[^'\\\n])*(?:'|\n|\\|$)"
+)
+_BRACE = re.compile(r"[{}]")
+
+
+def _blank_keep_newlines(m: re.Match[str]) -> str:
+    s = m.group(0)
+    if "\n" not in s:
+        return " " * len(s)
+    return "\n".join(" " * len(part) for part in s.split("\n"))
+
+
 def strip_java(text: str) -> str:
     """Comments, strings and chars blanked to spaces, with every newline kept.
 
@@ -345,30 +361,7 @@ def strip_java(text: str) -> str:
     blanked text still name a line of the real one. A regex cannot do this -- `"/*"` is a string
     holding a comment opener, and ij1 writes exactly that.
     """
-    out, i, n = [], 0, len(text)
-    while i < n:
-        ch, two = text[i], text[i:i + 2]
-        if two == "//":
-            j = text.find("\n", i)
-            j = n if j < 0 else j
-            out.append(" " * (j - i))
-            i = j
-        elif two == "/*":
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            out.append("".join(c if c == "\n" else " " for c in text[i:j]))
-            i = j
-        elif ch in "\"'":
-            j = i + 1
-            while j < n and text[j] != ch and text[j] != "\n":
-                j += 2 if text[j] == "\\" else 1
-            j = min(j + 1, n)
-            out.append("".join(c if c == "\n" else " " for c in text[i:j]))
-            i = j
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
+    return _JAVA_TOKEN.sub(_blank_keep_newlines, text)
 
 
 class Java:
@@ -385,12 +378,9 @@ class Java:
         self._word: dict[str, bool] = {}
 
     def _line_index(self) -> list[int]:
-        out, line = [], 1
-        for ch in self.bare:
-            out.append(line)
-            if ch == "\n":
-                line += 1
-        out.append(line)
+        out: list[int] = []
+        for line_no, part in enumerate(self.bare_lines, 1):
+            out.extend([line_no] * (len(part) + 1))
         return out
 
     def _walk(self) -> dict[str, list[tuple[int, int]]]:
@@ -409,14 +399,16 @@ class Java:
         """
         out: dict[str, list[tuple[int, int]]] = collections.defaultdict(list)
         stack: list[tuple[str | None, int]] = []
-        for i, ch in enumerate(self.bare):
-            if ch == "{":
-                head = self.bare[max(0, i - 400):i]
+        bare = self.bare
+        for match in _BRACE.finditer(bare):
+            i = match.start()
+            if match.group(0) == "{":
+                head = bare[max(0, i - 400):i]
                 cut = max(head.rfind(";"), head.rfind("{"), head.rfind("}"))
                 m = HEADER.search(head[cut + 1:].strip())
                 name = m.group(1) if m and m.group(1) not in NOT_A_METHOD else None
                 stack.append((name, i))
-            elif ch == "}" and stack:
+            elif stack:
                 name, start = stack.pop()
                 if name:
                     out[name].append((self._line_of[self._decl_start(start)], self._line_of[i]))
@@ -541,13 +533,17 @@ def citations(root: pathlib.Path | None = None,
         corpus = []
         for rel in tracked(root):
             try:
-                corpus.append((rel, open(os.path.join(str(root), rel),
-                                            encoding="utf-8").read()))
+                with open(os.path.join(str(root), rel), encoding="utf-8") as fh:
+                    corpus.append((rel, fh.read()))
             except (UnicodeDecodeError, OSError):
                 continue
     out = []
     for path, text in corpus:
+        if ".java:" not in text:
+            continue
         for n, line in enumerate(text.split("\n"), 1):
+            if ".java:" not in line:
+                continue
             pos = 0
             pieces = []
             for m in SEGMENT.finditer(line):
@@ -555,6 +551,8 @@ def citations(root: pathlib.Path | None = None,
                 pos = m.end()
             pieces.append((pos, line[pos:]))
             for _off, segment in pieces:
+                if ".java:" not in segment:
+                    continue
                 for m in CITE.finditer(segment):
                     if m.group(3) is None and not m.group(4):
                         continue                     # a single line, not a range
