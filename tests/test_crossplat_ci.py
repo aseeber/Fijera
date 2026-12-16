@@ -210,6 +210,20 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_jpeg_writer.py",
     "tests/test_avi_reader.py",
     "tests/test_calibration_bar.py",
+    # Admitted in Stage 9 (W50.5): 13 zero-hazard, blockio-verified fast files (306 -> 319).
+    "tests/test_quit_qt.py",
+    "tests/test_non_blocking_generic_dialog.py",
+    "tests/test_flatten.py",
+    "tests/test_macros_rows.py",
+    "tests/test_new_plugin.py",
+    "tests/test_plug_in_dialog.py",
+    "tests/test_file_rows.py",
+    "tests/test_save_as_rows.py",
+    "tests/test_roi_manager.py",
+    "tests/test_analyze_tools_rows.py",
+    "tests/test_live_menu_bar.py",
+    "tests/test_overlay_commands.py",
+    "tests/test_command_thread.py",
 )
 
 
@@ -312,7 +326,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 306, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 319, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
