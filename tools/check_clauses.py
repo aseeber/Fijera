@@ -178,8 +178,8 @@ CLAUSE_DEBT = {
     "command_effects_join": 0,
     # 0 from Wave 42.1 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
     "dicom_dictionary": 0,
-    # 7 -> 1 in Wave 26.3 (batch/next-25-26): 6 LEFT/missing-ASSET clauses now fire; :1979 tautology remains.
-    "empty_cells": 1,
+    # 1 -> 0 in Wave 46.1 (batch/next-46-47): fixed :1978 tautology (set(counts) - set(OUTCOMES)) + synthetic-fault test.
+    "empty_cells": 0,
     # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
     # three complaints that were three `print`s and an `int` counter in `main()`, so this proxy
     # read ZERO clauses here and any one of the three was deletable with all 29 tests green.

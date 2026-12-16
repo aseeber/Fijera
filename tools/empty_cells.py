@@ -1975,7 +1975,7 @@ def check(quiet: bool = False) -> int:
     for outcome, n in OUTCOMES.items():
         if counts[outcome] != n:
             findings.append(f"outcome {outcome}: {counts[outcome]} rows, OUTCOMES pins {n}")
-    if sum(counts.values()) != len(pop):
+    if set(counts) - set(OUTCOMES):
         findings.append(f"outcomes outside OUTCOMES: {sorted(set(counts) - set(OUTCOMES))}")
 
     # ---- nothing ij1 backs is unmeasured
