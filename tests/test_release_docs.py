@@ -299,6 +299,8 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
         "3 -> 2",
         "306",
         "319",
+        "324",
+        "2,637 s",
     ):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
@@ -346,6 +348,8 @@ def test_handover_and_scripting_reflect_wave_45():
         "2,767 s",
         "`306`",
         "`319`",
+        "`324`",
+        "2,637 s",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
     assert "so `ruff check` can become blocking" not in handover, (
