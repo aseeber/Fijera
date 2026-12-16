@@ -1980,17 +1980,18 @@ def _accumulates(value: ast.AST, name: str) -> bool:
     return False
 
 
-def _scan(src: str, tool: str) -> tuple[list[Site], list[Site]]:
-    """(lossy sites, accumulators) in one module's source, in line order."""
+@functools.lru_cache(maxsize=2048)
+def _scan_cached(src: str, tool: str) -> tuple[tuple[Site, ...], tuple[Site, ...]]:
+    """Immutable `(lossy sites, accumulators)` for `(src, tool)`, computed in one O(N) pass."""
     tree = ast.parse(src)
-    owner: dict[int, str] = {}
-    for fn in ast.walk(tree):
-        if isinstance(fn, ast.FunctionDef):
-            for sub in ast.walk(fn):
-                owner[id(sub)] = fn.name
     lossy: list[Site] = []
     accum: list[Site] = []
-    for node in ast.walk(tree):
+    # Single top-down descent tracking the innermost enclosing `FunctionDef` name and active
+    # `for <name> in ...` loops -- avoids building per-node `own`/`parent` dicts on every file.
+    stack: list[tuple[ast.AST, str, tuple[tuple[str, ast.For], ...]]] = [(tree, "", ())]
+    while stack:
+        node, fn_name, loops = stack.pop()
+        cur_fn = node.name if isinstance(node, ast.FunctionDef) else fn_name
         if isinstance(node, ast.DictComp):
             # **Every** generator and not the first. `{r["k"]: v for group in groups for r in
             # group}` keys on the LAST target, and reading `generators[0]` would have called that
@@ -2005,7 +2006,7 @@ def _scan(src: str, tool: str) -> tuple[list[Site], list[Site]]:
                 cols = _cols_of(node.key, gen.target.id)
                 if not cols:
                     continue
-                lossy.append(Site(tool, owner.get(id(node), ""), cols,
+                lossy.append(Site(tool, cur_fn, cols,
                                   ast.unparse(gen.iter),
                                   " and ".join(ast.unparse(i) for g in node.generators
                                                for i in g.ifs),
@@ -2015,7 +2016,7 @@ def _scan(src: str, tool: str) -> tuple[list[Site], list[Site]]:
         # this tree today**, and read for anyway: a shape that is absent is not a shape that
         # cannot arrive, and the whole point of deriving the population is that the next one
         # shows up without anybody remembering #192.
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                 and node.func.id == "dict" and len(node.args) == 1 and not node.keywords
                 and isinstance(node.args[0], (ast.GeneratorExp, ast.ListComp))):
             inner = node.args[0]
@@ -2026,25 +2027,36 @@ def _scan(src: str, tool: str) -> tuple[list[Site], list[Site]]:
                 cols = _cols_of(inner.elt.elts[0], gen.target.id)
                 if not cols:
                     continue
-                lossy.append(Site(tool, owner.get(id(node), ""), cols,
+                lossy.append(Site(tool, cur_fn, cols,
                                   ast.unparse(gen.iter),
                                   " and ".join(ast.unparse(i) for g in inner.generators
                                                for i in g.ifs),
                                   "dict()", node.lineno))
                 break
-        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
-            for sub in ast.walk(node):
-                if not (isinstance(sub, ast.Assign) and len(sub.targets) == 1
-                        and isinstance(sub.targets[0], ast.Subscript)):
-                    continue
-                got = _chain(sub.targets[0], node.target.id)
+        elif (loops and isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Subscript)):
+            for target_name, for_node in loops:
+                got = _chain(node.targets[0], target_name)
                 if got is None:
                     continue
                 name, cols = got
-                site = Site(tool, owner.get(id(sub), ""), cols, ast.unparse(node.iter),
-                            "", "loop", sub.lineno)
-                (accum if _accumulates(sub.value, name) else lossy).append(site)
-    return sorted(lossy, key=lambda s: s.line), sorted(accum, key=lambda s: s.line)
+                site = Site(tool, cur_fn, cols, ast.unparse(for_node.iter),
+                            "", "loop", node.lineno)
+                (accum if _accumulates(node.value, name) else lossy).append(site)
+        next_loops = ((*loops, (node.target.id, node))
+                      if isinstance(node, ast.For) and isinstance(node.target, ast.Name)
+                      else loops)
+        children = list(ast.iter_child_nodes(node))
+        for child in reversed(children):
+            stack.append((child, cur_fn, next_loops))
+    return (tuple(sorted(lossy, key=lambda s: s.line)),
+            tuple(sorted(accum, key=lambda s: s.line)))
+
+
+def _scan(src: str, tool: str) -> tuple[list[Site], list[Site]]:
+    """(lossy sites, accumulators) in one module's source, in line order."""
+    lossy, accum = _scan_cached(src, tool)
+    return list(lossy), list(accum)
 
 
 def sites() -> list[Site]:
