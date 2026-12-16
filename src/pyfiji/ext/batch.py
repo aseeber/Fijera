@@ -639,12 +639,12 @@ def run_batch_folder(
 
     if write_summary and not dry_run and resolved_out is not None:
         summary_file = resolved_out / "batch_summary.json"
-        summary_file.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        summary_file.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     if report_path is not None:
         resolved_report = pathlib.Path(report_path)
         resolved_report.parent.mkdir(parents=True, exist_ok=True)
-        resolved_report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        resolved_report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     return summary
 

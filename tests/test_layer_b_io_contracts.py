@@ -176,6 +176,14 @@ def test_ome_zarr_round_trip_metadata_and_pixels(tmp_path, zarr_format):
     out = zarr_writer.save_ome_zarr(_calibrated(vol), tmp_path / "v.ome.zarr", zarr_format=zarr_format)
     meta_file = out / ("zarr.json" if zarr_format == 3 else ".zattrs")
     attrs = json.loads(meta_file.read_text(encoding="utf-8"))
+    json_files = (
+        [out / "zarr.json", out / "0" / "zarr.json"]
+        if zarr_format == 3
+        else [out / ".zgroup", out / ".zattrs", out / "0" / ".zarray", out / "0" / ".zattrs"]
+    )
+    for p in json_files:
+        assert p.is_file()
+        assert b"\r\n" not in p.read_bytes()
     if zarr_format == 3:
         attrs = attrs["attributes"]
         assert "ome" in attrs
