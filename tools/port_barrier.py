@@ -4251,6 +4251,127 @@ def _whole_body_refusal(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return len(stmts) == 1 and isinstance(stmts[0], ast.Raise)
 
 
+_STMT_CONTAINERS = ("body", "orelse", "handlers", "finalbody", "cases")
+
+
+def _stmt_imports(tree: ast.Module) -> dict[str, str]:
+    """Imported name -> the module it came from, in `ast.walk` BFS order over statements only."""
+    out: dict[str, str] = {}
+    queue: collections.deque[ast.AST] = collections.deque([tree])
+    while queue:
+        node = queue.popleft()
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                out[(alias.asname or alias.name).split(".")[0]] = ""
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            for alias in node.names:
+                name = alias.asname or alias.name
+                out[name] = f"{base}.{alias.name}" if base.startswith("pyfiji") else ""
+        for attr in _STMT_CONTAINERS:
+            items = getattr(node, attr, None)
+            if items:
+                queue.extend(items)
+    return out
+
+
+def _calls_in(root: ast.AST, module: str, imports: dict[str, str],
+              cls: str | None) -> tuple[tuple[str, str], ...]:
+    """Bucket every `ast.Call` lexically inside `root` without `ast.walk` generator overhead."""
+    calls: list[tuple[str, str]] = []
+    stack: list[ast.AST] = [root]
+    ast_base = ast.AST
+    call_cls = ast.Call
+    name_cls = ast.Name
+    attr_cls = ast.Attribute
+    sub_cls = ast.Subscript
+    dyn = DYNAMIC_CALLS
+    while stack:
+        node = stack.pop()
+        if isinstance(node, call_cls):
+            target = node.func
+            if isinstance(target, name_cls):
+                tid = target.id
+                if tid in dyn:
+                    calls.append(("dynamic", tid))
+                elif tid in imports:
+                    calls.append(("name:imported", f"{imports[tid]}|{tid}"))
+                else:
+                    calls.append(("name:local", f"{module}|{tid}"))
+            elif isinstance(target, attr_cls):
+                tattr = target.attr
+                if tattr in dyn:
+                    calls.append(("dynamic", tattr))
+                else:
+                    owner = target.value
+                    if isinstance(owner, name_cls):
+                        oid = owner.id
+                        if oid == "self" and cls is not None:
+                            calls.append(("self:method", f"{module}|{cls}|{tattr}"))
+                        elif oid in imports:
+                            calls.append(("attr:imported", f"{imports[oid]}|{oid}|{tattr}"))
+                        else:
+                            calls.append(("attr:loose", tattr))
+                    else:
+                        calls.append(("attr:loose", tattr))
+            elif isinstance(target, sub_cls):
+                calls.append(("dynamic", "subscript"))
+            else:
+                calls.append(("dynamic", "expression"))
+        for val in node.__dict__.values():
+            if isinstance(val, ast_base):
+                stack.append(val)
+            elif type(val) is list:
+                for item in val:
+                    if isinstance(item, ast_base):
+                        stack.append(item)
+    return tuple(calls)
+
+
+@functools.lru_cache(maxsize=1024)
+def _parse_module_source(
+    source: str, module: str,
+) -> tuple[
+    tuple[tuple[tuple[str, str], tuple[str, ...]], ...],
+    tuple[tuple[str, int, bool, bool, str, tuple[tuple[str, str], ...]], ...],
+] | None:
+    """Parse one module's classes and functions once per `(source, module)` content pair."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    imports = _stmt_imports(tree)
+    has_refusal = REFUSAL in source
+    classes: list[tuple[tuple[str, str], tuple[str, ...]]] = []
+    funcs: list[tuple[str, int, bool, bool, str, tuple[tuple[str, str], ...]]] = []
+
+    def walk(node: ast.AST, prefix: str, cls: str | None) -> None:
+        for child in getattr(node, "body", ()):
+            if isinstance(child, ast.ClassDef):
+                qual = prefix + child.name
+                bases = tuple(
+                    b.id if isinstance(b, ast.Name) else
+                    b.attr if isinstance(b, ast.Attribute) else ""
+                    for b in child.bases)
+                classes.append(((module, qual), bases))
+                walk(child, qual + ".", qual)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                qual = prefix + child.name
+                sentence = _refusal_raises(child.body) if has_refusal else None
+                funcs.append((
+                    qual,
+                    child.lineno,
+                    sentence is not None,
+                    _whole_body_refusal(child),
+                    sentence or "",
+                    _calls_in(child, module, imports, cls),
+                ))
+                walk(child, qual + ".", cls)
+
+    walk(tree, "", None)
+    return tuple(classes), tuple(funcs)
+
+
 class Graph:
     """PyFiji's own call graph, over `src/pyfiji`.
 
@@ -4264,6 +4385,7 @@ class Graph:
         self.strict = strict
         self.funcs: dict[tuple[str, str], Func] = {}
         self.by_name: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+        self._by_module: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
         self.classes: dict[tuple[str, str], list[str]] = {}      # (module, class) -> bases
         self.modules: list[str] = []
         self._parse(src)
@@ -4273,13 +4395,30 @@ class Graph:
     def _parse(self, src: pathlib.Path) -> None:
         for path in sorted(src.rglob("*.py")):
             try:
-                tree = ast.parse(path.read_text(encoding="utf-8"))
-            except (SyntaxError, UnicodeDecodeError, OSError):
+                source = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
                 continue
             module = path.relative_to(src).as_posix()
+            parsed = _parse_module_source(source, module)
+            if parsed is None:
+                continue
+            classes, funcs = parsed
             self.modules.append(module)
-            imports = self._imports(tree)
-            self._walk(tree, module, "", imports, None)
+            for key, bases in classes:
+                self.classes[key] = list(bases)
+            mod_nodes = self._by_module[module]
+            for qual, lineno, refuses, whole_body, sentence, calls in funcs:
+                fn = Func(module, qual, lineno)
+                fn.refuses = refuses
+                fn.whole_body = whole_body
+                fn.sentence = sentence
+                fn.calls = list(calls)
+                node = fn.node
+                if node not in self.funcs:
+                    mod_nodes.append(node)
+                self.funcs[node] = fn
+                self.by_name[qual.rpartition(".")[2]].append(node)
+            mod_nodes.sort()
 
     @staticmethod
     def _imports(tree: ast.Module) -> dict[str, str]:
@@ -4403,6 +4542,29 @@ class Graph:
             self._has_opaque.append(opaque)
             self._adj.append(tuple(out))
 
+        # Two reverse BFS passes over the transposed call graph give O(1) `verdict()` and let
+        # `walk()` skip every vertex that cannot reach any refusing node without altering any
+        # shortest-path distance to a reachable refusal.
+        n = len(nodes)
+        rev: list[list[int]] = [[] for _ in range(n)]
+        for src_id, targets in enumerate(self._adj):
+            for tid in targets:
+                rev[tid].append(src_id)
+
+        def _reverse_reach(seeds: list[bool]) -> list[bool]:
+            reached = list(seeds)
+            q = collections.deque(i for i, flag in enumerate(seeds) if flag)
+            while q:
+                cur = q.popleft()
+                for prev in rev[cur]:
+                    if not reached[prev]:
+                        reached[prev] = True
+                        q.append(prev)
+            return reached
+
+        self._can_reach_refusal: list[bool] = _reverse_reach(self._is_refusing)
+        self._can_reach_opaque: list[bool] = _reverse_reach(self._has_opaque)
+
     # -- resolving ----------------------------------------------------------
     def _module_for(self, dotted: str) -> str | None:
         """`pyfiji.ij1.file_saver` or `pyfiji.ij1.file_saver.FileSaver` -> `ij1/file_saver.py`."""
@@ -4491,7 +4653,6 @@ class Graph:
         return "by-name", list(self.by_name[attr])
 
     # -- the barrier --------------------------------------------------------
-    @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def verdict(self, node: tuple[str, str]) -> str:
         """`built`, `refuses` or `unresolved` for one Python function, over its own reach.
 
@@ -4499,7 +4660,12 @@ class Graph:
         definite answer of the two: `refuses` says the port is known to be incomplete here and
         `unresolved` says only that this walk cannot tell.
         """
-        return self.walk(node)[0]
+        nid = self._node_to_id.get(node)
+        if nid is None:
+            return "unresolved"
+        if self._can_reach_refusal[nid]:
+            return "refuses"
+        return "unresolved" if self._can_reach_opaque[nid] else "built"
 
     @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def walk(self, node: tuple[str, str]) -> tuple[str, tuple[tuple[str, str], ...]]:
@@ -4516,30 +4682,28 @@ class Graph:
         `refuses` says the port is known to be incomplete here, `unresolved` only that this walk
         cannot tell.
         """
-        if node not in self.funcs:
+        start = self._node_to_id.get(node)
+        if start is None:
             return "unresolved", ()
-        start = self._node_to_id[node]
+        can_refuse = self._can_reach_refusal
+        if not can_refuse[start]:
+            return ("unresolved" if self._can_reach_opaque[start] else "built"), ()
         order: dict[int, int] = {start: 0}
         queue = collections.deque([start])
-        opaque = False
         refusals: list[tuple[int, tuple[str, str]]] = []
         if self._is_refusing[start]:
             refusals.append((0, node))
         while queue:
             here = queue.popleft()
-            if self._has_opaque[here]:
-                opaque = True
             depth = order[here] + 1
             for target in self._adj[here]:
-                if target in order:
+                if target in order or not can_refuse[target]:
                     continue
                 order[target] = depth
                 if self._is_refusing[target]:
                     refusals.append((depth, self._id_to_node[target]))
                 queue.append(target)
-        if refusals:
-            return "refuses", tuple(n for _d, n in sorted(refusals))
-        return ("unresolved" if opaque else "built"), ()
+        return "refuses", tuple(n for _d, n in sorted(refusals))
 
 
 def _build_graph(strict: bool = False) -> Graph:
@@ -4613,8 +4777,8 @@ def transcribed_methods(g: Graph | None = None) -> list[tuple[str, str, str]]:
     out: list[tuple[str, str, str]] = []
     g = graph() if g is None else g
     for cls, module in sorted(ca.transcribed_classes().items()):
-        for (mod, qual), _fn in sorted(g.funcs.items()):
-            if mod != module or "." not in qual:
+        for mod, qual in g._by_module.get(module, ()):
+            if "." not in qual:
                 continue
             owner, _, name = qual.rpartition(".")
             if owner != cls or (name.startswith("__") and name != "__init__"):
@@ -4805,10 +4969,10 @@ def findings(g: Graph | None = None,
     #    here would be silent in both directions.
     try:
         import claim_audit as ca
-        for module in sorted({fn.module for fn in g.funcs.values()}):
+        for module in sorted(g._by_module):
             theirs = ca.refusing_functions(module)
-            mine = {fn.qualname.rpartition(".")[2] for fn in g.funcs.values()
-                    if fn.module == module and fn.whole_body}
+            mine = {g.funcs[node].qualname.rpartition(".")[2] for node in g._by_module[module]
+                    if g.funcs[node].whole_body}
             if mine - theirs:
                 bad.append(f"whole-body: {module} -- this tool reads "
                            f"{sorted(mine - theirs)} as a whole-body refusal and "
