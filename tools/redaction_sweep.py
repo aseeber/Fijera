@@ -186,6 +186,25 @@ def sweep(paths=None):
     return hits, unread, checked
 
 
+def _shown(path: pathlib.Path) -> str:
+    """Repo-relative spelling when the file is inside the repo, else the path as given."""
+    try:
+        return path.relative_to(REPO).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def findings(paths=None) -> list[str]:
+    """Every complaint, tagged: `forbidden` for a hit, `unread` for an undecodable file."""
+    bad: list[str] = []
+    hits, unread, _checked = sweep(paths)
+    for path, n, term, _line in hits:
+        bad.append(f"forbidden: {_shown(path)}:{n} [{term}]")
+    for path in unread:
+        bad.append(f"unread: {_shown(path)} would not decode as UTF-8")
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",

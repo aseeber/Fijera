@@ -824,3 +824,100 @@ def test_the_uint8_copy_fast_path_equals_the_int64_arms_and_clear_above_profile_
         expect[:max(top, 0), x] = 255
     surface_plotter.clear_above_profile(plane, profile, width, yinc2)
     assert np.array_equal(plane.pixels, expect)
+
+
+def _java_line(shape, x1, y1, x2, y2, value=7):
+    """`ImageProcessor.lineTo:1221-1271` at width 1 over the whole plane, term for term and
+    with `drawPixel`'s clip test — the oracle the in-clip arm of `_Pen.line_to` skips."""
+    height, width = shape
+    out = np.zeros(shape, np.uint8)
+    x_min, x_max, y_min, y_max = -1, width, -1, height
+    dx, dy = x2 - x1, y2 - y1
+    n = max(abs(dy), abs(dx))
+    xinc = dx / n if dx != 0 else 0.0
+    yinc = dy / n if dy != 0 else 0.0
+    x, y = float(x1), float(y1)
+    i1, i2 = 0, n
+    if dx > 0:
+        i1, i2 = max(i1, int((x_min - x) / xinc)), min(i2, int((x_max - x) / xinc))
+    elif dx < 0:
+        i1, i2 = max(i1, int((x_max - x) / xinc)), min(i2, int((x_min - x) / xinc))
+    if dy > 0:
+        i1, i2 = max(i1, int((y_min - y) / yinc)), min(i2, int((y_max - y) / yinc))
+    elif dy < 0:
+        i1, i2 = max(i1, int((y_max - y) / yinc)), min(i2, int((y_min - y) / yinc))
+    x += i1 * xinc
+    y += i1 * yinc
+    for _ in range(i1, i2 + 1):
+        px, py = math.floor(x + 0.5), math.floor(y + 0.5)
+        if 0 <= px < width and 0 <= py < height:
+            out[py, px] = value
+        x += xinc
+        y += yinc
+    return out
+
+
+def test_the_in_clip_line_arm_draws_what_the_java_walk_draws():
+    """`_Pen.line_to`'s in-clip arm drops `lineTo`'s clip arithmetic and `drawPixel`'s clip
+    test, and rounds only the axis that is not whole. It must draw `:1261-1270`'s pixels."""
+    rng = np.random.default_rng(11)
+    shape = (23, 31)
+    for _ in range(600):
+        x1, x2 = (int(v) for v in rng.integers(-3, shape[1] + 3, 2))
+        y1, y2 = (int(v) for v in rng.integers(-3, shape[0] + 3, 2))
+        if (x1, y1) == (x2, y2) and rng.random() < 0.5:
+            continue
+        pen = image_processor._Pen(Plane(np.zeros(shape, np.uint8), image_plus.GRAY8), 7)
+        pen.move_to(x1, y1)
+        pen.line_to(x2, y2)
+        want = _java_line(shape, x1, y1, x2, y2)
+        assert np.array_equal(pen.pixels, want), (x1, y1, x2, y2)
+        assert (pen.cx, pen.cy) == (x2, y2)
+
+
+def test_the_whole_pixel_interpolated_row_is_the_plain_gather():
+    """`get_line`'s whole-pixel arm skips `getInterpolatedValue`'s bilinear arithmetic: with
+    both fractions 0.0 it is `lower_left`, and it must equal the general arm's answer on the
+    last row and column too, where `edge` is true."""
+    rng = np.random.default_rng(5)
+    for dtype, kind in ((np.uint8, image_plus.GRAY8), (np.uint16, image_plus.GRAY16)):
+        plane = Plane(rng.integers(0, 60000 if dtype is np.uint16 else 256, (9, 13)
+                                   ).astype(dtype), kind)
+        for x1, y1, x2, y2 in ((0, 0, 12, 0), (0, 8, 12, 8), (3, 2, 3, 2), (2, 1, 2, 7),
+                               (12, 8, 4, 8), (0, 0, 8, 8)):
+            n = image_plus.java_round_to_int(math.hypot(x2 - x1, y2 - y1))
+            xs = np.cumsum([float(x1)] + [(x2 - x1) / n if n else 0.0] * n)
+            ys = np.cumsum([float(y1)] + [(y2 - y1) / n if n else 0.0] * n)
+            want = image_processor.get_interpolated_value(plane, xs, ys)
+            got = image_processor.get_line(plane, x1, y1, x2, y2, interpolate=True)
+            assert got.dtype == np.float64
+            assert np.array_equal(got, want), (dtype, x1, y1, x2, y2)
+
+
+def test_the_inlined_wireframe_polyline_is_the_pens_line_to_chain():
+    """`_wireframe` draws the polyline itself when every vertex is inside the plane; the
+    pixels must be those of `moveTo` and `width-1` `lineTo`s on one pen."""
+    rng = np.random.default_rng(3)
+    width = 40
+    for amplitude in (1.0, 6.0, 40.0):
+        profile = rng.uniform(0, amplitude, width)
+        ip2 = Plane(np.full((300, 60), 255, np.uint8), image_plus.GRAY8)
+        want = image_processor._Pen(ip2, 0)
+        want.move_to(5, surface_plotter.java_int_cast(30.0 + 255.5 - profile[0]))
+        ydelta = 0.0
+        for i in range(1, width):
+            ydelta += surface_plotter.YINC2
+            want.line_to(5 + i, surface_plotter.java_int_cast(
+                30.0 + 255.5 - (profile[i] + ydelta)))
+        # The three closing lines are not under test: draw them through the same method.
+        expected = Plane(want.pixels, image_plus.GRAY8)
+        for x1, y1, x2, y2 in (
+                (5, 30 + 255, 5 + width - 1,
+                 surface_plotter.java_int_cast(30.0 + 255.5 - ydelta)),
+                (5, 30 + 255 - surface_plotter.java_int_cast(profile[0] + 0.5), 5, 30 + 255),
+                (5 + width - 1, surface_plotter.java_int_cast(30.0 + 255.5 - ydelta),
+                 5 + width - 1, surface_plotter.java_int_cast(
+                     30.0 + 255.5 - (profile[width - 1] + ydelta)))):
+            expected = image_processor.draw_line(expected, x1, y1, x2, y2, 0)
+        got = surface_plotter._wireframe(ip2, profile, width, 5, 30, 30.0)
+        assert np.array_equal(got.pixels, expected.pixels), amplitude

@@ -194,14 +194,18 @@ def png_md5(path: pathlib.Path) -> str:
 
 
 # --------------------------------------------------------------------------- check
-def check() -> bool:
-    table = geometry()
-    ok = True
+def findings(table: dict | None = None, which=None, menu_rows=None,
+             dialogs=None) -> list[str]:
+    """Every complaint, each tagged. `which`, `menu_rows` and `dialogs` inject the files.
 
-    def fail(msg: str) -> None:
-        nonlocal ok
-        ok = False
-        print(f"  FAIL {msg}")
+    `which(name)` -> a PNG path (default `_which`); `menu_rows` is the `Image > Stacks`
+    rows (default `menu()`); `dialogs` maps a dialog name to its widget rows (default
+    `dialog(name)`).
+    """
+    table = geometry() if table is None else table
+    which = _which if which is None else which
+    menu_rows = menu() if menu_rows is None else menu_rows
+    bad: list[str] = []
 
     print("the band's own arithmetic")
     for case in CASES:
@@ -209,7 +213,7 @@ def check() -> bool:
         again = recomputed_band(case, table)
         terms = " + ".join(f"({h}+{vgap(table)})" for _, h in band_terms(case, table))
         if stored != again:
-            fail(f"{case}: sliderHeight={stored} but {terms} = {again}")
+            bad.append(f"band: {case}: sliderHeight={stored} but {terms} = {again}")
         else:
             print(f"  {case:<9} band {stored:>3} = {terms}")
 
@@ -218,7 +222,7 @@ def check() -> bool:
         predicted = top + bot + 2 * vgap(table) + canvas_h + again
         actual = bounds(geo(case, "window bounds", table))[3]
         if predicted != actual:
-            fail(f"{case}: frame height {actual} but insets+2*VGAP+canvas+band = {predicted}")
+            bad.append(f"frame: {case}: frame height {actual} but insets+2*VGAP+canvas+band = {predicted}")
         else:
             print(f"  {case:<9} frame {actual:>4} = {top}+{bot} + {2 * vgap(table)}"
                   f" + {canvas_h} + {again}")
@@ -231,14 +235,14 @@ def check() -> bool:
              ("icon letter", "sliderletter-z-fiji-12x14.png"),
              ("icon letter c", "sliderletter-c-fiji-12x14.png")]
     for case, name in pairs:
-        path = _which(name)
+        path = which(name)
         if not path.exists():
-            fail(f"{name} is missing")
+            bad.append(f"icon-missing: {name} is missing")
             continue
         want = geo(case, "argb md5", table)
         got = png_md5(path)
         if got != want:
-            fail(f"{name}: md5 {got} but the reference says {want}")
+            bad.append(f"icon-md5: {name}: md5 {got} but the reference says {want}")
         else:
             ink = int(geo(case, "non-white pixels", table))
             print(f"  {name:<38} {got[:12]}...  ink {ink:>3}")
@@ -246,50 +250,53 @@ def check() -> bool:
     # The box is the paint plus the rows BorderLayout.WEST stretched it into. That
     # those rows are invisible today is a *coincidence* of the background being
     # white, so it is asserted as an equality of colours and not left implied.
-    paint = png_argb(_which("playpause-fiji-12x14.png"))
-    box = png_argb(_which("playpause-box-fiji-12x17.png"))
+    paint = png_argb(which("playpause-fiji-12x14.png"))
+    box = png_argb(which("playpause-box-fiji-12x17.png"))
     bg = awt_color(geo("real17", "zSelector icon background", table))
     if bg is None:
-        fail("the icon's background is not an rgb Color")
+        bad.append("icon-bg: the icon's background is not an rgb Color")
     else:
         packed = np.uint32(0xFF000000 | (bg[0] << 16) | (bg[1] << 8) | bg[2])
         rebuilt = np.vstack([paint, np.full((box.shape[0] - paint.shape[0],
                                             paint.shape[1]), packed, dtype="<u4")])
         if not np.array_equal(rebuilt, box):
-            fail("the 12x17 box is not the 12x14 paint plus background rows")
+            bad.append("icon-box: the 12x17 box is not the 12x14 paint plus background rows")
         else:
             extra = box.shape[0] - paint.shape[0]
             print(f"  the box is the paint plus {extra} rows of rgb{bg}"
                   f" -- and rgb{bg} is white, which is the only reason it does not show")
 
     print("the capture, against the widget it should contain")
-    band_png = _which(geo("band", "png", table))
+    band_png = which(geo("band", "png", table))
+    strip = None
     if not band_png.exists():
-        fail(f"{band_png.name} is missing")
+        bad.append(f"capture-missing: {band_png.name} is missing")
     else:
         strip = png_argb(band_png)
         h, w = box.shape
         left = strip[:h, :w]
         differing = int((left != box).sum())
         if differing:
-            fail(f"the capture's left {w}x{h} differs from the widget in {differing} px")
+            bad.append(f"capture: the capture's left {w}x{h} differs from the widget in {differing} px")
         else:
             print(f"  the screen's left {w}x{h} is the widget's {w}x{h}, exactly"
                   f" -- {band_png.name} is of the band, and the widget is what reaches it")
 
-    disabled = _which("stackband-disabled-fiji-1434x17.png")
+    disabled = which("stackband-disabled-fiji-1434x17.png")
     if not disabled.exists():
-        fail("the disabled band capture is missing")
+        bad.append("disabled-missing: the disabled band capture is missing")
     else:
-        d = int((png_argb(disabled) != png_argb(band_png)).sum())
-        if d == 0:
-            fail("the disabled band is pixel-identical to the enabled one,"
+        d = 0 if strip is None else int((png_argb(disabled) != strip).sum())
+        if strip is None:
+            pass
+        elif d == 0:
+            bad.append("disabled-same: the disabled band is pixel-identical to the enabled one,"
                  " so it is not evidence of anything")
         else:
             print(f"  enabled vs disabled: {d} px differ, so the greyed state is measured")
 
     print("what is in Image > Stacks, and whose it is")
-    rows = menu()
+    rows = menu_rows
     ij1 = [r for r in rows if r["props_value"]]
     code = [r for r in rows if not r["props_value"] and r["label"] in IJ1_CODE_ROWS]
     others = [r for r in rows if not r["props_value"] and r["label"] not in IJ1_CODE_ROWS]
@@ -306,15 +313,15 @@ def check() -> bool:
     first_other = min((int(r["idx"]) for r in others), default = len(rows) + 1)
     late = [r["idx"] for r in ij1 if int(r["idx"]) > first_other]
     if late:
-        fail(f"IJ_Props rows appear after row {first_other}: {late}")
+        bad.append(f"menu-order: IJ_Props rows appear after row {first_other}: {late}")
     else:
         print(f"  ij1's rows are rows 1-{len(ij1)}, unbroken, so the rest are appended")
 
     print("the two dialogs")
     for name in ("zprojection", "importsequence"):
-        rows = dialog(name)
+        rows = dialog(name) if dialogs is None else dialogs.get(name, [])
         if not rows:
-            fail(f"no widget rows for {name}")
+            bad.append(f"dialog-empty: no widget rows for {name}")
             continue
         kinds = {}
         for r in rows:
@@ -330,8 +337,15 @@ def check() -> bool:
             is_label = r["class"].endswith("Label")
             drawn = "message" in r["text"] or "regex" in r["text"] or "drag" in r["text"]
             if is_label and not drawn and anchor not in (13, 17):
-                fail(f"{name} row {r['idx']}: label anchored {anchor}")
-    return ok
+                bad.append(f"anchor: {name} row {r['idx']}: label anchored {anchor}")
+    return bad
+
+
+def check() -> bool:
+    bad = findings()
+    for msg in bad:
+        print(f"  FAIL {msg}")
+    return not bad
 
 
 def main() -> int:

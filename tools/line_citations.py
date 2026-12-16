@@ -78,7 +78,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
 import collections
+import functools
 import itertools
 import pathlib
 import re
@@ -148,18 +150,26 @@ def _literals_by_line(tree: ast.Module) -> dict[int, list[str]]:
     interpolated has no literal for its argument, which is the honest answer rather than a prefix.
     """
     out = collections.defaultdict(list)
-    inside_fstring = {id(n) for parent in ast.walk(tree)
-                      if isinstance(parent, ast.JoinedStr)
-                      for n in ast.walk(parent) if n is not parent}
+    inside_fstring: set[int] = set()
     docstrings = set()
-    for node in ast.walk(tree):
+    constants = []
+    # One pass, in `ast.walk`'s breadth-first order (the order literals sharing a line are kept
+    # in). A node is inside an f-string when any ancestor is a JoinedStr, so the flag rides down
+    # the queue instead of every JoinedStr re-walking its own subtree.
+    stack = collections.deque([(tree, False)])
+    while stack:
+        node, inside = stack.popleft()
+        if inside:
+            inside_fstring.add(id(node))
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             first = node.body[0] if node.body else None
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
                 docstrings.add(id(first.value))
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
-            continue
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            constants.append(node)
+        below = inside or isinstance(node, ast.JoinedStr)
+        stack.extend((child, below) for child in ast.iter_child_nodes(node))
+    for node in constants:
         if id(node) in inside_fstring or id(node) in docstrings:
             continue
         if node.value and "\n" not in node.value:
@@ -171,9 +181,15 @@ def _own_lines(st: ast.stmt) -> list[int]:
     """A statement's extent minus every nested statement's, so a compound statement's own lines
     are its header and its body's literals stay with the body."""
     span = set(range(st.lineno, (st.end_lineno or st.lineno) + 1))
-    for sub in ast.walk(st):
-        if sub is not st and isinstance(sub, (ast.stmt, ast.ExceptHandler)):
+    # Only the outermost nested statements need subtracting: a deeper one's extent lies inside
+    # its parent's, so the descent stops at the first statement or handler on each branch.
+    stack = list(ast.iter_child_nodes(st))
+    while stack:
+        sub = stack.pop()
+        if isinstance(sub, (ast.stmt, ast.ExceptHandler)):
             span -= set(range(sub.lineno, (sub.end_lineno or sub.lineno) + 1))
+        else:
+            stack.extend(ast.iter_child_nodes(sub))
     return sorted(span)
 
 
@@ -189,52 +205,77 @@ def _calls(st: ast.stmt, keep: set[int]) -> set[str]:
     return out
 
 
+@functools.lru_cache(maxsize=2048)
+def _file_cites(text: str) -> tuple:
+    """Every bare citation in one file's source, as immutable rows -- a pure function of `text`,
+    so a file the walk has already read is answered without re-walking its AST."""
+    lines = text.split("\n")
+    cite_lines = [i + 1 for i, line in enumerate(lines) if CITE.search(line)]
+    if not cite_lines:
+        return ()
+
+    def cited_in(first: int, last: int) -> bool:
+        """Does any citation line fall in `first..last`? A statement's own lines lie inside its
+        extent, so one with none inside cannot have a citation and need not be read."""
+        i = bisect.bisect_left(cite_lines, first)
+        return i < len(cite_lines) and cite_lines[i] <= last
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return ()
+    out = []
+    literals = _literals_by_line(tree)
+    module_anchor = _anchor_of(ast.get_docstring(tree))
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if not cited_in(node.lineno, node.end_lineno or node.lineno):
+            continue
+        anchor = _anchor_of(ast.get_docstring(node)) or module_anchor
+        # A nested function's statements belong to IT, not to this one. Without this,
+        # `command_finder.command_paths`' inner `parse` had its two citations read twice --
+        # once against its own anchor and once against the enclosing function's, which is a
+        # different file whenever the two docstrings disagree.
+        nested = set()
+        for sub in ast.walk(node):
+            if sub is not node and isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                nested |= set(range(sub.lineno, (sub.end_lineno or sub.lineno) + 1))
+        for st in ast.walk(node):
+            if not isinstance(st, ast.stmt) or st is node or st.lineno in nested:
+                continue
+            if not cited_in(st.lineno, st.end_lineno or st.lineno):
+                continue
+            own = _own_lines(st)
+            cited = [ln for ln in own if CITE.search(lines[ln - 1])]
+            if not cited:
+                continue
+            # One citation owns the whole statement; several split its own lines between them,
+            # so a tuple with a citation per row is read a row at a time.
+            if len(cited) == 1:
+                groups = [(own, cited[0])]
+            else:
+                groups, prev = [], -1
+                for c in cited:
+                    groups.append(([ln for ln in own if prev < ln <= c], c))
+                    prev = c
+            for keep, c in groups:
+                m = CITE.search(lines[c - 1])
+                a = int(m.group(1))
+                b = int(m.group(2) or m.group(1))
+                have = tuple(dict.fromkeys(l for ln in keep for l in literals.get(ln, [])))
+                out.append((node.name, anchor, c, a, b, have, frozenset(_calls(st, set(keep)))))
+    return tuple(out)
+
+
 def citations(root: pathlib.Path | None = None) -> list[Cite]:
     """Every bare `# :NNN` under `src/pyfiji`, with its anchor, its literals and its call names."""
     out = []
     for path in sorted((root or SRC).rglob("*.py")):
         text = open(path, encoding="utf-8").read()
-        lines = text.split("\n")
-        try:
-            tree = ast.parse(text)
-        except SyntaxError:
-            continue
-        literals = _literals_by_line(tree)
-        module_anchor = _anchor_of(ast.get_docstring(tree))
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            anchor = _anchor_of(ast.get_docstring(node)) or module_anchor
-            # A nested function's statements belong to IT, not to this one. Without this,
-            # `command_finder.command_paths`' inner `parse` had its two citations read twice --
-            # once against its own anchor and once against the enclosing function's, which is a
-            # different file whenever the two docstrings disagree.
-            nested = set()
-            for sub in ast.walk(node):
-                if sub is not node and isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    nested |= set(range(sub.lineno, (sub.end_lineno or sub.lineno) + 1))
-            for st in ast.walk(node):
-                if not isinstance(st, ast.stmt) or st is node or st.lineno in nested:
-                    continue
-                own = _own_lines(st)
-                cited = [ln for ln in own if CITE.search(lines[ln - 1])]
-                if not cited:
-                    continue
-                # One citation owns the whole statement; several split its own lines between them,
-                # so a tuple with a citation per row is read a row at a time.
-                if len(cited) == 1:
-                    groups = [(own, cited[0])]
-                else:
-                    groups, prev = [], -1
-                    for c in cited:
-                        groups.append(([ln for ln in own if prev < ln <= c], c))
-                        prev = c
-                for keep, c in groups:
-                    m = CITE.search(lines[c - 1])
-                    a = int(m.group(1))
-                    b = int(m.group(2) or m.group(1))
-                    have = list(dict.fromkeys(l for ln in keep for l in literals.get(ln, [])))
-                    out.append(Cite(path, node.name, anchor, c, a, b, have, _calls(st, set(keep))))
+        # Fresh `list` and `set` per call: the cache holds tuples, so no caller can taint it.
+        out.extend(Cite(path, func, anchor, c, a, b, list(have), set(calls))
+                   for func, anchor, c, a, b, have, calls in _file_cites(text))
     return out
 
 
@@ -286,6 +327,32 @@ def audit(cites: list[Cite] | None = None) -> dict:
     cites = cites if cites is not None else citations()
     out = {k: [] for k in ("checked", "drift", "no_anchor", "no_tree", "no_call", "no_oracle")}
     out["all"] = cites
+    # The answers are pure functions of (anchor file, name) and (anchor file, literal), asked
+    # tens of thousands of times over a few hundred distinct pairs, so each is asked once per
+    # audit. Local to the call and not module state, so a moved TREE can never be answered stale.
+    callees: dict[str, set[str]] = {}
+    texts: dict[str, str] = {}
+    written: dict[tuple[str, str], list[int]] = {}
+
+    def calls_any(anchor: str, src: list[str], names) -> bool:
+        """`calls_ij1`, with the file's called names read off once: `\\bname\\s*\\(` holds exactly
+        when `name` is a whole identifier followed by an open paren, case ignored."""
+        if anchor not in callees:
+            callees[anchor] = {m.group(1).lower()
+                               for m in re.finditer(r"\b(\w+)\s*\(", "\n".join(src))}
+        return any(bare.lower() in callees[anchor]
+                   for bare in (n.replace("_", "") for n in names) if bare)
+
+    def written_at(anchor: str, src: list[str], literal: str) -> list[int]:
+        """`occurrences`, skipping the per-line scan for a literal the file never writes."""
+        if (anchor, literal) not in written:
+            if anchor not in texts:
+                texts[anchor] = "\n".join(src)
+            written[anchor, literal] = (occurrences(src, literal)
+                                        if any(f in texts[anchor] for f in java_forms(literal))
+                                        else [])
+        return written[anchor, literal]
+
     for cite in cites:
         if not cite.anchor:
             out["no_anchor"].append(cite)
@@ -294,12 +361,12 @@ def audit(cites: list[Cite] | None = None) -> dict:
         if src is None:
             out["no_tree"].append(cite)
             continue
-        if not cite.calls or not calls_ij1(src, cite.calls):
+        if not cite.calls or not calls_any(cite.anchor, src, cite.calls):
             out["no_call"].append(cite)
             continue
         bad, oracle = [], False
         for literal in cite.literals:
-            occ = occurrences(src, literal)
+            occ = written_at(cite.anchor, src, literal)
             if not occ:
                 continue
             oracle = True

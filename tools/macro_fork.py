@@ -297,6 +297,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import functools
 import hashlib
 import pathlib
 import re
@@ -745,8 +746,13 @@ _SIGNATURE = re.compile(
 )
 
 
+@functools.lru_cache(maxsize=65536)
 def _signature(line: str):
-    """`_SIGNATURE` behind a cheap guard, so a 6000-line file is scanned once and quickly."""
+    """`_SIGNATURE` behind a cheap guard, so a 6000-line file is scanned once and quickly.
+
+    A pure function of the exact line text, and a `re.Match` is read-only, so the result is
+    cached on the string itself: the same few hundred Java sources are scanned again and again.
+    """
     stripped = line.rstrip()
     if not stripped.endswith("{") or "(" not in stripped or ";" in stripped:
         return None
@@ -1140,13 +1146,19 @@ def _literal_calls(line: str) -> dict[str, frozenset[str]]:
     `"  if (filter[i]==\\"stop\\")  run(\\"Invert\\");\\n"`, which spells a literal call to `run`
     inside a literal.
     """
+    return dict(_literal_calls_cached(line))
+
+
+@functools.lru_cache(maxsize=65536)
+def _literal_calls_cached(line: str) -> tuple[tuple[str, frozenset[str]], ...]:
+    """`_literal_calls` as nested immutable tuples, so no caller can mutate a cached entry."""
     quoted = _string_spans(line)
     out: dict[str, set[str]] = collections.defaultdict(set)
     for m in _LITERAL_CALL.finditer(line):
         if any(lo < m.start("name") < hi for lo, hi in quoted):
             continue
         out[m.group("name")].add(m.group("lit"))
-    return {name: frozenset(lits) for name, lits in out.items()}
+    return tuple((name, frozenset(lits)) for name, lits in out.items())
 
 
 #: The declared first-parameter types a Java `String` literal can be passed to. `Object` and
@@ -1380,6 +1392,12 @@ def _method_spans(lines: list[str]) -> list[tuple[str, str, int, int]]:
     signature — `run(String cmd)` and `run(ImageProcessor ip)` are one span and two different
     answers to *what is this method's argument called*.
     """
+    return list(_method_spans_cached(tuple(lines)))
+
+
+@functools.lru_cache(maxsize=4096)
+def _method_spans_cached(lines: tuple[str, ...]) -> tuple[tuple[str, str, int, int], ...]:
+    """`_method_spans` on an immutable key; the list wrapper hands each caller a fresh copy."""
     out: list[tuple[str, str, int, int]] = []
     i = 0
     while i < len(lines):
@@ -1395,7 +1413,7 @@ def _method_spans(lines: list[str]) -> list[tuple[str, str, int, int]]:
             j += 1
         out.append((m.group("name"), m.group("args"), i + 1, j + 1))
         i = j + 1
-    return out
+    return tuple(out)
 
 
 def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:

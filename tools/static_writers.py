@@ -217,8 +217,10 @@ clause greps for the old wording so the correction cannot be undone quietly.
 from __future__ import annotations
 
 import argparse
+import bisect
 import collections
 import csv
+import functools
 import hashlib
 import io
 import pathlib
@@ -664,14 +666,59 @@ def sources() -> dict:
     return _CACHE["sources"]
 
 
+@functools.cache
+def _statics_of(name: str, body: str) -> tuple:
+    """`(((class, field), initialiser text), ...)` for one file body -- immutable, so shareable."""
+    return tuple(((name, match.group(1)),
+                  (match.group(2) or "").strip().lstrip("=").strip() or "<none>")
+                 for match in _FIELD.finditer(body))
+
+
 def boolean_statics(text: dict) -> dict:
     """`{(class, field): initialiser text}` for every `static boolean` in the tree."""
     out = {}
     for name, body in text.items():
-        for match in _FIELD.finditer(body):
-            out[(name, match.group(1))] = (match.group(2) or "").strip().lstrip("=").strip() \
-                or "<none>"
+        out.update(_statics_of(name, body))
     return out
+
+
+@functools.cache
+def _bool_writes(body: str) -> tuple:
+    """`((target, offset), ...)` of every `target = gd.getNextBoolean()` in `body`, one pass."""
+    return tuple((m.group(1), m.start()) for m in _BOOL.finditer(body))
+
+
+@functools.cache
+def _set_calls(body: str) -> tuple:
+    """`((owner, setter, offset), ...)` of every `Owner.setX(gd.getNextBoolean())` in `body`."""
+    return tuple((m.group(1), m.group(2), m.start()) for m in _SETCALL.finditer(body))
+
+
+@functools.cache
+def _setter_fields(body: str) -> tuple:
+    """`((setter, (assigned names...)), ...)` for every static setter declared in `body`."""
+    return tuple((name, tuple(_ASSIGNED.findall(inner))) for name, inner in _SETTER.findall(body))
+
+
+@functools.cache
+def _names(body: str, needle: str) -> bool:
+    """Whether `body` contains `needle`, remembered per pair so a census asks each file once."""
+    return needle in body
+
+
+@functools.cache
+def _depth2_openings(body: str) -> tuple:
+    """Offsets of every `{` taking the raw brace depth to 2, ascending, from one pass over `body`."""
+    depth = 0
+    out = []
+    for i, ch in enumerate(body):
+        if ch == "{":
+            depth += 1
+            if depth == 2:
+                out.append(i)
+        elif ch == "}":
+            depth -= 1
+    return tuple(out)
 
 
 def _method_start(body: str, pos: int) -> int:
@@ -690,18 +737,9 @@ def _method_start(body: str, pos: int) -> int:
     Returns 0 where the file is not shaped that way, which widens the window rather than
     narrowing it -- the safe direction for a check whose population is pinned.
     """
-    depth = 0
-    start = 0
-    for i, ch in enumerate(body):
-        if i >= pos:
-            break
-        if ch == "{":
-            depth += 1
-            if depth == 2:
-                start = i
-        elif ch == "}":
-            depth -= 1
-    return start
+    openings = _depth2_openings(body)
+    at = bisect.bisect_left(openings, pos)
+    return openings[at - 1] if at else 0
 
 
 def _shadowed(body: str, field: str, pos: int) -> bool:
@@ -1016,23 +1054,21 @@ def checkbox_writes(table: list | None = None) -> list:
             continue
         dispatch = dispatch_map(simple, body)
         sites = []
-        for match in _SETCALL.finditer(body):
-            owner, setter = match.group(1), match.group(2)
-            setters = dict(_SETTER.findall(text.get(owner, "")))
-            for field in _ASSIGNED.findall(setters.get(setter, "")):
+        for owner, setter, offset in _set_calls(body):
+            setters = dict(_setter_fields(text.get(owner, "")))
+            for field in setters.get(setter, ()):
                 if (owner, field) in statics:
-                    sites.append((owner, field, match.start()))
-        for match in _BOOL.finditer(body):
-            target = match.group(1)
+                    sites.append((owner, field, offset))
+        for target, offset in _bool_writes(body):
             owner, field = target.split(".", 1) if "." in target else (simple, target)
             if (owner, field) not in statics:
                 continue
             # **A bare name may be a local, and then this is not a write to the static.** Only
             # an unqualified target can be shadowed: `Prefs.intelByteOrder = ...` names the
             # owner and cannot bind to anything else. See `_LOCAL`.
-            if "." not in target and _shadowed(body, field, match.start()):
+            if "." not in target and _shadowed(body, field, offset):
                 continue
-            sites.append((owner, field, match.start()))
+            sites.append((owner, field, offset))
         for owner, field, pos in sorted(set(sites)):
             method = _enclosing(simple, pos)
             args = dispatch.get(method) or frozenset()
@@ -1059,7 +1095,7 @@ def checkbox_writes(table: list | None = None) -> list:
                 # is a genuine lower bound on where to look, and renamed so it stops reading as
                 # an answer. See `AUTHORED`.
                 "named_by": sum(1 for name, other in text.items()
-                                if name != owner and (owner + "." + field) in other),
+                                if name != owner and _names(other, owner + "." + field)),
             })
     if table is None:
         _CACHE["writes"] = out
@@ -1441,8 +1477,7 @@ def findings(entries: list | None = None) -> list:
         body = sources().get(simple)
         if body is None:
             continue
-        for match in _BOOL.finditer(body):
-            target = match.group(1)
+        for target, offset in _bool_writes(body):
             # **Only a site the check actually REMOVES belongs here.** Most shadowed targets are
             # plain locals that were never statics, so the scan would have skipped them anyway;
             # counting those made the clause fire with 18 sites and say nothing. The population
@@ -1450,8 +1485,8 @@ def findings(entries: list | None = None) -> list:
             # where the census would otherwise have carried a write that does not happen.
             if "." in target or (simple, target) not in statics:
                 continue
-            if _shadowed(body, target, match.start()):
-                shadowed.append(f"{klass.rsplit('.', 1)[-1]}.java:{body[:match.start()].count(_NL) + 1}")
+            if _shadowed(body, target, offset):
+                shadowed.append(f"{klass.rsplit('.', 1)[-1]}.java:{body[:offset].count(_NL) + 1}")
     if tuple(sorted(shadowed)) != tuple(sorted(SHADOWED)):
         bad.append(f"shadow: the local-shadowing check removes {sorted(shadowed)} and SHADOWED "
                    f"pins {sorted(SHADOWED)}. An exclusion nothing counts is how a scan narrows.")

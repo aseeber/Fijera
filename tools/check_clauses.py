@@ -97,6 +97,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import json
 import pathlib
 import subprocess
@@ -158,6 +159,8 @@ CLAUSE_DEBT = {
     # exits 0 and is no complaint at all.
     "bridge_rows": 0,
     "bullet_citations": 0,
+    # 0 from Wave 42.3 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
+    "canvas_pixels_survey": 0,
     "cause_bounds": 0,
     "cell_reproducibility": 0,
     "caution_numbers": 0,
@@ -173,6 +176,8 @@ CLAUSE_DEBT = {
     # ij1 rather than about the ruling, and the two plants are clean.
     "clipboard_fidelity": 0,
     "command_effects_join": 0,
+    # 0 from Wave 42.1 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
+    "dicom_dictionary": 0,
     # 7 -> 1 in Wave 26.3 (batch/next-25-26): 6 LEFT/missing-ASSET clauses now fire; :1979 tautology remains.
     "empty_cells": 1,
     # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
@@ -186,6 +191,8 @@ CLAUSE_DEBT = {
     "ij_fixture": 0,
     # 40 -> 0 in Wave 31.2 (batch/next-31-32): synthetic-fault tests in test_image_census.py fire all 40 clauses.
     "image_census": 0,
+    # 0 from Wave 42.3 (batch/next-42-43): 4/4 clauses fire via synthetic-fault tests.
+    "import_survey": 0,
     "interlaunch": 0,
     "jdk_decoders": 0,
     "join_keys": 0,
@@ -262,8 +269,14 @@ CLAUSE_DEBT = {
     "range_citations": 0,
     # 9 -> 0 in Wave 26.3 (batch/next-25-26): all 9 check() clauses now fire via synthetic-fault tests.
     "recorded_defaults": 0,
+    # 0 from Wave 42.1 (batch/next-42-43): 2/2 clauses fire via synthetic-fault tests.
+    "redaction_sweep": 0,
+    # 0 from Wave 42.3 (batch/next-42-43): 4/4 clauses fire via synthetic-fault tests.
+    "roi_bounds_survey": 0,
     "run_order_tiers": 0,
     "sampled_cells": 0,
+    # 0 from Wave 42.2 (batch/next-42-43): 4/4 clauses fire via synthetic-fault tests.
+    "samples_survey": 0,
     # 0 from the first run, and one clause got there the hard way: `collides` was
     # **unreachable** in the first draft, because `declarations()` deduplicated before the
     # `Counter` that guards against duplicates ever saw one — #156's defect inside the clause
@@ -291,9 +304,13 @@ CLAUSE_DEBT = {
     # what survives it, which is how #195's own site model was found to be one layer too high
     # (#195).
     "silent_arms": 0,
+    # 0 from Wave 42.1 (batch/next-42-43): 13/13 clauses fire via synthetic-fault tests.
+    "stackwindow_survey": 0,
     "static_writers": 0,
     "tracked_size": 0,
     "unreset_channel": 0,
+    # 0 from Wave 42.2 (batch/next-42-43): 2/2 clauses fire via synthetic-fault tests.
+    "url_open_survey": 0,
     # 17 -> 0 in Wave 31.2 (batch/next-31-32): synthetic-fault tests in test_window_census.py fire all 17 clauses.
     "window_census": 0,
     # 25 -> 0 in Wave 32.2 (batch/next-31-32): synthetic-fault tests in test_write_census.py fire all 35 clauses.
@@ -350,7 +367,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # check any one of them with a single `ls`. This is *not* "ruled safe" -- it is "not reachable
 # yet", and a tool that gains a test module leaves this count and appears in SEAM_OWED, which
 # fires both clauses at once.
-NO_TEST_FIRST = 21
+# 21 -> 13 in Wave 42 (batch/next-42-43): 8 pure-offline tools gained findings() seams and
+# fault-planting test_<tool>.py pairs at CLAUSE_DEBT == 0 (43 new clauses, 0 never).
+NO_TEST_FIRST = 13
 
 
 class Clause:
@@ -406,6 +425,12 @@ def clauses(tool: str) -> list[Clause]:
 
 def clauses_in(src: str, tool: str = "<source>") -> list[Clause]:
     """The same reading, off a string, so a test can plant a clause shape rather than find one."""
+    return list(_clauses_in_cached(src, tool))
+
+
+@functools.lru_cache(maxsize=256)
+def _clauses_in_cached(src: str, tool: str) -> tuple[Clause, ...]:
+    """Keyed on the text itself, so a planted edit never meets a stale parse."""
     lines = src.splitlines()
     found: list[Clause] = []
     for fn in (n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)):
@@ -429,7 +454,7 @@ def clauses_in(src: str, tool: str = "<source>") -> list[Clause]:
                     break
             found.append(Clause(tool, fn.name, node.lineno,
                                 _const_prefix(node.value.args[0]).strip(), why))
-    return sorted(found, key=lambda c: c.line)
+    return tuple(sorted(found, key=lambda c: c.line))
 
 
 def instrumented(tool: str, sink: str = "_CC_FIRE") -> types.CodeType:

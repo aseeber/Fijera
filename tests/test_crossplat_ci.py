@@ -163,6 +163,27 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_scaler.py",
     "tests/test_gaussian_blur.py",
     "tests/test_filters3d.py",
+    # Admitted in Stage 6 (W43-1): 14 files verified clean in a CI clone (no build/ tree, blockio).
+    # Rejected: test_open_dialog, test_bat_cochlea_volume, test_jdk_decoded_rows, test_analyze_rows
+    # (unguarded build/samples or build/ij1src reads); test_ij_nonblocking_w11 and
+    # test_ij_dialog_values_w9 (fiji_live-only, skip-only in CI).
+    "tests/test_concatenator.py",
+    "tests/test_shadows.py",
+    "tests/test_binner.py",
+    "tests/test_no_faithful_form.py",
+    "tests/test_file_saver.py",
+    "tests/test_new_image.py",
+    "tests/test_rank_filters.py",
+    "tests/test_z_axis_profiler.py",
+    "tests/test_converter_rows.py",
+    "tests/test_contrast_enhancer.py",
+    "tests/test_calibrate.py",
+    "tests/test_plugin_filter_runner.py",
+    "tests/test_stack_editor.py",
+    "tests/test_image_color_rows.py",
+    # Admitted in Batch Q (W44A): zero-Qt Layer-B I/O and workflow contract suites (blockio + --noconftest verified).
+    "tests/test_layer_b_io_contracts.py",
+    "tests/test_layer_b_workflow_contracts.py",
 )
 
 
@@ -265,7 +286,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 266, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 282, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

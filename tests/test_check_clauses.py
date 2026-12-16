@@ -163,7 +163,7 @@ def test_the_inline_half_is_split_by_the_question_that_decides_observability():
 
 
 def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
-    """#214 closed out: the two pinned tuples are empty and the 21 are still 21.
+    """#214 closed out: the two pinned tuples are empty and the residue sits at 13 (Wave 42: 21 -> 13).
 
     The measurement that made *"a seam without a pair records nothing"* a fact was
     `cell_reproducibility` and `ij_fixture` — a seam each since they were written, seven
@@ -177,7 +177,7 @@ def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
     for tool in ("cell_reproducibility", "ij_fixture"):
         assert tool in cc.pairs(), "the pair #214 bought, not a seam that went away"
         assert cc.clauses(tool), "and it still has clauses to return a verdict on"
-    assert cc.NO_TEST_FIRST == 21, "the residue the ruling was about is untouched"
+    assert cc.NO_TEST_FIRST == 13, "the remaining Fiji/desktop-bound residue after Wave 42"
 
 
 def test_a_seam_without_a_pair_would_still_be_a_finding(monkeypatch):

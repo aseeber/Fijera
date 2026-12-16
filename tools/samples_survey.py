@@ -1265,6 +1265,43 @@ def pane_fetch() -> int:
     return 0
 
 
+def findings(rows: list[dict[str, str]] | None = None,
+             samples_dir: pathlib.Path | None = None,
+             fiji_dir: str | None = None) -> list[str]:
+    """Every complaint `--check` has, each tagged; populations injectable for tests.
+
+    `rows:` the table is not 36 rows; `bytes:` a fetched file is not the row's;
+    `install:` `--fiji-dir` has no samples/; `differs:` the install's copy is not the
+    row's. **Not complaints, on purpose:** a `build/samples` that was never fetched ("not
+    a failure of the table") and no `--fiji-dir` at all (the `DECLINED samples:` line,
+    #228 -- an omission the sweep reads, not a failure).
+    """
+    if rows is None:
+        rows = read_digests()
+    if samples_dir is None:
+        samples_dir = SAMPLES
+    bad: list[str] = []
+    if len(rows) != 36:
+        bad.append("rows: 36 rows expected")
+    if samples_dir.is_dir():
+        for row in rows:
+            if why := matches(samples_dir / row["file"], row):
+                bad.append(f"bytes: {row['file']}: {why}")
+    if fiji_dir is not None:
+        install = pathlib.Path(fiji_dir) / "samples"
+        if not install.is_dir():
+            bad.append("install: no samples/ under the directory given")
+        else:
+            for row in rows:
+                if why := matches(install / row["file"], row):
+                    bad.append(f"differs: {row['file']}: {why}")
+    return bad
+
+
+def _tagged(found: list[str], tag: str) -> list[str]:
+    return [f[len(tag) + 2:] for f in found if f.startswith(tag + ": ")]
+
+
 def pane_check(fiji_dir: str | None) -> int:
     """Verify the table, then optionally the install's own copies."""
     rows = read_digests()
@@ -1274,7 +1311,8 @@ def pane_check(fiji_dir: str | None) -> int:
     agreed = "WHAT AGREED WITH THIS TABLE"
     print(f"  corroborated {env(agreed)} against "
           f"{next(r['input'] for r in read_digests_env() if r['what'] == agreed)}")
-    if len(rows) != 36:
+    found = findings(rows, SAMPLES, fiji_dir)
+    if _tagged(found, "rows"):
         print("  FAIL — 36 rows expected")
         return 1
 
@@ -1282,8 +1320,7 @@ def pane_check(fiji_dir: str | None) -> int:
     if not SAMPLES.is_dir():
         print("  not fetched — run --fetch (this is not a failure of the table)")
     else:
-        bad = [f"{row['file']}: {why}" for row in rows
-               if (why := matches(SAMPLES / row["file"], row))]
+        bad = _tagged(found, "bytes")
         print(f"  {len(rows) - len(bad)}/{len(rows)} match")
         for line in bad:
             print(f"  FAIL {line}")
@@ -1298,15 +1335,13 @@ def pane_check(fiji_dir: str | None) -> int:
         print("  DECLINED samples: not run — pass --fiji-dir to compare "
               "(an omission, not a pass)")
         return 0
-    install = pathlib.Path(fiji_dir) / "samples"
-    if not install.is_dir():
+    if _tagged(found, "install"):
         print("  FAIL — no samples/ under the directory given")
         return 1
-    bad = [(row["file"], why) for row in rows
-           if (why := matches(install / row["file"], row))]
+    bad = _tagged(found, "differs")
     print(f"  {len(rows) - len(bad)}/{len(rows)} identical")
-    for name, why in bad:
-        print(f"  DIFFERS {name}: {why}")
+    for line in bad:
+        print(f"  DIFFERS {line}")
     # **Anything short of all 36 is a failed cross-check, absences included.** This read
     # `return 1 if differ else 0` and let a `0/36 identical` run exit 0, which is exactly
     # the shape this pane exists to refuse: a cross-check that measured nothing must not

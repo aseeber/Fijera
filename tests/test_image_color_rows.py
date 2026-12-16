@@ -878,7 +878,10 @@ def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guard
     imp = ImagePlus("c3", np.zeros((1, 1, 3, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(3, 1, 1)
     WindowManager.set_current_image(imp)
+    from pyfiji.ij1 import image_plus
+
     shown = []
+    monkeypatch.setattr(image_plus, "show_listener", lambda imp: None)
     monkeypatch.setattr(channel_arranger, "show_listener", lambda arr, gd: shown.append(gd))
     channel_arranger.ChannelArranger().run("")
     assert len(shown) == 1
