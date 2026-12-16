@@ -928,3 +928,75 @@ def test_a_constructor_call_is_followed_into_dunder_init(tmp_path):
                 raise NotTranscribed("needs a non-image top-level window")
     ''')
     assert _verdict(g, "subject", "Maker.build") == "refuses"
+
+
+def test_reverse_bfs_verdict_and_pruned_walk_match_naive_bfs(tmp_path):
+    """O(1) reverse-BFS `verdict` and pruned `walk` match an unpruned forward BFS on every node."""
+    import collections
+
+    g = _plant(tmp_path, graph='''
+        class Demo:
+            def clean(self):
+                return self.helper()
+
+            def helper(self):
+                return 1
+
+            def opaque_entry(self, name):
+                self.clean()
+                return getattr(self, name)()
+
+            def refuses_and_opaque(self, name):
+                self.opaque_entry(name)
+                return self.branch_a()
+
+            def branch_a(self):
+                self.clean()
+                self.ref_b()
+                self.ref_a()
+
+            def cycle_to_ref(self):
+                return self.cycle_peer()
+
+            def cycle_peer(self):
+                if False:
+                    return self.cycle_to_ref()
+                return self.ref_a()
+
+            def ref_a(self):
+                raise NotTranscribed("needs alpha")
+
+            def ref_b(self):
+                raise NotTranscribed("needs beta")
+    ''')
+
+    def naive_walk(node):
+        start = g._node_to_id[node]
+        order = {start: 0}
+        q = collections.deque([start])
+        opaque = False
+        refusals = []
+        if g._is_refusing[start]:
+            refusals.append((0, node))
+        while q:
+            here = q.popleft()
+            if g._has_opaque[here]:
+                opaque = True
+            depth = order[here] + 1
+            for target in g._adj[here]:
+                if target in order:
+                    continue
+                order[target] = depth
+                if g._is_refusing[target]:
+                    refusals.append((depth, g._id_to_node[target]))
+                q.append(target)
+        if refusals:
+            return "refuses", tuple(n for _d, n in sorted(refusals))
+        return ("unresolved" if opaque else "built"), ()
+
+    for node in g.funcs:
+        expected_v, expected_refs = naive_walk(node)
+        assert g.verdict(node) == expected_v, node
+        assert g.walk(node) == (expected_v, expected_refs), node
+    assert g.verdict(("missing.py", "Nope")) == "unresolved"
+    assert g.walk(("missing.py", "Nope")) == ("unresolved", ())
