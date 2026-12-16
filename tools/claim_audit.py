@@ -302,6 +302,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
 import dataclasses
 import functools
 import pathlib
@@ -547,6 +548,15 @@ TRIAGE = (
 #: says *the word is changed rather than spelled in halves*, and the fix here is the same
 #: one: name the constant. That is the third time this file has caught its own prose and
 #: the first where the prose was *about the count it moved*.
+_TRIAGE_WHOLE = (
+    (0, _DEFER, re.compile(r"\b" + _DEFER, re.IGNORECASE), _DEFER, False),
+    (1, _A_LATER, re.compile(r"\bis (?:a )?later\b", re.IGNORECASE), "later", False),
+    (2, "waits on #N", re.compile(r"\bwait(?:s|ing)? on\b[^.\n]{0,30}#\d{1,4}", re.IGNORECASE), "wait", True),
+    (3, "#N's question", re.compile(r"#\d{1,4}[^\n]{0,12}\bquestion\b", re.IGNORECASE), "question", True),
+    (4, "#N will", re.compile(r"#\d{1,4}[^\S\n]+will\b", re.IGNORECASE), "will", True),
+    (5, _OPEN_ON, re.compile(r"\bis open on\b", re.IGNORECASE), _OPEN_ON, False),
+)
+
 TRIAGE_ADMITS = {
     _DEFER: 39,
     "waits on #N": 12,
@@ -664,14 +674,28 @@ def transcribed_classes() -> dict[str, str]:
     index: dict[str, str] = {}
     for path in sorted(SRC.rglob("*.py")):
         try:
-            doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
-        except (SyntaxError, UnicodeDecodeError, OSError):
+            source = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if ".java" not in source:
             continue
         stem = _flatten(path.stem)
+        if not any(_flatten(cls) == stem for cls in JAVA_CITATION.findall(source)):
+            continue
+        try:
+            doc = ast.get_docstring(ast.parse(source)) or ""
+        except SyntaxError:
+            continue
         for cls in JAVA_CITATION.findall(doc[:CITATION_HEAD]):
             if _flatten(cls) == stem:
                 index.setdefault(cls, _rel(path).removeprefix("src/pyfiji/"))
     return index
+
+
+@functools.lru_cache(maxsize=512)
+def _module_defs(src_dir: str, module: str) -> frozenset[str]:
+    body = (pathlib.Path(src_dir) / module).read_text(encoding="utf-8")
+    return frozenset(re.findall(r"^\s*def\s+([A-Za-z_][A-Za-z0-9_]*)\b", body, re.M))
 
 
 def transcribes(cls: str, method: str | None) -> bool:
@@ -688,10 +712,10 @@ def transcribes(cls: str, method: str | None) -> bool:
         return False
     if method is None:
         return True
-    body = (SRC / module).read_text(encoding="utf-8")
-    if re.search(rf"^\s*def\s+{re.escape(_snake(method))}\b", body, re.M) is None:
+    name = _snake(method)
+    if name not in _module_defs(str(SRC), module):
         return False
-    return _snake(method) not in refusing_functions(module)
+    return name not in refusing_functions(module)
 
 
 @functools.cache
@@ -1025,6 +1049,22 @@ def _split_target(target: str) -> tuple[str, str | None] | None:
     return (cls, method) if cls[:1].isupper() else None
 
 
+def _strip_lead(line: str) -> str:
+    s = line.lstrip()
+    if not s:
+        return ""
+    c = s[0]
+    if c == "#":
+        if len(s) >= 2 and s[1] == ":":
+            return s[2:].lstrip()
+        if len(s) >= 2 and s[1].isspace():
+            return s[1:].lstrip()
+        return s
+    if c == "*" or c == ">":
+        return s[1:].lstrip()
+    return s
+
+
 def _joined(lines: list[str]) -> tuple[str, list[int]]:
     """The file as one string, with a line number for every character.
 
@@ -1040,10 +1080,30 @@ def _joined(lines: list[str]) -> tuple[str, list[int]]:
     flat: list[str] = []
     owner: list[int] = []
     for n, line in enumerate(lines, 1):
-        text = re.sub(r"^\s*(?:#:|#(?=\s)|\*|>)?\s*", "", line)
+        text = _strip_lead(line)
         flat.append(text)
         owner.extend([n] * (len(text) + 1))                        # +1 for the joiner
     return " ".join(flat), owner
+
+
+def _joined_spans(lines: list[str]) -> tuple[str, list[int]]:
+    """Like `_joined`, storing one end-offset per line instead of a per-character owner list."""
+    flat: list[str] = []
+    ends: list[int] = []
+    pos = 0
+    for line in lines:
+        text = _strip_lead(line)
+        flat.append(text)
+        pos += len(text) + 1
+        ends.append(pos)
+    return " ".join(flat), ends
+
+
+def _read_norm(path: pathlib.Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    except (UnicodeDecodeError, OSError):
+        return None
 
 
 def _read(path: pathlib.Path) -> list[str] | None:
@@ -1054,10 +1114,8 @@ def _read(path: pathlib.Path) -> list[str] | None:
     committed references carry vertical tabs — which would put a reported line number
     several lines away from the sentence.
     """
-    try:
-        return re.split(r"\r?\n", path.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, OSError):
-        return None
+    norm = _read_norm(path)
+    return None if norm is None else norm.split("\n")
 
 
 def tracked() -> list[pathlib.Path]:
@@ -1085,58 +1143,83 @@ def audit(paths: list[pathlib.Path] | None = None) -> Audit:
     for path in (tracked() if paths is None else paths):
         if path.suffix.lower() not in TEXT_SUFFIXES or not path.exists():
             continue
-        lines = _read(path)
-        if lines is None:
+        norm = _read_norm(path)
+        if norm is None:
             unread.append(path)
             continue
         checked += 1
+        lines: list[str] | None = None
 
-        flat, owner = _joined(lines)
-        # **One funnel, and the single clause the two verbs differ in.** They were two loops
-        # until #171, and the difference between them was four clauses rather than one: #153
-        # widened the verb, measured the residue on the widened verb, and put both guards that
-        # residue bought on that verb alone. So the older branch kept judging a claim standing
-        # under its own correction and a claim whose row a live table carries — and a missing
-        # guard produces findings, which is the direction that looks like the check working.
-        # The clause that stays is #153's own precision argument: `WANT` judges nothing it
-        # cannot attach to a row, and `CLAIM` judges the class alone, because both of #96's
-        # founding specimens name a class and no row.
-        for pattern, needs_a_row in ((CLAIM, False), (WANT, True)):
-            for match in pattern.finditer(flat):
-                lineno = owner[match.start()]
-                source = lines[lineno - 1]
-                # ADR 0014 evidence with a date on it. See the docstring's four false
-                # positives, and note the test that keeps prose in the same file swept.
-                if source.lstrip().startswith("|"):
-                    continue
-                target = match.group(1)
-                if target in live:
-                    continue
-                split = _split_target(target)
-                if split is None:
-                    continue
-                cls, method = split
-                if not transcribes(cls, method):
-                    continue
-                if corrected_above(lines, lineno):
-                    continue
-                rows, via = rows_in_view(path, lines, flat, match.start(), match.end(),
-                                         lineno)
-                if rows & gapped_rows():
-                    continue
-                if needs_a_row and not rows:
-                    continue
-                # Keyword arguments throughout: `Finding` and `Candidate` inherit their first
-                # three fields from `Site`, so positional construction reads correctly and is
-                # wrong — which is what the reintroduction tests caught when the base landed.
-                findings.append(Finding(path=path, lineno=lineno, line=source, target=target,
-                                        module=transcribed_classes()[cls],
-                                        rows=tuple(sorted(rows)), via=via))
+        has_claim = "wait" in norm or "refus" in norm
+        has_want = "want" in norm or "need" in norm
+        if "`" in norm and (has_claim or has_want):
+            lines = norm.split("\n")
+            flat, ends = _joined_spans(lines)
+            # **One funnel, and the single clause the two verbs differ in.** They were two loops
+            # until #171, and the difference between them was four clauses rather than one: #153
+            # widened the verb, measured the residue on the widened verb, and put both guards that
+            # residue bought on that verb alone. So the older branch kept judging a claim standing
+            # under its own correction and a claim whose row a live table carries — and a missing
+            # guard produces findings, which is the direction that looks like the check working.
+            # The clause that stays is #153's own precision argument: `WANT` judges nothing it
+            # cannot attach to a row, and `CLAIM` judges the class alone, because both of #96's
+            # founding specimens name a class and no row.
+            checks = []
+            if has_claim:
+                checks.append((CLAIM, False))
+            if has_want:
+                checks.append((WANT, True))
+            for pattern, needs_a_row in checks:
+                for match in pattern.finditer(flat):
+                    lineno = bisect.bisect_right(ends, match.start()) + 1
+                    source = lines[lineno - 1]
+                    # ADR 0014 evidence with a date on it. See the docstring's four false
+                    # positives, and note the test that keeps prose in the same file swept.
+                    if source.lstrip().startswith("|"):
+                        continue
+                    target = match.group(1)
+                    if target in live:
+                        continue
+                    split = _split_target(target)
+                    if split is None:
+                        continue
+                    cls, method = split
+                    if not transcribes(cls, method):
+                        continue
+                    if corrected_above(lines, lineno):
+                        continue
+                    rows, via = rows_in_view(path, lines, flat, match.start(), match.end(),
+                                             lineno)
+                    if rows & gapped_rows():
+                        continue
+                    if needs_a_row and not rows:
+                        continue
+                    # Keyword arguments throughout: `Finding` and `Candidate` inherit their first
+                    # three fields from `Site`, so positional construction reads correctly and is
+                    # wrong — which is what the reintroduction tests caught when the base landed.
+                    findings.append(Finding(path=path, lineno=lineno, line=source, target=target,
+                                            module=transcribed_classes()[cls],
+                                            rows=tuple(sorted(rows)), via=via))
 
-        for n, line in enumerate(lines, 1):
-            for idiom, pattern in TRIAGE:
-                if pattern.search(line):
-                    triage.append(Candidate(path=path, lineno=n, line=line, idiom=idiom))
+        lower_norm = norm.lower()
+        has_hash = "#" in norm
+        triage_hits: set[tuple[int, int]] = set()
+        for idx, _idiom, pattern, needle, needs_hash in _TRIAGE_WHOLE:
+            if (needs_hash and not has_hash) or needle not in lower_norm:
+                continue
+            prev_pos = 0
+            line_no = 1
+            for m in pattern.finditer(norm):
+                start = m.start()
+                line_no += norm.count("\n", prev_pos, start)
+                prev_pos = start
+                triage_hits.add((line_no, idx))
+        if triage_hits:
+            if lines is None:
+                lines = norm.split("\n")
+            for n, idx in sorted(triage_hits):
+                triage.append(Candidate(path=path, lineno=n, line=lines[n - 1],
+                                        idiom=TRIAGE[idx][0]))
 
     return Audit(findings, triage, unread, checked)
 
