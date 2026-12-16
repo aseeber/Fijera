@@ -275,7 +275,7 @@ def test_readme_links_and_release_highlights():
 
 
 def test_changelog_unreleased_precedes_v050_with_wave_markers():
-    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-45 milestones."""
+    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-46 milestones."""
     raw = (ROOT / "CHANGELOG.md").read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
@@ -295,6 +295,8 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
         "282",
         "153/240",
         "226 -> 3",
+        "293",
+        "3 -> 2",
     ):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
@@ -337,6 +339,9 @@ def test_handover_and_scripting_reflect_wave_45():
         "33095388",
         "validate_scoreboard.py",
         "BATCH_GATE_PYTEST_CAP",
+        "`293`",
+        "3 -> 2",
+        "2,767 s",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
     assert "so `ruff check` can become blocking" not in handover, (
