@@ -273,6 +273,7 @@ walk becomes a silence in the output).
 from __future__ import annotations
 
 import argparse
+import bisect
 import collections
 import dataclasses
 import pathlib
@@ -429,6 +430,39 @@ def gap_form(gap: str) -> str:
 #: `caution #88` — the *ticket* that produced a caution, not an ordinal. Counted, named, never
 #: resolved; see the docstring's namespace section.
 CITATION_TICKET = re.compile(r"cautions?\s+#(\d{1,4})\b", re.I)
+
+#: Fast anchor shared by `CITATION`, `CITATION_DIGITS` and `CITATION_TICKET` under `re.I`.
+#: Uses `re.I` (never `str.lower()`) so case folding matches the full patterns identically.
+_CAUTION_WORD = re.compile(r"cautions?\b", re.I)
+
+
+def _caution_windows(text: str) -> list[tuple[int, int]]:
+    """Non-overlapping `[lo, hi)` slices covering every possible `CITATION`/`CITATION_DIGITS` match.
+
+    Every match ends at `cautions?\\b` (`re.I`). Skipping any immediately preceding whitespace
+    (covering unbounded `\\s+` gaps such as the pre-#215 pattern in tests) and stepping back ten
+    newlines covers `_JOIN` (up to seven newlines) plus `_WRAP` (at most one newline), so every
+    match starts inside `[lo, hi)`.
+    """
+    windows: list[tuple[int, int]] = []
+    for cm in _CAUTION_WORD.finditer(text):
+        pos = cm.start()
+        while pos > 0 and text[pos - 1].isspace():
+            pos -= 1
+        for _ in range(10):
+            nl = text.rfind("\n", 0, pos)
+            if nl < 0:
+                pos = 0
+                break
+            pos = nl
+        else:
+            pos += 1
+        hi = cm.end()
+        if windows and pos <= windows[-1][1]:
+            windows[-1] = (windows[-1][0], hi)
+        else:
+            windows.append((pos, hi))
+    return windows
 
 # There is no `KNOWN_DUPLICATES` here, and its absence is the ratchet.
 # [#184](https://github.com/aseeber/PyFiji/issues/184) renumbered the capitalised
@@ -768,7 +802,7 @@ def ticket_links(text: str | None = None) -> list[Link]:
     for line in text.splitlines(keepends=True):
         starts.append(starts[-1] + len(line))
     for m in TICKET_LINK.finditer(text):
-        line = sum(1 for s in starts if s <= m.start())
+        line = bisect.bisect_right(starts, m.start())
         out.append(Link(int(m.group(1)), _fold_wrap(m.group("target")), line))
     return out
 
@@ -797,38 +831,32 @@ def audit(paths: list[str] | None = None) -> Audit:
             undecodable.append(rel)
             continue
         read += 1
+        windows = _caution_windows(text)
+        if not windows:
+            continue
         is_context = pathlib.Path(rel).name == "CONTEXT.md"
         starts = [0]
         for line in text.splitlines(keepends=True):
             starts.append(starts[-1] + len(line))
 
-        def line_of(offset: int, starts: list[int] = starts) -> int:
-            lo, hi = 0, len(starts) - 1
-            while lo < hi - 1:
-                mid = (lo + hi) // 2
-                if starts[mid] <= offset:
-                    lo = mid
-                else:
-                    hi = mid
-            return lo + 1
-
-        for m in CITATION.finditer(text):
-            ordinals = parse_ordinals(m.group(1))
-            line = line_of(m.start())
-            if not ordinals:
-                unparsed[re.sub(r"\s+", " ", m.group(1).strip().lower())] += 1
-                continue
-            if is_context and line in definition_lines:
-                continue                              # the heading is the definition, not a reader
-            form = "words" if len(ordinals) == 1 else "conjoined"
-            gap = gap_form(m.group("gap"))
-            for ordinal in ordinals:
-                cites.append(Citation(ordinal, rel, line, m.group(1), form, gap))
-        for m in CITATION_DIGITS.finditer(text):
-            cites.append(Citation(int(m.group(1)), rel, line_of(m.start()), m.group(0), "digits",
-                                  gap_form(m.group("gap"))))
+        for lo, hi in windows:
+            for m in CITATION.finditer(text, lo, hi):
+                ordinals = parse_ordinals(m.group(1))
+                line = bisect.bisect_right(starts, m.start())
+                if not ordinals:
+                    unparsed[re.sub(r"\s+", " ", m.group(1).strip().lower())] += 1
+                    continue
+                if is_context and line in definition_lines:
+                    continue                              # the heading is the definition, not a reader
+                form = "words" if len(ordinals) == 1 else "conjoined"
+                gap = gap_form(m.group("gap"))
+                for ordinal in ordinals:
+                    cites.append(Citation(ordinal, rel, line, m.group(1), form, gap))
+            for m in CITATION_DIGITS.finditer(text, lo, hi):
+                cites.append(Citation(int(m.group(1)), rel, bisect.bisect_right(starts, m.start()),
+                                      m.group(0), "digits", gap_form(m.group("gap"))))
         for m in CITATION_TICKET.finditer(text):
-            ticket_form.append((rel, line_of(m.start()), m.group(0)))
+            ticket_form.append((rel, bisect.bisect_right(starts, m.start()), m.group(0)))
 
     return Audit(defs, rejected, cites, ticket_form, unparsed, read, undecodable,
                  tag_lines(), ticket_links())
