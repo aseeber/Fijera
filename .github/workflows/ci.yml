@@ -424,7 +424,12 @@ jobs:
             tests/test_analyze_tools_rows.py \
             tests/test_live_menu_bar.py \
             tests/test_overlay_commands.py \
-            tests/test_command_thread.py
+            tests/test_command_thread.py \
+            tests/test_repeat_command.py \
+            tests/test_particle_analyzer.py \
+            tests/test_lut_viewer.py \
+            tests/test_main_window.py \
+            tests/test_command_registry.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
