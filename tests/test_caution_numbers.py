@@ -358,10 +358,9 @@ def test_the_widening_lost_nothing_the_old_pattern_could_see(audit: cnum.Audit):
         rf"\b((?:{cnum._ANY_WORD})(?:{cnum._JOIN}(?:{cnum._ANY_WORD})){{0,7}})\s+cautions?\b",
         re.I)
     before_digits = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
-    # Every pattern above ends in `cautions?\b` under `re.I`, so a file the same flag cannot find
-    # `caution` in holds no match for any of them. `str.lower()` is not that test -- `re.I` and
-    # `lower()` fold Turkish `İ`/`ı` differently -- so the prefilter is the same engine and flag.
-    has_caution = re.compile(r"caution", re.I).search
+    # Every pattern above ends in `cautions?\b` under `re.I`; `_caution_windows` uses the same
+    # engine and flag (never `str.lower()`, which folds Turkish `İ`/`ı` differently) and steps back
+    # past any unbounded `\s+` gap plus ten newlines, covering both `old` and `new` exactly.
     checked = 0
     for rel in cnum._tracked():
         try:
@@ -369,14 +368,16 @@ def test_the_widening_lost_nothing_the_old_pattern_could_see(audit: cnum.Audit):
         except (UnicodeDecodeError, OSError):
             continue
         checked += 1
-        if not has_caution(text):
+        windows = cnum._caution_windows(text)
+        if not windows:
             continue
         for old, new in ((before, cnum.CITATION), (before_digits, cnum.CITATION_DIGITS)):
-            now = {m.start() for m in new.finditer(text)}
-            for m in old.finditer(text):
-                assert m.start() in now, (
-                    f"{rel}:{text[:m.start()].count(chr(10)) + 1} was a citation before #215 and "
-                    f"is not one now: {m.group(0)!r}")
+            now = {m.start() for lo, hi in windows for m in new.finditer(text, lo, hi)}
+            for lo, hi in windows:
+                for m in old.finditer(text, lo, hi):
+                    assert m.start() in now, (
+                        f"{rel}:{text[:m.start()].count(chr(10)) + 1} was a citation before #215 and "
+                        f"is not one now: {m.group(0)!r}")
     assert checked == audit.files_read
 
 
@@ -780,3 +781,28 @@ def test_the_audit_carries_the_tag_reading_rather_than_re_deriving_it(
     a = cnum.audit(paths=["CONTEXT.md"])
     assert a.tags == {41: [7], 90: [7, 9]}
     assert any("BARE TAG" in p and "ticket 90" in p and ":7, :9" in p for p in cnum.findings(a))
+
+
+def test_caution_windows_matches_full_text_finditer():
+    """Windowed scans return the exact same match set as full-text `finditer`."""
+    synthetic = (
+        "intro\n"
+        + spelled("one\nhundred\nand\nthirty\nfifth\n#: ~aution\n")
+        + "spacer\n" * 15
+        + spelled("99th\n\n\n\n\n\n\n\n\n\n\n\n~aution\n")
+        + spelled("twelfth\n*and*\nforty-second *~autions*\n")
+        + "Turkish \u0130 edge "
+        + spelled("31st ~aution and ~aution #88\n")
+    )
+    before = re.compile(
+        rf"\b((?:{cnum._ANY_WORD})(?:{cnum._JOIN}(?:{cnum._ANY_WORD})){{0,7}})\s+cautions?\b",
+        re.I)
+    before_digits = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
+
+    for text in (synthetic, cnum.CONTEXT.read_text(encoding="utf-8")):
+        windows = cnum._caution_windows(text)
+        for pat in (cnum.CITATION, cnum.CITATION_DIGITS, before, before_digits):
+            full = [(m.start(), m.end(), m.group(1)) for m in pat.finditer(text)]
+            win = [(m.start(), m.end(), m.group(1))
+                   for lo, hi in windows for m in pat.finditer(text, lo, hi)]
+            assert win == full
