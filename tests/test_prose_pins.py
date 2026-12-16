@@ -382,3 +382,22 @@ def test_both_halves_of_the_corpus_contribute(suffix):
     """The `.py` half was measured before being admitted: 25 checkable claims, zero alarms."""
     got = [c for c in pp.claims() if c.path.endswith(suffix)]
     assert got, suffix
+
+
+def test_file_pins_prefilter_matches_direct_ast_scan():
+    """`_file_pins` skips non-pin files and matches `_int_pins_in`/`_expr_pins_in` identically."""
+    import ast
+    samples = [
+        "x = 1\ndef f():\n    LOCAL_PIN = 9\n    return LOCAL_PIN\n",
+        "A = 5\nB: int = 7\nTOTAL = A + B\n",
+        "foo = 1; SEMI_PIN = 42\n",
+        "_LEADING = 11\nSUM_PIN = _LEADING + 2\n",
+    ]
+    for src in samples:
+        tree = ast.parse(src)
+        plain = pp._int_pins_in(tree)
+        want = set(plain.items())
+        for name, vals in pp._expr_pins_in(tree, plain).items():
+            for v in vals:
+                want.add((name, v))
+        assert set(pp._file_pins(src)) == want

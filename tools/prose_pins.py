@@ -110,6 +110,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import os
 import pathlib
 import re
@@ -189,17 +190,50 @@ def _expr_pins_in(tree, literals):
             continue
         if not isinstance(value, ast.BinOp):
             continue
-        seen = {n.value for n in ast.walk(value)
-                if isinstance(n, ast.Constant) and isinstance(n.value, int)
-                and not isinstance(n.value, bool)}
-        try:
-            seen.add(eval(compile(ast.Expression(value), "<pin>", "eval"),
-                          {"__builtins__": {}}, dict(literals)))
-        except Exception:                      # a name from elsewhere, or not arithmetic
-            pass
+        seen = set()
+        can_eval = True
+        for n in ast.walk(value):
+            if isinstance(n, ast.Constant):
+                if isinstance(n.value, int) and not isinstance(n.value, bool):
+                    seen.add(n.value)
+                elif not isinstance(n.value, float):
+                    can_eval = False
+            elif isinstance(n, ast.Name) and n.id not in literals:
+                can_eval = False
+        if can_eval:
+            try:
+                seen.add(eval(compile(ast.Expression(value), "<pin>", "eval"),
+                              {"__builtins__": {}}, dict(literals)))
+            except Exception:                      # a name from elsewhere, or not arithmetic
+                pass
         if seen:
             found[target.id] = {v for v in seen if isinstance(v, int)}
     return found
+
+
+#: Pre-filter for module-level `UPPER_CASE = ...` or `UPPER_CASE: ... = ...` bindings.
+#: Any valid Python module-level assignment whose target satisfies `target.id.isupper()` must
+#: contain an unindented (or semicolon-separated) `=` with an uppercase identifier before it.
+_PIN_LINE = re.compile(r"(?:^|;)[ \t]*[^\W\da-z][^\Wa-z]*[ \t]*(?::[^=\n]*)?=", re.M)
+
+
+@functools.lru_cache(maxsize=2048)
+def _file_pins(src: str) -> tuple[tuple[str, int], ...]:
+    """Every `(symbol, value)` integer pin bound at module level in `src`, content-cached."""
+    if not _PIN_LINE.search(src):
+        return ()
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return ()
+    pairs: set[tuple[str, int]] = set()
+    plain = _int_pins_in(tree)
+    for name, value in plain.items():
+        pairs.add((name, value))
+    for name, values in _expr_pins_in(tree, plain).items():
+        for value in values:
+            pairs.add((name, value))
+    return tuple(sorted(pairs))
 
 
 def pins(paths=None, root=None):
@@ -210,15 +244,10 @@ def pins(paths=None, root=None):
     for rel in paths:
         try:
             src = open(os.path.join(str(root), rel), encoding="utf-8").read()
-            tree = ast.parse(src)
-        except (SyntaxError, UnicodeDecodeError, OSError):
+        except (UnicodeDecodeError, OSError):
             continue
-        plain = _int_pins_in(tree)
-        for name, value in plain.items():
+        for name, value in _file_pins(src):
             out.setdefault(name, set()).add((rel, value))
-        for name, values in _expr_pins_in(tree, plain).items():
-            for value in values:
-                out.setdefault(name, set()).add((rel, value))
     return out
 
 
@@ -250,7 +279,11 @@ def claims(corpus=None, root=None):
                 continue
     found = []
     for path, text in corpus:
+        if "`" not in text:
+            continue
         for n, line in enumerate(text.split("\n"), 1):
+            if "`" not in line:
+                continue
             for m in CLAIM.finditer(line):
                 found.append(Claim(path, n, m.group("sym"), int(m.group("num")),
                                    line.strip()))
