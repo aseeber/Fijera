@@ -194,6 +194,11 @@ class NullSnapshot(RuntimeError):
     """
 
 
+# `make_gaussian_kernel` is pure in its arguments and the blur paths ask for the same few
+# `(sigma, accuracy, max_radius)` thousands of times. Bounded; cleared when full.
+_KERNEL_CACHE: dict = {}
+
+
 def _ieee_div(a: float, b: float) -> float:
     """Java's `double / double`, which is IEEE 754 and does not raise.
 
@@ -208,6 +213,13 @@ def _ieee_div(a: float, b: float) -> float:
     rather than the value, exactly as `float_processor.java_float` does for the
     float32 overflow that Java also permits.
     """
+    # A nonzero divisor is the overwhelming case and plain double division is already
+    # IEEE there (overflow gives an infinity, a NaN operand gives that NaN, nothing
+    # raises), so it skips the `errstate` enter/exit that dominated this function. A zero
+    # divisor still goes through numpy so the sign bit of the resulting NaN is numpy's.
+    b = float(b)
+    if b != 0.0:
+        return float(a) / b
     with np.errstate(divide="ignore", invalid="ignore"):
         return float(np.float64(a) / np.float64(b))
 
@@ -266,6 +278,15 @@ def make_gaussian_kernel(sigma: float, accuracy: float, max_radius: int):
     `blurFloat` (`:206-211`) and a transcription that special-cased it here would have
     moved the guard.
     """
+    # Keyed on the argument *types* too: a float32 sigma does its arithmetic in float32
+    # under NumPy 2, so `2`, `2.0` and `np.float32(2)` are not the same question. Zero
+    # (either sign) and NaN are never cached. Callers get copies; the function is public.
+    cacheable = sigma == sigma and accuracy == accuracy and sigma != 0
+    if cacheable:
+        key = (type(sigma), sigma, type(accuracy), accuracy, type(max_radius), max_radius)
+        hit = _KERNEL_CACHE.get(key)
+        if hit is not None:
+            return hit[0].copy(), hit[1].copy()
     # `(int)Math.ceil(sigma*Math.sqrt(-2*Math.log(accuracy)))+1`, :519
     k_radius = int(math.ceil(sigma * math.sqrt(-2 * math.log(accuracy)))) + 1
     if max_radius < 50:                                             # :520
@@ -313,6 +334,10 @@ def make_gaussian_kernel(sigma: float, accuracy: float, max_radius: int):
         kernel[i] = np.float32(v)                                    # :548
         rsum -= v                                                    # :549
         running[i] = np.float32(rsum)                                # :550
+    if cacheable:
+        if len(_KERNEL_CACHE) >= 1024:
+            _KERNEL_CACHE.clear()
+        _KERNEL_CACHE[key] = (kernel.copy(), running.copy())
     return kernel, running
 
 
