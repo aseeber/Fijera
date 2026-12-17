@@ -40,6 +40,7 @@ out, and ADR 0015 kept it rather than folding it into `PORT` for exactly that re
 from __future__ import annotations
 
 import ast
+import functools
 import pathlib
 
 import pytest
@@ -75,9 +76,16 @@ def _rel(path):
     return path.relative_to(SRC).as_posix()
 
 
-def _first_line(path):
-    doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
+@functools.lru_cache(maxsize=512)
+def _first_line_from_text(text: str) -> str:
+    doc = ast.get_docstring(ast.parse(text))
     return (doc or "").split("\n")[0]
+
+
+def _first_line(path):
+    # Keyed on the file's text, not its path: a file rewritten in place has new text, so
+    # it misses the cache and is parsed again rather than answered from its old docstring.
+    return _first_line_from_text(path.read_text(encoding="utf-8"))
 
 
 def declaration(path):
@@ -288,3 +296,17 @@ def test_ij1_is_transcription_apart_from_the_cited_negatives():
                          "ij1/system_properties.py", "ij1/zip_output_stream.py"]
     for name in negatives:
         assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]
+
+
+# ------------------------------------- 5. the cache never answers for a file's old text
+def test_first_line_reflects_in_place_file_rewrites(tmp_path):
+    """`_first_line` caches on the file's text, so an overwrite must not return the old line.
+
+    The same path is rewritten, which is the case a path-keyed cache would get wrong.
+    """
+    p = tmp_path / "rewritten.py"
+    p.write_text('"""First docstring — the original.\n"""\n', encoding="utf-8")
+    assert _first_line(p) == "First docstring — the original."
+
+    p.write_text('"""Second docstring — the rewrite.\n"""\n', encoding="utf-8")
+    assert _first_line(p) == "Second docstring — the rewrite."

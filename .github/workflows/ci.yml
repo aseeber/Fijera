@@ -439,7 +439,12 @@ jobs:
             tests/test_redaction_sweep.py \
             tests/test_dicom_dictionary.py \
             tests/test_roi_bounds_survey.py \
-            tests/test_stackwindow_survey.py
+            tests/test_stackwindow_survey.py \
+            tests/test_zproject_survey.py \
+            tests/test_run_order_tiers.py \
+            tests/test_image_census.py \
+            tests/test_empty_cells.py \
+            tests/test_outside_jvm.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
