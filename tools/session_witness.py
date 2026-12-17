@@ -1154,18 +1154,39 @@ def compare() -> list[str]:
     cannot recompute an outcome that took a JVM -- what it asserts is that every part of the
     committed row which *is* source arithmetic still agrees with the source.
     """
-    committed_rows = {r[0] + "\t" + r[1]: r for r in read_reference()}
-    findings = list(structure()) + sweep_freshness()
-    for row in rows() + digests():
+    return findings()
+
+
+def findings(
+    *,
+    committed_rows: dict[str, tuple[str, ...]] | None = None,
+    measured_rows: list[tuple[str, ...]] | None = None,
+    measured_digests: list[tuple[str, ...]] | None = None,
+    struct_findings: list[str] | None = None,
+    fresh_findings: list[str] | None = None,
+) -> list[str]:
+    """`compare()` with every input injectable; an argument left `None` is read off the tree."""
+    if committed_rows is None:
+        committed_rows = {r[0] + "\t" + r[1]: r for r in read_reference()}
+    if measured_rows is None:
+        measured_rows = rows()
+    if measured_digests is None:
+        measured_digests = digests()
+    if struct_findings is None:
+        struct_findings = structure()
+    if fresh_findings is None:
+        fresh_findings = sweep_freshness()
+    bad = list(struct_findings) + list(fresh_findings)
+    for row in measured_rows + measured_digests:
         was = committed_rows.get(row[0] + "\t" + row[1])
         if was is None:
-            findings.append(f"{row[0]}: no committed row for verdict {row[1]!r}")
+            bad.append(f"{row[0]}: no committed row for verdict {row[1]!r}")
         elif tuple(was) != row:
-            findings.append(f"{row[0]}: committed {was[2]!r}, measured {row[2]!r}")
-    for base, kind, *_ in rows():
+            bad.append(f"{row[0]}: committed {was[2]!r}, measured {row[2]!r}")
+    for base, kind, *_ in measured_rows:
         if kind in ("unclassified", "conflict"):
-            findings.append(f"{base}: {kind} -- it owes a witness, a re-take or a ruling")
-    return findings
+            bad.append(f"{base}: {kind} -- it owes a witness, a re-take or a ruling")
+    return bad
 
 
 def main(argv: list[str] | None = None) -> int:
