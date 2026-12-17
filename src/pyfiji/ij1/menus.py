@@ -2732,6 +2732,10 @@ def install_subdirector_macros(f2, dir_):
             _macro_files.append(dir_ + "/" + name)                    # :1146
 
 
+_JAR_CONFIG_CACHE: dict = {}
+_JAR_CONFIG_NONE = object()
+
+
 def get_configuration_file(jar):
     """`Menus.getConfigurationFile`, `Menus.java:933-948` — the jar's own `plugins.config`,
     or a synthesised one.
@@ -2753,17 +2757,45 @@ def get_configuration_file(jar):
     **`endsWith("plugins.config")` is not `equals`**, so an entry at any depth counts —
     `foo/plugins.config` is found. First match wins, in zip-entry order.
 
+    **Memoised per jar, keyed on `(path, mtime_ns, size)`.** Every `add_menu_bar` re-runs
+    `install_jar_plugins`, which would otherwise reopen all the jars each time. A jar that
+    could not be opened is never stored, so a corrupt or half-written one heals as soon as
+    it is replaced. The values are immutable (a `str`, or `_JAR_CONFIG_NONE` for `None`).
+
     Returns the config's text, or `None`.
     """
+    global _JAR_CONFIG_CACHE
+    try:
+        st = os.stat(jar)
+        key = (os.fspath(jar), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if key is not None and key in _JAR_CONFIG_CACHE:
+        cached = _JAR_CONFIG_CACHE[key]
+        return None if cached is _JAR_CONFIG_NONE else cached
+    text = None
     try:
         with zipfile.ZipFile(jar) as z:                              # :935
             for name in z.namelist():                                # :936-938
                 if name.endswith("plugins.config"):                  # :939
-                    return z.read(name).decode("utf-8", "replace")   # :940
+                    text = z.read(name).decode("utf-8", "replace")   # :940
+                    break
     except Exception:                                                # :944-946
         # `IJ.log(jar+": "+e)` — a broken jar is reported and skipped, not raised.
         return None
-    return auto_generate_config_file(jar)                            # :947
+    if text is None:
+        text = auto_generate_config_file(jar)                        # :947
+    if key is not None:
+        try:
+            st = os.stat(jar)
+            unchanged = key == (os.fspath(jar), st.st_mtime_ns, st.st_size)
+        except OSError:
+            unchanged = False
+        if unchanged:
+            if len(_JAR_CONFIG_CACHE) >= 4096:
+                _JAR_CONFIG_CACHE = {}
+            _JAR_CONFIG_CACHE[key] = _JAR_CONFIG_NONE if text is None else text
+    return text
 
 
 def auto_generate_config_file(jar):
