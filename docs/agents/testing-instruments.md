@@ -1008,7 +1008,7 @@ red and the ruling is taken again at the new price.
   `--pane pyfiji` shipped in: it printed `runs 76` and `runs 71` twenty lines apart in one
   invocation, and making both read `classify_row` is the right fix and is *not* a check, because
   from then on the equality cannot fail. So the figures leave the printer as data —
-  `command_survey.headline()` returns the four numerals as a dict and `headline_findings()` takes
+  `command_survey.headline()` returns the four numerals as a dict and `findings()` takes
   that dict as an argument, so a test hands it a corrupted copy (#286). The `fiji_locks` shape
   above, arriving from the direction that makes it unavoidable rather than tidy.
 - Asserting that **two units agree** — labels against rows, entries against paths? Ask first
