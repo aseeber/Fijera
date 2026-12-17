@@ -119,7 +119,7 @@ TESTS = ROOT / "tests"
 
 #: Child pytest processes run at once by `census`. Conservative on purpose: each child is a whole
 #: test module, and the box is shared with a running Fiji.
-DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
+DEFAULT_WORKERS = min(8, os.cpu_count() or 1)
 
 # The seam a complaint is appended in. `findings()` is #156's design -- the list split out of
 # `check()` so a test can read it -- and `check()` is where the other tools still hold theirs.
@@ -593,6 +593,17 @@ def residue() -> dict[str, list[str]]:
             "seam_owed": owed, "no_test_first": [t for t in inline if t not in owed]}
 
 
+def heaviest_first(target: list[str]) -> list[str]:
+    """Submission order: biggest `test_<tool>.py` first, name ascending on ties, no file = 0.
+
+    Only the order work is *handed out* in; `census` rebuilds the verdicts in `target` order.
+    """
+    def size(tool: str) -> int:
+        path = TESTS / f"test_{tool}.py"
+        return path.stat().st_size if path.exists() else 0
+    return sorted(target, key=lambda tool: (-size(tool), tool))
+
+
 def census(tools: list[str] | None = None, workers: int | None = None) -> dict[str, dict]:
     """Per tool: its clauses, which fired, and whether its module was green while they did.
 
@@ -605,8 +616,10 @@ def census(tools: list[str] | None = None, workers: int | None = None) -> dict[s
     if w < 1:
         raise ValueError(f"workers must be >= 1, got {w}")
     if w > 1 and len(target) > 1:
+        order = heaviest_first(target)
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(w, len(target))) as pool:
-            verdicts = list(pool.map(fired, target))
+            done = dict(zip(order, pool.map(fired, order), strict=True))
+        verdicts = [done[tool] for tool in target]
     else:
         verdicts = [fired(tool) for tool in target]
     out = {}

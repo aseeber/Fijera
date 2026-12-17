@@ -416,3 +416,34 @@ def test_main_forwards_workers_to_the_gate_and_to_the_report(monkeypatch, capsys
     assert cc.main(["--workers", "3"]) == 0
     assert got["census"] == 3
     assert "REPORT" in capsys.readouterr().out
+
+
+def test_heaviest_first_orders_by_test_size_then_name_and_tolerates_missing_files(monkeypatch, tmp_path):
+    (tmp_path / "test_big.py").write_text("x" * 50)
+    (tmp_path / "test_mid.py").write_text("x" * 20)
+    (tmp_path / "test_mid2.py").write_text("x" * 20)
+    monkeypatch.setattr(cc, "TESTS", tmp_path)
+    got = cc.heaviest_first(["zzz", "mid2", "mid", "aaa", "big"])
+    assert got == ["big", "mid", "mid2", "aaa", "zzz"], "size desc, name asc, no file = 0"
+
+
+def test_the_census_submits_heaviest_first_but_keeps_target_order(monkeypatch, tmp_path):
+    _stub_census(monkeypatch)
+    (tmp_path / "test_c.py").write_text("x" * 9)
+    monkeypatch.setattr(cc, "TESTS", tmp_path)
+    submitted = []
+    real = cc.fired
+    monkeypatch.setattr(cc, "fired", lambda tool: submitted.append(tool) or real(tool))
+    target = ["a", "b", "c"]
+    out = cc.census(target, workers=1)
+    assert submitted == ["a", "b", "c"] and list(out) == target, "serial keeps target order"
+    submitted.clear()
+    out = cc.census(target, workers=3)
+    assert submitted[0] == "c", "the one with a test file is handed out first"
+    assert list(out) == ["a", "b", "c"] and target == ["a", "b", "c"]
+
+
+def test_default_workers_is_capped_at_eight():
+    import os
+
+    assert cc.DEFAULT_WORKERS == min(8, os.cpu_count() or 1)

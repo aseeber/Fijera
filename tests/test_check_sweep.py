@@ -669,3 +669,33 @@ def test_main_forwards_workers_to_the_gate_and_to_the_sweep(monkeypatch):
     monkeypatch.setattr(sweep, "findings", lambda rows: [])
     assert sweep.main(["--workers", "3"]) == 0
     assert got["sweep"] == 3
+
+
+def test_heaviest_first_orders_by_test_size_then_name_and_tolerates_missing_files(monkeypatch, tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_big.py").write_text("x" * 50)
+    (tmp_path / "tests" / "test_mid.py").write_text("x" * 20)
+    monkeypatch.setattr(sweep, "REPO", tmp_path)
+    paths = [pathlib.Path(f"{n}.py") for n in ("zzz", "mid", "aaa", "big")]
+    got = sweep.heaviest_first(paths)
+    assert [p.stem for p in got] == ["big", "mid", "aaa", "zzz"]
+
+
+def test_the_sweep_submits_heaviest_first_but_returns_population_order(monkeypatch, tmp_path):
+    names = _stub_population(monkeypatch)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_echo.py").write_text("x" * 9)
+    monkeypatch.setattr(sweep, "REPO", tmp_path)
+    submitted = []
+    real = sweep.run_one
+    monkeypatch.setattr(sweep, "run_one", lambda p: submitted.append(p.stem) or real(p))
+    rows = sweep.sweep(slow=False, workers=4)
+    assert submitted[0] == "echo", "the tool with a test file goes first"
+    assert [r["tool"] for r in rows] == names
+    assert rows == sweep.sweep(slow=False, workers=1)
+
+
+def test_default_workers_is_capped_at_eight():
+    import os
+
+    assert sweep.DEFAULT_WORKERS == min(8, os.cpu_count() or 1)
