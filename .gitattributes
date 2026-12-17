@@ -72,3 +72,4 @@ pyproject.toml -text
 # `tests/test_gitattributes_lf_pins.py` asserts these lines exist and the bytes are LF.
 docs/wayfinder/smfret-reference/hel1_spotf_finding.canonical.json -text
 docs/wayfinder/command-effects*.tsv -text
+.gitattributes -text
