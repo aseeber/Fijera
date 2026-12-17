@@ -126,55 +126,80 @@ def _project_to_2d_or_rgb(image: ImagePlus | np.ndarray) -> np.ndarray:
     raise ValueError(f"Unsupported image shape for projection: {arr.shape}")
 
 
-def _to_uint8_rgb(arr: np.ndarray, *, normalize: bool) -> np.ndarray:
-    """Convert a 2D grayscale or `(H, W, 3)` array to `(H, W, 3)` `uint8`."""
+def _to_uint8_rgb(arr: np.ndarray, *, normalize: bool, expand_rgb: bool = True) -> np.ndarray:
+    """Convert a 2D grayscale or `(H, W, 3)` array to `(H, W, 3)` `uint8`.
+
+    With `expand_rgb=False`, 2D `(H, W)` and `(H, W, 1)` inputs return the 2D `(H, W)`
+    `uint8` result instead of repeating it to three channels.
+    """
     if arr.ndim == 2:
-        rgb = np.repeat(arr[..., None], 3, axis=2)
+        work, gray = arr, True
     elif arr.ndim == 3 and arr.shape[2] == 3:
-        rgb = arr
+        work, gray = arr, False
     elif arr.ndim == 3 and arr.shape[2] == 1:
-        rgb = np.repeat(arr, 3, axis=2)
+        work, gray = arr[..., 0], True
     else:
         raise ValueError(f"Expected 2D or (H, W, 3) array, got shape {arr.shape}")
 
+    is_int = work.dtype == np.bool_ or np.issubdtype(work.dtype, np.integer)
     if not normalize:
-        if rgb.dtype == np.uint8:
-            return rgb.copy()
-        if rgb.dtype == np.bool_:
-            return np.where(rgb, np.uint8(255), np.uint8(0))
-        if rgb.dtype == np.uint16:
-            scaled = np.rint(rgb.astype(np.float64) * (255.0 / 65535.0))
-            return np.clip(scaled, 0.0, 255.0).astype(np.uint8)
-        arr_f = rgb.astype(np.float64, copy=False)
-        finite = arr_f[np.isfinite(arr_f)]
-        if finite.size > 0 and float(np.min(finite)) >= 0.0 and float(np.max(finite)) <= 1.0 and np.issubdtype(rgb.dtype, np.floating):
-            arr_f = arr_f * 255.0
-        clean = np.where(np.isfinite(arr_f), arr_f, 0.0)
-        return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
-
-    if rgb.dtype == np.bool_:
-        return np.where(rgb, np.uint8(255), np.uint8(0))
-
-    arr_f = rgb.astype(np.float64, copy=False)
-    finite_mask = np.isfinite(arr_f)
-    if not np.any(finite_mask):
-        return np.zeros(rgb.shape, dtype=np.uint8)
-
-    finite_vals = arr_f[finite_mask]
-    vmin = float(np.min(finite_vals))
-    vmax = float(np.max(finite_vals))
-    if vmax <= vmin:
-        if vmin == 0.0:
-            fill = np.uint8(0)
-        elif np.issubdtype(rgb.dtype, np.integer) and 0.0 <= vmin <= 255.0:
-            fill = np.uint8(round(vmin))
+        if work.dtype == np.uint8:
+            out = work
+        elif work.dtype == np.bool_:
+            out = np.where(work, np.uint8(255), np.uint8(0))
+        elif work.dtype == np.uint16:
+            scaled = np.rint(work.astype(np.float64) * (255.0 / 65535.0))
+            out = np.clip(scaled, 0.0, 255.0).astype(np.uint8)
         else:
-            fill = np.uint8(128)
-        return np.where(finite_mask, fill, np.uint8(0)).astype(np.uint8)
+            arr_f = work.astype(np.float64, copy=False)
+            finite = arr_f[np.isfinite(arr_f)]
+            if finite.size > 0 and float(np.min(finite)) >= 0.0 and float(np.max(finite)) <= 1.0 and np.issubdtype(work.dtype, np.floating):
+                arr_f = arr_f * 255.0
+            clean = np.where(np.isfinite(arr_f), arr_f, 0.0)
+            out = np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+    elif work.dtype == np.bool_:
+        out = np.where(work, np.uint8(255), np.uint8(0))
+    else:
+        # Integer arrays are always finite: skip the isfinite mask and fancy-index copy.
+        finite_mask = None if is_int else np.isfinite(work)
+        if work.size == 0 or (finite_mask is not None and not np.any(finite_mask)):
+            out = np.zeros(work.shape, dtype=np.uint8)
+        else:
+            if finite_mask is None:
+                vmin = float(np.min(work))
+                vmax = float(np.max(work))
+            else:
+                finite_vals = work.astype(np.float64, copy=False)[finite_mask]
+                vmin = float(np.min(finite_vals))
+                vmax = float(np.max(finite_vals))
+            if vmax <= vmin:
+                if vmin == 0.0:
+                    fill = np.uint8(0)
+                elif is_int and 0.0 <= vmin <= 255.0:
+                    fill = np.uint8(round(vmin))
+                else:
+                    fill = np.uint8(128)
+                if finite_mask is None:
+                    out = np.full(work.shape, fill, dtype=np.uint8)
+                else:
+                    out = np.where(finite_mask, fill, np.uint8(0)).astype(np.uint8)
+            elif finite_mask is None:
+                norm = work.astype(np.float64)
+                norm -= vmin
+                norm *= 255.0 / (vmax - vmin)
+                np.rint(norm, out=norm)
+                np.clip(norm, 0.0, 255.0, out=norm)
+                out = norm.astype(np.uint8)
+            else:
+                norm = (work.astype(np.float64, copy=False) - vmin) * (255.0 / (vmax - vmin))
+                clean = np.where(finite_mask, norm, 0.0)
+                out = np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
 
-    norm = (arr_f - vmin) * (255.0 / (vmax - vmin))
-    clean = np.where(finite_mask, norm, 0.0)
-    return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+    if gray and expand_rgb:
+        return np.repeat(out[..., None], 3, axis=2)
+    if out is work:
+        return out.copy()
+    return out
 
 
 def _resize_axis(arr: np.ndarray, target_size: int, axis: int) -> np.ndarray:
@@ -183,10 +208,16 @@ def _resize_axis(arr: np.ndarray, target_size: int, axis: int) -> np.ndarray:
     if src_size == target_size:
         return arr
     if src_size > target_size:
+        if src_size % target_size == 0 and np.issubdtype(arr.dtype, np.integer) and arr.dtype.itemsize <= 2:
+            # Uniform bins over narrow ints: float64 sums of integers are exact in any order,
+            # so a reshape-and-sum is bit-identical to reduceat without the float64 pre-cast.
+            factor = src_size // target_size
+            grouped = arr.reshape(*arr.shape[:axis], target_size, factor, *arr.shape[axis + 1 :])
+            return grouped.sum(axis=axis + 1, dtype=np.float64) / factor
         edges = np.linspace(0, src_size, target_size + 1, dtype=np.intp)
         starts = edges[:-1]
         counts = edges[1:] - starts
-        summed = np.add.reduceat(arr, starts, axis=axis)
+        summed = np.add.reduceat(arr.astype(np.float64, copy=False), starts, axis=axis)
         shape = [1] * arr.ndim
         shape[axis] = target_size
         return summed / counts.reshape(shape)
@@ -195,16 +226,20 @@ def _resize_axis(arr: np.ndarray, target_size: int, axis: int) -> np.ndarray:
 
 
 def _resize_rgb(rgb: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
-    """Resize `(H, W, 3)` `uint8` array to `(target_h, target_w, 3)` via area/nearest."""
-    h, w, _ = rgb.shape
-    if h == target_h and w == target_w:
-        return rgb
-    work = rgb.astype(np.float64, copy=False) if (h > target_h or w > target_w) else rgb
-    work = _resize_axis(work, target_h, axis=0)
+    """Resize `(H, W, 3)` (or 2D `(H, W)`) `uint8` to `(target_h, target_w, 3)` via area/nearest."""
+    if rgb.ndim == 2:
+        h, w = rgb.shape
+    else:
+        h, w, _ = rgb.shape
+        if h == target_h and w == target_w:
+            return rgb
+    work = _resize_axis(rgb, target_h, axis=0)
     work = _resize_axis(work, target_w, axis=1)
-    if work.dtype == np.uint8:
-        return work
-    return np.clip(np.rint(work), 0.0, 255.0).astype(np.uint8)
+    if work.dtype != np.uint8:
+        work = np.clip(np.rint(work), 0.0, 255.0).astype(np.uint8)
+    if rgb.ndim == 2:
+        return np.repeat(work[..., None], 3, axis=2)
+    return work
 
 
 @dataclasses.dataclass(frozen=True)
@@ -250,7 +285,7 @@ def make_qc_preview(
     proj = _project_to_2d_or_rgb(image)
     stats = _compute_stats(proj)
     hist_svg = build_histogram_svg(proj, bins=bins, title=name)
-    thumb = _resize_rgb(_to_uint8_rgb(proj, normalize=True), tile_h, tile_w).copy()
+    thumb = _resize_rgb(_to_uint8_rgb(proj, normalize=True, expand_rgb=False), tile_h, tile_w).copy()
     thumb.setflags(write=False)
     sidecar = build_bids_sidecar(image if isinstance(image, ImagePlus) else proj)
     return QCPreview(
@@ -323,7 +358,7 @@ def build_qc_montage(
             tile = _resize_rgb(img.thumbnail_rgb_u8, tile_h, tile_w)
         else:
             proj = _project_to_2d_or_rgb(img)
-            rgb_u8 = _to_uint8_rgb(proj, normalize=normalize)
+            rgb_u8 = _to_uint8_rgb(proj, normalize=normalize, expand_rgb=False)
             tile = _resize_rgb(rgb_u8, tile_h, tile_w)
         row, col = divmod(idx, n_cols)
         y0 = pad_int + row * (tile_h + pad_int)
@@ -422,8 +457,13 @@ def _compute_stats(image: ImagePlus | np.ndarray) -> dict[str, Any]:
             "mean": None,
             "std": None,
         }
-    arr_f = arr.astype(np.float64, copy=False)
-    finite = arr_f[np.isfinite(arr_f)]
+    if arr.dtype == np.bool_ or (np.issubdtype(arr.dtype, np.integer) and arr.dtype.itemsize <= 2):
+        # Narrow ints are always finite and their float64 partial sums are exact integers,
+        # so no float64 copy or isfinite mask is needed; ravel keeps the 1-D summation order.
+        finite = np.ravel(arr)
+    else:
+        arr_f = arr.astype(np.float64, copy=False)
+        finite = arr_f[np.isfinite(arr_f)]
     if finite.size == 0:
         return {
             "shape": shape,
@@ -438,8 +478,8 @@ def _compute_stats(image: ImagePlus | np.ndarray) -> dict[str, Any]:
         "dtype": dtype_str,
         "min": float(np.min(finite)),
         "max": float(np.max(finite)),
-        "mean": float(np.mean(finite)),
-        "std": float(np.std(finite)),
+        "mean": float(np.mean(finite, dtype=np.float64)),
+        "std": float(np.std(finite, dtype=np.float64)),
     }
 
 
@@ -471,8 +511,13 @@ def build_histogram_svg(
         raise ValueError(f"width and height must be >= 40; got {(width, height)!r}")
 
     arr = _image_to_numeric_array(image)
-    arr_f = arr.astype(np.float64, copy=False)
-    finite = arr_f[np.isfinite(arr_f)]
+    if arr.size > 0 and (arr.dtype == np.bool_ or (np.issubdtype(arr.dtype, np.integer) and arr.dtype.itemsize <= 2)):
+        finite = np.ravel(arr)
+        if finite.dtype == np.bool_:
+            finite = finite.astype(np.uint8)  # np.histogram warns on bool input
+    else:
+        arr_f = arr.astype(np.float64, copy=False)
+        finite = arr_f[np.isfinite(arr_f)]
 
     pad_left = 10.0
     pad_right = 10.0
@@ -505,7 +550,7 @@ def build_histogram_svg(
 
     vmin = float(np.min(finite))
     vmax = float(np.max(finite))
-    vmean = float(np.mean(finite))
+    vmean = float(np.mean(finite, dtype=np.float64))
 
     if vmax <= vmin:
         counts, _ = np.histogram(finite, bins=n_bins, range=(vmin - 0.5, vmax + 0.5))
