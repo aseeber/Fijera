@@ -139,7 +139,8 @@ def _anchor_of(doc: str | None) -> str | None:
     return m.group(1) + ".java" if m else None
 
 
-def _literals_by_line(tree: ast.Module) -> dict[int, list[str]]:
+def _literals_by_line(tree: ast.Module,
+                      spans: list[tuple[int, int]] | None = None) -> dict[int, list[str]]:
     """Every string literal, by the line it starts on, read off the AST rather than the tokens.
 
     Two reasons it is the AST. **Implicit concatenation is the literal**, and a transcription uses
@@ -148,10 +149,15 @@ def _literals_by_line(tree: ast.Module) -> dict[int, list[str]]:
     two halves as two literals reported the line that holds it as silent. And **an f-string's
     pieces are not literals at all**, so they are skipped: the same row spelled with `IJ.URL2`
     interpolated has no literal for its argument, which is the honest answer rather than a prefix.
+
+    `spans` is the sorted, disjoint `(first, last)` lines the caller will ask about; when given, a
+    subtree whose extent misses all of them is not descended, since every literal in it starts on
+    a line inside that extent. The answer for a line inside `spans` is the same either way.
     """
     out = collections.defaultdict(list)
     docstrings = set()
     constants = []
+    starts = [first for first, _ in spans] if spans is not None else None
     # One pass, in `ast.walk`'s breadth-first order (the order literals sharing a line are kept
     # in). Skip `JoinedStr` subtrees outright so f-string pieces are neither visited nor collected.
     stack = collections.deque([tree])
@@ -159,6 +165,12 @@ def _literals_by_line(tree: ast.Module) -> dict[int, list[str]]:
         node = stack.popleft()
         if isinstance(node, ast.JoinedStr):
             continue
+        if starts is not None:
+            last = getattr(node, "end_lineno", None)
+            if last is not None:
+                i = bisect.bisect_right(starts, last) - 1
+                if i < 0 or spans[i][1] < node.lineno:
+                    continue
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             first = node.body[0] if node.body else None
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
@@ -228,7 +240,6 @@ def _file_cites(text: str) -> tuple:
     except SyntaxError:
         return ()
     out = []
-    literals = _literals_by_line(tree)
     module_anchor = _anchor_of(ast.get_docstring(tree))
     # Single breadth-first pass over statement containers only (`ast.FunctionDef`/`ast.stmt` cannot
     # appear inside expressions), avoiding 90% of `ast.iter_child_nodes` overhead.
@@ -254,6 +265,16 @@ def _file_cites(text: str) -> tuple:
             if children:
                 for child in children:
                     queue.append((child, next_owner))
+
+    # The literals are only read off the lines of a statement that holds a citation.
+    spans: list[tuple[int, int]] = []
+    for first, last in sorted((st.lineno, st.end_lineno or st.lineno)
+                              for node in funcs for st in func_stmts[id(node)]):
+        if spans and first <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], last))
+        else:
+            spans.append((first, last))
+    literals = _literals_by_line(tree, spans)
 
     for node in funcs:
         anchor = _anchor_of(ast.get_docstring(node)) or module_anchor
@@ -410,19 +431,51 @@ def nearest_landing(cite: Cite, reach: int = 40) -> int | None:
     src = java(cite.anchor) if cite.anchor else None
     if src is None or not cite.calls:
         return None
-    names = [n.replace("_", "") for n in cite.calls if n]
-    for shift in sorted(range(-reach, reach + 1), key=abs):
+    names = tuple(sorted({n.replace("_", "") for n in cite.calls if n}))
+    if not names:
+        return None
+    called = _call_pattern(names).search
+    forms: list[list[str]] | None = None          # what java writes of the literals it holds
+    for shift in _by_distance(reach):
         a, b = cite.a + shift, cite.b + shift
         if a < 1 or b > len(src):
             continue
         window = "\n".join(src[a - 1:b])
-        if not any(re.search(r"\b" + re.escape(n) + r"\s*\(", window, re.I) for n in names):
+        if not called(window):
             continue
-        wrote = [l for l in cite.literals if occurrences(src, l)]
-        if wrote and not all(any(f in window for f in java_forms(l)) for l in wrote):
+        if forms is None:
+            forms = [java_forms(l) for l in cite.literals if _is_written(src, l)]
+        if forms and not all(any(f in window for f in fs) for fs in forms):
             continue
         return shift
     return None
+
+
+#: `(id(src), literal)` -> `(src, written?)`. The `src` is kept beside its answer so a recycled `id`
+#: can never be mistaken for the list it was taken from.
+_WRITTEN: dict[tuple[int, str], tuple[list[str], bool]] = {}
+
+
+def _is_written(src: list[str], literal: str) -> bool:
+    """Does `occurrences(src, literal)` find anything? Asked once per (file, literal), not once per
+    citation that passes it."""
+    hit = _WRITTEN.get((id(src), literal))
+    if hit is None or hit[0] is not src:
+        hit = _WRITTEN[id(src), literal] = (src, bool(occurrences(src, literal)))
+    return hit[1]
+
+
+@functools.cache
+def _by_distance(reach: int) -> tuple[int, ...]:
+    """`-reach..reach` nearest zero first, the lower of two equidistant shifts first."""
+    return tuple(sorted(range(-reach, reach + 1), key=abs))
+
+
+@functools.lru_cache(maxsize=4096)
+def _call_pattern(names: tuple[str, ...]) -> re.Pattern:
+    """`\\bname\\s*\\(` for any of `names`, case ignored -- one search where there were one per name,
+    which finds a match exactly when one of them would."""
+    return re.compile(r"\b(?:" + "|".join(re.escape(n) for n in names) + r")\s*\(", re.I)
 
 
 # Every function whose citations disagree today, with the count `--check` holds it to. A drift is

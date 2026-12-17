@@ -915,7 +915,7 @@ def _guard_tests(line: str, pattern: re.Pattern | None) -> tuple[str, ...]:
       call to the one row whose argument is empty and dropped it from every other.
     * a test inside a **comment** — 1, `_LINE_COMMENT` above.
     """
-    if pattern is None or _LINE_COMMENT.match(line):
+    if pattern is None or '"' not in line or _LINE_COMMENT.match(line):    # a test quotes a literal
         return ()
     matches = list(pattern.finditer(line))
     if not matches:
@@ -1248,6 +1248,8 @@ def _without(nodes: set, owner: str) -> set:
     delegates to `runCommand(cmd)` — with a variable there, but the guard is written for the
     literal case rather than against this tree's luck.
     """
+    if not nodes:
+        return nodes
     return {n for n in nodes if _node_name(n) != owner}
 
 
@@ -1827,6 +1829,37 @@ class Reach(typing.NamedTuple):
 _NO_REACH = Reach({}, set(), {})
 
 
+def _while_module_unchanged(fn):
+    """`fn`, answering a repeated call from a copy of the first answer while no module global
+    has been rebound.
+
+    Five censuses ask `reach` the same question of the same class, and each walks every line of it
+    again. The answer is a function of the arguments and of this module's own helpers, so the memo
+    is dropped the moment any global's identity changes -- a test that swaps `_walk_spans` or a
+    pin reaches the real function with its swap in place. Strong refs are held beside the
+    identities so a freed object's address cannot be reused by a later swap. Every hit is a fresh
+    `Reach` of fresh containers, so no caller can taint another through its result.
+    """
+    module = globals()
+    state: list = [(), (), {}]                   # identities, refs, answers
+
+    @functools.wraps(fn)
+    def wrapper(lines, entries=None, outside="field", closing="statement"):
+        refs = tuple(module.values())
+        ids = tuple(map(id, refs))
+        if ids != state[0]:
+            state[:] = [ids, refs, {}]
+        key = (tuple(lines), None if entries is None else frozenset(entries), outside, closing)
+        answers = state[2]
+        if key not in answers:
+            answers[key] = fn(lines, entries, outside, closing)
+        found = answers[key]
+        return Reach({lit: set(ms) for lit, ms in found.per_arg.items()},
+                     set(found.structural), dict(found.guard_at))
+    return wrapper
+
+
+@_while_module_unchanged
 def reach(
     lines: list[str], entries: frozenset[str] | None = None, outside: str = "field",
     closing: str = "statement",
