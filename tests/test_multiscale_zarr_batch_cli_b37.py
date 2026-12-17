@@ -7,6 +7,7 @@ import pathlib
 import struct
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -36,6 +37,26 @@ def _worktree_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+def _run_cli_concurrently(
+    argvs: list[list[str]], timeouts: list[int]
+) -> list[subprocess.CompletedProcess[str]]:
+    """Run independent CLI subprocesses at once, each with its own env snapshot."""
+    with ThreadPoolExecutor(max_workers=min(4, len(argvs))) as pool:
+        futures = [
+            pool.submit(
+                subprocess.run,
+                argv,
+                cwd=str(REPO_ROOT),
+                env=_worktree_env(),
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            for argv, timeout in zip(argvs, timeouts, strict=True)
+        ]
+        return [f.result() for f in futures]
 
 
 @pytest.fixture(autouse=True)
@@ -662,34 +683,8 @@ def test_cli_subprocess_batch_dry_run_resume_report_zarr_flags_zero_pyside6(tmp_
     assert readers.inspect_metadata(out_dir / "a.ome.zarr")["pyramid_levels"] == 2
     assert readers.inspect_metadata(out_dir / "a.ome.zarr")["ome_zarr_version"] == "0.5"
 
-    # --resume skips both existing outputs
-    resume_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--out-dir",
-            str(out_dir),
-            "--output-format",
-            "ome-zarr",
-            "--resume",
-            "--json",
-        ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert resume_proc.returncode == 0, resume_proc.stderr
-    resume_json = json.loads(resume_proc.stdout)
-    assert resume_json["skipped"] == 2
-    assert resume_json["succeeded"] == 0
-
-    # Zero PySide6 imports check for new CLI flags
+    # --resume skips both existing outputs, and the zero-PySide6 probe resumes the same
+    # complete stores (read-only: nothing is rewritten), so the two run concurrently.
     probe = (
         "import sys\n"
         "from pyfiji.__main__ import main\n"
@@ -698,12 +693,24 @@ def test_cli_subprocess_batch_dry_run_resume_report_zarr_flags_zero_pyside6(tmp_
         "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
         "assert qt == [], qt\n"
     )
-    qt_proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
+    resume_proc, qt_proc = _run_cli_concurrently(
+        [
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--out-dir", str(out_dir),
+                "--output-format", "ome-zarr",
+                "--resume",
+                "--json",
+            ],
+            [sys.executable, "-c", probe],
+        ],
+        [60, 60],
     )
+    assert resume_proc.returncode == 0, resume_proc.stderr
+    resume_json = json.loads(resume_proc.stdout)
+    assert resume_json["skipped"] == 2
+    assert resume_json["succeeded"] == 0
+
+    # Zero PySide6 imports check for new CLI flags
     assert qt_proc.returncode == 0, qt_proc.stderr or qt_proc.stdout
