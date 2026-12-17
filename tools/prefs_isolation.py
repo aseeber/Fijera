@@ -377,7 +377,7 @@ def main(argv=None) -> int:
         ap.error("one of --measure, --measure-launch, --compare, --check, --live-jjs")
     live = args.live_jjs or os.environ.get("PYFIJI_LIVE_FIJI") == "1"
 
-    footguns = [] if args.check else footgun_findings()
+    footguns = footgun_findings()
     for line in footguns:
         print(f"FOOTGUN: {line}")
 
@@ -400,15 +400,15 @@ def main(argv=None) -> int:
         report(rows)
     bad = 0
     if args.check:
-        shape = findings()
+        shape = reference_findings()
         for line in shape:
-            print(f"FOOTGUN: {line}" if line.startswith("footgun:") else f"REFERENCE: {line}")
+            print(f"REFERENCE: {line}")
         bad += len(shape)
     if args.compare or args.live_jjs or (args.check and live):
         bad += compare()
     elif args.check:
         print("DECLINED jjs: not run -- pass --live-jjs or set PYFIJI_LIVE_FIJI=1")
-    if footguns:
+    if args.check and footguns:
         return 1
     return 1 if bad else 0
 
