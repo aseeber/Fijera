@@ -68,13 +68,18 @@ def env(case, what):
 
 
 class Report:
-    def __init__(self):
+    def __init__(self, *, quiet: bool = False):
         self.failures = 0
+        self.quiet = quiet
+        self.mismatches: list[tuple[str, object, object]] = []
 
     def row(self, label, got, want, note=""):
         ok = got == want
         if not ok:
             self.failures += 1
+            self.mismatches.append((label, got, want))
+        if self.quiet:
+            return
         mark = "  ok " if ok else "FAIL"
         print(f"  {mark}  {label:<40} {got!r}")
         if not ok:
@@ -83,6 +88,8 @@ class Report:
             print(f"        {'':<40} {note}")
 
     def note(self, text):
+        if self.quiet:
+            return
         print(f"        {text}")
 
 
@@ -182,6 +189,27 @@ def pane_residual(report):
 
 PANES = {"screens": pane_screens, "center": pane_center, "shown": pane_shown,
          "residual": pane_residual}
+
+
+def findings(panes: list[str] | None = None) -> list[str]:
+    """Compare PyFiji against the committed dialog-position tables; empty means clean."""
+    src = str(ROOT / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    bad: list[str] = []
+    for name in (panes or list(PANES)):
+        report = Report(quiet=True)
+        PANES[name](report)
+        for label, got, want in report.mismatches:
+            if name == "screens":
+                bad.append(f"screens: {label}: got {got!r}, want {want!r}")
+            elif name == "center":
+                bad.append(f"center: {label}: got {got!r}, want {want!r}")
+            elif name == "shown":
+                bad.append(f"shown: {label}: got {got!r}, want {want!r}")
+            elif name == "residual":
+                bad.append(f"residual: {label}: got {got!r}, want {want!r}")
+    return bad
 
 
 def main(argv=None):

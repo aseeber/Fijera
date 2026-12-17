@@ -926,6 +926,38 @@ def measure():
     return 0
 
 
+def findings(
+    port_mapping: str | None = None,
+    *,
+    out_tsv: pathlib.Path | None = None,
+    measured_text: str | None = None,
+) -> list[str]:
+    """Audit the committed affine-fit tables (and diff fresh survey text when supplied)."""
+    bad: list[str] = []
+    target = OUT_TSV if out_tsv is None else pathlib.Path(out_tsv)
+    if not target.exists():
+        bad.append(f"missing-out: {target} is not committed")
+        return bad
+    old = target.read_text(encoding="utf-8")
+    lines = old.splitlines()
+    if not lines or lines[0] != "group\tsubject\tkey\tvalue":
+        head = lines[0] if lines else "<empty>"
+        bad.append(f"malformed-out: {target.name} has unexpected header {head!r}")
+    probe = probe_rows()
+    if ("env", "-", "THREW") in probe:
+        bad.append(f"probe-threw: {probe[('env', '-', 'THREW')]}")
+    if probe.get(("env", "-", "DONE")) != "1":
+        bad.append(f"probe-incomplete: {PROBE_TSV.name} has no DONE=1 row")
+    if measured_text is None and missing_inputs(port_mapping) is None:
+        measured_text = survey(port_mapping).text()
+    if measured_text is not None and old != measured_text:
+        bad.append(
+            f"drift: {target.name} differs from measured survey "
+            f"({len(lines)} vs {len(measured_text.splitlines())} lines)"
+        )
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--measure", action="store_true",
