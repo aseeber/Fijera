@@ -533,188 +533,108 @@ def _fresh_menu_bar():
     executer.DERIVED_FROM.update(_PRISTINE_DERIVED_FROM)
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_dialog_door():
-    """Shut the **modal dialogs'** three process-wide doors after every test.
+#: The `pyfiji.ij1` modules the consolidated `_no_leaked_ij1_state` fixture resets, imported
+#: **lazily and once** by `_ij1_state_modules`. Not at the top of this file: the fixtures this
+#: replaces each imported inside their own body, so collection and import order stay what they
+#: were, and nothing is imported until the first test asks. Cached because nineteen fixtures
+#: repeating `from pyfiji.ij1 import ...` on every one of ~18,600 tests was measurable.
+_IJ1_STATE_MODULES = None
 
-    **`CONTEXT.md`'s fifty-eighth caution prescribed this fixture and #93 is what needed it.**
-    That caution says a suite whose subject can open a modal dialog needs an autouse fixture
-    clearing the door, *so a leak raises instead of blocking* — because the failure mode must
-    never be "the suite never finishes". It was written for `ij1/generic_dialog`'s own guard and
-    the fixture was never added, and `File ▸ New ▸ Image...` collected the debt: with the row
-    built, `test_undo.py`'s enumeration of `Commands`' unbuilt arms drove `Commands.run("new")`
-    into `NewImage.openImage`, `ui/generic_dialog`'s show listener was still installed by an
-    earlier module, and a **real Qt modal dialog** opened. The suite died two files later with
-    `Windows fatal exception: code 0x8001010d`.
-    </br>
-    Both globals go, and for different reasons. `show_listener` is the door itself — with it
-    `None`, `show_dialog` raises a `RuntimeError` naming both ways to install one, which is a
-    test failure a reader can act on. `measurer` is the layout's text measurer, and a module
-    that installed a crude stand-in would otherwise leave a *later* geometry assertion reading
-    7 px per character.
 
-    After rather than before, like `_fresh_menu_bar`, so a test that installed a listener can
-    still inspect what it captured.
+def _ij1_state_modules():
+    """The modules `_no_leaked_ij1_state` touches, as a namespace; imported on first call."""
+    global _IJ1_STATE_MODULES
+    if _IJ1_STATE_MODULES is None:
+        import types
 
-    **Three globals as of [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
-    third is the one this caution is most exactly about. `ij.gui.YesNoCancelDialog` has
-    **no** escape: `GenericDialog.showDialog` disposes without showing under macro options
-    (`GenericDialog.java:1509-1512`) and `IJ.showMessage` prints to the console with no
-    application (`IJ.java:816-817`), so either of those two can leak and still finish.
-    This one cannot — its three buttons *are* its return value — so a leaked listener is a
-    real modal window and a `wait()` that only a person can end. Left `None`, the
-    constructor raises a `RuntimeError` naming both ways to install one, which is a test
-    failure a reader can act on.
+        # Imported in the order the nineteen separate fixtures ran their setup (alphabetical).
+        from pyfiji.ij1 import (
+            clipboard,
+            color_picker,
+            color_thresholder,
+            command_finder,
+            control_panel,
+            directory_chooser,
+            editor,
+            fitter,
+            function_finder,
+            functions,
+            generic_dialog,
+            gui,
+            html_dialog,
+            image_plus,
+            image_window,
+            imagej,
+            macro,
+            open_dialog,
+            overlay_commands,
+            plot_window,
+            printer,
+            roi,
+            roi_manager,
+            save_dialog,
+            screen_grabber,
+            sync_windows,
+            text_window,
+            toolbar,
+            yes_no_cancel_dialog,
+        )
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter
 
-    `ij1/ij.setup_dialog`'s stack arm reaches it, which is why this matters beyond the one
-    row that names the class: **every** `PlugInFilter` clicked on a stack ends there.
+        _IJ1_STATE_MODULES = types.SimpleNamespace(
+            imagej=imagej, clipboard=clipboard, color_picker=color_picker,
+            color_thresholder=color_thresholder, command_finder=command_finder,
+            control_panel=control_panel, directory_chooser=directory_chooser,
+            editor=editor, fitter=fitter, function_finder=function_finder,
+            functions=functions, generic_dialog=generic_dialog, gui=gui,
+            html_dialog=html_dialog, image_plus=image_plus, image_window=image_window,
+            macro=macro, open_dialog=open_dialog, overlay_commands=overlay_commands,
+            plot_window=plot_window, printer=printer, roi=roi, roi_manager=roi_manager,
+            save_dialog=save_dialog, screen_grabber=screen_grabber,
+            sync_windows=sync_windows, text_window=text_window, toolbar=toolbar,
+            yes_no_cancel_dialog=yes_no_cancel_dialog, IJ=IJ, Interpreter=Interpreter,
+        )
+    return _IJ1_STATE_MODULES
+
+
+# What follows is nineteen `_no_leaked_*` autouse fixtures folded into one
+# (`_no_leaked_ij1_state`, below): the setup plan showed 22 function-scoped autouse
+# fixtures running on every test, and these nineteen are pure state resets that nothing
+# requests by name. Each is now a *step*, `_undo_<name>(m, saved)`, keeping its own
+# docstring, which is the record of why that door exists. `_UNDO_STEPS` lists them in the
+# reverse of the old setup order, which is the order pytest tore the separate fixtures down.
+# Docstrings below still say "fixture" and name each other by their old `_no_leaked_*` names.
+
+
+def _undo_toolbar(m, saved):
+    """Shut `ij.gui.Toolbar`'s door after every test
+    ([#539](https://github.com/aseeber/PyFiji/issues/539)).
+
+    **The quietest member of this family and the only one whose leak paints no window.**
+    `toolbar.repaint_listener` is `Toolbar.getInstance()`'s far end, and the thing that comes
+    through it is a rectangle rather than a dialog — so a leaked one does not open anything on
+    anybody's desktop. What it does instead is ask a `QWidget` belonging to a dead `MainWindow`
+    to repaint, from whatever thread the next test's `Edit ▸ Options ▸ Roi Defaults...` runs
+    on, which is the same Qt rule broken in a way nothing in the suite can see.
+
+    The *readable* failure is the other direction and it is why this exists: `repaint_tool`'s
+    null arm (`Toolbar.java:1071`) is ij1's own `--headless` behaviour and PyFiji's
+    *no-`MainWindow`* behaviour, and a test asserting that a row paints nothing would pass or
+    fail on whether an earlier module had built a window. ADR 0018 §3's rule — nothing
+    reachable by test order — applied to a listener whose two states are *silently does
+    nothing* and *silently does something*.
+
+    There is no static beside it, which is the one way this door is simpler than the seven
+    `_no_leaked_*` fixtures above: ij1's `Toolbar.instance` **is** the component, so the
+    listener is both halves at once, where `color_picker` and `roi_manager` each need a door
+    *and* a static reset.
     """
-    from pyfiji.ij1 import generic_dialog, yes_no_cancel_dialog
 
-    yield
-    generic_dialog.show_listener = None
-    generic_dialog.measurer = None
-    yes_no_cancel_dialog.show_listener = None
+    m.toolbar.repaint_listener = None
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_file_chooser_door():
-    """Shut the **file** choosers' two process-wide doors after every test.
-
-    `_no_leaked_dialog_door`'s caution — `CONTEXT.md`'s fifty-eighth — applied to the two
-    seams `ui/open_dialog.install` and `ui/save_dialog.install` fill, and it is here because
-    [#482](https://github.com/aseeber/PyFiji/issues/482) collected the debt in the way that
-    caution predicts: **the suite stopped at 24% and never finished.**
-
-    The mechanism is `_no_leaked_dialog_door`'s exactly, one seam over. Any module that
-    builds a `MainWindow` leaves `ij1/save_dialog.show_listener` pointing at
-    `ui/save_dialog._show`, and the first later test to call a no-argument `FileSaver` arm —
-    `tests/test_file_saver.py` has one and expects a **refusal** — emits on the `Marshal`
-    instead and waits on a `threading.Event` while a real `QFileDialog.getSaveFileName` sits
-    on somebody's screen. Alone the module passes; in the suite it hangs, which is the
-    failure mode that caution exists to forbid.
-
-    **Both doors, though only one has bitten.** `open_dialog`'s is the same shape and has
-    been safe only because no test drives `File ▸ Open...` after a window exists —
-    `tests/test_menu_marks.py` names that row as residue it deliberately does not click. A
-    guard that relied on the suite continuing not to would be the kind of luck this fixture
-    replaces.
-
-    **Three doors as of [#561](https://github.com/aseeber/PyFiji/issues/561)**, and the third
-    is the one with the most ways to be reached: `ij1/directory_chooser.show_listener` is
-    behind `IJ.getDirectory`'s `else` arm, so **any** title outside `ij1/ij.py`'s fourteen
-    opens it — from `Process ▸ Batch ▸ Measure...`'s first statement, from either folder
-    button of `Convert...`, and from anything a later row passes an unrecognised title. That
-    is a wider mouth than either of the two above, both of which need a named command. Left
-    `None`, `DirectoryChooser._choose` refuses by name and says which installer has not run.
-
-    With the doors `None`, all three classes refuse by name, which is a test failure a reader
-    can act on. After rather than before, like the fixtures around it, so a test that
-    installed a listener can still inspect what it captured.
-    """
-    from pyfiji.ij1 import directory_chooser, open_dialog, save_dialog
-
-    saved_default_dir = open_dialog.get_default_directory()
-    yield
-    open_dialog.show_listener = None
-    open_dialog.open_multiple_listener = None
-    save_dialog.show_listener = None
-    directory_chooser.reset()
-    open_dialog.set_default_directory(saved_default_dir)
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_application_door():
-    """Shut `ij.ImageJ`'s two process-wide doors after every test, and put its three flags
-    back ([#630](https://github.com/aseeber/PyFiji/issues/630)).
-
-    `_no_leaked_dialog_door`'s caution applied to the seams `File ▸ Quit` runs on, and this
-    is the one where what leaks would **end the pytest process**. Any module that builds a
-    `MainWindow` leaves `imagej.dispose_listener` pointing at the widget's `close` and
-    `imagej.exit_listener` at `QApplication.quit`; the next test to drive `Quit` — and
-    `tests/test_menus.py` walks the menu, so any later sweep over `BUILT_LABELS` reaches it
-    — would then hide somebody else's fixture window and ask Qt to leave its event loop.
-
-    `imagej.exit_when_quitting` is what stops that being fatal today: `ImageJ.java:764` sets
-    it in `main` and `pyfiji.__main__` is the only place in the tree that does, so the second
-    listener is unreachable in a test however the row is driven. **That is a reason to have
-    this fixture and not a reason to skip it** — it is one `exit_when_quitting = True` in a
-    future test away from being the failure mode `_no_leaked_file_chooser_door` records, and
-    the first listener leaks without any flag at all.
-
-    `imagej.reset` is the flags and not the doors, for the rule those fixtures state from
-    the other side: a door is `ui/`'s to open, so it is this file's to shut. After rather
-    than before, like the fixtures around it, so a test that installed a recorder can still
-    inspect what it captured.
-    """
-    from pyfiji.ij1 import imagej
-
-    yield
-    imagej.dispose_listener = None
-    imagej.exit_listener = None
-    imagej.exit_when_quitting = False
-    imagej.reset()
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_screen_door():
-    """Shut the **screen**'s process-wide door after every test
-    ([#599](https://github.com/aseeber/PyFiji/issues/599)).
-
-    `_no_leaked_dialog_door`'s caution again, and this is the one seam where what leaks is not
-    a hang or a dialog but a **photograph of the operator's desktop**. Any module that builds a
-    `MainWindow` leaves `ij1/screen_grabber.robot` pointing at `ui/screen_grabber._Robot` and
-    `gui.screen_bounds_listener` pointing at the window; the next test that drives
-    `Plugins ▸ Utilities ▸ Capture Screen` — `tests/test_menus.py` walks the menu, and any
-    later sweep over `BUILT_LABELS` reaches all three — would then grab 2560x1440 of whatever
-    is on screen and put it in an `ImagePlus`.
-
-    `docs/agents/measuring.md` keeps the screen behind the `desktop` lock and
-    `tests/test_screen_grabber_rows.py` asserts that no test in this tree reads it. Neither of
-    those is a mechanism; this fixture is. With both globals `None`, `new_robot` and
-    `gui.screen_bounds` refuse by name and say which installer has not run, which is a test
-    failure a reader can act on.
-
-    After rather than before, like the fixtures around it, so a test that installed a recorder
-    can still inspect what it captured.
-    """
-    from pyfiji.ij1 import gui, screen_grabber
-
-    yield
-    screen_grabber.robot = None
-    screen_grabber.reset()
-    gui.screen_bounds_listener = None
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_finder_door():
-    """Shut `command_finder`'s two process-wide doors after every test.
-
-    The same caution as `_no_leaked_dialog_door`'s, applied to the seam
-    [#321](https://github.com/aseeber/PyFiji/issues/321) added for
-    `Plugins ▸ Utilities ▸ Find Commands...`. Both globals leak in a way that is worse than a
-    stale value:
-
-    * `show_listener` is the door. A module that built a `MainWindow` leaves it installed, so a
-      later test running that row would open a **real Qt window** off a command thread — which
-      is `_no_leaked_dialog_door`'s own failure, one seam over.
-    * `frame` is `CommandFinder`'s static, and a stale one is the *silent* half: `run` raises an
-      existing finder and returns (`CommandFinder.java:441-442`), so a leaked non-`None` frame
-      makes the row do nothing at all in a later test — and a row that does nothing is exactly
-      what ADR 0018 §3 refuses to have, so it must not be reachable by test order either.
-
-    After rather than before, like the two fixtures above, so a test that installed a listener
-    can still inspect what it captured.
-    """
-    from pyfiji.ij1 import command_finder
-
-    yield
-    command_finder.show_listener = None
-    command_finder.frame = None
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_text_window_door():
+def _undo_text_window(m, saved):
     """Shut `ij.text.TextWindow`'s door after every test
     ([#483](https://github.com/aseeber/PyFiji/issues/483)).
 
@@ -748,132 +668,13 @@ def _no_leaked_text_window_door():
     before it paints. A leaked window paints; a leaked file door paints *and* reads whatever
     the last `path=` option pointed at.
     """
-    from pyfiji.ij1 import text_window
-    from pyfiji.ij1.ij import IJ
 
-    yield
-    text_window.show_listener = None
-    text_window.file_show_listener = None
-    IJ.set_text_panel(None)
+    m.text_window.show_listener = None
+    m.text_window.file_show_listener = None
+    m.IJ.set_text_panel(None)
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_control_panel_door():
-    """Shut `ControlPanel`'s `TreePanel` door after every test
-    ([#631](https://github.com/aseeber/PyFiji/issues/631)).
-
-    `_no_leaked_text_window_door`'s hazard one seam over, with a **narrower reach and a
-    longer reach-through**: one label comes through `control_panel.show_listener`, and the
-    window it opens can open more windows of its own class — a branch dragged out of the tree
-    is a second `TreePanel` through the same door. So a leak here is the first on this list
-    that could paint more than one window off one click.
-
-    There is no static to clear beside it. `ControlPanel` keeps its registry of panels on the
-    **instance** (`ControlPanel.java:33`) and `IJ.runPlugIn` builds one per click, which is
-    why two clicks leave two windows (`docs/wayfinder/window-census.order.tsv:7-8`) and why
-    there is nothing process-wide for a test to leave behind.
-    """
-    from pyfiji.ij1 import control_panel
-
-    yield
-    control_panel.show_listener = None
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_editor_door():
-    """Shut `ij.plugin.frame.Editor`'s door after every test
-    ([#495](https://github.com/aseeber/PyFiji/issues/495)).
-
-    `_no_leaked_text_window_door`'s hazard one seam over, and with a **wider** reach than that
-    one had when it was written: `editor.show_listener` is the door seven menu labels come
-    through — six rows of `ij.plugin.NewPlugin` and `Plugins ▸ Macros ▸ Edit...` — so any
-    module that builds a `MainWindow` leaves it installed for every test after it, and the
-    first one to run `Plugins ▸ New ▸ JavaScript` would open a real Qt window on somebody's
-    desktop off a command thread.
-
-    **Nine statics go with it**, which is more than either earlier door had to clear.
-    `editor.reset()` is the one call: `_instance` is the most recently activated editor,
-    `_n_windows`/`_xoffset`/`_yoffset` are the cascade `positionWindow` walks and a test that
-    opens two editors leaves the next test's first one ten pixels along, and `_default_dir` is
-    what `ij1/compiler.open:251` writes on every successful pick — so a test that drives
-    `Edit...` would otherwise seed the *next* test's chooser.
-
-    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
-    its reason: nothing should be able to open a window between the two statements.
-    """
-    from pyfiji.ij1 import editor
-
-    yield
-    editor.show_listener = None
-    editor.reset()
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_color_picker_door():
-    """Shut `ij.plugin.frame.ColorPicker`'s door after every test
-    ([#499](https://github.com/aseeber/PyFiji/issues/499)).
-
-    `_no_leaked_editor_door`'s hazard one seam over and with the **narrowest** reach of the
-    four — one menu label, `Image ▸ Color ▸ Color Picker...` — but the same two failures, and
-    they are the two this family exists for:
-
-    * `show_listener` is the door. Any module that builds a `MainWindow` leaves it installed
-      for every test after it, and the first one to run that row would open a real Qt dialog on
-      somebody's desktop off a command thread.
-    * `instance` is `ColorPicker.java:19`'s static and is the **silent** half. `run` raises an
-      existing picker and returns (`:26-29`), so a leaked non-`None` instance makes the row do
-      nothing at all in a later test — `_no_leaked_finder_door`'s `frame` exactly, and what
-      ADR 0018 §3 refuses to have reachable by test order.
-
-    Written in the same commit as the window, which is #482's rule and the reason the three
-    fixtures above it were each written after a suite-wide failure rather than before one. The
-    door first and the static after, which is `_no_leaked_text_window_door`'s order and its
-    reason: nothing should be able to open a window between the two statements.
-    """
-    from pyfiji.ij1 import color_picker
-
-    yield
-    color_picker.show_listener = None
-    color_picker.instance = None
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_roi_manager_door():
-    """Shut `ij.plugin.frame.RoiManager`'s door after every test
-    ([#537](https://github.com/aseeber/PyFiji/issues/537)).
-
-    `_no_leaked_color_picker_door`'s two hazards one seam over, and the **static half is the
-    one that bites** where in every earlier door it was the quiet one:
-
-    * `show_listener` is the door three menu labels come through —
-      `Analyze ▸ Tools ▸ ROI Manager...` and the two `Image ▸ Overlay` rows, which reach it by
-      way of `OverlayCommands.to_roi_manager`'s `new RoiManager()`. A leaked one opens a real
-      Qt window off a command thread, which is this family's standing reason.
-    * `instance` is `RoiManager.java:43`'s static, and **three rows of this tree fork on it**:
-      `RoiManager.run` raises an existing window and returns (`:89-92`), `From ROI Manager`'s
-      whole committed cell is the arm `getInstance2()==null` takes, and `To ROI Manager`
-      builds a manager only when it is null. So a test that opened one and did not close it
-      would flip `command-effects.tsv:239`'s cell for every test after it — a leaked static
-      that changes a *reference comparison* rather than merely making a row quiet, which is
-      one worse than `_no_leaked_finder_door`'s `frame` and `color_picker.instance`.
-    * `error_message` goes with it (`:73`), through `roi_manager.reset_statics`, which is
-      `binary.reset_statics`' arrangement: a Java static is per-JVM and a pytest process is
-      not.
-
-    Written in the same commit as the window, which is #482's rule and the one the four
-    fixtures above it were each written *after* a suite-wide failure rather than before one.
-    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
-    its reason: nothing should be able to open a window between the two statements.
-    """
-    from pyfiji.ij1 import roi_manager
-
-    yield
-    roi_manager.show_listener = None
-    roi_manager.reset_statics()
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_sync_windows_door():
+def _undo_sync_windows(m, saved):
     """Shut `ij.plugin.frame.SyncWindows`' door after every test
     ([#547](https://github.com/aseeber/PyFiji/issues/547)).
 
@@ -903,224 +704,84 @@ def _no_leaked_sync_windows_door():
     here: `_no_leaked_event_listeners` below already empties both, and a second clearer would
     make the first one's failure invisible.
     """
-    from pyfiji.ij1 import sync_windows
 
-    yield
-    sync_windows.show_listener = None
-    sync_windows.instance = None
-    sync_windows.location = None
+    m.sync_windows.show_listener = None
+    m.sync_windows.instance = None
+    m.sync_windows.location = None
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_fitter_door():
-    """Shut `ij.plugin.frame.Fitter`'s door after every test
-    ([#588](https://github.com/aseeber/PyFiji/issues/588)).
+def _undo_screen(m, saved):
+    """Shut the **screen**'s process-wide door after every test
+    ([#599](https://github.com/aseeber/PyFiji/issues/599)).
 
-    **The one member of this family with no `instance` static to clear**, which is the whole
-    of what makes this row different from the two above it: `Fitter.java:36-39` declares `cf`,
-    `fitType` and `equation` and no singleton, so there is no handle a later test could find
-    a leaked window through. That makes the *door* the only hazard — and a worse one than
-    usual, because `Fitter.run` has no guard above it, so a leaked listener opens a real Qt
-    window on **every** click of the row rather than on the first.
+    `_no_leaked_dialog_door`'s caution again, and this is the one seam where what leaks is not
+    a hang or a dialog but a **photograph of the operator's desktop**. Any module that builds a
+    `MainWindow` leaves `ij1/screen_grabber.robot` pointing at `ui/screen_grabber._Robot` and
+    `gui.screen_bounds_listener` pointing at the window; the next test that drives
+    `Plugins ▸ Utilities ▸ Capture Screen` — `tests/test_menus.py` walks the menu, and any
+    later sweep over `BUILT_LABELS` reaches all three — would then grab 2560x1440 of whatever
+    is on screen and put it in an `ImagePlus`.
 
-    The three statics go through `fitter.reset_statics` for `binary.reset_statics`' reason,
-    and one of them is read from outside any window: `applyFunction:175` forks on `cf==null`,
-    so a test that fitted and did not reset would make the *"No function available"* arm
-    unreachable for every test after it — the same shape as `roi_manager.instance` flipping a
-    reference comparison, one row down the same submenu.
+    `docs/agents/measuring.md` keeps the screen behind the `desktop` lock and
+    `tests/test_screen_grabber_rows.py` asserts that no test in this tree reads it. Neither of
+    those is a mechanism; this fixture is. With both globals `None`, `new_robot` and
+    `gui.screen_bounds` refuse by name and say which installer has not run, which is a test
+    failure a reader can act on.
 
-    The door first and the statics after, `_no_leaked_text_window_door`'s order and its
-    reason: nothing should be able to open a window between the two statements.
+    After rather than before, like the fixtures around it, so a test that installed a recorder
+    can still inspect what it captured.
     """
-    from pyfiji.ij1 import fitter
 
-    yield
-    fitter.show_listener = None
-    fitter.reset_statics()
+    m.screen_grabber.robot = None
+    m.screen_grabber.reset()
+    m.gui.screen_bounds_listener = None
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_toolbar_door():
-    """Shut `ij.gui.Toolbar`'s door after every test
-    ([#539](https://github.com/aseeber/PyFiji/issues/539)).
+def _undo_roi_manager(m, saved):
+    """Shut `ij.plugin.frame.RoiManager`'s door after every test
+    ([#537](https://github.com/aseeber/PyFiji/issues/537)).
 
-    **The quietest member of this family and the only one whose leak paints no window.**
-    `toolbar.repaint_listener` is `Toolbar.getInstance()`'s far end, and the thing that comes
-    through it is a rectangle rather than a dialog — so a leaked one does not open anything on
-    anybody's desktop. What it does instead is ask a `QWidget` belonging to a dead `MainWindow`
-    to repaint, from whatever thread the next test's `Edit ▸ Options ▸ Roi Defaults...` runs
-    on, which is the same Qt rule broken in a way nothing in the suite can see.
+    `_no_leaked_color_picker_door`'s two hazards one seam over, and the **static half is the
+    one that bites** where in every earlier door it was the quiet one:
 
-    The *readable* failure is the other direction and it is why this exists: `repaint_tool`'s
-    null arm (`Toolbar.java:1071`) is ij1's own `--headless` behaviour and PyFiji's
-    *no-`MainWindow`* behaviour, and a test asserting that a row paints nothing would pass or
-    fail on whether an earlier module had built a window. ADR 0018 §3's rule — nothing
-    reachable by test order — applied to a listener whose two states are *silently does
-    nothing* and *silently does something*.
+    * `show_listener` is the door three menu labels come through —
+      `Analyze ▸ Tools ▸ ROI Manager...` and the two `Image ▸ Overlay` rows, which reach it by
+      way of `OverlayCommands.to_roi_manager`'s `new RoiManager()`. A leaked one opens a real
+      Qt window off a command thread, which is this family's standing reason.
+    * `instance` is `RoiManager.java:43`'s static, and **three rows of this tree fork on it**:
+      `RoiManager.run` raises an existing window and returns (`:89-92`), `From ROI Manager`'s
+      whole committed cell is the arm `getInstance2()==null` takes, and `To ROI Manager`
+      builds a manager only when it is null. So a test that opened one and did not close it
+      would flip `command-effects.tsv:239`'s cell for every test after it — a leaked static
+      that changes a *reference comparison* rather than merely making a row quiet, which is
+      one worse than `_no_leaked_finder_door`'s `frame` and `color_picker.instance`.
+    * `error_message` goes with it (`:73`), through `roi_manager.reset_statics`, which is
+      `binary.reset_statics`' arrangement: a Java static is per-JVM and a pytest process is
+      not.
 
-    There is no static beside it, which is the one way this door is simpler than the seven
-    `_no_leaked_*` fixtures above: ij1's `Toolbar.instance` **is** the component, so the
-    listener is both halves at once, where `color_picker` and `roi_manager` each need a door
-    *and* a static reset.
+    Written in the same commit as the window, which is #482's rule and the one the four
+    fixtures above it were each written *after* a suite-wide failure rather than before one.
+    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
+    its reason: nothing should be able to open a window between the two statements.
     """
-    from pyfiji.ij1 import toolbar
 
-    yield
-    toolbar.repaint_listener = None
+    m.roi_manager.show_listener = None
+    m.roi_manager.reset_statics()
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_printer_door():
+def _undo_printer(m, saved):
     """Shut `ij.plugin.filter.Printer`'s door after every test (Batch 22, `#651`).
 
     `MainWindow.__init__` installs `ui/printer_qt.install(self)` onto
     `ij1/printer.print_listener`; clearing it (and resetting printer statics) after every test
     ensures no subsequent test running `File > Print...` can reach `QPrintDialog.exec()`.
     """
-    from pyfiji.ij1 import printer
 
-    yield
-    printer.print_listener = None
-    printer.reset()
+    m.printer.print_listener = None
+    m.printer.reset()
 
 
-@pytest.fixture(autouse=True)
-def _no_leaked_clipboard_door():
-    """Shut `ij.plugin.Clipboard`'s system-clipboard door after every test (Batch 34).
-
-    `ui/clipboard.install()` installs a `_Board()` bound to `command_thread.marshal()` onto
-    `ij1/clipboard.system_clipboard`; resetting `system_clipboard` and `_text_clipboard` after
-    every test ensures no stale `_Board()` survives when `test_command_marshal.py` resets
-    `command_thread._marshal`.
-    """
-    from pyfiji.ij1 import clipboard
-
-    yield
-    clipboard.system_clipboard = None
-    clipboard._text_clipboard = None
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_b35_state():
-    """Reset lightweight Batch 35/36/37 session slots and IJ status-bar protection around every test."""
-    from pyfiji.ij1 import (
-        color_thresholder,
-        function_finder,
-        functions,
-        html_dialog,
-        image_window,
-        overlay_commands,
-        plot_window,
-        roi as roi_mod,
-    )
-    from pyfiji.ij1.ij import IJ
-
-    saved_roi_color = roi_mod.ROI_COLOR
-    color_thresholder.instance = None
-    IJ.protect_status_bar(False)
-    try:
-        yield
-    finally:
-        color_thresholder.instance = None
-        reg = getattr(IJ, "_plugin_registry", None)
-        if isinstance(reg, dict):
-            reg.clear()
-        IJ.protect_status_bar(False)
-        html_dialog.reset()
-        image_window.clear_next_location()
-        functions.reset_session_options()
-        functions.caps_lock_listener = None
-        plot_window.show_listener = None
-        plot_window.copy_text_listener = None
-        function_finder.show_listener = None
-        overlay_commands.default_roi = roi_mod.Roi(0, 0, 1, 1)
-        overlay_commands.default_roi.set_position(1)
-        roi_mod.set_color(saved_roi_color)
-        scripting_mod = sys.modules.get("pyfiji.ext.scripting")
-        if scripting_mod is not None and hasattr(scripting_mod, "unregister_python_extensions"):
-            scripting_mod.unregister_python_extensions()
-        pipeline_mod = sys.modules.get("pyfiji.ext.pipeline")
-        if pipeline_mod is not None and hasattr(pipeline_mod, "clear_custom_steps"):
-            pipeline_mod.clear_custom_steps()
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_event_listeners():
-    """Empty ij1's four listener registries after every test
-    ([#538](https://github.com/aseeber/PyFiji/issues/538)).
-
-    **The same hazard as the door fixtures above and a different shape**, which is why
-    it is its own fixture and not a line in one of them. A door is one slot: leaving it
-    installed lets a later test open a window. A registry is a *list*, and leaving an entry in
-    it lets a later test be **narrated** — `Plugins ▸ Utilities ▸ Monitor Events...` subscribes
-    one object to all four, and from then on every `ImagePlus.show`, every `flush`, every
-    rename, every selection change and **every command any later test runs** appends a line to
-    `IJ.logs`. Several tests in this suite assert `IJ.logs` by index or by length.
-
-    So this one is not a desktop hazard, it is an ordering hazard, and it is the **second**
-    fixture here whose failure mode is a *wrong assertion* rather than a hung suite.
-    `_no_leaked_toolbar_door` directly above is the first, and it got there the opposite way:
-    its leak paints no window because the thing on the far side of the door is a rectangle.
-    This one's leak paints no window because the thing on the far side is a **log line**.
-    The doors in this family exist to stop a window opening; the last two exist to stop a
-    later test reading a different answer, and that is a different fixture family wearing the
-    same name. **`_no_leaked_sync_windows_door` directly above is the first entry that is
-    both** — its `show_listener` opens a window and its `instance` is read by every selector
-    drag in the application, so a leak there narrates later tests the way a leaked registry
-    entry does. The four are
-    cleared rather than reset to a fresh object for `ij1/image_plus.clipboard`'s reason:
-    `image_plus._listeners` and `roi._listeners` are module globals that other modules read
-    through the module, so rebinding the name here would leave a live caller holding the old
-    list. `IJ.event_listeners` is an attribute of the one `Ij` instance and is cleared the
-    same way, for symmetry rather than necessity.
-
-    Nothing resets them *before* a test, which is the whole family's arrangement and its
-    reason: a test that subscribes should be able to look at what it registered.
-    """
-    from pyfiji.ij1 import executer, image_plus, roi
-    from pyfiji.ij1.ij import IJ
-
-    yield
-    IJ.event_listeners.clear()
-    executer._command_listeners.clear()
-    image_plus._listeners.clear()
-    roi._listeners.clear()
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_drawing_colours():
-    """Put `Toolbar`'s two colours and two values back after every test
-    ([#612](https://github.com/aseeber/PyFiji/issues/612)).
-
-    **They were constants until #612 and they are statics now.**
-    `toolbar.FOREGROUND_COLOR` and `BACKGROUND_COLOR` are read once out of `IJ_Prefs.txt`
-    at import, and nothing could write them, so nothing had to put them back; the macro
-    built-ins `setForegroundColor(r,g,b)` and `setBackgroundColor(r,g,b)` opened
-    `Toolbar.setForegroundColor`/`setBackgroundColor` and with them the first door in this
-    port that changes what `Edit ▸ Fill`, `Edit ▸ Clear` and every `drawString` without an
-    explicit colour use.
-
-    The failure it prevents was real and was four tests away from its cause:
-    `macro-reference.tsv`'s `builtin:setbg_triple` case is `setBackgroundColor(4,5,6)`,
-    and after `--compare` ran it, `tests/test_clipboard.py`'s `Edit ▸ Cut` filled with
-    `(4,5,6)` on both specimens. A module-level constant that becomes writable is the same
-    hazard as a leaked registry entry — see `_no_leaked_event_listeners` — with the leak
-    one import away rather than one list away.
-
-    Saved on the way **in** rather than reset to a literal, because the right value is the
-    one `IJ_Prefs.txt` gave this session and a test that sets a preference should keep it.
-    """
-    from pyfiji.ij1 import toolbar
-
-    saved = (toolbar.FOREGROUND_COLOR, toolbar.BACKGROUND_COLOR,
-             toolbar.FOREGROUND_VALUE, toolbar.BACKGROUND_VALUE)
-    yield
-    (toolbar.FOREGROUND_COLOR, toolbar.BACKGROUND_COLOR,
-     toolbar.FOREGROUND_VALUE, toolbar.BACKGROUND_VALUE) = saved
-
-
-@pytest.fixture(autouse=True)
-def _no_leaked_interpreter_statics():
+def _undo_interpreter_statics(m, saved):
     """Clear `Interpreter.instance`, `batchMode` and the two image lists after every test
     ([#612](https://github.com/aseeber/PyFiji/issues/612)).
 
@@ -1160,15 +821,415 @@ def _no_leaked_interpreter_statics():
     Nothing resets them *before* a test, which is this family's arrangement and its
     reason — see `_no_leaked_event_listeners` above.
     """
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1.interpreter import Interpreter
 
-    yield
-    macro.batch_mode = False
-    macro.temp_show_mode = False
-    Interpreter.instance = None
-    Interpreter.imageTable = None
-    Interpreter.imageActivations = None
+    m.macro.batch_mode = False
+    m.macro.temp_show_mode = False
+    m.Interpreter.instance = None
+    m.Interpreter.imageTable = None
+    m.Interpreter.imageActivations = None
+
+
+def _undo_fitter(m, saved):
+    """Shut `ij.plugin.frame.Fitter`'s door after every test
+    ([#588](https://github.com/aseeber/PyFiji/issues/588)).
+
+    **The one member of this family with no `instance` static to clear**, which is the whole
+    of what makes this row different from the two above it: `Fitter.java:36-39` declares `cf`,
+    `fitType` and `equation` and no singleton, so there is no handle a later test could find
+    a leaked window through. That makes the *door* the only hazard — and a worse one than
+    usual, because `Fitter.run` has no guard above it, so a leaked listener opens a real Qt
+    window on **every** click of the row rather than on the first.
+
+    The three statics go through `fitter.reset_statics` for `binary.reset_statics`' reason,
+    and one of them is read from outside any window: `applyFunction:175` forks on `cf==null`,
+    so a test that fitted and did not reset would make the *"No function available"* arm
+    unreachable for every test after it — the same shape as `roi_manager.instance` flipping a
+    reference comparison, one row down the same submenu.
+
+    The door first and the statics after, `_no_leaked_text_window_door`'s order and its
+    reason: nothing should be able to open a window between the two statements.
+    """
+
+    m.fitter.show_listener = None
+    m.fitter.reset_statics()
+
+
+def _undo_finder(m, saved):
+    """Shut `command_finder`'s two process-wide doors after every test.
+
+    The same caution as `_no_leaked_dialog_door`'s, applied to the seam
+    [#321](https://github.com/aseeber/PyFiji/issues/321) added for
+    `Plugins ▸ Utilities ▸ Find Commands...`. Both globals leak in a way that is worse than a
+    stale value:
+
+    * `show_listener` is the door. A module that built a `MainWindow` leaves it installed, so a
+      later test running that row would open a **real Qt window** off a command thread — which
+      is `_no_leaked_dialog_door`'s own failure, one seam over.
+    * `frame` is `CommandFinder`'s static, and a stale one is the *silent* half: `run` raises an
+      existing finder and returns (`CommandFinder.java:441-442`), so a leaked non-`None` frame
+      makes the row do nothing at all in a later test — and a row that does nothing is exactly
+      what ADR 0018 §3 refuses to have, so it must not be reachable by test order either.
+
+    After rather than before, like the two fixtures above, so a test that installed a listener
+    can still inspect what it captured.
+    """
+
+    m.command_finder.show_listener = None
+    m.command_finder.frame = None
+
+
+def _undo_file_chooser(m, saved):
+    """Shut the **file** choosers' two process-wide doors after every test.
+
+    `_no_leaked_dialog_door`'s caution — `CONTEXT.md`'s fifty-eighth — applied to the two
+    seams `ui/open_dialog.install` and `ui/save_dialog.install` fill, and it is here because
+    [#482](https://github.com/aseeber/PyFiji/issues/482) collected the debt in the way that
+    caution predicts: **the suite stopped at 24% and never finished.**
+
+    The mechanism is `_no_leaked_dialog_door`'s exactly, one seam over. Any module that
+    builds a `MainWindow` leaves `ij1/save_dialog.show_listener` pointing at
+    `ui/save_dialog._show`, and the first later test to call a no-argument `FileSaver` arm —
+    `tests/test_file_saver.py` has one and expects a **refusal** — emits on the `Marshal`
+    instead and waits on a `threading.Event` while a real `QFileDialog.getSaveFileName` sits
+    on somebody's screen. Alone the module passes; in the suite it hangs, which is the
+    failure mode that caution exists to forbid.
+
+    **Both doors, though only one has bitten.** `open_dialog`'s is the same shape and has
+    been safe only because no test drives `File ▸ Open...` after a window exists —
+    `tests/test_menu_marks.py` names that row as residue it deliberately does not click. A
+    guard that relied on the suite continuing not to would be the kind of luck this fixture
+    replaces.
+
+    **Three doors as of [#561](https://github.com/aseeber/PyFiji/issues/561)**, and the third
+    is the one with the most ways to be reached: `ij1/directory_chooser.show_listener` is
+    behind `IJ.getDirectory`'s `else` arm, so **any** title outside `ij1/ij.py`'s fourteen
+    opens it — from `Process ▸ Batch ▸ Measure...`'s first statement, from either folder
+    button of `Convert...`, and from anything a later row passes an unrecognised title. That
+    is a wider mouth than either of the two above, both of which need a named command. Left
+    `None`, `DirectoryChooser._choose` refuses by name and says which installer has not run.
+
+    With the doors `None`, all three classes refuse by name, which is a test failure a reader
+    can act on. After rather than before, like the fixtures around it, so a test that
+    installed a listener can still inspect what it captured.
+    """
+
+    m.open_dialog.show_listener = None
+    m.open_dialog.open_multiple_listener = None
+    m.save_dialog.show_listener = None
+    m.directory_chooser.reset()
+    m.open_dialog.set_default_directory(saved["default_dir"])
+
+
+def _undo_event_listeners(m, saved):
+    """Empty ij1's four listener registries after every test
+    ([#538](https://github.com/aseeber/PyFiji/issues/538)).
+
+    **The same hazard as the door fixtures above and a different shape**, which is why
+    it is its own fixture and not a line in one of them. A door is one slot: leaving it
+    installed lets a later test open a window. A registry is a *list*, and leaving an entry in
+    it lets a later test be **narrated** — `Plugins ▸ Utilities ▸ Monitor Events...` subscribes
+    one object to all four, and from then on every `ImagePlus.show`, every `flush`, every
+    rename, every selection change and **every command any later test runs** appends a line to
+    `IJ.logs`. Several tests in this suite assert `IJ.logs` by index or by length.
+
+    So this one is not a desktop hazard, it is an ordering hazard, and it is the **second**
+    fixture here whose failure mode is a *wrong assertion* rather than a hung suite.
+    `_no_leaked_toolbar_door` directly above is the first, and it got there the opposite way:
+    its leak paints no window because the thing on the far side of the door is a rectangle.
+    This one's leak paints no window because the thing on the far side is a **log line**.
+    The doors in this family exist to stop a window opening; the last two exist to stop a
+    later test reading a different answer, and that is a different fixture family wearing the
+    same name. **`_no_leaked_sync_windows_door` directly above is the first entry that is
+    both** — its `show_listener` opens a window and its `instance` is read by every selector
+    drag in the application, so a leak there narrates later tests the way a leaked registry
+    entry does. The four are
+    cleared rather than reset to a fresh object for `ij1/image_plus.clipboard`'s reason:
+    `image_plus._listeners` and `roi._listeners` are module globals that other modules read
+    through the module, so rebinding the name here would leave a live caller holding the old
+    list. `IJ.event_listeners` is an attribute of the one `Ij` instance and is cleared the
+    same way, for symmetry rather than necessity.
+
+    Nothing resets them *before* a test, which is the whole family's arrangement and its
+    reason: a test that subscribes should be able to look at what it registered.
+    """
+
+    m.IJ.event_listeners.clear()
+    executer._command_listeners.clear()
+    m.image_plus._listeners.clear()
+    m.roi._listeners.clear()
+
+
+def _undo_editor(m, saved):
+    """Shut `ij.plugin.frame.Editor`'s door after every test
+    ([#495](https://github.com/aseeber/PyFiji/issues/495)).
+
+    `_no_leaked_text_window_door`'s hazard one seam over, and with a **wider** reach than that
+    one had when it was written: `editor.show_listener` is the door seven menu labels come
+    through — six rows of `ij.plugin.NewPlugin` and `Plugins ▸ Macros ▸ Edit...` — so any
+    module that builds a `MainWindow` leaves it installed for every test after it, and the
+    first one to run `Plugins ▸ New ▸ JavaScript` would open a real Qt window on somebody's
+    desktop off a command thread.
+
+    **Nine statics go with it**, which is more than either earlier door had to clear.
+    `editor.reset()` is the one call: `_instance` is the most recently activated editor,
+    `_n_windows`/`_xoffset`/`_yoffset` are the cascade `positionWindow` walks and a test that
+    opens two editors leaves the next test's first one ten pixels along, and `_default_dir` is
+    what `ij1/compiler.open:251` writes on every successful pick — so a test that drives
+    `Edit...` would otherwise seed the *next* test's chooser.
+
+    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
+    its reason: nothing should be able to open a window between the two statements.
+    """
+
+    m.editor.show_listener = None
+    m.editor.reset()
+
+
+def _undo_drawing_colours(m, saved):
+    """Put `Toolbar`'s two colours and two values back after every test
+    ([#612](https://github.com/aseeber/PyFiji/issues/612)).
+
+    **They were constants until #612 and they are statics now.**
+    `toolbar.FOREGROUND_COLOR` and `BACKGROUND_COLOR` are read once out of `IJ_Prefs.txt`
+    at import, and nothing could write them, so nothing had to put them back; the macro
+    built-ins `setForegroundColor(r,g,b)` and `setBackgroundColor(r,g,b)` opened
+    `Toolbar.setForegroundColor`/`setBackgroundColor` and with them the first door in this
+    port that changes what `Edit ▸ Fill`, `Edit ▸ Clear` and every `drawString` without an
+    explicit colour use.
+
+    The failure it prevents was real and was four tests away from its cause:
+    `macro-reference.tsv`'s `builtin:setbg_triple` case is `setBackgroundColor(4,5,6)`,
+    and after `--compare` ran it, `tests/test_clipboard.py`'s `Edit ▸ Cut` filled with
+    `(4,5,6)` on both specimens. A module-level constant that becomes writable is the same
+    hazard as a leaked registry entry — see `_no_leaked_event_listeners` — with the leak
+    one import away rather than one list away.
+
+    Saved on the way **in** rather than reset to a literal, because the right value is the
+    one `IJ_Prefs.txt` gave this session and a test that sets a preference should keep it.
+    """
+
+    (m.toolbar.FOREGROUND_COLOR, m.toolbar.BACKGROUND_COLOR,
+    m.toolbar.FOREGROUND_VALUE, m.toolbar.BACKGROUND_VALUE) = saved["colours"]
+
+
+def _undo_dialog(m, saved):
+    """Shut the **modal dialogs'** three process-wide doors after every test.
+
+    **`CONTEXT.md`'s fifty-eighth caution prescribed this fixture and #93 is what needed it.**
+    That caution says a suite whose subject can open a modal dialog needs an autouse fixture
+    clearing the door, *so a leak raises instead of blocking* — because the failure mode must
+    never be "the suite never finishes". It was written for `ij1/generic_dialog`'s own guard and
+    the fixture was never added, and `File ▸ New ▸ Image...` collected the debt: with the row
+    built, `test_undo.py`'s enumeration of `Commands`' unbuilt arms drove `Commands.run("new")`
+    into `NewImage.openImage`, `ui/generic_dialog`'s show listener was still installed by an
+    earlier module, and a **real Qt modal dialog** opened. The suite died two files later with
+    `Windows fatal exception: code 0x8001010d`.
+    </br>
+    Both globals go, and for different reasons. `show_listener` is the door itself — with it
+    `None`, `show_dialog` raises a `RuntimeError` naming both ways to install one, which is a
+    test failure a reader can act on. `measurer` is the layout's text measurer, and a module
+    that installed a crude stand-in would otherwise leave a *later* geometry assertion reading
+    7 px per character.
+
+    After rather than before, like `_fresh_menu_bar`, so a test that installed a listener can
+    still inspect what it captured.
+
+    **Three globals as of [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
+    third is the one this caution is most exactly about. `ij.gui.YesNoCancelDialog` has
+    **no** escape: `GenericDialog.showDialog` disposes without showing under macro options
+    (`GenericDialog.java:1509-1512`) and `IJ.showMessage` prints to the console with no
+    application (`IJ.java:816-817`), so either of those two can leak and still finish.
+    This one cannot — its three buttons *are* its return value — so a leaked listener is a
+    real modal window and a `wait()` that only a person can end. Left `None`, the
+    constructor raises a `RuntimeError` naming both ways to install one, which is a test
+    failure a reader can act on.
+
+    `ij1/ij.setup_dialog`'s stack arm reaches it, which is why this matters beyond the one
+    row that names the class: **every** `PlugInFilter` clicked on a stack ends there.
+    """
+
+    m.generic_dialog.show_listener = None
+    m.generic_dialog.measurer = None
+    m.yes_no_cancel_dialog.show_listener = None
+
+
+def _undo_control_panel(m, saved):
+    """Shut `ControlPanel`'s `TreePanel` door after every test
+    ([#631](https://github.com/aseeber/PyFiji/issues/631)).
+
+    `_no_leaked_text_window_door`'s hazard one seam over, with a **narrower reach and a
+    longer reach-through**: one label comes through `control_panel.show_listener`, and the
+    window it opens can open more windows of its own class — a branch dragged out of the tree
+    is a second `TreePanel` through the same door. So a leak here is the first on this list
+    that could paint more than one window off one click.
+
+    There is no static to clear beside it. `ControlPanel` keeps its registry of panels on the
+    **instance** (`ControlPanel.java:33`) and `IJ.runPlugIn` builds one per click, which is
+    why two clicks leave two windows (`docs/wayfinder/window-census.order.tsv:7-8`) and why
+    there is nothing process-wide for a test to leave behind.
+    """
+
+    m.control_panel.show_listener = None
+
+
+def _undo_color_picker(m, saved):
+    """Shut `ij.plugin.frame.ColorPicker`'s door after every test
+    ([#499](https://github.com/aseeber/PyFiji/issues/499)).
+
+    `_no_leaked_editor_door`'s hazard one seam over and with the **narrowest** reach of the
+    four — one menu label, `Image ▸ Color ▸ Color Picker...` — but the same two failures, and
+    they are the two this family exists for:
+
+    * `show_listener` is the door. Any module that builds a `MainWindow` leaves it installed
+      for every test after it, and the first one to run that row would open a real Qt dialog on
+      somebody's desktop off a command thread.
+    * `instance` is `ColorPicker.java:19`'s static and is the **silent** half. `run` raises an
+      existing picker and returns (`:26-29`), so a leaked non-`None` instance makes the row do
+      nothing at all in a later test — `_no_leaked_finder_door`'s `frame` exactly, and what
+      ADR 0018 §3 refuses to have reachable by test order.
+
+    Written in the same commit as the window, which is #482's rule and the reason the three
+    fixtures above it were each written after a suite-wide failure rather than before one. The
+    door first and the static after, which is `_no_leaked_text_window_door`'s order and its
+    reason: nothing should be able to open a window between the two statements.
+    """
+
+    m.color_picker.show_listener = None
+    m.color_picker.instance = None
+
+
+def _undo_clipboard(m, saved):
+    """Shut `ij.plugin.Clipboard`'s system-clipboard door after every test (Batch 34).
+
+    `ui/clipboard.install()` installs a `_Board()` bound to `command_thread.marshal()` onto
+    `ij1/clipboard.system_clipboard`; resetting `system_clipboard` and `_text_clipboard` after
+    every test ensures no stale `_Board()` survives when `test_command_marshal.py` resets
+    `command_thread._marshal`.
+    """
+
+    m.clipboard.system_clipboard = None
+    m.clipboard._text_clipboard = None
+
+
+def _undo_b35_state(m, saved):
+    """Reset lightweight Batch 35/36/37 session slots and IJ status-bar protection around every test."""
+
+    m.color_thresholder.instance = None
+    reg = getattr(m.IJ, "_plugin_registry", None)
+    if isinstance(reg, dict):
+        reg.clear()
+    m.IJ.protect_status_bar(False)
+    m.html_dialog.reset()
+    m.image_window.clear_next_location()
+    m.functions.reset_session_options()
+    m.functions.caps_lock_listener = None
+    m.plot_window.show_listener = None
+    m.plot_window.copy_text_listener = None
+    m.function_finder.show_listener = None
+    m.overlay_commands.default_roi = m.roi.Roi(0, 0, 1, 1)
+    m.overlay_commands.default_roi.set_position(1)
+    m.roi.set_color(saved["roi_color"])
+    scripting_mod = sys.modules.get("pyfiji.ext.scripting")
+    if scripting_mod is not None and hasattr(scripting_mod, "unregister_python_extensions"):
+        scripting_mod.unregister_python_extensions()
+    pipeline_mod = sys.modules.get("pyfiji.ext.pipeline")
+    if pipeline_mod is not None and hasattr(pipeline_mod, "clear_custom_steps"):
+        pipeline_mod.clear_custom_steps()
+
+
+def _undo_application(m, saved):
+    """Shut `ij.ImageJ`'s two process-wide doors after every test, and put its three flags
+    back ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+
+    `_no_leaked_dialog_door`'s caution applied to the seams `File ▸ Quit` runs on, and this
+    is the one where what leaks would **end the pytest process**. Any module that builds a
+    `MainWindow` leaves `imagej.dispose_listener` pointing at the widget's `close` and
+    `imagej.exit_listener` at `QApplication.quit`; the next test to drive `Quit` — and
+    `tests/test_menus.py` walks the menu, so any later sweep over `BUILT_LABELS` reaches it
+    — would then hide somebody else's fixture window and ask Qt to leave its event loop.
+
+    `imagej.exit_when_quitting` is what stops that being fatal today: `ImageJ.java:764` sets
+    it in `main` and `pyfiji.__main__` is the only place in the tree that does, so the second
+    listener is unreachable in a test however the row is driven. **That is a reason to have
+    this fixture and not a reason to skip it** — it is one `exit_when_quitting = True` in a
+    future test away from being the failure mode `_no_leaked_file_chooser_door` records, and
+    the first listener leaks without any flag at all.
+
+    `imagej.reset` is the flags and not the doors, for the rule those fixtures state from
+    the other side: a door is `ui/`'s to open, so it is this file's to shut. After rather
+    than before, like the fixtures around it, so a test that installed a recorder can still
+    inspect what it captured.
+    """
+
+    m.imagej.dispose_listener = None
+    m.imagej.exit_listener = None
+    m.imagej.exit_when_quitting = False
+    m.imagej.reset()
+
+
+_UNDO_STEPS = (
+    _undo_toolbar,
+    _undo_text_window,
+    _undo_sync_windows,
+    _undo_screen,
+    _undo_roi_manager,
+    _undo_printer,
+    _undo_interpreter_statics,
+    _undo_fitter,
+    _undo_finder,
+    _undo_file_chooser,
+    _undo_event_listeners,
+    _undo_editor,
+    _undo_drawing_colours,
+    _undo_dialog,
+    _undo_control_panel,
+    _undo_color_picker,
+    _undo_clipboard,
+    _undo_b35_state,
+    _undo_application,
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_ij1_state():
+    """Shut every door the `_undo_*` steps above close, after each test; nineteen fixtures as one.
+
+    What each step resets, and why, is on its own docstring. This function owns only what
+    must be read *before* the test (the Roi colour, the toolbar's colours and values, and
+    the open dialog's default directory) and the ordering:
+
+    * setup, in the old alphabetical order: the b35 slots, then the drawing colours, then the
+      file chooser's default directory;
+    * teardown, every step in the reverse order, **each one isolated**: pytest ran the
+      separate fixtures' teardowns independently, so one raising did not stop the rest. The
+      first error is re-raised once every step has run. The old `_no_leaked_b35_state` ran in
+      a `try/finally`, and so does this, so a failing test still reaches every reset.
+
+    After rather than before, like the family: a test that installed a recorder can still
+    inspect what it captured.
+    """
+    m = _ij1_state_modules()
+    saved = {"roi_color": m.roi.ROI_COLOR}
+    # `_no_leaked_b35_state`'s setup.
+    m.color_thresholder.instance = None
+    m.IJ.protect_status_bar(False)
+    # `_no_leaked_drawing_colours`' setup: saved on the way in, not reset to a literal.
+    saved["colours"] = (m.toolbar.FOREGROUND_COLOR, m.toolbar.BACKGROUND_COLOR,
+                        m.toolbar.FOREGROUND_VALUE, m.toolbar.BACKGROUND_VALUE)
+    # `_no_leaked_file_chooser_door`'s setup.
+    saved["default_dir"] = m.open_dialog.get_default_directory()
+    try:
+        yield
+    finally:
+        first_error = None
+        for step in _UNDO_STEPS:
+            try:
+                step(m, saved)
+            except BaseException as exc:  # run every step; the first error is re-raised below
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
 
 
 @pytest.fixture(autouse=True)
