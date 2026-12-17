@@ -331,6 +331,37 @@ def reference_findings() -> list[str]:
     return findings
 
 
+def findings(rows: list[tuple[str, ...]] | None = None, *,
+             footgun_dirs: list[str] | None = None) -> list[str]:
+    """Every offline `--check` finding, tagged: footgun, then the committed table's shape."""
+    bad: list[str] = []
+    dirs = footgun() if footgun_dirs is None else footgun_dirs
+    for d in dirs:
+        if (pathlib.Path(d) / "IJ_Prefs.txt").exists():
+            bad.append(f"footgun: {d}\\IJ_Prefs.txt exists -- it captures every instrument run from there")
+    if rows is None:
+        try:
+            rows = read_reference()
+        except SystemExit as exc:
+            bad.append(f"missing-ref: {exc}")
+            return bad
+    good = []
+    for r in rows:
+        if len(r) != len(HEADER):
+            bad.append(f"malformed: row {r!r}")
+        else:
+            good.append(r)
+    present = {(r[0], r[1]) for r in good}
+    for condition, _ in CONDITIONS:
+        for arm in ARMS:
+            if (condition, arm) not in present:
+                bad.append(f"missing-arm: {condition}/{arm}: no committed rows -- run --measure")
+    for c, a, k, v in good:
+        if k == "error" and v != "<none>":
+            bad.append(f"probe-error: {c}/{a}: committed error {v!r}")
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--measure", action="store_true", help="take the six jjs readings, ~4 s")
@@ -346,8 +377,8 @@ def main(argv=None) -> int:
         ap.error("one of --measure, --measure-launch, --compare, --check, --live-jjs")
     live = args.live_jjs or os.environ.get("PYFIJI_LIVE_FIJI") == "1"
 
-    findings = footgun_findings()
-    for line in findings:
+    footguns = [] if args.check else footgun_findings()
+    for line in footguns:
         print(f"FOOTGUN: {line}")
 
     def report(rows):
@@ -369,15 +400,15 @@ def main(argv=None) -> int:
         report(rows)
     bad = 0
     if args.check:
-        shape = reference_findings()
+        shape = findings()
         for line in shape:
-            print(f"REFERENCE: {line}")
+            print(f"FOOTGUN: {line}" if line.startswith("footgun:") else f"REFERENCE: {line}")
         bad += len(shape)
     if args.compare or args.live_jjs or (args.check and live):
         bad += compare()
     elif args.check:
         print("DECLINED jjs: not run -- pass --live-jjs or set PYFIJI_LIVE_FIJI=1")
-    if args.check and findings:
+    if footguns:
         return 1
     return 1 if bad else 0
 

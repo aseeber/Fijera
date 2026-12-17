@@ -40,6 +40,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 #: is not the statement.
 BARE_CHECK = "needs: --ijpath <install>"
 
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TARGET = os.path.join(HERE, "docs", "wayfinder", "jar-plugins.tsv")
+
 HEADER = "kind\tjar\tarm\tmenu\tlabel\tclass\n"
 
 #: What the team's install yields, so a reader meets the numbers before the 400 rows.
@@ -108,14 +111,38 @@ def render(ijpath):
     return HEADER + body
 
 
+def findings(ijpath=None, *, target=None) -> list[str]:
+    """`--check` as a list: empty when the committed listing is `ijpath`'s own."""
+    bad: list[str] = []
+    target_path = TARGET if target is None else str(target)
+    if not ijpath:
+        bad.append("missing-ijpath: --check needs --ijpath <install>")
+        return bad
+    if not os.path.isdir(ijpath):
+        bad.append(f"missing-dir: no install directory at {ijpath}")
+        return bad
+    if not os.path.isfile(target_path):
+        bad.append(f"missing-target: committed listing missing at {target_path}")
+        return bad
+    fresh = render(str(ijpath))
+    with open(target_path, encoding="utf-8", newline="") as fh:
+        have = fh.read()
+    if fresh != have:
+        f, h = fresh.splitlines(), have.splitlines()
+        first = next((i + 1 for i, (a, b) in enumerate(zip(h, f, strict=False)) if a != b),
+                     min(len(h), len(f)) + 1)
+        bad.append(f"mismatch: committed {len(h)} lines != rebuilt {len(f)} lines "
+                   f"(first difference at line {first})")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ijpath", help="the install to read")
     ap.add_argument("--check", action="store_true",
                     help="rebuild and compare against the committed file")
     args = ap.parse_args(argv)
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    target = os.path.join(here, "docs", "wayfinder", "jar-plugins.tsv")
+    target = TARGET
     if args.check:
         if not args.ijpath:
             ap.error("--check needs --ijpath: it compares the committed listing "
