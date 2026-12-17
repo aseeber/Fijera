@@ -262,6 +262,17 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_image_census.py",
     "tests/test_empty_cells.py",
     "tests/test_outside_jvm.py",
+    # Admitted in Stage 14 (W68-2): 5 pure-offline files verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (237 passed,
+    # 0 failures, 0 skips each way, slowest call 0.26 s). Rejected: test_menu_census (one
+    # conditional skip: the pinned ij1 source is not unpacked), test_command_effects_join (its
+    # --check compares the rendered join to committed .tsv/JS files not pinned -text, so a CRLF
+    # checkout can change the comparison, and it carries two skipif guards).
+    "tests/test_image_stack_coerce.py",
+    "tests/test_fiji_hooks_cache.py",
+    "tests/test_scijava_index_cache.py",
+    "tests/test_menus_jar_cache.py",
+    "tests/test_hdf5_writer_survey.py",
 )
 
 
@@ -364,7 +375,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 344, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 349, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
