@@ -3743,6 +3743,10 @@ class Tree:
         self.base = self._bases()
         self.mentions = self._mentions()
         self.edges = self._edges()
+        #: Per-`Tree` memos of the two pure readings of this tree that every `calibrate` repeats
+        #: per row. Instance state, so a planted `Tree` never inherits the real tree's answers.
+        self._class_reach_cache: dict[str, frozenset[str]] = {}
+        self._class_text_cache: dict[str, str] = {}
 
     #: A top-level class declared *beside* another in the same file. `_classes` is one class
     #: per `.java` path, so these have no node at all and `_resolve` answers `None` for them —
@@ -4103,7 +4107,9 @@ class Tree:
         sketch scanned for a mechanism's *name*, and `IJ.showMessageWithCancel` is named by its
         method while `new SaveDialog(` is named by its class.
         """
-        text = "\n".join(self.lines.get(klass, ()))
+        text = self._class_text_cache.get(klass)
+        if text is None:
+            text = self._class_text_cache[klass] = "\n".join(self.lines.get(klass, ()))
         for site, method in SITES[mechanism]:
             simple = site.rsplit(".", 1)[1]
             if simple != klass.rsplit(".", 1)[1] and re.search(rf"\b{simple}\b", text):
@@ -4113,13 +4119,16 @@ class Tree:
         return False
 
     def class_reach(self, klass: str) -> set[str]:
-        seen, stack = {klass}, [klass]
-        while stack:
-            for nxt in self.mentions.get(stack.pop(), ()):
-                if nxt not in seen:
-                    seen.add(nxt)
-                    stack.append(nxt)
-        return seen
+        cached = self._class_reach_cache.get(klass)
+        if cached is None:
+            seen, stack = {klass}, [klass]
+            while stack:
+                for nxt in self.mentions.get(stack.pop(), ()):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            cached = self._class_reach_cache[klass] = frozenset(seen)
+        return set(cached)
 
     def walk(self, klass: str, arg: str, *, guards: bool, sealed: bool = False,
              partial: bool = False, boundary=None
@@ -4142,7 +4151,11 @@ class Tree:
         `None` key it read the previous test's answer and reported the clause as not firing. A
         memo keyed on a defaulted callable is keyed on nothing.
         """
-        return self._walk(klass, arg, guards, sealed, partial, boundary or barrier)
+        # A parameter the walk never reads must not be part of its key: `arg` is read only by a
+        # guard test and `boundary` only when sealed, so the unguarded and unsealed readings
+        # share one walk per arm instead of one per row and per planted boundary.
+        return self._walk(klass, arg if guards else "", guards, sealed, partial,
+                          (boundary or barrier) if sealed else None)
 
     @functools.cache  # noqa: B019 -- the memo is per-run; the walker dies with the process
     def _walk(self, klass: str, arg: str, guards: bool, sealed: bool, partial: bool, boundary
@@ -4161,15 +4174,23 @@ class Tree:
         dist: dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]] = \
             {s: (0, None, 0) for s in seeds}
         queue = collections.deque(seeds)
+        edges, completions = self.edges, self.completions
+        no_edges: dict = {}
+        verdicts: dict = {}  # guard -> admits(guard, arg), for this walk's one `arg`
         while queue:
             node = queue.popleft()
-            for (target, guard), lineno in self.edges.get(node, {}).items():
+            reached = dist[node][0] + 1
+            for (target, guard), lineno in edges.get(node, no_edges).items():
                 if target in dist:
                     continue
-                if guards and not admits(guard, arg):
-                    continue
-                dist[target] = (dist[node][0] + 1, node, lineno)
-                if partial and target in self.completions:
+                if guards and guard is not None:
+                    ok = verdicts.get(guard)
+                    if ok is None:
+                        ok = verdicts[guard] = admits(guard, arg)
+                    if not ok:
+                        continue
+                dist[target] = (reached, node, lineno)
+                if partial and target in completions:
                     continue
                 if sealed and boundary(target):
                     continue

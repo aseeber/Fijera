@@ -22,7 +22,6 @@ THREE TIERS, AND THE THIRD IS THE POINT
 from __future__ import annotations
 
 import contextlib
-import copy
 import functools
 import io
 import pathlib
@@ -83,7 +82,7 @@ def _memoised_calibrate(real):
                consulted_ids, consulted_values)
         if key not in seen:
             seen[key] = (tree, refs, real(tree, population))
-        return copy.deepcopy(seen[key][2])
+        return [dict(row) for row in seen[key][2]]
     return wrapper
 
 
@@ -1247,6 +1246,18 @@ def test_the_sealed_keeps_clause_fires_alone_when_its_row_leaves_the_reference(t
     assert "no longer holds" in found[0]
 
 
+_SEALED_HOPS = frozenset({("ij.plugin.Clipboard", "showSystemClipboard")})
+_SEALED_BARRIERS: dict = {}
+
+
+def _sealed_barrier(real):
+    """`real` with `_SEALED_HOPS` sealed, built once per distinct `real` and held with it."""
+    if real not in _SEALED_BARRIERS:
+        _SEALED_BARRIERS[real] = (
+            lambda node: True if node in _SEALED_HOPS else real(node))
+    return _SEALED_BARRIERS[real]
+
+
 def _seal_the_witness_away(monkeypatch):
     """Make `CircularRoiMaker.showDialog` a barrier — the exact defect #193 was written for.
 
@@ -1317,8 +1328,9 @@ def _seal_the_witness_away(monkeypatch):
     monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY,))
     monkeypatch.setattr(mr, "SITES", {_RETIRED_WINDOW_NAME: _RETIRED_WINDOW_SITES})
     monkeypatch.setattr(mr, "SEALED_KEEPS", ("System Clipboard", _RETIRED_WINDOW_NAME))
-    hops = {("ij.plugin.Clipboard", "showSystemClipboard")}
-    monkeypatch.setattr(mr, "barrier", lambda node: True if node in hops else real(node))
+    # One wrapper per `real`, so two tests planting the same fault share an `id(mr.barrier)` and
+    # `_what_calibrate_consults` lets the second hit `_memoised_calibrate`'s first answer.
+    monkeypatch.setattr(mr, "barrier", _sealed_barrier(real))
 
 
 def test_the_sealed_keeps_clause_fires_alone_when_the_witness_is_sealed_away(tree, monkeypatch):
