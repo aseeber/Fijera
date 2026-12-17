@@ -522,3 +522,250 @@ def test_qc_preview_retained_memory_is_bounded_for_large_images() -> None:
     full_res_bytes = n_items * 4096 * 4096 * 2  # ~3.13 GiB held by the old path
     assert per_item * n_items < 16 * 1024 * 1024
     assert per_item * n_items * 100 < full_res_bytes
+
+
+# --- w54-3: bit-exact parity of the pure-NumPy fast paths against the original formulas ---
+
+
+def _ref_to_uint8_rgb(arr: np.ndarray, *, normalize: bool) -> np.ndarray:
+    """The pre-w54-3 `_to_uint8_rgb`: repeat to 3 channels first, float64 + isfinite always."""
+    if arr.ndim == 2:
+        rgb = np.repeat(arr[..., None], 3, axis=2)
+    elif arr.ndim == 3 and arr.shape[2] == 3:
+        rgb = arr
+    else:
+        rgb = np.repeat(arr, 3, axis=2)
+    if not normalize:
+        if rgb.dtype == np.uint8:
+            return rgb.copy()
+        if rgb.dtype == np.bool_:
+            return np.where(rgb, np.uint8(255), np.uint8(0))
+        if rgb.dtype == np.uint16:
+            scaled = np.rint(rgb.astype(np.float64) * (255.0 / 65535.0))
+            return np.clip(scaled, 0.0, 255.0).astype(np.uint8)
+        arr_f = rgb.astype(np.float64, copy=False)
+        finite = arr_f[np.isfinite(arr_f)]
+        if finite.size > 0 and float(np.min(finite)) >= 0.0 and float(np.max(finite)) <= 1.0 and np.issubdtype(rgb.dtype, np.floating):
+            arr_f = arr_f * 255.0
+        clean = np.where(np.isfinite(arr_f), arr_f, 0.0)
+        return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+    if rgb.dtype == np.bool_:
+        return np.where(rgb, np.uint8(255), np.uint8(0))
+    arr_f = rgb.astype(np.float64, copy=False)
+    finite_mask = np.isfinite(arr_f)
+    if not np.any(finite_mask):
+        return np.zeros(rgb.shape, dtype=np.uint8)
+    finite_vals = arr_f[finite_mask]
+    vmin = float(np.min(finite_vals))
+    vmax = float(np.max(finite_vals))
+    if vmax <= vmin:
+        if vmin == 0.0:
+            fill = np.uint8(0)
+        elif np.issubdtype(rgb.dtype, np.integer) and 0.0 <= vmin <= 255.0:
+            fill = np.uint8(round(vmin))
+        else:
+            fill = np.uint8(128)
+        return np.where(finite_mask, fill, np.uint8(0)).astype(np.uint8)
+    norm = (arr_f - vmin) * (255.0 / (vmax - vmin))
+    clean = np.where(finite_mask, norm, 0.0)
+    return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+
+
+def _ref_resize_axis(arr: np.ndarray, target_size: int, axis: int) -> np.ndarray:
+    src_size = arr.shape[axis]
+    if src_size == target_size:
+        return arr
+    if src_size > target_size:
+        edges = np.linspace(0, src_size, target_size + 1, dtype=np.intp)
+        starts = edges[:-1]
+        counts = edges[1:] - starts
+        summed = np.add.reduceat(arr, starts, axis=axis)
+        shape = [1] * arr.ndim
+        shape[axis] = target_size
+        return summed / counts.reshape(shape)
+    idx = (np.arange(target_size, dtype=np.intp) * src_size) // target_size
+    return np.take(arr, idx, axis=axis)
+
+
+def _ref_resize_rgb(rgb: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
+    h, w, _ = rgb.shape
+    if h == target_h and w == target_w:
+        return rgb
+    work = rgb.astype(np.float64, copy=False) if (h > target_h or w > target_w) else rgb
+    work = _ref_resize_axis(work, target_h, axis=0)
+    work = _ref_resize_axis(work, target_w, axis=1)
+    if work.dtype == np.uint8:
+        return work
+    return np.clip(np.rint(work), 0.0, 255.0).astype(np.uint8)
+
+
+def _ref_stats(arr: np.ndarray) -> dict[str, float | None]:
+    arr_f = arr.astype(np.float64, copy=False)
+    finite = arr_f[np.isfinite(arr_f)]
+    if finite.size == 0:
+        return {"min": None, "max": None, "mean": None, "std": None}
+    return {
+        "min": float(np.min(finite)),
+        "max": float(np.max(finite)),
+        "mean": float(np.mean(finite)),
+        "std": float(np.std(finite)),
+    }
+
+
+def _parity_images() -> list[tuple[str, np.ndarray]]:
+    rng = np.random.default_rng(54)
+    f32 = rng.random((48, 64)).astype(np.float32) * 9.0
+    f32_nan = f32.copy()
+    f32_nan[3, 5] = np.nan
+    f32_nan[7, 9] = np.inf
+    f32_nan[11, 2] = -np.inf
+    unit = rng.random((48, 64)).astype(np.float32)
+    unit_nan = unit.copy()
+    unit_nan[0, 0] = np.nan
+    return [
+        ("u8", rng.integers(0, 256, size=(48, 64), dtype=np.uint8)),
+        ("u8_narrow", rng.integers(20, 90, size=(65, 33), dtype=np.uint8)),
+        ("u16", rng.integers(0, 65536, size=(64, 48), dtype=np.uint16)),
+        ("i16", rng.integers(-3000, 3000, size=(48, 64), dtype=np.int16)),
+        ("i8", rng.integers(-128, 128, size=(48, 64), dtype=np.int8)),
+        ("i32", rng.integers(-(2**30), 2**30, size=(48, 64), dtype=np.int32)),
+        ("f32", f32),
+        ("f32_nonfinite", f32_nan),
+        ("f32_unit", unit),
+        ("f32_unit_nan", unit_nan),
+        ("f32_all_nan", np.full((48, 64), np.nan, dtype=np.float32)),
+        ("bool", rng.integers(0, 2, size=(48, 64)).astype(np.bool_)),
+        ("bool_all_true", np.ones((16, 16), dtype=np.bool_)),
+        ("const0_u8", np.zeros((16, 16), dtype=np.uint8)),
+        ("const42_u8", np.full((16, 16), 42, dtype=np.uint8)),
+        ("const5000_u16", np.full((16, 16), 5000, dtype=np.uint16)),
+        ("const7_f32", np.full((16, 16), 7.0, dtype=np.float32)),
+        ("rgb", rng.integers(0, 256, size=(48, 64, 3), dtype=np.uint8)),
+        ("rgb_u16", rng.integers(0, 65536, size=(48, 64, 3), dtype=np.uint16)),
+        ("gray_hw1", rng.integers(0, 4000, size=(48, 64, 1), dtype=np.uint16)),
+        ("gray_hw1_f32", f32_nan[..., None].copy()),
+    ]
+
+
+@pytest.mark.parametrize("normalize", [True, False])
+def test_to_uint8_rgb_matches_original_formulas_bit_exactly(normalize: bool) -> None:
+    for name, arr in _parity_images():
+        expected = _ref_to_uint8_rgb(arr, normalize=normalize)
+        got = reporting._to_uint8_rgb(arr, normalize=normalize)
+        assert got.dtype == np.uint8 and got.shape == expected.shape, name
+        assert np.array_equal(got, expected), name
+        compact = reporting._to_uint8_rgb(arr, normalize=normalize, expand_rgb=False)
+        assert compact.dtype == np.uint8, name
+        if arr.ndim == 3 and arr.shape[2] == 3:
+            assert np.array_equal(compact, expected), name
+        else:
+            assert compact.shape == arr.shape[:2], name
+            assert np.array_equal(np.repeat(compact[..., None], 3, axis=2), expected), name
+    # The uint8 pass-through is a copy, never a view of the caller's array.
+    src = np.arange(16, dtype=np.uint8).reshape(4, 4)
+    assert not np.shares_memory(reporting._to_uint8_rgb(src, normalize=False, expand_rgb=False), src)
+    assert not np.shares_memory(reporting._to_uint8_rgb(np.dstack([src] * 3), normalize=False), src)
+    with pytest.raises(ValueError, match="Expected 2D"):
+        reporting._to_uint8_rgb(np.zeros((4, 4, 2), dtype=np.uint8), normalize=True)
+
+
+@pytest.mark.parametrize(("src", "dst"), [(64, 16), (48, 12), (65, 16), (16, 16), (10, 25), (4096, 128)])
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("ndim", [2, 3])
+def test_resize_axis_matches_reduceat_reference_bit_exactly(src: int, dst: int, axis: int, ndim: int) -> None:
+    rng = np.random.default_rng(src * 31 + dst)
+    shape = [37, 41, 3][:ndim]
+    shape[axis] = src
+    arr_u8 = rng.integers(0, 256, size=tuple(shape), dtype=np.uint8)
+    arr_f64 = rng.random(tuple(shape)) * 255.0
+    got_f = reporting._resize_axis(arr_f64, dst, axis)
+    exp_f = _ref_resize_axis(arr_f64, dst, axis)
+    assert got_f.dtype == exp_f.dtype and np.array_equal(got_f, exp_f)
+    # uint8 is summed in float64 (never modulo 256), matching the float64 reference.
+    got_u = reporting._resize_axis(arr_u8, dst, axis)
+    exp_u = _ref_resize_axis(arr_u8.astype(np.float64), dst, axis) if src > dst else _ref_resize_axis(arr_u8, dst, axis)
+    assert got_u.dtype == exp_u.dtype and np.array_equal(got_u, exp_u)
+
+
+@pytest.mark.parametrize(
+    ("hw", "tile"),
+    [((64, 48), (16, 12)), ((65, 33), (16, 16)), ((16, 16), (16, 16)), ((10, 7), (25, 20)), ((64, 10), (16, 25)), ((10, 64), (25, 16))],
+)
+def test_resize_rgb_matches_original_formulas_bit_exactly(hw: tuple[int, int], tile: tuple[int, int]) -> None:
+    rng = np.random.default_rng(hw[0] * 100 + hw[1])
+    rgb = rng.integers(0, 256, size=(*hw, 3), dtype=np.uint8)
+    expected = _ref_resize_rgb(rgb, *tile)
+    got = reporting._resize_rgb(rgb, *tile)
+    assert got.dtype == np.uint8 and np.array_equal(got, expected)
+    gray = rgb[..., 0].copy()
+    got_gray = reporting._resize_rgb(gray, *tile)
+    assert got_gray.shape == (*tile, 3) and got_gray.dtype == np.uint8
+    assert np.array_equal(got_gray, _ref_resize_rgb(np.repeat(gray[..., None], 3, axis=2), *tile))
+
+
+def test_compute_stats_and_histogram_match_float64_path_bit_exactly() -> None:
+    rng = np.random.default_rng(99)
+    cases: list[tuple[str, np.ndarray]] = [(name, arr) for name, arr in _parity_images() if arr.ndim == 2 or arr.shape[2] == 1]
+    big = rng.integers(0, 65536, size=(300, 301), dtype=np.uint16)  # > 8192 elements
+    cases += [
+        ("u16_big", big),
+        ("i16_big", (big.astype(np.int32) - 30000).astype(np.int16)),
+        ("u8_big", rng.integers(0, 256, size=(200, 257), dtype=np.uint8)),
+        ("bool_big", rng.integers(0, 2, size=(200, 257)).astype(np.bool_)),
+        ("u16_noncontig", big[::2, ::3]),
+        ("u16_transposed", big.T),
+        ("u16_last3", rng.integers(0, 65536, size=(2, 1, 1, 60, 70, 4), dtype=np.uint16)[0, 0, 0, ..., :3]),
+        ("u8_last3", rng.integers(0, 256, size=(90, 90, 4), dtype=np.uint8)[..., :3]),
+    ]
+    for name, arr in cases:
+        ref = _ref_stats(arr)
+        got = reporting._compute_stats(arr)
+        assert {k: got[k] for k in ref} == ref, name
+        assert got["dtype"] == arr.dtype.name and got["shape"] == list(arr.shape), name
+        for bins in (16, 64):
+            fast_svg = reporting.build_histogram_svg(arr, bins=bins, title="t")
+            assert fast_svg == reporting.build_histogram_svg(arr.astype(np.float64), bins=bins, title="t"), (name, bins)
+    assert reporting._compute_stats(np.zeros((0, 4), dtype=np.uint16))["min"] is None
+
+
+def test_make_qc_preview_and_montage_match_original_pipeline_bit_exactly() -> None:
+    items = _parity_images()
+    for tile in (128, (16, 12), 48):
+        th, tw = (tile, tile) if isinstance(tile, int) else tile
+        for name, arr in items:
+            proj = reporting._project_to_2d_or_rgb(arr)
+            prev = reporting.make_qc_preview(arr, label=name, tile_size=tile)
+            expected = _ref_resize_rgb(_ref_to_uint8_rgb(proj, normalize=True), th, tw)
+            assert prev.thumbnail_rgb_u8.shape == (th, tw, 3), name
+            assert np.array_equal(prev.thumbnail_rgb_u8, expected), name
+            assert not prev.thumbnail_rgb_u8.flags.writeable
+            ref = _ref_stats(proj)
+            assert {k: prev.stats[k] for k in ref} == ref, name
+        for normalize in (True, False):
+            montage = reporting.build_qc_montage([arr for _, arr in items], tile_size=tile, normalize=normalize, pad=2)
+            n_cols = int(np.ceil(np.sqrt(len(items))))
+            for idx, (_, arr) in enumerate(items):
+                proj = reporting._project_to_2d_or_rgb(arr)
+                expected = _ref_resize_rgb(_ref_to_uint8_rgb(proj, normalize=normalize), th, tw)
+                row, col = divmod(idx, n_cols)
+                y0, x0 = 2 + row * (th + 2), 2 + col * (tw + 2)
+                assert np.array_equal(montage[y0 : y0 + th, x0 : x0 + tw], expected), (tile, normalize, idx)
+
+
+def test_make_qc_preview_4k_uint16_is_fast_and_exact() -> None:
+    import time
+
+    rng = np.random.default_rng(4096)
+    big = rng.integers(0, 65536, size=(4096, 4096), dtype=np.uint16)
+    start = time.perf_counter()
+    prev = reporting.make_qc_preview(big, label="4k")
+    elapsed = time.perf_counter() - start
+    # Pre-w54-3 this took ~4.6 s; the generous bound only guards against a regression to it.
+    assert elapsed < 2.0, elapsed
+    assert prev.thumbnail_rgb_u8.shape == (128, 128, 3)
+    ref = _ref_stats(big)
+    assert {k: prev.stats[k] for k in ref} == ref
+    # The slow reference pipeline is only run on a quarter-size crop (factor 16) to stay cheap.
+    crop = big[:2048, :2048]
+    crop_prev = reporting.make_qc_preview(crop, label="crop")
+    assert np.array_equal(crop_prev.thumbnail_rgb_u8, _ref_resize_rgb(_ref_to_uint8_rgb(crop, normalize=True), 128, 128))
