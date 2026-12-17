@@ -545,7 +545,28 @@ class FractalBoxCounter:
         width = self.imp.width                                    # :104
         height = self.imp.height                                  # :105
 
-        left = -1                                                 # :109
+        # Same four scans as one boolean mask, for the types whose histogram is `bincount` of the
+        # raw bytes. The loops below stay as the fallback for every other type and for an `imp`
+        # larger than the plane, where `set_roi`'s clipping decides what a strip sees.
+        px = plane.pixels
+        if (plane.image_type in (image_statistics.GRAY8, image_statistics.COLOR_256)
+                and 0 <= self.foreground < 256 and px.dtype == np.uint8
+                and 0 <= width <= plane.width and 0 <= height <= plane.height):
+            fg = px[:height, :width] == self.foreground
+            col_has = fg.any(axis=0)
+            if not col_has.any():
+                IJ.error(NO_FOREGROUND_MESSAGE)                   # :113
+                return False                                      # :114
+            left = int(np.argmax(col_has))
+            top = int(np.argmax(fg[:, left:].any(axis=1)))
+            right_cols = fg[top:, left:].any(axis=0)
+            right = left + int(len(right_cols) - np.argmax(right_cols[::-1]))
+            bot_rows = fg[top:, left:right].any(axis=1)
+            bottom = top + int(len(bot_rows) - np.argmax(bot_rows[::-1]))
+            self.roi = (left, top, right - left, bottom - top)    # :144
+            return True                                           # :145
+
+        left = -1                                               # :109
         while True:                                               # :110-118
             left += 1                                             # :111
             if left >= width:                                     # :112
@@ -660,7 +681,32 @@ class FractalBoxCounter:
                     f"ij1 sized {self.counts.size} from maxBoxSize={self.max_box_size} "
                     f"(:71) — ArrayIndexOutOfBoundsException in ij1")
             self.counts[i] = 0
-        done = False                                              # :161
+
+        # The walk below, tiled at once: every box of the interior roi is a `size`-square cell
+        # of the foreground mask (the last row and column partial), so `counts` is the bincount
+        # of the per-cell sums. `rw < size` stays on the loop — its first row clips to `roi.width`
+        # and every later row does not.
+        rx, ry, rw, rh = self.roi
+        px = plane.pixels
+        if (size > 0 and rw >= size and rh > 0
+                and plane.image_type in (image_statistics.GRAY8, image_statistics.COLOR_256)
+                and 0 <= self.foreground < 256 and px.dtype == np.uint8
+                and rx >= 0 and ry >= 0
+                and rx + rw <= plane.width and ry + rh <= plane.height):
+            nx = (rw + size - 1) // size
+            ny = (rh + size - 1) // size
+            fg = px[ry:ry + rh, rx:rx + rw] == self.foreground
+            if rw % size or rh % size:
+                padded = np.zeros((ny * size, nx * size), dtype=np.bool_)
+                padded[:rh, :rw] = fg
+                fg = padded
+            box_fg = fg.reshape(ny, size, nx, size).sum(axis=(1, 3), dtype=np.int32).ravel()
+            bc = np.bincount(box_fg, minlength=max_count + 1)
+            self.counts[0] += int(bc[0])
+            self.counts[1:max_count + 1] = bc[1:max_count + 1]
+            return int(bc[1:max_count + 1].sum())
+
+        done = False                                            # :161
         while True:                                               # :162-178
             histogram = self._histogram(plane, (x, y, w, h))      # :163-164
             self.counts[histogram[self.foreground]] += 1          # :165
