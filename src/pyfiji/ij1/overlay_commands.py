@@ -241,7 +241,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ, d2s, setup_dialog
 from pyfiji.ij1.roi_properties import RoiProperties
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `OverlayCommands.defaultRoi`, the static at `:18` and its initialiser at `:21-24`:
 #:
@@ -1372,9 +1371,10 @@ class OverlayCommands:
         """OverlayCommands.run, OverlayCommands.java:26-53 — all thirteen arms built.
 
         **The ladder has no `else`**, so an argument none of the thirteen matches does
-        nothing at all in ij1 -- the shape `clipboard.Clipboard.run` found on `spaste`. Here
-        the terminal raise names it, because a fourteenth argument arriving here would be a
-        registry defect and not an ij1 behaviour.
+        nothing at all in ij1 -- the shape `clipboard.Clipboard.run` found on `spaste`. Unknown
+        arguments now match OverlayCommands.java:26-53's silent fall-through and return
+        `None` (reversing the earlier PyFiji-only raise). The registry-defect guard the
+        raise served is now a test over `MENU_ROWS`.
 
         `image` and `image-roi` are two arms into one method (`addImage(false)` and
         `addImage(true)`), which is why the class has thirteen rows and twelve bodies.
@@ -1405,13 +1405,7 @@ class OverlayCommands:
             to_roi_manager()
         elif arg == "options":                                 # :51-52
             options()
-        else:
-            raise NotTranscribed(
-                f"ij.plugin.OverlayCommands has no built arm for {arg!r}. ij1's ladder "
-                f"(OverlayCommands.java:26-53) tests thirteen arguments and PyFiji builds "
-                f"all thirteen, so this raise is reachable only from an argument ij1 has no "
-                f"arm for either -- and ij1's ladder has no else, so its answer to one is "
-                f"silence")
+        # No trailing `else`: an unknown argument falls through silently (:26-53).
 
 
 #: The five rows a click runs, `label -> argument`. Every label is an `IJ_Props.txt` value
