@@ -43,35 +43,38 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs
 import join_keys as jk
 
-#: Pure per-source scanners: a function of one source string and a tool name and nothing else.
-#: `sites()` and `accumulators()` walk every file in `tools/` through `_scan` on each call, and
-#: most of this module's runtime was that same walk repeated by every test that asks for one.
-_PURE_SCANS = ("_scan", "_scan_reads")
+#: `sites()` and `accumulators()` re-read every file in `tools/` on each call, and most of this
+#: module's runtime was that walk repeated by every test that asks. `_scan` and `_scan_reads` are
+#: already `lru_cache`d in `join_keys` and hand back fresh copies, so the only thing left to
+#: remember is the directory walk, keyed on each file's name, mtime and size.
+_WALKS = ("sites", "accumulators")
 
 
-def _memoised(real):
-    """`real`, answering a repeated call from a copy of the first answer.
+def _stamp():
+    return (jk.TOOLS, tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size)
+                            for p in sorted(jk.TOOLS.glob("*.py"))))
 
-    Keyed on the arguments themselves, so a planted source is a different key and still reaches
-    the real function. Every hit is a deep copy, so no test can taint another through a result.
-    """
+
+def _walk_cached(real):
+    """`real()`, answered from a copy of the last answer while `tools/` is unchanged."""
     seen: dict = {}
 
     @functools.wraps(real)
     def wrapper(*args, **kwargs):
-        if kwargs:
+        if args or kwargs:
             return real(*args, **kwargs)
-        if args not in seen:
-            seen[args] = real(*args)
-        return copy.deepcopy(seen[args])
+        stamp = _stamp()
+        if seen.get("stamp") != stamp:
+            seen["stamp"], seen["value"] = stamp, real()
+        return [copy.copy(s) for s in seen["value"]]
     return wrapper
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _scan_each_source_once():
+def _walk_each_tree_once():
     patch = pytest.MonkeyPatch()
-    for name in _PURE_SCANS:
-        patch.setattr(jk, name, _memoised(getattr(jk, name)))
+    for name in _WALKS:
+        patch.setattr(jk, name, _walk_cached(getattr(jk, name)))
     yield
     patch.undo()
 
@@ -1340,3 +1343,33 @@ def test_scan_cache_returns_fresh_lists_and_tracks_nested_def_owner():
     accum1.clear()
     lossy2, accum2 = jk._scan(src, "demo")
     assert len(lossy2) == 1 and len(accum2) == 1
+
+
+# ------------------------------------------------------------------ the read prefilter
+
+_READS_SRC = """
+def plain(x):
+    return x
+
+
+def build(rows):
+    by = {r["k"]: r for r in rows}
+    return by["a"], by.get("b", 0)
+"""
+
+
+def test_scan_reads_prefilter_matches_the_full_walk_with_and_without_lossy_builds():
+    assert jk._scan_reads("def f(x):\n    return x\n", "t") == ([], [])
+    assert jk._scan_reads("def f(rows):\n    return [r for r in rows]\n", "t") == ([], [])
+    reads, escaped = jk._scan_reads(_READS_SRC, "t")
+    assert [(r.func, r.name, r.kind) for r in reads] == [("build", "by", "index"),
+                                                           ("build", "by", "default")]
+    assert escaped == []
+
+
+def test_scan_reads_sees_a_lossy_build_inside_an_async_def():
+    src = _READS_SRC.replace("def build", "async def build")
+    reads, _ = jk._scan_reads(src, "t")
+    assert [(r.func, r.kind) for r in reads] == [("build", "index"), ("build", "default")]
+    lossy, _ = jk._scan(src, "t")
+    assert [s.func for s in lossy] == ["build"]
