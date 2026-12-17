@@ -48,7 +48,6 @@ import image_census as ic
 from pyfiji.ij1 import executer, overlay_commands, prefs, roi as roi_module, undo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 ROWS = {r["label"]: r for r in cs.effects()}
@@ -1213,12 +1212,24 @@ def test_the_run_ladder_has_no_else_in_ij1_and_names_that_where_pyfiji_raises():
     # day `options` lands there will be none, which is what the first `assert` below is
     # for: a ladder with every arm built can only be exercised by an argument ij1 has no
     # arm for either, and that is the reading this test was always making.
-    # All 13 arguments are now built as of Batch 6 (B6-7). Unknown arguments still hit the no-else refusal.
+    # All 13 arguments are built; an unknown argument returns quietly, as ij1's ladder does.
     assert "options" in overlay_commands.MENU_ROWS.values()
-    with pytest.raises(NotTranscribed) as raised:
-        overlay_commands.OverlayCommands().run("no-such-arg")
-    assert "no built arm" in str(raised.value)
-    assert "ladder has no else" in str(raised.value)
+    assert overlay_commands.OverlayCommands().run("no-such-arg") is None
+
+
+def test_every_menu_row_argument_is_dispatched_to_a_handler(monkeypatch):
+    """Every `MENU_ROWS` argument reaches a built handler (the guard the old raise served)."""
+    called = []
+    for name in ("add_selection", "add_image", "list_", "hide", "show", "remove", "toggle",
+                 "measure", "flatten", "from_roi_manager", "to_roi_manager", "options"):
+        monkeypatch.setattr(overlay_commands, name,
+                            lambda *a, _n=name: called.append(_n))
+    args = set(overlay_commands.MENU_ROWS.values())
+    assert len(args) == 13
+    for arg in sorted(args):
+        called.clear()
+        overlay_commands.OverlayCommands().run(arg)
+        assert len(called) == 1, arg
 
 
 def test_flatten_uses_module_setup_dialog_in_batch_mode():
