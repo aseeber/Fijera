@@ -429,7 +429,17 @@ jobs:
             tests/test_particle_analyzer.py \
             tests/test_lut_viewer.py \
             tests/test_main_window.py \
-            tests/test_command_registry.py
+            tests/test_command_registry.py \
+            tests/test_affine_fit_survey.py \
+            tests/test_install_drift.py \
+            tests/test_jar_plugins.py \
+            tests/test_prefs_isolation.py \
+            tests/test_import_survey.py \
+            tests/test_url_open_survey.py \
+            tests/test_redaction_sweep.py \
+            tests/test_dicom_dictionary.py \
+            tests/test_roi_bounds_survey.py \
+            tests/test_stackwindow_survey.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
