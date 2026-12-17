@@ -80,6 +80,15 @@ def _method(text, signature):
 
 
 @pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    """`IJ.wait` records into `IJ.waits` and does not sleep: the 3 s flash is incidental.
+
+    The one test that asserts on the flash installs its own spy over this.
+    """
+    monkeypatch.setattr(IJ, "wait", lambda ms: IJ.waits.append(ms))
+
+
+@pytest.fixture(autouse=True)
 def _clean(sample_row_state):
     """`conftest.sample_row_state`, plus this module's one global.
 

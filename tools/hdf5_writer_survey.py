@@ -54,15 +54,14 @@ import hashlib
 import pathlib
 import sys
 
-import h5py
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from smfret_reference import _canonicalise
 
 #: `tools/check_sweep.py` reads this (#196). **Two preconditions and neither is a
-#: defect**: `--check` needs `--specimens`, and `import h5py` above fails under
-#: `.venv`, which has not got one — the smFRET port runs on the system
+#: defect**: `--check` needs `--specimens`, and `h5py` is imported lazily by `survey`
+#: and fails under `.venv`, which has not got one — the smFRET port runs on the system
 #: interpreter, and that is a standing fact about this box rather than something to
 #: fix. A `ModuleNotFoundError` reaching a sweep unannounced is indistinguishable
 #: from a broken import, which is what this line is for.
@@ -83,8 +82,16 @@ LAYOUT = {0: "compact", 1: "contiguous", 2: "chunked", 3: "virtual"}
 #: `dtype` because a fixed-length string's dtype carries **the specimen's own string length** —
 #: `|S34` here, `|S69` for the finding JSON — and is therefore the one property of the table a
 #: port cannot compare itself against. The class is what transfers.
-KLASS = {h5py.h5t.INTEGER: "integer", h5py.h5t.FLOAT: "float", h5py.h5t.STRING: "string",
-         h5py.h5t.ENUM: "enum"}
+def _h5():
+    """`h5py`, imported on first use so that importing this module needs none."""
+    import h5py
+    return h5py
+
+
+def _klass() -> dict:
+    h5t = _h5().h5t
+    return {h5t.INTEGER: "integer", h5t.FLOAT: "float", h5t.STRING: "string",
+            h5t.ENUM: "enum"}
 
 #: The run directories `tools/hdf5_writer_reference.js` writes each `pathlen_*` specimen
 #: with. Synthetic on purpose: the digests below are then reproducible anywhere the install's
@@ -94,6 +101,7 @@ RUNS = {"pathlen_a": "C:/aaa/bbb", "pathlen_c": "C:/aaa/ccc", "pathlen_b": "C:/a
 
 def _specimen_properties(path: pathlib.Path) -> list[tuple[str, str, str]]:
     """Every dataset in a specimen, in the order HDF5 lists them."""
+    h5py, klass = _h5(), _klass()
     rows = []
     with h5py.File(path, "r") as handle:
         for index, name in enumerate(handle):
@@ -105,8 +113,8 @@ def _specimen_properties(path: pathlib.Path) -> list[tuple[str, str, str]]:
             kind = obj.id.get_type()
             rows.append((name, "rank", str(len(obj.shape))))
             rows.append((name, "dims", "x".join(str(d) for d in obj.shape) or "scalar"))
-            rows.append((name, "class", KLASS.get(kind.get_class(),
-                                                 str(kind.get_class()))))
+            rows.append((name, "class", klass.get(kind.get_class(),
+                                                str(kind.get_class()))))
             rows.append((name, "dtype", obj.dtype.str))
             rows.append((name, "size", str(kind.get_size())))
             layout = obj.id.get_create_plist().get_layout()
@@ -121,6 +129,7 @@ def _specimen_properties(path: pathlib.Path) -> list[tuple[str, str, str]]:
 
 def _committed_types(path: pathlib.Path) -> list[tuple[str, str, str]]:
     """`__DATA_TYPES__`, which is the writer's and not the plugin's."""
+    h5py = _h5()
     rows = []
     with h5py.File(path, "r") as handle:
         if "__DATA_TYPES__" not in handle:
@@ -149,6 +158,7 @@ def _write_minimal_h5py(path: pathlib.Path, data_types: bool) -> bytes:
     enum and variable-length string, in the order the group lists them — so the remaining
     difference is the writing library's and not the missing bookkeeping's.
     """
+    h5py = _h5()
     path.unlink(missing_ok=True)
     with h5py.File(path, "w", libver="earliest") as handle:
         if data_types:
@@ -181,6 +191,7 @@ def _differences(a: bytes, b: bytes) -> tuple[int | None, int]:
 
 
 def survey(specimens: pathlib.Path) -> tuple[list[tuple], dict[str, str]]:
+    h5py = _h5()
     rows: list[tuple] = []
 
     for subject, prop, value in _specimen_properties(specimens / "specimen.h5"):
@@ -241,6 +252,40 @@ def _render(rows: list[tuple], env: dict[str, str]) -> tuple[str, str]:
     return table, "\n".join(lines) + "\n"
 
 
+_DRIFT_FILES = {"table-drift": "hdf5-writer.tsv", "env-drift": "hdf5-writer-env.tsv"}
+
+
+def findings(
+    specimens: pathlib.Path,
+    *,
+    rows: list[tuple] | None = None,
+    env: dict[str, str] | None = None,
+    committed: tuple[str, str] | None = None,
+) -> list[str]:
+    """Diff the regenerated tables against the committed ones; empty means clean.
+
+    `rows`/`env` default to a fresh `survey(specimens)` (which needs h5py) and `committed` to
+    the two files on disk, so a test can inject all three and need neither.
+    """
+    bad: list[str] = []
+    if not pathlib.Path(specimens).is_dir():
+        bad.append(f"missing-specimens: not a directory ({str(specimens)!r})")
+        return bad
+    if rows is None or env is None:
+        rows, env = survey(pathlib.Path(specimens))
+    table, table_env = _render(rows, env)
+    if committed is None:
+        committed = (TABLE.read_text(encoding="utf-8"),
+                     TABLE_ENV.read_text(encoding="utf-8"))
+    if committed[0] != table:
+        bad.append(f"table-drift: {_DRIFT_FILES['table-drift']} no longer matches the "
+                   f"regenerated table ({len(rows)} rows)")
+    if committed[1] != table_env:
+        bad.append(f"env-drift: {_DRIFT_FILES['env-drift']} no longer matches the "
+                   f"regenerated env (read it first: a new wheel moves the versions)")
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--specimens", required=True,
@@ -254,17 +299,17 @@ def main() -> int:
         return 2
 
     rows, env = survey(specimens)
-    table, table_env = _render(rows, env)
     if not args.check:
+        table, table_env = _render(rows, env)
         TABLE.write_text(table, encoding="utf-8")
         TABLE_ENV.write_text(table_env, encoding="utf-8")
         print(f"wrote {TABLE.name} ({len(rows)} rows) and {TABLE_ENV.name}")
         return 0
 
-    drift = [name for name, fresh, path in (("hdf5-writer.tsv", table, TABLE),
-                                            ("hdf5-writer-env.tsv", table_env, TABLE_ENV))
-             if path.read_text(encoding="utf-8") != fresh]
-    if drift:
+    bad = findings(specimens, rows=rows, env=env)
+    if bad:
+        drift = [name for tag, name in _DRIFT_FILES.items()
+                 if any(b.startswith(f"{tag}:") for b in bad)]
         print(f"DRIFTED: {' '.join(drift)}", file=sys.stderr)
         return 1
     print(f"{len(rows)} rows match the committed tables")

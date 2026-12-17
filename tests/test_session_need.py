@@ -25,6 +25,8 @@ precaution against a specimen its committed one does not reach.
 """
 from __future__ import annotations
 
+import copy
+import os
 import pathlib
 import sys
 
@@ -35,6 +37,130 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import fiji_locks as fl
 import session_witness as sw
+
+#: Five read-only scans dominate this module's wall time, and each is re-run by nearly every test
+#: against a tree no test touches: `fl.census` (a read of every `tools/*.js` and `*.py`),
+#: `sw.ij_jar_classes` (the whole jar's directory, once per instrument per call), `sw.committed`
+#: (a walk of `docs/wayfinder/`), `sw.module_source` and `sw._sweep_functions` (the module's own
+#: text, parsed over and over). Each is served from a memo keyed on what the scan actually reads --
+#: the stat stamp (path, mtime, size) of its inputs -- and a hit is handed back as a copy. A test
+#: that repoints `fl.TOOLS`, `fl.DESKTOP`, `fl.SESSION_NEED`, `sw.REPO`, `sw.WAYFINDER` or
+#: `sw.IJ_JAR`, replaces `sw.repoint` or any wrapped function itself, or passes any argument,
+#: bypasses the memo and runs the real scan.
+_ORIGINAL = {
+    "fl_census": fl.census, "sw_jar": sw.ij_jar_classes, "sw_committed": sw.committed,
+    "sw_source": sw.module_source, "sw_functions": sw._sweep_functions,
+    "sw_repoint": sw.repoint,
+}
+_GLOBALS = ((fl, "TOOLS", fl.TOOLS), (fl, "DESKTOP", fl.DESKTOP),
+            (fl, "SESSION_NEED", fl.SESSION_NEED), (sw, "REPO", sw.REPO),
+            (sw, "WAYFINDER", sw.WAYFINDER), (sw, "IJ_JAR", sw.IJ_JAR))
+_DESKTOP_ITEMS = tuple(sorted(fl.DESKTOP.items()))
+
+
+def _stamp(path: pathlib.Path) -> tuple | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+def _pristine(wrappers: dict) -> bool:
+    """True while nothing this module memoises, or reads through, has been repointed or replaced."""
+    return (all(getattr(mod, name) is original for mod, name, original in _GLOBALS)
+            and tuple(sorted(fl.DESKTOP.items())) == _DESKTOP_ITEMS
+            and all(getattr(mod, name) is wrapper for mod, name, wrapper in wrappers["live"])
+            and sw.repoint is _ORIGINAL["sw_repoint"])
+
+
+def _dir_stamp(root: pathlib.Path, suffixes: tuple[str, ...] | None) -> tuple:
+    """Every file under `root` (matching `suffixes`) as (name, mtime, size) -- from the listing's
+    own stat, so no second call per file."""
+    out = []
+    with os.scandir(root) as listing:
+        for entry in listing:
+            if suffixes is None or entry.name.endswith(suffixes):
+                stat = entry.stat()
+                out.append((entry.name, stat.st_mtime_ns, stat.st_size))
+    return tuple(sorted(out))
+
+
+def _tree_stamp(root: pathlib.Path) -> tuple:
+    """Every directory under `root` with its mtime: a file added or removed moves its directory's."""
+    out = []
+    stack = [root]
+    while stack:
+        here = stack.pop()
+        with os.scandir(here) as listing:
+            entries = list(listing)
+        out.append((str(here), here.stat().st_mtime_ns, len(entries)))
+        stack.extend(pathlib.Path(e.path) for e in entries if e.is_dir())
+    return tuple(sorted(out))
+
+
+def _memoised() -> tuple[dict, list]:
+    wrappers: dict = {"live": []}
+    census_cache: dict[tuple, dict] = {}
+    jar_cache: dict[tuple, set] = {}
+    committed_cache: dict[tuple, dict] = {}
+    source_cache: dict[tuple, str] = {}
+    functions_cache: dict[str, list] = {}
+
+    def census():
+        if not _pristine(wrappers):
+            return _ORIGINAL["fl_census"]()
+        key = _dir_stamp(fl.TOOLS, (".js", ".py"))
+        if key not in census_cache:
+            census_cache[key] = _ORIGINAL["fl_census"]()
+        return copy.deepcopy(census_cache[key])
+
+    def jar_classes():
+        stamp = _stamp(sw.IJ_JAR)
+        if stamp is None or not _pristine(wrappers):
+            return _ORIGINAL["sw_jar"]()
+        if stamp not in jar_cache:
+            jar_cache[stamp] = _ORIGINAL["sw_jar"]()
+        return set(jar_cache[stamp])
+
+    def committed():
+        if not _pristine(wrappers):
+            return _ORIGINAL["sw_committed"]()
+        key = _tree_stamp(sw.WAYFINDER)
+        if key not in committed_cache:
+            committed_cache[key] = _ORIGINAL["sw_committed"]()
+        return dict(committed_cache[key])
+
+    def module_source():
+        stamp = _stamp(pathlib.Path(sw.__file__).resolve())
+        if stamp is None or not _pristine(wrappers):
+            return _ORIGINAL["sw_source"]()
+        if stamp not in source_cache:
+            source_cache[stamp] = _ORIGINAL["sw_source"]()
+        return source_cache[stamp]
+
+    def sweep_functions(src):
+        # A pure function of `src`, keyed on the text itself, so a planted source parses afresh.
+        if not _pristine(wrappers):
+            return _ORIGINAL["sw_functions"](src)
+        if src not in functions_cache:
+            functions_cache[src] = _ORIGINAL["sw_functions"](src)
+        return list(functions_cache[src])
+
+    live = [(fl, "census", census), (sw, "ij_jar_classes", jar_classes),
+            (sw, "committed", committed), (sw, "module_source", module_source),
+            (sw, "_sweep_functions", sweep_functions)]
+    wrappers["live"] = live
+    return wrappers, live
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_scans():
+    _, live = _memoised()
+    with pytest.MonkeyPatch.context() as mp:
+        for mod, name, wrapper in live:
+            mp.setattr(mod, name, wrapper)
+        yield
 
 
 def outcomes() -> dict[str, str]:

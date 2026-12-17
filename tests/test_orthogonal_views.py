@@ -82,6 +82,21 @@ def java(first, last):
     return "\n".join(text[first - 1:last])
 
 
+@pytest.fixture(autouse=True)
+def _no_ij_sleep(monkeypatch):
+    """`IJ.wait` records its argument and then sleeps; nothing here asserts on the clock.
+
+    The sleep is only an AWT-redraw pause the offscreen tests have no use for, so drop it and
+    keep the recording, which is what `IJ.waits` readers look at.
+    """
+    from pyfiji.ij1 import ij as _ij
+
+    def _record_only(self, msecs):
+        self.waits.append(msecs)
+
+    monkeypatch.setattr(type(_ij.IJ), "wait", _record_only)
+
+
 @pytest.fixture(scope="module")
 def reference():
     return sv.read_reference()

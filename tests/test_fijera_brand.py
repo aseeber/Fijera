@@ -7,6 +7,7 @@ import json
 import pathlib
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import numpy as np
@@ -29,6 +30,70 @@ def _subprocess_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+_POOLED: dict[str, object] = {}
+
+
+def _import_probe(module_name: str) -> str:
+    return (
+        "import importlib, sys\n"
+        f"importlib.import_module({module_name!r})\n"
+        "qt = sorted(m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.'))\n"
+        "assert qt == [], qt\n"
+    )
+
+
+def _cli_probe(argv: list[str]) -> str:
+    return (
+        "import sys\n"
+        "from fijera.__main__ import main\n"
+        "try:\n"
+        f"    rc = main({argv!r})\n"
+        "except SystemExit as exc:\n"
+        "    rc = exc.code\n"
+        "assert rc == 0, rc\n"
+        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
+        "assert qt == [], qt\n"
+    )
+
+
+def _probe_for(item) -> str | None:
+    if item.originalname == "test_fijera_display_free_imports_never_load_pyside6":
+        return _import_probe(item.callspec.params["module_name"])
+    if item.originalname == "test_fijera_cli_headless_flags_and_zero_pyside6":
+        return _cli_probe(item.callspec.params["argv"])
+    return None
+
+
+def _run_probe(probe: str):
+    try:
+        return subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(REPO_ROOT),
+            env=_subprocess_env(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except Exception as exc:  # re-raised in the owning test
+        return exc
+
+
+def _pooled_probe(request):
+    """Run this module's *selected* subprocess probes concurrently, once; `-k` runs only its own."""
+    if not _POOLED:
+        jobs = {
+            it.nodeid: probe
+            for it in request.session.items
+            if it.module is request.module and (probe := _probe_for(it)) is not None
+        }
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            _POOLED.update(zip(jobs, pool.map(_run_probe, jobs.values()), strict=True))
+    result = _POOLED[request.node.nodeid]
+    if isinstance(result, Exception):
+        raise result
+    return result
 
 
 def test_fijera_alias_identity_and_live_mutation_roundtrip():
@@ -83,21 +148,8 @@ def test_fijera_alias_identity_and_live_mutation_roundtrip():
     "module_name",
     ["fijera", "fijera.api", "fijera.ext", "fijera.ext.colocalization", "fijera.ij1"],
 )
-def test_fijera_display_free_imports_never_load_pyside6(module_name: str):
-    probe = (
-        "import importlib, sys\n"
-        f"importlib.import_module({module_name!r})\n"
-        "qt = sorted(m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.'))\n"
-        "assert qt == [], qt\n"
-    )
-    proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_subprocess_env(),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+def test_fijera_display_free_imports_never_load_pyside6(module_name: str, request):
+    proc = _pooled_probe(request)
     assert proc.returncode == 0, f"{module_name}: stdout={proc.stdout!r} stderr={proc.stderr!r}"
 
 
@@ -111,26 +163,8 @@ def test_fijera_display_free_imports_never_load_pyside6(module_name: str):
         ["--no-prefs", "--batch", "--eval", "print(1+2);"],
     ],
 )
-def test_fijera_cli_headless_flags_and_zero_pyside6(argv: list[str]):
-    probe = (
-        "import sys\n"
-        "from fijera.__main__ import main\n"
-        "try:\n"
-        f"    rc = main({argv!r})\n"
-        "except SystemExit as exc:\n"
-        "    rc = exc.code\n"
-        "assert rc == 0, rc\n"
-        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
-        "assert qt == [], qt\n"
-    )
-    proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_subprocess_env(),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+def test_fijera_cli_headless_flags_and_zero_pyside6(argv: list[str], request):
+    proc = _pooled_probe(request)
     assert proc.returncode == 0, f"argv={argv!r} stdout={proc.stdout!r} stderr={proc.stderr!r}"
     if argv == ["--version"]:
         assert proc.stdout.strip() == "Fijera 0.5.0"

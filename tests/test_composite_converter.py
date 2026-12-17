@@ -66,6 +66,21 @@ def java_line(n: int) -> str:
 
 
 @pytest.fixture(autouse=True)
+def _no_ij_sleep(monkeypatch):
+    """`IJ.wait` records its argument and then sleeps; nothing here asserts on the clock.
+
+    The sleep is only an AWT-redraw pause the offscreen tests have no use for, so drop it and
+    keep the recording, which the `waited` cell reads through `IJ.waits`.
+    """
+    from pyfiji.ij1 import ij as _ij
+
+    def _record_only(self, msecs):
+        self.waits.append(msecs)
+
+    monkeypatch.setattr(type(_ij.IJ), "wait", _record_only)
+
+
+@pytest.fixture(autouse=True)
 def _clean():
     """Every singleton a click touches, before and after.
 

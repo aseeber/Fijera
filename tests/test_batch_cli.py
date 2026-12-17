@@ -13,6 +13,7 @@ import os
 import pathlib
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -39,6 +40,26 @@ def _worktree_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+def _run_cli_concurrently(
+    argvs: list[list[str]], timeouts: list[int]
+) -> list[subprocess.CompletedProcess[str]]:
+    """Run independent CLI subprocesses at once, each with its own env snapshot."""
+    with ThreadPoolExecutor(max_workers=min(4, len(argvs))) as pool:
+        futures = [
+            pool.submit(
+                subprocess.run,
+                argv,
+                cwd=str(REPO_ROOT),
+                env=_worktree_env(),
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            for argv, timeout in zip(argvs, timeouts, strict=True)
+        ]
+        return [f.result() for f in futures]
 
 
 @pytest.fixture(autouse=True)
@@ -331,28 +352,57 @@ def test_cli_subprocess_batch_folder_json_exit_codes_and_zero_pyside6(tmp_path):
     out_dir = tmp_path / "cli_out"
     files = _populate_mixed_folder(in_dir)
 
-    proc = subprocess.run(
+    cli_py = tmp_path / "cli_script.py"
+    cli_py.write_text(
+        "assert imp.is_virtual() is True\n"
+        "IJ.log('cli-py:' + input_path.name)\n",
+        encoding="utf-8",
+    )
+    probe = (
+        "import sys\n"
+        "import pyfiji.ext.batch\n"
+        "from pyfiji.__main__ import main\n"
+        f"rc = main(['--no-prefs', '--batch-folder', {str(in_dir)!r}, '--pattern', '*.npy', '--eval', 'print(getTitle());', '--json'])\n"
+        "assert rc == 0, rc\n"
+        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
+        "assert qt == [], qt\n"
+    )
+    # These five CLI runs only read in_dir (or write a separate out_dir): run them concurrently.
+    proc, table_proc, py_proc, missing_proc, qt_proc = _run_cli_concurrently(
         [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--pattern",
-            "*.tif*,*.npy",
-            "--recursive",
-            "--out-dir",
-            str(out_dir),
-            "--eval",
-            'run("Invert"); print("ok:" + getTitle());',
-            "--json",
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--pattern", "*.tif*,*.npy",
+                "--recursive",
+                "--out-dir", str(out_dir),
+                "--eval", 'run("Invert"); print("ok:" + getTitle());',
+                "--json",
+            ],
+            # Human-readable table output + --run mode.
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--run", "Invert",
+            ],
+            # --macro with a .py script and --virtual flag via CLI.
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--virtual",
+                "--macro", str(cli_py),
+                "--json",
+            ],
+            # Missing input_dir exits with code 1.
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(tmp_path / "no_such_dir"),
+                "--eval", "print(1);",
+            ],
+            # Zero PySide6 imports in both `pyfiji.ext.batch` and `--batch-folder` CLI execution.
+            [sys.executable, "-c", probe],
         ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
+        [60, 60, 60, 30, 60],
     )
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
@@ -366,54 +416,10 @@ def test_cli_subprocess_batch_folder_json_exit_codes_and_zero_pyside6(tmp_path):
         files["sub_tif"],
     ]
 
-    # Human-readable table output + --run mode.
-    table_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--run",
-            "Invert",
-        ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
     assert table_proc.returncode == 0, table_proc.stderr
     assert "Summary: total=2 succeeded=2 failed=0" in table_proc.stdout
     assert "a_stack.ome.tif" in table_proc.stdout
 
-    # --macro with a .py script and --virtual flag via CLI.
-    cli_py = tmp_path / "cli_script.py"
-    cli_py.write_text(
-        "assert imp.is_virtual() is True\n"
-        "IJ.log('cli-py:' + input_path.name)\n",
-        encoding="utf-8",
-    )
-    py_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--virtual",
-            "--macro",
-            str(cli_py),
-            "--json",
-        ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
     assert py_proc.returncode == 0, py_proc.stderr
     py_payload = json.loads(py_proc.stdout)
     assert py_payload["succeeded"] == 2
@@ -421,68 +427,27 @@ def test_cli_subprocess_batch_folder_json_exit_codes_and_zero_pyside6(tmp_path):
 
     # Failing file returns exit code 1 and still emits valid JSON when --json is passed.
     (in_dir / "zz_corrupt.tif").write_bytes(b"corrupt")
-    fail_proc = subprocess.run(
+    (fail_proc,) = _run_cli_concurrently(
         [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--eval",
-            'run("Invert");',
-            "--fail-fast",
-            "--json",
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--eval", 'run("Invert");',
+                "--fail-fast",
+                "--json",
+            ]
         ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
+        [60],
     )
     assert fail_proc.returncode == 1
     fail_payload = json.loads(fail_proc.stdout)
     assert fail_payload["failed"] == 1
 
     # Missing input_dir exits with code 1.
-    missing_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(tmp_path / "no_such_dir"),
-            "--eval",
-            "print(1);",
-        ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
     assert missing_proc.returncode == 1
     assert "does not exist" in missing_proc.stderr
 
     # Zero PySide6 imports in both `pyfiji.ext.batch` and `--batch-folder` CLI execution.
-    probe = (
-        "import sys\n"
-        "import pyfiji.ext.batch\n"
-        "from pyfiji.__main__ import main\n"
-        f"rc = main(['--no-prefs', '--batch-folder', {str(in_dir)!r}, '--pattern', '*.npy', '--eval', 'print(getTitle());', '--json'])\n"
-        "assert rc == 0, rc\n"
-        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
-        "assert qt == [], qt\n"
-    )
-    qt_proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
     assert qt_proc.returncode == 0, f"stderr={qt_proc.stderr!r} stdout={qt_proc.stdout!r}"
 
 
