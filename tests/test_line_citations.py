@@ -22,7 +22,6 @@ minority of what those functions claim, which is the finding that ticket is real
 """
 from __future__ import annotations
 
-import copy
 import functools
 import pathlib
 import sys
@@ -69,14 +68,35 @@ _LIVE_DERIVATIONS = {
     "citations": lambda *a, **k: None if a or k else (lc.SRC,),
     "nearest_landing": lambda cite, reach=40: (
         tuple((k, _frozen(v)) for k, v in sorted(vars(cite).items())), reach),
+    "landings": lambda *a, **k: _landings_key(*a, **k),
 }
+
+
+def _landings_key(a=None, *rest, **kwargs):
+    """Keyed only for the clean audit `real()` holds: a planted audit gets `None` and so the
+    real function, because `(lc.TREE, lc.SRC)` says nothing about an audit passed in by hand."""
+    if rest or kwargs or not isinstance(a, dict):
+        return None
+    if real.cache_info().currsize == 0 or a.get("all") is not real()[0]:
+        return None
+    return (lc.TREE, lc.SRC)
+
+
+def _copied(val):
+    """One level of container copied, which is as deep as any test can reach: the `Cite` and
+    `Verdict` objects inside are read by every test and written by none."""
+    if isinstance(val, dict):
+        return {k: list(v) if isinstance(v, list) else v for k, v in val.items()}
+    if isinstance(val, list):
+        return list(val)
+    return val
 
 
 def _memoised(real, key):
     """`real`, answering a repeated call from a copy of the first answer.
 
-    Every hit is a deep copy, so no test can taint another through a result, and a call whose
-    `key` is `None` is passed straight through.
+    Every hit is a fresh container, so no test can taint another by appending to a result, and
+    a call whose `key` is `None` is passed straight through.
     """
     seen: dict = {}
 
@@ -87,7 +107,7 @@ def _memoised(real, key):
             return real(*args, **kwargs)
         if k not in seen:
             seen[k] = real(*args, **kwargs)
-        return copy.deepcopy(seen[k])
+        return _copied(seen[k])
     return wrapper
 
 

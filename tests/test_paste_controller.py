@@ -549,7 +549,10 @@ def _sites_naming(name):
         if not rel.endswith(".py"):
             continue
         path = ROOT / rel
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        text = path.read_text(encoding="utf-8")
+        if name not in text:
+            continue
+        for node in ast.walk(ast.parse(text)):
             if isinstance(node, ast.Name) and node.id == name:
                 hits.add(rel[len("src/"):])
             elif isinstance(node, ast.Attribute) and node.attr == name:
