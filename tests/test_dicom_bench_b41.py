@@ -6,6 +6,7 @@ import os
 import pathlib
 import subprocess
 import sys
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import pytest
 
@@ -58,7 +59,61 @@ def test_individual_b40_bioimaging_benchmarks(bench_fn, expected_name: str):
     assert row.detail
 
 
-def test_bioimaging_and_all_suites_22_rows_zero_pyside6():
+_PROBE = (
+    "import sys; "
+    "from benchmarks import api_bench; "
+    "bio = api_bench.run_bioimaging_benchmarks(); "
+    "all_p = api_bench.run_all_benchmarks(suite='all'); "
+    "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
+    "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
+    "assert len(bio['benchmarks']) == 17; "
+    "assert len(all_p['benchmarks']) == 22; "
+    "assert all_p['display_free'] is True"
+)
+_DICOM_SCRIPT = REPO_ROOT / "tools" / "dicom_dictionary.py"
+_JOBS = {
+    "test_bioimaging_and_all_suites_22_rows_zero_pyside6": ([sys.executable, "-c", _PROBE], 60),
+    "test_dicom_dictionary_check_subprocess_passes": (
+        [sys.executable, str(_DICOM_SCRIPT), "--check"],
+        30,
+    ),
+}
+_POOLED: dict[str, Future] = {}
+
+
+def _run(argv: list[str], timeout: int):
+    try:
+        return subprocess.run(
+            argv, capture_output=True, text=True, env=_subprocess_env(), timeout=timeout
+        )
+    except Exception as exc:  # re-raised in the owning test
+        return exc
+
+
+def _probe(request):
+    """Start this module's *selected* subprocess probes together, once; `-k` starts only those.
+
+    Returns the owning test's future, so it can overlap in-process work before collecting.
+    """
+    if not _POOLED:
+        pool = ThreadPoolExecutor(max_workers=3)
+        for it in request.session.items:
+            if getattr(it, "module", None) is request.module and it.originalname in _JOBS:
+                argv, timeout = _JOBS[it.originalname]
+                _POOLED[it.nodeid] = pool.submit(_run, argv, timeout)
+        pool.shutdown(wait=False)
+    return _POOLED[request.node.nodeid]
+
+
+def _collect(future: Future):
+    result = future.result()
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+
+def test_bioimaging_and_all_suites_22_rows_zero_pyside6(request):
+    fresh = _probe(request)
     bio_payload = api_bench.run_bioimaging_benchmarks()
     assert bio_payload["display_free"] is True
     assert bio_payload["suite"] == "bioimaging"
@@ -72,36 +127,12 @@ def test_bioimaging_and_all_suites_22_rows_zero_pyside6():
     assert len(all_payload["benchmarks"]) == 22
     assert set(B40_BENCH_NAMES) <= {row["name"] for row in all_payload["benchmarks"]}
 
-    probe = (
-        "import sys; "
-        "from benchmarks import api_bench; "
-        "bio = api_bench.run_bioimaging_benchmarks(); "
-        "all_p = api_bench.run_all_benchmarks(suite='all'); "
-        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
-        "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
-        "assert len(bio['benchmarks']) == 17; "
-        "assert len(all_p['benchmarks']) == 22; "
-        "assert all_p['display_free'] is True"
-    )
-    proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        capture_output=True,
-        text=True,
-        env=_subprocess_env(),
-        timeout=60,
-    )
+    proc = _collect(fresh)
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
-def test_dicom_dictionary_check_subprocess_passes():
-    script = REPO_ROOT / "tools" / "dicom_dictionary.py"
-    proc = subprocess.run(
-        [sys.executable, str(script), "--check"],
-        capture_output=True,
-        text=True,
-        env=_subprocess_env(),
-        timeout=30,
-    )
+def test_dicom_dictionary_check_subprocess_passes(request):
+    proc = _collect(_probe(request))
     assert proc.returncode == 0, proc.stderr or proc.stdout
     assert "5126 entries, digest pinned, positional split sound" in proc.stdout
 
