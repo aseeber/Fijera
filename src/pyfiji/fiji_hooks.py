@@ -98,7 +98,10 @@ same 2 jars in `jars/`, the same 94 in `plugins/`:
 Against **46 ms** for `menus.add_menu_bar()` — the whole rest of the tree, and ADR 0017's
 budget for it to the millisecond. Reading the 96 configs the scan finds adds **38 ms**, so
 the mechanism costs **123 ms** all told and roughly triples the read. ADR 0017's #76
-addendum has the decision and why nothing here is cached.
+addendum has the decision and why nothing here was cached *at the time*. Since then each
+jar's answer (and its `plugins.config` text) is cached by `(path, mtime_ns, size)`: the
+directory walk and the returned `ClassPath` are still fresh on every call, so the
+invalidation rule §5 feared is the jar's own stat.
 """
 from __future__ import annotations
 
@@ -263,6 +266,68 @@ WANTED_CLASSES = (MENU_REFRESHER_CLASS, LEGACY_HOOKS_CLASS, RECENT_COMMANDS_CLAS
                   SEARCH_BAR_HACKER_CLASS)
 
 
+#: Per-jar answers, keyed by what a jar *is* on disk: `(path, mtime_ns, size, wanted)`.
+#: A jar whose stat is unchanged has the same central directory, so its answer is reused;
+#: **the directory walk is never cached**, so an added or removed jar is always seen, and
+#: only answers that were actually *read* are stored — an unreadable jar (a transient
+#: `OSError`) is re-tried on the next call, exactly as uncached. Values are immutable
+#: `(has_config, found_wanted)` tuples, and `class_path` still builds a fresh `ClassPath`
+#: per call, so no caller can mutate cached state. Bounded: cleared when it reaches the cap.
+_JAR_CACHE_MAX = 4096
+_jar_cache: dict = {}
+
+#: The same, for the text of a jar's root `plugins.config`: `(path, mtime_ns, size)` -> str.
+_CONFIG_TEXT_CACHE: dict = {}
+
+
+def _stat_key(path):
+    """`(path, mtime_ns, size)`, or `None` when the file cannot be stat'ed (never cached)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (path, st.st_mtime_ns, st.st_size)
+
+
+def _remember(cache, key, value) -> None:
+    """Store `value` under `key`, clearing the whole cache first if it is at its cap."""
+    if len(cache) >= _JAR_CACHE_MAX:
+        cache.clear()
+    cache[key] = value
+
+
+def clear_caches() -> None:
+    """Forget every cached jar answer (for tests and anyone who must force a re-read)."""
+    _jar_cache.clear()
+    _CONFIG_TEXT_CACHE.clear()
+
+
+def _scan_jar(path, needles, config_bytes, wanted_bytes):
+    """One jar's `(has_config, found_wanted)`, or `None` when it could not be read."""
+    cd = _central_directory(path)
+    if cd is None:
+        return None
+    if cd == b"":
+        # Zip64, or a signature in the comment: fall back to the reader that is
+        # always right and is only ever asked here.
+        try:
+            with zipfile.ZipFile(path) as z:
+                names = [n.encode() for n in z.namelist()]
+        except (OSError, zipfile.BadZipFile):
+            return None
+    elif any(n in cd for n in needles):
+        names = _entry_names(cd)
+    else:
+        return (False, ())
+    has_config, found = False, set()
+    for entry in names:
+        if entry == config_bytes:
+            has_config = True
+        elif entry in wanted_bytes:
+            found.add(wanted_bytes[entry])
+    return (has_config, tuple(sorted(found)))
+
+
 def class_path(home) -> ClassPath:
     """One pass over `home`'s jar roots: root configs, and which `WANTED_CLASSES` are there.
 
@@ -272,11 +337,15 @@ def class_path(home) -> ClassPath:
     `home` may be `None` — ADR 0017's no-install tier, where `Prefs.getImageJDir` has
     nothing to return — and either root may be missing, which is how the synthetic fixture
     install (`docs/wayfinder/ij-fixture/`, no `jars/`) reaches this with one.
+
+    Each jar's answer is cached by `(path, mtime_ns, size)` — see `_jar_cache`. The walk is
+    not, and the returned `ClassPath` is always new.
     """
     if home is None:
         return ClassPath([], set())
     configs, found = [], set()
-    wanted_bytes = {w.encode(): w for w in WANTED_CLASSES}
+    wanted = tuple(WANTED_CLASSES)
+    wanted_bytes = {w.encode(): w for w in wanted}
     config_bytes = CONFIG_RESOURCE.encode()
     # **A substring pre-test, then an exact one**, and the two-stage shape is the whole
     # 85 ms: `bytes.find` over a directory is one C loop, while slicing a name out of every
@@ -293,26 +362,19 @@ def class_path(home) -> ClassPath:
                 if not name.endswith(".jar"):
                     continue
                 path = os.path.join(dirpath, name)
-                cd = _central_directory(path)
-                if cd is None:
-                    continue
-                if cd == b"":
-                    # Zip64, or a signature in the comment: fall back to the reader that is
-                    # always right and is only ever asked here.
-                    try:
-                        with zipfile.ZipFile(path) as z:
-                            names = [n.encode() for n in z.namelist()]
-                    except (OSError, zipfile.BadZipFile):
-                        continue
-                elif any(n in cd for n in needles):
-                    names = _entry_names(cd)
-                else:
-                    continue
-                for entry in names:
-                    if entry == config_bytes:
-                        configs.append(path)
-                    elif entry in wanted_bytes:
-                        found.add(wanted_bytes[entry])
+                sk = _stat_key(path)
+                key = None if sk is None else (*sk, wanted)
+                result = _jar_cache.get(key) if key is not None else None
+                if result is None:
+                    result = _scan_jar(path, needles, config_bytes, wanted_bytes)
+                    if result is None:
+                        continue                # unreadable: skipped, and never cached
+                    if key is not None:
+                        _remember(_jar_cache, key, result)
+                has_config, jar_found = result
+                if has_config:
+                    configs.append(path)
+                found.update(jar_found)
     return ClassPath(configs, found)
 
 
@@ -389,11 +451,16 @@ def add_menu_items(menus, found) -> int:
         return 0
     added = 0
     for jar in found.config_jars:
-        try:
-            with zipfile.ZipFile(jar) as z:
-                text = z.read(CONFIG_RESOURCE).decode("utf-8", "replace")
-        except (OSError, KeyError, zipfile.BadZipFile):
-            continue
+        key = _stat_key(jar)
+        text = _CONFIG_TEXT_CACHE.get(key) if key is not None else None
+        if text is None:
+            try:
+                with zipfile.ZipFile(jar) as z:
+                    text = z.read(CONFIG_RESOURCE).decode("utf-8", "replace")
+            except (OSError, KeyError, zipfile.BadZipFile):
+                continue
+            if key is not None:
+                _remember(_CONFIG_TEXT_CACHE, key, text)
         for line in text.split("\n"):
             line = line.rstrip("\r")
             if line.startswith("#"):
