@@ -10,6 +10,7 @@ delete the real venv).
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import os
 import pathlib
@@ -17,7 +18,9 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import pytest
@@ -214,35 +217,61 @@ def _kill_leftovers(out: pathlib.Path) -> None:
                            capture_output=True)
 
 
-@pytest.fixture
-def stub(tmp_path):
-    root = tmp_path / "stub"
-    out = tmp_path / "gate-out"
-    repo = StubRepo(root, out)
-    (root / "src" / "pyfiji").mkdir(parents=True)
-    repo.write("src/pyfiji/__init__.py", '"""Stub package for the batch-gate tests."""\n')
-    repo.write("pytest.ini", "[pytest]\n")
-    repo.write(".gitignore", ".venv\n")
-    repo.write("tests/__init__.py", "")
-    repo.known_red()
-    for name in ("check_sweep", "check_clauses", "redaction_sweep"):
-        repo.write(f"tools/{name}.py", _TOOL_STUB)
-    exec_dir = root / ".claude" / "exec"
-    exec_dir.mkdir(parents=True, exist_ok=True)
-    for src in (PY_WRAPPER, BATCH_GATE, REPORT):
-        (exec_dir / src.name).write_bytes(src.read_bytes())
-    git = subprocess.run(["git", "init", "-q", str(root)], capture_output=True, text=True)
-    assert git.returncode == 0, git.stderr
+_TEMPLATE_LOCK = threading.RLock()  # also serialises mktemp, which is not thread-safe
+_TEMPLATE: list[pathlib.Path] = []
+
+
+def _template_root(factory: pytest.TempPathFactory) -> pathlib.Path:
+    """Build the stub repository ONCE (git init + stub sweeps + gate scripts); copies share nothing."""
+    with _TEMPLATE_LOCK:
+        if _TEMPLATE:
+            return _TEMPLATE[0]
+        root = factory.mktemp("stub-template") / "stub"
+        repo = StubRepo(root, root.parent / "unused-out")
+        (root / "src" / "pyfiji").mkdir(parents=True)
+        repo.write("src/pyfiji/__init__.py", '"""Stub package for the batch-gate tests."""\n')
+        repo.write("pytest.ini", "[pytest]\n")
+        repo.write(".gitignore", ".venv\n")
+        repo.write("tests/__init__.py", "")
+        repo.known_red()
+        for name in ("check_sweep", "check_clauses", "redaction_sweep"):
+            repo.write(f"tools/{name}.py", _TOOL_STUB)
+        exec_dir = root / ".claude" / "exec"
+        exec_dir.mkdir(parents=True, exist_ok=True)
+        for src in (PY_WRAPPER, BATCH_GATE, REPORT):
+            (exec_dir / src.name).write_bytes(src.read_bytes())
+        git = subprocess.run(["git", "init", "-q", str(root)], capture_output=True, text=True)
+        assert git.returncode == 0, git.stderr
+        _TEMPLATE.append(root)
+        return root
+
+
+@contextlib.contextmanager
+def _stub_repo(factory: pytest.TempPathFactory, label: str):
+    """A fresh stub repo copied from the template: its own .git, tree, out/ and .venv junction."""
+    with _TEMPLATE_LOCK:
+        base = factory.mktemp(label)
+        template = _template_root(factory)
+    root = base / "stub"
+    out = base / "gate-out"
+    shutil.copytree(template, root)
     junction = root / ".venv"
     _make_junction(junction, VENV)
     try:
-        yield repo
+        yield StubRepo(root, out)
     finally:
         try:
             _kill_leftovers(out)
         finally:
             _unlink_junction(junction)
-    assert (VENV / "Scripts" / "python.exe").is_file(), "the project venv went missing"
+        assert (VENV / "Scripts" / "python.exe").is_file(), "the project venv went missing"
+
+
+@pytest.fixture
+def stub(tmp_path_factory):
+    """One isolated stub repo, for the two cap=5 scenarios (which run alone, never alongside others)."""
+    with _stub_repo(tmp_path_factory, "stub-cap") as repo:
+        yield repo
 
 
 PASSING_TESTS = """\
@@ -310,13 +339,131 @@ def test_new_teardown(broken_teardown):
 
 
 # --------------------------------------------------------------------------------------
+# Independent (non-cap) gate scenarios: each runs once, in its own copied stub repo, and
+# the selected ones are pre-executed together on a bounded pool the first time any is asked
+# for. Selection comes from `request.session.items`, so `-k one_test` runs only that gate.
+# --------------------------------------------------------------------------------------
+
+def _write_clean(s: StubRepo) -> None:
+    s.write("tests/test_clean.py", PASSING_TESTS)
+
+
+def _write_known_red(s: StubRepo) -> None:
+    s.write("tests/test_known.py", KNOWN_RED_TESTS)
+    s.known_red(KNOWN_PARAM_RED)
+
+
+def _write_unexpected(s: StubRepo) -> None:
+    _write_clean(s)
+    s.write("tests/test_new.py", """\
+        def test_regressed():
+            assert 2 + 2 == 5
+        """)
+
+
+def _write_mixed(s: StubRepo) -> None:
+    s.write("tests/test_mixed.py", MIXED_TESTS)
+    s.known_red("tests/test_mixed.py::test_known_call[a b]",
+                "tests/test_mixed.py::test_known_setup")
+
+
+def _write_empty(s: StubRepo) -> None:
+    s.write("tests/test_nothing.py", '"""No tests here."""\n')
+
+
+def _write_e2e(s: StubRepo) -> None:
+    _write_clean(s)
+    s.write("tools/check_sweep.py", _E2E_SWEEP_STUB)
+    s.write(".claude/exec/worktree-known-red.txt",
+            "# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
+
+
+# key -> (writer for the stub's tests, env for the gate run)
+_SCENARIOS = {
+    "clean": (_write_clean, {}),
+    "known_red": (_write_known_red, {}),
+    "unexpected": (_write_unexpected, {}),
+    "mixed": (_write_mixed, {}),
+    "empty": (_write_empty, {}),
+    "e2e": (_write_e2e, {}),
+    **{f"ledger_{m}": (_write_clean, {"STUB_CORRUPT_LEDGER": m})
+       for m in ("no_trailing_newline", "corrupt_json", "no_session_finish")},
+    **{f"sweep_{w}": (_write_clean, {f"STUB_{w.upper()}_RC": "1"})
+       for w in ("check_sweep", "check_clauses", "redaction_sweep")},
+}
+
+# test function name -> scenario key (given the item's parametrize values)
+_SCENARIO_OF_TEST = {
+    "test_clean_pass": lambda p: "clean",
+    "test_authorized_known_red_with_spaced_param_id_passes": lambda p: "known_red",
+    "test_unexpected_red_fails": lambda p: "unexpected",
+    "test_mixed_known_and_unexpected_reds_fail_listing_only_the_unexpected":
+        lambda p: "mixed",
+    "test_empty_collection_is_incomplete": lambda p: "empty",
+    "test_truncated_ledger_is_incomplete": lambda p: f"ledger_{p['mode']}",
+    "test_failed_sweep_step_fails_a_green_pytest": lambda p: f"sweep_{p['sweep']}",
+    "test_gate_passes_with_known_red_check_sweep_end_to_end": lambda p: "e2e",
+}
+POOL_WORKERS = 4
+
+
+def _scenario_key(item) -> str:
+    params = item.callspec.params if hasattr(item, "callspec") else {}
+    return _SCENARIO_OF_TEST[item.originalname](params)
+
+
+class _GateRuns:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._done: dict[str, tuple[GateRun | None, BaseException | None]] = {}
+
+    @staticmethod
+    def _execute(factory, key: str) -> GateRun:
+        write, env = _SCENARIOS[key]
+        with _stub_repo(factory, f"gate-{key}") as repo:
+            write(repo)
+            return repo.run_gate(**env)
+
+    def get(self, node, session, factory) -> GateRun:
+        key = _scenario_key(node)
+        with self._lock:
+            if key not in self._done:
+                wanted = {key}
+                for item in session.items:
+                    if (item.module is node.module
+                            and item.originalname in _SCENARIO_OF_TEST):
+                        wanted.add(_scenario_key(item))
+                wanted -= set(self._done)
+
+                def one(k: str):
+                    try:
+                        return k, (self._execute(factory, k), None)
+                    except BaseException as exc:  # re-raised in the test that asked
+                        return k, (None, exc)
+
+                with ThreadPoolExecutor(max_workers=POOL_WORKERS) as pool:
+                    self._done.update(pool.map(one, sorted(wanted)))
+            run, exc = self._done[key]
+        if exc is not None:
+            raise exc
+        return run
+
+
+_GATE_RUNS = _GateRuns()
+
+
+@pytest.fixture
+def gate_run(request, tmp_path_factory) -> GateRun:
+    return _GATE_RUNS.get(request.node, request.session, tmp_path_factory)
+
+
+# --------------------------------------------------------------------------------------
 # Scenarios.
 # --------------------------------------------------------------------------------------
 
 @needs_gate_env
-def test_clean_pass(stub):
-    stub.write("tests/test_clean.py", PASSING_TESTS)
-    run = stub.run_gate()
+def test_clean_pass(gate_run):
+    run = gate_run
     assert run.verdict.get("verdict") == "PASS", run.explain()
     assert run.rc == 0, run.explain()
     assert run.verdict["exit_code"] == 0
@@ -341,10 +488,8 @@ def test_clean_pass(stub):
 
 
 @needs_gate_env
-def test_authorized_known_red_with_spaced_param_id_passes(stub):
-    stub.write("tests/test_known.py", KNOWN_RED_TESTS)
-    stub.known_red(KNOWN_PARAM_RED)
-    run = stub.run_gate()
+def test_authorized_known_red_with_spaced_param_id_passes(gate_run):
+    run = gate_run
     assert run.verdict.get("verdict") == "PASS_WITH_KNOWN_REDS", run.explain()
     assert run.rc == 0, run.explain()
     assert run.verdict["unexpected_count"] == 0
@@ -358,13 +503,8 @@ def test_authorized_known_red_with_spaced_param_id_passes(stub):
 
 
 @needs_gate_env
-def test_unexpected_red_fails(stub):
-    stub.write("tests/test_clean.py", PASSING_TESTS)
-    stub.write("tests/test_new.py", """\
-        def test_regressed():
-            assert 2 + 2 == 5
-        """)
-    run = stub.run_gate()
+def test_unexpected_red_fails(gate_run):
+    run = gate_run
     assert run.verdict.get("verdict") == "FAIL", run.explain()
     assert run.rc != 0, run.explain()
     assert run.verdict["unexpected_count"] == 1
@@ -372,12 +512,10 @@ def test_unexpected_red_fails(stub):
 
 
 @needs_gate_env
-def test_mixed_known_and_unexpected_reds_fail_listing_only_the_unexpected(stub):
-    stub.write("tests/test_mixed.py", MIXED_TESTS)
+def test_mixed_known_and_unexpected_reds_fail_listing_only_the_unexpected(gate_run):
+    run = gate_run
     known = ["tests/test_mixed.py::test_known_call[a b]",
              "tests/test_mixed.py::test_known_setup"]
-    stub.known_red(*known)
-    run = stub.run_gate()
     assert run.verdict.get("verdict") == "FAIL", run.explain()
     assert run.rc != 0, run.explain()
     unexpected = ["tests/test_mixed.py::test_new_call",
@@ -392,9 +530,8 @@ def test_mixed_known_and_unexpected_reds_fail_listing_only_the_unexpected(stub):
 
 
 @needs_gate_env
-def test_empty_collection_is_incomplete(stub):
-    stub.write("tests/test_nothing.py", '"""No tests here."""\n')
-    run = stub.run_gate()
+def test_empty_collection_is_incomplete(gate_run):
+    run = gate_run
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
     assert run.completion["collected_count"] == 0
@@ -460,9 +597,8 @@ def test_hang_after_sessionfinish_is_incomplete(stub):
 
 @needs_gate_env
 @pytest.mark.parametrize("mode", ["no_trailing_newline", "corrupt_json", "no_session_finish"])
-def test_truncated_ledger_is_incomplete(stub, mode):
-    stub.write("tests/test_clean.py", PASSING_TESTS)
-    run = stub.run_gate(STUB_CORRUPT_LEDGER=mode)
+def test_truncated_ledger_is_incomplete(gate_run, mode):
+    run = gate_run
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
     assert run.verdict["steps"]["check_sweep"]["rc"] == 0, run.explain()
@@ -476,9 +612,8 @@ def test_truncated_ledger_is_incomplete(stub, mode):
 
 @needs_gate_env
 @pytest.mark.parametrize("sweep", ["check_sweep", "check_clauses", "redaction_sweep"])
-def test_failed_sweep_step_fails_a_green_pytest(stub, sweep):
-    stub.write("tests/test_clean.py", PASSING_TESTS)
-    run = stub.run_gate(**{f"STUB_{sweep.upper()}_RC": "1"})
+def test_failed_sweep_step_fails_a_green_pytest(gate_run, sweep):
+    run = gate_run
     assert run.verdict.get("verdict") == "FAIL", run.explain()
     assert run.rc != 0, run.explain()
     assert run.verdict["pytest_raw_rc"] == 0
@@ -635,12 +770,8 @@ sys.exit(1)
 
 
 @needs_gate_env
-def test_gate_passes_with_known_red_check_sweep_end_to_end(stub):
-    stub.write("tests/test_clean.py", PASSING_TESTS)
-    stub.write("tools/check_sweep.py", _E2E_SWEEP_STUB)
-    stub.write(".claude/exec/worktree-known-red.txt",
-               "# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
-    run = stub.run_gate()
+def test_gate_passes_with_known_red_check_sweep_end_to_end(gate_run):
+    run = gate_run
     assert run.rc == 0, run.explain()
     assert run.verdict["verdict"] == "PASS_WITH_KNOWN_REDS", run.explain()
     assert run.verdict["check_sweep_known_reds_seen"] == ["session_witness"]

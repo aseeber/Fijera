@@ -456,7 +456,37 @@ class Stack:
         """
         if not (0 <= x < self.width and 0 <= y < self.height and 0 <= z < self.size()):
             return                                          # :428, no else clause
-        self.slices[z][y, x] = coerce(value, self.bit_depth)
+        bits = self.bit_depth
+        if bits not in (8, 16, 24, 32):
+            self.slices[z][y, x] = coerce(value, bits)
+            return
+        # One scalar through `coerce`'s four rules in plain Python: numpy's per-call overhead
+        # (`asarray`, `where`, `errstate`, `nan_to_num`, `clip`) was 88% of `test_duplicator`.
+        # Bit-for-bit what `coerce` gives; `tests/test_image_stack_coerce.py` pins the pair.
+        v = float(value)
+        if bits == 32:                                      # :447-449, `(float)value`
+            self.slices[z][y, x] = np.float32(v)
+        elif bits == 24:                                    # :451-453, `(int)value`
+            if math.isnan(v):
+                iv = 0
+            elif v >= 2147483647.0:
+                iv = 2147483647
+            elif v <= -2147483648.0:
+                iv = -2147483648
+            else:
+                iv = int(v)
+            self.slices[z][y, x] = iv & 0xFFFFFFFF
+        else:                                               # :430-434 / :441-445
+            ceiling = 255.0 if bits == 8 else 65535.0
+            if math.isnan(v):
+                iv = 0
+            else:
+                if v > ceiling:
+                    v = ceiling
+                elif v < 0.0:
+                    v = 0.0
+                iv = int(v + 0.5)
+            self.slices[z][y, x] = iv
 
     def set_voxels(self, x0: int, y0: int, z0: int, w: int, h: int, d: int,
                    voxels, channel: int | None = None) -> None:

@@ -419,3 +419,21 @@ argument was the reason #76 needed an addendum at all.
 **un**-writes.** An absent attribute measures as absent whichever way it got there, so a tier-3
 comparison cannot distinguish *"never set"* from *"set and then cleared"* — and the two need
 different ports. `CONTEXT.md`'s fifty-second caution is the general form.
+
+## Addendum, Wave 63: §5's objection is answered by the cache key, not by dropping the cache
+
+§5 rejected a cache because *"an invalidation rule that is wrong is a menu that disagrees with
+the install it was read from."* Wave 63 caches each jar's answer in `src/pyfiji/fiji_hooks.py`,
+and the rule that makes that safe is the key: `(path, mtime_ns, size)`, read from the file's
+stat on every lookup. A jar rewritten in place changes its `mtime_ns` or its `size`, so the old
+answer stops matching and the jar is read again, and a jar that cannot be stat'ed is never
+cached. Two limits are stated rather than assumed away. The key is the jar's stat, not its
+bytes, so an edit that leaves both the size and the modification time unchanged would still
+return the old answer; `clear_caches()` is the forced re-read for that case and for tests. And
+the cache is bounded: it clears itself whole when it reaches its cap, so it cannot grow with
+the install.
+
+Every hit returns a fresh container, so a caller that mutates its answer cannot poison the next
+menu build. The directory walk that decides which jars to ask is not cached; only the per-jar
+answer is. §5's uncached cost still stands as the reference for the path that has no hit, and
+this addendum does not restate a timing for it.

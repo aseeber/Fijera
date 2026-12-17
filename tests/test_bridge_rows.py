@@ -28,6 +28,7 @@ Three tiers, and only the third can see that failure:
 from __future__ import annotations
 
 import collections
+import copy
 import csv
 import pathlib
 import sys
@@ -41,6 +42,7 @@ from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import bridge_rows
+import scijava_index
 
 # For `drifted_rows` — #105's install-vs-measurement allowance, which belongs beside the
 # tier-3 constants it guards rather than being written out a second time here.
@@ -74,6 +76,66 @@ LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
 #: leak it papered over was not this module's — any test that builds a `MainWindow` against
 #: an install now registers the bridge's rows, so the reset belongs where the other two
 #: already were. 12 tests in four files, then 7 in two, before it was in one place.
+
+
+#: The two jar scans -- `jar_candidates` (`bytes.find` over every class-path jar for the scripts
+#: root) and `scijava_index.index_jars` (the same trick for the annotation index) -- read ~530
+#: jars of the live install and were re-run by almost every test, 33 times in all. They are served
+#: from a memo only for the **live install**, only while each input they read is still the
+#: original object, and only while the class-path jars' own paths, mtimes and sizes are what they
+#: were. A fixture install under `tmp_path`, a moved `JAR_SCRIPT_ROOT`, a replaced
+#: `class_path`/`jar_scripts`, or a test that needs the scan's own cost (`no_scan_memo`) all
+#: bypass it, and a hit is always a copy.
+_ORIGINAL_JAR_CANDIDATES = bridge_rows.jar_candidates
+_ORIGINAL_INDEX_JARS = scijava_index.index_jars
+_ORIGINAL_JAR_INPUTS = (
+    (bridge_rows, "JAR_SCRIPT_ROOT", bridge_rows.JAR_SCRIPT_ROOT),
+    (bridge_rows, "class_path_jars", bridge_rows.class_path_jars),
+    (scijava_index, "class_path", scijava_index.class_path),
+    (scijava_index, "INDEX_KEY", scijava_index.INDEX_KEY),
+)
+_ORIGINAL_CLASS_PATH = scijava_index.class_path
+_SCAN_MEMO_ON = [True]
+
+
+def _memoised_scan(original):
+    cache: dict[tuple, object] = {}
+
+    def wrapper(ijpath):
+        live = (_SCAN_MEMO_ON[0] and pathlib.Path(ijpath) == FIJI_APP
+                and all(getattr(mod, name) is obj for mod, name, obj in _ORIGINAL_JAR_INPUTS))
+        if not live:
+            return original(ijpath)
+        stamps = []
+        for jar in _ORIGINAL_CLASS_PATH(ijpath):
+            try:
+                stat = jar.stat()
+            except OSError:
+                return original(ijpath)
+            stamps.append((str(jar), stat.st_mtime_ns, stat.st_size))
+        key = tuple(stamps)
+        if key not in cache:
+            cache[key] = original(ijpath)
+        return copy.deepcopy(cache[key])
+
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_jar_scans():
+    """Read the live install's jars once per module rather than once per test that asks."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bridge_rows, "jar_candidates", _memoised_scan(_ORIGINAL_JAR_CANDIDATES))
+        mp.setattr(scijava_index, "index_jars", _memoised_scan(_ORIGINAL_INDEX_JARS))
+        yield
+
+
+@pytest.fixture()
+def no_scan_memo():
+    """For the one test whose subject is what a scan costs: it must pay for the scan."""
+    _SCAN_MEMO_ON[0] = False
+    yield
+    _SCAN_MEMO_ON[0] = True
 
 
 def reference():
@@ -624,7 +686,7 @@ def test_all_three_jar_readings_are_the_one_constant(tmp_path, monkeypatch):
             "script:Image/Adjust/Manual_Threshold....js"}, "and the slice strips the new one"
 
 
-def test_the_pre_test_and_the_naive_sweep_name_the_same_jars_on_the_real_install():
+def test_the_pre_test_and_the_naive_sweep_name_the_same_jars_on_the_real_install(no_scan_memo):
     """The equivalence the trade rests on, taken against the install rather than a fixture.
 
     `--jar-sweep` is the flag that re-takes it, and its `ok` is this assertion: the two

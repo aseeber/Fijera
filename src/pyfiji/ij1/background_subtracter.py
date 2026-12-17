@@ -409,22 +409,27 @@ def filter3(pixels: np.ndarray, length: int, pixel0: int, inc: int, filter_type:
 
     Returns the `double` shift; mutates `pixels` in place, as ij1 does.
     """
+    # `filter3x3` holds the one `_quiet()` for all of its lines; the overflow and
+    # `inf - inf` arithmetic below is unguarded in ij1 exactly as it is here.
     line = pixels[pixel0:pixel0 + length * inc:inc]
-    a = np.array(line, dtype=np.float32, copy=True)
-    v1 = np.concatenate((a[:1], a[:-1]))                     # :737 with :733-734's priming
-    v2 = a
-    v3 = np.concatenate((a[1:], a[-1:]))                     # :739's `if (i<length-1)`
-    with _quiet():
-        if filter_type == MAXIMUM:                           # :740
-            largest = np.where(v1 > v3, v1, v3)              # :741
-            largest = np.where(v2 > largest, v2, largest)    # :742
-            line[:] = largest                                # :744
-            # `shiftBy += max - v2` in **`double`**, left to right along the line.
-            # `np.add.accumulate` is that sequential order exactly; `np.sum` is pairwise
-            # and is a different number.
-            return float(np.add.accumulate(
-                (largest - v2).astype(np.float64))[-1])      # :743
-        line[:] = ((v1 + v2).astype(np.float32) + v3).astype(np.float32) * MEAN_THIRD  # :746
+    # One padded copy of the line: `v1`, `v2`, `v3` are its three shifted views, the first
+    # and last element repeated (:737 with :733-734's priming, :739's `if (i<length-1)`).
+    padded = np.empty(length + 2, dtype=np.float32)
+    padded[1:-1] = line
+    padded[0] = padded[1]
+    padded[-1] = padded[-2]
+    v1 = padded[:-2]
+    v2 = padded[1:-1]
+    v3 = padded[2:]
+    if filter_type == MAXIMUM:                               # :740
+        largest = np.where(v1 > v3, v1, v3)                  # :741
+        largest = np.where(v2 > largest, v2, largest)        # :742
+        line[:] = largest                                    # :744
+        # `shiftBy += max - v2` in **`double`**, left to right along the line.
+        # `np.add.accumulate` is that sequential order exactly; `np.sum` is pairwise
+        # and is a different number.
+        return float(np.add.accumulate(largest - v2, dtype=np.float64)[-1])      # :743
+    line[:] = (v1 + v2 + v3) * MEAN_THIRD                    # :746
     return 0.0
 
 
@@ -445,10 +450,11 @@ def filter3x3(pixels: np.ndarray, width: int, height: int, filter_type: int) -> 
     caller's.
     """
     shift_by = 0.0
-    for y in range(height):                                  # :723-724
-        shift_by += filter3(pixels, width, y * width, 1, filter_type)
-    for x in range(width):                                   # :725-726
-        shift_by += filter3(pixels, height, x, width, filter_type)
+    with _quiet():
+        for y in range(height):                              # :723-724
+            shift_by += filter3(pixels, width, y * width, 1, filter_type)
+        for x in range(width):                               # :725-726
+            shift_by += filter3(pixels, height, x, width, filter_type)
     return shift_by / width / height                         # :727
 
 
@@ -490,39 +496,39 @@ def line_slide_parabola(pixels: np.ndarray, start: int, inc: int, length: int,
     `double` one picks a different second point.
     """
     coeff2 = np.float32(coeff2)
-    min_value = np.float32(FLOAT_MAX)                        # :404
-    lastpoint = 0                                            # :405
     first_corner = length - 1                                # :406
     last_corner = 0                                          # :407
-    v_previous1 = np.float32(0.0)                            # :408
-    v_previous2 = np.float32(0.0)                            # :409
     curvature_test = CURVATURE_SLACK * coeff2                # :410
 
-    p = start
-    for i in range(length):                                  # :413
-        v = np.float32(pixels[p])                            # :414
-        cache[i] = v                                         # :415
-        if v < min_value:                                    # :416
-            min_value = v
-        if i >= 2 and ((v_previous1 + v_previous1) - v_previous2) - v < curvature_test:
-            next_point[lastpoint] = i - 1                    # :418
-            lastpoint = i - 1                                # :419
-        v_previous2 = v_previous1                            # :421
-        v_previous1 = v                                      # :422
-        p += inc
-    next_point[lastpoint] = length - 1                       # :424
+    # `:413-423` over the whole line at once. The points are read (:414) and cached (:415);
+    # `:416`'s running minimum skips a NaN, which is what `np.fmin` does; and `:417-419`'s
+    # test is the same float32 second difference on every interior point, each one linking
+    # `lastpoint` to `i-1` (:418-419), with `lastpoint` starting at 0 and `:424` closing the
+    # chain at `length-1`.
+    along_line = start + inc * np.arange(length)
+    line_values = pixels[along_line].astype(np.float32, copy=False)
+    cache[:length] = line_values                             # :415
+    with np.errstate(all="ignore"):
+        min_value = np.fmin.reduce(line_values, initial=np.float32(FLOAT_MAX))   # :416
+        middle = line_values[1:-1]
+        kept = np.flatnonzero(((middle + middle) - line_values[:-2]) - line_values[2:]
+                              < curvature_test) + 1          # :417-419
+    chain = np.concatenate(([0], kept, [length - 1]))        # :405, :424
+    next_point[chain[:-1]] = chain[1:]                       # :418, :424
     next_point[length - 1] = _INT_MAX                        # :425
+    next_list = next_point[:length].tolist()
+    cache_list = list(line_values)                           # np.float32 scalars
 
     i1 = 0                                                   # :427
     while i1 < length - 1:                                   # :428
-        v1 = np.float32(cache[i1])                           # :429
+        v1 = cache_list[i1]                                  # :429
         min_slope = np.float32(FLOAT_MAX)                    # :430
         i2 = 0                                               # :431
         search_to = length                                   # :432
         recalculate_limit_now = 0                            # :433
-        j = int(next_point[i1])                              # :435
+        j = next_list[i1]                                    # :435
         while j < search_to:
-            v2 = np.float32(cache[j])                        # :436
+            v2 = cache_list[j]                               # :436
             slope = (v2 - v1) / (j - i1) + coeff2 * (j - i1)                     # :437
             if slope < min_slope:                            # :438
                 min_slope = slope                            # :439
@@ -538,7 +544,7 @@ def line_slide_parabola(pixels: np.ndarray, start: int, inc: int, length: int,
                     b + _jsqrt(b * b + float((v1 - min_value) / coeff2)) + 1))   # :445
                 if max_search < search_to and max_search > 0:                    # :446
                     search_to = max_search
-            j = int(next_point[j])
+            j = next_list[j]
             recalculate_limit_now += 1
         if i2 <= i1:
             # Not ij1's, and not a divergence either: `i2` keeps its `0` initialiser only
@@ -555,10 +561,14 @@ def line_slide_parabola(pixels: np.ndarray, start: int, inc: int, length: int,
             first_corner = i2
         if i2 == length - 1:                                 # :450
             last_corner = i1
-        p = start + (i1 + 1) * inc                           # :452
-        for j2 in range(i1 + 1, i2):                         # :452-453
-            pixels[p] = v1 + (j2 - i1) * (min_slope - (j2 - i1) * coeff2)
-            p += inc
+        if i2 - i1 > 4:                                      # :452-453, the long fills at once
+            offsets = np.arange(1, i2 - i1, dtype=np.float32)
+            pixels[along_line[i1 + 1:i2]] = v1 + offsets * (min_slope - offsets * coeff2)
+        else:
+            p = start + (i1 + 1) * inc                       # :452
+            for j2 in range(i1 + 1, i2):                     # :452-453
+                pixels[p] = v1 + (j2 - i1) * (min_slope - (j2 - i1) * coeff2)
+                p += inc
         i1 = i2                                              # :454
 
     if corrected_edges is not None:                          # :458
@@ -720,6 +730,7 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
         step = max(1, BATCH_MAX_CELLS // (max_length * max_length))
         columns = np.arange(max_length)
         gap = columns.astype(np.float32)[None, :] - columns.astype(np.float32)[:, None]
+        curve_gap = coeff2_32 * gap                          # :437's `coeff2*(j-i1)`
         with np.errstate(all="ignore"):
             while done < n_total:
                 stop_line = min(n_total, done + step)
@@ -742,8 +753,9 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
                 chain_mask[np.arange(n_batch), lens - 1] = True  # :424
                 counts = chain_mask.sum(axis=1).tolist()
                 chain_columns = np.nonzero(chain_mask)[1].tolist()
-                slopes = ((gathered[:, None, :] - gathered[:, :, None]) / gap
-                          + coeff2_32 * gap)                 # :437
+                slopes = gathered[:, None, :] - gathered[:, :, None]                 # :437
+                slopes /= gap
+                slopes += curve_gap
                 limit_terms = ((gathered - min_value[:, None]) / coeff2_32).tolist()  # :445
                 fill_line = []
                 fill_i1 = []
@@ -754,7 +766,6 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
                 for line in range(n_batch):
                     chain = chain_columns[offset:offset + counts[line]]
                     offset += counts[line]
-                    n_chain = counts[line]
                     line_slopes = slopes[line]
                     line_terms = limit_terms[line]
                     length = lengths[done + line]
@@ -764,18 +775,15 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
                         row = line_slopes[i1].tolist()
                         min_slope = FLOAT_MAX                # :430
                         i2 = 0                               # :431
-                        at2 = 0
                         search_to = length                   # :432
                         recalculate_limit_now = 0            # :433
-                        for k in range(at + 1, n_chain):     # :435
-                            j = chain[k]
+                        for j in chain[at + 1:]:             # :435
                             if j >= search_to:
                                 break
                             slope = row[j]                   # :437
                             if slope < min_slope:            # :438
                                 min_slope = slope            # :439
                                 i2 = j                       # :440
-                                at2 = k
                                 recalculate_limit_now = search_delay  # :441
                             if recalculate_limit_now == 0:   # :443
                                 # `:444` — `0.5f*minSlope` is exact in float32 unless the
@@ -809,8 +817,8 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
                             fill_i1.append(i1)
                             fill_i2.append(i2)
                             fill_slope.append(min_slope)
+                        at = chain.index(i2, at + 1)
                         i1 = i2                              # :454
-                        at = at2
                     if stuck:
                         break
                 if stuck:
@@ -1132,27 +1140,27 @@ def enlarge_image(small: np.ndarray, small_width: int, small_height: int,
                 f"image is {small_width}x{small_height} and makeInterpolationArrays:704 "
                 "clamps the small index at smallLength-2. ij1 throws "
                 "ArrayIndexOutOfBoundsException here")
-        with _quiet():
-            return (source[x_indices] * x_weights            # :671-672
-                    + source[x_indices + 1]
-                    * (np.float32(1.0) - x_weights)).astype(np.float32)
+        # (the caller's `_quiet()` is in force)
+        return (source[x_indices] * x_weights                # :671-672
+                + source[x_indices + 1]
+                * (np.float32(1.0) - x_weights))
 
-    line1 = _x_line(0)                                       # :670-672
-    # `new float[width]`, which is **zero-filled** — and it is read unswapped whenever
-    # `ySmallIndices[0]` is not above the `-1` that `ySmallLine0` starts at, which happens
-    # exactly when the small image is one row tall. `np.empty_like` here is uninitialised
-    # memory and the reference caught it on `tiny8` at a shrink factor of 4.
-    line0 = np.zeros_like(line1)
-    y_small_line0 = -1                                       # :673
-    for y in range(height):                                  # :674
-        if y_small_line0 < y_indices[y]:                     # :675
-            line0, line1 = line1, line0                      # :676-678
-            y_small_line0 += 1                               # :679
-            line1 = _x_line(int(y_indices[y]) + 1)           # :680-683
-        weight = y_weights[y]                                # :685
-        with _quiet():
-            out[y] = (line0 * weight
-                      + line1 * (np.float32(1.0) - weight)).astype(np.float32)   # :686-687
+    with _quiet():
+        line1 = _x_line(0)                                   # :670-672
+        # `new float[width]`, which is **zero-filled** — and it is read unswapped whenever
+        # `ySmallIndices[0]` is not above the `-1` that `ySmallLine0` starts at, which happens
+        # exactly when the small image is one row tall. `np.empty_like` here is uninitialised
+        # memory and the reference caught it on `tiny8` at a shrink factor of 4.
+        line0 = np.zeros_like(line1)
+        y_small_line0 = -1                                   # :673
+        y_list = y_indices.tolist()
+        one_minus_y = np.float32(1.0) - y_weights
+        for y in range(height):                              # :674
+            if y_small_line0 < y_list[y]:                    # :675
+                line0, line1 = line1, line0                  # :676-678
+                y_small_line0 += 1                           # :679
+                line1 = _x_line(y_list[y] + 1)               # :680-683
+            out[y] = line0 * y_weights[y] + line1 * one_minus_y[y]               # :686-687
 
 
 def rolling_ball_float_background(pixels: np.ndarray, width: int, height: int,
