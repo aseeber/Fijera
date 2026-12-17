@@ -156,6 +156,33 @@ def class_path(ijpath):
             + sorted((app / "plugins").glob("*.jar")))
 
 
+#: `index_jars`' per-jar verdicts, keyed `(path, st_mtime_ns, st_size, INDEX_KEY)` and
+#: holding either the decoded index text or `_ABSENT`. Immutable values only, so no caller
+#: can poison it; bounded by `_CACHE_MAX` with oldest-first eviction. Unreadable jars are
+#: never stored. A key that moved is simply a miss, and the stale entry ages out.
+_JAR_CACHE = {}
+_CACHE_MAX = 4096
+_ABSENT = object()
+
+
+def _stat_key(jar):
+    """`(path, mtime_ns, size, INDEX_KEY)` for a jar, or `None` if it cannot be stat'ed."""
+    try:
+        st = os.stat(jar)
+    except OSError:
+        return None
+    return (os.fspath(jar), st.st_mtime_ns, st.st_size, INDEX_KEY)
+
+
+def _remember(key, jar, verdict):
+    """Store a verdict unless the jar changed while it was being read."""
+    if key is None or _stat_key(jar) != key:
+        return
+    if len(_JAR_CACHE) >= _CACHE_MAX:
+        del _JAR_CACHE[next(iter(_JAR_CACHE))]
+    _JAR_CACHE[key] = verdict
+
+
 def index_jars(ijpath):
     """The jars on the class path that carry `INDEX_KEY`, in class-path order.
 
@@ -165,26 +192,42 @@ def index_jars(ijpath):
     positives on this install; opening all 531 with `zipfile` costs 659 ms, because it
     builds an object per entry. So the pre-test is 287 ms against 659 for an identical
     answer, and a false positive would cost only the zip open that confirms it.
+
+    **Each jar's verdict is cached, validated by `stat`** (see `_JAR_CACHE`): the directory
+    is walked fresh on every call, so an added or removed jar is always reflected, and a
+    jar is only re-read when its mtime or size moved. The cache holds only a `str` or
+    `_ABSENT`, both immutable, and `out` is a fresh list on every call.
     """
     import zipfile
 
     needle = INDEX_KEY.encode("utf-8")
     out = []
     for jar in class_path(ijpath):
+        key = _stat_key(jar)
+        cached = _JAR_CACHE.get(key) if key is not None else None
+        if cached is not None:
+            if cached is not _ABSENT:
+                out.append((jar, cached))
+            continue
         try:
             with open(jar, "rb") as fh:
                 if needle not in fh.read():
+                    _remember(key, jar, _ABSENT)
                     continue
             z = zipfile.ZipFile(jar)
         except Exception:
             # An unreadable jar is not an absent one, and it is reported as its own finding
             # rather than silently skipped -- `install_drift`'s rule for a config it cannot
-            # read. `unreadable:` below.
+            # read. `unreadable:` below. **Never cached**: the failure may be transient.
             out.append((jar, None))
             continue
         with z:
             if INDEX_KEY in z.namelist():
-                out.append((jar, z.read(INDEX_KEY).decode("utf-8", "replace")))
+                raw = z.read(INDEX_KEY).decode("utf-8", "replace")
+                out.append((jar, raw))
+                _remember(key, jar, raw)
+            else:
+                _remember(key, jar, _ABSENT)
     return out
 
 
