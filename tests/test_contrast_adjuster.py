@@ -1049,7 +1049,12 @@ def _call_sites(name, root=None):
     base = ROOT / "src" / "pyfiji" if root is None else root
     out = []
     for path in sorted(base.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        # A callee spelled `name` puts that literal in the source, so a file without it cannot
+        # hold a match. The text test is the prefilter; `ast.parse` is the expensive step.
+        text = path.read_text(encoding="utf-8")
+        if name not in text:
+            continue
+        tree = ast.parse(text, filename=str(path))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
@@ -1058,6 +1063,25 @@ def _call_sites(name, root=None):
             if spelled == name:
                 out.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno}")
     return out
+
+
+def test_call_sites_sees_calls_not_docstrings_and_is_empty_for_an_absent_name(
+        tmp_path, monkeypatch):
+    """`_call_sites` by `ast`: a direct call and an attribute call are sites, a docstring that
+    names the function is not, and a name no file spells is `[]`.
+
+    `ROOT` is pointed at `tmp_path` so the returned paths are relative to the fixture, the
+    way `_call_sites` makes them relative to the repository.
+    """
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    (tmp_path / "direct.py").write_text(
+        "def f():\n    return auto_range(1)\n", encoding="utf-8")
+    (tmp_path / "attr.py").write_text(
+        "def g(obj):\n    return obj.auto_range(2)\n", encoding="utf-8")
+    (tmp_path / "docs.py").write_text(
+        '"""auto_range is named here, and never called."""\n', encoding="utf-8")
+    assert _call_sites("auto_range", tmp_path) == ["attr.py:2", "direct.py:2"]
+    assert _call_sites("nowhere", tmp_path) == []
 
 
 def test_auto_range_now_has_the_one_caller_451_said_it_was_waiting_for():
