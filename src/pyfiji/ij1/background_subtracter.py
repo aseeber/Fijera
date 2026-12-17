@@ -169,6 +169,10 @@ SEARCH_LIMIT_DELAY = -3
 BATCH_MAX_LENGTH = 128
 BATCH_MAX_CELLS = 1 << 20
 
+#: `roll_ball` windows a shrunken image of at most this many pixels in bands, and walks a
+#: larger one a ball offset at a time. Measured, not ij1's: the two are bit-identical.
+ROLL_BALL_WINDOW_CELLS = 1 << 8
+
 #: `:514-517` — `corners[i]/3`, and the three is the number of **directions** each corner was
 #: estimated from (its two edges and its diagonal), not a constant of the geometry.
 CORNER_DIRECTIONS = np.float32(3)
@@ -415,10 +419,11 @@ def filter3(pixels: np.ndarray, length: int, pixel0: int, inc: int, filter_type:
             largest = np.where(v1 > v3, v1, v3)              # :741
             largest = np.where(v2 > largest, v2, largest)    # :742
             line[:] = largest                                # :744
-            # `shiftBy += max - v2` in **`double`**, left to right along the line. `sum`
-            # over a Python list is that order exactly; `np.sum` is pairwise and is a
-            # different number.
-            return sum((largest - v2).tolist())              # :743
+            # `shiftBy += max - v2` in **`double`**, left to right along the line.
+            # `np.add.accumulate` is that sequential order exactly; `np.sum` is pairwise
+            # and is a different number.
+            return float(np.add.accumulate(
+                (largest - v2).astype(np.float64))[-1])      # :743
         line[:] = ((v1 + v2).astype(np.float32) + v3).astype(np.float32) * MEAN_THIRD  # :746
     return 0.0
 
@@ -963,15 +968,14 @@ def shrink_image(pixels: np.ndarray, width: int, height: int, shrink_factor: int
     s_width = (width + shrink_factor - 1) // shrink_factor   # :558
     s_height = (height + shrink_factor - 1) // shrink_factor                     # :559
     grid = pixels.reshape(height, width)
-    small = np.empty((s_height, s_width), dtype=np.float32)
-    for y_small in range(s_height):                          # :564
-        y0 = shrink_factor * y_small
-        rows = grid[y0:min(y0 + shrink_factor, height)]
-        for x_small in range(s_width):                       # :565
-            x0 = shrink_factor * x_small
-            block = rows[:, x0:min(x0 + shrink_factor, width)]
-            small[y_small, x_small] = np.fmin.reduce(
-                block, axis=None, initial=np.float32(FLOAT_MAX))                 # :566-574
+    # Pad the partial last row and column of blocks with `Float.MAX_VALUE`, the value the
+    # minimum starts from, then reduce every `shrinkFactor` x `shrinkFactor` block at once.
+    padded = np.full((s_height * shrink_factor, s_width * shrink_factor),
+                     np.float32(FLOAT_MAX), dtype=np.float32)
+    padded[:height, :width] = grid
+    blocks = padded.reshape(s_height, shrink_factor, s_width, shrink_factor)
+    small = np.fmin.reduce(blocks, axis=(1, 3),
+                           initial=np.float32(FLOAT_MAX))                        # :564-574
     return small.reshape(-1), s_width, s_height
 
 
@@ -1013,6 +1017,30 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
     # centre `-radius .. height+radius-1`. Ball offset (by, bx) over centre (y, x) covers pixel
     # (y - radius + by, x - radius + bx), so the pixel (py, px) sees centre `py + 2*radius - by`
     # — a plain shifted window `z_grid[2*radius - by :][:height]`, one per ball offset.
+    # Both reductions run over a `sliding_window_view`, a band of rows at a time: the first
+    # over `src` padded with NaN (which `np.fmin` skips, as it skips a NaN source pixel), the
+    # second over `z_grid` against the ball turned through 180 degrees (`2*radius - by`).
+    # A large image is cheaper one ball offset at a time (a whole-image op per offset), a small
+    # one is cheaper in bands (the offsets' call overhead dominates), so the size picks.
+    if height * width <= ROLL_BALL_WINDOW_CELLS:
+        padded = np.full((height + 4 * radius, width + 4 * radius), np.nan, dtype=np.float32)
+        padded[2 * radius:2 * radius + height, 2 * radius:2 * radius + width] = src
+        windows = np.lib.stride_tricks.sliding_window_view(padded, (ball_width, ball_width))
+        z_flipped = z_ball[::-1, ::-1]
+        z_grid = np.empty((height + 2 * radius, width + 2 * radius), dtype=np.float32)  # :624
+        band = max(1, (1 << 20) // ((width + 2 * radius) * ball_width * ball_width))
+        with _quiet():
+            for g0 in range(0, height + 2 * radius, band):   # :604, :620
+                z_grid[g0:g0 + band] = np.fmin.reduce(
+                    windows[g0:g0 + band] - z_ball, axis=(2, 3),
+                    initial=np.float32(FLOAT_MAX))           # :633-635
+            reach = np.lib.stride_tricks.sliding_window_view(z_grid, (ball_width, ball_width))
+            for p0 in range(0, height, band):
+                cand = np.max(reach[p0:p0 + band] + z_flipped, axis=(2, 3))      # :640
+                out[p0:p0 + band] = np.where(out[p0:p0 + band] < cand,
+                                             cand, out[p0:p0 + band])            # :641-642
+        pixels[:] = out.reshape(-1)
+        return
     z_grid = np.full((height + 2 * radius, width + 2 * radius), np.float32(FLOAT_MAX),
                      dtype=np.float32)                       # :624
     with _quiet():
@@ -1055,16 +1083,14 @@ def make_interpolation_arrays(length: int, small_length: int, shrink_factor: int
     then throws. Reachable: an image narrower than `shrinkFactor`, which needs a radius above
     100 on an image under 8 pixels wide. The reference records ij1's exception for it.
     """
-    small_indices = np.empty(length, dtype=np.int64)
-    weights = np.empty(length, dtype=np.float32)
-    for i in range(length):                                  # :702
-        small_index = _idiv(i - shrink_factor // 2, shrink_factor)               # :703
-        if small_index >= small_length - 1:                  # :704
-            small_index = small_length - 2
-        small_indices[i] = small_index                       # :705
-        distance = (java_float(i) + np.float32(0.5)) / np.float32(shrink_factor) \
-            - (java_float(small_index) + np.float32(0.5))                        # :706
-        weights[i] = np.float32(1.0) - distance              # :707
+    small_indices = np.array(
+        [_idiv(i - shrink_factor // 2, shrink_factor) for i in range(length)],
+        dtype=np.int64)                                      # :702-703
+    small_indices = np.minimum(small_indices, small_length - 2)  # :704-705, the top clamp
+    distance = ((np.arange(length).astype(np.float32) + np.float32(0.5))
+                / np.float32(shrink_factor)
+                - (small_indices.astype(np.float32) + np.float32(0.5)))          # :706
+    weights = np.float32(1.0) - distance                     # :707
     return small_indices, weights
 
 
