@@ -446,7 +446,7 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
                                   + kern_sum[length - first_part:length - t0][::-1] * last)
         v = np.empty_like(result)
         for k in range(1, k_radius):                                # :467
-            v.fill(0.0)                                             # :468
+            v[:] = 0.0                                              # :468
             l0 = i if i >= k else k                                 # :469
             if l0 < first_part:
                 v[:, l0 - i:] += inp[:, l0 - k:first_part - k]
@@ -479,7 +479,7 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
                                   + kern_sum[length - write_to:length - t0][::-1] * last)
         v = np.empty_like(result)
         for k in range(1, k_radius):                                # :486
-            v.fill(0.0)                                             # :487
+            v[:] = 0.0                                              # :487
             l0 = i if i >= k else k                                 # :488
             if l0 < write_to:
                 v[:, l0 - i:] += inp[:, l0 - k:write_to - k]
