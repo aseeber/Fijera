@@ -444,7 +444,12 @@ jobs:
             tests/test_run_order_tiers.py \
             tests/test_image_census.py \
             tests/test_empty_cells.py \
-            tests/test_outside_jvm.py
+            tests/test_outside_jvm.py \
+            tests/test_session_witness.py \
+            tests/test_prefs_parse_cache.py \
+            tests/test_bullet_citations.py \
+            tests/test_caution_numbers.py \
+            tests/test_drawstring.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
