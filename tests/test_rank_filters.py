@@ -491,6 +491,32 @@ def test_the_one_refusal_re_filed_onto_the_obstacle_that_was_always_behind_it():
     assert "GenericDialog.addSlider" not in declared
 
 
+def test_escape_resets_from_the_snapshot_and_without_one_the_filtered_result_stands(
+        monkeypatch):
+    """`RankFilters.java:200-206`: `if (IJ.escapePressed()) ip.reset();` — and `reset()` is a
+    no-op when `snapshotPixels == null` in all four processors, so no snapshot means the
+    filtered pixels stand and nothing raises."""
+    from pyfiji.ij1.ij import IJ
+
+    monkeypatch.setattr(IJ, "escape_pressed", lambda: True)
+    name = next(iter(rfs.SPECIMENS))
+    plane = _plane(name)
+    filt = rf.RankFilters()
+    filt.setup("mean", None)
+    filt.radius = 2.0
+    shape = plane.pixels.shape
+
+    snap = np.zeros_like(plane.pixels)
+    restored = filt.run(plane, snapshot=snap.reshape(-1))
+    assert np.array_equal(restored.pixels, snap), "control: Escape restores the snapshot"
+
+    kept = filt.run(plane, snapshot=None)
+    monkeypatch.setattr(IJ, "escape_pressed", lambda: False)
+    expected = filt.run(_plane(name))
+    assert kept.pixels.shape == shape
+    assert np.array_equal(kept.pixels, expected.pixels), "no snapshot: result stands"
+
+
 def test_the_threshold_sliders_upper_bound_is_the_images_own_standard_deviation():
     """`:128-131`, the four statements #556 paid for, on an image whose number is measured.
 

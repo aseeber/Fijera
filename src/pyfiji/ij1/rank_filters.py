@@ -1280,10 +1280,11 @@ class RankFilters:
         `(float)threshold` at `:201` is a **narrowing**, and it is the only place the
         dialog's `double` becomes the `float` `filterLine` compares against.
 
-        The `ip.reset()` arm needs a snapshot the runner took and PyFiji's escape key is
-        `IJ.escape_pressed`, which is false in every headless run; the preview arm needs a
-        live dialog. Both are transcribed as the conditions they are, and neither is
-        reachable from a test — which is why the reference measures `rank` and not this.
+        The `ip.reset()` arm restores the runner's snapshot; **with no snapshot `reset()` is
+        a no-op** in all four processors (`ByteProcessor.java:175-178`,
+        `ColorProcessor.java:198-201`, `FloatProcessor.java:253-260`,
+        `ShortProcessor.java:200-207`), so the filtered `result` stands. The preview arm
+        needs a live dialog.
         """
         from pyfiji.ij1.ij import IJ
 
@@ -1292,10 +1293,7 @@ class RankFilters:
                       self.dont_subtract, roi=roi, mask=mask, snapshot=snapshot)   # :201
         if IJ.escape_pressed():                              # :202-203
             if snapshot is None:
-                raise NotTranscribed(
-                    "ImageProcessor.reset() with no snapshot: RankFilters.java:203 resets "
-                    "the processor from the runner's snapshot, and this call was given "
-                    "none")
+                return result       # reset() is a no-op without a snapshot
             return plane.like(np.asarray(snapshot).reshape(plane.pixels.shape).copy())
         if self.previewing and (self.flags & plugin_filter.FINAL_PROCESSING):   # :204-205
             set_display_range(result)
