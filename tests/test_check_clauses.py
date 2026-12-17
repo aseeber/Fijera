@@ -416,3 +416,39 @@ def test_main_forwards_workers_to_the_gate_and_to_the_report(monkeypatch, capsys
     assert cc.main(["--workers", "3"]) == 0
     assert got["census"] == 3
     assert "REPORT" in capsys.readouterr().out
+
+
+def test_heaviest_first_orders_by_test_size_then_name_and_tolerates_missing_files(monkeypatch, tmp_path):
+    (tmp_path / "test_big.py").write_text("x" * 50)
+    (tmp_path / "test_mid.py").write_text("x" * 20)
+    (tmp_path / "test_mid2.py").write_text("x" * 20)
+    monkeypatch.setattr(cc, "TESTS", tmp_path)
+    got = cc.heaviest_first(["zzz", "mid2", "mid", "aaa", "big"])
+    assert got == ["big", "mid", "mid2", "aaa", "zzz"], "size desc, name asc, no file = 0"
+
+
+def test_the_census_submits_heaviest_first_but_keeps_target_order(monkeypatch, tmp_path):
+    _stub_census(monkeypatch)
+    (tmp_path / "test_c.py").write_text("x" * 9)
+    monkeypatch.setattr(cc, "TESTS", tmp_path)
+    submitted = []
+    real_map = cc.concurrent.futures.ThreadPoolExecutor.map
+
+    def _record_map(self, fn, iterable, *args, **kwargs):
+        items = list(iterable)
+        submitted.extend(items)
+        return real_map(self, fn, items, *args, **kwargs)
+
+    monkeypatch.setattr(cc.concurrent.futures.ThreadPoolExecutor, "map", _record_map)
+    target = ["a", "b", "c"]
+    out = cc.census(target, workers=1)
+    assert submitted == [] and list(out) == target, "serial keeps target order"
+    out = cc.census(target, workers=3)
+    assert submitted == ["c", "a", "b"], "heaviest test file is handed out first"
+    assert list(out) == ["a", "b", "c"] and target == ["a", "b", "c"]
+
+
+def test_default_workers_is_capped_at_eight():
+    import os
+
+    assert cc.DEFAULT_WORKERS == min(8, os.cpu_count() or 1)

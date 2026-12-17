@@ -223,7 +223,7 @@ TOOLS = REPO / "tools"
 
 #: `--check` children run at once. Conservative on purpose: the slowest tool is far below
 #: `LOUD_SECONDS`, and the box is shared with a running Fiji.
-DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
+DEFAULT_WORKERS = min(8, os.cpu_count() or 1)
 
 #: The closed vocabulary of `BARE_CHECK`, and the outcome each kind claims. Checked in both
 #: directions: a declaration whose kind is not here is a finding, and a kind nothing declares is
@@ -426,6 +426,17 @@ def run_one(path: pathlib.Path) -> dict:
             "tail": (last.splitlines() or [""])[-1][:160]}
 
 
+def heaviest_first(paths: list[pathlib.Path]) -> list[pathlib.Path]:
+    """Submission order: biggest `tests/test_<tool>.py` first, name ascending on ties, none = 0.
+
+    Only the order work is handed out in; `sweep` rebuilds the rows in population order.
+    """
+    def size(path: pathlib.Path) -> int:
+        test = REPO / "tests" / f"test_{path.stem}.py"
+        return test.stat().st_size if test.exists() else 0
+    return sorted(paths, key=lambda path: (-size(path), path.stem))
+
+
 def sweep(slow: bool = False, workers: int | None = None) -> list[dict]:
     """Every tool in the population, run, plus a row for each one held back as `slow:`.
 
@@ -443,8 +454,10 @@ def sweep(slow: bool = False, workers: int | None = None) -> list[dict]:
     held = [marks.get(path.stem, ("", ""))[0] == "slow" and not slow for path in ordered]
     to_run = [path for path, hold in zip(ordered, held, strict=True) if not hold]
     if w > 1 and len(to_run) > 1:
+        order = heaviest_first(to_run)
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(w, len(to_run))) as pool:
-            ran = iter(list(pool.map(run_one, to_run)))
+            done = dict(zip(order, pool.map(run_one, order), strict=True))
+        ran = iter([done[path] for path in to_run])
     else:
         ran = iter([run_one(path) for path in to_run])
     rows = []
