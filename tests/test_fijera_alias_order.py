@@ -11,6 +11,7 @@ import os
 import pathlib
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -76,38 +77,67 @@ def _env() -> dict[str, str]:
     return env
 
 
+_NON_MODULE_CODE = (
+    "import sys, types\n"
+    "import fijera, fijera.ext\n"
+    "import pyfiji.ext\n"
+    "pyfiji.ext.readers_probe_fn = lambda: 1\n"
+    "assert fijera.ext.readers_probe_fn is pyfiji.ext.readers_probe_fn\n"
+    "assert not isinstance(fijera.ext.readers_probe_fn, types.ModuleType)\n"
+    "try:\n"
+    "    fijera.ext.no_such_child_xyz\n"
+    "except AttributeError:\n"
+    "    pass\n"
+    "else:\n"
+    "    raise SystemExit('missing attribute did not raise')\n"
+    "print('ok')\n"
+)
+
+_POOLED: dict[str, object] = {}
+
+
+def _code_for(item) -> str | None:
+    if item.originalname == "test_child_alias_identity_is_import_order_independent":
+        return _ORDERS[item.callspec.params["order"]] + _CHECK
+    if item.originalname == "test_non_module_canonical_attribute_still_wins_over_submodule_name":
+        return _NON_MODULE_CODE
+    return None
+
+
+def _run(code: str):
+    try:
+        return subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, env=_env(), timeout=120
+        )
+    except Exception as exc:  # re-raised in the owning test
+        return exc
+
+
+def _probe(request):
+    """Run this module's *selected* probes concurrently, once; `-k one_test` runs only that one."""
+    if not _POOLED:
+        jobs = {
+            it.nodeid: code
+            for it in request.session.items
+            if it.module is request.module and (code := _code_for(it)) is not None
+        }
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            _POOLED.update(zip(jobs, pool.map(_run, jobs.values()), strict=True))
+    result = _POOLED[request.node.nodeid]
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+
 @pytest.mark.parametrize("order", sorted(_ORDERS))
-def test_child_alias_identity_is_import_order_independent(order):
-    proc = subprocess.run(
-        [sys.executable, "-c", _ORDERS[order] + _CHECK],
-        capture_output=True,
-        text=True,
-        env=_env(),
-        timeout=120,
-    )
+def test_child_alias_identity_is_import_order_independent(order, request):
+    proc = _probe(request)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "ok"
 
 
-def test_non_module_canonical_attribute_still_wins_over_submodule_name():
+def test_non_module_canonical_attribute_still_wins_over_submodule_name(request):
     """A function sharing a submodule's name stays the function, as on `pyfiji.*`."""
-    code = (
-        "import sys, types\n"
-        "import fijera, fijera.ext\n"
-        "import pyfiji.ext\n"
-        "pyfiji.ext.readers_probe_fn = lambda: 1\n"
-        "assert fijera.ext.readers_probe_fn is pyfiji.ext.readers_probe_fn\n"
-        "assert not isinstance(fijera.ext.readers_probe_fn, types.ModuleType)\n"
-        "try:\n"
-        "    fijera.ext.no_such_child_xyz\n"
-        "except AttributeError:\n"
-        "    pass\n"
-        "else:\n"
-        "    raise SystemExit('missing attribute did not raise')\n"
-        "print('ok')\n"
-    )
-    proc = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, env=_env(), timeout=120
-    )
+    proc = _probe(request)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "ok"
