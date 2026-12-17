@@ -6202,21 +6202,21 @@ def specimen_planes(which):
     """
     if which == "a":
         z, h, w = 17, 64, 64
-        arr = np.zeros((z, h, w), np.uint8)
-        for k in range(1, z + 1):
-            for y in range(h):
-                for x in range(w):
-                    arr[k - 1, y, x] = (x * 4 + y * 7 + k * 11) % 256
+        # Vectorised: the loop this replaced cost half of every `precondition()`.
+        # Computed in int64 and cast after, so nothing wraps differently from it.
+        x, y, k = (np.arange(n, dtype=np.int64) for n in (w, h, z))
+        arr = ((x[None, None, :] * 4 + y[None, :, None] * 7
+                + (k[:, None, None] + 1) * 11) % 256).astype(np.uint8)
         arr[0, 0, 0], arr[0, 0, 1] = 0, 255                    # :1105
         arr[0, 0, 2], arr[0, 0, 3] = 127, 128
         return arr, [f"A{i}" for i in range(1, z + 1)], None
     z, h, w = 16, 64, 96
-    arr = np.zeros((z, h, w), np.uint16)
-    for k in range(1, z + 1):
-        for y in range(h):
-            for x in range(w):
-                arr[k - 1, y, x] = (61000 + ((x * 5 + y * 13) % 2000) if k == 1
-                                    else 60000 + ((x * 5 + y * 13 + k * 29) % 5536))
+    # Same vectorisation; slice 1 has its own formula and is overwritten whole.
+    x, y, k = (np.arange(n, dtype=np.int64) for n in (w, h, z))
+    xy = x[None, None, :] * 5 + y[None, :, None] * 13
+    arr = (60000 + (xy + (k[:, None, None] + 1) * 29) % 5536).astype(np.uint16)
+    arr[0] = (61000 + xy[0] % 2000).astype(np.uint16)
+    # The :1125 overwrite below is slice index 1, which is slice 2.
     arr[1, 0, 0], arr[1, 0, 1] = 65535, 60000                  # :1125
     return arr, [f"B{i}" for i in range(1, z + 1)], (60000.0, 65535.0)   # :1128
 
