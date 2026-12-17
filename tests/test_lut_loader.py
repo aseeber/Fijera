@@ -76,6 +76,18 @@ O_TIF_PIXELS = np.array([[x * 8 + y for x in range(8)] for y in range(8)], dtype
 O_TIF_BYTES = 224
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _no_sleep():
+    """`IJ.wait` records and does not sleep: its 25 ms repaint pauses are incidental here.
+
+    Module-scoped so the `ran` fixture's setup calls are covered too. No test in this file
+    asserts on a wait or on elapsed time.
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(IJ, "wait", lambda ms: IJ.waits.append(ms))
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _clean(sample_row_state):
     """`conftest.sample_row_state`, plus the macro table and the thread name.
