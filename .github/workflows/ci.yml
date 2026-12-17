@@ -457,7 +457,13 @@ jobs:
             tests/test_hdf5_writer_survey.py \
             tests/test_duplicator.py \
             tests/test_workflows_smoke.py \
-            tests/test_cli_scripts.py
+            tests/test_cli_scripts.py \
+            tests/test_command_survey.py \
+            tests/test_menutree.py \
+            tests/test_gitattributes_lf_pins.py \
+            tests/test_samples_survey.py \
+            tests/test_smfret_reference.py \
+            tests/test_command_effects_join.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
