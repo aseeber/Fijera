@@ -1846,13 +1846,16 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
     # `inf * 0.0` is where a NaN is **minted** rather than copied: `cubic` is exactly zero
     # outside its support, so a specimen carrying an infinity produces one on every window
     # that reaches past it — which ij1 does too, silently. The warning is numpy's.
+    # `cubic(x0 - u)` depends on `i` alone, so the four x-weights are formed once instead of
+    # once per row — the same values, summed in the same order.
+    us = [u0_safe - 1 + i for i in range(4)]                    # :2042
     with np.errstate(invalid="ignore"):
+        cx = [_cubic_array(xs - u) for u in us]                 # :2043
         for j in range(4):                                      # :2038
             v = v0_safe - 1 + j                                 # :2039
             p = np.zeros_like(q)                                # :2040
             for i in range(4):                                  # :2041
-                u = u0_safe - 1 + i                             # :2042
-                p = p + values[v, u] * _cubic_array(xs - u)     # :2043
+                p = p + values[v, us[i]] * cx[i]                # :2043
             q = q + p * _cubic_array(ys - v)                    # :2045
     return np.where(edge, get_bilinear_interpolated_pixel(plane, xs, ys, background), q)
 
