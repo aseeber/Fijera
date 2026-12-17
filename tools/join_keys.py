@@ -175,6 +175,7 @@ import csv
 import functools
 import io
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -1980,9 +1981,14 @@ def _accumulates(value: ast.AST, name: str) -> bool:
     return False
 
 
+_STR_SUBSCRIPT = re.compile(r"\[\s*[rRuU]*['\"]")
+
+
 @functools.lru_cache(maxsize=2048)
 def _scan_cached(src: str, tool: str) -> tuple[tuple[Site, ...], tuple[Site, ...]]:
     """Immutable `(lossy sites, accumulators)` for `(src, tool)`, computed in one O(N) pass."""
+    if "[" not in src or "for" not in src or _STR_SUBSCRIPT.search(src) is None:
+        return (), ()
     tree = ast.parse(src)
     lossy: list[Site] = []
     accum: list[Site] = []
@@ -2391,18 +2397,29 @@ def parse_tsv(text: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+@functools.lru_cache(maxsize=256)
+def _read_asset_cached(path_str: str, mtime_ns: int, size: int) -> tuple[dict[str, str], ...]:
+    with open(path_str, encoding="utf-8", newline="") as fh:
+        return tuple(parse_tsv(fh.read()))
+
+
 def read_asset(path: pathlib.Path) -> list[dict[str, str]]:
-    return parse_tsv(open(path, encoding="utf-8", newline="").read())
+    st = path.stat()
+    return list(_read_asset_cached(str(path), st.st_mtime_ns, st.st_size))
 
 
-def read_old(relative: str) -> list[dict[str, str]]:
+@functools.lru_cache(maxsize=64)
+def _read_old_cached(root_str: str, ref: str, relative: str) -> tuple[dict[str, str], ...]:
     import subprocess
-    ref = _old_ref()
-    proc = subprocess.run(["git", "show", f"{ref}:{relative}"], cwd=str(ROOT),
+    proc = subprocess.run(["git", "show", f"{ref}:{relative}"], cwd=root_str,
                           capture_output=True, encoding="utf-8")
     if proc.returncode or not proc.stdout:
         raise OSError(f"{relative} is not readable at {ref}: {(proc.stderr or '')[:120]}")
-    return parse_tsv(proc.stdout)
+    return tuple(parse_tsv(proc.stdout))
+
+
+def read_old(relative: str) -> list[dict[str, str]]:
+    return list(_read_old_cached(str(ROOT), _old_ref(), relative))
 
 
 def parse_spec(spec: str) -> tuple[str, str, str, tuple[str, ...]]:
