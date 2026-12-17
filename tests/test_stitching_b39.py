@@ -37,6 +37,8 @@ def _clean_wm():
 def _make_textured_scene(h: int, w: int, seed: int = 7) -> np.ndarray:
     """Create a synthetic textured microscopy field with Gaussian cells and band-limited speckle."""
     rng = np.random.default_rng(seed)
+    y = np.arange(h, dtype=np.float64)
+    x = np.arange(w, dtype=np.float64)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
     img = np.full((h, w), 80.0, dtype=np.float64)
     n_blobs = max(25, (h * w) // 650)
@@ -45,7 +47,12 @@ def _make_textured_scene(h: int, w: int, seed: int = 7) -> np.ndarray:
         cx = rng.uniform(8.0, w - 8.0)
         sig = rng.uniform(1.8, 4.8)
         amp = rng.uniform(70.0, 220.0)
-        img += amp * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * sig * sig))
+        # Separable outer product: exp(-(a + b)) == exp(-a) * exp(-b), so this equals
+        # the 2D exp over the full grid while touching only h + w exponentials.
+        inv_2s2 = 1.0 / (2.0 * sig * sig)
+        ey = np.exp(-((y - cy) ** 2) * inv_2s2)
+        ex = np.exp(-((x - cx) ** 2) * inv_2s2)
+        img += (amp * ey)[:, None] * ex[None, :]
     # Add smooth anisotropic fiber-like ridges and band-limited speckle for strong phase lock
     img += 25.0 * np.sin(0.19 * yy + 0.13 * xx) * np.cos(0.11 * yy - 0.23 * xx)
     noise_f = np.fft.fft2(rng.normal(0.0, 1.0, (h, w)))
@@ -69,6 +76,26 @@ def _rigid_mat(angle_deg: float, dy: float, dx: float, h: int, w: int) -> np.nda
     ty = cy + dy - (c * cy - s * cx)
     tx = cx + dx - (s * cy + c * cx)
     return np.array([[c, -s, ty], [s, c, tx]], dtype=np.float64)
+
+
+def test_make_textured_scene_matches_2d_gaussian_formula():
+    """The separable blob outer product in `_make_textured_scene` equals the naive 2D `np.exp` formula."""
+    h, w, seed = 32, 40, 7
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    ref = np.full((h, w), 80.0, dtype=np.float64)
+    for _ in range(max(25, (h * w) // 650)):
+        cy = rng.uniform(8.0, h - 8.0)
+        cx = rng.uniform(8.0, w - 8.0)
+        sig = rng.uniform(1.8, 4.8)
+        amp = rng.uniform(70.0, 220.0)
+        ref += amp * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * sig * sig))
+    ref += 25.0 * np.sin(0.19 * yy + 0.13 * xx) * np.cos(0.11 * yy - 0.23 * xx)
+    noise_f = np.fft.fft2(rng.normal(0.0, 1.0, (h, w)))
+    fy, fx = np.meshgrid(np.fft.fftfreq(h), np.fft.fftfreq(w), indexing="ij")
+    lp = np.exp(-(fy * fy + fx * fx) / (2.0 * 0.14 * 0.14))
+    ref += 18.0 * np.real(np.fft.ifft2(noise_f * lp))
+    np.testing.assert_allclose(_make_textured_scene(h, w, seed=seed), ref, rtol=1e-15, atol=1e-12)
 
 
 def test_display_free_import_no_pyside6():
