@@ -17,6 +17,7 @@ Eight tiers, and the order is the argument:
 """
 from __future__ import annotations
 
+import copy
 import io
 import pathlib
 import re
@@ -41,6 +42,60 @@ _HALVES = {name: tuple(rows) for name, rows in ss.halves().items()}
 _CORPUS_INDEX = ss.corpus_index
 _SIBLING_SWEEPS = dict(ss.sibling_sweeps())
 _DOWNSTREAM_RULINGS = tuple(ss.downstream_rulings())
+
+
+#: Two read-only scans dominate the module's wall time: `_read` (every table `findings()` reads,
+#: once per fault-planting test) and `_sources` (a read of every `tools/*.js`, called a dozen times
+#: inside each `findings()`). Neither depends on anything a test plants -- a plant replaces
+#: `table`, `env`, `arm` or `_function_body`, never the files -- so each is served from a memo
+#: keyed on what the scan actually reads: a file's path, mtime and size. A test that rewrites a
+#: file, patches `REPO`, `_function_body` or `_read` itself, or passes any argument, bypasses it,
+#: and a hit is always handed back as a copy so nothing a test mutates reaches the next.
+_ORIGINAL_READ = ss._read
+_ORIGINAL_SOURCES = ss._sources
+_ORIGINAL_REPO = ss.REPO
+_ORIGINAL_FUNCTION_BODY = ss._function_body
+
+
+def _stamp(path: pathlib.Path) -> tuple:
+    stat = path.stat()
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+def _memoised_read():
+    cache: dict[tuple, list] = {}
+
+    def read(path):
+        key = _stamp(pathlib.Path(path))
+        if key not in cache:
+            cache[key] = _ORIGINAL_READ(path)
+        return copy.deepcopy(cache[key])
+
+    return read
+
+
+def _memoised_sources():
+    cache: dict[tuple, dict] = {}
+
+    def sources(*args, **kwargs):
+        if args or kwargs or ss.REPO is not _ORIGINAL_REPO \
+                or ss._function_body is not _ORIGINAL_FUNCTION_BODY:
+            return _ORIGINAL_SOURCES(*args, **kwargs)
+        key = tuple(_stamp(p) for p in sorted((ss.REPO / "tools").glob("*.js")))
+        if key not in cache:
+            cache[key] = _ORIGINAL_SOURCES()
+        return dict(cache[key])
+
+    return sources
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_scans():
+    """Read each committed table and each harness once per module, not once per planted fault."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(ss, "_read", _memoised_read())
+        mp.setattr(ss, "_sources", _memoised_sources())
+        yield
 
 
 def harness_code_lines() -> list[str]:

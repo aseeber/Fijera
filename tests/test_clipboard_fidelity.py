@@ -33,6 +33,7 @@ silencing it -- `test_the_asset_is_the_derivation` holds it on its own.
 from __future__ import annotations
 
 import ast
+import copy
 import pathlib
 import sys
 
@@ -55,6 +56,58 @@ LAZY_SITES = 2
 #: The row the whole ruling is about, and the one it does not touch beside it.
 WRITER = "Copy to System"
 READER = "System Clipboard"
+
+
+#: Two read-only scans were repeated by every fault-planting test and nothing else: `_read` (the
+#: committed tables behind `rows()`, `build()` and `transferable_classes()`) and
+#: `set_contents_sites` (a read of every `.java` under the pinned ij1 tree -- 69 calls, ~25 000
+#: file reads). A test plants a fault by replacing `RULINGS`, `PINS`, `rows`, `committed`,
+#: `set_contents_sites` and the like, or by pointing `TREE` somewhere that is not there -- never by
+#: editing the files -- so `_read` is memoised on a file's path, mtime and size, and the tree scan
+#: only while `TREE` and the pattern it matches with are still the original objects. Any
+#: argument, a patched input or a patched scan bypasses the memo, and a hit is always a copy, which
+#: also makes `built` cheap: `build()` over a memoised `_read` is a copy of six small rows.
+_ORIGINAL_READ = cf._read
+_ORIGINAL_SITES = cf.set_contents_sites
+_SITE_INPUTS = ("TREE", "_SET_CONTENTS")
+_ORIGINAL_SITE_INPUTS = tuple(getattr(cf, name) for name in _SITE_INPUTS)
+
+
+def _memoised_read():
+    cache: dict[tuple, list] = {}
+
+    def read(path):
+        stat = pathlib.Path(path).stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+        if key not in cache:
+            cache[key] = _ORIGINAL_READ(path)
+        return copy.deepcopy(cache[key])
+
+    return read
+
+
+def _memoised_sites():
+    cache: list = []
+
+    def sites(*args, **kwargs):
+        pristine = all(getattr(cf, n) is o
+                       for n, o in zip(_SITE_INPUTS, _ORIGINAL_SITE_INPUTS, strict=True))
+        if args or kwargs or not pristine:
+            return _ORIGINAL_SITES(*args, **kwargs)
+        if not cache:
+            cache.append(_ORIGINAL_SITES())
+        return copy.deepcopy(cache[0])
+
+    return sites
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_scans():
+    """Read the committed tables and ij1's `.java` tree once per module, not once per planted fault."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(cf, "_read", _memoised_read())
+        mp.setattr(cf, "set_contents_sites", _memoised_sites())
+        yield
 
 
 @pytest.fixture()
