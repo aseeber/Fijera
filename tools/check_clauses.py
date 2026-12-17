@@ -184,6 +184,8 @@ CLAUSE_DEBT = {
     # ij1 rather than about the ruling, and the two plants are clean.
     "clipboard_fidelity": 0,
     "command_effects_join": 0,
+    # 0 from Wave 78 (batch/next-78-81): 6/6 clauses fire via offline tests in test_command_survey.py.
+    "command_survey": 0,
     # 0 from Wave 56 (batch/next-56-57): 4/4 clauses fire via synthetic-fault tests.
     "dialogpos_survey": 0,
     # 0 from Wave 42.1 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
@@ -404,7 +406,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # seam + offline tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
 # 5 -> 4 in Wave 71 (batch/next-70-73): menutree gained findings() seam and offline tests in
 # test_menutree.py at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
-NO_TEST_FIRST = 4
+# 4 -> 3 in Wave 78 (batch/next-78-81): command_survey renamed headline_findings() -> findings()
+# and gained offline tests in test_command_survey.py at CLAUSE_DEBT == 0 (6 new clauses, 0 never).
+NO_TEST_FIRST = 3
 
 
 class Clause:
