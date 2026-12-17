@@ -97,8 +97,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import concurrent.futures
 import functools
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -114,6 +116,10 @@ BARE_CHECK = "slow: ~360 s, one instrumented run per swept tool; 77% of the swee
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 TESTS = ROOT / "tests"
+
+#: Child pytest processes run at once by `census`. Conservative on purpose: each child is a whole
+#: test module, and the box is shared with a running Fiji.
+DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 
 # The seam a complaint is appended in. `findings()` is #156's design -- the list split out of
 # `check()` so a test can read it -- and `check()` is where the other tools still hold theirs.
@@ -566,12 +572,25 @@ def residue() -> dict[str, list[str]]:
             "seam_owed": owed, "no_test_first": [t for t in inline if t not in owed]}
 
 
-def census(tools: list[str] | None = None) -> dict[str, dict]:
-    """Per tool: its clauses, which fired, and whether its module was green while they did."""
+def census(tools: list[str] | None = None, workers: int | None = None) -> dict[str, dict]:
+    """Per tool: its clauses, which fired, and whether its module was green while they did.
+
+    `workers` child processes run at once (default `DEFAULT_WORKERS`). Each child is read-only and
+    independent, and `executor.map` hands the verdicts back in `target` order, so the result is
+    the same dict whatever the width.
+    """
+    target = list(tools or pairs())
+    w = DEFAULT_WORKERS if workers is None else int(workers)
+    if w < 1:
+        raise ValueError(f"workers must be >= 1, got {w}")
+    if w > 1 and len(target) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(w, len(target))) as pool:
+            verdicts = list(pool.map(fired, target))
+    else:
+        verdicts = [fired(tool) for tool in target]
     out = {}
-    for tool in tools or pairs():
+    for tool, (hot, code) in zip(target, verdicts):
         found = clauses(tool)
-        hot, code = fired(tool)
         out[tool] = {
             "clauses": found,
             "fired": sorted(hot),
@@ -678,8 +697,8 @@ def report(seen: dict[str, dict] | None = None) -> str:
     return "\n".join(out)
 
 
-def check(quiet: bool = False) -> int:
-    seen = census()
+def check(quiet: bool = False, workers: int | None = None) -> int:
+    seen = census(workers=workers)
     bad = findings(seen)
     if not quiet:
         print(report(seen))
@@ -696,7 +715,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="ratchet on CLAUSE_DEBT")
     ap.add_argument("--tool", help="one pair, with every clause named")
     ap.add_argument("--fire", help=argparse.SUPPRESS)      # the child process of fired()
+    ap.add_argument("--workers", type=int, default=None,
+                    help="parallel child processes (default: min(4, cpu_count))")
     args = ap.parse_args(argv)
+    if args.workers is not None and args.workers < 1:
+        ap.error("--workers must be >= 1")
 
     if args.fire:
         hot, code = _fire_in_process(args.fire, f"tests/test_{args.fire}.py")
@@ -713,8 +736,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {c.seam}:{c.line:<6d} {state!s:<12} {c.tag or '(untagged)'!s:<16} {c.text[:42]}")
         return 0
     if args.check:
-        return check()
-    print(report())
+        return check(workers=args.workers)
+    print(report(census(workers=args.workers)))
     return 0
 
 
