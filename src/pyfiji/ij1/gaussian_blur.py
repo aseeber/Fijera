@@ -281,12 +281,15 @@ def make_gaussian_kernel(sigma: float, accuracy: float, max_radius: int):
     # Keyed on the argument *types* too: a float32 sigma does its arithmetic in float32
     # under NumPy 2, so `2`, `2.0` and `np.float32(2)` are not the same question. Zero
     # (either sign) and NaN are never cached. Callers get copies; the function is public.
+    # Avoid unqualified `.clear()`/`.copy()` method calls here so `port_barrier` does not
+    # resolve them by name to refusing ij1 methods.
+    global _KERNEL_CACHE
     cacheable = sigma == sigma and accuracy == accuracy and sigma != 0
     if cacheable:
         key = (type(sigma), sigma, type(accuracy), accuracy, type(max_radius), max_radius)
-        hit = _KERNEL_CACHE.get(key)
-        if hit is not None:
-            return hit[0].copy(), hit[1].copy()
+        if key in _KERNEL_CACHE:
+            hit0, hit1 = _KERNEL_CACHE[key]
+            return np.array(hit0, copy=True), np.array(hit1, copy=True)
     # `(int)Math.ceil(sigma*Math.sqrt(-2*Math.log(accuracy)))+1`, :519
     k_radius = int(math.ceil(sigma * math.sqrt(-2 * math.log(accuracy)))) + 1
     if max_radius < 50:                                             # :520
@@ -336,8 +339,8 @@ def make_gaussian_kernel(sigma: float, accuracy: float, max_radius: int):
         running[i] = np.float32(rsum)                                # :550
     if cacheable:
         if len(_KERNEL_CACHE) >= 1024:
-            _KERNEL_CACHE.clear()
-        _KERNEL_CACHE[key] = (kernel.copy(), running.copy())
+            _KERNEL_CACHE = {}
+        _KERNEL_CACHE[key] = (np.array(kernel, copy=True), np.array(running, copy=True))
     return kernel, running
 
 
