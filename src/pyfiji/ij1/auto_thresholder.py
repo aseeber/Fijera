@@ -53,6 +53,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from pyfiji.ij1 import image_plus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.java_math import int32
@@ -370,19 +372,38 @@ def huang(data) -> int:
         mu_1[ih - 1] = _jdiv(float(sum_pix), float(num_pix))
     threshold = -1                                                   # :283
     min_ent = _DOUBLE_MAX_VALUE                                      # :284
+    # With a finite `term` and a non-`NaN` mean, `mu_x` is never `NaN`, so a bin with
+    # `data[ih] == 0` only ever adds `0.0 * finite` (`ent` is never `-0.0`): the single ordered
+    # accumulator below then visits just the non-empty bins, in the same order. Otherwise
+    # (all-zero histogram, `first_bin == last_bin`) it walks every bin like Java does.
+    nz = [ih for ih in range(n) if data[ih] != 0]
+    cnt = [0] * n
+    seen = 0
+    for ih in range(n):
+        if data[ih] != 0:
+            seen += 1
+        cnt[ih] = seen
+    log = math.log
     for it in range(n):                                              # :285-309
         ent = 0.0                                                    # :286
-        for ih in range(it + 1):                                     # :287-294
-            mu_x = _jdiv(1.0, 1.0 + term * abs(ih - mu_0[it]))       # :289
+        mu_a = mu_0[it]
+        mu_b = mu_1[it]
+        split = cnt[it]
+        fast_a = term < _DOUBLE_MAX_VALUE and mu_a == mu_a
+        fast_b = term < _DOUBLE_MAX_VALUE and mu_b == mu_b
+        for ih in (nz[:split] if fast_a else range(it + 1)):         # :287-294
+            den = 1.0 + term * abs(ih - mu_a)
+            mu_x = 1.0 / den if den != 0.0 else _jdiv(1.0, den)      # :289
             if not (mu_x < 1e-06 or mu_x > 0.999999):                # :290
                 ent += data[ih] * (
-                    -mu_x * _jlog(mu_x) - (1.0 - mu_x) * _jlog(1.0 - mu_x)
+                    -mu_x * log(mu_x) - (1.0 - mu_x) * log(1.0 - mu_x)
                 )                                                    # :292
-        for ih in range(it + 1, n):                                  # :296-303
-            mu_x = _jdiv(1.0, 1.0 + term * abs(ih - mu_1[it]))       # :298
+        for ih in (nz[split:] if fast_b else range(it + 1, n)):      # :296-303
+            den = 1.0 + term * abs(ih - mu_b)
+            mu_x = 1.0 / den if den != 0.0 else _jdiv(1.0, den)      # :298
             if not (mu_x < 1e-06 or mu_x > 0.999999):                # :299
                 ent += data[ih] * (
-                    -mu_x * _jlog(mu_x) - (1.0 - mu_x) * _jlog(1.0 - mu_x)
+                    -mu_x * log(mu_x) - (1.0 - mu_x) * log(1.0 - mu_x)
                 )                                                    # :301
         if ent < min_ent:                                            # :305-308
             min_ent = ent
@@ -433,24 +454,45 @@ def intermodes(data) -> int:
         }
     """
     n = len(data)
-    i_histo = [float(v) for v in data]                               # :398, :401-402
     iter_count = 0                                                   # :399
     threshold = -1                                                   # :400
-    while not bimodal_test(i_histo):                                 # :404
-        previous = 0.0                                               # :406
-        current = 0.0
-        next_val = i_histo[0]
-        for i in range(n - 1):                                       # :407-412
-            previous = current                                       # :408
-            current = next_val                                       # :409
-            next_val = i_histo[i + 1]                                # :410
-            i_histo[i] = (previous + current + next_val) / 3.0       # :411
-        i_histo[n - 1] = (current + next_val) / 3.0                  # :413
-        iter_count += 1                                              # :414
-        if iter_count > 10000:                                       # :415-419
-            threshold = -1
-            IJ.log("Intermodes Threshold not found after 10000 iterations.")
-            return threshold
+    if n < 2:
+        i_histo = [float(v) for v in data]                           # :398, :401-402
+        while not bimodal_test(i_histo):                             # :404
+            previous = 0.0                                           # :406
+            current = 0.0
+            next_val = i_histo[0]
+            for i in range(n - 1):                                   # :407-412
+                previous = current                                   # :408
+                current = next_val                                   # :409
+                next_val = i_histo[i + 1]                            # :410
+                i_histo[i] = (previous + current + next_val) / 3.0   # :411
+            i_histo[n - 1] = (current + next_val) / 3.0              # :413
+            iter_count += 1                                          # :414
+            if iter_count > 10000:                                   # :415-419
+                threshold = -1
+                IJ.log("Intermodes Threshold not found after 10000 iterations.")
+                return threshold
+    else:
+        # The Java loop carries the *old* neighbours in previous/current/next, so it is an
+        # exact Jacobi 3-point mean; the vector form adds left-to-right like Java does.
+        h = np.array([float(v) for v in data], dtype=np.float64)     # :398, :401-402
+        t = np.empty(n, dtype=np.float64)
+        while not (                                                  # :404 (bimodal_test)
+            n > 2
+            and int(np.count_nonzero((h[:-2] < h[1:-1]) & (h[2:] < h[1:-1]))) == 2
+        ):
+            if n > 2:                                                # :407-412
+                t[1:-1] = ((h[:-2] + h[1:-1]) + h[2:]) / 3.0
+            t[0] = (h[0] + h[1]) / 3.0                               # :411 (previous = 0)
+            t[-1] = (h[-2] + h[-1]) / 3.0                            # :413
+            h, t = t, h
+            iter_count += 1                                          # :414
+            if iter_count > 10000:                                   # :415-419
+                threshold = -1
+                IJ.log("Intermodes Threshold not found after 10000 iterations.")
+                return threshold
+        i_histo = h.tolist()
     tt = 0                                                           # :423
     for i in range(1, n - 1):                                        # :424-429
         if i_histo[i - 1] < i_histo[i] and i_histo[i + 1] < i_histo[i]:
@@ -585,17 +627,27 @@ def max_entropy(data) -> int:
             last_bin = ih
             break
     max_ent = _DOUBLE_MIN_VALUE                                      # :632
+    nz = [ih for ih in range(n) if data[ih] != 0]
+    cnt = [0] * n
+    seen = 0
+    for ih in range(n):
+        if data[ih] != 0:
+            seen += 1
+        cnt[ih] = seen
+    log = math.log
+    inf = math.inf
     for it in range(first_bin, last_bin + 1):                        # :634-659
+        pb = p1[it]
+        pc = p2[it]
+        split = cnt[it]
         ent_back = 0.0                                               # :636
-        for ih in range(it + 1):                                     # :637-641
-            if data[ih] != 0:
-                ratio = _jdiv(norm_histo[ih], p1[it])
-                ent_back -= ratio * _jlog(ratio)                     # :639
+        for ih in nz[:split]:                                        # :637-641
+            ratio = norm_histo[ih] / pb if pb != 0.0 else _jdiv(norm_histo[ih], pb)
+            ent_back -= ratio * (log(ratio) if 0.0 < ratio < inf else _jlog(ratio))  # :639
         ent_obj = 0.0                                                # :644
-        for ih in range(it + 1, n):                                  # :645-649
-            if data[ih] != 0:
-                ratio = _jdiv(norm_histo[ih], p2[it])
-                ent_obj -= ratio * _jlog(ratio)                      # :647
+        for ih in nz[split:]:                                        # :645-649
+            ratio = norm_histo[ih] / pc if pc != 0.0 else _jdiv(norm_histo[ih], pc)
+            ent_obj -= ratio * (log(ratio) if 0.0 < ratio < inf else _jlog(ratio))  # :647
         tot_ent = ent_back + ent_obj                                 # :652
         if max_ent < tot_ent:                                        # :655-658
             max_ent = tot_ent
@@ -737,23 +789,26 @@ def minimum(data) -> int:
     iter_count = 0                                                   # :762
     threshold = -1                                                   # :763
     max_bin = -1                                                     # :764
-    i_histo = [0.0] * n                                              # :765
+    h = np.empty(n, dtype=np.float64)                                # :765
     for i in range(n):                                               # :767-770
-        i_histo[i] = float(data[i])
+        h[i] = float(data[i])
         if data[i] > 0:
             max_bin = i
-    t_histo = [0.0] * n                                              # :771
-    while not bimodal_test(i_histo):                                 # :772
-        for i in range(1, n - 1):                                    # :774-775
-            t_histo[i] = (i_histo[i - 1] + i_histo[i] + i_histo[i + 1]) / 3.0
-        t_histo[0] = (i_histo[0] + i_histo[1]) / 3.0                 # :776
-        t_histo[n - 1] = (i_histo[n - 2] + i_histo[n - 1]) / 3.0     # :777
-        i_histo[:] = t_histo                                         # :778
+    t = np.empty(n, dtype=np.float64)                                # :771
+    while not (                                                      # :772 (bimodal_test)
+        n > 2 and int(np.count_nonzero((h[:-2] < h[1:-1]) & (h[2:] < h[1:-1]))) == 2
+    ):
+        if n > 2:                                                    # :774-775
+            t[1:-1] = ((h[:-2] + h[1:-1]) + h[2:]) / 3.0
+        t[0] = (h[0] + h[1]) / 3.0                                   # :776
+        t[-1] = (h[-2] + h[-1]) / 3.0                                # :777
+        h, t = t, h                                                  # :778
         iter_count += 1                                              # :779
         if iter_count > 10000:                                       # :780-784
             threshold = -1
             IJ.log("Minimum Threshold not found after 10000 iterations.")
             return threshold
+    i_histo = h.tolist()
     for i in range(1, max_bin):                                      # :788-794
         if i_histo[i - 1] > i_histo[i] and i_histo[i + 1] >= i_histo[i]:  # :790
             threshold = i                                            # :791
@@ -921,17 +976,32 @@ def renyi_entropy(data) -> int:
     # Maximum Entropy Thresholding (alpha = 1.0), :1004-1039
     threshold = 0                                                    # :1009
     max_ent = 0.0                                                    # :1010
+    # Bins with `data[ih] == 0` are skipped by the Java guard in the alpha = 1.0 loop; in the
+    # other two loops they add exactly `0.0` whenever the divisor is a nonzero number and
+    # `total != 0` (then `norm_histo[ih]` is a true zero), so those loops skip them too.
+    nz = [ih for ih in range(n) if data[ih] != 0]
+    cnt = [0] * n
+    seen = 0
+    for ih in range(n):
+        if data[ih] != 0:
+            seen += 1
+        cnt[ih] = seen
+    log = math.log
+    sqrt = math.sqrt
+    inf = math.inf
+    nan = math.nan
     for it in range(first_bin, last_bin + 1):                        # :1012-1038
+        pb = p1[it]
+        pc = p2[it]
+        split = cnt[it]
         ent_back = 0.0                                               # :1014
-        for ih in range(it + 1):                                     # :1015-1019
-            if data[ih] != 0:
-                ratio = _jdiv(norm_histo[ih], p1[it])
-                ent_back -= ratio * _jlog(ratio)
+        for ih in nz[:split]:                                        # :1015-1019
+            ratio = norm_histo[ih] / pb if pb != 0.0 else _jdiv(norm_histo[ih], pb)
+            ent_back -= ratio * (log(ratio) if 0.0 < ratio < inf else _jlog(ratio))
         ent_obj = 0.0                                                # :1022
-        for ih in range(it + 1, n):                                  # :1023-1027
-            if data[ih] != 0:
-                ratio = _jdiv(norm_histo[ih], p2[it])
-                ent_obj -= ratio * _jlog(ratio)
+        for ih in nz[split:]:                                        # :1023-1027
+            ratio = norm_histo[ih] / pc if pc != 0.0 else _jdiv(norm_histo[ih], pc)
+            ent_obj -= ratio * (log(ratio) if 0.0 < ratio < inf else _jlog(ratio))
         tot_ent = ent_back + ent_obj                                 # :1030
         if max_ent < tot_ent:                                        # :1034-1037
             max_ent = tot_ent
@@ -944,12 +1014,19 @@ def renyi_entropy(data) -> int:
     alpha = 0.5                                                      # :1044
     term = 1.0 / (1.0 - alpha)                                       # :1045
     for it in range(first_bin, last_bin + 1):                        # :1046-1064
+        pb = p1[it]
+        pc = p2[it]
+        split = cnt[it]
+        sparse_b = total != 0 and pb == pb and pb != 0.0
+        sparse_c = total != 0 and pc == pc and pc != 0.0
         ent_back = 0.0                                               # :1048
-        for ih in range(it + 1):                                     # :1049-1050
-            ent_back += _jsqrt(_jdiv(norm_histo[ih], p1[it]))
+        for ih in (nz[:split] if sparse_b else range(it + 1)):       # :1049-1050
+            ratio = norm_histo[ih] / pb if pb != 0.0 else _jdiv(norm_histo[ih], pb)
+            ent_back += sqrt(ratio) if ratio >= 0.0 else nan
         ent_obj = 0.0                                                # :1053
-        for ih in range(it + 1, n):                                  # :1054-1055
-            ent_obj += _jsqrt(_jdiv(norm_histo[ih], p2[it]))
+        for ih in (nz[split:] if sparse_c else range(it + 1, n)):    # :1054-1055
+            ratio = norm_histo[ih] / pc if pc != 0.0 else _jdiv(norm_histo[ih], pc)
+            ent_obj += sqrt(ratio) if ratio >= 0.0 else nan
         prod = ent_back * ent_obj
         tot_ent = term * (_jlog(prod) if prod > 0.0 else 0.0)        # :1058
         if tot_ent > max_ent:                                        # :1060-1063
@@ -965,12 +1042,17 @@ def renyi_entropy(data) -> int:
     for it in range(first_bin, last_bin + 1):                        # :1072-1090
         ent_back = 0.0                                               # :1074
         p1_sq = p1[it] * p1[it]
-        for ih in range(it + 1):                                     # :1075-1076
-            ent_back += _jdiv(norm_histo[ih] * norm_histo[ih], p1_sq)
+        split = cnt[it]
+        sparse_b = total != 0 and p1_sq == p1_sq and p1_sq != 0.0
+        for ih in (nz[:split] if sparse_b else range(it + 1)):       # :1075-1076
+            sq = norm_histo[ih] * norm_histo[ih]
+            ent_back += sq / p1_sq if p1_sq != 0.0 else _jdiv(sq, p1_sq)
         ent_obj = 0.0                                                # :1079
         p2_sq = p2[it] * p2[it]
-        for ih in range(it + 1, n):                                  # :1080-1081
-            ent_obj += _jdiv(norm_histo[ih] * norm_histo[ih], p2_sq)
+        sparse_c = total != 0 and p2_sq == p2_sq and p2_sq != 0.0
+        for ih in (nz[split:] if sparse_c else range(it + 1, n)):    # :1080-1081
+            sq = norm_histo[ih] * norm_histo[ih]
+            ent_obj += sq / p2_sq if p2_sq != 0.0 else _jdiv(sq, p2_sq)
         prod = ent_back * ent_obj
         tot_ent = term * (_jlog(prod) if prod > 0.0 else 0.0)        # :1084
         if tot_ent > max_ent:                                        # :1086-1089
