@@ -872,11 +872,13 @@ def test_the_cold_tif_arm_agrees_with_the_warm_path_on_everything_but_the_direct
     "http://x/a.png",
     "http://x/a.tiff",
 ])
-def test_openurls_unbuilt_arms_refuse_by_name(url, tmp_path):
+def test_openurls_unbuilt_arms_refuse_by_name(url, tmp_path, served_urls):
     # B36-1 transcribed zip, DICOM, PNG, and content-type sniff arms on `opener.open_url`;
-    # a nonexistent host reaches `open_url`'s catch block and returns None cleanly.
+    # `served_urls` intercepts `opener.url_bytes` hermetically, so each arm's fetch fails
+    # inside `open_url`'s catch block and returns None cleanly, with no real DNS or network I/O.
     cs.precondition("a", tmp_path / "a")
     assert opener.open_url(url) is None
+    assert served_urls.requested == [url]
 
 
 def test_a_refusal_is_not_swallowed_by_ij1s_catch(tmp_path, monkeypatch):

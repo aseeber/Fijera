@@ -119,8 +119,7 @@ def _digest(pixels) -> str:
         vals = pixels.astype(np.int8).ravel()
     else:
         vals = pixels.astype(np.uint32).view(np.int32).ravel()
-    for v in vals.tolist():
-        md.update(int(v).to_bytes(4, "big", signed=True))
+    md.update(vals.astype(">i4").tobytes())
     return md.hexdigest()[:8]
 
 
