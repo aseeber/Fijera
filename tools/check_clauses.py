@@ -331,6 +331,8 @@ CLAUSE_DEBT = {
     "window_census": 0,
     # 25 -> 0 in Wave 32.2 (batch/next-31-32): synthetic-fault tests in test_write_census.py fire all 35 clauses.
     "write_census": 0,
+    # 0 from Wave 58 (batch/next-58-59): 5/5 clauses fire via synthetic-fault tests.
+    "zproject_survey": 0,
 }
 
 # A red test module makes every clause verdict unsound -- a failure can abort the run before a
@@ -388,7 +390,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # 13 -> 8 in Wave 56 (batch/next-56-57): 5 pure-offline tools (affine_fit_survey, dialogpos_survey,
 # install_drift, jar_plugins, prefs_isolation) gained findings() seams and test_<tool>.py pairs at
 # CLAUSE_DEBT == 0 (22 new clauses, 0 never).
-NO_TEST_FIRST = 8
+# 8 -> 7 in Wave 58 (batch/next-58-59): zproject_survey gained findings() seam and offline PGM tests
+# at CLAUSE_DEBT == 0 (5 new clauses, 0 never; check() and read_reference() untouched for join_keys).
+NO_TEST_FIRST = 7
 
 
 class Clause:
