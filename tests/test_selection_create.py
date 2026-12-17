@@ -310,12 +310,11 @@ def test_an_unknown_argument_and_the_nineteen_unbuilt_ones_refuse_by_name(staged
     assert "from" not in selection.UNBUILT_ARGUMENTS
     assert "none" not in selection.UNBUILT_ARGUMENTS
     assert "add" not in selection.UNBUILT_ARGUMENTS
-    for argument in selection.UNBUILT_ARGUMENTS:
-        with pytest.raises(NotTranscribed) as caught:
-            selection.Selection().run(argument)
-        assert "ij.plugin.Selection" in str(caught.value)
-    with pytest.raises(NotTranscribed):
-        selection.Selection().run("pyfiji-no-such-argument")
+    # Selection.java:29-84 has no trailing `else`: an unknown argument is a silent no-op.
+    imp = WindowManager.current_image
+    before = imp.roi
+    assert selection.Selection().run("pyfiji-no-such-argument") is None
+    assert imp.roi is before
 
 
 def test_with_no_image_every_argument_but_add_returns_quietly():

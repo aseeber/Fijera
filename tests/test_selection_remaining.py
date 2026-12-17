@@ -25,7 +25,6 @@ from pyfiji.ij1 import (
     undo,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from tools import command_survey as cs
 
@@ -160,11 +159,12 @@ def test_all_twenty_one_selection_arguments_are_built_and_unbuilt_is_empty(clean
         assert reg_arg == arg
         assert executer.is_built(factory, label) is True
 
-    # Unknown argument still refuses cleanly
+    # Unknown argument is a silent no-op (Selection.java:29-84 has no trailing else)
     imp = _make_8bit(32, 32)
     imp.roi = roi_module.Roi(4, 4, 8, 8)
-    with pytest.raises(NotTranscribed, match="none of them"):
-        selection.Selection().run("nosuchthing")
+    before = imp.roi
+    assert selection.Selection().run("nosuchthing") is None
+    assert imp.roi is before
 
     # All 21 Selection.java:29-84 arguments are registered or handled
     src = cs.ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "Selection.java"
