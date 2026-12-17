@@ -163,9 +163,9 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import os
 import pathlib
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -532,15 +532,30 @@ def spelled(values: dict | None = None) -> list:
     values = literals() if values is None else values
     if not values:
         return []
-    proc = subprocess.run(
-        ["grep", "-rInE", "|".join(sorted(values)), "src", "tests", "tools"],
-        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
+    pat = re.compile("|".join(re.escape(v) for v in sorted(values)))
+    bpat = re.compile(b"|".join(re.escape(v.encode("utf-8")) for v in sorted(values)))
     out = []
-    for line in proc.stdout.splitlines():
-        path, number, text = ([*line.split(":", 2), "", ""])[:3]
-        for value in values:
-            if value in text:
-                out.append((path.replace("\\", "/"), number, value))
+    for top in ("src", "tests", "tools"):
+        for dirpath, dirnames, filenames in os.walk(ROOT / top):
+            dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+            for name in sorted(filenames):
+                if name.endswith((".pyc", ".pyo")):
+                    continue
+                path = pathlib.Path(dirpath) / name
+                try:
+                    raw = path.read_bytes()
+                except OSError:
+                    continue
+                if b"\x00" in raw or not bpat.search(raw):
+                    continue                       # `grep -I`: binary or no hit
+                content = raw.decode("utf-8", errors="replace")
+                rel = path.relative_to(ROOT).as_posix()
+                for lineno, text in enumerate(content.split("\n"), 1):
+                    text = text.rstrip("\r")
+                    if pat.search(text):
+                        for value in values:
+                            if value in text:
+                                out.append((rel, str(lineno), value))
     return out
 
 
@@ -582,10 +597,23 @@ def seed_callers(bare: bool = False) -> list:
     """
     if not TREE.exists():
         return []
-    pattern = "setRandomSeed" if bare else "ImageProcessor" + chr(92) + ".setRandomSeed"
-    proc = subprocess.run(["grep", "-rlE", pattern, "ij"],
-                          cwd=TREE, capture_output=True, encoding="utf-8", errors="replace")
-    out = [p.replace(chr(92), "/") for p in proc.stdout.split()]
+    ij_dir = TREE / "ij"
+    if not ij_dir.exists():
+        return []
+    needle = b"setRandomSeed" if bare else b"ImageProcessor.setRandomSeed"
+    out = []
+    for dirpath, dirnames, filenames in os.walk(ij_dir):
+        dirnames.sort()
+        for name in sorted(filenames):
+            path = pathlib.Path(dirpath) / name
+            try:
+                raw = path.read_bytes()
+            except OSError:
+                continue
+            if b"\x00" in raw:
+                continue
+            if needle in raw:
+                out.append(path.relative_to(TREE).as_posix())
     return sorted(p for p in out if not p.endswith("ij/process/ImageProcessor.java"))
 
 

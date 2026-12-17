@@ -50,6 +50,43 @@ WITHHELD = 1
 DISCHARGES = 5
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_tree_walks():
+    """`spelled()` and `seed_callers()` walk the tree; the tree does not move between tests.
+
+    Each cache key is the exact input its walk depends on: `(sc.ROOT, tuple(sorted(values)))`
+    for `spelled()` (after resolving `sc.literals()` when `values is None`) and `(sc.TREE, bare)`
+    for `seed_callers()`. Tests that patch `ROOT`, `TREE`, or `literals` change the key and hit
+    the real walk; tests that only patch unrelated tables reuse the scan cleanly.
+    """
+    orig_spelled, orig_callers = sc.spelled, sc.seed_callers
+    spelled_cache: dict = {}
+    callers_cache: dict = {}
+
+    def spelled(values=None):
+        resolved = sc.literals() if values is None else values
+        if not resolved:
+            return []
+        key = (sc.ROOT, tuple(sorted(resolved)))
+        if key not in spelled_cache:
+            spelled_cache[key] = orig_spelled(resolved)
+        return list(spelled_cache[key])
+
+    def seed_callers(bare=False):
+        key = (sc.TREE, bool(bare))
+        if key not in callers_cache:
+            callers_cache[key] = orig_callers(bare)
+        return list(callers_cache[key])
+
+    patch = pytest.MonkeyPatch()
+    patch.setattr(sc, "spelled", spelled)
+    patch.setattr(sc, "seed_callers", seed_callers)
+    try:
+        yield
+    finally:
+        patch.undo()
+
+
 @pytest.fixture()
 def rows():
     return sc.build()
@@ -450,3 +487,26 @@ def test_the_term_diff_names_the_outcome_only_rows():
     text = sc.terms_text()
     assert "the obs is identical; the outcome moved TIMED OUT -> OK" in text
     assert "sysclip" in text
+
+
+# ------------------------------------------------------------------- the tree walks are pure Python
+
+def test_spelled_finds_multi_hit_lines_and_skips_binary_files(tmp_path, monkeypatch):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\nv = 'deadbeef cafef00d'\n", encoding="utf-8")
+    (tmp_path / "src" / "bin.dat").write_bytes(b"\x00deadbeef")
+    monkeypatch.setattr(sc, "ROOT", tmp_path)
+    got = sc.spelled({"deadbeef": ["w"], "cafef00d": ["w"]})
+    assert sorted(got) == [("src/a.py", "2", "cafef00d"), ("src/a.py", "2", "deadbeef")]
+
+
+def test_seed_callers_works_pure_python(tmp_path, monkeypatch):
+    files = {"ij/process/ImageProcessor.java": "ImageProcessor.setRandomSeed(1)",
+             "ij/a/Caller.java": "ImageProcessor.setRandomSeed(1)",
+             "ij/b/Homonym.java": "other.setRandomSeed(1)"}
+    for rel, body in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body, encoding="utf-8")
+    monkeypatch.setattr(sc, "TREE", tmp_path)
+    assert sc.seed_callers(False) == ["ij/a/Caller.java"]
+    assert sc.seed_callers(True) == ["ij/a/Caller.java", "ij/b/Homonym.java"]
