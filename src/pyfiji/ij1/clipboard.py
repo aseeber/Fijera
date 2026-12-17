@@ -480,15 +480,14 @@ class Clipboard:
         of them. So alt+Copy copies to the system clipboard and alt+Paste does **nothing**,
         falling off the end of the ladder in silence. Transcribed as written, including the
         dead end; `IJ.alt_key_down()` is false for every PyFiji gesture
-        (`ij.IJ.alt_key_down`), so neither rewrite fires today and the arm below that would
-        catch `spaste` is the terminal raise.
+        (`ij.IJ.alt_key_down`), so neither rewrite fires today.
 
-        **`paste` is an arm as of [#527](https://github.com/aseeber/PyFiji/issues/527)** and
-        was named in the terminal raise before it, which was `commands.py`'s rule — *an
-        argument with no branch raises rather than pretending*. This ladder now answers
-        **all six** of ij1's arms, and the only string that still reaches the terminal raise
-        is `spaste` — which reaches no arm in ij1 either, so what is left here is ij1's own
-        dead end rather than PyFiji's gap.
+        **`spaste` and any unknown argument now reproduce `Clipboard.java:20-39`'s silent
+        no-op directly instead of refusing**: no arm matches, the method returns, nothing
+        is raised. `paste` has been an arm since
+        [#527](https://github.com/aseeber/PyFiji/issues/527), so this ladder answers
+        **all six** of ij1's arms and the fall-through is ij1's own dead end, not
+        PyFiji's gap.
         """
         if IJ.alt_key_down():                                  # :21
             if arg == "copy":                                  # :22-23
@@ -508,11 +507,7 @@ class Clipboard:
         elif arg == "show":                                    # :37-38
             show_internal_clipboard()
         else:
-            raise NotTranscribed(
-                f"ij.plugin.Clipboard has no built arm for {arg!r}. ij1's ladder "
-                f"(Clipboard.java:27-38) tests six arguments and PyFiji builds all six "
-                f"since #527. 'spaste' is ij1's own dead end -- :24-25 writes it and no "
-                f"arm reads it -- and it is the only string that reaches this line")
+            return                                             # :39 falls off the end, silently
 
     @staticmethod
     def paste():
