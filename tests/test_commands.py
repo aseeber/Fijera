@@ -492,11 +492,11 @@ def test_the_class_door_and_the_row_door_say_the_same_words():
         assert commands.NOT_TRANSCRIBED[arg] in str(through_the_row.value)
 
 
-def test_the_terminal_raise_still_answers_an_argument_ij1_has_no_arm_for():
-    """`run`'s `else`, which the refusals must not have swallowed.
+def test_an_argument_ij1_has_no_arm_for_falls_through_silently(capsys):
+    """`run` has no `else`, as in ij1 (Commands.java:17-48).
 
-    ij1's chain has no `else` at all, so its answer to a twelfth argument is silence. PyFiji
-    raises instead.
+    ij1's chain has no `else` at all, so its answer to a twelfth argument is silence, and
+    PyFiji now matches: it returns None with no error and no output.
 
     **`ij` used to be the other half of this test and is now the control for it**
     ([#630](https://github.com/aseeber/PyFiji/issues/630)). It is the one real argument with
@@ -507,10 +507,9 @@ def test_the_terminal_raise_still_answers_an_argument_ij1_has_no_arm_for():
     about it is that it does **not** reach the terminal raise, so a regression that dropped
     the arm would fail here rather than looking like the old correct state.
     """
-    with pytest.raises(NotTranscribed) as raised:
-        commands.Commands().run("<no-such-argument>")
-    assert "Commands.java:17-48" in str(raised.value)
-    assert "PyFiji has no" not in str(raised.value)
+    assert commands.Commands().run("nosuchcmd") is None
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
     # The control: `ij` is an argument with no row and it answers without raising, because
     # `imagej.to_front_listener` is unset here and ij1's `if (ij!=null)` is that test.
     assert commands.Commands().run("ij") is None
