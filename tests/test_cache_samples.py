@@ -50,7 +50,7 @@ from pyfiji.ij1 import executer, menus, prefs, url_opener
 SUBMENU = "File > Open Samples"
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture()
 def _fiji_rows(app):
     """The rows an install adds to `File ▸ Open Samples`, **built** — `tests/fiji_rows.py`.
 
@@ -70,7 +70,12 @@ def _fiji_rows(app):
     the jars, so both sides are independent and all 36 are a comparison.
     """
     fiji_rows.needs_install()
-    return fiji_rows.build()
+    win = fiji_rows.build()
+    yield win
+    win.close()
+    win.deleteLater()
+
+
 DIGESTS = ss.read_digests()
 
 
@@ -115,7 +120,7 @@ def measured_entries():
 # 1. The name list — no network
 # ---------------------------------------------------------------------------
 
-def test_the_walk_reduces_fortyfive_rows_to_thirtysix_names():
+def test_the_walk_reduces_fortyfive_rows_to_thirtysix_names(_fiji_rows):
     """45 - 3 separators - 1 cache row - 5 macro rows = 36.
 
     The arithmetic is worth writing out because every term was wrong somewhere: #45
@@ -129,7 +134,7 @@ def test_the_walk_reduces_fortyfive_rows_to_thirtysix_names():
     assert len(url_opener.sample_image_names()) == 36
 
 
-def test_the_thirtysix_names_are_the_arguments_fiji_itself_held():
+def test_the_thirtysix_names_are_the_arguments_fiji_itself_held(_fiji_rows):
     """Against the committed inventory's `entry` column, which is the measurement.
 
     Not against `menus.py`'s tables, which would make the transcription its own
@@ -150,7 +155,7 @@ def test_the_thirtysix_names_are_the_arguments_fiji_itself_held():
     assert len(expected) == 36
 
 
-def test_the_three_separators_go_by_shape_and_not_by_name():
+def test_the_three_separators_go_by_shape_and_not_by_name(_fiji_rows):
     """`:193` skips on `getActionListeners().length == 0`, with ij1's own hedge —
     `// separator?` — as the comment. It is **not** a label comparison.
 
@@ -163,7 +168,7 @@ def test_the_three_separators_go_by_shape_and_not_by_name():
     assert not any(name.endswith("/-") for name in url_opener.image_urls())
 
 
-def test_the_cache_row_is_dropped_by_substring_so_the_trailing_space_is_moot():
+def test_the_cache_row_is_dropped_by_substring_so_the_trailing_space_is_moot(_fiji_rows):
     """`:195` is `label.contains("Cache Sample Images")`, not an equality.
 
     The label on screen ends in a space and that space is load-bearing elsewhere —
@@ -201,7 +206,7 @@ def test_the_quote_split_drops_a_macro_row():
     assert url_opener.sample_name('ij.plugin.URLOpener("blobs.gif")') == "blobs.gif"
 
 
-def test_the_walk_needs_no_qt_and_no_network(monkeypatch):
+def test_the_walk_needs_no_qt_and_no_network(monkeypatch, _fiji_rows):
     """The names come off `menus`' own tables, so nothing here opens a socket.
 
     Criterion 2 asks for the assertion *"with no network access in the test"*, which
@@ -229,7 +234,7 @@ def test_the_images_location_is_read_and_not_written_down():
     assert ss.quirk("images.location") == prefs.get_images_url()
 
 
-def test_all_thirtysix_urls_cover_both_branches():
+def test_all_thirtysix_urls_cover_both_branches(_fiji_rows):
     """Criterion 3. `:109` is one ternary and both arms are exercised by the data:
     thirty relative names take the concatenation, six absolute ones take themselves.
     """
@@ -263,7 +268,7 @@ def test_the_scheme_test_is_index_greater_than_zero_not_at_least_zero():
     assert url_opener.image_url("h://odd") == "h://odd"
 
 
-def test_the_measured_urls_are_the_ones_the_digest_table_recorded():
+def test_the_measured_urls_are_the_ones_the_digest_table_recorded(_fiji_rows):
     """The table is the fixture's judge, so its URL column has to be this arithmetic.
 
     Otherwise the bytes could be verified against a digest fetched from somewhere
@@ -296,7 +301,7 @@ def imagej_at(monkeypatch, path):
     monkeypatch.setattr(menus, "_imagej_path", str(path) + os.sep)
 
 
-def test_the_cache_goes_beside_the_imagej_directory(tmp_path, monkeypatch):
+def test_the_cache_goes_beside_the_imagej_directory(tmp_path, monkeypatch, _fiji_rows):
     """`:156` — `IJ.getDirectory("imagej")+"samples"`, which is #46's one notion.
 
     Both halves matter: the directory is created (`:157-164`) and the file lands
@@ -322,7 +327,7 @@ def test_the_cache_goes_beside_the_imagej_directory(tmp_path, monkeypatch):
     assert set(got.values()) == {None}
 
 
-def test_a_second_click_downloads_everything_again(tmp_path, monkeypatch):
+def test_a_second_click_downloads_everything_again(tmp_path, monkeypatch, _fiji_rows):
     """`:166-181` has **no existence check**, so 63.0 MiB arrives twice.
 
     Faithful, deliberate, and the module docstring says so out loud. This test is
@@ -339,7 +344,8 @@ def test_a_second_click_downloads_everything_again(tmp_path, monkeypatch):
 
 
 def test_a_download_that_fails_is_skipped_and_the_rest_continue(tmp_path,
-                                                               monkeypatch):
+                                                               monkeypatch,
+                                                               _fiji_rows):
     """`:170` — `if (data==null) continue`. One 404 does not abort the other 35."""
     imagej_at(monkeypatch, tmp_path)
 
@@ -353,7 +359,7 @@ def test_a_download_that_fails_is_skipped_and_the_rest_continue(tmp_path,
     assert len(list(samples.iterdir())) == 35
 
 
-def test_escape_breaks_the_loop_and_beeps(tmp_path, monkeypatch):
+def test_escape_breaks_the_loop_and_beeps(tmp_path, monkeypatch, _fiji_rows):
     """`:179-180` — `if (IJ.escapePressed()) {IJ.beep(); break;}`.
 
     Escape during the third download: three files written, one beep, and the loop stops
@@ -378,7 +384,7 @@ def test_escape_breaks_the_loop_and_beeps(tmp_path, monkeypatch):
     assert beeps == [1]
 
 
-def test_escape_on_the_last_sample_still_beeps(tmp_path, monkeypatch):
+def test_escape_on_the_last_sample_still_beeps(tmp_path, monkeypatch, _fiji_rows):
     """**Where the poll SITS is observable in exactly one place, and this is it.**
 
     A mutation that moved the poll from the end of the loop body (`:179`) to the top
@@ -413,7 +419,7 @@ def test_escape_on_the_last_sample_still_beeps(tmp_path, monkeypatch):
     assert beeps == [1]
 
 
-def test_reset_escape_comes_before_the_loop(tmp_path, monkeypatch):
+def test_reset_escape_comes_before_the_loop(tmp_path, monkeypatch, _fiji_rows):
     """`:165` — a stale escape from a previous command must not kill this one.
 
     Asserted by leaving the flag set on the way in: without `resetEscape` the very
@@ -659,7 +665,7 @@ def test_the_empty_argument_reaches_the_dialog_rather_than_a_refusal(monkeypatch
         url_opener._url = saved
 
 
-def test_the_registry_still_answers_every_image_row():
+def test_the_registry_still_answers_every_image_row(_fiji_rows):
     """#47's guarantee, re-asserted because each ticket moves one row out of it.
 
     Thirty-six image rows plus the cache row: **37 entries and 37 that run**, since #60
@@ -699,7 +705,7 @@ def test_the_registry_still_answers_every_image_row():
 # 5. The bytes
 # ---------------------------------------------------------------------------
 
-def test_the_digest_table_covers_every_sample_once():
+def test_the_digest_table_covers_every_sample_once(_fiji_rows):
     labels = [row["label"] for row in DIGESTS]
     assert len(labels) == 36
     assert len(set(labels)) == 36
