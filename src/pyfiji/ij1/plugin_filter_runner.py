@@ -977,8 +977,10 @@ def _reset_outside_mask(plane, snapshot_pixels, roi_rect, mask):
     **Reachable since [#121](https://github.com/aseeber/PyFiji/issues/121)** — `mask_of`
     refused every roi that has a mask, so nothing below this line had ever run.
 
-    All four `reset(ImageProcessor)` overrides open with a size check and throw before
-    touching a pixel:
+    All four `reset(ImageProcessor)` overrides open with
+    `if (mask==null || snapshotPixels==null) return;` — so with no snapshot this returns the
+    plane untouched, even for a mask of the wrong size — and then a size check that throws
+    before touching a pixel:
 
         if (mask.getWidth()!=roiWidth||mask.getHeight()!=roiHeight)
             throw new IllegalArgumentException(maskSizeError(mask));
@@ -1002,9 +1004,8 @@ def _reset_outside_mask(plane, snapshot_pixels, roi_rect, mask):
     would have accepted a flat mask of the right length and silently invented its width —
     the one input the guard exists to reject.
     """
-    if snapshot_pixels is None:
-        raise NotTranscribed(
-            "ip.reset(mask) needs the snapshot the runner should have taken at :243")
+    if snapshot_pixels is None:      # `ByteProcessor.java:192-194`: `snapshotPixels==null` returns
+        return plane                 # quietly, BEFORE the mask-size check below
     x, y, w, h = roi_rect
     mask = np.asarray(mask)
     if mask.ndim != 2:

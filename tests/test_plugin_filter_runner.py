@@ -1147,6 +1147,17 @@ def test_an_off_edge_oval_has_its_mask_clipped_rather_than_reaching_the_size_gua
     assert str(exc.value) == "Mask size (7x7) != ROI size (7x6)"
 
 
+def test_reset_outside_mask_without_snapshot_returns_plane_untouched():
+    """`snapshotPixels==null` returns before the size check (`ByteProcessor.java:192-194`)."""
+    from pyfiji.ij1 import oval_mask
+
+    survey = _survey()
+    plane = survey.specimen("g8").processor()
+    for mask in (oval_mask.get_mask(7, 6), oval_mask.get_mask(7, 7)):
+        out = pfr._reset_outside_mask(plane, None, (2, 1, 7, 6), mask)
+        assert out is plane
+
+
 def test_parallelize_images_executes_cleanly_on_single_slice_and_unlocks():
     """PARALLELIZE_IMAGES executes sequentially on 1 plane (equivalent to nThreads=1).
 
