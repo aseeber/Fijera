@@ -435,54 +435,59 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
     i = write_from                                                  # :462
     # --- region 1: while the sum would include pixels < 0, :463-473
     if first_part > i:
-        idx = np.arange(i, first_part)
-        result = inp[:, idx] * kern0                                # :464
-        result = result + kern_sum[idx] * first                     # :465
-        tail = (idx + k_radius) > length                            # :466
-        # The index is only in range where `tail` holds — a Java `if` never evaluates
-        # the subscript it guards, and `np.where` evaluates both arms, so the clip is
-        # what stands in for the short circuit. Same at `:485` in region 3.
-        result = np.where(tail,
-                          result + kern_sum[np.clip(length - idx - 1, 0, k_radius - 1)]
-                          * last, result)
+        result = inp[:, i:first_part] * kern0                       # :464
+        result = result + kern_sum[i:first_part] * first            # :465
+        # `:466` `i+kRadius>length` holds from `t0` on. A Java `if` never evaluates the
+        # subscript it guards, and the reversed slice covers `length-j-1` only for the
+        # pixels where it holds. Same at `:485` in region 3.
+        t0 = max(i, length - k_radius + 1)
+        if t0 < first_part:
+            result[:, t0 - i:] = (result[:, t0 - i:]
+                                  + kern_sum[length - first_part:length - t0][::-1] * last)
+        v = np.empty_like(result)
         for k in range(1, k_radius):                                # :467
-            v = np.zeros_like(result)                               # :468
-            left, right = idx - k >= 0, idx + k < length            # :469, :470
-            v = np.where(left, v + inp[:, np.clip(idx - k, 0, length - 1)], v)
-            v = np.where(right, v + inp[:, np.clip(idx + k, 0, length - 1)], v)
+            v[:] = 0.0                                              # :468
+            l0 = i if i >= k else k                                 # :469
+            if l0 < first_part:
+                v[:, l0 - i:] += inp[:, l0 - k:first_part - k]
+            r1 = first_part if first_part <= length - k else length - k  # :470
+            if r1 > i:
+                v[:, :r1 - i] += inp[:, i + k:r1 + k]
             result = result + kern[k] * v                           # :471
-        out[:, idx] = result                                        # :473
+        out[:, i:first_part] = result                               # :473
         i = first_part
 
     # --- region 2: only pixels within the line, the easy case, :475-481
     i_end_inside = (length - k_radius) if (length - k_radius) < write_to else write_to
     if i_end_inside > i:                                            # :476
-        idx = np.arange(i, i_end_inside)
-        result = inp[:, idx] * kern0                                # :477
+        result = inp[:, i:i_end_inside] * kern0                     # :477
         for k in range(1, k_radius):                                # :478
-            result = result + kern[k] * (inp[:, idx - k] + inp[:, idx + k])  # :479
-        out[:, idx] = result                                        # :480
+            result = result + kern[k] * (inp[:, i - k:i_end_inside - k]
+                                         + inp[:, i + k:i_end_inside + k])  # :479
+        out[:, i:i_end_inside] = result                             # :480
         i = i_end_inside
 
     # --- region 3: while the sum would include pixels >= length, :482-493
     if write_to > i:
-        idx = np.arange(i, write_to)
-        result = inp[:, idx] * kern0                                # :483
-        head = idx < k_radius                                       # :484
-        result = np.where(head,
-                          result + kern_sum[np.clip(idx, 0, k_radius - 1)] * first,
-                          result)
-        tail = (idx + k_radius) >= length                           # :485
-        result = np.where(tail,
-                          result + kern_sum[np.clip(length - idx - 1, 0, k_radius - 1)]
-                          * last, result)
+        result = inp[:, i:write_to] * kern0                         # :483
+        h1 = write_to if write_to < k_radius else k_radius          # :484
+        if h1 > i:
+            result[:, :h1 - i] = result[:, :h1 - i] + kern_sum[i:h1] * first
+        t0 = max(i, length - k_radius)                              # :485
+        if t0 < write_to:
+            result[:, t0 - i:] = (result[:, t0 - i:]
+                                  + kern_sum[length - write_to:length - t0][::-1] * last)
+        v = np.empty_like(result)
         for k in range(1, k_radius):                                # :486
-            v = np.zeros_like(result)                               # :487
-            left, right = idx - k >= 0, idx + k < length            # :488, :489
-            v = np.where(left, v + inp[:, np.clip(idx - k, 0, length - 1)], v)
-            v = np.where(right, v + inp[:, np.clip(idx + k, 0, length - 1)], v)
+            v[:] = 0.0                                              # :487
+            l0 = i if i >= k else k                                 # :488
+            if l0 < write_to:
+                v[:, l0 - i:] += inp[:, l0 - k:write_to - k]
+            r1 = write_to if write_to <= length - k else length - k      # :489
+            if r1 > i:
+                v[:, :r1 - i] += inp[:, i + k:r1 + k]
             result = result + kern[k] * v                           # :490
-        out[:, idx] = result                                        # :492
+        out[:, i:write_to] = result                                 # :492
 
 
 def downscale_lines(lines: np.ndarray, cache: np.ndarray, kernel: np.ndarray,

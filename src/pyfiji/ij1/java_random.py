@@ -164,8 +164,10 @@ class Random:
             seed = (seed * multiplier + addend) & mask;
             return (int)(seed >>> (48 - bits));
         """
-        self._seed = (self._seed * MULTIPLIER + ADDEND) & MASK
-        return _to_signed32(self._seed >> (48 - bits))
+        seed = self._seed = (self._seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+        val = seed >> (48 - bits)
+        # `_to_signed32` inlined: bits <= 32 so val < 2**32 and only the sign fold remains.
+        return val - 0x100000000 if val >= 0x80000000 else val
 
     def next_int(self) -> int:
         """`nextInt()` — `next(32)`, so the answer spans the whole signed range."""
@@ -215,16 +217,23 @@ class Random:
         """
         if bound <= 0:
             raise ValueError(BAD_BOUND)
-        r = self.next(31)
+        # Hot path (salt-and-pepper): the LCG step of `next(31)` is inlined, with the same
+        # multiplier/addend/mask as `MULTIPLIER`/`ADDEND`/`MASK`. This bypasses a subclass
+        # overriding `next`; none exists in `src/`. `next(31)` is always < 2**31, so no sign fold.
+        seed = (self._seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+        u = seed >> 17
         m = bound - 1
         if (bound & m) == 0:                      # a power of two
-            return (bound * r) >> 31
-        u = r
+            self._seed = seed
+            return (bound * u) >> 31
         while True:
             r = u % bound
-            if _to_signed32(u - r + m) >= 0:
+            # `u - r + m` lies in [0, 2**32), so `< 0` as a Java int is bit 31 being set.
+            if not ((u - r + m) & 0x80000000):
+                self._seed = seed
                 return r
-            u = self.next(31)
+            seed = (seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+            u = seed >> 17
 
     def next_double(self) -> float:
         """`nextDouble()` — **two** draws, 26 bits then 27.

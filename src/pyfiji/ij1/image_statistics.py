@@ -1655,10 +1655,16 @@ def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
     st.pw, st.ph = 1.0, 1.0                              # :267
 
     lo = min_threshold                                   # :283-292
+    if 0 <= lo < 65536:
+        nz_lo = np.flatnonzero(hist16[lo:65536])
+        lo = int(lo + nz_lo[0]) if nz_lo.size else 65535
     while hist16[lo] == 0 and lo < 65535:
         lo += 1
     st.min = float(lo)
     hi = max_threshold
+    if 0 <= hi < 65536:
+        nz_hi = np.flatnonzero(hist16[:hi + 1])
+        hi = int(nz_hi[-1]) if nz_hi.size else 0
     while hist16[hi] == 0 and hi > 0:
         hi -= 1
     st.max = float(hi)
@@ -1676,15 +1682,18 @@ def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
     acc = 0.0
     acc2 = 0.0
     st.max_count = 0                                     # :307
-    for i in range(lo_i, hi_i + 1):                      # :308-318
-        count = int(hist16[i])
-        total += count
-        acc += float(i) * count
-        acc2 += (float(i) * float(i)) * count
-        index = int(scale * (i - h_min))
-        if index >= st.n_bins:
-            index = st.n_bins - 1
-        st.long_histogram[index] += count
+    span = hist16[lo_i:hi_i + 1] if lo_i <= hi_i else hist16[:0]
+    nz = np.flatnonzero(span)
+    if nz.size:                                          # :308-318
+        counts = span[nz]                                # zero bins add +0.0 / +0: skipped
+        counts_f = counts.astype(np.float64)
+        vals = (nz + lo_i).astype(np.float64)
+        total = int(counts.sum())
+        # sequential left-to-right float64 sums, as Java's loop (np.sum is pairwise)
+        acc = float(np.add.accumulate(vals * counts_f)[-1])
+        acc2 = float(np.add.accumulate((vals * vals) * counts_f)[-1])
+        idx = np.minimum((scale * (vals - h_min)).astype(np.int64), st.n_bins - 1)
+        np.add.at(st.long_histogram, idx, counts)
     _copy_histogram(st, st.n_bins)                       # :319
     st.pixel_count = total                               # :320
     st.long_pixel_count = total
@@ -1745,6 +1754,13 @@ def _median_long_array(st: ImageStatistics, hist, first: int, last: int, cal=Non
     total = 0.0
     i = first - 1
     half = st.pixel_count / 2.0
+    end = min(last + 1, len(hist))
+    if first < end:                       # exact: integer counts < 2**53 sum without rounding
+        csum = np.cumsum(np.asarray(hist[first:end], dtype=np.float64))
+        k = int(np.searchsorted(csum, half, side="right"))
+        if k < csum.size or end - 1 >= last:
+            i = first + min(k, csum.size - 1)
+            return float(cal.get_c_value_int(i)) if cal is not None else float(i)  # :357
     while True:
         i += 1
         total += float(hist[i])

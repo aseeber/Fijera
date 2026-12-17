@@ -233,6 +233,23 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_lut_viewer.py",
     "tests/test_main_window.py",
     "tests/test_command_registry.py",
+    # Admitted in Stage 11 (W58-7): 10 fast pure-offline files verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (0 failures,
+    # 0 skips each). Rejected: test_tracked_size (:106-127 asserts the .git/hooks pre-commit hook
+    # and live index bytes), test_samples_survey (reads .git / live repo state),
+    # test_dialogpos_survey (clean findings() depends on host monitor geometry),
+    # test_canvas_pixels_survey (test_live_tree_is_clean fails under blockio, :31),
+    # test_zproject (2 blockio failures, 5 skips, 2.6 s+), test_conftest_qt_cleanup (6.5 s native).
+    "tests/test_affine_fit_survey.py",
+    "tests/test_install_drift.py",
+    "tests/test_jar_plugins.py",
+    "tests/test_prefs_isolation.py",
+    "tests/test_import_survey.py",
+    "tests/test_url_open_survey.py",
+    "tests/test_redaction_sweep.py",
+    "tests/test_dicom_dictionary.py",
+    "tests/test_roi_bounds_survey.py",
+    "tests/test_stackwindow_survey.py",
 )
 
 
@@ -335,7 +352,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 324, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 334, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

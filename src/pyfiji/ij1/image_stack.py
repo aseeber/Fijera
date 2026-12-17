@@ -517,30 +517,33 @@ class Stack:
             return
 
         block = values.reshape(d, h, w)
+        # The conversion is elementwise, so it runs once over the whole `(d, h, w)` block
+        # and the loop below only lands each plane.
+        if rgb_channel:                                                # :597-604
+            colours = (float_processor.java_int(block) & 0xFF).astype(np.uint32)
+            shift = 16 - 8 * channel if channel in (0, 1, 2) else 0
+            mask = np.uint32(0xFFFFFFFF ^ (255 << shift))
+        elif bits == 24:                                               # :566-571
+            converted = (float_processor.java_int(block)
+                         & 0xFFFFFFFF).astype(np.uint32)
+        elif bits != 32:                                               # :537-557
+            ceiling = np.float32(255.0 if bits == 8 else 65535.0)
+            clamped = np.where(block > ceiling, ceiling,
+                               np.where(block < np.float32(0.0),
+                                        np.float32(0.0), block))
+            rounded = float_processor.java_int(clamped + np.float32(0.5))
+            converted = rounded.astype(DTYPE[bits])
         for zi, z in enumerate(range(z0, z0 + d)):
             target = self.slices[z][y0:y0 + h, x0:x0 + w]
-            plane_values = block[zi]
-            if rgb_channel:                                            # :597-604
-                colour = (float_processor.java_int(plane_values)
-                          & 0xFF).astype(np.uint32)
+            if rgb_channel:
                 if channel in (0, 1, 2):
-                    shift = 16 - 8 * channel
-                    target[...] = ((target & (0xFFFFFFFF ^ (255 << shift)))
-                                   | (colour << shift))
+                    target[...] = (target & mask) | (colours[zi] << shift)
                 # A channel outside 0..2 falls past the `switch` and rewrites the pixel
                 # it just read, which is a write of the same value.
             elif bits == 32:                                           # :559-564
-                target[...] = plane_values
-            elif bits == 24:                                           # :566-571
-                target[...] = (float_processor.java_int(plane_values)
-                               & 0xFFFFFFFF).astype(np.uint32)
-            else:                                                      # :537-557
-                ceiling = np.float32(255.0 if bits == 8 else 65535.0)
-                clamped = np.where(plane_values > ceiling, ceiling,
-                                   np.where(plane_values < np.float32(0.0),
-                                            np.float32(0.0), plane_values))
-                rounded = float_processor.java_int(clamped + np.float32(0.5))
-                target[...] = rounded.astype(DTYPE[bits])
+                target[...] = block[zi]
+            else:
+                target[...] = converted[zi]
 
     def set_rows(self, z: int, y0: int, y1: int, values) -> None:
         """Rows `[y0, y1)` of one slice through `coerce`, which is `setVoxel` over a band.

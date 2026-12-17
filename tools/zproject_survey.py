@@ -249,6 +249,54 @@ def check(folder: pathlib.Path) -> int:
     return bad
 
 
+def findings(
+    folder: pathlib.Path | None = None,
+    *,
+    ref: dict[str, dict[str, str]] | None = None,
+    src: list[str] | None = None,
+) -> list[str]:
+    """Verify a slice folder's PGMs and AVG / AVG@1-2 / MAX digests; empty means clean."""
+    bad: list[str] = []
+    target = DEFAULT_FOLDER if folder is None else pathlib.Path(folder)
+    if target is None or not target.is_dir():
+        bad.append(f"missing-folder: slice folder absent ({target!r})")
+        return bad
+    ref = read_reference() if ref is None else ref
+    src = read_source() if src is None else src
+    names = slice_files(target)
+    pgms = [n for n in names if n.endswith(".pgm")]
+    if len(pgms) != len(src):
+        bad.append(f"slice-count: found {len(pgms)} .pgm slice(s), reference expects {len(src)}")
+        return bad
+    if not pgms:
+        return bad
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from pyfiji.ij1 import pgm_reader
+
+    first_px, _, _ = pgm_reader.open_file(target / pgms[0])
+    planes = np.empty((len(pgms), *first_px.shape), dtype=first_px.dtype)
+    for i, name in enumerate(pgms):
+        px = first_px if i == 0 else pgm_reader.open_file(target / name)[0]
+        planes[i] = px
+        got = md5_plane(px)
+        if got != src[i]:
+            bad.append(f"slice-digest: slice {i + 1} ({name}) {got} != {src[i]}")
+    for case, sub in (("AVG", planes), ("AVG@1-2", planes[:2])):
+        if case in ref:
+            got = md5_plane(ij1_avg(sub))
+            want = ref[case]["planeMd5"]
+            if got != want:
+                bad.append(f"avg-digest: {case} {got} != {want}")
+    if "MAX" in ref:
+        got = md5_plane(planes.max(axis=0))
+        want = ref["MAX"]["planeMd5"]
+        if got != want:
+            bad.append(f"max-digest: MAX {got} != {want}")
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
