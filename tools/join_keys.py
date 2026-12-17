@@ -1984,12 +1984,35 @@ def _accumulates(value: ast.AST, name: str) -> bool:
 _STR_SUBSCRIPT = re.compile(r"\[\s*[rRuU]*['\"]")
 
 
+@functools.lru_cache(maxsize=512)
+def _parse(src: str) -> ast.AST:
+    """One `ast.parse` shared by `_scan_cached` and `_scan_reads_of` (bounded, so memory is too).
+
+    Safe to share because nothing here mutates a parsed node: every table keys on `id(node)` and
+    every other use only reads attributes.
+    """
+    return ast.parse(src)
+
+
+def _children(node: ast.AST) -> list[ast.AST]:
+    """`list(ast.iter_child_nodes(node))` -- same order (field order, list items in order) -- read
+    off `node._fields` directly, without the generator and the `iter_fields` tuples."""
+    out: list[ast.AST] = []
+    for field in node._fields:
+        value = getattr(node, field, None)
+        if isinstance(value, list):
+            out += [item for item in value if isinstance(item, ast.AST)]
+        elif isinstance(value, ast.AST):
+            out.append(value)
+    return out
+
+
 @functools.lru_cache(maxsize=2048)
 def _scan_cached(src: str, tool: str) -> tuple[tuple[Site, ...], tuple[Site, ...]]:
     """Immutable `(lossy sites, accumulators)` for `(src, tool)`, computed in one O(N) pass."""
     if "[" not in src or "for" not in src or _STR_SUBSCRIPT.search(src) is None:
         return (), ()
-    tree = ast.parse(src)
+    tree = _parse(src)
     lossy: list[Site] = []
     accum: list[Site] = []
     # Single top-down descent tracking the innermost enclosing `FunctionDef` name and active
@@ -2053,8 +2076,7 @@ def _scan_cached(src: str, tool: str) -> tuple[tuple[Site, ...], tuple[Site, ...
         next_loops = ((*loops, (node.target.id, node))
                       if isinstance(node, ast.For) and isinstance(node.target, ast.Name)
                       else loops)
-        children = list(ast.iter_child_nodes(node))
-        for child in reversed(children):
+        for child in reversed(_children(node)):
             stack.append((child, cur_fn, next_loops))
     return (tuple(sorted(lossy, key=lambda s: s.line)),
             tuple(sorted(accum, key=lambda s: s.line)))
@@ -2121,7 +2143,7 @@ def _index(tree: ast.AST) -> tuple[list[ast.AST], dict[int, ast.AST], dict[int, 
         node = queue.popleft()
         nodes.append(node)
         scope = node if isinstance(node, _FUNC) else own[id(node)]
-        for child in ast.iter_child_nodes(node):
+        for child in _children(node):
             own[id(child)] = scope
             parent[id(child)] = node
             queue.append(child)
@@ -2273,7 +2295,7 @@ def _scan_reads_of(src: str, tool: str) -> tuple[tuple[Read, ...], tuple[tuple, 
     # without one, or with no lossy site, holds no read worth walking, so skip the index.
     if "[" not in src or "for" not in src or not _scan_cached(src, tool)[0]:
         return (), ()
-    tree = ast.parse(src)
+    tree = _parse(src)
     index = _index(tree)
     nodes, own, _ = index
     builds = _named_builds(tree, own, tool, index)
