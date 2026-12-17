@@ -533,6 +533,7 @@ def spelled(values: dict | None = None) -> list:
     if not values:
         return []
     pat = re.compile("|".join(re.escape(v) for v in sorted(values)))
+    bpat = re.compile(b"|".join(re.escape(v.encode("utf-8")) for v in sorted(values)))
     out = []
     for top in ("src", "tests", "tools"):
         for dirpath, dirnames, filenames in os.walk(ROOT / top):
@@ -545,11 +546,9 @@ def spelled(values: dict | None = None) -> list:
                     raw = path.read_bytes()
                 except OSError:
                     continue
-                if b"\x00" in raw:
-                    continue                       # `grep -I`: a binary file has no lines
+                if b"\x00" in raw or not bpat.search(raw):
+                    continue                       # `grep -I`: binary or no hit
                 content = raw.decode("utf-8", errors="replace")
-                if not pat.search(content):
-                    continue
                 rel = path.relative_to(ROOT).as_posix()
                 for lineno, text in enumerate(content.split("\n"), 1):
                     text = text.rstrip("\r")
@@ -601,7 +600,7 @@ def seed_callers(bare: bool = False) -> list:
     ij_dir = TREE / "ij"
     if not ij_dir.exists():
         return []
-    needle = "setRandomSeed" if bare else "ImageProcessor.setRandomSeed"
+    needle = b"setRandomSeed" if bare else b"ImageProcessor.setRandomSeed"
     out = []
     for dirpath, dirnames, filenames in os.walk(ij_dir):
         dirnames.sort()
@@ -613,7 +612,7 @@ def seed_callers(bare: bool = False) -> list:
                 continue
             if b"\x00" in raw:
                 continue
-            if needle in raw.decode("utf-8", errors="replace"):
+            if needle in raw:
                 out.append(path.relative_to(TREE).as_posix())
     return sorted(p for p in out if not p.endswith("ij/process/ImageProcessor.java"))
 

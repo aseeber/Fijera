@@ -50,41 +50,37 @@ WITHHELD = 1
 DISCHARGES = 5
 
 
-def _identities():
-    return ({k: id(v) for k, v in vars(sc).items()},
-            {k: id(v) for k, v in vars(sc.census_mod).items()},
-            dict(sc.PINS))
-
-
 @pytest.fixture(scope="module", autouse=True)
 def _memoised_tree_walks():
     """`spelled()` and `seed_callers()` walk the tree; the tree does not move between tests.
 
-    The cache serves only while every attribute of `sc` and `sc.census_mod` is the object it was
-    when the wrappers went in (a test that patches anything -- `ROOT`, `TREE`, `literals`,
-    `digest` -- bypasses it) and `PINS` is unmutated; explicit arguments always bypass.
+    Each cache key is the exact input its walk depends on: `(sc.ROOT, tuple(sorted(values)))`
+    for `spelled()` (after resolving `sc.literals()` when `values is None`) and `(sc.TREE, bare)`
+    for `seed_callers()`. Tests that patch `ROOT`, `TREE`, or `literals` change the key and hit
+    the real walk; tests that only patch unrelated tables reuse the scan cleanly.
     """
     orig_spelled, orig_callers = sc.spelled, sc.seed_callers
-    cache = {}
+    spelled_cache: dict = {}
+    callers_cache: dict = {}
 
     def spelled(values=None):
-        if values is not None or _identities() != pristine:
-            return orig_spelled(values)
-        if "spelled" not in cache:
-            cache["spelled"] = orig_spelled()
-        return list(cache["spelled"])
+        resolved = sc.literals() if values is None else values
+        if not resolved:
+            return []
+        key = (sc.ROOT, tuple(sorted(resolved)))
+        if key not in spelled_cache:
+            spelled_cache[key] = orig_spelled(resolved)
+        return list(spelled_cache[key])
 
     def seed_callers(bare=False):
-        if _identities() != pristine:
-            return orig_callers(bare)
-        if bare not in cache:
-            cache[bare] = orig_callers(bare)
-        return list(cache[bare])
+        key = (sc.TREE, bool(bare))
+        if key not in callers_cache:
+            callers_cache[key] = orig_callers(bare)
+        return list(callers_cache[key])
 
     patch = pytest.MonkeyPatch()
     patch.setattr(sc, "spelled", spelled)
     patch.setattr(sc, "seed_callers", seed_callers)
-    pristine = _identities()
     try:
         yield
     finally:
