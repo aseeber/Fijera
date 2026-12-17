@@ -5,6 +5,7 @@ suite drains each module's leaked `MainWindow`s as the module ends instead of al
 `pytest_unconfigure`. These tests pin what that drain must do and what it must leave.
 """
 import time
+import weakref
 
 import pytest
 
@@ -13,6 +14,7 @@ shiboken6 = pytest.importorskip("shiboken6")
 
 import conftest
 
+from pyfiji.ij1 import menus
 from pyfiji.ui import command_thread, open_dialog
 from pyfiji.ui.main_window import MainWindow
 
@@ -74,6 +76,38 @@ def test_flush_preserves_ij1_listener_functions_and_submodules(app):
     assert callable(histogram_window.add_image_listener)
     assert isinstance(image_canvas.awt_listener, types.ModuleType)
     assert isinstance(orthogonal_views.awt_listener, types.ModuleType)
+
+
+def _plant_unreachable_bound_method_cycle():
+    """Make a MainWindow reachable only through a cycle holding a bound method on it."""
+
+    class Holder:
+        pass
+
+    win = MainWindow()
+    holder = Holder()
+    holder.callback = win.show  # bound method on the MainWindow
+    holder.self_ref = holder
+    win.holder = holder  # MainWindow <-> Holder cycle
+    return weakref.ref(win)
+
+
+def test_flush_collects_cyclic_bound_method_garbage(app):
+    win_ref = _plant_unreachable_bound_method_cycle()
+    win = win_ref()
+    assert win is not None
+    top_levels = app.topLevelWidgets()
+    assert win in top_levels
+    del win, top_levels
+    # `menus._menu_bar_peer` is an unrelated strong global (not a `*_listener`, so the
+    # flush leaves it until the next MainWindow replaces it); drop it so the cycle is
+    # the only thing keeping the window's Python wrapper alive.
+    # (Assigned, not monkeypatched: monkeypatch would hold the window as the "old" value.)
+    menus._menu_bar_peer = None
+
+    conftest._flush_leaked_qt_widgets(app, clear_marshal=False)
+
+    assert win_ref() is None
 
 
 def test_incremental_cleanup_scales_linearly(app):
