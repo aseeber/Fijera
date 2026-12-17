@@ -1991,7 +1991,8 @@ def _scan_cached(src: str, tool: str) -> tuple[tuple[Site, ...], tuple[Site, ...
     stack: list[tuple[ast.AST, str, tuple[tuple[str, ast.For], ...]]] = [(tree, "", ())]
     while stack:
         node, fn_name, loops = stack.pop()
-        cur_fn = node.name if isinstance(node, ast.FunctionDef) else fn_name
+        cur_fn = (node.name if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  else fn_name)
         if isinstance(node, ast.DictComp):
             # **Every** generator and not the first. `{r["k"]: v for group in groups for r in
             # group}` keys on the LAST target, and reading `generators[0]` would have called that
@@ -2261,6 +2262,11 @@ def _scan_reads(src: str, tool: str) -> tuple[list[Read], list[tuple]]:
 
 @functools.lru_cache(maxsize=4096)
 def _scan_reads_of(src: str, tool: str) -> tuple[tuple[Read, ...], tuple[tuple, ...]]:
+    # Every build `_named_builds` binds is a lossy site `_scan_cached` already found (same comp /
+    # `dict()` / non-accumulating loop-assign tests), and each needs a `[` and a `for`: a source
+    # without one, or with no lossy site, holds no read worth walking, so skip the index.
+    if "[" not in src or "for" not in src or not _scan_cached(src, tool)[0]:
+        return (), ()
     tree = ast.parse(src)
     index = _index(tree)
     nodes, own, _ = index
