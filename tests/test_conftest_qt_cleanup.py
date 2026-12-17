@@ -49,15 +49,43 @@ def test_flush_clears_ui_parent_without_clearing_connected_to(app):
     assert _is_gone(win)
 
 
+def test_flush_preserves_ij1_listener_functions_and_submodules(app):
+    import types
+
+    from pyfiji.ij1 import (
+        executer,
+        histogram_window,
+        image_canvas,
+        image_plus,
+        orthogonal_views,
+        roi,
+    )
+
+    win = MainWindow()
+    conftest._flush_leaked_qt_widgets(app, clear_marshal=False)
+
+    assert _is_gone(win)
+    assert callable(executer.add_command_listener)
+    assert callable(executer.remove_command_listener)
+    assert callable(image_plus.add_image_listener)
+    assert callable(image_plus.remove_image_listener)
+    assert callable(roi.add_roi_listener)
+    assert callable(roi.remove_roi_listener)
+    assert callable(histogram_window.add_image_listener)
+    assert isinstance(image_canvas.awt_listener, types.ModuleType)
+    assert isinstance(orthogonal_views.awt_listener, types.ModuleType)
+
+
 def test_incremental_cleanup_scales_linearly(app):
     windows = []
-    start = time.perf_counter()
+    flush_elapsed = 0.0
     for _ in range(4):
         batch = [MainWindow() for _ in range(10)]
         windows.extend(batch)
+        t0 = time.perf_counter()
         conftest._flush_leaked_qt_widgets(app, clear_marshal=False)
-    elapsed = time.perf_counter() - start
+        flush_elapsed += time.perf_counter() - t0
 
     assert len(windows) == 40
     assert all(_is_gone(w) for w in windows)
-    assert elapsed < 4.0, f"40 MainWindows took {elapsed:.2f} s to build and flush incrementally"
+    assert flush_elapsed < 4.0, f"flushing 40 MainWindows incrementally took {flush_elapsed:.2f} s"

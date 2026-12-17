@@ -162,15 +162,22 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
             if m is not None:
                 marshals_to_delete.append(m)
 
+    import inspect
+    import types
+
     ij_mod = sys.modules.get("pyfiji.ij1.ij")
     if ij_mod is not None and hasattr(ij_mod, "IJ"):
         ij_cls = ij_mod.IJ
         for attr in list(vars(ij_cls)):
-            if attr.endswith("_listener"):
-                try:
-                    setattr(ij_cls, attr, None)
-                except Exception:
-                    pass
+            if not attr.endswith("_listener") or attr.startswith(("add_", "remove_")):
+                continue
+            val = getattr(ij_cls, attr, None)
+            if val is None or isinstance(val, (types.ModuleType, type)):
+                continue
+            try:
+                setattr(ij_cls, attr, None)
+            except Exception:
+                pass
 
     ui_attrs = ("_parent", "_marshal", "_connected_to") if clear_marshal else ("_parent",)
     for mod_name, mod in list(sys.modules.items()):
@@ -178,11 +185,23 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
             continue
         if mod_name.startswith("pyfiji.ij1."):
             for attr in list(vars(mod)):
-                if attr.endswith("_listener"):
-                    try:
-                        setattr(mod, attr, None)
-                    except Exception:
-                        pass
+                if (
+                    not attr.endswith("_listener")
+                    or attr.startswith(("add_", "remove_"))
+                    or attr == "awt_listener"
+                ):
+                    continue
+                val = getattr(mod, attr, None)
+                if val is None or isinstance(val, (types.ModuleType, type)):
+                    continue
+                if inspect.isfunction(val) and getattr(val, "__module__", "").startswith(
+                    "pyfiji.ij1."
+                ):
+                    continue
+                try:
+                    setattr(mod, attr, None)
+                except Exception:
+                    pass
         elif mod_name.startswith("pyfiji.ui."):
             for attr in ui_attrs:
                 if hasattr(mod, attr):
