@@ -96,7 +96,6 @@ import pathlib
 
 from pyfiji.ij1 import ij, imagej, new_image, open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -192,9 +191,9 @@ class Commands:
         **All eleven arms are built** — ten menu rows in `MENU_ROWS` plus `ij`, the one
         argument with no menu row (reached from a macro via `run("ij")`).
 
-        The terminal raise is reached only by an unrecognised twelfth argument: ij1's chain
-        has no `else` either, so a caller who spells an argument wrong gets a name here where
-        ij1 gets silence.
+        An unrecognised twelfth argument falls through silently and returns, matching
+        Commands.java:17-48, whose chain has no `else`. This reverses the earlier PyFiji-only
+        raise of `NotTranscribed` for unknown arguments.
         """
         if arg == "undo":
             self.undo()                                  # :37
@@ -218,9 +217,8 @@ class Commands:
             self.quit()                                  # :43-46
         elif arg == "startup":
             self.open_startup_macros()                   # :46-47
-        else:
-            raise NotTranscribed(
-                f"Commands.run's {arg!r} branch (Commands.java:17-48)")
+        # No trailing `else`: Commands.java:17-48 is an `else if` ladder, so an unknown
+        # argument falls through silently.
 
     def ij(self):
         """Commands' `"ij"` branch, Commands.java:38-40 — **two statements and no row.**
