@@ -51,6 +51,7 @@ import interlaunch
 import outside_jvm as oj
 import sampled_cells as sc
 import settle_and_sweep as ss
+import unreset_channel
 import write_census
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -67,6 +68,64 @@ NETWORK_MEASURED = ("Cache Sample Images ", "URL...")
 
 needs_tree = pytest.mark.skipif(not cb.TREE.exists(),
                                 reason="the pinned ij1 tree is not on this box")
+
+
+#: `cb.bounds()` runs 56 times in this module (once per fixture, once per planted fault, once more
+#: inside `findings()`), and every run re-reads the same committed wayfinder TSVs -- 466,765
+#: `csv.DictReader` rows, 60% of the module's wall time -- through five small readers. None of
+#: what a test plants is a file: a plant replaces a constant, a lookup or a function in `cb`, `oj`,
+#: `interlaunch` or `ss`. So each reader is served from a memo keyed on exactly what it reads, the
+#: file's path, mtime and size, and a hit is handed back as a copy of every row so that nothing a test
+#: mutates reaches the next. A file that cannot be stat'ed (absent, repointed at a synthetic path
+#: that does not exist) bypasses the memo and runs the real reader, so its error is unchanged.
+_READERS = (
+    (sc, "_read", lambda path: path),
+    (oj, "_read_tsv", lambda path: path),
+    (write_census, "_read_tsv", lambda path: path),
+    (ss, "_read", lambda path: path),
+    (unreset_channel, "half",
+     lambda name, base=unreset_channel.WAYFINDER: base / f"command-effects.{name}.tsv"),
+)
+
+
+def _stamp(path: pathlib.Path) -> tuple | None:
+    try:
+        stat = pathlib.Path(path).stat()
+    except OSError:
+        return None
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+def _fresh(rows):
+    """A copy no test can reach back through. `csv.DictReader` rows are a flat `str -> str` dict,
+    so one `dict()` per row is a full copy -- `copy.deepcopy` of the same is 25x the cost and
+    gave back none of the time the memo was written to save."""
+    if isinstance(rows, dict):
+        return {label: dict(row) for label, row in rows.items()}
+    return [dict(row) for row in rows]
+
+
+def _memoised(original, where):
+    cache: dict[tuple, object] = {}
+
+    def read(*args, **kwargs):
+        stamp = _stamp(where(*args, **kwargs))
+        if stamp is None:
+            return original(*args, **kwargs)
+        if stamp not in cache:
+            cache[stamp] = original(*args, **kwargs)
+        return _fresh(cache[stamp])
+
+    return read
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _memoised_reads():
+    """Read each committed table once per module, not once per planted fault."""
+    with pytest.MonkeyPatch.context() as mp:
+        for module, name, where in _READERS:
+            mp.setattr(module, name, _memoised(getattr(module, name), where))
+        yield
 
 
 @pytest.fixture()
