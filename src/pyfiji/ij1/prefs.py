@@ -297,6 +297,9 @@ def parse_color(s: str) -> tuple[int, int, int] | None:
 # The file. A java.util.Properties reader, because that is what it is.
 # ---------------------------------------------------------------------------
 
+_PARSE_PROPS_CACHE: dict[str, dict[str, str]] = {}
+
+
 def parse_properties(text: str) -> dict[str, str]:
     """`java.util.Properties.load`, enough of it for this file.
 
@@ -313,6 +316,10 @@ def parse_properties(text: str) -> dict[str, str]:
 
     `\\uXXXX` is legal and handled. Lines starting `#` or `!` are comments.
     """
+    cached = _PARSE_PROPS_CACHE.get(text)
+    if cached is not None:
+        _PARSE_PROPS_CACHE[text] = _PARSE_PROPS_CACHE.pop(text)
+        return dict(cached)
     out: dict[str, str] = {}
     lines = text.split("\n")
     i = 0
@@ -340,6 +347,9 @@ def parse_properties(text: str) -> dict[str, str]:
         if rest[:1] in ("=", ":"):
             rest = rest[1:].lstrip(" \t\f")
         out[key] = _unescape(rest)
+    if len(_PARSE_PROPS_CACHE) >= 64:
+        del _PARSE_PROPS_CACHE[next(iter(_PARSE_PROPS_CACHE))]
+    _PARSE_PROPS_CACHE[text] = dict(out)
     return out
 
 
@@ -351,6 +361,8 @@ def _ends_with_odd_backslash(s: str) -> bool:
 
 
 def _unescape(s: str) -> str:
+    if "\\" not in s:
+        return s
     out, i = [], 0
     while i < len(s):
         c = s[i]
