@@ -449,7 +449,12 @@ jobs:
             tests/test_prefs_parse_cache.py \
             tests/test_bullet_citations.py \
             tests/test_caution_numbers.py \
-            tests/test_drawstring.py
+            tests/test_drawstring.py \
+            tests/test_image_stack_coerce.py \
+            tests/test_fiji_hooks_cache.py \
+            tests/test_scijava_index_cache.py \
+            tests/test_menus_jar_cache.py \
+            tests/test_hdf5_writer_survey.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
