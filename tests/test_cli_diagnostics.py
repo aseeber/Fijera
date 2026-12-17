@@ -13,6 +13,7 @@ import pathlib
 import platform
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -35,6 +36,23 @@ def _worktree_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+def _run_concurrently(argvs: list[list[str]], env: dict[str, str], timeout: int) -> list:
+    """Run independent subprocesses in a bounded pool; results keep input order."""
+
+    def _one(argv: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            argv,
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(_one, argvs))
 
 
 def _make_synthetic_ij_dir(root: pathlib.Path) -> pathlib.Path:
@@ -210,52 +228,33 @@ def test_subprocess_cli_info_and_list_plugins(tmp_path):
     ij_root = _make_synthetic_ij_dir(tmp_path / "sub_ij")
     env = _worktree_env()
 
-    info_proc = subprocess.run(
-        [sys.executable, "-m", "pyfiji", "--info"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
+    info_proc, info_json_proc, list_proc, list_json_proc = _run_concurrently(
+        [
+            [sys.executable, "-m", "pyfiji", "--info"],
+            [sys.executable, "-m", "pyfiji", "--info", "--json"],
+            [sys.executable, "-m", "pyfiji", "--list-plugins"],
+            [
+                sys.executable, "-m", "pyfiji", "--ijpath", str(ij_root),
+                "--list-plugins", "--json",
+            ],
+        ],
+        env,
+        30,
     )
     assert info_proc.returncode == 0, info_proc.stderr
     assert f"PyFiji {__version__}" in info_proc.stdout
     assert "Supported extensions:" in info_proc.stdout
 
-    info_json_proc = subprocess.run(
-        [sys.executable, "-m", "pyfiji", "--info", "--json"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
     assert info_json_proc.returncode == 0, info_json_proc.stderr
     info_data = json.loads(info_json_proc.stdout)
     assert info_data["pyfiji_version"] == __version__
     assert info_data["supported_extensions"] == list(readers.supported_extensions())
     assert info_data["codecs"]["numpy"]["installed"] is True
 
-    list_proc = subprocess.run(
-        [sys.executable, "-m", "pyfiji", "--list-plugins"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
     assert list_proc.returncode == 0, list_proc.stderr
     assert "Directory plugins (pyfiji.config):" in list_proc.stdout
     assert "Entry-point plugins (pyfiji.plugins):" in list_proc.stdout
 
-    list_json_proc = subprocess.run(
-        [sys.executable, "-m", "pyfiji", "--ijpath", str(ij_root), "--list-plugins", "--json"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
     assert list_json_proc.returncode == 0, list_json_proc.stderr
     list_data = json.loads(list_json_proc.stdout)
     assert list_data["plugins_dir"] == str(ij_root / "plugins")
