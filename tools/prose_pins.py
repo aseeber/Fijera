@@ -281,13 +281,28 @@ def claims(corpus=None, root=None):
     for path, text in corpus:
         if "`" not in text:
             continue
-        for n, line in enumerate(text.split("\n"), 1):
-            if "`" not in line:
-                continue
-            for m in CLAIM.finditer(line):
-                found.append(Claim(path, n, m.group("sym"), int(m.group("num")),
-                                   line.strip()))
+        for n, sym, num, stripped in _claims_in(text):
+            found.append(Claim(path, n, sym, num, stripped))
     return found
+
+
+#: Every claim names a backticked symbol on ONE line (gate 1's class holds no newline), so a
+#: text with no such span holds no claim and the per-line scan can be skipped outright.
+_SYMBOL_SPAN = re.compile(r"`[A-Z][A-Z0-9_]{2,}`")
+
+
+@functools.lru_cache(maxsize=8192)
+def _claims_in(text: str) -> tuple[tuple[int, str, int, str], ...]:
+    """`(line, symbol, claimed, stripped line)` for every claim in `text`, content-cached."""
+    if not _SYMBOL_SPAN.search(text):
+        return ()
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        if "`" not in line:
+            continue
+        for m in CLAIM.finditer(line):
+            out.append((n, m.group("sym"), int(m.group("num")), line.strip()))
+    return tuple(out)
 
 
 def audit(claims_=None, pins_=None, root=None):
