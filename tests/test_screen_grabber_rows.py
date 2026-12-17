@@ -209,6 +209,15 @@ def shown():
 
 
 @pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    """`IJ.wait` records into `IJ.waits` (as the real one does first) and does not sleep.
+
+    The assertions on `IJ.waits` read exactly what the real method would have recorded.
+    """
+    monkeypatch.setattr(IJ, "wait", lambda ms: IJ.waits.append(ms))
+
+
+@pytest.fixture(autouse=True)
 def _clean(sample_row_state):
     """`conftest.sample_row_state`, plus this module's one static and the dialog seams.
 
