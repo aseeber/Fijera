@@ -441,14 +441,14 @@ def sweep(slow: bool = False, workers: int | None = None) -> list[dict]:
     marks = declared()
     ordered = sorted(population())
     held = [marks.get(path.stem, ("", ""))[0] == "slow" and not slow for path in ordered]
-    to_run = [path for path, hold in zip(ordered, held) if not hold]
+    to_run = [path for path, hold in zip(ordered, held, strict=True) if not hold]
     if w > 1 and len(to_run) > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(w, len(to_run))) as pool:
             ran = iter(list(pool.map(run_one, to_run)))
     else:
         ran = iter([run_one(path) for path in to_run])
     rows = []
-    for path, hold in zip(ordered, held):
+    for path, hold in zip(ordered, held, strict=True):
         if hold:
             rows.append({"tool": path.stem, "outcome": "not-run", "exit": None,
                          "seconds": 0.0, "declined": (),

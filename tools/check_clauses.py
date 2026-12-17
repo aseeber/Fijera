@@ -589,7 +589,7 @@ def census(tools: list[str] | None = None, workers: int | None = None) -> dict[s
     else:
         verdicts = [fired(tool) for tool in target]
     out = {}
-    for tool, (hot, code) in zip(target, verdicts):
+    for tool, (hot, code) in zip(target, verdicts, strict=True):
         found = clauses(tool)
         out[tool] = {
             "clauses": found,
