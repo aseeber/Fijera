@@ -432,14 +432,19 @@ def test_the_census_submits_heaviest_first_but_keeps_target_order(monkeypatch, t
     (tmp_path / "test_c.py").write_text("x" * 9)
     monkeypatch.setattr(cc, "TESTS", tmp_path)
     submitted = []
-    real = cc.fired
-    monkeypatch.setattr(cc, "fired", lambda tool: submitted.append(tool) or real(tool))
+    real_map = cc.concurrent.futures.ThreadPoolExecutor.map
+
+    def _record_map(self, fn, iterable, *args, **kwargs):
+        items = list(iterable)
+        submitted.extend(items)
+        return real_map(self, fn, items, *args, **kwargs)
+
+    monkeypatch.setattr(cc.concurrent.futures.ThreadPoolExecutor, "map", _record_map)
     target = ["a", "b", "c"]
     out = cc.census(target, workers=1)
-    assert submitted == ["a", "b", "c"] and list(out) == target, "serial keeps target order"
-    submitted.clear()
+    assert submitted == [] and list(out) == target, "serial keeps target order"
     out = cc.census(target, workers=3)
-    assert submitted[0] == "c", "the one with a test file is handed out first"
+    assert submitted == ["c", "a", "b"], "heaviest test file is handed out first"
     assert list(out) == ["a", "b", "c"] and target == ["a", "b", "c"]
 
 

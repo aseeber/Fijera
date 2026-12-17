@@ -687,8 +687,14 @@ def test_the_sweep_submits_heaviest_first_but_returns_population_order(monkeypat
     (tmp_path / "tests" / "test_echo.py").write_text("x" * 9)
     monkeypatch.setattr(sweep, "REPO", tmp_path)
     submitted = []
-    real = sweep.run_one
-    monkeypatch.setattr(sweep, "run_one", lambda p: submitted.append(p.stem) or real(p))
+    real_map = sweep.concurrent.futures.ThreadPoolExecutor.map
+
+    def _record_map(self, fn, iterable, *args, **kwargs):
+        items = list(iterable)
+        submitted.extend(p.stem for p in items)
+        return real_map(self, fn, items, *args, **kwargs)
+
+    monkeypatch.setattr(sweep.concurrent.futures.ThreadPoolExecutor, "map", _record_map)
     rows = sweep.sweep(slow=False, workers=4)
     assert submitted[0] == "echo", "the tool with a test file goes first"
     assert [r["tool"] for r in rows] == names
