@@ -127,8 +127,8 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def pytest_unconfigure(config):
-    """Clear leaked ij1/ui widget listeners and flush Qt widgets before Py_FinalizeEx.
+def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
+    """Clear leaked ij1/ui widget listeners and flush Qt widgets.
 
     ``MainWindow.__init__`` installs ~20 bound-method listeners onto ``pyfiji.ij1.*``
     module globals (``menus.update_menus_listener``, ``image_plus.show_listener``,
@@ -137,12 +137,14 @@ def pytest_unconfigure(config):
     ``Py_FinalizeEx`` cyclic GC pass, dangling Shiboken ``QWidget`` wrappers can be
     finalized during late interpreter shutdown and abort on Linux ``offscreen`` with
     ``munmap_chunk(): invalid pointer`` (exit 134) after every test has passed.
-    """
-    import sys
 
-    qapp = QApplication.instance()
-    if qapp is None:
-        return
+    Run per test module (``clear_marshal=False``) because ``DeferredDelete`` over
+    thousands of accumulated top-level widgets is quadratic: draining one module's
+    windows at a time kept 120 ``MainWindow`` instances at 0.75 s instead of 20.9 s.
+    The session's ``command_thread._marshal`` and the ``ui.*._connected_to`` guards
+    (#61) survive that; only ``pytest_unconfigure`` (``clear_marshal=True``) tears
+    them down.
+    """
     try:
         import shiboken6
         _is_valid = shiboken6.isValid
@@ -153,34 +155,55 @@ def pytest_unconfigure(config):
     # 1. Clear all module-level *_listener hooks in pyfiji.ij1.*, IJ class listeners
     #    (status/log/progress/beep bound to Marshal SignalInstances), and ui.* globals.
     marshals_to_delete = []
-    ct_mod = sys.modules.get("pyfiji.ui.command_thread")
-    if ct_mod is not None:
-        m = getattr(ct_mod, "_marshal", None)
-        if m is not None:
-            marshals_to_delete.append(m)
+    if clear_marshal:
+        ct_mod = sys.modules.get("pyfiji.ui.command_thread")
+        if ct_mod is not None:
+            m = getattr(ct_mod, "_marshal", None)
+            if m is not None:
+                marshals_to_delete.append(m)
+
+    import inspect
+    import types
 
     ij_mod = sys.modules.get("pyfiji.ij1.ij")
     if ij_mod is not None and hasattr(ij_mod, "IJ"):
         ij_cls = ij_mod.IJ
         for attr in list(vars(ij_cls)):
-            if attr.endswith("_listener"):
-                try:
-                    setattr(ij_cls, attr, None)
-                except Exception:
-                    pass
+            if not attr.endswith("_listener") or attr.startswith(("add_", "remove_")):
+                continue
+            val = getattr(ij_cls, attr, None)
+            if val is None or isinstance(val, (types.ModuleType, type)):
+                continue
+            try:
+                setattr(ij_cls, attr, None)
+            except Exception:
+                pass
 
+    ui_attrs = ("_parent", "_marshal", "_connected_to") if clear_marshal else ("_parent",)
     for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
         if mod_name.startswith("pyfiji.ij1."):
             for attr in list(vars(mod)):
-                if attr.endswith("_listener"):
-                    try:
-                        setattr(mod, attr, None)
-                    except Exception:
-                        pass
+                if (
+                    not attr.endswith("_listener")
+                    or attr.startswith(("add_", "remove_"))
+                    or attr == "awt_listener"
+                ):
+                    continue
+                val = getattr(mod, attr, None)
+                if val is None or isinstance(val, (types.ModuleType, type)):
+                    continue
+                if inspect.isfunction(val) and getattr(val, "__module__", "").startswith(
+                    "pyfiji.ij1."
+                ):
+                    continue
+                try:
+                    setattr(mod, attr, None)
+                except Exception:
+                    pass
         elif mod_name.startswith("pyfiji.ui."):
-            for attr in ("_parent", "_marshal", "_connected_to"):
+            for attr in ui_attrs:
                 if hasattr(mod, attr):
                     try:
                         setattr(mod, attr, None)
@@ -245,11 +268,33 @@ def pytest_unconfigure(config):
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
     gc.collect()
-    if sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+    if clear_marshal and sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
         qapp.quit()
         qapp.processEvents()
         if hasattr(qapp, "shutdown"):
             qapp.shutdown()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup_module_qt_widgets():
+    """Drain each module's leaked top-level widgets as it finishes, not all at exit.
+
+    Free for a module that left no top-level widgets: no ``gc.collect()`` on non-Qt
+    modules. The marshal and the ``_connected_to`` guards are kept.
+    """
+    yield
+    qapp = QApplication.instance()
+    if qapp is None or not qapp.topLevelWidgets():
+        return
+    _flush_leaked_qt_widgets(qapp, clear_marshal=False)
+
+
+def pytest_unconfigure(config):
+    """Flush every leaked widget and tear down the marshal before Py_FinalizeEx."""
+    qapp = QApplication.instance()
+    if qapp is None:
+        return
+    _flush_leaked_qt_widgets(qapp, clear_marshal=True)
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can

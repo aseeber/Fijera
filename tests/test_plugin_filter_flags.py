@@ -32,6 +32,7 @@ group to the other shows up here rather than silently leaving the compared set.
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import pathlib
 import re
@@ -74,6 +75,30 @@ SETUP_SIGNATURE = re.compile(
 SETUP_PAIRS = {"compared": 11, "java_only": 0, "port_only": 2, "neither": 21}
 
 
+def _blank_run(body):
+    return "".join(c if c == "\n" else " " for c in body)
+
+
+def _blank(m):
+    if m.group("line") is not None:
+        return " " * len(m.group("line"))
+    if m.group("bopen") is not None:
+        return "  " + _blank_run(m.group("bbody")) + m.group("bclose")
+    if m.group("q1"):
+        return '"' + _blank_run(m.group("b1")) + m.group("c1")
+    return "'" + _blank_run(m.group("b2")) + m.group("c2")
+
+
+#: One pass over the grammar the original char-by-char walk read: line comment, block comment
+#: (its closing `*/` is kept) and quoted literals (delimiters kept, may span newlines).
+_LITERALS = re.compile(
+    r"(?P<line>//[^\n]*)"
+    r"|(?P<bopen>/\*)(?P<bbody>.*?)(?P<bclose>\*/|\Z)"
+    r"|(?P<q1>\")(?P<b1>(?:\\[\s\S]?|[^\"\\])*)(?P<c1>\"?)"
+    r"|(?P<q2>')(?P<b2>(?:\\[\s\S]?|[^'\\])*)(?P<c2>'?)",
+    re.DOTALL)
+
+
 def _mask_literals(text):
     """`text` with every string literal, char literal and comment blanked, same length.
 
@@ -82,36 +107,7 @@ def _mask_literals(text):
     counting raw source is counting the wrong thing. Masking keeps every offset, so a match
     found here can be sliced out of the original.
     """
-    out = list(text)
-    i, n = 0, len(text)
-    while i < n:
-        c = text[i]
-        if c == "/" and i + 1 < n and text[i + 1] == "/":
-            while i < n and text[i] != "\n":
-                out[i] = " "
-                i += 1
-        elif c == "/" and i + 1 < n and text[i + 1] == "*":
-            out[i] = out[i + 1] = " "
-            i += 2
-            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
-                if text[i] != "\n":
-                    out[i] = " "
-                i += 1
-            i += 2
-        elif c in "\"'":
-            quote = c
-            i += 1
-            while i < n and text[i] != quote:
-                if text[i] == "\\":
-                    out[i] = " "
-                    i += 1
-                if i < n and text[i] != "\n":
-                    out[i] = " "
-                i += 1
-            i += 1
-        else:
-            i += 1
-    return "".join(out)
+    return _LITERALS.sub(_blank, text)
 
 
 def _brace_body(masked, start):
@@ -159,6 +155,12 @@ def fold_java(expressions):
 
 
 def port_setups():
+    """A fresh list of `_port_setups()`, which is derived once."""
+    return list(_port_setups())
+
+
+@functools.lru_cache(maxsize=1)
+def _port_setups():
     """Every `(module, class, setup node, ij1 path)` this package transcribes.
 
     The ij1 path comes off the module's **own** first docstring line, which every module in
@@ -168,7 +170,10 @@ def port_setups():
     """
     out = []
     for path in sorted(PORT.glob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        if "def setup(" not in text:
+            continue
+        tree = ast.parse(text)
         doc = (ast.get_docstring(tree) or "").splitlines()
         if not doc:
             continue
@@ -183,7 +188,7 @@ def port_setups():
                 if (isinstance(member, ast.FunctionDef) and member.name == "setup"
                         and [a.arg for a in member.args.args] == ["self", "arg", "imp"]):
                     out.append((path, node.name, member, java_path))
-    return out
+    return tuple(out)
 
 
 def fold_port(path, setup_node):
@@ -220,6 +225,12 @@ def fold_port(path, setup_node):
 
 
 def pairs():
+    """A fresh list of `_pairs()`, which is derived once."""
+    return list(_pairs())
+
+
+@functools.lru_cache(maxsize=1)
+def _pairs():
     """`(label, java_value, port_value)` for every `setup` this file can grade."""
     out = []
     for path, class_name, node, java_path in port_setups():
@@ -231,7 +242,59 @@ def pairs():
         java_value = fold_java(expressions)
         port_value = fold_port(path, node)
         out.append((f"{path.name}:{class_name}", java_value, port_value))
-    return out
+    return tuple(out)
+
+
+def _ref_mask_literals(text):
+    """The original char-by-char walk, kept as the reference `_mask_literals` must equal."""
+    out = list(text)
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            while i < n and text[i] != "\n":
+                out[i] = " "
+                i += 1
+        elif c == "/" and i + 1 < n and text[i + 1] == "*":
+            out[i] = out[i + 1] = " "
+            i += 2
+            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
+                if text[i] != "\n":
+                    out[i] = " "
+                i += 1
+            i += 2
+        elif c in "\"'":
+            quote = c
+            i += 1
+            while i < n and text[i] != quote:
+                if text[i] == "\\":
+                    out[i] = " "
+                    i += 1
+                if i < n and text[i] != "\n":
+                    out[i] = " "
+                i += 1
+            i += 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+MASK_CASES = [
+    "", "a;b", "x // c {;}\ny", "x // no newline", "a /* b\n c */ d", "a /* open\n never",
+    "a /*/ b */ c", "/**/", "/* a */ /* b */", 's = "a\\"b{";', 's = "a\\\\" + "{";',
+    "c = '\\''; d = '{';", 's = "multi\nline{" x', 's = "unterminated', "c = 'x", 's = "tail\\',
+    's = "a\\\nb"', '"// not a comment" // "real"', "// \"q\n'}'", "/* \" ' */ \"x\"",
+    "a / b * c", "x /", "x /* y *", '"\\', "'\\'", "///", "/*/",
+]
+
+
+def test_mask_literals_is_the_original_walk_on_edge_cases_and_on_the_real_tree():
+    for text in MASK_CASES:
+        assert _mask_literals(text) == _ref_mask_literals(text), repr(text)
+    if IJ1.exists():
+        for java in sorted((IJ1 / "ij" / "plugin" / "filter").glob("*.java")):
+            text = java.read_text(encoding="utf-8", errors="replace")
+            assert _mask_literals(text) == _ref_mask_literals(text), java.name
 
 
 def test_every_folding_setup_returns_the_flag_word_ij1_returns():

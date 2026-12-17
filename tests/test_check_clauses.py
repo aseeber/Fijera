@@ -15,7 +15,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-import pytest  # noqa: F401
+import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import check_clauses as cc
@@ -347,3 +347,72 @@ def test_the_sweep_reproduces_a_real_pairs_pinned_count():
     assert seen["run_order_tiers"]["exit"] == 0
     assert len(seen["run_order_tiers"]["never"]) == cc.CLAUSE_DEBT["run_order_tiers"]
     assert len(seen["run_order_tiers"]["fired"]) == len(cc.clauses("run_order_tiers"))
+
+
+# ---------------------------------------------------------------------------
+# Parallel census: the width must change the wall clock and nothing else
+# ---------------------------------------------------------------------------
+
+def _stub_census(monkeypatch):
+    """`fired` and `clauses` stubbed so no child process starts. The earlier a tool sits in the
+    list the longer it takes, so a census that kept completion order would come back reversed."""
+    import time
+
+    delays = {"a": 0.06, "b": 0.03, "c": 0.0}
+
+    def fake_fired(tool):
+        time.sleep(delays[tool])
+        return {1000 + ord(tool)}, 0
+
+    monkeypatch.setattr(cc, "fired", fake_fired)
+    # Built once per tool: `Clause` compares by identity, so a fresh pair per call is never equal.
+    made = {t: [cc.Clause(t, "check", 1000 + ord(t), "x: y"),
+                cc.Clause(t, "check", 5000, "z: never")] for t in delays}
+    monkeypatch.setattr(cc, "clauses", lambda tool: made[tool])
+
+
+def test_the_census_is_the_same_dict_at_any_width_and_in_target_order(monkeypatch):
+    _stub_census(monkeypatch)
+    serial = cc.census(["a", "b", "c"], workers=1)
+    wide = cc.census(["a", "b", "c"], workers=4)
+    assert serial == wide
+    assert list(serial) == list(wide) == ["a", "b", "c"], "insertion order is the target's"
+    assert wide["a"]["fired"] == [1000 + ord("a")]
+    assert [c.line for c in wide["a"]["never"]] == [5000]
+    assert wide["a"]["exit"] == 0
+
+
+def test_a_census_refuses_a_width_below_one(monkeypatch):
+    _stub_census(monkeypatch)
+    with pytest.raises(ValueError, match="workers must be >= 1"):
+        cc.census(["a"], workers=0)
+
+
+def test_a_child_that_dies_fails_the_wide_census_rather_than_being_dropped(monkeypatch):
+    _stub_census(monkeypatch)
+
+    def boom(tool):
+        raise RuntimeError(f"{tool}: no verdict from the child")
+
+    monkeypatch.setattr(cc, "fired", boom)
+    with pytest.raises(RuntimeError, match="no verdict"):
+        cc.census(["a", "b", "c"], workers=3)
+
+
+def test_main_refuses_a_width_below_one():
+    with pytest.raises(SystemExit) as stop:
+        cc.main(["--workers", "0"])
+    assert stop.value.code != 0
+
+
+def test_main_forwards_workers_to_the_gate_and_to_the_report(monkeypatch, capsys):
+    got = {}
+    monkeypatch.setattr(cc, "check", lambda quiet=False, workers=None: got.update(check=workers) or 0)
+    assert cc.main(["--check", "--workers", "2"]) == 0
+    assert got["check"] == 2
+
+    monkeypatch.setattr(cc, "census", lambda tools=None, workers=None: got.update(census=workers) or {})
+    monkeypatch.setattr(cc, "report", lambda seen=None: "REPORT")
+    assert cc.main(["--workers", "3"]) == 0
+    assert got["census"] == 3
+    assert "REPORT" in capsys.readouterr().out

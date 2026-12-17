@@ -301,6 +301,9 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
         "319",
         "324",
         "2,637 s",
+        "_flush_leaked_qt_widgets",
+        "--workers",
+        "sampled_cells",
     ):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
@@ -350,6 +353,9 @@ def test_handover_and_scripting_reflect_wave_45():
         "`319`",
         "`324`",
         "2,637 s",
+        "_flush_leaked_qt_widgets",
+        "--workers",
+        "sampled_cells",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
     assert "so `ruff check` can become blocking" not in handover, (

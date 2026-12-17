@@ -63,6 +63,24 @@ GROUP_SIZES = {"cmd": 54, "crop": 62, "croproi": 14, "dup": 57, "hyper": 26,
                "range": 22, "title": 21, "intr": 20}
 
 
+_DUP_ROW_CACHE: dict[tuple[tuple[str, str], ...], dict] = {}
+
+
+def _cached_dup_row(row):
+    """`ds._dup_row(row)`, once per distinct row — it resets the world before and after.
+
+    Only for the two tests that drive every answerable reference row with no ambient image
+    (`test_every_cell_agrees_with_ij1` and the named-absence test); a row run under an open
+    image is a different experiment and must call `ds._dup_row` itself. A copy is returned
+    so a caller cannot poison the cache.
+    """
+    key = tuple(sorted(row.items()))
+    cached = _DUP_ROW_CACHE.get(key)
+    if cached is None:
+        cached = _DUP_ROW_CACHE[key] = ds._dup_row(row)
+    return dict(cached)
+
+
 def _rows(group):
     return [r for r in (REF if group != "intr" else INTR) if r["group"] == group]
 
@@ -206,7 +224,7 @@ def test_every_cell_agrees_with_ij1(group):
     for row in rows:
         if not answerable(row):
             continue
-        got = ds._dup_row(row)
+        got = _cached_dup_row(row)
         if got.get("outcome") == "REFUSED":
             assert any(k in got["answer"] for k in ds.NOT_ANSWERABLE), got["answer"]
             continue
@@ -814,7 +832,7 @@ def test_the_only_absence_a_reference_row_reaches_refuses_by_name(world):
     assert list(ds.NOT_ANSWERABLE) == ["UnclippableRoi"]
     assert "ShapeRoi.and" in ds.NOT_ANSWERABLE["UnclippableRoi"]
     refused = [r for r in REF + INTR
-               if answerable(r) and ds._dup_row(r).get("outcome") == "REFUSED"]
+               if answerable(r) and _cached_dup_row(r).get("outcome") == "REFUSED"]
     assert len(refused) == 6
     assert {r["roi"] for r in refused} == {"poly"}
     imp = ds.make_image("g8")

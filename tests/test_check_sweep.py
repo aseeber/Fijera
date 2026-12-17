@@ -607,3 +607,65 @@ def test_both_arms_of_main_are_reachable(monkeypatch, argv):
     monkeypatch.setattr(sweep, "run_one", stub_run)
     monkeypatch.delenv(sweep.CHILD, raising=False)
     assert sweep.main(argv) == 0
+
+
+# ---------------------------------------------------------------------------
+# Parallel sweep: the width must change the wall clock and nothing else
+# ---------------------------------------------------------------------------
+
+def _stub_population(monkeypatch):
+    """Five fake tools, one of them `slow:`, and a `run_one` that finishes the early ones last, so
+    a sweep that kept completion order rather than population order would come back reversed."""
+    import time
+
+    names = ["alpha", "bravo", "charlie", "delta", "echo"]
+    delays = {"alpha": 0.08, "bravo": 0.06, "charlie": 0.04, "delta": 0.02, "echo": 0.0}
+    paths = [pathlib.Path(f"{n}.py") for n in reversed(names)]   # unsorted on purpose
+
+    def fake_run(path):
+        time.sleep(delays[path.stem])
+        return row(path.stem, "green", exit=0, seconds=delays[path.stem])
+
+    monkeypatch.setattr(sweep, "population", lambda: paths)
+    monkeypatch.setattr(sweep, "declared", lambda: {"charlie": ("slow", "costly")})
+    monkeypatch.setattr(sweep, "run_one", fake_run)
+    return names
+
+
+def test_the_sweep_is_the_same_rows_at_any_width_and_in_sorted_order(monkeypatch):
+    names = _stub_population(monkeypatch)
+    serial = sweep.sweep(slow=False, workers=1)
+    wide = sweep.sweep(slow=False, workers=4)
+    assert serial == wide
+    assert [r["tool"] for r in wide] == names, "population order, held-back row included"
+    assert [r["outcome"] for r in wide] == ["green", "green", "not-run", "green", "green"]
+
+    assert sweep.sweep(slow=True, workers=1) == sweep.sweep(slow=True, workers=4)
+    assert all(r["outcome"] == "green" for r in sweep.sweep(slow=True, workers=4))
+
+
+def test_a_sweep_refuses_a_width_below_one(monkeypatch):
+    _stub_population(monkeypatch)
+    with pytest.raises(ValueError, match="workers must be >= 1"):
+        sweep.sweep(workers=0)
+
+
+def test_main_refuses_a_width_below_one():
+    with pytest.raises(SystemExit) as stop:
+        sweep.main(["--workers", "0"])
+    assert stop.value.code != 0
+
+
+def test_main_forwards_workers_to_the_gate_and_to_the_sweep(monkeypatch):
+    got = {}
+    monkeypatch.setattr(sweep, "check",
+                        lambda quiet=False, slow=False, workers=None: got.update(check=workers) or 0)
+    assert sweep.main(["--check", "--workers", "2"]) == 0
+    assert got["check"] == 2
+
+    monkeypatch.setattr(sweep, "sweep",
+                        lambda slow=False, workers=None: got.update(sweep=workers) or [])
+    monkeypatch.setattr(sweep, "report", lambda rows: "REPORT")
+    monkeypatch.setattr(sweep, "findings", lambda rows: [])
+    assert sweep.main(["--workers", "3"]) == 0
+    assert got["sweep"] == 3

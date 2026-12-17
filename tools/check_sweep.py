@@ -209,6 +209,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import concurrent.futures
 import functools
 import os
 import pathlib
@@ -219,6 +220,10 @@ import time
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
+
+#: `--check` children run at once. Conservative on purpose: the slowest tool is far below
+#: `LOUD_SECONDS`, and the box is shared with a running Fiji.
+DEFAULT_WORKERS = min(4, os.cpu_count() or 1)
 
 #: The closed vocabulary of `BARE_CHECK`, and the outcome each kind claims. Checked in both
 #: directions: a declaration whose kind is not here is a finding, and a kind nothing declares is
@@ -421,22 +426,35 @@ def run_one(path: pathlib.Path) -> dict:
             "tail": (last.splitlines() or [""])[-1][:160]}
 
 
-def sweep(slow: bool = False) -> list[dict]:
+def sweep(slow: bool = False, workers: int | None = None) -> list[dict]:
     """Every tool in the population, run, plus a row for each one held back as `slow:`.
 
     A held-back tool gets its own outcome rather than being dropped, because a row that is not
     there and a row that is green are the same shape to a reader. `samples_survey`'s wording.
+
+    `workers` children run at once (default `DEFAULT_WORKERS`); the rows come back in sorted
+    population order whatever the width, because `executor.map` keeps its input's order.
     """
+    w = DEFAULT_WORKERS if workers is None else int(workers)
+    if w < 1:
+        raise ValueError(f"workers must be >= 1, got {w}")
     marks = declared()
+    ordered = sorted(population())
+    held = [marks.get(path.stem, ("", ""))[0] == "slow" and not slow for path in ordered]
+    to_run = [path for path, hold in zip(ordered, held, strict=True) if not hold]
+    if w > 1 and len(to_run) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(w, len(to_run))) as pool:
+            ran = iter(list(pool.map(run_one, to_run)))
+    else:
+        ran = iter([run_one(path) for path in to_run])
     rows = []
-    for path in sorted(population()):
-        kind = marks.get(path.stem, ("", ""))[0]
-        if kind == "slow" and not slow:
+    for path, hold in zip(ordered, held, strict=True):
+        if hold:
             rows.append({"tool": path.stem, "outcome": "not-run", "exit": None,
                          "seconds": 0.0, "declined": (),
                          "tail": "declared slow: pass --slow (an omission, not a pass)"})
-            continue
-        rows.append(run_one(path))
+        else:
+            rows.append(next(ran))
     return rows
 
 
@@ -590,7 +608,7 @@ def decline_census(rows: list[dict]) -> list[str]:
     return out
 
 
-def check(quiet: bool = False, slow: bool = False) -> int:
+def check(quiet: bool = False, slow: bool = False, workers: int | None = None) -> int:
     """The sweep, as a gate. **The sweep IS the check** -- there is no cheaper arm.
 
     A second, cheap arm that read a committed table would be the staleness this instrument
@@ -616,7 +634,7 @@ def check(quiet: bool = False, slow: bool = False) -> int:
                   f"declines, vocabulary closed both ways")
         return 1 if bad else 0
 
-    rows = sweep(slow=slow)
+    rows = sweep(slow=slow, workers=workers)
     bad = findings(rows)
     if not quiet:
         print(report(rows))
@@ -645,10 +663,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="run every --check and hold each to what its tool declared")
     ap.add_argument("--slow", action="store_true",
                     help="include the tools that declare themselves slow:")
+    ap.add_argument("--workers", type=int, default=None,
+                    help="parallel --check subprocesses (default: min(4, cpu_count))")
     args = ap.parse_args(argv)
+    if args.workers is not None and args.workers < 1:
+        ap.error("--workers must be >= 1")
     if args.check:
-        return check(slow=args.slow)
-    rows = sweep(slow=args.slow)
+        return check(slow=args.slow, workers=args.workers)
+    rows = sweep(slow=args.slow, workers=args.workers)
     print(report(rows))
     for line in findings(rows):
         print(f"  FAIL  {line}")
