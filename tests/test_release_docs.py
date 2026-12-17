@@ -310,6 +310,12 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
         "menu_census",
         "redaction_sweep",
         "affine_fit_survey",
+        "1,242 s",
+        "8 -> 7",
+        "53",
+        "334",
+        "zproject_survey",
+        "convolve_lines",
     ):
         assert marker in section, f"[Unreleased] missing {marker!r}"
     assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
@@ -368,6 +374,12 @@ def test_handover_and_scripting_reflect_wave_45():
         "menu_census",
         "redaction_sweep",
         "affine_fit_survey",
+        "`334`",
+        "1,242 s",
+        "8 -> 7",
+        "53",
+        "zproject_survey",
+        "convolve_lines",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
     assert "so `ruff check` can become blocking" not in handover, (
