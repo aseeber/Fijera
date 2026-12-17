@@ -572,3 +572,19 @@ def test_a_drifted_backed_row_count_is_named(monkeypatch, tmp_path):
     bad = mc.findings()
     assert any("0 corpus rows are backed by a class that reads the flag" in b for b in bad)
     assert not any("readers are now" in b for b in bad)
+
+
+def test_flag_readers_works_pure_python(tmp_path, monkeypatch):
+    import subprocess
+
+    def _no_shell(*a, **k):
+        raise AssertionError("must not shell out to grep")
+    monkeypatch.setattr(subprocess, "run", _no_shell)
+    for rel, body in (("ij/IJ.java", "isMacro()\n"),
+                      ("ij/a/One.java", "x isMacro()\ny isMacro() && macroRunning()\nz\n"),
+                      ("ij/b/None.java", "nothing\n")):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(mc, "IJ_SRC", tmp_path)
+    assert mc.flag_readers() == ({"ij/a/One.java"}, 2)

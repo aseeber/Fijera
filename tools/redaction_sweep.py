@@ -92,6 +92,10 @@ FORBIDDEN = (
      "a folder on a teammate's machine, named in prose as often as in a path"),
 )
 
+#: Snapshot of the default table so `sweep` can take the exact literal prefilter (`Users`,
+#: `_NAME`, `_DL`) and fall back to per-pattern whole-text search when FORBIDDEN is replaced.
+_DEFAULT_FORBIDDEN = FORBIDDEN
+
 # THERE IS NO UNC PATTERN, AND THE FIRST DRAFT HAD ONE
 # ---------------------------------------------------
 # `command_effects.js` turns a leftover `\\server\share` into `<elsewhere>`, so a UNC
@@ -171,15 +175,22 @@ def read(path: pathlib.Path) -> list[str] | None:
 def sweep(paths=None):
     """Every hit, as `(path, lineno, term, line)`, plus the files that could not be read."""
     hits, unread, checked = [], [], 0
+    use_default = FORBIDDEN is _DEFAULT_FORBIDDEN
     for path in (paths if paths is not None else tracked()):
         if not is_text(path) or not path.exists():
             continue
-        lines = read(path)
-        if lines is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
             unread.append(path)
             continue
         checked += 1
-        for n, line in enumerate(lines, 1):
+        if use_default:
+            if "Users" not in text and _NAME not in text and _DL not in text:
+                continue
+        elif not FORBIDDEN:
+            continue
+        for n, line in enumerate(re.split(r"\r?\n", text), 1):
             for term, pattern, _why in FORBIDDEN:
                 if pattern.search(line):
                     hits.append((path, n, term, line))
