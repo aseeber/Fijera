@@ -4173,29 +4173,86 @@ class Tree:
                   if n in self.own.get(klass, ())] if partial else self.entries(klass))
         dist: dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]] = \
             {s: (0, None, 0) for s in seeds}
-        queue = collections.deque(seeds)
-        edges, completions = self.edges, self.completions
-        no_edges: dict = {}
+        ids, nodes, guarded, plain, completion = self._flat()
+        # The same breadth-first walk over small ints: `seen` and `depth` are indexed by node id
+        # and `dist` is still keyed, filled and ordered by the original `(class, method)` tuples.
+        # A seed with no id has no edge in or out, so it is recorded above and never expanded.
+        table = guarded if guards else plain
+        seen = bytearray(len(nodes))
+        depth = [0] * len(nodes)
+        queue = collections.deque()
+        for s in dist:
+            sid = ids.get(s)
+            if sid is not None and not seen[sid]:
+                seen[sid] = 1
+                queue.append(sid)
+        popleft, append = queue.popleft, queue.append
         verdicts: dict = {}  # guard -> admits(guard, arg), for this walk's one `arg`
         while queue:
-            node = queue.popleft()
-            reached = dist[node][0] + 1
-            for (target, guard), lineno in edges.get(node, no_edges).items():
-                if target in dist:
+            current = popleft()
+            node = nodes[current]
+            reached = depth[current] + 1
+            for edge in table[current]:
+                target = edge[0]
+                if seen[target]:
                     continue
-                if guards and guard is not None:
-                    ok = verdicts.get(guard)
-                    if ok is None:
-                        ok = verdicts[guard] = admits(guard, arg)
-                    if not ok:
-                        continue
-                dist[target] = (reached, node, lineno)
-                if partial and target in completions:
+                if guards:
+                    guard = edge[1]
+                    if guard is not None:
+                        ok = verdicts.get(guard)
+                        if ok is None:
+                            ok = verdicts[guard] = admits(guard, arg)
+                        if not ok:
+                            continue
+                seen[target] = 1
+                name = nodes[target]
+                dist[name] = (reached, node, edge[-1])
+                if partial and completion[target]:
                     continue
-                if sealed and boundary(target):
+                if sealed and boundary(name):
                     continue
-                queue.append(target)
+                depth[target] = reached
+                append(target)
         return dist
+
+    def _flat(self):
+        """`edges` as ints, built once per `Tree` for `_walk`: `(ids, nodes, guarded, plain,
+        completion)`.
+
+        `guarded[i]` is `((target id, guard, line), ...)` in `edges`' own insertion order and
+        `plain[i]` is `((target id, line), ...)` with a repeated target dropped at its second
+        spelling — the unguarded walk takes the first key it meets for a target and skips the rest,
+        so dropping them early is the same walk. `edges`, `own`, `completions` and `mentions` stay
+        as they were for every other reader; this is a second spelling of two of them, and it is
+        read only after `__init__` has finished with both.
+        """
+        flat = self.__dict__.get("_flat_cache")
+        if flat is None:
+            ids: dict[tuple[str, str], int] = {}
+            nodes: list[tuple[str, str]] = []
+            for source, out in self.edges.items():
+                for node in (source, *(target for target, _guard in out)):
+                    if node not in ids:
+                        ids[node] = len(nodes)
+                        nodes.append(node)
+            for node in self.completions:
+                if node not in ids:
+                    ids[node] = len(nodes)
+                    nodes.append(node)
+            guarded: list[tuple] = [()] * len(nodes)
+            plain: list[tuple] = [()] * len(nodes)
+            for source, out in self.edges.items():
+                guarded[ids[source]] = tuple(
+                    (ids[target], guard, lineno) for (target, guard), lineno in out.items())
+                first: dict[int, int] = {}
+                for (target, _guard), lineno in out.items():
+                    first.setdefault(ids[target], lineno)
+                plain[ids[source]] = tuple(first.items())
+            completion = bytearray(len(nodes))
+            for node in self.completions:
+                completion[ids[node]] = 1
+            flat = self._flat_cache = (ids, nodes, guarded, plain, completion)
+        return flat
 
     def witness(self, klass: str, arg: str, mechanism: str, *, guards: bool = True,
                 sealed: bool = False, partial: bool = False, boundary=None
@@ -4344,12 +4401,13 @@ def barrier(node: tuple[str, str]) -> bool:
     A boundary is a place the walk stops. `transcribed` above stops at places that are not
     closed; this stops only where the port really does answer, so the `Tiff...` witness survives.
     """
-    if node not in _BARRIER:
+    built = _BARRIER.get(node)
+    if built is None:
         import port_barrier as pb
 
         klass, method = node
-        _BARRIER[node] = pb.barrier(klass.rsplit(".", 1)[1], method) == "built"
-    return _BARRIER[node]
+        built = _BARRIER[node] = pb.barrier(klass.rsplit(".", 1)[1], method) == "built"
+    return built
 
 
 # --------------------------------------------------------------------------- the population
@@ -4382,27 +4440,37 @@ def calibrate(tree: Tree, population: list[dict[str, str]] | None = None
     known = {r["klass"] for r in population if r["klass"] in tree.paths}
     closure = {k: tree.class_reach(k) for k in sorted(known)}
     out: list[dict[str, str]] = []
-    for mechanism in sorted(SITES):
+    mechanisms = sorted(SITES)
+    eligible_rows = [r for r in population if r["klass"] in tree.paths]
+    # The walk does not depend on the mechanism, so it is read once per `(row, reading)` and
+    # asked every mechanism's sites, rather than once per `(mechanism, reading, row)`. A
+    # mechanism is reached iff any of its sites is in the walk, which is `witness`'s own `hit`.
+    walked: dict[str, dict[str, int]] = {m: {} for m in mechanisms}
+    if mechanisms:
+        for reading in READINGS:
+            if reading in ("name", "class"):
+                continue
+            reaches = dict.fromkeys(mechanisms, 0)
+            for row in eligible_rows:
+                dist = tree.walk(row["klass"], row["arg"], guards=reading != "method",
+                                 sealed=reading == "sealed", partial=reading == "partial")
+                for mechanism in mechanisms:
+                    if any(site in dist for site in SITES[mechanism]):
+                        reaches[mechanism] += 1
+            for mechanism in mechanisms:
+                walked[mechanism][reading] = reaches[mechanism]
+    for mechanism in mechanisms:
         owners = {site for site, _ in SITES[mechanism]}
         counts: dict[str, int] = {}
         for reading in READINGS:
-            reaches = 0
-            for row in population:
-                klass, arg = row["klass"], row["arg"]
-                if klass not in tree.paths:
-                    continue
-                if reading == "name":
-                    hit = tree.named_by(klass, mechanism)
-                elif reading == "class":
-                    hit = bool(closure[klass] & owners)
-                else:
-                    hit = tree.witness(klass, arg, mechanism,
-                                       guards=reading != "method",
-                                       sealed=reading == "sealed",
-                                       partial=reading == "partial") is not None
-                reaches += bool(hit)
-            counts[reading] = reaches
-        eligible = sum(1 for r in population if r["klass"] in tree.paths)
+            if reading == "name":
+                counts[reading] = sum(bool(tree.named_by(r["klass"], mechanism))
+                                      for r in eligible_rows)
+            elif reading == "class":
+                counts[reading] = sum(bool(closure[r["klass"]] & owners) for r in eligible_rows)
+            else:
+                counts[reading] = walked[mechanism][reading]
+        eligible = len(eligible_rows)
         for reading in READINGS:
             out.append({"mechanism": mechanism, "reading": reading,
                         "reaches": str(counts[reading]),
