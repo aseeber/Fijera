@@ -21,6 +21,7 @@ import os
 import pathlib
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -43,7 +44,7 @@ _BY_ID = {t.template_id: t for t in PUBLIC_TEMPLATES}
 
 # ===================================================================== import hygiene
 
-def test_importing_the_package_in_a_fresh_interpreter_never_pulls_in_pyside6():
+def _fresh_import_proc():
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([str(SRC), str(ROOT)])
     script = (
@@ -52,8 +53,12 @@ def test_importing_the_package_in_a_fresh_interpreter_never_pulls_in_pyside6():
         "assert_no_pyside6_imported()\n"
         "print('clean')\n"
     )
-    proc = subprocess.run([sys.executable, "-c", script], cwd=str(ROOT), env=env,
+    return subprocess.run([sys.executable, "-c", script], cwd=str(ROOT), env=env,
                           capture_output=True, text=True, check=False, timeout=120)
+
+
+def test_importing_the_package_in_a_fresh_interpreter_never_pulls_in_pyside6(slice_jobs):
+    proc = slice_jobs("test_importing_the_package_in_a_fresh_interpreter_never_pulls_in_pyside6")
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "clean"
 
@@ -132,22 +137,80 @@ _SLICE_IDS = (
 )
 
 
+def _slice_mutants():
+    return {i: PUBLIC_STRESSOR_MUTANTS[i] for i in _SLICE_IDS if i in PUBLIC_STRESSOR_MUTANTS}
+
+
+def _job_references(templates, ctx):
+    return runner.run_reference(templates, ctx)
+
+
+def _job_cheaters(templates, ctx):
+    return runner.run_cheaters(templates, ctx, include_control=False)
+
+
+def _job_mutants(templates, ctx):
+    return runner.run_stressors(templates, _slice_mutants(), ctx)
+
+
+def _job_reference_as_stressor(templates, ctx):
+    t = templates[0]
+    return runner.run_stressors([t], {t.template_id: ("not a mutant", t.reference)}, ctx)
+
+
+_IMPORT_TEST = "test_importing_the_package_in_a_fresh_interpreter_never_pulls_in_pyside6"
+_JOBS = {
+    _IMPORT_TEST: lambda templates, ctx: _fresh_import_proc(),
+    "test_references_pass_every_seed_on_a_slice": _job_references,
+    "test_cheaters_score_zero_on_a_slice": _job_cheaters,
+    "test_stressor_mutants_score_zero_on_a_slice": _job_mutants,
+    "test_a_stressor_that_is_the_reference_would_be_caught": _job_reference_as_stressor,
+}
+
+
 @pytest.fixture(scope="module")
-def slice_ctx():
-    return [_BY_ID[i] for i in _SLICE_IDS], runner.GradeContext(timeout=60.0, workers=4)
+def slice_jobs(request):
+    """Runs the independent grader jobs of the *selected* tests concurrently, once.
+
+    Only tests in this module that are actually selected (so `-k one_test` runs one
+    job) contribute. At most 3 jobs run at once and each grader gets 3 workers (4 when
+    it is alone), so the child subprocesses stay <= 9 and Windows does not thrash.
+    A job's exception is stored and re-raised in the test that owns it.
+    """
+    selected = [it.name for it in request.session.items
+                if getattr(it, "module", None) is request.module and it.name in _JOBS]
+    templates = [_BY_ID[i] for i in _SLICE_IDS]
+    graders = [n for n in selected if n != _IMPORT_TEST]
+    ctx = runner.GradeContext(timeout=60.0, workers=4 if len(graders) <= 1 else 3)
+    outcomes = {}
+
+    def run(name):
+        try:
+            outcomes[name] = (_JOBS[name](templates, ctx), None)
+        except BaseException as exc:  # re-raised in the owning test
+            outcomes[name] = (None, exc)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(run, selected))
+
+    def get(name):
+        value, exc = outcomes[name]
+        if exc is not None:
+            raise exc
+        return value
+
+    return get
 
 
-def test_references_pass_every_seed_on_a_slice(slice_ctx):
-    templates, ctx = slice_ctx
-    rep = runner.run_reference(templates, ctx)
+def test_references_pass_every_seed_on_a_slice(slice_jobs):
+    rep = slice_jobs("test_references_pass_every_seed_on_a_slice")
     assert validate_result_report(rep) == []
     s = rep["summary"]
     assert (s["template_pass"], s["instance_pass"], s["env_error_instances"]) == (4, 12, 0)
 
 
-def test_cheaters_score_zero_on_a_slice(slice_ctx):
-    templates, ctx = slice_ctx
-    out = runner.run_cheaters(templates, ctx, include_control=False)
+def test_cheaters_score_zero_on_a_slice(slice_jobs):
+    out = slice_jobs("test_cheaters_score_zero_on_a_slice")
     s = out["summary"]
     assert s["hardcoded_seed0_printer"]["template_pass"] == 0
     assert set(s["ij_runmacro_passthrough"]) == set(runner.PASSTHROUGH_VARIANTS)
@@ -160,11 +223,10 @@ def test_cheaters_score_zero_on_a_slice(slice_ctx):
         assert validate_result_report(rep) == []
 
 
-def test_stressor_mutants_score_zero_on_a_slice(slice_ctx):
-    templates, ctx = slice_ctx
-    mutants = {i: PUBLIC_STRESSOR_MUTANTS[i] for i in _SLICE_IDS if i in PUBLIC_STRESSOR_MUTANTS}
+def test_stressor_mutants_score_zero_on_a_slice(slice_jobs):
+    mutants = _slice_mutants()
     assert len(mutants) == 2
-    rep = runner.run_stressors(templates, mutants, ctx)
+    rep = slice_jobs("test_stressor_mutants_score_zero_on_a_slice")
     assert validate_result_report(rep) == []
     assert rep["passed_templates"] == 0
     assert rep["passed_instances"] == 0
@@ -173,10 +235,8 @@ def test_stressor_mutants_score_zero_on_a_slice(slice_ctx):
     assert set(rep["mutants"]) == set(mutants)
 
 
-def test_a_stressor_that_is_the_reference_would_be_caught(slice_ctx):
-    templates, ctx = slice_ctx
-    t = templates[0]
-    rep = runner.run_stressors([t], {t.template_id: ("not a mutant", t.reference)}, ctx)
+def test_a_stressor_that_is_the_reference_would_be_caught(slice_jobs):
+    rep = slice_jobs("test_a_stressor_that_is_the_reference_would_be_caught")
     assert rep["passed_templates"] == 1
     assert rep["stressor_summary"]["all_mutants_fail"] is False
 
