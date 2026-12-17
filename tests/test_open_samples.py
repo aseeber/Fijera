@@ -66,7 +66,21 @@ def _fiji_rows(app):
     the props loop alone read `menus.props_rows`, which does not go through the tree.
     """
     fiji_rows.needs_install()
-    return fiji_rows.build()
+    win = fiji_rows.build()
+    try:
+        yield win
+    finally:
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtWidgets import QMenu
+        from shiboken6 import isValid
+
+        if isValid(win):
+            for menu in win.findChildren(QMenu):
+                if isValid(menu):
+                    menu.setStyle(None)
+            win.close()
+            win.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def shown():
