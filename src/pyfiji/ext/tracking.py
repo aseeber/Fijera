@@ -612,27 +612,38 @@ def compute_msd(
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
 
     px_sq = px_val * px_val
-    buckets: dict[int, list[float]] = {}
-    for i in range(n - 1):
-        si = spots[i]
-        for j in range(i + 1, n):
-            sj = spots[j]
-            lag = int(sj.frame - si.frame)
-            if lag <= 0:
-                continue
-            if lag > max_lag_int:
-                break
-            d2 = _spot_dist_sq(si, sj) * px_sq
-            buckets.setdefault(lag, []).append(d2)
+    # Lags never exceed `duration`, so the per-lag histograms are capped there.
+    n_bins = min(max_lag_int, duration) + 1
+    f = np.array([s.frame for s in spots], dtype=np.float64)
+    xs = np.array([s.x for s in spots], dtype=np.float64)
+    ys = np.array([s.y for s in spots], dtype=np.float64)
+    zs = np.array([s.z for s in spots], dtype=np.float64)
+    sums = np.zeros(n_bins, dtype=np.float64)
+    counts = np.zeros(n_bins, dtype=np.int64)
+    for d in range(1, n):
+        diffs = f[d:] - f[:-d]
+        # For sorted frames min(f[i + d] - f[i]) is non-decreasing in d, so once the
+        # truncated minimum lag exceeds max_lag_int no later offset can contribute.
+        if int(np.trunc(diffs.min())) > max_lag_int:
+            break
+        lags = np.trunc(diffs).astype(np.int64)
+        mask = (lags > 0) & (lags <= max_lag_int)
+        if not mask.any():
+            continue
+        dx = xs[d:] - xs[:-d]
+        dy = ys[d:] - ys[:-d]
+        dz = zs[d:] - zs[:-d]
+        d2 = (dx * dx + dy * dy + dz * dz)[mask] * px_sq
+        valid = lags[mask]
+        sums += np.bincount(valid, weights=d2, minlength=n_bins)
+        counts += np.bincount(valid, minlength=n_bins)
 
-    if not buckets:
+    present = np.nonzero(counts)[0]
+    if present.size == 0:
         return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
 
-    sorted_lags = sorted(buckets)
-    lags_arr = np.array([k * dt_val for k in sorted_lags], dtype=np.float64)
-    msd_arr = np.array(
-        [float(np.mean(buckets[k])) for k in sorted_lags], dtype=np.float64
-    )
+    lags_arr = present.astype(np.float64) * dt_val
+    msd_arr = sums[present] / counts[present]
     return lags_arr, msd_arr
 
 
