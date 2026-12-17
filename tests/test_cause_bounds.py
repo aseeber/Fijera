@@ -492,3 +492,15 @@ def test_check_is_green_and_the_report_and_loose_arms_run(capsys):
     assert cb.main(["--loose"]) == 0
     out = capsys.readouterr().out
     assert "MB/s" in out and "does not separate them" in out
+
+
+def test_grep_tree_bypasses_cache_for_monkeypatched_tree(tmp_path, monkeypatch):
+    """The vendored tree is memoised; any other `TREE` is read fresh, including after a rewrite."""
+    (tmp_path / "ij").mkdir()
+    java = tmp_path / "ij" / "A.java"
+    java.write_text("class A { Robot r; }\n", encoding="utf-8")
+    monkeypatch.setattr(cb, "TREE", tmp_path)
+    assert cb.grep_tree("Robot") == ["ij/A.java"]
+    java.write_text("class A { Rabbit r; }\n", encoding="utf-8")
+    assert cb.grep_tree("Robot") == []
+    assert cb.grep_tree("Rabbit") == ["ij/A.java"]
