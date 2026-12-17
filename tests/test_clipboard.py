@@ -620,7 +620,7 @@ def test_a_macro_driven_paste_blits_and_a_clicked_one_floats():
 # ---------------------------------------------------------------------------
 
 @needs_tree
-def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left():
+def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left(monkeypatch):
     """`Clipboard.run`'s dispatch against this module's, argument for argument.
 
     The six ij1 tests are the six menu arguments. PyFiji built five until #527 and `paste` was
@@ -647,12 +647,10 @@ def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left(
     # ladder in silence (`Clipboard.java:39`), and the port reproduces that no-op.
     assert clipboard.Clipboard().run("spaste") is None
     assert clipboard.Clipboard().run("nosucharg") is None
-    orig = IJ.alt_key_down
-    IJ.alt_key_down = staticmethod(lambda: True)
-    try:
+    with monkeypatch.context() as mp:
+        mp.setattr(type(IJ), "alt_key_down", lambda self: True)
         assert clipboard.Clipboard().run("paste") is None  # rewritten to "spaste", no arm
-    finally:
-        IJ.alt_key_down = orig
+    assert "alt_key_down" not in IJ.__dict__
 
 
 @needs_tree
