@@ -11,6 +11,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -38,6 +39,26 @@ def _worktree_env() -> dict[str, str]:
     else:
         env["PYTHONPATH"] = src_str
     return env
+
+
+def _run_cli_concurrently(
+    argvs: list[list[str]], timeouts: list[int]
+) -> list[subprocess.CompletedProcess[str]]:
+    """Run independent CLI subprocesses at once, each with its own env snapshot."""
+    with ThreadPoolExecutor(max_workers=min(4, len(argvs))) as pool:
+        futures = [
+            pool.submit(
+                subprocess.run,
+                argv,
+                cwd=str(REPO_ROOT),
+                env=_worktree_env(),
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+            for argv, timeout in zip(argvs, timeouts, strict=True)
+        ]
+        return [f.result() for f in futures]
 
 
 @pytest.fixture(autouse=True)
@@ -354,27 +375,45 @@ def test_batch_folder_and_cli_qc_report_end_to_end_without_pyside6(tmp_path: pat
     assert "qc_report" not in dry_summary
     assert not dry_qc.exists()
 
-    # 2. CLI --batch-folder ... --qc-report ... --json
+    zarr_dir = tmp_path / "sample.ome.zarr"
+    imp_z = api.from_numpy(np.arange(2 * 8 * 8, dtype=np.uint16).reshape(2, 8, 8), title="z_qc")
+    zarr_writer.save_ome_zarr(imp_z, zarr_dir, pyramid_levels=2, zarr_format=3)
+    inspect_qc = tmp_path / "cli_inspect_qc.html"
     batch_qc = tmp_path / "cli_batch_qc.html"
-    proc_batch = subprocess.run(
+    probe = (
+        "import sys\n"
+        "import pyfiji.ext.reporting\n"
+        "from pyfiji.__main__ import main\n"
+        f"rc1 = main(['--inspect', {str(in_dir / 'a.tif')!r}, '--qc-report', {str(tmp_path / 'probe_insp.html')!r}])\n"
+        "assert rc1 == 0, rc1\n"
+        f"rc2 = main(['--no-prefs', '--batch-folder', {str(in_dir)!r}, '--eval', 'run(\"Invert\");', '--qc-report', {str(tmp_path / 'probe_batch.html')!r}, '--json'])\n"
+        "assert rc2 == 0, rc2\n"
+        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
+        "assert qt == [], qt\n"
+        "assert 'matplotlib' not in sys.modules\n"
+    )
+    # The three CLI runs write to distinct report files and only read in_dir / zarr_dir.
+    proc_batch, proc_inspect, proc_probe = _run_cli_concurrently(
         [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--no-prefs",
-            "--batch-folder",
-            str(in_dir),
-            "--eval",
-            'run("Invert");',
-            "--qc-report",
-            str(batch_qc),
-            "--json",
+            # 2. CLI --batch-folder ... --qc-report ... --json
+            [
+                sys.executable, "-m", "pyfiji", "--no-prefs",
+                "--batch-folder", str(in_dir),
+                "--eval", 'run("Invert");',
+                "--qc-report", str(batch_qc),
+                "--json",
+            ],
+            # 3. CLI --inspect ... --qc-report ... on OME-Zarr
+            [
+                sys.executable, "-m", "pyfiji",
+                "--inspect", str(zarr_dir),
+                "--qc-report", str(inspect_qc),
+                "--json",
+            ],
+            # 5. Zero PySide6 / PIL / matplotlib imports for reporting + CLI --qc-report
+            [sys.executable, "-c", probe],
         ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
+        [60, 60, 60],
     )
     assert proc_batch.returncode == 0, proc_batch.stderr
     batch_payload = json.loads(proc_batch.stdout)
@@ -386,29 +425,6 @@ def test_batch_folder_and_cli_qc_report_end_to_end_without_pyside6(tmp_path: pat
     assert "<svg " in batch_html
     assert "a.tif" in batch_html and "b.tif" in batch_html
 
-    # 3. CLI --inspect ... --qc-report ... on OME-Zarr
-    zarr_dir = tmp_path / "sample.ome.zarr"
-    imp_z = api.from_numpy(np.arange(2 * 8 * 8, dtype=np.uint16).reshape(2, 8, 8), title="z_qc")
-    zarr_writer.save_ome_zarr(imp_z, zarr_dir, pyramid_levels=2, zarr_format=3)
-    inspect_qc = tmp_path / "cli_inspect_qc.html"
-
-    proc_inspect = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pyfiji",
-            "--inspect",
-            str(zarr_dir),
-            "--qc-report",
-            str(inspect_qc),
-            "--json",
-        ],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
     assert proc_inspect.returncode == 0, proc_inspect.stderr
     inspect_payload = json.loads(proc_inspect.stdout)
     assert inspect_payload["format"] == "OME-ZARR"
@@ -423,27 +439,6 @@ def test_batch_folder_and_cli_qc_report_end_to_end_without_pyside6(tmp_path: pat
         entry.main(["--qc-report", str(tmp_path / "bad.html")])
     assert exc_bad.value.code == 2
 
-    # 5. Zero PySide6 / PIL / matplotlib imports for reporting + CLI --qc-report
-    probe = (
-        "import sys\n"
-        "import pyfiji.ext.reporting\n"
-        "from pyfiji.__main__ import main\n"
-        f"rc1 = main(['--inspect', {str(in_dir / 'a.tif')!r}, '--qc-report', {str(tmp_path / 'probe_insp.html')!r}])\n"
-        "assert rc1 == 0, rc1\n"
-        f"rc2 = main(['--no-prefs', '--batch-folder', {str(in_dir)!r}, '--eval', 'run(\"Invert\");', '--qc-report', {str(tmp_path / 'probe_batch.html')!r}, '--json'])\n"
-        "assert rc2 == 0, rc2\n"
-        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
-        "assert qt == [], qt\n"
-        "assert 'matplotlib' not in sys.modules\n"
-    )
-    proc_probe = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
     assert proc_probe.returncode == 0, proc_probe.stderr or proc_probe.stdout
 
 
