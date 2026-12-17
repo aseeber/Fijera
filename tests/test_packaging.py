@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -36,6 +37,23 @@ def _worktree_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
     env["PYTHONPATH"] = str(REPO_ROOT / "src")
     return env
+
+
+def _run_concurrently(argvs: list[list[str]], env: dict[str, str], timeout: int) -> list:
+    """Run independent subprocesses in a bounded pool; results keep input order."""
+
+    def _one(argv: list[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            argv,
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(_one, argvs))
 
 
 def _make_synthetic_wheel(
@@ -287,50 +305,32 @@ def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Pat
 def test_cli_version_flag_and_batch_eval_headless() -> None:
     env = _worktree_env()
 
-    for mod_name, expected in (("fijera", "Fijera 0.5.0"), ("pyfiji", "PyFiji 0.5.0")):
-        for flag in ("--version", "-V"):
-            proc = subprocess.run(
-                [sys.executable, "-m", mod_name, flag],
-                cwd=str(REPO_ROOT),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            assert proc.returncode == 0, f"mod={mod_name} flag={flag} stderr={proc.stderr!r}"
-            assert proc.stdout.strip() == expected
-
-    no_qt_probe = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            (
-                "import sys; from fijera.__main__ import main\n"
-                "try:\n"
-                "    main(['--version'])\n"
-                "except SystemExit as exc:\n"
-                "    assert exc.code == 0, exc.code\n"
-                "qt = [m for m in sys.modules if m.startswith('PySide6')]\n"
-                "assert qt == [], qt\n"
-            ),
-        ],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
+    combos = [
+        (mod_name, flag, expected)
+        for mod_name, expected in (("fijera", "Fijera 0.5.0"), ("pyfiji", "PyFiji 0.5.0"))
+        for flag in ("--version", "-V")
+    ]
+    no_qt_code = (
+        "import sys; from fijera.__main__ import main\n"
+        "try:\n"
+        "    main(['--version'])\n"
+        "except SystemExit as exc:\n"
+        "    assert exc.code == 0, exc.code\n"
+        "qt = [m for m in sys.modules if m.startswith('PySide6')]\n"
+        "assert qt == [], qt\n"
     )
+    argvs = [[sys.executable, "-m", m, f] for m, f, _ in combos]
+    argvs.append([sys.executable, "-c", no_qt_code])
+    argvs.append([sys.executable, "-m", "fijera", "--no-prefs", "--batch", "--eval", "print(1+2);"])
+    results = _run_concurrently(argvs, env, 30)
+
+    for (mod_name, flag, expected), proc in zip(combos, results[: len(combos)], strict=True):
+        assert proc.returncode == 0, f"mod={mod_name} flag={flag} stderr={proc.stderr!r}"
+        assert proc.stdout.strip() == expected
+
+    no_qt_probe, batch_eval = results[len(combos)], results[len(combos) + 1]
     assert no_qt_probe.returncode == 0, no_qt_probe.stderr
     assert no_qt_probe.stdout.strip() == "Fijera 0.5.0"
-
-    batch_eval = subprocess.run(
-        [sys.executable, "-m", "fijera", "--no-prefs", "--batch", "--eval", "print(1+2);"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
     assert batch_eval.returncode == 0, batch_eval.stderr
     assert batch_eval.stdout.strip() == "3"
 
@@ -340,41 +340,24 @@ def test_release_check_script(tmp_path: pathlib.Path) -> None:
     assert release_check.is_file()
     env = _worktree_env()
 
-    proc = subprocess.run(
-        [sys.executable, str(release_check)],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
-    assert "Release check PASSED" in proc.stdout
-
     valid_whl = _make_synthetic_wheel(tmp_path / "fijera-0.5.0-py3-none-any.whl")
-    proc_whl = subprocess.run(
-        [sys.executable, str(release_check), "--wheel", str(valid_whl)],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert proc_whl.returncode == 0, f"stdout={proc_whl.stdout!r}\nstderr={proc_whl.stderr!r}"
-    assert "[PASS] wheel:" in proc_whl.stdout
-
     bad_whl = _make_synthetic_wheel(
         tmp_path / "fijera-missing-ofl.whl",
         omit={"pyfiji/licenses/OFL-1.1.txt"},
     )
-    proc_bad = subprocess.run(
-        [sys.executable, str(release_check), "--wheel", str(bad_whl)],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
+    proc, proc_whl, proc_bad = _run_concurrently(
+        [
+            [sys.executable, str(release_check)],
+            [sys.executable, str(release_check), "--wheel", str(valid_whl)],
+            [sys.executable, str(release_check), "--wheel", str(bad_whl)],
+        ],
+        env,
+        60,
     )
+    assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
+    assert "Release check PASSED" in proc.stdout
+    assert proc_whl.returncode == 0, f"stdout={proc_whl.stdout!r}\nstderr={proc_whl.stderr!r}"
+    assert "[PASS] wheel:" in proc_whl.stdout
     assert proc_bad.returncode != 0
     assert "OFL-1.1.txt" in (proc_bad.stdout + proc_bad.stderr)
 
