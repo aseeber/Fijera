@@ -236,6 +236,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import pathlib
 import re
 import sys
@@ -391,10 +392,21 @@ COLUMNS = ("channel", "what", "named_by", "writer", "witness", "survives", "name
 
 
 # ---------------------------------------------------------------- the halves
-def half(name: str, base: pathlib.Path | None = None) -> list[dict[str, str]]:
-    path = (base or WAYFINDER) / (f"command-effects.{name}.tsv")
+def _read_half(path: pathlib.Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
+
+
+@functools.lru_cache(maxsize=8)
+def _committed_half(name: str) -> tuple[dict[str, str], ...]:
+    return tuple(_read_half(WAYFINDER / f"command-effects.{name}.tsv"))
+
+
+def half(name: str, base: pathlib.Path | None = None) -> list[dict[str, str]]:
+    # only the committed halves are cached; a caller's own `base` is always read fresh
+    if base is None:
+        return [dict(r) for r in _committed_half(name)]
+    return _read_half(base / f"command-effects.{name}.tsv")
 
 
 def fields(cell: str) -> dict[str, str]:
@@ -590,9 +602,8 @@ def prefs_writers() -> dict[str, list[int]]:
     if not TREE.exists():
         return out
     pattern = re.compile(r"Prefs\s*\.\s*(?:save|reset)Preferences\s*\(\s*\)")
-    for path in sorted(TREE.rglob("*.java")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        hits = [i for i, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
+    for path, lines in _java_lines():
+        hits = [i for i, line in enumerate(lines, 1) if pattern.search(line)]
         if hits:
             rel = "ij/" + path.relative_to(TREE).as_posix()
             out[rel] = hits
@@ -617,6 +628,36 @@ def _tree_lines(path: pathlib.Path) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()
 
 
+#: The vendored tree is immutable, so its lines are read once. Any other `TREE`, or a patched
+#: `_tree_lines`, takes the live path below and is never served from this cache.
+_DEFAULT_TREE = TREE
+_DEFAULT_TREE_LINES = _tree_lines
+
+
+def _vendored() -> bool:
+    return TREE == _DEFAULT_TREE and _tree_lines is _DEFAULT_TREE_LINES
+
+
+@functools.lru_cache(maxsize=1)
+def _vendored_java_lines() -> tuple[tuple[pathlib.Path, tuple[str, ...]], ...]:
+    return tuple((p, tuple(_DEFAULT_TREE_LINES(p))) for p in sorted(_DEFAULT_TREE.rglob("*.java")))
+
+
+def _java_lines():
+    """`(path, lines)` for every `.java` file under `TREE`, sorted."""
+    if _vendored():
+        return _vendored_java_lines()
+    return [(p, _tree_lines(p)) for p in sorted(TREE.rglob("*.java"))]
+
+
+def _file_lines(path: pathlib.Path):
+    if _vendored():
+        for p, lines in _vendored_java_lines():
+            if p == path:
+                return lines
+    return _tree_lines(path)
+
+
 def props_sites() -> list[dict[str, object]]:
     """Every site in the pinned tree that writes a simple name `props`, with whose table it is.
 
@@ -629,9 +670,9 @@ def props_sites() -> list[dict[str, object]]:
     out: list[dict[str, object]] = []
     if not TREE.exists():
         return out
-    for path in sorted(TREE.rglob("*.java")):
+    for path, lines in _java_lines():
         rel = "ij/" + path.relative_to(TREE).as_posix()
-        for n, line in enumerate(_tree_lines(path), 1):
+        for n, line in enumerate(lines, 1):
             if _PROPS_WRITE.search(line):
                 # equivalent mutant: `PROPS_HOME in rel` reads the same over any tree, because a
                 # path can contain `ij/Prefs.java` only by being it -- every rel ends in the file
@@ -661,9 +702,9 @@ def props_escapes() -> dict[str, list[str]]:
     out: dict[str, list[str]] = {"qualified": [], "static-import": []}
     if not TREE.exists():
         return out
-    for path in sorted(TREE.rglob("*.java")):
+    for path, lines in _java_lines():
         rel = "ij/" + path.relative_to(TREE).as_posix()
-        for n, line in enumerate(_tree_lines(path), 1):
+        for n, line in enumerate(lines, 1):
             if rel != PROPS_HOME and _PROPS_QUALIFIED.search(line):
                 out["qualified"].append(f"{rel}:{n}")
             if _PROPS_IMPORT.search(line):
@@ -682,9 +723,9 @@ def props_loaders() -> list[str]:
     if not TREE.exists():
         return out
     pattern = re.compile(r"\bPrefs\s*\.\s*load\s*\(")
-    for path in sorted(TREE.rglob("*.java")):
+    for path, lines in _java_lines():
         rel = "ij/" + path.relative_to(TREE).as_posix()
-        for n, line in enumerate(_tree_lines(path), 1):
+        for n, line in enumerate(lines, 1):
             if pattern.search(line):
                 out.append(f"{rel}:{n}")
     return out
@@ -699,7 +740,7 @@ def init_guards() -> list[tuple[int, bool]]:
     path = TREE / "IJ.java"
     if not path.exists():
         return []
-    lines = _tree_lines(path)
+    lines = _file_lines(path)
     out: list[tuple[int, bool]] = []
     for n, line in enumerate(lines, 1):
         if re.search(r"(?<![.\w])init\s*\(\s*\)\s*;", line):
