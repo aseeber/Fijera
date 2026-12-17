@@ -65,8 +65,19 @@ def _assert_rows_valid(rows: list[dict], expected_names: set[str]) -> None:
         assert isinstance(row["detail"], str) and row["detail"]
 
 
-def test_python_api_default_core_bioimaging_and_all_suites():
-    default_payload = api_bench.run_all_benchmarks(suite="default")
+@pytest.fixture(scope="module")
+def payloads() -> dict[str, dict]:
+    """One in-process run per suite, shared by every in-process assertion."""
+    return {
+        "default": api_bench.run_all_benchmarks(suite="default"),
+        "core": api_bench.run_core_benchmarks(),
+        "bioimaging": api_bench.run_bioimaging_benchmarks(),
+        "all": api_bench.run_all_benchmarks(suite="all"),
+    }
+
+
+def test_python_api_default_core_bioimaging_and_all_suites(payloads):
+    default_payload = payloads["default"]
     assert default_payload["display_free"] is True
     assert default_payload["suite"] == "default"
     _assert_rows_valid(default_payload["benchmarks"], CORE_NAMES)
@@ -78,17 +89,17 @@ def test_python_api_default_core_bioimaging_and_all_suites():
         default_payload["total_wall_ms"] + default_payload["bioimaging_wall_ms"]
     )
 
-    core_payload = api_bench.run_core_benchmarks()
+    core_payload = payloads["core"]
     assert core_payload["display_free"] is True
     assert core_payload["suite"] == "core"
     _assert_rows_valid(core_payload["benchmarks"], CORE_NAMES)
 
-    bio_payload = api_bench.run_bioimaging_benchmarks()
+    bio_payload = payloads["bioimaging"]
     assert bio_payload["display_free"] is True
     assert bio_payload["suite"] == "bioimaging"
     _assert_rows_valid(bio_payload["benchmarks"], BIOIMAGING_NAMES)
 
-    all_payload = api_bench.run_all_benchmarks(suite="all")
+    all_payload = payloads["all"]
     assert all_payload["display_free"] is True
     assert all_payload["suite"] == "all"
     _assert_rows_valid(all_payload["benchmarks"], ALL_NAMES)
@@ -155,7 +166,7 @@ def test_fresh_subprocess_imports_zero_pyside6_across_all_suites():
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
-def test_cli_json_file_output_and_format_markdown_table(tmp_path: pathlib.Path):
+def test_cli_json_file_output_and_format_markdown_table(tmp_path: pathlib.Path, payloads):
     out_json = tmp_path / "bench_all.json"
     script = REPO_ROOT / "benchmarks" / "api_bench.py"
     proc = subprocess.run(
@@ -181,7 +192,7 @@ def test_cli_json_file_output_and_format_markdown_table(tmp_path: pathlib.Path):
         ("bioimaging", BIOIMAGING_NAMES),
         ("all", ALL_NAMES),
     ):
-        sub_payload = api_bench.run_all_benchmarks(suite=suite_name)
+        sub_payload = payloads[suite_name]
         md = api_bench.format_markdown_table(sub_payload)
         for name in expected:
             assert f"`{name}`" in md
