@@ -445,6 +445,22 @@ def launcher_drift(ijpath, manifest=LAUNCHER_ENV):
     return findings
 
 
+def findings(ijpath=None, *, manifest=LAUNCHER_ENV, inventory=INVENTORY, listing=LUTS):
+    """The drift as tagged lines -- `check_clauses.py`'s seam; empty when the install agrees."""
+    bad: list[str] = []
+    if not ijpath or not os.path.isdir(ijpath):
+        bad.append(f"missing-install: no install directory at {ijpath!r}")
+        return bad
+    for line in launcher_drift(str(ijpath), manifest=str(manifest)):
+        bad.append(f"launcher: {line.strip()}")
+    d = drift(str(ijpath), inventory=str(inventory), listing=str(listing))
+    for row in d.gained:
+        bad.append(f"gained: {row.label!r} ({row.where} {row.source})")
+    for row in d.lost:
+        bad.append(f"lost: {row.label!r} ({row.where} {row.source})")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ijpath", required=True, metavar="DIR",

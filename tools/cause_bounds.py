@@ -203,6 +203,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import functools
 import pathlib
 import re
 import sys
@@ -224,6 +225,8 @@ ASSET = WAYFINDER / "cause-bounds.tsv"
 #: The pinned ij1 source. Absent in a sandbox, which is why every clause that reads it is guarded
 #: and a NOTE fires instead -- `sampled_cells` has the same shape for the same reason.
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
+#: The vendored tree is immutable; reads under it are memoised, any other `TREE` is read fresh.
+_DEFAULT_TREE = TREE
 
 COLUMNS = ("cause", "candidates", "source", "keeps", "drops", "caught", "missed",
            "missed_labels", "cross_labels", "underivable", "predicate")
@@ -426,10 +429,37 @@ def basename(url_or_name: str) -> str:
     return url_or_name.rsplit("/", 1)[-1]
 
 
+@functools.lru_cache(maxsize=64)
+def _cached_text(path: str, errors: str) -> str:
+    return pathlib.Path(path).read_text(encoding="utf-8", errors=errors)
+
+
+def _read_java(path: pathlib.Path, errors: str = "replace") -> str:
+    """`path`'s text; memoised only while `TREE` is the vendored tree, so a test's tree is never stale."""
+    if TREE == _DEFAULT_TREE:
+        return _cached_text(str(path), errors)
+    return path.read_text(encoding="utf-8", errors=errors)
+
+
+@functools.lru_cache(maxsize=8)
+def _vendored_java_files(where: str) -> tuple[tuple[str, str], ...]:
+    return tuple((p.relative_to(_DEFAULT_TREE).as_posix(),
+                  p.read_text(encoding="utf-8", errors="replace"))
+                 for p in sorted((_DEFAULT_TREE / where).rglob("*.java")))
+
+
+@functools.lru_cache(maxsize=64)
+def _vendored_grep(pattern: str, where: str) -> tuple[str, ...]:
+    rx = re.compile(pattern)
+    return tuple(rel for rel, text in _vendored_java_files(where) if rx.search(text))
+
+
 def grep_tree(pattern: str, where: str = "ij") -> list[str]:
     """Files of the pinned tree matching a regex, as posix paths relative to it."""
     if not TREE.exists():
         return []
+    if TREE == _DEFAULT_TREE:
+        return list(_vendored_grep(pattern, where))
     rx = re.compile(pattern)
     out = []
     for path in sorted((TREE / where).rglob("*.java")):
@@ -454,7 +484,7 @@ def robot_sites() -> list[int]:
     path = TREE / "ij" / "plugin" / "ScreenGrabber.java"
     if not path.exists():
         return []
-    return [n for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+    return [n for n, line in enumerate(_read_java(path, "strict").splitlines(), 1)
             if "new Robot()" in line]
 
 
@@ -463,7 +493,7 @@ def zip_entry_sites() -> list[str]:
     it holds `RoiManager.java`, which backs a reference row that wrote nothing, and that spare is
     the evidence the scan was not narrowed until only the answer was left."""
     return [p for p in grep_tree(r"new ZipEntry\(")
-            if "setTime" not in (TREE / p).read_text(encoding="utf-8", errors="replace")]
+            if "setTime" not in _read_java(TREE / p)]
 
 
 def rename_sites() -> list[str]:
@@ -747,7 +777,7 @@ def opens_a_modal(klass: str) -> bool:
     path = TREE / (klass.replace(".", "/") + ".java")
     if not path.exists():
         return False
-    source = path.read_text(encoding="utf-8", errors="replace")
+    source = _read_java(path)
     return any(door in source for door in MODAL_DOORS)
 
 

@@ -163,6 +163,8 @@ CLAUSE_DEBT = {
     # actually owed, a test module. `tracked_size` carries one clause because `--check` has
     # one failure predicate: an unmeasurable tree is not an oversized one, so that branch
     # exits 0 and is no complaint at all.
+    # 0 from Wave 56 (batch/next-56-57): 5/5 clauses fire via synthetic-fault tests.
+    "affine_fit_survey": 0,
     "bridge_rows": 0,
     "bullet_citations": 0,
     # 0 from Wave 42.3 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
@@ -182,6 +184,8 @@ CLAUSE_DEBT = {
     # ij1 rather than about the ruling, and the two plants are clean.
     "clipboard_fidelity": 0,
     "command_effects_join": 0,
+    # 0 from Wave 56 (batch/next-56-57): 4/4 clauses fire via synthetic-fault tests.
+    "dialogpos_survey": 0,
     # 0 from Wave 42.1 (batch/next-42-43): 7/7 clauses fire via synthetic-fault tests.
     "dicom_dictionary": 0,
     # 1 -> 0 in Wave 46.1 (batch/next-46-47): fixed :1978 tautology (set(counts) - set(OUTCOMES)) + synthetic-fault test.
@@ -199,7 +203,11 @@ CLAUSE_DEBT = {
     "image_census": 0,
     # 0 from Wave 42.3 (batch/next-42-43): 4/4 clauses fire via synthetic-fault tests.
     "import_survey": 0,
+    # 0 from Wave 56 (batch/next-56-57): 4/4 clauses fire via synthetic-fault tests.
+    "install_drift": 0,
     "interlaunch": 0,
+    # 0 from Wave 56 (batch/next-56-57): 4/4 clauses fire via synthetic-fault tests.
+    "jar_plugins": 0,
     "jdk_decoders": 0,
     "join_keys": 0,
     "line_citations": 0,
@@ -260,6 +268,8 @@ CLAUSE_DEBT = {
     # 0 from the first run of a new tool, after the same treatment #193 gave `mechanism_reach`:
     # eleven clauses, ten with a fault-planting test, one import guard marked unfireable.
     "port_barrier": 0,
+    # 0 from Wave 56 (batch/next-56-57): 5/5 clauses fire via synthetic-fault tests.
+    "prefs_isolation": 0,
     # 0 from the first run of a new tool (#241). Three clauses, all three tagged and firing:
     # `stale`, `population` and a `NOTE`. The floor the `population` clause reads had to
     # become **injectable** before either of the other two could be planted alone -- a
@@ -375,7 +385,10 @@ SEAM_OWED: tuple[str, ...] = ()
 # fires both clauses at once.
 # 21 -> 13 in Wave 42 (batch/next-42-43): 8 pure-offline tools gained findings() seams and
 # fault-planting test_<tool>.py pairs at CLAUSE_DEBT == 0 (43 new clauses, 0 never).
-NO_TEST_FIRST = 13
+# 13 -> 8 in Wave 56 (batch/next-56-57): 5 pure-offline tools (affine_fit_survey, dialogpos_survey,
+# install_drift, jar_plugins, prefs_isolation) gained findings() seams and test_<tool>.py pairs at
+# CLAUSE_DEBT == 0 (22 new clauses, 0 never).
+NO_TEST_FIRST = 8
 
 
 class Clause:

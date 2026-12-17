@@ -547,6 +547,28 @@ def test_the_field_owns_the_qualified_spelling_of_its_own_name(monkeypatch, tmp_
     assert il.props_escapes()["static-import"] == ["ij/Menus.java:1"]
 
 
+def test_a_callers_own_base_and_tree_are_read_fresh_not_from_the_vendored_cache(monkeypatch, tmp_path):
+    """`half` caches only the committed TSVs and the scans cache only the vendored tree: a
+    same-size rewrite under `tmp_path` must be seen, never aliased to a cached read."""
+    header = "command\tx\n"
+    (tmp_path / "command-effects.a.tsv").write_text(header + "A\t1\n", encoding="utf-8")
+    assert il.half("a", base=tmp_path) == [{"command": "A", "x": "1"}]
+    (tmp_path / "command-effects.a.tsv").write_text(header + "A\t2\n", encoding="utf-8")
+    assert il.half("a", base=tmp_path) == [{"command": "A", "x": "2"}]
+    rows = il.half("a")
+    key = next(iter(rows[0]))
+    rows[0][key] = "scribbled"
+    assert il.half("a")[0][key] != "scribbled"
+
+    tree = tmp_path / "ij"
+    tree.mkdir()
+    (tree / "Menus.java").write_text("class M { void f() { props.clear(); } }\n", encoding="utf-8")
+    monkeypatch.setattr(il, "TREE", tree)
+    assert [(s["file"], s["line"]) for s in il.props_sites()] == [("ij/Menus.java", 1)]
+    (tree / "Menus.java").write_text("class M { void f() { props.put(1); } }\n", encoding="utf-8")
+    assert [s["text"] for s in il.props_sites()] == ["class M { void f() { props.put(1); } }"]
+
+
 def test_a_fourth_write_of_the_field_is_the_rows_way_in(monkeypatch):
     """Tag `props-sites`: three writes and all three are `IJ_Props.txt` arriving. A `put` or a
     `clear` anywhere in `Prefs` would be a table a row could reach without `Prefs.load`."""

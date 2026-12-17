@@ -69,7 +69,6 @@ from __future__ import annotations
 import argparse
 import csv
 import pathlib
-import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -224,16 +223,21 @@ def flag_readers() -> tuple[set[str], int]:
     `IJ.java` itself is excluded: it is where the flag lives, so its own reads are not forks a
     driven row takes one side of.
     """
-    out = subprocess.run(["grep", "-rn", "-e", "isMacro()", "-e", "macroRunning()",
-                          "ij", "--include=*.java"],
-                         cwd=str(IJ_SRC), capture_output=True, encoding="utf-8")
     files, sites = set(), 0
-    for line in out.stdout.splitlines():
-        path = line.split(":", 1)[0]
-        if path == "ij/IJ.java":
+    if not (IJ_SRC / "ij").exists():
+        return files, sites
+    for path in sorted((IJ_SRC / "ij").rglob("*.java")):
+        rel = path.relative_to(IJ_SRC).as_posix()
+        if rel == "ij/IJ.java":
             continue
-        files.add(path)
-        sites += 1
+        raw = path.read_bytes()
+        if b"isMacro()" not in raw and b"macroRunning()" not in raw:
+            continue
+        # one site per matching line, as `grep -rn -e A -e B` counted them
+        for line in raw.decode("utf-8", errors="replace").split("\n"):
+            if "isMacro()" in line or "macroRunning()" in line:
+                files.add(rel)
+                sites += 1
     return files, sites
 
 
