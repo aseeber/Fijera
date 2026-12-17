@@ -324,9 +324,11 @@ about $1.40 of model calls. Record the Antigravity numbers in the same columns.
    reference tables in `.claude/ralph/known-red.txt` against `C:\Utility\Fiji.app` (with
    `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` present) and investigate the 2 `jjs` retake scripts in
    `tests/test_launch_provenance.py` (`measuring.md` §1).
-2. **Retire remaining Layer-A refusals:** `81` `NotTranscribed` `def`s remain as of Wave 45
-   (`8` whole-body, `73` branch across `385` modules / `8,941` defs; down from `83/8` after the
-   Wave 17 ZIP64 parity work). Check the
+2. **Retire remaining Layer-A refusals:** `75` `NotTranscribed` `def`s remain as of Waves 82–85
+   (`8` whole-body, `67` branch across `385` modules / `8,945` defs; down from `81/8` after Batch
+   AF's 6 IJ1-oracle-verified branch retirements, lifting the barrier census from `1164/1801/10`
+   to `1165/1800/10`). The Wave 45 count was `81` (`8` whole-body), down from `83/8` after the
+   Wave 17 ZIP64 parity work. Check the
    live census with `tools/port_barrier.py --census` rather than trusting this count, and see
    `docs/unbuilt-inventory.md`. Carry out one-refusal briefs per section 5 and close batches
    per section 6.
