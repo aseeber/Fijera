@@ -301,6 +301,8 @@ CLAUSE_DEBT = {
     # injectable before any *other* clause could be planted alone: a synthetic fixture trips
     # both whatever it is testing. #199.
     "scijava_index": 0,
+    # 0 from Wave 60 (batch/next-60-61): 3/3 clauses fire via synthetic in-memory tests in test_session_witness.py.
+    "session_witness": 0,
     # 44 and 18 until [#213](https://github.com/aseeber/PyFiji/issues/213), which is the largest
     # fall this pin has recorded and the first one taken on a tool that was not being changed for
     # another reason. Both are `findings()` seams with a tagged clause and a fault-planting test
@@ -392,7 +394,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # CLAUSE_DEBT == 0 (22 new clauses, 0 never).
 # 8 -> 7 in Wave 58 (batch/next-58-59): zproject_survey gained findings() seam and offline PGM tests
 # at CLAUSE_DEBT == 0 (5 new clauses, 0 never; check() and read_reference() untouched for join_keys).
-NO_TEST_FIRST = 7
+# 7 -> 6 in Wave 60 (batch/next-60-61): session_witness gained findings() seam and worktree-safe
+# synthetic in-memory tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
+NO_TEST_FIRST = 6
 
 
 class Clause:
