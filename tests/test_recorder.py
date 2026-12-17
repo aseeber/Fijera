@@ -540,6 +540,12 @@ for label in order:
 OUT.write_text(json.dumps(
     {"agree": agree, "differ": differ, "raised": raised, "second": second}),
     encoding="utf-8")
+
+# swept.json is on disk; skip the ~20 s C++ QApplication teardown of ~4,760 widgets.
+import os
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(0)
 '''
 
 

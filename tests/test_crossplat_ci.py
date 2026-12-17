@@ -273,6 +273,19 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_scijava_index_cache.py",
     "tests/test_menus_jar_cache.py",
     "tests/test_hdf5_writer_survey.py",
+    # Admitted in Stage 15 (W72-1): 3 of 8 candidates verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (0 failures,
+    # 0 skips; offscreen/native wall: test_duplicator 1.49/1.35 s, test_workflows_smoke
+    # 2.84/2.81 s, test_cli_scripts 3.21/2.89 s). Rejected: test_menutree (tools/menutree.py:158
+    # imports tools/menupopup.py at module level, which calls ctypes.WinDLL("user32") at :236-237
+    # and fails collection on Ubuntu/macOS), test_folder_opener (1 skip of 25, a conditional
+    # skip), test_generic_dialog_qt (44 of 47 skipped: a font guard, "Dialog 12 not Arial", that
+    # Linux/macOS do not satisfy), test_fiji_rows (1 failure, ModuleNotFoundError at line 186,
+    # plus 7 skips for no Fiji install), test_stack_window_reference (2 failures: the
+    # slider-letter pixel extents depend on the Windows font).
+    "tests/test_duplicator.py",
+    "tests/test_workflows_smoke.py",
+    "tests/test_cli_scripts.py",
 )
 
 
@@ -375,7 +388,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 349, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 352, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

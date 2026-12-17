@@ -264,6 +264,8 @@ CLAUSE_DEBT = {
     "mechanism_reach": 0,
     # 45 -> 0 in Wave 32.1 (batch/next-31-32): synthetic-fault tests in test_menu_census.py fire all 45 clauses.
     "menu_census": 0,
+    # 0 from Wave 71 (batch/next-70-73): 3/3 clauses fire via offline tests in test_menutree.py.
+    "menutree": 0,
     # 58 -> 0 in Wave 31.1 (batch/next-31-32): synthetic-fault tests in test_options_census.py fire all 58 clauses.
     "options_census": 0,
     "outside_jvm": 0,
@@ -400,7 +402,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # synthetic in-memory tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
 # 6 -> 5 in Wave 67 (batch/next-66-69): hdf5_writer_survey made h5py lazy and gained findings()
 # seam + offline tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
-NO_TEST_FIRST = 5
+# 5 -> 4 in Wave 71 (batch/next-70-73): menutree gained findings() seam and offline tests in
+# test_menutree.py at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
+NO_TEST_FIRST = 4
 
 
 class Clause:

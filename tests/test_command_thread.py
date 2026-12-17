@@ -127,8 +127,8 @@ def test_the_threaded_entry_point_resets_escape_and_the_synchronous_one_does_not
     and tidying it would be a divergence nothing asked for.
     """
     IJ.set_escape_pressed()
-    executer.run("Blocking Test Command")       # returns at once: released below
-    blocking.release.set()
+    blocking.release.set()                      # released first, or run() waits out its 5 s
+    executer.run("Blocking Test Command")       # so the synchronous run returns at once
     assert IJ.escape_pressed() is True          # untouched by the synchronous path
 
     blocking.started.clear()

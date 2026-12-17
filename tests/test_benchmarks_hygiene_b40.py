@@ -6,6 +6,8 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -63,6 +65,65 @@ def _assert_rows_valid(rows: list[dict], expected_names: set[str]) -> None:
         assert isinstance(row["operation"], str) and row["operation"]
         assert isinstance(row["throughput"], str) and row["throughput"]
         assert isinstance(row["detail"], str) and row["detail"]
+
+
+_SCRIPT = REPO_ROOT / "benchmarks" / "api_bench.py"
+_FRESH_PROBE = (
+    "import sys; "
+    "from benchmarks import api_bench; "
+    "p = api_bench.run_all_benchmarks(suite='all'); "
+    "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
+    "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
+    "assert p['display_free'] is True; "
+    "assert len(p['benchmarks']) == 22"
+)
+_POOLED: dict[str, object] = {}
+
+
+def _argv_for(item) -> list[str] | None:
+    name = item.originalname
+    if name == "test_cli_json_suites_and_zero_pyside6_in_subprocess":
+        return [sys.executable, str(_SCRIPT), *item.callspec.params["suite_args"], "--json"]
+    if name == "test_fresh_subprocess_imports_zero_pyside6_across_all_suites":
+        return [sys.executable, "-c", _FRESH_PROBE]
+    if name == "test_cli_json_file_output_and_format_markdown_table":
+        return [sys.executable, str(_SCRIPT), "--suite", "default", "--json", "{OUT}"]
+    return None
+
+
+def _run(argv: list[str]):
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = pathlib.Path(tmp) / "bench_all.json"
+            argv = [str(out_json) if a == "{OUT}" else a for a in argv]
+            proc = subprocess.run(
+                argv,
+                capture_output=True,
+                text=True,
+                env=_subprocess_env(),
+                timeout=60,
+            )
+            text = out_json.read_text(encoding="utf-8") if out_json.exists() else None
+            return proc, text
+    except Exception as exc:  # re-raised in the owning test
+        return exc
+
+
+def _probe(request):
+    """Run this module's *selected* subprocess probes concurrently, once; `-k` runs only those."""
+    if not _POOLED:
+        jobs = {
+            it.nodeid: argv
+            for it in request.session.items
+            if getattr(it, "module", None) is request.module
+            and (argv := _argv_for(it)) is not None
+        }
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            _POOLED.update(zip(jobs, pool.map(_run, jobs.values()), strict=True))
+    result = _POOLED[request.node.nodeid]
+    if isinstance(result, Exception):
+        raise result
+    return result
 
 
 @pytest.fixture(scope="module")
@@ -124,15 +185,9 @@ def test_cli_json_suites_and_zero_pyside6_in_subprocess(
     suite_args: list[str],
     expected_names: set[str],
     expected_suite: str,
+    request,
 ):
-    script = REPO_ROOT / "benchmarks" / "api_bench.py"
-    proc = subprocess.run(
-        [sys.executable, str(script), *suite_args, "--json"],
-        capture_output=True,
-        text=True,
-        env=_subprocess_env(),
-        timeout=60,
-    )
+    proc, _ = _probe(request)
     assert proc.returncode == 0, proc.stderr or proc.stdout
     payload = json.loads(proc.stdout)
     assert payload["display_free"] is True
@@ -146,39 +201,16 @@ def test_cli_json_suites_and_zero_pyside6_in_subprocess(
         assert payload["combined_wall_ms"] > payload["total_wall_ms"]
 
 
-def test_fresh_subprocess_imports_zero_pyside6_across_all_suites():
-    probe = (
-        "import sys; "
-        "from benchmarks import api_bench; "
-        "p = api_bench.run_all_benchmarks(suite='all'); "
-        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
-        "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
-        "assert p['display_free'] is True; "
-        "assert len(p['benchmarks']) == 22"
-    )
-    proc = subprocess.run(
-        [sys.executable, "-c", probe],
-        capture_output=True,
-        text=True,
-        env=_subprocess_env(),
-        timeout=60,
-    )
+def test_fresh_subprocess_imports_zero_pyside6_across_all_suites(request):
+    proc, _ = _probe(request)
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
-def test_cli_json_file_output_and_format_markdown_table(tmp_path: pathlib.Path, payloads):
-    out_json = tmp_path / "bench_all.json"
-    script = REPO_ROOT / "benchmarks" / "api_bench.py"
-    proc = subprocess.run(
-        [sys.executable, str(script), "--suite", "default", "--json", str(out_json)],
-        capture_output=True,
-        text=True,
-        env=_subprocess_env(),
-        timeout=60,
-    )
+def test_cli_json_file_output_and_format_markdown_table(request, payloads):
+    proc, out_text = _probe(request)
     assert proc.returncode == 0, proc.stderr or proc.stdout
-    assert out_json.exists()
-    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert out_text is not None
+    payload = json.loads(out_text)
     assert {r["name"] for r in payload["all_benchmarks"]} == ALL_NAMES
 
     md_default = api_bench.format_markdown_table(payload)

@@ -2107,6 +2107,25 @@ def tree_for(ijpath=None, out=sys.stdout):
     return flatten(roots)
 
 
+def findings(origins_verdicts=None, parks_ok=None, check_verdicts=None):
+    """The offline `--check` gates as tagged complaints, from verdicts already in hand.
+
+    `origins_verdicts` and `check_verdicts` map a committed reference to its verdict; a
+    `check_verdicts` value of `None` is a declined comparison (#229), which is not a finding,
+    where `False` is. `parks_ok` is `None` when there was no parked reference to hold.
+    """
+    bad = []
+    for ref, verdict in sorted((origins_verdicts or {}).items()):
+        if not verdict:
+            bad.append(f"origins-failed: the placement rule disagrees with {ref}")
+    if parks_ok is not None and not parks_ok:
+        bad.append(f"parks-failed: the parked sweep {PARKED_GEOMETRY} failed a verdict")
+    for ref, verdict in sorted((check_verdicts or {}).items()):
+        if verdict is not None and not verdict:
+            bad.append(f"check-failed: PyFiji's popups disagree with {ref}")
+    return bad
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ijpath = None
@@ -2117,6 +2136,7 @@ def main(argv=None):
         prefs.load()
     tree, paths = tree_for(ijpath)
     ok = True
+    origins_verdicts, parks_ok, check_verdicts = {}, None, {}
     for flag, round_, files in (("--measure", measure, (GEOMETRY, ROWS, BAR)),
                                ("--drive", drive, (DRIVEN_GEOMETRY, DRIVEN_ROWS,
                                                    DRIVEN_BAR))):
@@ -2160,13 +2180,13 @@ def main(argv=None):
         # 51 popups -- a rule that agreed with only one of the two files would be a finding.
         for files in ((GEOMETRY, ROWS), (DRIVEN_GEOMETRY, DRIVEN_ROWS)):
             if os.path.exists(files[0]):
-                ok = bool(report_origins(paths, geometry=files[0],
-                                         rows_path=files[1])) and ok
+                origins_verdicts[files[0]] = bool(report_origins(
+                    paths, geometry=files[0], rows_path=files[1]))
         # And the parked sweep, which is where the branches Fiji's tree at one position cannot
         # reach are evidenced. It carries its own two controls, so it reports a verdict of its
         # own rather than only a census.
         if os.path.exists(PARKED_GEOMETRY):
-            ok = bool(report_parks(paths)) and ok
+            parks_ok = bool(report_parks(paths))
     if "--check" in argv:
         # Both references, reported apart. A single verdict over the union would hide which
         # instrument disagreed, and the whole reason there are two files is that they are two
@@ -2189,8 +2209,8 @@ def main(argv=None):
                 verdict = report_check(paths, tree, geometry=files[0], rows_path=files[1],
                                        predicted=predicted, pyfiji=pyfiji,
                                        installed=ijpath is not None)
-                if verdict is not None:
-                    ok = bool(verdict) and ok
+                check_verdicts[files[0]] = verdict
+    ok = not findings(origins_verdicts, parks_ok, check_verdicts) and ok
     if not any(a.startswith("--") and a != "--ijpath" for a in argv):
         print(__doc__.strip().splitlines()[0])
         print("  --predict | --drive | --parks | --measure | --check | --origins")
