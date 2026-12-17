@@ -19,6 +19,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+from pyfiji import bench_core as _bench_core
+
 
 def _load_worktree_macro_corpus():
     corpus_path = ROOT / "benchmarks" / "macro_corpus.py"
@@ -38,6 +40,16 @@ corpus_main = _mc.main
 reset_pyfiji_state = _mc.reset_pyfiji_state
 run_corpus = _mc.run_corpus
 run_single_macro = _mc.run_single_macro
+
+_RESULT_CACHE: dict[str, object] = {}
+
+
+def _cached_run(spec):
+    """Run `spec` in-process once per module; later callers reuse the result."""
+    if spec.id not in _RESULT_CACHE:
+        _RESULT_CACHE[spec.id] = run_single_macro(spec, measure_memory=False)
+    return _RESULT_CACHE[spec.id]
+
 
 EXPECTED_CATEGORIES = {
     "Nuclei & Cell Counting",
@@ -76,13 +88,16 @@ def test_corpus_expanded_to_240_unique_macros():
 
 @pytest.mark.parametrize("spec", MACROS[220:240], ids=[m.id for m in MACROS[220:240]])
 def test_b41_macro_passes_in_pyfiji(spec):
-    result = run_single_macro(spec, measure_memory=False)
+    result = _cached_run(spec)
     assert result.errors == [], f"{spec.id} had macro errors: {result.errors}"
     assert result.passed, f"{spec.id} failed check: {result.detail} (metrics={result.metrics})"
     assert result.metrics, f"{spec.id} emitted no METRIC lines"
 
 
-def test_b41_slice_passes_and_formats_summary():
+def test_b41_slice_passes_and_formats_summary(monkeypatch):
+    # run_corpus resolves run_single_macro in bench_core: serve results already
+    # computed by the parametrized tests, falling back to a real run on a miss.
+    monkeypatch.setattr(_bench_core, "run_single_macro", lambda spec, **_kw: _cached_run(spec))
     results = run_corpus(MACROS[220:240], measure_memory=False)
     failed = [(r.macro_id, r.detail, r.errors) for r in results if not r.passed]
     assert failed == [], f"Failed corpus macros: {failed}"
