@@ -171,7 +171,10 @@ class Random:
 
     def next_int(self) -> int:
         """`nextInt()` — `next(32)`, so the answer spans the whole signed range."""
-        return self.next(32)
+        # `next(32)` inlined (same LCG step, 32-bit sign fold); bypasses a `next` override.
+        seed = self._seed = (self._seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+        val = seed >> 16
+        return val - 0x100000000 if val >= 0x80000000 else val
 
     def next_int_bound(self, bound: int) -> int:
         """`nextInt(int bound)` — **two arms and a retry loop**, and the bound picks the arm.
@@ -248,7 +251,11 @@ class Random:
         give a plausible uniform double from the same stream and desynchronise everything after
         it.
         """
-        return ((self.next(26) << 27) + self.next(27)) * DOUBLE_UNIT
+        # Both `next` steps inlined: 26 then 27 bits, always non-negative so no sign fold.
+        seed = (self._seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+        hi = seed >> 22
+        seed = self._seed = (seed * 0x5DEECE66D + 0xB) & 0xFFFFFFFFFFFF
+        return ((hi << 27) + (seed >> 21)) * DOUBLE_UNIT
 
     def next_gaussian(self) -> float:
         """`nextGaussian()` — Marsaglia's polar method, and it hands out **two at a time**.
