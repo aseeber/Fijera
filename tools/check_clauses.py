@@ -198,6 +198,8 @@ CLAUSE_DEBT = {
     # shape `scijava_index` and `prose_pins` record, in the other direction: there a synthetic
     # corpus tripped everything, here the real one trips nothing.
     "fiji_locks": 0,
+    # 0 from Wave 67 (batch/next-66-69): 3/3 clauses fire via offline tests in test_hdf5_writer_survey.py.
+    "hdf5_writer_survey": 0,
     "ij_fixture": 0,
     # 40 -> 0 in Wave 31.2 (batch/next-31-32): synthetic-fault tests in test_image_census.py fire all 40 clauses.
     "image_census": 0,
@@ -396,7 +398,9 @@ SEAM_OWED: tuple[str, ...] = ()
 # at CLAUSE_DEBT == 0 (5 new clauses, 0 never; check() and read_reference() untouched for join_keys).
 # 7 -> 6 in Wave 60 (batch/next-60-61): session_witness gained findings() seam and worktree-safe
 # synthetic in-memory tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
-NO_TEST_FIRST = 6
+# 6 -> 5 in Wave 67 (batch/next-66-69): hdf5_writer_survey made h5py lazy and gained findings()
+# seam + offline tests at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
+NO_TEST_FIRST = 5
 
 
 class Clause:
