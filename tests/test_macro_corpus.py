@@ -28,6 +28,23 @@ from benchmarks.macro_corpus import (
 
 
 @pytest.fixture(scope="module", autouse=True)
+def _no_idle_ij_wait():
+    """Make `IJ.wait` record-only: no corpus macro measures wall-clock time around `wait(...)`.
+
+    `Ij.wait` still appends to `IJ.waits` (the recorded rate is what tests check); only the
+    `time.sleep` is skipped, which was pure idle time in AWT-pause paths.
+    """
+    from pyfiji.ij1.ij import Ij
+
+    def _record_only(self, msecs):
+        self.waits.append(msecs)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(Ij, "wait", _record_only)
+        yield
+
+
+@pytest.fixture(scope="module", autouse=True)
 def _isolate_macro_corpus_module():
     """Restore global PyFiji hooks, command registries, toolbar colors, and plugin statics."""
     with _mc.isolated_pyfiji_runtime():
