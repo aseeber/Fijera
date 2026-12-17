@@ -643,10 +643,16 @@ def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left(
     ours = set(re.findall(r'arg == "([a-z]+)"', port.split('arg = "spaste"')[1]))
     assert ours == ij1_arms
 
-    # `spaste` is the one string that reaches the raise, and it is the string ij1's own rewrite
-    # block writes — so what is left unanswered here is a defect of ij1's and not a gap.
-    with pytest.raises(NotTranscribed, match="has no built arm for 'spaste'"):
-        clipboard.Clipboard().run("spaste")
+    # `spaste` (what alt+Paste rewrites to) and any unknown argument fall off the end of ij1's
+    # ladder in silence (`Clipboard.java:39`), and the port reproduces that no-op.
+    assert clipboard.Clipboard().run("spaste") is None
+    assert clipboard.Clipboard().run("nosucharg") is None
+    orig = IJ.alt_key_down
+    IJ.alt_key_down = staticmethod(lambda: True)
+    try:
+        assert clipboard.Clipboard().run("paste") is None  # rewritten to "spaste", no arm
+    finally:
+        IJ.alt_key_down = orig
 
 
 @needs_tree
