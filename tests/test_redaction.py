@@ -162,3 +162,27 @@ def test_powershell_scripts_are_swept_and_caught(tmp_path):
     p_hits, _u, p_checked = rs.sweep([planted])
     assert p_checked == 1
     assert [h[2] for h in p_hits] == ["home directory"]
+
+
+def test_one_line_with_two_forbidden_patterns_yields_both_hits_in_order(tmp_path):
+    """The combined prefilter must not collapse a line carrying two terms into one."""
+    f = tmp_path / "both.py"
+    f.write_text(PLANTED["account name"] + " " + PLANTED["user folder"] + "\r\nclean\n",
+                 encoding="utf-8")
+    hits, _unread, checked = rs.sweep([f])
+    assert checked == 1
+    assert [(h[1], h[2]) for h in hits] == [(1, "account name"), (1, "user folder")]
+
+
+def test_sweep_respects_a_replaced_forbidden_including_flagged_patterns(
+        tmp_path, monkeypatch):
+    """A monkeypatched FORBIDDEN is honoured; a re.I flag is not dropped by the prefilter."""
+    import re
+    f = tmp_path / "x.txt"
+    f.write_text("Alpha\nbeta\n", encoding="utf-8")
+    monkeypatch.setattr(rs, "FORBIDDEN", (("plain", re.compile("beta"), "w"),))
+    assert [(h[1], h[2]) for h in rs.sweep([f])[0]] == [(2, "plain")]
+    monkeypatch.setattr(rs, "FORBIDDEN", (("fold", re.compile("alpha", re.I), "w"),))
+    assert [(h[1], h[2]) for h in rs.sweep([f])[0]] == [(1, "fold")]
+    monkeypatch.setattr(rs, "FORBIDDEN", ())
+    assert rs.sweep([f]) == ([], [], 1)

@@ -92,6 +92,11 @@ FORBIDDEN = (
      "a folder on a teammate's machine, named in prose as often as in a path"),
 )
 
+#: One alternation over all three patterns, so a clean file costs one search instead of
+#: three per line. `sweep` falls back to per-pattern search when FORBIDDEN was replaced.
+_DEFAULT_FORBIDDEN = FORBIDDEN
+_ANY_FORBIDDEN = re.compile("|".join(f"(?:{p.pattern})" for _t, p, _w in FORBIDDEN))
+
 # THERE IS NO UNC PATTERN, AND THE FIRST DRAFT HAD ONE
 # ---------------------------------------------------
 # `command_effects.js` turns a leftover `\\server\share` into `<elsewhere>`, so a UNC
@@ -171,15 +176,27 @@ def read(path: pathlib.Path) -> list[str] | None:
 def sweep(paths=None):
     """Every hit, as `(path, lineno, term, line)`, plus the files that could not be read."""
     hits, unread, checked = [], [], 0
+    use_prefilter, combined = True, None
+    if FORBIDDEN is _DEFAULT_FORBIDDEN:
+        combined = _ANY_FORBIDDEN
+    elif not FORBIDDEN:
+        combined = None
+    elif all((p.flags & ~re.UNICODE) == 0 for _t, p, _w in FORBIDDEN):
+        combined = re.compile("|".join(f"(?:{p.pattern})" for _t, p, _w in FORBIDDEN))
+    else:
+        use_prefilter = False  # per-pattern flags (re.I, re.M) must not be dropped
     for path in (paths if paths is not None else tracked()):
         if not is_text(path) or not path.exists():
             continue
-        lines = read(path)
-        if lines is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
             unread.append(path)
             continue
         checked += 1
-        for n, line in enumerate(lines, 1):
+        if use_prefilter and (combined is None or combined.search(text) is None):
+            continue
+        for n, line in enumerate(re.split(r"\r?\n", text), 1):
             for term, pattern, _why in FORBIDDEN:
                 if pattern.search(line):
                     hits.append((path, n, term, line))
