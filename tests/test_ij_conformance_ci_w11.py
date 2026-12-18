@@ -20,7 +20,7 @@ PORTABLE_STEP = "Run and assert the portable extended subset"
 PORTABLE_REPORT = "ij-conformance-portable-rows.json"
 PORTABLE_CONTRACT = "ij-conformance-portable-contract.json"
 STAGES = ("core", "extended_initial", "stage_a", "stage_b_staged")
-EXCLUDED_NUMBERS = ("60", "75", "80")
+EXCLUDED_NUMBERS = ("39", "60", "75", "80")
 
 
 def _core_subset():
@@ -110,7 +110,7 @@ def test_manifest_is_lf_and_partitions_the_portable_candidates(manifest):
 def test_manifest_keeps_the_nonportable_specs_out(manifest):
     corpus = _corpus_ids()
     excluded = {i for i in corpus if _number(i) in EXCLUDED_NUMBERS}
-    assert len(excluded) == 3
+    assert len(excluded) == 4
     every = {i for stage in STAGES for i in manifest[stage]}
     assert not every & excluded
 
