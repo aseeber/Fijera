@@ -74,10 +74,17 @@ def estimate_shift(
     if any(dim == 0 for dim in ref.shape):
         return tuple(0.0 for _ in range(ref.ndim))
 
+    if not (np.isfinite(ref).all() and np.isfinite(mov).all()):
+        raise ValueError("reference and moving arrays must contain only finite values")
+
+    if (
+        float(np.ptp(ref)) <= 1e-12 * float(np.max(np.abs(ref)))
+        or float(np.ptp(mov)) <= 1e-12 * float(np.max(np.abs(mov)))
+    ):
+        return tuple(0.0 for _ in range(ref.ndim))
+
     ref_zm = ref - float(np.mean(ref))
     mov_zm = mov - float(np.mean(mov))
-    if float(np.max(np.abs(ref_zm))) == 0.0 or float(np.max(np.abs(mov_zm))) == 0.0:
-        return tuple(0.0 for _ in range(ref.ndim))
 
     ref_f = np.fft.fftn(ref_zm)
     mov_f = np.fft.fftn(mov_zm)
@@ -190,7 +197,8 @@ def _shift_1d_axis(
     w1 = frac.reshape(bcast_shape)
     w0 = 1.0 - w1
     exact = (frac == 0.0).reshape(bcast_shape)
-    return np.where(exact, v0, w0 * v0 + w1 * v1)
+    with np.errstate(invalid="ignore"):
+        return np.where(exact, v0, w0 * v0 + w1 * v1)
 
 
 def apply_shift(
@@ -219,6 +227,13 @@ def apply_shift(
     for s in shift_vals:
         if not math.isfinite(s):
             raise ValueError(f"shift entries must be finite; got {shift!r}")
+
+    if (
+        border_mode == "constant"
+        and src.dtype.kind in ("i", "u", "b")
+        and not math.isfinite(float(fill_value))
+    ):
+        raise ValueError("fill_value must be finite for integer/bool images")
 
     if all(s == 0.0 for s in shift_vals):
         return src.copy()
