@@ -58,9 +58,11 @@ import pathlib
 import traceback
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QGuiApplication, QTextCursor
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
+    QLabel,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -191,25 +193,59 @@ class Editor(PlugInFrame):
             options & editor.INSTALL_BUTTON) != 0
         #: `:142` — `QPushButton("Run")` when `self.run_bar` is set, else `None`.
         self.run_button = None
+        self.install_btn = None
+        self.language_choice = None
+        self.cursor_label = None
         if self.run_bar:                                          # :139
             run_panel = QWidget(self)                             # :140
             bar_layout = QHBoxLayout(run_panel)                   # :140
-            bar_layout.setContentsMargins(0, 0, 0, 0)             # :140, FlowLayout(LEFT, 0, 0)
-            bar_layout.setSpacing(0)                              # :140
+            bar_layout.setContentsMargins(4, 2, 4, 2)             # :140, FlowLayout(LEFT, 0, 0)
+            bar_layout.setSpacing(4)                              # :140
             self.run_button = QPushButton("Run", run_panel)       # :142
             self.run_button.setFont(                              # :145
                 ij_font(editor.SIZES[self.font_size_index]))
             self.run_button.clicked.connect(                      # :143, :847-848
                 lambda _checked=False: self.run_script())
             bar_layout.addWidget(self.run_button)                 # :146
+            if self.install_button:                               # :147-152
+                self.install_btn = QPushButton("Install", run_panel)
+                self.install_btn.setFont(
+                    ij_font(editor.SIZES[self.font_size_index]))
+                self.install_btn.clicked.connect(
+                    lambda _checked=False: self.install_macros(self.get_text()))
+                bar_layout.addWidget(self.install_btn)
+            self.language_choice = QComboBox(run_panel)           # :153-158
+            self.language_choice.setFont(
+                ij_font(editor.SIZES[self.font_size_index]))
+            self.language_choice.addItems(["Macro", "Python", "JavaScript", "BeanShell"])
+            self.language_choice.textActivated.connect(self._on_language_selected)
+            self.language_choice.currentTextChanged.connect(self._on_language_selected)
+            bar_layout.addWidget(self.language_choice)
             bar_layout.addStretch()
+            self.cursor_label = QLabel("Ln 1, Col 1", run_panel)
+            self.cursor_label.setFont(
+                ij_font(editor.SIZES[self.font_size_index]))
+            bar_layout.addWidget(self.cursor_label)
             outer.addWidget(run_panel)                            # :159, add("North", panel)
         #: `:161`'s `new TextArea(rows, columns)`. `ta` is ij1's name for the field and is
         #: kept, because eleven methods of the Java class read it and a reader following one
         #: of them here needs the same name to land on.
         self.ta = QPlainTextEdit(self)
         self.ta.setFont(ij_font(editor.SIZES[self.font_size_index]))
+        if self.cursor_label is not None:
+            self.ta.cursorPositionChanged.connect(self._update_cursor_label)
         outer.addWidget(self.ta)                                  # :167, add(ta)
+        self._shortcuts = []
+        for seq, handler in (
+            ("Ctrl+R", self.run_script),
+            ("Ctrl+Y", self.evaluate_line),
+            ("Ctrl+I", lambda: self.install_macros(self.get_text())),
+            ("Ctrl+S", self.save),
+        ):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(handler)
+            self._shortcuts.append(sc)
         # `:162` ta.addTextListener(this) — `textValueChanged:1061` sets `changes`. Not built.
         #
         # `:163` **`ta.addKeyListener(this)`, and this is the statement the row needed.** An
@@ -347,6 +383,7 @@ class Editor(PlugInFrame):
         #: `language_for`'s own answer and leaves AWT's first item selected.
         self.language = (editor.language_for(name)                # :327-333
                          if self.run_bar else None)
+        self._sync_language_choice()
         if text.startswith("//@AutoInstall") and name.endswith((".ijm", ".txt")):   # :334
             install_in_plugins = "Tool." not in name              # :335
             self.install_macros(text, install_in_plugins)         # :336
@@ -547,15 +584,18 @@ class Editor(PlugInFrame):
         Named `run_macro_text` because `run_macro(self, e)` below already holds ij1's
         `runMacro(KeyEvent)` overload (`:1139-1217`) for Interactive Mode.
 
-        Runs synchronously in-process via `Macro_Runner().run_macro(text, "")` (or via
-        `Interpreter` + `MacroDebugger` when `debug=True`) rather than spawning a
-        background `MacroRunner` thread (`:516-519`), so callers and headless Qt tests
-        observe the macro's effects immediately without thread races.
+        Runs synchronously in-process via `Interpreter().run_with_argument(text, "")`
+        (attaching `MacroDebugger` when `debug=True`) rather than spawning a background
+        `MacroRunner` thread (`:516-519`), so callers and headless Qt tests observe the
+        macro's effects immediately without thread races. `MacroError` reports via
+        `IJ.error("Macro Error", exc.detail())` and moves/selects the failing line;
+        `MacroCanceled` aborts quietly.
 
         `:515`'s `doInclude(text)` runs when `#include` / `// include` is present.
         """
         from pyfiji.ij1.debugger import MacroDebugger
-        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
         from pyfiji.ij1.macro_runner import Macro_Runner, _abort_cleanup
 
         if self.path is not None:                                 # :484-485
@@ -586,24 +626,40 @@ class Editor(PlugInFrame):
         base_dir = os.path.dirname(self.path) if self.path else None
         if "#include " in text or "// include " in text:
             text = editor.do_include(text, base_dir=base_dir)     # :515
+        interp = Interpreter()
+        dbg = None
         if debug:                                                 # :517-518
             dbg = debugger if debugger is not None else (self.debugger or MacroDebugger(self))
             self.debugger = dbg
             dbg.previous_line = 0
             dbg.finished = False
-            interp = Interpreter()
             interp.set_debugger(dbg)
             target_mode = mode if mode is not None else (dbg.mode or MacroDebugger.STEP)
             interp.set_debug_mode(target_mode)
+        try:
             try:
-                return interp.run_with_argument(text, "")
-            except MacroCanceled:
-                interp.done = True
-                return _abort_cleanup()
+                return interp.run_with_argument(text, "")         # :516-519
             finally:
-                dbg.clear_highlight()
-                dbg.finish()
-        return Macro_Runner().run_macro(text, "")                 # :516-519
+                if dbg is not None:
+                    dbg.clear_highlight()
+                    dbg.finish()
+        except MacroError as exc:
+            interp.done = True
+            IJ.error("Macro Error", exc.detail())
+            if not has_selection and getattr(exc, "line_number", 0) > 0 and self.ta is not None:
+                block = self.ta.document().findBlockByNumber(exc.line_number - 1)
+                if block.isValid():
+                    cursor = self.ta.textCursor()
+                    cursor.setPosition(block.position())
+                    cursor.movePosition(
+                        QTextCursor.MoveOperation.EndOfBlock,
+                        QTextCursor.MoveMode.KeepAnchor,
+                    )
+                    self.ta.setTextCursor(cursor)
+            return _abort_cleanup()
+        except MacroCanceled:
+            interp.done = True
+            return _abort_cleanup()
 
     def show_macro_functions(self):
         """`Editor.showMacroFunctions` / `FunctionFinder`, `Editor.java:890-891, 996-1003`."""
@@ -655,6 +711,7 @@ class Editor(PlugInFrame):
             self.set_window_title(title[:-3] + ".ijm")            # :554
             if self.run_bar:
                 self.language = "Macro"
+                self._sync_language_choice()
         return self.run_macro_text(debug=False)                   # :555
 
     def evaluate_script(self, ext):
@@ -679,6 +736,7 @@ class Editor(PlugInFrame):
             self.set_window_title(save_dialog.set_extension(title, ext))   # :603
         if self.run_bar:
             self.language = "Python"
+            self._sync_language_choice()
         text = self._selected_or_all_text()                       # :604-610
         if not text:                                              # :611
             return None
@@ -735,6 +793,29 @@ class Editor(PlugInFrame):
         if lang == "Java" or title.endswith(".java"):             # :471-481, :860-861
             editor.refuse("javascript")
         return self.evaluate_macro()                              # :848, :892-893
+
+    def _on_language_selected(self, lang: str) -> None:
+        if lang:
+            self.language = lang
+
+    def _sync_language_choice(self) -> None:
+        if self.language_choice is None or self.language is None:
+            return
+        idx = self.language_choice.findText(self.language)
+        if idx < 0:
+            return
+        self.language_choice.blockSignals(True)
+        try:
+            self.language_choice.setCurrentIndex(idx)
+        finally:
+            self.language_choice.blockSignals(False)
+
+    def _update_cursor_label(self) -> None:
+        if self.cursor_label is None or self.ta is None:
+            return
+        cursor = self.ta.textCursor()
+        self.cursor_label.setText(
+            f"Ln {cursor.blockNumber() + 1}, Col {cursor.positionInBlock() + 1}")
 
     # -- interactive mode, :1126-1245 ---------------------------------------
     #

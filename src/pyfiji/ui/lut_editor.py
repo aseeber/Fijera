@@ -5,6 +5,7 @@ Provides `ColorPanelWidget` (`LUT_Editor.ColorPanel`, `:442-474`) and `LutEditor
 """
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
@@ -40,6 +41,13 @@ class ColorPanelWidget(QWidget):
         self.setMouseTracking(True)
         w, h = lut_editor.preferred_size()
         self.setFixedSize(w, h)
+        theme.subscribe(self.apply_theme)
+
+    def apply_theme(self, _spec=None) -> None:
+        """Repaint swatches when the application theme changes."""
+        if not shiboken6.isValid(self):
+            return
+        self.update()
 
     def sizeHint(self) -> QSize:
         return QSize(*lut_editor.preferred_size())
@@ -53,6 +61,7 @@ class ColorPanelWidget(QWidget):
             self.panel.update_lut()
             self.panel.update_lut_pending = False
         painter = QPainter(self)
+        spec = theme.current_theme()
         ew = lut_editor.ENTRY_WIDTH
         eh = lut_editor.ENTRY_HEIGHT
         index = 0
@@ -65,7 +74,7 @@ class ColorPanelWidget(QWidget):
                 py = y * eh
                 if index >= self.panel.map_size:                 # :450-452
                     painter.fillRect(px, py, ew, eh,
-                                     QColor(*theme.current_theme().lut_empty_bg))
+                                     QColor(*spec.lut_empty_bg))
                 elif has_sel and lo <= index <= hi:              # :453-461
                     rgb = self.panel.colors[index] or (0, 0, 0)
                     col = QColor(*rgb).lighter(140)
@@ -77,10 +86,17 @@ class ColorPanelWidget(QWidget):
                     painter.drawLine(px, py + eh - 1, px + ew - 1, py + eh - 1)
                 else:                                            # :462-470
                     rgb = self.panel.colors[index] or (0, 0, 0)
-                    painter.fillRect(px, py, ew, eh, QColor(*rgb))
-                    painter.setPen(QColor(255, 255, 255))
+                    r, g, b = (int(v) for v in rgb)
+                    painter.fillRect(px, py, ew, eh, QColor(r, g, b))
+                    highlight = (QColor(*spec.palette_light)
+                                 if spec.name == "dark"
+                                 else QColor(255, 255, 255))
+                    painter.setPen(highlight)
                     painter.drawRect(px, py, ew - 1, eh - 1)
-                    painter.setPen(QColor(0, 0, 0))
+                    border = (QColor(*spec.image_border)
+                              if spec.name == "dark" and r + g + b < 90
+                              else QColor(0, 0, 0))
+                    painter.setPen(border)
                     painter.drawLine(px, py, px + ew - 1, py)
                     painter.drawLine(px, py, px, py + eh - 1)
                 index += 1

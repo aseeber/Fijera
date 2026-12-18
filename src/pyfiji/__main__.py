@@ -62,6 +62,7 @@ import argparse
 import importlib.metadata
 import importlib.util
 import json
+import os
 import pathlib
 import platform
 import sys
@@ -244,12 +245,32 @@ def format_info_text(
     theme_info = info.get("theme")
     if theme_info:
         lines.append(f"Theme: {theme_info['mode']} ({theme_info['source']})")
+        from pyfiji.ui import theme as theme_mod
+
+        raw_theme_env = os.environ.get(theme_mod.ENV_VAR)
+        if (
+            raw_theme_env is not None
+            and raw_theme_env.strip()
+            and theme_mod.normalize_theme_mode(raw_theme_env, strict=False) is None
+        ):
+            expected = ", ".join(theme_mod.THEME_MODES)
+            lines.append(
+                f"Theme warning: ignoring unrecognized {theme_mod.ENV_VAR}={raw_theme_env!r} "
+                f"(expected one of {expected})"
+            )
     crash_info = info.get("crash_log")
     if crash_info:
         if crash_info["exists"]:
             lines.append(f"Crash log: {crash_info['path']} ({crash_info['size_bytes']} bytes)")
         else:
             lines.append(f"Crash log: {crash_info['path']} (none)")
+        if "native_path" in crash_info or "native_exists" in crash_info:
+            native_path = crash_info.get("native_path", "(unknown)")
+            if crash_info.get("native_exists"):
+                native_bytes = crash_info.get("native_size_bytes", 0)
+                lines.append(f"Native fault log: {native_path} ({native_bytes} bytes)")
+            else:
+                lines.append(f"Native fault log: {native_path} (none)")
     lines.append("Codecs:")
     for name, details in info["codecs"].items():
         status = details["version"] if details["installed"] else "not installed"
@@ -336,6 +357,12 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
         lines.append(
             f"OME-Zarr: v{meta['ome_zarr_version']} (zarr_format={meta.get('zarr_format')})"
         )
+    if meta.get("series_count") is not None:
+        lines.append(f"Series: {meta['series_count']}")
+    if meta.get("compression"):
+        lines.append(f"Compression: {meta['compression']}")
+    if meta.get("endianness"):
+        lines.append(f"Endianness: {meta['endianness']}")
     return "\n".join(lines)
 
 
@@ -358,11 +385,12 @@ def _eval_macro(code):
         print(rtn)                                               # :782
 
 
-def _run_batch(script_args, eval_code=None, run_cmd=None):
+def _run_batch(script_args, eval_code=None, run_cmd=None, *, strict=False, prog="pyfiji"):
     """Run `--batch` headlessly without Qt (`ImageJ.java:734-736, 765-778, 798`)."""
     from pyfiji import ext
     from pyfiji.ij1 import executer, macro  # importing executer registers COMMANDS
     from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.interpreter import Interpreter, MacroError
 
     ext.install(None)
     prev_batch_mode = macro.batch_mode
@@ -370,6 +398,18 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
     macro.batch_mode = True                                      # ImageJ.java:736
     if IJ.log_listener is None:
         IJ.log_listener = lambda s: print(s)
+    orig_run_with_argument = Interpreter.run_with_argument
+    captured_errors: list[MacroError] = []
+
+    def _capturing_run_with_argument(self_interp, macro_text, argument):
+        try:
+            return orig_run_with_argument(self_interp, macro_text, argument)
+        except MacroError as exc:
+            if exc not in captured_errors:
+                captured_errors.append(exc)
+            raise
+
+    Interpreter.run_with_argument = _capturing_run_with_argument
     try:
         if script_args:
             _run_macro_file(script_args)
@@ -378,8 +418,17 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
         if run_cmd is not None:
             executer.run(run_cmd)                                # ImageJ.java:784-786
     finally:
+        Interpreter.run_with_argument = orig_run_with_argument
         IJ.log_listener = prev_log_listener
         macro.batch_mode = prev_batch_mode
+
+    if captured_errors:
+        for exc in captured_errors:
+            detail = exc.detail()
+            print(f"{prog}: Macro Error: {detail}", file=sys.stderr)
+            if not any(detail in entry for entry in IJ.logs):
+                IJ.error("Macro Error", detail)
+        return 1 if strict else 0
     return 0                                                     # ImageJ.java:798
 
 
@@ -487,6 +536,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                             help="statically check .ijm macro file(s) for Fijera compatibility and exit")
     ap.add_argument("--json", action="store_true",
                     help="emit machine-readable JSON with --info, --list-plugins, --inspect, --doctor, --batch-folder, or --pipeline")
+    ap.add_argument("--strict", action="store_true",
+                    help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -621,7 +672,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         # bare wheel that `--batch` runs under.
         from pyfiji.ext import doctor as doctor_mod
 
-        report = doctor_mod.check_macro_files(args.doctor)
+        report = doctor_mod.check_macro_files(args.doctor, ijpath=args.ijpath)
         if report["errors"]:
             # Same contract as `--inspect` above: a path that cannot be read is exit 1
             # on stderr, not a partial report on stdout.
@@ -633,6 +684,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             if args.json
             else doctor_mod.format_doctor_text(report, prog=prog)
         )
+        if args.strict and not report["ok"]:
+            return 1
         return 0
     if args.inspect is not None:
         from pyfiji.ext import readers
@@ -727,7 +780,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         print(f"props: {props_from or prefs.VENDORED_PROPS}", file=sys.stderr)
 
     if args.batch is not None:
-        return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
+        return _run_batch(
+            args.batch, eval_code=args.eval, run_cmd=args.run, strict=args.strict, prog=prog
+        )
     if args.batch_folder is not None:
         return _run_batch_folder(args, prog=prog)
     if args.pipeline is not None:

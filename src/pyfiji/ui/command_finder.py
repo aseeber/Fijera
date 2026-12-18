@@ -14,7 +14,8 @@ chrome around them is Qt's.
 puts that out of scope and routes the field here instead, to ij1's own finder. The
 divergence is deliberate and recorded there.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -87,9 +88,19 @@ class CommandFinderWindow(QWidget):
         self.close_button = QPushButton("Close")           # :573
         self.close_button.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.close_button.clicked.connect(self.close)
+        self.match_label = QLabel("")
+        self.match_label.setFont(ij_font(imagej.UI_FONT_SIZE))
         buttons.addWidget(self.run_button)
         buttons.addWidget(self.close_button)
+        buttons.addStretch(1)
+        buttons.addWidget(self.match_label)
         outer.addLayout(buttons)
+
+        self.prompt.installEventFilter(self)
+        self.table.installEventFilter(self)
+        self._close_shortcut = QShortcut(QKeySequence("Ctrl+W"), self)
+        self._close_shortcut.setContext(Qt.WidgetWithChildrenShortcut)
+        self._close_shortcut.activated.connect(self.close)
 
         self._repopulate("")
         self.resize(command_finder.TABLE_WIDTH,
@@ -189,9 +200,69 @@ class CommandFinderWindow(QWidget):
         for r, row in enumerate(rows):
             for c, value in enumerate(row):
                 self.table.setItem(r, c, QTableWidgetItem(value))
+        self.match_label.setText(
+            "No matching commands" if len(rows) == 0 else f"{len(rows)} command(s)"
+        )
         if rows:
             self.table.selectRow(0)
         self.prompt.setFocus()
+
+    def _step_selection(self, delta: int) -> None:
+        """Move and wrap the table selection by `delta` (`CommandFinder.java:291-305,324-330`)."""
+        items = self.table.rowCount()
+        if items <= 0:
+            return
+        current = self.table.currentRow()
+        if current < 0:
+            target = 0 if delta > 0 else items - 1
+        else:
+            target = (current + delta) % items
+        self.table.selectRow(target)
+        item = self.table.item(target, 0)
+        if item is not None:
+            self.table.scrollToItem(item)
+
+    def _handle_navigation_key(self, watched, event) -> bool:
+        key = event.key()
+        mods = event.modifiers()
+        if key == Qt.Key_Escape or (
+            key == Qt.Key_W and bool(mods & (Qt.ControlModifier | Qt.MetaModifier))
+        ):                                                 # :276-277
+            self.close()
+            return True
+        if watched is self.table and key in (Qt.Key_Backspace, Qt.Key_Delete):
+            self.prompt.setFocus()                         # :306-312
+            return True
+        if watched in (self.prompt, self.table):
+            if key in (Qt.Key_Return, Qt.Key_Enter):       # :283-285, :318-322
+                self._run_selected()
+                return True
+            if key == Qt.Key_Down:                         # :296-305, :327-330
+                if self.table.rowCount() > 0:
+                    if watched is self.prompt:
+                        self.table.setFocus()
+                    self._step_selection(1)
+                return True
+            if key == Qt.Key_Up:                           # :292-295, :301-305, :324-326
+                if self.table.rowCount() > 0:
+                    if watched is self.prompt:
+                        self.table.setFocus()
+                    self._step_selection(-1)
+                return True
+        return False
+
+    def eventFilter(self, watched, event):
+        """Route `CommandFinder.java:270-332` keyboard navigation from `prompt` and `table`."""
+        if event.type() == QEvent.KeyPress and self._handle_navigation_key(watched, event):
+            return True
+        return super().eventFilter(watched, event)
+
+    def keyPressEvent(self, event):
+        """Close on `Escape` / `Ctrl+W` or run on `Return` when focus is on another child."""
+        if self._handle_navigation_key(self, event):
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _run_selected(self):
         """`actionPerformed`'s Run branch, `:126-133`.

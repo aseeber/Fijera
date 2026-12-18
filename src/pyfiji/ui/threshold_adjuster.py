@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import threading
 
+import shiboken6
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
@@ -138,6 +139,18 @@ LABEL_COLUMNS = 4
 LABEL_SEED = "000000"
 
 
+def _dark_bar_color(rgb: tuple[int, int, int], spec: theme.ThemeSpec) -> QColor:
+    """Lift chromatic histogram bars toward white until they clear 3.0:1 on dark bg."""
+    bg = spec.hist_plot_bg
+    if theme.contrast_ratio(rgb, bg) >= 3.0:
+        return QColor(*rgb)
+    for step in range(1, 21):
+        lighter = tuple(round(c + (255 - c) * step / 20) for c in rgb)
+        if theme.contrast_ratio(lighter, bg) >= 3.0:
+            return QColor(*lighter)
+    return QColor(255, 255, 255)
+
+
 class ThresholdPlot(QWidget):
     """`ThresholdPlot`, ThresholdAdjuster.java:1040-1225 — a histogram with a band drawn on it.
 
@@ -184,6 +197,13 @@ class ThresholdPlot(QWidget):
         self.image_id2 = 0
         self.entire_stack2 = False
         self.mean2 = 0.0
+        theme.subscribe(self.apply_theme)
+
+    def apply_theme(self, _spec=None) -> None:
+        """Repaint histogram bars when the application theme changes."""
+        if not shiboken6.isValid(self):
+            return
+        self.update()
 
     def set_histogram(self, imp, entire_stack, raw_values):
         """`setHistogram(ImagePlus, boolean, boolean)`, ThresholdAdjuster.java:1071-1160.
@@ -341,7 +361,14 @@ class ThresholdPlot(QWidget):
                     bar_width = 3
                 for i in range(256):                               # :1181-1186
                     if self.colors is not None:                    # :1182
-                        painter.setPen(QColor(*(int(v) for v in self.colors[i])))
+                        if spec.name == "dark":
+                            r, g, b = (int(v) for v in self.colors[i])
+                            if r == g == b:
+                                painter.setPen(QColor(*spec.hist_plot_bar))
+                            else:
+                                painter.setPen(_dark_bar_color((r, g, b), spec))
+                        else:
+                            painter.setPen(QColor(*(int(v) for v in self.colors[i])))
                     else:
                         painter.setPen(QColor(*spec.hist_plot_bar))   # :1176, Color.gray
                     x = java_int_cast(i * scale2)                  # :1183

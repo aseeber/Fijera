@@ -578,6 +578,8 @@ class MainWindow(QWidget):
         (e.g. Fusion vs native), avoiding unbounded growth while never wrapping a freed
         base style. Image windows subscribe themselves.
         """
+        if not shiboken6.isValid(self):
+            return
         self.setStyleSheet(theme.window_stylesheet(spec))
         self.menubar.setStyleSheet(theme.menubar_stylesheet(spec))
         app_inst = QApplication.instance()
