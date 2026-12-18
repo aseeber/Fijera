@@ -131,6 +131,12 @@ refuses and `10` unresolved over `2,975` methods (`ContrastEnhancer._reset_maske
 `Selection.run`, `Clipboard.run`, `plugin_filter_runner._reset_outside_mask` and
 `RankFilters.run` were each verified against headless `jjs` on `ij-1.54p.jar`.
 
+Batch AM (Waves 106–107, 2026-12-18): the `port_barrier` census now scans `386` modules
+(`8,996` definitions), the `+1` being `ui/theme`, the Light / Dark / System theme engine.
+`75` definitions still raise `NotTranscribed` (`8` whole-body, `67` branch), and the barrier
+census still reads `1165` built, `1800` refuses and `10` unresolved over `2,975` methods.
+Both refusal pins hold across this batch, so the net change in refusing definitions is zero.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts
