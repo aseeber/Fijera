@@ -58,7 +58,7 @@ who opens it and is told *which* statement is missing has learned something a gr
 button cannot tell them. `mousePressed:2705-2709` shows it on a right-click anywhere in the
 frame and `actionPerformed:245-248` shows it under the `More »` button; both are here.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -70,6 +70,7 @@ from PySide6.QtWidgets import (
 )
 
 from pyfiji.ij1 import executer, gui, imagej, roi_manager
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
@@ -134,6 +135,7 @@ class RoiManagerWindow(PlugInFrame):
         # arm and is not taken. `:126-129` are the four listeners; the one that is built is
         # the selection listener, `valueChanged:2838-2880`.
         self.list.itemSelectionChanged.connect(self._value_changed)   # :126
+        self.list.installEventFilter(self)
 
         #: `:52`'s `Button moreButton`, kept because `actionPerformed:243-246` reads its
         #: location to place the popup under it.
@@ -346,6 +348,18 @@ class RoiManagerWindow(PlugInFrame):
             return
         self.manager.item_state_changed("labels", state)
 
+    def eventFilter(self, obj, event):
+        """Delete selected ROIs on `Delete`/`Backspace` when the list has focus."""
+        if (obj is self.list
+                and event.type() == QEvent.KeyPress
+                and event.key() in (Qt.Key_Delete, Qt.Key_Backspace)
+                and not (event.modifiers()
+                         & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))):
+            if self.list.count() > 0 and bool(self.list.selectedItems()):
+                self._action_performed("Delete")
+            return True
+        return super().eventFilter(obj, event)
+
     def _value_changed(self):
         """`valueChanged(ListSelectionEvent)`'s near end, RoiManager.java:2838-2880.
 
@@ -354,8 +368,10 @@ class RoiManagerWindow(PlugInFrame):
         """
         if self._updating:
             return
-        self.manager.value_changed(
-            [self.list.row(item) for item in self.list.selectedItems()])
+        selected = [self.list.row(item) for item in self.list.selectedItems()]
+        self.manager.value_changed(selected)
+        if len(selected) > 1:
+            IJ.show_status(f"{len(selected)}/{self.list.count()} ROIs selected")
 
     # -- the two `PlugInFrame` overrides, :2660-2683 and :2884-2892 -------
     def close(self):
