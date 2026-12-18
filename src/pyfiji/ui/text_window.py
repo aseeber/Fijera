@@ -60,6 +60,7 @@ and have no counterpart while there is no bar to scale.
 """
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -73,6 +74,7 @@ from PySide6.QtWidgets import (
 from pyfiji.ij1 import text_window
 from pyfiji.ij1.text_panel import TextPanel
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
@@ -127,6 +129,9 @@ class TextWindow(QWidget):
     brings a menu bar, a status bar and a central-widget contract, and the menu bar it would
     bring is not the one `addMenuBar` builds.
     """
+
+    #: True while the Dark stylesheet is on the table, so Light clears it only when needed.
+    _themed_dark = False
 
     def __init__(self, title, headings, lines, width, height, parent=None):
         """`TextWindow(String title, String headings, ArrayList text, int w, int h)`,
@@ -207,6 +212,8 @@ class TextWindow(QWidget):
         self.is_results_table = is_results_table
         self._add_menu_bar()                                    # :105
         self._set_font()                                        # :106
+        theme.subscribe(self.apply_theme)                       # weakly held; no counterpart
+        self.apply_theme(theme.current_theme())
         WindowManager.add_window(self)                          # :107
         geometry = text_window.remembered_geometry(title)       # :108-122
         if geometry is not None:                                # :123
@@ -275,6 +282,8 @@ class TextWindow(QWidget):
         self.table = self._build_table()                        # :146, add("Center", ...)
         outer.addWidget(self.table)
         self.text_panel.parent = self                           # :146, and AWT's getParent()
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
         # `:145` textPanel.addKeyListener(IJ.getInstance()) — AWT routing a key press to the
         # main window. `_create`'s comment on `:86`/`:89` is the same reading.
         opened, name = text_window.open_file(self.text_panel, path)      # :147
@@ -335,6 +344,41 @@ class TextWindow(QWidget):
         self._sync_columns(table)
         self._fill(table)
         return table
+
+    def apply_theme(self, spec):
+        """`theme.subscribe`'s callback. Light clears the sheet, so it is exactly the
+        unstyled table; Dark dresses the cells, header, corner and selection from the
+        palette so `Log` and `Results` read at AA contrast and flip live."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            table = self.table
+            if spec.name != "dark":
+                if self._themed_dark:
+                    table.setStyleSheet("")
+                    self._themed_dark = False
+                return
+
+            def rgb(c):
+                return f"rgb({c[0]}, {c[1]}, {c[2]})"
+
+            base, text = rgb(spec.palette_base), rgb(spec.palette_text)
+            head, head_text = rgb(spec.palette_button), rgb(spec.palette_button_text)
+            table.setStyleSheet(
+                f"QTableWidget {{ background-color: {base}; color: {text};"
+                f" alternate-background-color: {rgb(spec.palette_alternate_base)};"
+                f" gridline-color: {rgb(spec.palette_mid)};"
+                f" selection-background-color: {rgb(spec.palette_highlight)};"
+                f" selection-color: {rgb(spec.palette_highlighted_text)}; }}"
+                f"QHeaderView::section {{ background-color: {head}; color: {head_text};"
+                f" border: 1px solid {rgb(spec.palette_mid)}; padding: 2px 4px; }}"
+                f"QTableCornerButton::section {{ background-color: {head};"
+                f" border: 1px solid {rgb(spec.palette_mid)}; }}"
+            )
+            self._themed_dark = True
+            # `_add_menu_bar` builds no Qt menu bar, so there is nothing to dress there.
+        except RuntimeError:
+            pass
 
     def _sync_columns(self, table):
         """The columns, re-read off the panel — `TextCanvas.paint`'s `iColCount`/`sColHead`.
