@@ -145,12 +145,16 @@ true.
 """
 import csv
 import ctypes as C
-import ctypes.wintypes as W
 import difflib
 import os
 import pathlib
 import sys
 import time
+
+try:
+    import ctypes.wintypes as W
+except (ImportError, ValueError, AttributeError):
+    W = None
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

@@ -286,6 +286,36 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_duplicator.py",
     "tests/test_workflows_smoke.py",
     "tests/test_cli_scripts.py",
+    # Admitted in Stage 16 (W79-1): 6 of 6 candidates verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (89 passed,
+    # 0 failures, 0 skips; per-file native wall 0.59-0.95 s: test_command_survey 8 passed,
+    # test_menutree 7, test_gitattributes_lf_pins 2, test_samples_survey 6, test_smfret_reference
+    # 23, test_command_effects_join 43). Four earlier rejections were unblocked in Wave 78:
+    # test_menutree (Stage 15: module-level WinDLL) by the w78-2 capability guards in
+    # menupopup/menutree, test_samples_survey and test_smfret_reference by the w78-3
+    # .gitattributes -text/LF pins plus blockio re-verification, and test_command_effects_join
+    # (Stage 14: CRLF-sensitive --check, skipif guards) by the w78-3 -text pins with
+    # command-effects.a.tsv git-tracked, so its skipif guards are False on a fresh clone.
+    "tests/test_command_survey.py",
+    "tests/test_menutree.py",
+    "tests/test_gitattributes_lf_pins.py",
+    "tests/test_samples_survey.py",
+    "tests/test_smfret_reference.py",
+    "tests/test_command_effects_join.py",
+    # Admitted in Stage 17 (W90-1): 11 pure-offline, zero-Qt Batch AG files verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (0 failures,
+    # 0 skips).
+    "tests/test_api_bench_layerb2.py",
+    "tests/test_tracking_msd_equivalence.py",
+    "tests/test_pipeline_expand_contracts.py",
+    "tests/test_pipeline_yaml_malformed.py",
+    "tests/test_pipeline_resume_set_contracts.py",
+    "tests/test_readers_malformed_headers.py",
+    "tests/test_readers_nrrd_edge_cases.py",
+    "tests/test_writers_degenerate_inputs.py",
+    "tests/test_doctor_diagnostics_edges.py",
+    "tests/test_scripting_shim_parity.py",
+    "tests/test_morphology3d_degenerate_inputs.py",
 )
 
 
@@ -388,7 +418,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 352, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 369, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

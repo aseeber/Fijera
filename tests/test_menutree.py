@@ -43,3 +43,30 @@ def test_check_failure():
 def test_each_gate_reports_apart():
     bad = menutree.findings({"a.tsv": False}, False, {"a.tsv": False})
     assert _tags(bad) == ["origins-failed", "parks-failed", "check-failed"]
+
+
+def test_imports_on_an_interpreter_without_windows_ctypes():
+    """`menupopup` and `menutree` import where `ctypes` has no Windows half."""
+    import subprocess
+
+    root = Path(__file__).resolve().parent.parent
+    code = (
+        "import ctypes, sys\n"
+        "for n in ('WinDLL', 'WINFUNCTYPE'):\n"
+        "    if hasattr(ctypes, n):\n"
+        "        delattr(ctypes, n)\n"
+        "sys.modules.pop('ctypes.wintypes', None)\n"
+        "sys.modules['ctypes.wintypes'] = None\n"
+        f"sys.path[:0] = [{str(root / 'tools')!r}, {str(root / 'src')!r}]\n"
+        "import menupopup, menutree\n"
+        "assert menutree.findings() == []\n"
+        "assert len(menutree.findings({'a.tsv': False}, True, {})) == 1\n"
+        "try:\n"
+        "    menupopup.u32.GetDC(0)\n"
+        "except OSError:\n"
+        "    pass\n"
+        "else:\n"
+        "    raise SystemExit('GetDC did not raise OSError')\n"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

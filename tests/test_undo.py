@@ -701,8 +701,9 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
             Commands().run(arg)
         assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"
     assert Commands().run("ij") is None
-    with pytest.raises(NotTranscribed, match=r"Commands\.run"):
-        Commands().run("<no-such-argument>")
+    # Batch AF (Waves 82-85, w82-1) retired Commands.run's PyFiji-only terminal raise to match
+    # Commands.java:17-48's silent fall-through (verified via headless jjs on ij-1.54p.jar).
+    assert Commands().run("<no-such-argument>") is None
 
 
 def test_an_unregistered_label_is_still_a_silent_no_op():

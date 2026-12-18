@@ -267,7 +267,10 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
     gc.collect()
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
-    gc.collect()
+    if clear_marshal or any(_is_valid(w) for w in qapp.topLevelWidgets()):
+        gc.collect()
+        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        qapp.processEvents()
     if clear_marshal and sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
         qapp.quit()
         qapp.processEvents()

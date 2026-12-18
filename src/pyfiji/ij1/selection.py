@@ -99,7 +99,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round_to_int
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `createSelectionFromMask:657-661` — the four lines of `IJ.error`'s message, joined with
@@ -131,7 +130,11 @@ class Selection:
         self.imp = None
 
     def run(self, arg):
-        """`run(String)`, Selection.java:29-84 — the twenty-one-way chain."""
+        """`run(String)`, Selection.java:29-84 — the twenty-one-way chain.
+
+        An unknown argument on a live image falls through silently and returns, matching
+        Selection.java:29-84, which has no trailing `else`.
+        """
         # `WindowManager.getCurrentImage()`. A property here rather than a getter, which is
         # #613's ruling on that class: ij1's `currentImage` is a static field and
         # `ij1/window_manager.py` reads it the other way round.
@@ -193,9 +196,9 @@ class Selection:
             return self.enlarge(self.imp)                         # :81
         if arg == "rect":                                         # :82
             return self.fit_rectangle(self.imp)                   # :83
-        raise NotTranscribed(
-            f"ij.plugin.Selection has no {arg!r} argument: Selection.java:29-84 is a chain "
-            "of twenty-one and this is none of them")
+        # No trailing `else` in Selection.java:29-84: an unknown argument on a live image
+        # falls through the ladder, does nothing and returns quietly.
+        return
 
     def restore_roi(self, imp):
         """`imp.restoreRoi()`, Selection.java:48-49 -> ImagePlus.java:2261-2291."""

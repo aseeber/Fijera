@@ -117,6 +117,14 @@ branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). Th
 scope that always raises. Use the live call graph and docstring censuses for current
 counts and refusal paths.
 
+Post-Wave-45 update (Batch AF, Waves 82–85): the `port_barrier` census now scans `385` modules
+(`8,945` definitions) and finds `75` definitions that can raise `NotTranscribed` (`8`
+whole-body, `67` branch; down from `81/8`). The barrier census reads `1165` built, `1800`
+refuses and `10` unresolved over `2,975` methods (`ContrastEnhancer._reset_masked` flipped
+`refuses -> built`). The six retired branch refusals in `Commands.run`, `OverlayCommands.run`,
+`Selection.run`, `Clipboard.run`, `plugin_filter_runner._reset_outside_mask` and
+`RankFilters.run` were each verified against headless `jjs` on `ij-1.54p.jar`.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts
@@ -149,6 +157,12 @@ whole-body refusals. Several supported paths shared a single refusal helper.
   whole-body refusals unchanged. The same waves fixed TIFF numeric handling
   (`opener.py`) and RGB16 and grayscale PNG parity. Those are fidelity fixes, not
   refusal drops.
+
+- Batch AF (Waves 82–85) retired 6 branch refusals, each verified against headless `jjs`
+  on `ij-1.54p.jar`: `Commands.run`, `OverlayCommands.run`, `Selection.run`, `Clipboard.run`,
+  `plugin_filter_runner._reset_outside_mask` and `RankFilters.run`. That lowers
+  `port_barrier.REFUSING_DEFS` from `81` to `75` (`WHOLE_BODY_REFUSALS` flat at `8`), and
+  `ContrastEnhancer._reset_masked` flips `refuses -> built` (`1164/1801/10 -> 1165/1800/10`).
 
 Earlier retirements include the following.
 

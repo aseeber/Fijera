@@ -20,6 +20,7 @@ CLI usage::
     python benchmarks/api_bench.py --suite all --json
     python benchmarks/api_bench.py --suite bioimaging --json
     python benchmarks/api_bench.py --suite core --json results.json
+    python benchmarks/api_bench.py --suite layerb2 --json
 """
 from __future__ import annotations
 
@@ -43,7 +44,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-VALID_SUITES = ("default", "core", "bioimaging", "all")
+VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1174,6 +1175,159 @@ def _bench_fourier() -> ApiBenchRow:
     )
 
 
+def _bench_filaments() -> ApiBenchRow:
+    """Measure `trace_filament` along a deterministic bright diagonal ridge on a 64x64 image."""
+    from pyfiji import api
+
+    h, w = 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    # Ridge along y = x: Gaussian profile on the perpendicular distance.
+    dist = np.abs(yy - xx) / np.sqrt(2.0)
+    image = (10.0 + 200.0 * np.exp(-(dist**2) / (2.0 * 1.5**2))).astype(np.float32)
+    start, end = (6, 6), (57, 57)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    path, cost = api.trace_filament(image, start, end, ridge_sigma=1.0, cost_power=2.0)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    path = np.asarray(path)
+    off_ridge = float(np.max(np.abs(path[:, 0] - path[:, 1]))) if len(path) else float("inf")
+    if len(path) < 2 or not np.isfinite(float(cost)) or off_ridge > 3.0:
+        raise AssertionError(
+            f"filaments check failed: n={len(path)}, cost={cost}, off_ridge={off_ridge}"
+        )
+
+    return ApiBenchRow(
+        name="filaments",
+        operation="api.trace_filament(64x64 diagonal ridge, ridge_sigma=1.0)",
+        wall_ms=wall_ms,
+        throughput=f"{(h * w / 1e6) / max(wall_ms / 1000.0, 1e-6):.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"path_len={len(path)}, cost={float(cost):.3f}, max_off_ridge={off_ridge:.1f} px",
+    )
+
+
+def _bench_registration() -> ApiBenchRow:
+    """Measure `register_rigid_stack` on a 3-frame synthetic stack with a small angle sweep."""
+    from pyfiji import api
+
+    h, w = 48, 48
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    frames = []
+    for dy, dx in ((0, 0), (2, -1), (-1, 2)):
+        blob = np.exp(-((yy - 24.0 - dy) ** 2 + (xx - 20.0 - dx) ** 2) / (2.0 * 4.0**2))
+        blob += 0.6 * np.exp(-((yy - 14.0 - dy) ** 2 + (xx - 32.0 - dx) ** 2) / (2.0 * 3.0**2))
+        frames.append(100.0 * blob)
+    stack = np.stack(frames).astype(np.float32)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    aligned, transforms = api.register_rigid_stack(
+        stack, reference_index=0, angle_range=(-4.0, 4.0), angle_step=2.0
+    )
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    aligned = np.asarray(aligned)
+    if aligned.shape != stack.shape or len(transforms) != stack.shape[0]:
+        raise AssertionError(
+            f"registration check failed: aligned={aligned.shape}, n_transforms={len(transforms)}"
+        )
+    err_before = float(np.mean(np.abs(stack[1:] - stack[0])))
+    err_after = float(np.mean(np.abs(aligned[1:] - aligned[0])))
+    if not np.isfinite(err_after) or err_after > err_before:
+        raise AssertionError(f"registration did not reduce error: {err_before:.3f}->{err_after:.3f}")
+
+    mpix_s = (stack.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="registration",
+        operation="api.register_rigid_stack(3x48x48, angles -4..4 step 2)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"mean_abs_err {err_before:.3f}->{err_after:.3f}, n_transforms={len(transforms)}",
+    )
+
+
+def _bench_spectral() -> ApiBenchRow:
+    """Measure `unmix_spectral` (NNLS) on a 3-channel, 2-fluorophore 32x32 synthetic stack."""
+    from pyfiji import api
+
+    h, w = 32, 32
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    a = 100.0 * np.exp(-((yy - 10.0) ** 2 + (xx - 10.0) ** 2) / (2.0 * 5.0**2))
+    b = 80.0 * np.exp(-((yy - 22.0) ** 2 + (xx - 22.0) ** 2) / (2.0 * 5.0**2))
+    sources = np.stack([a, b])  # (n_fluorophores, H, W)
+    mixing = np.array([[0.8, 0.1], [0.15, 0.3], [0.05, 0.6]], dtype=np.float64)  # (n_channels, n_fluors)
+    stack = np.tensordot(mixing, sources, axes=([1], [0])).astype(np.float32)  # (3, H, W)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    unmixed, residual = api.unmix_spectral(stack, mixing, method="nnls", n_iter=50)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    unmixed = np.asarray(unmixed)
+    recovered = float(np.max(np.abs(unmixed - sources.astype(unmixed.dtype)))) if unmixed.shape == sources.shape else float("inf")
+    if not np.isfinite(float(residual)) or recovered > 5.0:
+        raise AssertionError(
+            f"spectral check failed: shape={unmixed.shape}, residual={residual}, max_err={recovered}"
+        )
+
+    mpix_s = (stack.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="spectral",
+        operation="api.unmix_spectral(3ch x 32x32 -> 2 fluorophores, nnls)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"residual={float(residual):.4g}, max_abs_err={recovered:.3f}",
+    )
+
+
+def _bench_profiling() -> ApiBenchRow:
+    """Measure `radial_profile` + `azimuthal_profile` on a 64x64 Gaussian spot."""
+    from pyfiji import api
+
+    h, w = 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    image = (255.0 * np.exp(-((yy - 32.0) ** 2 + (xx - 32.0) ** 2) / (2.0 * 10.0**2))).astype(
+        np.float32
+    )
+    center = (32.0, 32.0)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    radial = api.radial_profile(image, center=center, max_radius=30.0, bin_width=1.0)
+    angles, values = api.azimuthal_profile(image, center=center, r_min=0.0, r_max=20.0, n_bins=36)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    profile = np.asarray(radial.profile, dtype=np.float64)
+    values = np.asarray(values, dtype=np.float64)
+    finite = profile[np.isfinite(profile)]
+    if len(finite) < 10 or finite[0] <= finite[-1] or len(angles) != 36 or not np.all(np.isfinite(values)):
+        raise AssertionError(
+            f"profiling check failed: n_radial={len(finite)}, n_angles={len(angles)}"
+        )
+
+    mpix_s = (2 * h * w / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="profiling",
+        operation="api.radial_profile + api.azimuthal_profile (64x64 Gaussian)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"radial {finite[0]:.1f}->{finite[-1]:.1f}, azimuthal_sd={float(np.std(values)):.3f}",
+    )
+
+
 def _pyside6_modules() -> set[str]:
     """Return currently loaded `PySide6` module names."""
     return {mod for mod in sys.modules if mod == "PySide6" or mod.startswith("PySide6.")}
@@ -1224,6 +1378,15 @@ def _run_bioimaging_rows() -> list[ApiBenchRow]:
     ]
 
 
+def _run_layerb2_rows() -> list[ApiBenchRow]:
+    return [
+        _bench_filaments(),
+        _bench_registration(),
+        _bench_spectral(),
+        _bench_profiling(),
+    ]
+
+
 def run_core_benchmarks() -> dict[str, Any]:
     """Execute the 5 core Python API & I/O benchmarks and confirm PySide6 was never imported."""
     return run_all_benchmarks(suite="core")
@@ -1263,6 +1426,16 @@ def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
             "suite": "core",
             "total_wall_ms": sum(r.wall_ms for r in core_rows),
             "benchmarks": core_dicts,
+        }
+
+    if suite == "layerb2":
+        b2_rows = _run_layerb2_rows()
+        display_free = _assert_display_free(qt_before)
+        return {
+            "display_free": display_free,
+            "suite": "layerb2",
+            "total_wall_ms": sum(r.wall_ms for r in b2_rows),
+            "benchmarks": [dataclasses.asdict(r) for r in b2_rows],
         }
 
     if suite == "bioimaging":
@@ -1393,7 +1566,8 @@ def main(argv: list[str] | None = None) -> int:
         "--suite",
         choices=VALID_SUITES,
         default="default",
-        help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, or all.",
+        help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, all, or layerb2 "
+        "(4 extra Layer-B rows: filaments, registration, spectral, profiling; outside the 22).",
     )
     parser.add_argument(
         "--json",

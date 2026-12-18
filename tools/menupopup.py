@@ -191,7 +191,6 @@ fade.
 """
 import csv
 import ctypes as C
-import ctypes.wintypes as W
 import itertools
 import os
 import sys
@@ -233,8 +232,60 @@ REFERENCE_SEPARATOR_INDEX = 4
 REFERENCE_ITEMS = ["8-bit", "16-bit", "32-bit", "8-bit Color", "-",
                    "Show Info...", "Properties...", "a disabled item", "Adjust"]
 
-u32 = C.WinDLL("user32", use_last_error=True)
-gdi = C.WinDLL("gdi32", use_last_error=True)
+try:
+    import ctypes.wintypes as W
+except (ImportError, ValueError, AttributeError):
+    class _NoWintypes:
+        """Stand-in for ctypes.wintypes off Windows, so the module imports."""
+
+        class RECT(C.Structure):
+            _fields_ = [("left", C.c_long), ("top", C.c_long),
+                        ("right", C.c_long), ("bottom", C.c_long)]
+
+        class POINT(C.Structure):
+            _fields_ = [("x", C.c_long), ("y", C.c_long)]
+
+        class SIZE(C.Structure):
+            _fields_ = [("cx", C.c_long), ("cy", C.c_long)]
+
+        BOOL = C.c_int
+        BYTE = C.c_ubyte
+        WORD = C.c_ushort
+        DWORD = C.c_ulong
+        LONG = C.c_long
+        UINT = C.c_uint
+        LPARAM = C.c_longlong
+        WPARAM = C.c_ulonglong
+        HANDLE = HWND = HDC = HMENU = HBRUSH = HBITMAP = HGDIOBJ = C.c_void_p
+        HINSTANCE = LPVOID = LPWSTR = LPCWSTR = C.c_void_p
+
+        def __getattr__(self, name):
+            return C.c_void_p
+
+    W = _NoWintypes()
+
+
+class _NoFn:
+    restype = argtypes = None
+
+    def __init__(self, name: str):
+        self._name = name
+
+    def __call__(self, *args, **kwargs):
+        raise OSError(f"{self._name}: Windows only")
+
+
+class _NoDll:
+    def __init__(self, name: str):
+        self._name = name
+
+    def __getattr__(self, fn: str):
+        return _NoFn(f"{self._name}.{fn}")
+
+
+_dll = C.WinDLL if hasattr(C, "WinDLL") else (lambda name, **_kw: _NoDll(name))
+u32 = _dll("user32", use_last_error=True)
+gdi = _dll("gdi32", use_last_error=True)
 
 # Handles are 64-bit. Without argtypes ctypes passes them as C int and a handle above
 # 2^31 raises OverflowError partway through a run, which looks like a bug in the
@@ -321,7 +372,7 @@ SMTO_ABORTIFHUNG = 0x0002
 MONITOR_DEFAULTTONEAREST = 0x0002
 MIIM_TYPE, MFT_SEPARATOR, MIIM_SUBMENU = 0x0010, 0x0800, 0x0004
 POPUP_CLASS = "#32768"
-ENUMPROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+ENUMPROC = getattr(C, "WINFUNCTYPE", C.CFUNCTYPE)(W.BOOL, W.HWND, W.LPARAM)
 
 
 class MONITORINFO(C.Structure):

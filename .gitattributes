@@ -61,3 +61,15 @@ docs/python-support.md -text
 SUPPORT.md -text
 CITATION.cff -text
 pyproject.toml -text
+
+# `hel1_spotf_finding.canonical.json` is hashed as raw bytes by
+# `tests/test_smfret_reference.py` against the manifest's `canonical_sha256`, and the six
+# `docs/wayfinder/command-effects*.tsv` files are read with `newline=""` by
+# `tools/command_effects_join.py --check` and compared verbatim. Under
+# `core.autocrlf=true` a checkout would rewrite them to CRLF and the digest / byte
+# comparison would fail on that clone only.
+#
+# `tests/test_gitattributes_lf_pins.py` asserts these lines exist and the bytes are LF.
+docs/wayfinder/smfret-reference/hel1_spotf_finding.canonical.json -text
+docs/wayfinder/command-effects*.tsv -text
+.gitattributes -text

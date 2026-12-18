@@ -620,7 +620,7 @@ def test_a_macro_driven_paste_blits_and_a_clicked_one_floats():
 # ---------------------------------------------------------------------------
 
 @needs_tree
-def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left():
+def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left(monkeypatch):
     """`Clipboard.run`'s dispatch against this module's, argument for argument.
 
     The six ij1 tests are the six menu arguments. PyFiji built five until #527 and `paste` was
@@ -643,10 +643,14 @@ def test_the_ladder_answers_all_six_of_ij1s_arms_and_only_ij1s_dead_end_is_left(
     ours = set(re.findall(r'arg == "([a-z]+)"', port.split('arg = "spaste"')[1]))
     assert ours == ij1_arms
 
-    # `spaste` is the one string that reaches the raise, and it is the string ij1's own rewrite
-    # block writes — so what is left unanswered here is a defect of ij1's and not a gap.
-    with pytest.raises(NotTranscribed, match="has no built arm for 'spaste'"):
-        clipboard.Clipboard().run("spaste")
+    # `spaste` (what alt+Paste rewrites to) and any unknown argument fall off the end of ij1's
+    # ladder in silence (`Clipboard.java:39`), and the port reproduces that no-op.
+    assert clipboard.Clipboard().run("spaste") is None
+    assert clipboard.Clipboard().run("nosucharg") is None
+    with monkeypatch.context() as mp:
+        mp.setattr(type(IJ), "alt_key_down", lambda self: True)
+        assert clipboard.Clipboard().run("paste") is None  # rewritten to "spaste", no arm
+    assert "alt_key_down" not in IJ.__dict__
 
 
 @needs_tree

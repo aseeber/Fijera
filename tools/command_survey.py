@@ -4333,7 +4333,7 @@ PRE_TABLE = ("the popup installer's", "the repeat slot")
 
 #: Registered labels no row this bar draws carries, **less** the ones ij1 puts in its own command
 #: table with no row anywhere. Those are derived rather than counted here —
-#: `command-inventory-orphans.tsv` is the measurement of exactly that, and `headline_findings`
+#: `command-inventory-orphans.tsv` is the measurement of exactly that, and `findings`
 #: asserts the two halves against it.
 #:
 #: Six today, every one a `File ▸ Open Samples` row a Fiji install contributes: `URLOpener`
@@ -4377,7 +4377,7 @@ def running_rows(ours, commands):
     one invocation, for as long as `is_built` has had a per-label answer.
 
     So an equality assertion between the two *derivations* would now be one that cannot fail,
-    which is #237's complaint about `report_backlog`'s old partition claim. What `headline_findings`
+    which is #237's complaint about `report_backlog`'s old partition claim. What `findings`
     grades instead is the **printed numeral** against this function — the only side of the defect
     that was ever free to be wrong, and the side that was.
     """
@@ -4415,7 +4415,7 @@ def headline(ours, commands, ref_paths):
     correction folded into the second: a registration no row carries has no row to count, so it
     is a label count, printed on its own line and said there to be one.
 
-    Returned rather than printed so `headline_findings` can be handed a corrupted copy — the
+    Returned rather than printed so `findings` can be handed a corrupted copy — the
     `fiji_locks` shape `docs/agents/testing-instruments.md` prescribes, and the only way a clause
     over a *printed figure* can be told from its own deletion.
     """
@@ -4427,7 +4427,7 @@ def headline(ours, commands, ref_paths):
     }
 
 
-def headline_findings(figures, ours, commands, orphans, unshown_ratchet=REGISTERED_UNSHOWN):
+def findings(figures, ours, commands, orphans, unshown_ratchet=REGISTERED_UNSHOWN):
     """What is wrong with the headline's figures — one tagged string per clause, `findings()`-style.
 
     Five clauses, and each one's right-hand side is derived by a route the figure did not take,
@@ -4458,11 +4458,10 @@ def headline_findings(figures, ours, commands, orphans, unshown_ratchet=REGISTER
     source in `tests/test_menus.py` rather than trusted, which is `report_ruled_rows`' argument for
     `NO_FAITHFUL_FORM` one function over.
 
-    **Not named `findings()`, and that is deliberate.** `tools/check_clauses.py` pairs a seam with
-    `tests/test_<tool>.py`; this tool has none, sits in that tool's `NO_TEST_FIRST` residue, and a
-    `findings()` here would claim the whole of a nine-pane, 3600-line survey while covering one
-    paragraph of it. These five are graded by `tests/test_menus.py`, which is already this file's
-    test module in everything but the filename.
+    **This is now the `findings()` seam `tools/check_clauses.py` sweeps.** It pairs a seam with
+    `tests/test_<tool>.py`, and `tests/test_command_survey.py` exists, so each clause here is
+    held to a plant that fires it alone. `tests/test_menus.py` still grades the same function
+    against the real tree.
     """
     out = []
     carried = {}
@@ -4537,7 +4536,7 @@ def report_headline(report, figures, ours, commands, ref):
     report.note("rows an install contributes and this bar does not draw. A click reaches "
                 "none of them.")
 
-    bad = headline_findings(figures, ours, commands, orphans)
+    bad = findings(figures, ours, commands, orphans)
     if bad:
         for line in bad:
             report.fail(line)

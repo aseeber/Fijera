@@ -599,6 +599,23 @@ The validator reads the saved JSON offline, checks counts and the correspondence
 between conformance rows, and records SHA-256 digests of the input files. See the
 [manifest fields](../docs/bench-contracts.md#reproducibility-manifest).
 
+## Extra Layer-B Rows (`benchmarks/api_bench.py --suite layerb2`)
+
+`--suite layerb2` is a separate, display-free suite of four extra Layer-B rows. It is not
+part of `default`, `all`, `core` or `bioimaging`, whose row counts do not change. Its
+payload has `suite: "layerb2"` and no `bioimaging_benchmarks` key.
+
+| Row | Entry point(s) |
+| --- | --- |
+| `filaments` | `api.trace_filament` on a 64x64 diagonal ridge |
+| `registration` | `api.register_rigid_stack` on a 3x48x48 stack, angles -4 to 4 step 2 |
+| `spectral` | `api.unmix_spectral` (NNLS), 3 channels to 2 fluorophores |
+| `profiling` | `api.radial_profile` + `api.azimuthal_profile` on a 64x64 Gaussian |
+
+```bash
+python benchmarks/api_bench.py --suite layerb2 --json
+```
+
 ## IJ1 Macro Engine Bugs Fixed From This Corpus
 
 Probing these macro idioms against headless ImageJ 1.54p uncovered two genuine Windows/POSIX

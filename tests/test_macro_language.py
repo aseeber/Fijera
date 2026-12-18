@@ -1667,7 +1667,6 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
 
     from pyfiji.ij1 import selection
     from pyfiji.ij1.image_plus import ImagePlus
-    from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1.window_manager import WindowManager
 
     source = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin"
@@ -1696,9 +1695,9 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
     try:
         sel.run("all")
         assert imp.roi.bounds_rect() == (0, 0, 9, 6)
-        with pytest.raises(NotTranscribed) as unknown:
-            sel.run("nosuchthing")
-        assert "none of them" in str(unknown.value)
+        roi_before = imp.roi
+        assert sel.run("nosuchthing") is None     # Selection.java:29-84: no trailing else
+        assert imp.roi is roi_before
     finally:
         WindowManager.set_current_image(None)
 

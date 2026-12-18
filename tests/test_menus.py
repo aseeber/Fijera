@@ -4231,20 +4231,19 @@ def test_repeat_command_is_answered_by_the_click_constructor_and_is_not_an_excep
 #
 # Nothing graded it. `report.note` prints and asserts nothing, and the pane's other assertions
 # ask whether PyFiji invents a label or misplaces a row. So the figures come out of
-# `command_survey.headline()` as a dict now, and `headline_findings()` grades the dict against
+# `command_survey.headline()` as a dict now, and `findings()` grades the dict against
 # derivations that did not produce it — which is the only way a clause over a *printed number*
 # can be told from its own deletion.
 #
-# One plant per clause. `command_survey` has no `tests/test_command_survey.py` and is in
-# `check_clauses.NO_TEST_FIRST`; giving it one would move that pin, put the tool in `SEAM_OWED`,
-# and oblige a `findings()` over all nine panes. This module already imports the tool and pins
-# its partition, so this is where the clauses are graded.
+# One plant per clause. `command_survey` has a `tests/test_command_survey.py` now, offline over
+# synthetic rows; this module imports the tool and pins its partition, so the same clauses are
+# also graded here against the real tree.
 # ======================================================================================
 
 def _headline_tags(figures, ours, commands, orphans, **kw):
-    """The tags `headline_findings` raises, so a plant can assert *this clause, alone*."""
+    """The tags `findings` raises, so a plant can assert *this clause, alone*."""
     return {f.split(":", 1)[0]
-            for f in command_survey.headline_findings(figures, ours, commands, orphans, **kw)}
+            for f in command_survey.findings(figures, ours, commands, orphans, **kw)}
 
 
 def _real_headline():

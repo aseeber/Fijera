@@ -1984,13 +1984,10 @@ def _accumulates(value: ast.AST, name: str) -> bool:
 _STR_SUBSCRIPT = re.compile(r"\[\s*[rRuU]*['\"]")
 
 
-@functools.lru_cache(maxsize=512)
 def _parse(src: str) -> ast.AST:
-    """One `ast.parse` shared by `_scan_cached` and `_scan_reads_of` (bounded, so memory is too).
-
-    Safe to share because nothing here mutates a parsed node: every table keys on `id(node)` and
-    every other use only reads attributes.
-    """
+    """`ast.parse`, deliberately NOT cached: a cached `ast.Module` is hundreds of thousands of
+    GC-tracked nodes held for the life of the process, and every later `gc.collect()` pays for them.
+    Both callers cache their own `__slots__` results, which hold no AST node."""
     return ast.parse(src)
 
 

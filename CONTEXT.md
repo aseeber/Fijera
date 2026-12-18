@@ -5716,7 +5716,7 @@ partition claim wearing a fix's clothes. The number that was free to be wrong is
 `report.note` interpolates, and nothing that re-derives it can see it.
 
 **So the figures leave the printer as data.** `headline()` returns the four numerals as a dict and
-`headline_findings()` takes that dict as an argument, so a test hands it a corrupted copy and the
+`findings()` takes that dict as an argument, so a test hands it a corrupted copy and the
 clause fires -- the `fiji_locks` shape `docs/agents/testing-instruments.md` prescribes, arriving
 from the direction that makes it unavoidable rather than tidy. Planted with this ticket's own
 defect (`runs` put back to a count of built labels) the clause fires and nothing else does.
@@ -5737,4 +5737,4 @@ it. #286's own body predicted 417 there -- a third unit again, the registered la
 drawn. Where two units coincide, the wrong one is invisible until the populations differ, so say
 which unit each figure is in rather than trusting the arithmetic to keep agreeing.
 
-`tools/command_survey.py`'s `headline`/`headline_findings`, `tests/test_menus.py`.
+`tools/command_survey.py`'s `headline`/`findings`, `tests/test_menus.py`.

@@ -31,9 +31,11 @@ and **wrong for all 36 of its collisions**. So the tests assert the two halves s
 """
 from __future__ import annotations
 
+import ast
 import collections
 import copy
 import functools
+import gc
 import pathlib
 import sys
 
@@ -1373,3 +1375,24 @@ def test_scan_reads_sees_a_lossy_build_inside_an_async_def():
     assert [(r.func, r.kind) for r in reads] == [("build", "index"), ("build", "default")]
     lossy, _ = jk._scan(src, "t")
     assert [s.func for s in lossy] == ["build"]
+
+
+def test_no_parsed_tree_outlives_a_call(monkeypatch):
+    """`_parse` once sat behind an `lru_cache`, which held up to 512 `ast.Module`s -- millions of
+    GC-tracked nodes -- for the life of the process, and every later `gc.collect()` (pytest's Qt
+    module teardown, 200 ms each) paid for them. Both callers cache `__slots__` results instead."""
+    assert not hasattr(jk._parse, "cache_info")
+    jk._scan_cached.cache_clear()
+    jk._scan_reads_of.cache_clear()
+    # the module's own fixture memoises the `tools/` walk and `_read_scan` memoises its stamp,
+    # so go round both to scan for real
+    monkeypatch.setattr(jk._read_scan, "stamp", None)
+    gc.collect()
+    before_ids = {id(o) for o in gc.get_objects() if isinstance(o, ast.Module)}
+    jk.findings(jk.sites.__wrapped__(), jk.reads())
+    jk.accumulators.__wrapped__()
+    gc.collect()
+    leaked = [o for o in gc.get_objects() if isinstance(o, ast.Module) and id(o) not in before_ids]
+    assert leaked == []
+    for fn in (jk._scan_cached, jk._scan_reads_of):
+        assert fn.cache_info().currsize > 0
