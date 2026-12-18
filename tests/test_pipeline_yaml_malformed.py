@@ -9,6 +9,7 @@ import math
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 from pyfiji.ext.pipeline import (
@@ -191,6 +192,31 @@ def test_non_finite_spelled_strings_stay_str(tmp_path, s):
     out = load_pipeline(path)
     assert out == {"k": s, "l": [s]}
     assert type(out["k"]) is str
+
+
+def test_numpy_scalars_format_like_python_scalars():
+    assert _format_yaml_scalar(np.float64(1.5)) == "1.5"
+    assert _format_yaml_scalar(np.float32(2.5)) == "2.5"
+    assert _format_yaml_scalar(np.int64(7)) == "7"
+    assert _format_yaml_scalar(np.bool_(True)) == "true"
+    assert _format_yaml_scalar(np.float64("nan")) == ".nan"
+    assert _format_yaml_scalar(np.float64("inf")) == ".inf"
+    assert _format_yaml_scalar(np.float64("-inf")) == "-.inf"
+
+
+def test_numpy_scalars_round_trip_through_yaml(tmp_path):
+    spec = {
+        "f64": np.float64(1.5), "f32": np.float32(2.5), "i": np.int64(7),
+        "b": np.bool_(True), "n": np.float64("nan"), "p": np.float64("inf"),
+        "lst": [np.int64(1), np.float64(0.5)],
+    }
+    path = save_pipeline(spec, tmp_path / "np.yaml")
+    assert "np." not in path.read_text(encoding="utf-8")
+    out = load_pipeline(path)
+    assert out["f64"] == 1.5 and out["f32"] == 2.5 and out["i"] == 7 and out["b"] is True
+    assert math.isnan(out["n"]) and out["p"] == float("inf")
+    assert out["lst"] == [1, 0.5]
+    assert type(out["i"]) is int and type(out["f64"]) is float
 
 
 def test_saved_yaml_is_lf_only(tmp_path):

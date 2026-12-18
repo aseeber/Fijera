@@ -404,6 +404,8 @@ def _load_yaml_subset(text: str) -> dict[str, Any]:
 
 def _format_yaml_scalar(value: Any) -> str:
     """Format a scalar value safely for zero-dep YAML subset round-tripping."""
+    if isinstance(value, np.generic):
+        value = value.item()
     if value is None:
         return "null"
     if isinstance(value, bool):
@@ -556,7 +558,22 @@ def save_pipeline(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     normalized = _normalize_spec_dict(spec)
     if out_path.suffix.lower() == ".json":
-        text = json.dumps(normalized, indent=2, ensure_ascii=False) + "\n"
+        text = (
+            json.dumps(
+                normalized,
+                indent=2,
+                ensure_ascii=False,
+                allow_nan=False,
+                default=lambda o: (
+                    o.item()
+                    if isinstance(o, np.generic)
+                    else (_ for _ in ()).throw(
+                        TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
+                    )
+                ),
+            )
+            + "\n"
+        )
     else:
         text = "\n".join(_dump_yaml_lines(normalized)) + "\n"
     out_path.write_bytes(text.encode("utf-8"))
@@ -1592,6 +1609,10 @@ def _sha256_path(target: pathlib.Path) -> str | None:
 
 def _summarize_value_json(val: Any) -> Any:
     """Return a JSON-serializable summary for step outputs and provenance."""
+    if isinstance(val, np.generic):
+        val = val.item()
+    if isinstance(val, float) and not math.isfinite(val):
+        return None
     if val is None or isinstance(val, (bool, int, float, str)):
         return val
     if isinstance(val, pathlib.Path):
@@ -1629,11 +1650,11 @@ def pipeline_result_to_dict(result: PipelineResult) -> dict[str, Any]:
     return {
         "name": result.name,
         "dry_run": bool(result.dry_run),
-        "elapsed_ms": result.elapsed_ms,
-        "steps": result.steps,
-        "artifacts": dict(result.artifacts),
+        "elapsed_ms": _summarize_value_json(result.elapsed_ms),
+        "steps": [_summarize_value_json(s) for s in result.steps],
+        "artifacts": _summarize_value_json(dict(result.artifacts)),
         "outputs": {k: _summarize_value_json(v) for k, v in result.outputs.items()},
-        "provenance": result.provenance,
+        "provenance": _summarize_value_json(result.provenance),
     }
 
 
@@ -1649,7 +1670,8 @@ def _is_zarr_store(p: pathlib.Path) -> bool:
 def _write_report(result: PipelineResult, report_path: str | os.PathLike[str]) -> None:
     rp = pathlib.Path(report_path)
     rp.parent.mkdir(parents=True, exist_ok=True)
-    rp.write_bytes((json.dumps(pipeline_result_to_dict(result), indent=2) + "\n").encode("utf-8"))
+    text = json.dumps(pipeline_result_to_dict(result), indent=2, allow_nan=False) + "\n"
+    rp.write_bytes(text.encode("utf-8"))
 
 
 def _collect_existing_file_paths(value: Any) -> list[pathlib.Path]:
