@@ -1493,8 +1493,11 @@ class MainWindow(QWidget):
         All nine are cleared first and no image leaves them all clear, which is
         ij1's own behaviour (`Menus.java:1236-1247`) and not a fallback to 8-bit.
         """
+        if not shiboken6.isValid(self):
+            return
         for name, act in self._type_actions.items():
-            act.setChecked(name == label)
+            if shiboken6.isValid(act):
+                act.setChecked(name == label)
 
     def _open_command_finder(self, query):
         """`command_finder.show_listener` — runs on whatever thread the command is on.

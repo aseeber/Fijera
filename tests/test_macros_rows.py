@@ -1866,7 +1866,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **65 -> 64 by Batch 34 (2026-12-05, B34)**: one module retired its `Interpreter` refusal docstring.
     # **64 -> 63 by Batch 35 (2026-12-05, B35)** -> **65 by v0.5.0**.
     # **65 -> 66 by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
-    assert interpreter_hits == 66
+    # **66 -> 67 by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter` for `--batch` `MacroError` diagnostics.
+    assert interpreter_hits == 67
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2261,7 +2262,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(63, 59) -> (62, 58) by Batch 34 (2026-12-05, B34)**: retired `Histogram`/`Plot` `Recorder` and `Interpreter` refusal docstrings.
     # **(62, 58) -> (62, 57) by Batch 35 (2026-12-05, B35)** -> **(62, 59) by v0.5.0**.
     # **(62, 59) -> (62, 60) by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
-    assert (before, before_interp) == (62, 60)
+    # **(62, 60) -> (62, 61) by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter`.
+    assert (before, before_interp) == (62, 61)
     assert recorder_hits > interpreter_hits
 
 

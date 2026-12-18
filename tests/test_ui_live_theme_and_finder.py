@@ -1,6 +1,10 @@
 """Live theme.subscribe hooks, shiboken6.isValid guards, and CommandFinder navigation."""
 from __future__ import annotations
 
+import inspect
+import sys
+import types
+
 import numpy as np
 import pytest
 
@@ -21,6 +25,7 @@ from pyfiji.ij1 import (
     plot_window as ij1_pw,
     prefs,
 )
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import (
@@ -217,42 +222,76 @@ def test_status_bar_live_theme_updates_directly(qapp):
         bar.deleteLater()
 
 
+def _reset_mainwindow_hooks() -> None:
+    """Clear module-level ij1/ui listeners installed by MainWindow.__init__."""
+    for attr in list(vars(IJ)):
+        if attr.endswith("_listener") and not attr.startswith(("add_", "remove_")):
+            val = getattr(IJ, attr, None)
+            if val is not None and not isinstance(val, (types.ModuleType, type)):
+                setattr(IJ, attr, None)
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is None:
+            continue
+        if mod_name.startswith("pyfiji.ij1."):
+            for attr in list(vars(mod)):
+                if (
+                    not attr.endswith("_listener")
+                    or attr.startswith(("add_", "remove_"))
+                    or attr == "awt_listener"
+                ):
+                    continue
+                val = getattr(mod, attr, None)
+                if val is None or isinstance(val, (types.ModuleType, type)):
+                    continue
+                if inspect.isfunction(val) and getattr(val, "__module__", "").startswith(
+                    "pyfiji.ij1."
+                ):
+                    continue
+                setattr(mod, attr, None)
+        elif mod_name.startswith("pyfiji.ui.") and hasattr(mod, "_parent"):
+            mod._parent = None
+    WindowManager.reset()
+
+
 def test_deleted_widgets_survive_live_theme_switches_via_isvalid_guards(qapp):
-    pw_model = ij1_pw.PlotWindow(_sample_plot_with_maker("GuardPlot"))
-    pw_widget = ui_pw.PlotWindowWidget(pw_model)
+    try:
+        pw_model = ij1_pw.PlotWindow(_sample_plot_with_maker("GuardPlot"))
+        pw_widget = ui_pw.PlotWindowWidget(pw_model)
 
-    imp = ImagePlus("GuardImg", np.zeros((16, 16), dtype=np.uint8))
-    img_win = ImageWindow(qapp, imp)
+        imp = ImagePlus("GuardImg", np.zeros((16, 16), dtype=np.uint8))
+        img_win = ImageWindow(qapp, imp)
 
-    plot_win = ui_pw.PlotWindow(qapp, ij1_pw.PlotWindow(_sample_plot_with_maker("GuardPlotWin")))
+        plot_win = ui_pw.PlotWindow(qapp, ij1_pw.PlotWindow(_sample_plot_with_maker("GuardPlotWin")))
 
-    bar = StatusBar()
+        bar = StatusBar()
 
-    gd = ij1_gd.GenericDialog("GuardDialog")
-    gd.add_string_field("Field:", "Value", 16)
-    gd.add_message("Colored", color=(0, 0, 0))
-    gd._add_buttons()
-    gd.layout(ui_gd.measurer())
-    dlg = ui_gd.Ij1Dialog(gd)
+        gd = ij1_gd.GenericDialog("GuardDialog")
+        gd.add_string_field("Field:", "Value", 16)
+        gd.add_message("Colored", color=(0, 0, 0))
+        gd._add_buttons()
+        gd.layout(ui_gd.measurer())
+        dlg = ui_gd.Ij1Dialog(gd)
 
-    main = MainWindow()
+        main = MainWindow()
 
-    victims = [pw_widget, plot_win, img_win, bar, dlg, main]
-    for w in victims:
-        if hasattr(w, "cleanup"):
-            w.cleanup()
-        w.close()
-        w.deleteLater()
+        victims = [pw_widget, plot_win, img_win, bar, dlg, main]
+        for w in victims:
+            if hasattr(w, "cleanup"):
+                w.cleanup()
+            w.close()
+            w.deleteLater()
 
-    _drain_deferred_deletes(qapp)
-    assert all(not shiboken6.isValid(w) for w in victims)
+        _drain_deferred_deletes(qapp)
+        assert all(not shiboken6.isValid(w) for w in victims)
 
-    # Calling apply_theme directly on dead wrappers AND broadcasting via theme.apply_theme
-    # must silently return without raising RuntimeError.
-    for w in victims:
-        w.apply_theme(theme.DARK_THEME)
-    theme.apply_theme("dark", qapp)
-    theme.apply_theme("light", qapp)
+        # Calling apply_theme directly on dead wrappers AND broadcasting via theme.apply_theme
+        # must silently return without raising RuntimeError.
+        for w in victims:
+            w.apply_theme(theme.DARK_THEME)
+        theme.apply_theme("dark", qapp)
+        theme.apply_theme("light", qapp)
+    finally:
+        _reset_mainwindow_hooks()
 
 
 def test_command_finder_navigation_and_feedback(qapp, monkeypatch):
