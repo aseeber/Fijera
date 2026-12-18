@@ -1,4 +1,4 @@
-"""The UI colour theme: a Light palette that *is* the measured Fiji one, and a Dark one.
+"""SCAFFOLDING — the UI colour theme: a Light palette that *is* the measured Fiji one, and a Dark one.
 
 **Light is not designed here, it is referenced.** Every Light value that has a source in
 the measured tree (`pyfiji.fiji_menubar`, `pyfiji.fiji_status_bar`, `pyfiji.ij1.imagej`)
