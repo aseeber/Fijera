@@ -316,6 +316,16 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_doctor_diagnostics_edges.py",
     "tests/test_scripting_shim_parity.py",
     "tests/test_morphology3d_degenerate_inputs.py",
+    # Admitted in Stage 18 (W96-1): 7 pure-offline, zero-Qt Batch AI files verified under both
+    # QT_QPA_PLATFORM=offscreen and native Windows with the CI-clone blockio plugin (0 failures,
+    # 0 skips).
+    "tests/test_class_census.py",
+    "tests/test_deconvolution_degenerate.py",
+    "tests/test_classify_degenerate.py",
+    "tests/test_auto_threshold_degenerate.py",
+    "tests/test_pathology_degenerate.py",
+    "tests/test_volumes_degenerate.py",
+    "tests/test_analysis3d_degenerate.py",
 )
 
 
@@ -418,7 +428,7 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 369, f"Tier-1 admission shrank to {len(files)} files"
+    assert len(files) >= 376, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

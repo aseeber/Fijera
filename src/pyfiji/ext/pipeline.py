@@ -20,6 +20,7 @@ import hashlib
 import heapq
 import inspect
 import json
+import math
 import os
 import pathlib
 import re
@@ -260,6 +261,8 @@ def _parse_yaml_scalar(raw: str) -> Any:
         return False
     if lower in ("null", "none", "~"):
         return None
+    if lower in (".nan", ".inf", "+.inf", "-.inf"):
+        return float("nan") if lower == ".nan" else float("-inf") if lower == "-.inf" else float("inf")
     if _INT_PATTERN.match(text):
         return int(text)
     if _FLOAT_PATTERN.match(text):
@@ -405,6 +408,10 @@ def _format_yaml_scalar(value: Any) -> str:
         return "null"
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, float) and math.isnan(value):
+        return ".nan"
+    if isinstance(value, float) and math.isinf(value):
+        return ".inf" if value > 0 else "-.inf"
     if isinstance(value, (int, float)):
         return repr(value)
     text = str(value)
@@ -414,6 +421,7 @@ def _format_yaml_scalar(value: Any) -> str:
     needs_quote = (
         text != text.strip()
         or lower in ("true", "false", "null", "none", "~")
+        or lower in (".nan", ".inf", "+.inf", "-.inf")
         or bool(_INT_PATTERN.match(text))
         or bool(_FLOAT_PATTERN.match(text))
         or text[0] in ("#", "-", "[", "{", '"', "'", "!", "&", "*", "|", ">", "%", "@", "`")
@@ -422,6 +430,7 @@ def _format_yaml_scalar(value: Any) -> str:
         or " #" in text
         or "\n" in text
         or "\\" in text
+        or "'" in text
     )
     if needs_quote:
         return json.dumps(text, ensure_ascii=False)
@@ -1485,7 +1494,7 @@ def _lookup_binding(token: str, bindings: Mapping[str, Any], variables: Mapping[
                 return obj[int(attr)]
             if isinstance(obj, Mapping) and attr in obj:
                 return obj[attr]
-            if hasattr(obj, attr):
+            if attr.isidentifier() and not attr.startswith("_") and hasattr(obj, attr):
                 return getattr(obj, attr)
         if base in variables and isinstance(variables[base], Mapping) and attr in variables[base]:
             return variables[base][attr]

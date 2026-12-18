@@ -577,6 +577,9 @@ def _solve_gated_lap(
     return links
 
 
+_MSD_DENSE_BIN_LIMIT = 1_000_000
+
+
 def compute_msd(
     track: Track,
     max_lag: int | None = None,
@@ -618,8 +621,13 @@ def compute_msd(
     xs = np.array([s.x for s in spots], dtype=np.float64)
     ys = np.array([s.y for s in spots], dtype=np.float64)
     zs = np.array([s.z for s in spots], dtype=np.float64)
-    sums = np.zeros(n_bins, dtype=np.float64)
-    counts = np.zeros(n_bins, dtype=np.int64)
+    # A sparse span (e.g. frames 0, 5, 50_000_000) must not allocate one bin per frame.
+    sparse = n_bins > _MSD_DENSE_BIN_LIMIT
+    sums_d: dict[int, float] = {}
+    counts_d: dict[int, int] = {}
+    if not sparse:
+        sums = np.zeros(n_bins, dtype=np.float64)
+        counts = np.zeros(n_bins, dtype=np.int64)
     for d in range(1, n):
         diffs = f[d:] - f[:-d]
         # For sorted frames min(f[i + d] - f[i]) is non-decreasing in d, so once the
@@ -635,8 +643,26 @@ def compute_msd(
         dz = zs[d:] - zs[:-d]
         d2 = (dx * dx + dy * dy + dz * dz)[mask] * px_sq
         valid = lags[mask]
-        sums += np.bincount(valid, weights=d2, minlength=n_bins)
-        counts += np.bincount(valid, minlength=n_bins)
+        if sparse:
+            lag_u, inv = np.unique(valid, return_inverse=True)
+            s_u = np.bincount(inv, weights=d2)
+            c_u = np.bincount(inv)
+            for lag_val, s_val, c_val in zip(
+                lag_u.tolist(), s_u.tolist(), c_u.tolist(), strict=True
+            ):
+                sums_d[lag_val] = sums_d.get(lag_val, 0.0) + s_val
+                counts_d[lag_val] = counts_d.get(lag_val, 0) + c_val
+        else:
+            sums += np.bincount(valid, weights=d2, minlength=n_bins)
+            counts += np.bincount(valid, minlength=n_bins)
+
+    if sparse:
+        if not counts_d:
+            return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
+        present_s = np.array(sorted(counts_d), dtype=np.float64)
+        s_p = np.array([sums_d[int(k)] for k in present_s], dtype=np.float64)
+        c_p = np.array([counts_d[int(k)] for k in present_s], dtype=np.float64)
+        return present_s * dt_val, s_p / c_p
 
     present = np.nonzero(counts)[0]
     if present.size == 0:

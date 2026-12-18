@@ -149,6 +149,38 @@ def test_missing_detached_data_file_raises(tmp_path):
         readers.open_nrrd(path)
 
 
+@pytest.mark.parametrize(
+    "df",
+    [
+        "../secret.raw",
+        "..\\secret.raw",
+        "/etc/passwd",
+        "\\rooted.raw",
+        "C:\\abs.raw",
+        "C:drive_rel.raw",
+        "\\\\server\\share\\x.raw",
+    ],
+)
+def test_detached_data_file_escaping_header_dir_raises(tmp_path, df):
+    (tmp_path / "secret.raw").write_bytes(bytes([1, 2, 3, 4]))
+    (tmp_path / "rooted.raw").write_bytes(bytes([1, 2, 3, 4]))
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    path = sub / "d.nrrd"
+    path.write_bytes(_header(f"data file: {df}"))
+    with pytest.raises(ValueError):
+        readers.open_nrrd(path)
+
+
+def test_detached_data_file_in_subdir_round_trip(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "pix.raw").write_bytes(bytes([1, 2, 3, 4]))
+    path = tmp_path / "d.nrrd"
+    path.write_bytes(_header("data file: sub/pix.raw"))
+    imp = readers.open_nrrd(path)
+    assert np.asarray(imp.processor().pixels).reshape(-1).tolist() == [1, 2, 3, 4]
+
+
 def test_no_qt_imported(tmp_path):
     # The shared pytest session may already hold PySide6 (conftest), so ask a fresh interpreter.
     path = _write(tmp_path, _header())

@@ -474,7 +474,14 @@ jobs:
             tests/test_writers_degenerate_inputs.py \
             tests/test_doctor_diagnostics_edges.py \
             tests/test_scripting_shim_parity.py \
-            tests/test_morphology3d_degenerate_inputs.py
+            tests/test_morphology3d_degenerate_inputs.py \
+            tests/test_class_census.py \
+            tests/test_deconvolution_degenerate.py \
+            tests/test_classify_degenerate.py \
+            tests/test_auto_threshold_degenerate.py \
+            tests/test_pathology_degenerate.py \
+            tests/test_volumes_degenerate.py \
+            tests/test_analysis3d_degenerate.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
