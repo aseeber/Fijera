@@ -85,6 +85,8 @@ executing the macro. It flags dynamic calls, unsupported commands and formats, a
 optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first, then
 `czifile`, which is included in `fijera[formats]`.
 
+The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `PyFiji_Prefs.txt` applies when neither the flag nor the variable is set.
+
 Until `v0.6.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
 ```bash
