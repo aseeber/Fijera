@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from pyfiji.ij1 import awt_listener, fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
-from pyfiji.ui import awt_events
+from pyfiji.ui import awt_events, theme
 from pyfiji.ui.canvas import Canvas, effective_dpr
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -140,8 +140,9 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         )
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
-        self.setStyleSheet(
-            f"background-color: rgb{image_window.IMAGE_WINDOW_BG};")
+        # Weakly held, so a closed window is not kept alive by the theme's list.
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
         # `ImagePlus.repaintWindow` and `StackWindow.setSlidersEnabled` are the
         # image's own two listener seams, and since #32 a command raises both from
         # its worker thread — so they arrive through the Marshal's signals rather
@@ -158,6 +159,18 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         m.animate.connect(self._animate_changed)
         m.geometry.connect(self._geometry_changed)
         self.refresh()
+
+    def apply_theme(self, spec):
+        """`theme.subscribe`'s callback. **Chrome only — never `self.canvas`'s pixels.**
+
+        The selector is scoped to this window's class, so the background cannot cascade
+        into a child (a `HistogramWindow`'s `Live` button, a `StackWindow`'s scrollbars).
+        """
+        self.setStyleSheet(
+            f"{type(self).__name__} {{ background-color: rgb{spec.image_window_bg}; }}")
+        if self.about_notice is not None:
+            self.about_notice.setStyleSheet(theme.about_notice_stylesheet(spec))
+        self.update()
 
     # -- ij.gui.ImageWindow, as ij.plugin.Zoom sees it (#295) --------------
     # Six readings and three calls, and `ij1/image_window.ImageWindow` is the second
@@ -722,10 +735,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         label.setWordWrap(True)
         label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         label.setFont(ij_font(self._ABOUT_NOTICE_FONT_PX))
-        label.setStyleSheet(
-            "background-color: #f4f4f4; color: #333333; "
-            "border-top: 1px solid #d0d0d0; padding: 4px 6px;"
-        )
+        label.setStyleSheet(theme.about_notice_stylesheet(theme.current_theme()))
         return label
 
     def _about_notice_height(self, canvas_w: int) -> int:
@@ -812,7 +822,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
 
     def paintEvent(self, _):
         qp = QPainter(self)
-        qp.fillRect(self.rect(), QColor(*image_window.IMAGE_WINDOW_BG))
+        spec = theme.current_theme()
+        qp.fillRect(self.rect(), QColor(*spec.image_window_bg))
         # SUBPIXEL ON PURPOSE — do not route this through
         # `pyfiji.ui.painter.text_antialias_on`. ImageWindow.drawInfo calls
         # Java2.setAntialiasedText(g, true) (ImageWindow.java:298), which sets
@@ -827,7 +838,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             # ImageWindow.drawInfo sets no font and inherits the Graphics default,
             # which the JDK fixes at Dialog 12. An earlier version used 9.
             qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
-            qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
+            qp.setPen(QColor(*spec.image_window_fg))
             imp = self.imp
             qp.drawText(5, self._info_baseline,
                         image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
@@ -836,7 +847,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                                               imp.animating))
         c = self.canvas
         if image_window.draws_border(c.width(), c.height()):
-            qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
+            qp.setPen(QColor(*spec.image_border))
             qp.drawRect(c.x() - 1, c.y() - 1, c.width() + 1, c.height() + 1)
 
     def keyPressEvent(self, e):

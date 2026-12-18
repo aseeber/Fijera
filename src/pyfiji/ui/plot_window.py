@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from pyfiji.ij1 import plot_window
+from pyfiji.ui import theme
 from pyfiji.ui.image_window import ImageWindow
 
 
@@ -89,9 +90,8 @@ class PlotWindowWidget(QWidget):
 
         self.status_label = QLabel("", self)                  # :243-246
         self.status_label.setFont(QFont("Monospaced", 12))
-        self.status_label.setStyleSheet(
-            "background-color: rgb(220, 220, 220); color: black; padding: 0 4px;"
-        )
+        self._live_active = False
+        self._style_status_label(theme.current_theme())
         self.status_label.setMinimumWidth(140)
         row.addWidget(self.status_label)
 
@@ -215,7 +215,24 @@ class PlotWindowWidget(QWidget):
         font = self.live_button.font()
         font.setBold(bool(active))
         self.live_button.setFont(font)
-        self.live_button.setStyleSheet("color: red;" if active else "color: black;")
+        self._live_active = bool(active)
+        self._style_live_button(theme.current_theme())
+
+    def _style_live_button(self, spec) -> None:
+        if self.live_button is not None:
+            self.live_button.setStyleSheet(
+                spec.live_active_css if self._live_active else spec.live_inactive_css)
+
+    def _style_status_label(self, spec) -> None:
+        self.status_label.setStyleSheet(
+            f"background-color: rgb{spec.plot_status_bg}; "
+            f"color: rgb{spec.plot_status_fg}; padding: 0 4px;"
+        )
+
+    def apply_theme(self, spec) -> None:
+        """Restyle the status label and the `Live` button. `PlotWindow` is the subscriber."""
+        self._style_status_label(spec)
+        self._style_live_button(spec)
 
     def _set_status_text(self, text: str) -> None:
         self.status_label.setText(text)
@@ -276,6 +293,14 @@ class PlotWindow(ImageWindow):
         self.set_slider_height(self.panel.height() + iw.VGAP)
         self._place()
         self.refresh()
+
+    def apply_theme(self, spec):
+        """`ImageWindow`'s, then the panel's. Called once from `ImageWindow.__init__`
+        before the panel exists, which the guard is for."""
+        super().apply_theme(spec)
+        panel = getattr(self, "panel", None)
+        if panel is not None:
+            panel.apply_theme(spec)
 
     def close(self):
         self.panel.cleanup()

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from pyfiji.ij1 import lut_editor
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 
 
 def qt_color_chooser(title: str, initial_rgb: tuple[int, int, int], parent=None):
@@ -63,7 +64,8 @@ class ColorPanelWidget(QWidget):
                 px = x * ew
                 py = y * eh
                 if index >= self.panel.map_size:                 # :450-452
-                    painter.fillRect(px, py, ew, eh, QColor(192, 192, 192))
+                    painter.fillRect(px, py, ew, eh,
+                                     QColor(*theme.current_theme().lut_empty_bg))
                 elif has_sel and lo <= index <= hi:              # :453-461
                     rgb = self.panel.colors[index] or (0, 0, 0)
                     col = QColor(*rgb).lighter(140)

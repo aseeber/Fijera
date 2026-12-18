@@ -113,6 +113,7 @@ from PySide6.QtWidgets import (
 
 from pyfiji.ij1 import browser_launcher, generic_dialog, gui, html_dialog, open_dialog
 from pyfiji.ij1.ij import IJ
+from pyfiji.ui import theme
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
@@ -252,7 +253,8 @@ class Ij1Dialog(QDialog):
             # look is deliberately the platform's (see the module docstring on the
             # background).
             pal = w.palette()
-            pal.setColor(QPalette.WindowText, QColor(*cell.color))
+            pal.setColor(QPalette.WindowText, QColor(*theme.map_dialog_label_color(
+                cell.color, theme.current_theme())))
             w.setPalette(pal)
         self._widgets[id(cell)] = w
         for child in cell.children:
