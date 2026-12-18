@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import gzip
 import importlib
+import math
 import os
 import pathlib
+import re
 import struct
 import sys
 from collections.abc import Iterable
@@ -24,7 +26,7 @@ import numpy as np
 import tifffile
 
 from pyfiji.ext import readers
-from pyfiji.ij1 import executer, macro
+from pyfiji.ij1 import colors, composite_image, executer, macro
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (
@@ -36,6 +38,7 @@ from pyfiji.ij1.image_plus import (
     ArrayPlanes,
     ImagePlus,
 )
+from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "COMMAND_LABEL",
@@ -47,6 +50,7 @@ __all__ = [
     "save_nrrd",
     "save_numpy",
     "save_ome_tiff",
+    "set_channel_display",
 ]
 
 COMMAND_LABEL = "OME-TIFF..."
@@ -251,6 +255,181 @@ def _resolve_channel_names(
     return None
 
 
+def _extract_channel_ome_colors(imp: ImagePlus) -> list[int] | None:
+    """Extract per-channel OME signed 32-bit RGBA integers from `imp.luts`."""
+    if imp.image_type == COLOR_RGB:
+        return None
+    luts = getattr(imp, "luts", None) or []
+    if not luts:
+        return None
+
+    n_c = max(1, int(imp.n_channels))
+    encoded: list[int] = []
+    for c in range(n_c):
+        lut = luts[c] if c < len(luts) else None
+        r, g, b = 255, 255, 255
+        if lut is not None and hasattr(lut, "palette"):
+            pal = np.asarray(lut.palette, dtype=np.uint8)
+            if pal.ndim == 2 and pal.shape[0] >= 1 and pal.shape[1] >= 3:
+                top = pal[-1, :3]
+                bottom = pal[0, :3]
+                if int(top.sum()) > 0:
+                    rgb = top
+                elif int(bottom.sum()) > 0:
+                    rgb = bottom
+                else:
+                    sums = pal[:, :3].astype(np.int32).sum(axis=1)
+                    max_idx = int(np.argmax(sums))
+                    rgb = (
+                        pal[max_idx, :3]
+                        if int(sums[max_idx]) > 0
+                        else np.array([255, 255, 255], dtype=np.uint8)
+                    )
+                r, g, b = int(rgb[0]), int(rgb[1]), int(rgb[2])
+        val = ((r & 0xFF) << 24) | ((g & 0xFF) << 16) | ((b & 0xFF) << 8) | 0xFF
+        encoded.append(val - 0x100000000 if val >= 0x80000000 else val)
+    return encoded
+
+
+_NAMED_CHANNEL_COLORS: dict[str, tuple[int, int, int]] = dict(
+    zip(colors.COLORS, colors.AWT_COLORS, strict=True)
+)
+
+
+def _parse_channel_color(color: str | tuple[int, int, int]) -> tuple[int, int, int]:
+    """Parse `#RRGGBB`, `RRGGBB`, standard color name, or `(R, G, B)` integer triple."""
+    if isinstance(color, str):
+        trimmed = color.strip()
+        if trimmed.startswith("#"):
+            hex_part = trimmed[1:]
+            if len(hex_part) != 6 or not re.fullmatch(r"[0-9a-fA-F]{6}", hex_part):
+                raise ValueError(f"Invalid channel color hex string: {color!r}")
+            return (int(hex_part[0:2], 16), int(hex_part[2:4], 16), int(hex_part[4:6], 16))
+        if len(trimmed) == 6 and re.fullmatch(r"[0-9a-fA-F]{6}", trimmed):
+            return (int(trimmed[0:2], 16), int(trimmed[2:4], 16), int(trimmed[4:6], 16))
+        named = _NAMED_CHANNEL_COLORS.get(trimmed.lower())
+        if named is not None:
+            return named
+        raise ValueError(f"Invalid channel color: {color!r}")
+
+    if isinstance(color, (tuple, list)) and len(color) == 3:
+        out: list[int] = []
+        for comp in color:
+            if isinstance(comp, bool) or not isinstance(comp, (int, np.integer)):
+                raise ValueError(f"Invalid RGB channel component {comp!r} in {color!r}")
+            ival = int(comp)
+            if ival < 0 or ival > 255:
+                raise ValueError(f"RGB channel component {ival} out of 0..255 in {color!r}")
+            out.append(ival)
+        return (out[0], out[1], out[2])
+
+    raise ValueError(f"Invalid channel color: {color!r}")
+
+
+def set_channel_display(
+    imp: ImagePlus,
+    channel: int,
+    *,
+    color: str | tuple[int, int, int] | None = None,
+    display_range: tuple[float, float] | None = None,
+    name: str | None = None,
+) -> ImagePlus:
+    """Configure LUT color, display window, and/or name for 0-based `channel` on `imp`."""
+    if not isinstance(imp, ImagePlus):
+        raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
+    if isinstance(channel, bool) or not isinstance(channel, (int, np.integer)):
+        raise ValueError(f"channel must be an integer, got {channel!r}")
+    ch_idx = int(channel)
+    n_c = max(1, int(imp.n_channels))
+    if ch_idx < 0 or ch_idx >= n_c:
+        raise IndexError(f"Channel index {ch_idx} out of range for image with {n_c} channels")
+
+    rgb: tuple[int, int, int] | None = None
+    if color is not None:
+        if imp.image_type == COLOR_RGB:
+            raise ValueError("Cannot set per-channel LUT color on an RGB image")
+        rgb = _parse_channel_color(color)
+
+    parsed_range: tuple[float, float] | None = None
+    if display_range is not None:
+        if not isinstance(display_range, (tuple, list)) or len(display_range) != 2:
+            raise ValueError(f"display_range must be a (min, max) pair, got {display_range!r}")
+        raw_lo, raw_hi = display_range
+        if isinstance(raw_lo, bool) or isinstance(raw_hi, bool):
+            raise ValueError(f"display_range values must be finite numbers, got {display_range!r}")
+        try:
+            lo_f = float(raw_lo)
+            hi_f = float(raw_hi)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"display_range values must be finite numbers, got {display_range!r}") from exc
+        if not (math.isfinite(lo_f) and math.isfinite(hi_f)) or lo_f > hi_f:
+            raise ValueError(f"Invalid display_range ({lo_f}, {hi_f}); expected finite lo <= hi")
+        parsed_range = (lo_f, hi_f)
+
+    parsed_name: str | None = None
+    if name is not None:
+        if not isinstance(name, str):
+            raise ValueError(f"Channel name must be a string, got {name!r}")
+        parsed_name = name.strip() or f"C{ch_idx + 1}"
+
+    if n_c > 1 and not imp.composite and imp.image_type != COLOR_RGB:
+        existing_ranges = [(lut.min, lut.max) for lut in imp.luts]
+        imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+        for idx, lut in enumerate(imp.luts):
+            if (
+                idx < len(existing_ranges)
+                and existing_ranges[idx][0] is not None
+                and existing_ranges[idx][1] is not None
+            ):
+                lut.min, lut.max = existing_ranges[idx]
+
+    if rgb is not None:
+        cur_lut = imp.luts[ch_idx] if ch_idx < len(imp.luts) else Lut()
+        new_lut = composite_image.lut_from_color(rgb)
+        if parsed_range is None:
+            new_lut.min, new_lut.max = cur_lut.min, cur_lut.max
+        imp.luts[ch_idx] = new_lut
+        if imp.composite:
+            imp.custom_luts = True
+
+    if parsed_range is not None:
+        lo_f, hi_f = parsed_range
+        if n_c == 1 and not imp.composite:
+            if lo_f < hi_f:
+                imp.set_display_range(lo_f, hi_f)
+            else:
+                imp.luts[0].min = lo_f
+                imp.luts[0].max = hi_f
+        else:
+            imp.luts[ch_idx].min = lo_f
+            imp.luts[ch_idx].max = hi_f
+
+    if n_c == 1 and not imp.composite and (rgb is not None or parsed_range is not None):
+        lut0 = imp.luts[0]
+        imp._color_model = Lut(lut0.palette.copy(), min=lut0.min, max=lut0.max)
+
+    if parsed_name is not None:
+        existing_names = _resolve_channel_names(imp, None)
+        if existing_names is None or len(existing_names) != n_c:
+            existing_names = [f"C{i + 1}" for i in range(n_c)]
+        else:
+            existing_names = list(existing_names)
+        existing_names[ch_idx] = parsed_name
+        imp.set_prop("OME.ChannelNames", "\n".join(existing_names))
+        if imp.stack_size() == 1:
+            imp.slice_labels = [existing_names[0]]
+            imp.slice_label_prop = existing_names[0]
+        else:
+            imp.slice_labels = [
+                existing_names[c]
+                for _t in range(imp.n_frames)
+                for _z in range(imp.n_slices)
+                for c in range(n_c)
+            ]
+
+    return imp
+
+
 def _build_ome_metadata(
     imp: ImagePlus,
     axes: str,
@@ -301,8 +480,14 @@ def _build_ome_metadata(
             meta["TimeIncrementUnit"] = _normalize_time_unit(cal.time_unit)
 
     resolved_channels = _resolve_channel_names(imp, channel_names)
-    if resolved_channels is not None:
-        meta["Channel"] = {"Name": resolved_channels}
+    channel_colors = _extract_channel_ome_colors(imp)
+    if resolved_channels is not None or channel_colors is not None:
+        ch_meta: dict[str, Any] = {}
+        if resolved_channels is not None:
+            ch_meta["Name"] = resolved_channels
+        if channel_colors is not None:
+            ch_meta["Color"] = channel_colors
+        meta["Channel"] = ch_meta
 
     return meta
 

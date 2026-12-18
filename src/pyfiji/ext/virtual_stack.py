@@ -497,10 +497,11 @@ def open_virtual_tiff(
     if not ome_xml and isinstance(header.description, str) and not header.created_by_imagej and "<" in header.description:
         ome_xml = header.description
     if ome_xml:
-        readers.enrich_ome_tiff(imp, resolved, ome_xml)
+        imp = readers.enrich_ome_tiff(imp, resolved, ome_xml) or imp
     if imp.slice_labels and len(imp.slice_labels) == stack.get_size():
         stack._slice_labels = list(imp.slice_labels)
 
     # Wrap multi-channel ImageJ hyperstacks into CompositeImage when appropriate.
-    imp = opener.make_composite(imp, fi, rgb48=False)
+    if not imp.composite:
+        imp = opener.make_composite(imp, fi, rgb48=False)
     return _attach_virtual_methods(imp, stack)
