@@ -1,4 +1,4 @@
-"""NOT A TRANSCRIPTION — Public top-level Fijera package namespace (v0.5.0).
+"""NOT A TRANSCRIPTION — Public top-level Fijera package namespace (v0.6.0).
 
 Fijera (formerly PyFiji) provides pure-Python ImageJ 1.x parity (``fijera.ij1``),
 cleanroom MIT bioimaging and format extensions (``fijera.ext``), and the display-free

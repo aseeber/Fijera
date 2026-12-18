@@ -97,9 +97,9 @@ def _fijera_version() -> str:
     try:
         from pyfiji import __version__
 
-        return str(__version__) or "0.5.0"
+        return str(__version__) or "0.6.0"
     except Exception:
-        return "0.5.0"
+        return "0.6.0"
 
 
 class HarnessFailure(RuntimeError):
