@@ -57,6 +57,7 @@ from PySide6.QtWidgets import QScrollBar, QWidget
 
 from pyfiji.ij1 import image_window, sync_windows
 from pyfiji.ij1.executer import do_command
+from pyfiji.ui import theme
 from pyfiji.ui.image_window import ImageWindow
 from pyfiji.ui.painter import QtPainter
 
@@ -95,15 +96,16 @@ class PlayPauseIcon(QWidget):
         which is also why the stroke normalisation the bars need is `QtPainter`'s
         rather than something re-derived here.
         """
+        resolver = theme.slider_icon_color_resolver(theme.current_theme())
         image_window.draw_slider_icon(
-            QtPainter(qp), self.type, self.stack_window.get_animate())  # :193
+            QtPainter(qp, color_resolver=resolver), self.type, self.stack_window.get_animate())  # :193
 
     def paintEvent(self, _):
         qp = QPainter(self)
         # The peer's clear-to-background, which is what makes the box 12x17 rather
         # than 12x14. Drawn explicitly because Qt does not clear an opaque widget
         # for us the way an AWT peer does.
-        qp.fillRect(self.rect(), QColor(*image_window.IMAGE_WINDOW_BG))
+        qp.fillRect(self.rect(), QColor(*theme.current_theme().image_window_bg))
         self.paint(qp)
 
     def mousePressEvent(self, e):

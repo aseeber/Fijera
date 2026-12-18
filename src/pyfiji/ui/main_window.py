@@ -54,6 +54,7 @@ from pyfiji.ui import (
     printer_qt as printer_qt_ui,
     save_dialog as save_dialog_ui,
     screen_grabber as screen_grabber_ui,
+    theme,
     yes_no_cancel_dialog as yes_no_cancel_ui,
 )
 from pyfiji.ui.command_thread import marshal
@@ -143,17 +144,11 @@ _PAD_TOP = fiji_menubar.LABEL_CELL_TOP_Y                    # 1
 _PAD_BOTTOM = (fiji_menubar.BAND_HEIGHT                     # 1
                - fiji_menubar.LABEL_CELL_H - _PAD_TOP)
 _PAD_X = fiji_menubar.ITEM_PADDING_X // 2                   # 7
-_BAND = f"rgb{fiji_menubar.BAND_BACKGROUND}"
-
-MENUBAR_STYLESHEET = (
-    f"QMenuBar {{ padding: 0px; margin: 0px; spacing: 0px;"
-    f" background-color: {_BAND}; }}"
-    f"QMenuBar::item {{ padding: {_PAD_TOP}px {_PAD_X}px {_PAD_BOTTOM}px {_PAD_X}px;"
-    f" margin: 0px 0px {fiji_menubar.BORDER_HEIGHT}px 0px;"
-    f" background-color: {_BAND}; }}"
-    f"QMenuBar::item:selected {{ background-color: rgb{fiji_menubar.HIGHLIGHT};"
-    f" color: rgb{fiji_menubar.HIGHLIGHT_TEXT}; }}"
-)
+#
+# **Both are `pyfiji.ui.theme`'s, at Light.** The text colour is explicit (`color: rgb(0, 0,
+# 0)`) so that a dark OS palette never turns the label white on the light band; a live
+# switch re-applies the same builders with the other spec in `MainWindow.apply_theme`.
+MENUBAR_STYLESHEET = theme.menubar_stylesheet(theme.LIGHT_THEME)
 
 # THE DROP-DOWNS MUST NOT BE STYLED BY A STYLESHEET AT ALL — not even for their
 # background. Any rule matching `QMenu`, however narrow, makes Qt paint menu *items*
@@ -168,7 +163,7 @@ MENUBAR_STYLESHEET = (
 # toolbar and status bar paint their own (`pyfiji.ij1.toolbar`, `progress_bar`), so the
 # cascade was only ever reaching places that did not need it — and one that must not
 # have it, since ij1's (237,237,237) is not a popup's (240,240,240).
-WINDOW_STYLESHEET = f"MainWindow {{ background-color: rgb{imagej.BACKGROUND}; }}"
+WINDOW_STYLESHEET = theme.window_stylesheet(theme.LIGHT_THEME)
 
 
 def qt_label(label):
@@ -224,9 +219,18 @@ class MainWindow(QWidget):
         self.menu_font = ij_font(menus.menu_font_size())
         self.menubar.setFont(self.menu_font)
         self.menubar.setStyleSheet(MENUBAR_STYLESHEET)
+        self.menubar.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.menubar.customContextMenuRequested.connect(
+            lambda pos: self._show_theme_menu(self.menubar, pos))
         # Held on the instance because `setStyle` does not take ownership: let this go
         # out of scope and the popups revert mid-session.
         self.menu_style = Ij1MenuStyle()
+        app_inst = QApplication.instance()
+        self._menu_style_base = (
+            app_inst.style().objectName().lower() if app_inst is not None else ""
+        )
+        self._retired_menu_styles = []
+        self.image_windows = []
         #: label -> QAction, for the nine checkable `Image ▸ Type` rows.
         self._type_actions = {}
         #: The image canvas's right-click popup, built on first ask (#72), and the canvas
@@ -262,9 +266,14 @@ class MainWindow(QWidget):
         v.addWidget(self.status_bar)
         self.pbar = self.status_bar.pbar
         self.status = self.status_bar.label
+        self.status_bar.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.status_bar.customContextMenuRequested.connect(
+            lambda pos: self._show_theme_menu(self.status_bar, pos))
+        # Weakly held (`theme.subscribe`), so no `closeEvent` and no leak across windows.
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
 
         self.setFixedSize(self.sizeHint())
-        self.image_windows = []
 
         # Fiji's search field, wired to ij1's finder rather than SciJava's Quick
         # Search dialog (ADR 0013). The window is made on demand and kept, which is
@@ -279,6 +288,12 @@ class MainWindow(QWidget):
         # row to it would be citing that table for a row it has never held.
         self._focus_search = QShortcut(QKeySequence("Ctrl+L"), self)
         self._focus_search.activated.connect(self.status_bar.focus_search)
+        # The live theme switch. `Alt+Shift+T` avoids both `Ctrl+Shift+T` (`Image ▸
+        # Adjust ▸ Threshold...`, `IJ_Props.txt:124`) and `Ctrl+Alt+T` (GNOME/Ubuntu open
+        # terminal / Windows AltGr). A shortcut and a right-click menu rather than a
+        # menu-bar row, because the bar is Fiji's 501 leaves and no more.
+        self._toggle_theme = QShortcut(QKeySequence("Alt+Shift+T"), self)
+        self._toggle_theme.activated.connect(self.toggle_theme)
 
         # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
         # the status bar and the check mark without knowing Qt exists, which is what
@@ -541,6 +556,59 @@ class MainWindow(QWidget):
         # reason: an event filter is not owned by the widget it watches, so letting it
         # go out of scope would stop every drop with nothing to say why. #62.
         self.drop_filter = drag_and_drop_ui.install(self)
+
+    # -- the theme (#106) ---------------------------------------------------
+    def apply_theme(self, spec):
+        """`theme.subscribe`'s callback — dress the frame, bar, popups and status row.
+
+        The `QProxyStyle` is rebuilt only when the underlying application style changes
+        (e.g. Fusion vs native), avoiding unbounded growth while never wrapping a freed
+        base style. Image windows subscribe themselves.
+        """
+        self.setStyleSheet(theme.window_stylesheet(spec))
+        self.menubar.setStyleSheet(theme.menubar_stylesheet(spec))
+        app_inst = QApplication.instance()
+        base_now = app_inst.style().objectName().lower() if app_inst is not None else ""
+        if base_now != self._menu_style_base:
+            self._retired_menu_styles.append(self.menu_style)
+            if len(self._retired_menu_styles) > 4:
+                self._retired_menu_styles = self._retired_menu_styles[-4:]
+            self.menu_style = Ij1MenuStyle()
+            self._menu_style_base = base_now
+        popups = [self._popup] + [getattr(getattr(w, "canvas", None), "_roi_popup", None)
+                                  for w in self.image_windows]
+        for m in [*self._qmenus.values(), *popups]:
+            if m is not None:
+                try:
+                    m.setStyle(self.menu_style)
+                except RuntimeError:
+                    pass
+        self.status_bar.apply_theme(spec)
+        self.toolbar.update()
+
+    def set_theme(self, mode, *, persist=True):
+        """Switch the live theme to `mode` (`light`, `dark` or `system`) and say so."""
+        spec = theme.apply_theme(mode, persist=persist)
+        self.set_status(f"Theme: {spec.name.title()}")
+        return spec
+
+    def toggle_theme(self):
+        target = "dark" if theme.current_theme().name == "light" else "light"
+        return self.set_theme(target, persist=True)
+
+    def _build_theme_context_menu(self):
+        """A fresh `QMenu` of the three modes. **Never added to the menu bar.**"""
+        return theme.build_theme_context_menu(
+            self,
+            style=self.menu_style,
+            font=self.menu_font,
+            on_select=self.set_theme,
+        )
+
+    def _show_theme_menu(self, widget, pos):
+        menu = self._build_theme_context_menu()
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        menu.exec(widget.mapToGlobal(pos))
 
     def _build_menus(self):
         # **One call, and the frame is a consumer rather than the builder.**

@@ -46,6 +46,7 @@ from pyfiji import fiji_status_bar as fsb
 from pyfiji.ij1 import imagej, progress_bar, toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.undo import Undo
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.painter import QtPainter
 
@@ -60,7 +61,9 @@ class ProgressBar(QWidget):
 
     def paintEvent(self, _):
         qp = QPainter(self)
-        progress_bar.draw_progress_bar(QtPainter(qp), self.progress)
+        resolver = theme.progress_bar_color_resolver(theme.current_theme())
+        progress_bar.draw_progress_bar(
+            QtPainter(qp, color_resolver=resolver), self.progress)
 
 
 class SearchBar(QLineEdit):
@@ -100,13 +103,21 @@ class SearchBar(QLineEdit):
         self.setGeometry(fsb.SEARCH_X, fsb.SEARCH_Y, fsb.SEARCH_W, fsb.SEARCH_H)
         top, left, bottom, right = fsb.SEARCH_BORDER_INSETS
         self.setTextMargins(left, top, right, bottom)
-        palette = self.palette()
-        palette.setColor(QPalette.Base, QColor(*fsb.SEARCH_BG))
-        palette.setColor(QPalette.Highlight, QColor(*fsb.SEARCH_SELECTION_BG))
-        self.setPalette(palette)
         self._showing_prompt = False
+        self.apply_theme(theme.current_theme())
         self._show_prompt()
         self.textEdited.connect(self._on_edited)
+
+    def apply_theme(self, spec):
+        """Repaint the field for `spec`: its fill, its selection and its current text."""
+        palette = self.palette()
+        palette.setColor(QPalette.Base, QColor(*spec.search_bg))
+        palette.setColor(QPalette.Highlight, QColor(*spec.search_selection_bg))
+        palette.setColor(QPalette.HighlightedText,
+                         QColor(*spec.menubar_highlight_text))
+        palette.setColor(QPalette.Text, QColor(*(
+            spec.search_prompt_fg if self._showing_prompt else spec.search_text_fg)))
+        self.setPalette(palette)
 
     def _show_prompt(self):
         """The greyed prompt, as content. Sets `_showing_prompt` first.
@@ -118,7 +129,7 @@ class SearchBar(QLineEdit):
         """
         self._showing_prompt = True
         self.setText(fsb.SEARCH_PLACEHOLDER)
-        self._set_fg(fsb.SEARCH_PROMPT_FG)
+        self._set_fg(theme.current_theme().search_prompt_fg)
 
     def _set_fg(self, rgb):
         palette = self.palette()
@@ -134,7 +145,7 @@ class SearchBar(QLineEdit):
         if self._showing_prompt:
             self._showing_prompt = False
             self.clear()
-            self._set_fg(fsb.SEARCH_TEXT_FG)
+            self._set_fg(theme.current_theme().search_text_fg)
         super().focusInEvent(event)
 
     def focusOutEvent(self, event):
@@ -178,11 +189,14 @@ class TaskMonitor(QProgressBar):
         self.setTextVisible(False)
         self.setRange(0, 100)
         self.setValue(0)
-        palette = self.palette()
-        palette.setColor(QPalette.Highlight, QColor(*fsb.TASK_FG))
-        palette.setColor(QPalette.Base, QColor(*fsb.TASK_BG))
-        self.setPalette(palette)
+        self.apply_theme(theme.current_theme())
         self.setGeometry(fsb.TASK_X, fsb.TASK_Y, fsb.TASK_W, fsb.TASK_H)
+
+    def apply_theme(self, spec):
+        palette = self.palette()
+        palette.setColor(QPalette.Highlight, QColor(*spec.task_fg))
+        palette.setColor(QPalette.Base, QColor(*spec.task_bg))
+        self.setPalette(palette)
 
 
 class StatusBar(QWidget):
@@ -214,6 +228,16 @@ class StatusBar(QWidget):
         # `addMouseListener` is, an observer bolted on from outside.
         self.label.installEventFilter(self)
         self.pbar.installEventFilter(self)
+        self.apply_theme(theme.current_theme())
+
+    def apply_theme(self, spec):
+        """Dress the row for `spec`. `MainWindow.apply_theme` is the one subscriber."""
+        palette = self.label.palette()
+        palette.setColor(QPalette.WindowText, QColor(*spec.status_text))
+        self.label.setPalette(palette)
+        self.search.apply_theme(spec)
+        self.task.apply_theme(spec)
+        self.pbar.update()
 
     def eventFilter(self, _watched, event):
         """ImageJ.mousePressed, ImageJ.java:403-410.

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from pyfiji.ij1 import browser_launcher, channel_arranger, imagej
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
 
 
@@ -39,6 +40,7 @@ class ThumbnailsCanvasWidget(QWidget):
         del event
         painter = QPainter(self)
         painter.setFont(ij_font(imagej.UI_FONT_SIZE))
+        spec = theme.current_theme()
         m = self.model
         thumbs = dict(m.render_thumbnails())
         new_slots = dict(m.new_row_slots())
@@ -63,9 +65,9 @@ class ThumbnailsCanvasWidget(QWidget):
                     xx = idx * m.icon_size + m.margin_x
                     if qimg is not None:
                         painter.drawImage(xx + m.dx, y1 + m.dy, qimg)
-                    painter.setPen(QColor(192, 192, 192))
+                    painter.setPen(QColor(*spec.arranger_border))
                     painter.drawRect(xx, y1, m.icon_size, m.icon_size)
-                    painter.setBrush(QColor(192, 192, 192))
+                    painter.setBrush(QColor(*spec.arranger_badge_bg))
                     painter.drawRoundedRect(
                         xx + m.icon_size // 2 - 4,
                         y1 + m.icon_size - 22,
@@ -75,7 +77,7 @@ class ThumbnailsCanvasWidget(QWidget):
                         6,
                     )
                     painter.setBrush(Qt.NoBrush)
-                    painter.setPen(QColor(0, 0, 0))
+                    painter.setPen(QColor(*spec.arranger_text))
                     painter.drawRoundedRect(
                         xx + m.icon_size // 2 - 4,
                         y1 + m.icon_size - 22,
@@ -88,7 +90,7 @@ class ThumbnailsCanvasWidget(QWidget):
                 y1 += m.icon_size + m.separator_y
                 del row
         y1 = m.margin_y + m.icon_size - 7
-        painter.setPen(QColor(0, 0, 0))
+        painter.setPen(QColor(*spec.arranger_text))
         painter.drawText(6, y1, "Old:")
         y1 += m.icon_size + m.separator_y
         painter.drawText(6, y1, "New:")

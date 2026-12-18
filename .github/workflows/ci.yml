@@ -482,7 +482,8 @@ jobs:
             tests/test_segmentation_degenerate.py \
             tests/test_smlm_degenerate.py \
             tests/test_stitching_degenerate.py \
-            tests/test_tracking_degenerate.py
+            tests/test_tracking_degenerate.py \
+            tests/test_theme.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

@@ -174,19 +174,27 @@ def _discover_entry_point_plugins() -> list[dict[str, str]]:
     ]
 
 
-def collect_info(ijpath: str | None = None) -> dict[str, Any]:
+def collect_info(
+    ijpath: str | None = None, *, theme_override: str | None = None, no_prefs: bool = False
+) -> dict[str, Any]:
     """Collect display-free environment, codec, format, and plugin diagnostics."""
     from pyfiji import __version__
     from pyfiji.ext import readers
+    from pyfiji.ui import theme
 
     plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
     ep_plugins = _discover_entry_point_plugins()
+    # Neither preference loading nor Qt: the saved key is scanned straight off disk.
+    theme_mode, theme_source = theme.configured_theme_mode(
+        cli_theme=theme_override, no_prefs=no_prefs, load_from_disk=True
+    )
     return {
         "fijera_version": __version__,
         "pyfiji_version": __version__,
         "python_version": platform.python_version(),
         "platform": f"{sys.platform} ({platform.platform()})",
         "qt": _probe_qt(),
+        "theme": {"mode": theme_mode, "source": theme_source},
         "codecs": _probe_codecs(),
         "optional_formats": _probe_optional_formats(),
         "supported_extensions": list(readers.supported_extensions()),
@@ -231,8 +239,11 @@ def format_info_text(
         f"Python: {info['python_version']}",
         f"Platform: {info['platform']}",
         f"Qt: {qt_str}",
-        "Codecs:",
     ]
+    theme_info = info.get("theme")
+    if theme_info:
+        lines.append(f"Theme: {theme_info['mode']} ({theme_info['source']})")
+    lines.append("Codecs:")
     for name, details in info["codecs"].items():
         status = details["version"] if details["installed"] else "not installed"
         tag = "optional, " if details["optional"] else ""
@@ -475,6 +486,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="also open a synthetic 2048x2048 16-bit image")
     ap.add_argument("--no-prefs", action="store_true",
                     help="ignore IJ_Prefs.txt and run on ij1's own defaults")
+    ap.add_argument("--theme", choices=("light", "dark", "system"), default=None,
+                    help="UI color theme: light (classic Fiji), dark, or system (follow OS)")
     ap.add_argument("--ijpath", metavar="DIR",
                     help="the ImageJ directory to read plugins and macros from")
     ap.add_argument("--batch", nargs="*", metavar="SCRIPT",
@@ -582,7 +595,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     if diagnostics and executions:
         ap.error(f"{diagnostics[0]} cannot be combined with {', '.join(executions)}")
     if args.info:
-        info = collect_info(ijpath=args.ijpath)
+        info = collect_info(
+            ijpath=args.ijpath, theme_override=args.theme, no_prefs=args.no_prefs
+        )
         print(json.dumps(info, indent=2) if args.json else format_info_text(info, brand=brand, prog=prog))
         return 0
     if args.list_plugins:
@@ -733,6 +748,13 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         return 2
 
     app = QApplication(sys.argv[:1])
+    # Before any window exists, so every widget is built under the chosen palette.
+    from pyfiji.ui import theme
+
+    theme_mode, _theme_source = theme.configured_theme_mode(
+        cli_theme=args.theme, no_prefs=args.no_prefs, default=theme.DEFAULT_INTERACTIVE_MODE
+    )
+    theme.apply_theme(theme_mode, app, persist=False)
     win = MainWindow()
     ext.install(None)
     # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after

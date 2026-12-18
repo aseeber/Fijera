@@ -71,6 +71,7 @@ from PySide6.QtGui import QColor, QKeySequence
 from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleOptionMenuItem
 
 from pyfiji import fiji_menubar
+from pyfiji.ui import theme
 
 _ITEM = QStyleOptionMenuItem.MenuItemType
 
@@ -321,13 +322,14 @@ class Ij1MenuStyle(QProxyStyle):
     # ---- the frame -------------------------------------------------------
     def drawPrimitive(self, element, option, painter, widget=None):
         pe = QStyle.PrimitiveElement
+        spec = theme.current_theme()
         if element == pe.PE_PanelMenu:
-            painter.fillRect(option.rect, QColor(*fiji_menubar.POPUP_BACKGROUND))
+            painter.fillRect(option.rect, QColor(*spec.popup_bg))
             return
         if element == pe.PE_FrameMenu:
             # 1 px, and drawn on the rect's own edge: `drawRect` spans w+1 pixels, so
             # the bottom-right has to come in by one or the border lands outside.
-            painter.setPen(QColor(*fiji_menubar.POPUP_BORDER))
+            painter.setPen(QColor(*spec.popup_border))
             painter.drawRect(option.rect.adjusted(0, 0, -1, -1))
             return
         super().drawPrimitive(element, option, painter, widget)
@@ -342,6 +344,7 @@ class Ij1MenuStyle(QProxyStyle):
                 or not isinstance(option, QStyleOptionMenuItem)):
             super().drawControl(element, option, painter, widget)
             return
+        spec = theme.current_theme()
         rect = option.rect
         if option.menuItemType == _ITEM.Separator:
             self._separator(rect, painter)
@@ -350,8 +353,8 @@ class Ij1MenuStyle(QProxyStyle):
         state = QStyle.StateFlag
         selected = bool(option.state & state.State_Selected)
         enabled = bool(option.state & state.State_Enabled)
-        painter.fillRect(rect, QColor(*(fiji_menubar.HIGHLIGHT if selected
-                                        else fiji_menubar.POPUP_BACKGROUND)))
+        painter.fillRect(rect, QColor(*(spec.popup_highlight_bg if selected
+                                        else spec.popup_bg)))
 
         # awt_MenuItem.cpp:411-425, and in this order: the check goes down after the
         # fill and before the string. It takes `crText`, which is the colour the *label*
@@ -361,9 +364,9 @@ class Ij1MenuStyle(QProxyStyle):
         if (option.checkType != QStyleOptionMenuItem.CheckType.NotCheckable
                 and option.checked):
             self._check(rect, painter,
-                        fiji_menubar.HIGHLIGHT_TEXT if selected and enabled
-                        else (fiji_menubar.MENU_TEXT if enabled
-                              else fiji_menubar.GRAY_TEXT))
+                        spec.popup_highlight_text if selected and enabled
+                        else (spec.popup_text if enabled
+                              else spec.popup_gray_text))
 
         # The painter arrives carrying the *application's* font, not the menu's, so
         # without this every label renders in Segoe UI 9pt while measuring as Arial 15
@@ -398,15 +401,15 @@ class Ij1MenuStyle(QProxyStyle):
             # awt_MenuItem.cpp:441-447. Two draws, and the offset copy goes down
             # first so the shadow copy sits on top of it.
             dx, dy = fiji_menubar.EMBOSS_OFFSET
-            painter.setPen(QColor(*fiji_menubar.EMBOSS_HIGHLIGHT))
+            painter.setPen(QColor(*spec.popup_emboss_highlight))
             painter.drawText(x + dx, baseline + dy, label)
-            painter.setPen(QColor(*fiji_menubar.EMBOSS_SHADOW))
+            painter.setPen(QColor(*spec.popup_emboss_shadow))
         elif selected:
-            painter.setPen(QColor(*(fiji_menubar.HIGHLIGHT_TEXT if enabled
-                                    else fiji_menubar.GRAY_TEXT)))
+            painter.setPen(QColor(*(spec.popup_highlight_text if enabled
+                                    else spec.popup_gray_text)))
         else:
-            painter.setPen(QColor(*(MARK_TEXT if marked
-                                    else fiji_menubar.MENU_TEXT)))
+            mark = MARK_TEXT if spec.name == "light" else spec.popup_mark_text
+            painter.setPen(QColor(*(mark if marked else spec.popup_text)))
         painter.drawText(x, baseline, label)
 
         if accel:
@@ -454,12 +457,13 @@ class Ij1MenuStyle(QProxyStyle):
         skips the popup's border row on the band's outer edge and one column each side, so
         the frame `PE_FrameMenu` drew survives; every other pixel here is this band's.
         """
+        spec = theme.current_theme()
         rect, state = option.rect, option.state
         down = bool(state & QStyle.StateFlag.State_DownArrow)
         border = fiji_menubar.POPUP_BORDER_W
         painter.fillRect(rect.adjusted(border, 0 if down else border,
                                        -border, -border if down else 0),
-                         QColor(*fiji_menubar.POPUP_BACKGROUND))
+                         QColor(*spec.popup_bg))
 
         top = rect.top() + (fiji_menubar.POPUP_SCROLL_ARROW_DOWN_TOP if down
                             else fiji_menubar.POPUP_SCROLL_ARROW_UP_TOP)
@@ -469,16 +473,16 @@ class Ij1MenuStyle(QProxyStyle):
             half = (fiji_menubar.POPUP_SCROLL_ARROW_W // 2 - i) if down else i
             rows.append((top + i, half))
         if state & QStyle.StateFlag.State_Enabled:
-            self._triangle(painter, rows, centre, (0, 0), fiji_menubar.MENU_TEXT)
+            self._triangle(painter, rows, centre, (0, 0), spec.popup_text)
         else:
             # Windows' own disabled glyph, and it is the emboss `awt_MenuItem.cpp`
             # uses for a disabled label: the highlight copy goes down first so the
             # shadow copy sits on top of it. Measured on the up arrow of a popup
             # scrolled to the top, where there is nothing above to reach.
             self._triangle(painter, rows, centre, fiji_menubar.EMBOSS_OFFSET,
-                           fiji_menubar.EMBOSS_HIGHLIGHT)
+                           spec.popup_emboss_highlight)
             self._triangle(painter, rows, centre, (0, 0),
-                           fiji_menubar.EMBOSS_SHADOW)
+                           spec.popup_emboss_shadow)
 
     @staticmethod
     def _triangle(painter, rows, centre, offset, colour):
@@ -489,9 +493,10 @@ class Ij1MenuStyle(QProxyStyle):
 
     def _separator(self, rect, painter):
         """Windows' etch: two rows inside a 9 px item, inset 1 px each side."""
-        painter.fillRect(rect, QColor(*fiji_menubar.POPUP_BACKGROUND))
+        spec = theme.current_theme()
+        painter.fillRect(rect, QColor(*spec.popup_bg))
         inset = fiji_menubar.POPUP_SEPARATOR_INSET_X
-        for row, colour in fiji_menubar.POPUP_SEPARATOR_ETCH:
+        for row, colour in spec.popup_separator_etch:
             painter.setPen(QColor(*colour))
             painter.drawLine(rect.left() + inset, rect.top() + row,
                              rect.right() - inset, rect.top() + row)
@@ -507,9 +512,10 @@ class Ij1MenuStyle(QProxyStyle):
         right = rect.right() - fiji_menubar.POPUP_ARROW_RIGHT_INSET
         left = right - fiji_menubar.POPUP_ARROW_W + 1
         rows = bottom - top + 1
-        colour = (fiji_menubar.HIGHLIGHT_TEXT if selected and enabled
-                  else fiji_menubar.EMBOSS_SHADOW if not enabled
-                  else fiji_menubar.MENU_TEXT)
+        spec = theme.current_theme()
+        colour = (spec.popup_highlight_text if selected and enabled
+                  else spec.popup_emboss_shadow if not enabled
+                  else spec.popup_text)
         painter.setPen(QColor(*colour))
         for i in range(rows):
             width = min(i + 1, rows - i, fiji_menubar.POPUP_ARROW_W)
