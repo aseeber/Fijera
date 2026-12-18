@@ -767,7 +767,8 @@ def link_tracks(
         if max_gd is not None:
             gap_sq = max_gd * max_gd
         else:
-            gap_sq = (max_d * float(max_gap + 1)) ** 2
+            gap_lim = max_d * float(max_gap + 1)
+            gap_sq = gap_lim * gap_lim
         if not math.isfinite(gap_sq):
             raise ValueError("max_gap_distance is too large (squared distance overflows float64)")
 

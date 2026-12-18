@@ -291,8 +291,12 @@ def _bilateral_2d_array(
 
     s2 = sigma_spatial * sigma_spatial
     inv_2s2 = 0.5 / s2 if s2 > 0.0 else 1e300
+    if not math.isfinite(inv_2s2):
+        inv_2s2 = 1e300
     r2 = sig_r * sig_r
     inv_2r2 = 0.5 / r2 if r2 > 0.0 else 1e300
+    if not math.isfinite(inv_2r2):
+        inv_2r2 = 1e300
 
     num = np.zeros((h, w), dtype=np.float64)
     den = np.zeros((h, w), dtype=np.float64)
@@ -370,6 +374,8 @@ def _anisotropic_diffusion_2d_array(
     h, w = cur.shape
     k2 = kappa * kappa
     inv_k2 = 1.0 / k2 if k2 > 0.0 else 1e300
+    if not math.isfinite(inv_k2):
+        inv_k2 = 1e300
     padded = np.empty((h + 2, w + 2), dtype=np.float64)
     d_n = np.empty((h, w), dtype=np.float64)
     d_s = np.empty((h, w), dtype=np.float64)
@@ -485,6 +491,8 @@ def _non_local_means_2d_array(
     inv_area = 1.0 / float(kw * kw)
     h2 = h_eff * h_eff
     inv_h2 = 1.0 / h2 if h2 > 0.0 else 1e300
+    if not math.isfinite(inv_h2):
+        inv_h2 = 1e300
     two_s2 = 2.0 * sigma_eff * sigma_eff
 
     pad = pr + 2 * sr

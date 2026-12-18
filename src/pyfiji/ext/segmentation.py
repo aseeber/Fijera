@@ -1085,7 +1085,7 @@ def glcm_features(
     else:
         with np.errstate(over="ignore", invalid="ignore"):
             scaled = (arr - vmin) / (vmax - vmin) * float(lvl - 1)
-        q =np.clip(np.rint(np.nan_to_num(scaled, nan=0.0)), 0, lvl - 1).astype(np.int64)
+        q = np.clip(np.rint(np.nan_to_num(scaled, nan=0.0)), 0, lvl - 1).astype(np.int64)
 
     idx_i = np.arange(lvl, dtype=np.float64)[:, None]
     idx_j = np.arange(lvl, dtype=np.float64)[None, :]
