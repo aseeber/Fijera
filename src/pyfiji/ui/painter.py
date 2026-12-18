@@ -95,8 +95,11 @@ def text_antialias_on(widget):
 class QtPainter:
     """Wraps a live QPainter. Cheap to construct — one per paintEvent is fine."""
 
-    def __init__(self, qp: QPainter):
+    def __init__(self, qp: QPainter, *, color_resolver=None):
         self.qp = qp
+        # `(rgb, aa) -> rgb`, or None for the classic palette (zero overhead, same
+        # pixels). `pyfiji.ui.theme` supplies one for the dark theme.
+        self._color_resolver = color_resolver
         self._c = QColor(0, 0, 0)
         self._aa = False
         self._w = STROKE_WIDTH
@@ -153,6 +156,8 @@ class QtPainter:
         self._w = STROKE_WIDTH if width == 1 else float(width)
 
     def set_color(self, rgb):
+        if self._color_resolver is not None:
+            rgb = self._color_resolver(rgb, self._aa)
         self._c = QColor(*rgb)
         self.qp.setPen(QPen(self._c, 1))
         self.qp.setBrush(self._c)
