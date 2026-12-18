@@ -100,6 +100,8 @@ def _to_label_array(labels: ImagePlus | np.ndarray, name: str = "labels") -> np.
     elif np.issubdtype(raw.dtype, np.bool_):
         out = raw.astype(np.int32)
     else:
+        if not np.isfinite(raw).all():
+            raise ValueError(f"{name} must contain only finite values")
         out = np.rint(raw).astype(np.int32)
     if np.any(out < 0):
         raise ValueError(f"{name} must contain non-negative integer labels")
@@ -774,7 +776,8 @@ def _morphological_gradient_2d(arr: np.ndarray) -> np.ndarray:
             nb = padded[1 + dy : 1 + dy + h, 1 + dx : 1 + dx + w]
             lo = np.minimum(lo, nb)
             hi = np.maximum(hi, nb)
-    return hi - lo
+    with np.errstate(invalid="ignore", over="ignore"):
+        return hi - lo
 
 
 def segment_cytoplasm(
@@ -1033,16 +1036,18 @@ def glcm_features(
     lvl = int(levels)
     if lvl < 2:
         raise ValueError(f"levels must be >= 2; got {levels!r}")
-    if not distances:
+    distances_seq = list(distances)
+    angles_seq = list(angles)
+    if len(distances_seq) == 0:
         raise ValueError("distances must be a non-empty sequence")
-    if not angles:
+    if len(angles_seq) == 0:
         raise ValueError("angles must be a non-empty sequence")
 
-    dist_list = [int(d) for d in distances]
+    dist_list = [int(d) for d in distances_seq]
     for d in dist_list:
         if d < 1:
             raise ValueError(f"each distance must be >= 1; got {d!r}")
-    angle_list = [float(a) for a in angles]
+    angle_list = [float(a) for a in angles_seq]
 
     h, w = arr.shape
     bool_mask: np.ndarray | None = None
@@ -1078,8 +1083,9 @@ def glcm_features(
     if vmax <= vmin:
         q = np.zeros((h, w), dtype=np.int64)
     else:
-        scaled = (arr - vmin) / (vmax - vmin) * float(lvl - 1)
-        q = np.clip(np.rint(np.nan_to_num(scaled, nan=0.0)), 0, lvl - 1).astype(np.int64)
+        with np.errstate(over="ignore", invalid="ignore"):
+            scaled = (arr - vmin) / (vmax - vmin) * float(lvl - 1)
+        q =np.clip(np.rint(np.nan_to_num(scaled, nan=0.0)), 0, lvl - 1).astype(np.int64)
 
     idx_i = np.arange(lvl, dtype=np.float64)[:, None]
     idx_j = np.arange(lvl, dtype=np.float64)[None, :]
@@ -1249,9 +1255,10 @@ def _squared_distance_tiles(pts: np.ndarray, row_idx: np.ndarray):
         rx = px[ri]
         for cs in range(0, n, _TILE_COLS):
             ce = min(n, cs + _TILE_COLS)
-            dy = ry[:, None] - py[None, cs:ce]
-            dx = rx[:, None] - px[None, cs:ce]
-            d2 = dy * dy + dx * dx
+            with np.errstate(invalid="ignore", over="ignore"):
+                dy = ry[:, None] - py[None, cs:ce]
+                dx = rx[:, None] - px[None, cs:ce]
+                d2 = dy * dy + dx * dx
             selfpos = np.flatnonzero((ri >= cs) & (ri < ce))
             if selfpos.size:
                 d2[selfpos, ri[selfpos] - cs] = np.inf

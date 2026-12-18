@@ -199,7 +199,8 @@ def _gaussian_smooth_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
 def _dog_bandpass_2d(arr: np.ndarray, sigma_psf: float) -> np.ndarray:
     s1 = max(0.5, 0.9 * float(sigma_psf))
     s2 = 1.6 * s1
-    return _gaussian_smooth_2d(arr, s1) - _gaussian_smooth_2d(arr, s2)
+    with np.errstate(invalid="ignore", over="ignore"):
+        return _gaussian_smooth_2d(arr, s1) - _gaussian_smooth_2d(arr, s2)
 
 
 # ---------------------------------------------------------------------------
@@ -869,7 +870,10 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
 
     phot_sum = sum(float(m.photons) for m in members)
     inv_var = sum(1.0 / (max(float(m.uncertainty_xy), 1e-12) ** 2) for m in members)
-    unc_comb = 1.0 / math.sqrt(max(inv_var, 1e-24))
+    if inv_var <= 0.0 or not all(math.isfinite(float(m.uncertainty_xy)) for m in members):
+        unc_comb = float("inf")
+    else:
+        unc_comb = 1.0 / math.sqrt(max(inv_var, 1e-24))
     snr_comb = math.sqrt(sum(float(m.snr) ** 2 for m in members))
     first_frame = min(int(m.frame) for m in members)
     det_count = sum(max(1, int(m.detections)) for m in members)
@@ -1176,6 +1180,8 @@ def correct_smlm_drift(
 
     xs = [float(em.x) for em in emitters]
     ys = [float(em.y) for em in emitters]
+    if not all(math.isfinite(v) for v in xs) or not all(math.isfinite(v) for v in ys):
+        raise ValueError("emitter coordinates must be finite")
     pad_spatial = max_sh + 4.0 * px_hist
     x_min = min(xs) - pad_spatial
     x_max = max(xs) + pad_spatial
@@ -1289,6 +1295,8 @@ def _resolve_render_shape(
 
     if not emitters:
         raise ValueError("emitters must be non-empty when shape is None")
+    if not all(math.isfinite(float(em.x)) and math.isfinite(float(em.y)) for em in emitters):
+        raise ValueError("emitter coordinates must be finite")
     max_x = max(0.0, max(float(em.x) for em in emitters))
     max_y = max(0.0, max(float(em.y) for em in emitters))
     h = max(1, int(math.ceil(max_y / pixel_size)) + 1)
@@ -1317,6 +1325,8 @@ def render_superres(
         fixed_sig_val = None
 
     h, w = _resolve_render_shape(emitters, shape, px)
+    if not all(math.isfinite(float(em.x)) and math.isfinite(float(em.y)) for em in emitters):
+        raise ValueError("emitter coordinates must be finite")
     out = np.zeros((h, w), dtype=np.float64)
 
     if mode_norm == "histogram":
@@ -1350,6 +1360,17 @@ def render_superres(
         x0 = max(0, ux0)
         x1 = min(w, ux1)
         if y0 >= y1 or x0 >= x1:
+            continue
+
+        if rad > 4096:
+            # Huge kernels: analytic 1-D normalisation avoids allocating the full support.
+            full_sum_1d = math.sqrt(2.0 * math.pi) * sigma_sr * math.erf(4.0 / math.sqrt(2.0))
+            if not math.isfinite(full_sum_1d) or full_sum_1d <= 0.0:
+                continue
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            with np.errstate(over="ignore", under="ignore"):
+                patch = np.exp(-0.5 * (((xx - cx) / sigma_sr) ** 2 + ((yy - cy) / sigma_sr) ** 2))
+                out[y0:y1, x0:x1] += (patch / full_sum_1d) / full_sum_1d
             continue
 
         inv_2s2 = 0.5 / (sigma_sr * sigma_sr)
@@ -1459,11 +1480,12 @@ def fourier_ring_correlation(
             raise ValueError("source_a and source_b must both be arrays or both be emitter sequences")
 
     h, w = img_a.shape
-    a_zero = img_a - float(np.mean(img_a))
-    b_zero = img_b - float(np.mean(img_b))
+    with np.errstate(invalid="ignore", over="ignore"):
+        a_zero = img_a - float(np.mean(img_a))
+        b_zero = img_b - float(np.mean(img_b))
 
-    fft_a = np.fft.fftshift(np.fft.fft2(a_zero))
-    fft_b = np.fft.fftshift(np.fft.fft2(b_zero))
+        fft_a = np.fft.fftshift(np.fft.fft2(a_zero))
+        fft_b = np.fft.fftshift(np.fft.fft2(b_zero))
 
     fy = np.fft.fftshift(np.fft.fftfreq(h, d=px))
     fx = np.fft.fftshift(np.fft.fftfreq(w, d=px))
