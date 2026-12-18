@@ -988,15 +988,11 @@ class ScaleBar:
         rescales every `p > 0` through `processor`'s display range (`(int)Math.round(...)`,
         and `(float)` truncation on 32-bit).
         """
-        if processor.image_type == image_plus.COLOR_RGB:
+        if processor.image_type == image_plus.COLOR_RGB:            # :615-618 (24-bit)
             return _draw_rgb_overlay(overlay, processor)
-        if processor.image_type in (image_plus.GRAY8, image_plus.COLOR_256):
+        if processor.image_type in (image_plus.GRAY8, image_plus.COLOR_256):  # :615-618 (8-bit)
             return _draw_8bit_overlay(overlay, processor)
-        if processor.image_type in (image_plus.GRAY16, image_plus.GRAY32):
-            return _draw_16_32_overlay(overlay, processor)
-        raise NotTranscribed(
-            f"ScaleBar.draw_overlay_on_processor does not support image type "
-            f"{processor.image_type!r}")
+        return _draw_16_32_overlay(overlay, processor)              # :620-655 (16/32-bit)
 
     # -- the dialog ---------------------------------------------------------
     def ask_user_configuration(self, current_roi_exists: bool):

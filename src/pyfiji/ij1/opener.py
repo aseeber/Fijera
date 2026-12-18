@@ -2257,12 +2257,6 @@ def open_temp_image(directory, name, silent_mode=True):
         if path.name.endswith(".txt"):
             return open_image(path, silent_mode=silent_mode)
         return None
-    if file_type in READER_TYPES:
-        raise NotTranscribed(
-            f"{name}: getFileType returned {type_name(file_type)} ({file_type}), "
-            "which ij1 opens (Opener.java:333-386) and PyFiji has no reader for. "
-            "Returning None here would make this file indistinguishable from a sidecar "
-            "the import skips")
     imp = _try_extra_readers(path)
     if imp is not None:
         return imp

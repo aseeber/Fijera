@@ -19,6 +19,8 @@ def empty_dump(tmp_path, monkeypatch):
     dump = tmp_path / "dump"
     dump.mkdir()
     monkeypatch.setattr(af, "DUMP", dump)
+    monkeypatch.setattr(af, "SPECIMEN", tmp_path / "hel1.tif")
+    monkeypatch.setattr(af, "REPO", tmp_path)
     return dump
 
 

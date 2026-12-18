@@ -377,15 +377,16 @@ def test_the_parent_retry_is_null_at_a_root_and_not_the_working_directory():
 
 
 # ---------------------------------------------------------------------------
-# open_temp_image — null for a non-image, a raise for a missing reader
+# open_temp_image — null for a non-image, all READER_TYPES dispatched
 # ---------------------------------------------------------------------------
 
 def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     """#41's choice, and the reason the fixture folder imports at all.
 
     `run_args.json` is `TEXT` and `zstack_index.csv` is `TABLE`; `openImage` returns
-    null for both, so the import skips them. A JPEG is a format ij1 *would* open, so
-    it says which reader is absent instead of looking like a sidecar.
+    null for both, so the import skips them. All eleven `READER_TYPES` are now in
+    `TRANSCRIBED_TYPES`, so `open_temp_image` routes every reader format to `open_image`
+    without raising a missing-reader `NotTranscribed`.
     """
     (tmp_path / "run_args.json").write_text('{"exposures": 1000, "cam": 0}')
     (tmp_path / "zstack_index.csv").write_text("z,mean,max\n1,2,3\n")
@@ -407,6 +408,38 @@ def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     (tmp_path / "a.pgm").write_bytes(b"P5\n2 1\n255\n\x01\x02")
     imp = opener.open_temp_image(str(tmp_path), "a.pgm")
     assert imp is not None and imp.slice_labels == [""]
+
+
+def test_open_temp_image_handles_all_reader_types_and_skips_non_images(tmp_path, monkeypatch):
+    """Regression: all `READER_TYPES` route to `open_image` without `NotTranscribed`; non-images return `None`."""
+    assert opener.READER_TYPES == opener.TRANSCRIBED_TYPES
+    sentinel = object()
+    dispatched = []
+
+    def fake_open_image(path, silent_mode=True):
+        dispatched.append((path.name, silent_mode))
+        return sentinel
+
+    monkeypatch.setattr(opener, "open_image", fake_open_image)
+    monkeypatch.setattr(opener, "_try_extra_readers", lambda _path: None)
+
+    for ftype in sorted(opener.READER_TYPES):
+        monkeypatch.setattr(opener, "get_file_type", lambda _path, ft=ftype: ft)
+        assert opener.open_temp_image(str(tmp_path), f"sample_{ftype}.dat") is sentinel
+
+    assert len(dispatched) == len(opener.READER_TYPES)
+    assert all(silent for _, silent in dispatched)
+
+    dispatched.clear()
+    for ftype in (opener.LUT, opener.ROI, opener.OJJ, opener.TABLE,
+                  opener.TEXT, opener.UNKNOWN, opener.RAW):
+        monkeypatch.setattr(opener, "get_file_type", lambda _path, ft=ftype: ft)
+        assert opener.open_temp_image(str(tmp_path), f"sidecar_{ftype}.bin") is None
+
+    monkeypatch.setattr(opener, "get_file_type", lambda _path: opener.JAVA_OR_TEXT)
+    assert opener.open_temp_image(str(tmp_path), "Macro.ijm") is None
+    assert opener.open_temp_image(str(tmp_path), "notes.txt") is sentinel
+    assert dispatched == [("notes.txt", True)]
 
 
 # ---------------------------------------------------------------------------
