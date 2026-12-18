@@ -338,7 +338,7 @@ it for you.
 ```json
 {
   "schema_version": "1.0",
-  "fijera_version": "0.5.0",
+  "fijera_version": "0.6.0",
   "harness_version": "0.1.0",
   "template_hash": "sha256:9f2c1a7d4e0b65338c21aa5f7e4d9b0c6a3f81e27d5b4c90a1e6f3d8b27c5401",
   "evidence_tier": "generator-anchored",

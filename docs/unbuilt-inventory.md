@@ -117,6 +117,12 @@ branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). Th
 scope that always raises. Use the live call graph and docstring censuses for current
 counts and refusal paths.
 
+At `v0.6.0` (2026-12-18, `2989f9ce`) the census is unchanged from the update below: `385`
+modules, `8,945` definitions, `75` refusing (`8` whole-body, `67` branch), barrier census
+`1165` built, `1800` refuses and `10` unresolved over `2,975` methods, and `silent_arms`
+lists `499` named absences across `163` files. The Wave 45 (`33095388`) figures above are
+the historical comparison.
+
 Post-Wave-45 update (Batch AF, Waves 82–85): the `port_barrier` census now scans `385` modules
 (`8,945` definitions) and finds `75` definitions that can raise `NotTranscribed` (`8`
 whole-body, `67` branch; down from `81/8`). The barrier census reads `1165` built, `1800`

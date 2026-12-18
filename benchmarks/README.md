@@ -370,9 +370,9 @@ python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --workers 2 
 `--core-only` selects the three-jar classpath; `--core-subset` or `--only <ids>` selects
 the specs (a different flag family). `--core-subset` runs the ten built-in specs and
 requires `MATCH_EXACT` on all ten. `--only` takes comma-separated spec IDs and rejects
-unknown IDs. [`ij_portable.json`](ij_portable.json) lists **149 active portable specs**:
-10 core, plus 139 `active_extended` (`extended_initial` + `stage_a`), derived from the
-manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 3 `excluded` specs stay
+unknown IDs. [`ij_portable.json`](ij_portable.json) lists **148 active portable specs**:
+10 core, plus 138 `active_extended` (`extended_initial` + `stage_a`), derived from the
+manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 4 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
 matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
 specs with the same three jars.
@@ -423,9 +423,11 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen Wave 45 results (2026-12-15, SHA `33095388`, `v0.5.0`)
+### Frozen v0.6.0 results (2026-12-18, SHA `2989f9ce`, `v0.6.0`)
 
-The local-Fiji raw report contained 240 rows, with **153 exact matches** and zero close
+The frozen Wave 45 snapshot (2026-12-15, SHA `33095388`, `v0.5.0`) recorded the same
+local-Fiji headline, and the `v0.6.0` freeze re-measured it unchanged. The local-Fiji raw
+report contained 240 rows, with **153 exact matches** and zero close
 matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63%)**
 (Wave 37 recorded 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
 
@@ -442,9 +444,12 @@ matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63
 The contract recorded 153 passes, 7 wrong, 69 blocked and 11 errors. The full local run
 passed all three fatal canaries and recorded two probes (**5 / 5**).
 
-Portable 3-jar CI (`ij_portable.json`): **149 / 149 `MATCH_EXACT`** (10 / 10 core plus
-139 / 139 active extended, with 5 / 5 canaries and probes passing on the
-`--canaries --core-subset` run).
+Portable 3-jar CI (`ij_portable.json`): **148 / 148 `MATCH_EXACT`** (10 / 10 core plus
+138 / 138 active extended, with 5 / 5 canaries and probes passing on the
+`--canaries --core-subset` run). Spec `#39` (`39_cross_platform_path_parsing_b15`) is
+excluded for Linux CI: `Functions.java:4407,4423-4424` calls `new File(path).getParent()`,
+which returns `null` for Windows `\` paths on POSIX and throws a `NullPointerException`
+(the 149 specs of the Wave 45 snapshot became 148).
 
 #### Documented Non-Actionable Conformance Divergences & Headless Limits (Wave 21.6 Audit)
 
