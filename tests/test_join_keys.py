@@ -53,8 +53,9 @@ _WALKS = ("sites", "accumulators")
 
 
 def _stamp():
-    return (jk.TOOLS, tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size)
-                            for p in sorted(jk.TOOLS.glob("*.py"))))
+    return (jk.TOOLS, tuple((p.name, st.st_mtime_ns, st.st_size)
+                            for p in sorted(jk.TOOLS.glob("*.py"))
+                            for st in (p.stat(),)))
 
 
 def _walk_cached(real):
