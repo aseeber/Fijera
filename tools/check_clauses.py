@@ -214,6 +214,8 @@ CLAUSE_DEBT = {
     "jar_plugins": 0,
     "jdk_decoders": 0,
     "join_keys": 0,
+    # 0 from Wave 110 (batch/desktop-dx-tier2): 4/4 clauses fire via offline tests in test_launch_forms.py (Batch AO).
+    "launch_forms": 0,
     "line_citations": 0,
     # 12 until [#225](https://github.com/aseeber/PyFiji/issues/225), which added two clauses
     # (`TERMINAL_ELSE`, `SPAN_UNION`) with a fault-planting test each and gave `OVERLAP` the one
@@ -268,6 +270,8 @@ CLAUSE_DEBT = {
     "menu_census": 0,
     # 0 from Wave 71 (batch/next-70-73): 3/3 clauses fire via offline tests in test_menutree.py.
     "menutree": 0,
+    # 0 from Wave 110 (batch/desktop-dx-tier2): 16/16 clauses fire via offline tests in test_native_filedialog.py (Batch AO).
+    "native_filedialog": 0,
     # 58 -> 0 in Wave 31.1 (batch/next-31-32): synthetic-fault tests in test_options_census.py fire all 58 clauses.
     "options_census": 0,
     "outside_jvm": 0,
@@ -408,7 +412,10 @@ SEAM_OWED: tuple[str, ...] = ()
 # test_menutree.py at CLAUSE_DEBT == 0 (3 new clauses, 0 never).
 # 4 -> 3 in Wave 78 (batch/next-78-81): command_survey renamed headline_findings() -> findings()
 # and gained offline tests in test_command_survey.py at CLAUSE_DEBT == 0 (6 new clauses, 0 never).
-NO_TEST_FIRST = 3
+# 3 -> 1 in Batch AO (batch/desktop-dx-tier2, Wave 110): `launch_forms` and `native_filedialog` moved
+# into the sweep (each gained a findings() seam and a test module), leaving only `menupopup`, whose
+# `--check` renders the popup check-mark comparison rather than a ratchet.
+NO_TEST_FIRST = 1
 
 
 class Clause:

@@ -177,7 +177,7 @@ def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
     for tool in ("cell_reproducibility", "ij_fixture"):
         assert tool in cc.pairs(), "the pair #214 bought, not a seam that went away"
         assert cc.clauses(tool), "and it still has clauses to return a verdict on"
-    assert cc.NO_TEST_FIRST == 3, "the remaining desktop/external-dep residue after Wave 78"
+    assert cc.NO_TEST_FIRST == 1, "only menupopup remains after Batch AO (launch_forms & native_filedialog swept)"
 
 
 def test_a_seam_without_a_pair_would_still_be_a_finding(monkeypatch):

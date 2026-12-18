@@ -143,6 +143,13 @@ definitions still raise `NotTranscribed` (`8` whole-body, `67` branch), and the 
 census still reads `1165` built, `1800` refuses and `10` unresolved over `2,975` methods.
 The crash logger adds no refusing definition, so both refusal pins hold again.
 
+Batch AO (Waves 110–111, 2026-12-18): the `port_barrier` census still scans `387` modules, but
+its definition count rises `9,028 -> 9,036` (`+8` UI methods in `main_window`, `html_dialog` and
+`text_window`, for the desktop `Log` window and the queued `IJ.error` dialog). `75` definitions
+still raise `NotTranscribed` (`8` whole-body, `67` branch), and the barrier census still reads
+`1165` built, `1800` refuses and `10` unresolved over `2,975` methods, so both refusal pins hold.
+The Batch AO Tier-2 `batch-gate` total is not measured yet, so do not quote one.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts
