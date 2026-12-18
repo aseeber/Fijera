@@ -33,6 +33,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from pyfiji.ij1 import histogram_window
+from pyfiji.ui import theme
 from pyfiji.ui.image_window import ImageWindow
 
 
@@ -85,6 +86,9 @@ class HistogramWindow(ImageWindow):
         #: rather than mixed in, so the arithmetic stays importable without Qt.
         self.window = window                                  # :58-72 / :103-107, run
         self.live_button: QPushButton | None = None
+        #: The last state `live_state_changed` carried, so a theme change can restyle
+        #: the button without asking the model.
+        self._live_active = False
         super().__init__(app, window.imp)                     # super(imp)
         self._live_connected = True
         self.live_state_changed.connect(self._update_live_button)
@@ -137,7 +141,18 @@ class HistogramWindow(ImageWindow):
         font = self.live_button.font()
         font.setBold(bool(active))
         self.live_button.setFont(font)
-        self.live_button.setStyleSheet("color: red;" if active else "color: black;")
+        self._live_active = bool(active)
+        self._style_live_button(theme.current_theme())
+
+    def _style_live_button(self, spec) -> None:
+        if self.live_button is not None:
+            self.live_button.setStyleSheet(
+                spec.live_active_css if self._live_active else spec.live_inactive_css)
+
+    def apply_theme(self, spec):
+        """`ImageWindow`'s, plus the `Live` button's red/black, which is a stylesheet."""
+        super().apply_theme(spec)
+        self._style_live_button(spec)
 
     def _pressed(self, label):
         """`actionPerformed`, `:566-582` — dispatch button click to ij1 window."""

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QWidget
 
 from pyfiji import fiji_toolset
 from pyfiji.ij1 import imagej, toolbar
+from pyfiji.ui import theme
 from pyfiji.ui.painter import QtPainter, text_antialias_on
 
 
@@ -86,7 +87,8 @@ class Toolbar(QWidget):
         # `pyfiji.ui.painter.text_antialias_on`.
         with text_antialias_on(self) as qp:
             qp.setRenderHint(QPainter.TextAntialiasing, True)
-            p = QtPainter(qp)
+            p = QtPainter(
+                qp, color_resolver=theme.toolbar_color_resolver(theme.current_theme()))
             # draw_toolbar sets its own font where ij1 does (the 19 px ">>"); this
             # is the strip's baseline face for anything that does not.
             p.set_font(imagej.UI_FONT_SIZE)

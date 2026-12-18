@@ -92,6 +92,7 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font, mono_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_dialog import PlugInDialog
@@ -248,18 +249,23 @@ class ContrastPlot(QWidget):
             else:
                 y2 = 0                                             # :1310
         painter = QPainter(self)
+        spec = theme.current_theme()
+        bg = QColor(*spec.hist_plot_bg)
         if self.histogram is not None:                             # :1312
-            painter.fillRect(0, 0, width, height, QColor(255, 255, 255))   # :1316-1317
+            painter.fillRect(0, 0, width, height, bg)              # :1316-1317
             if self.hmax != 0:                                     # :1313
-                painter.setPen(self.color)                         # :1318
+                # Only the default grey is chrome; a channel's R/G/B is data.
+                painter.setPen(QColor(*spec.hist_plot_bar)
+                               if self.color == QColor(128, 128, 128)
+                               else self.color)                    # :1318
                 scale2 = width / 256.0                             # :1319
                 for i in range(256):                               # :1320-1323
                     x = contrast_adjuster.to_int(i * scale2)
                     painter.drawLine(x, height,
                                      x, height - (height * self.histogram[i]) // self.hmax)
         else:
-            painter.fillRect(0, 0, width, height, QColor(255, 255, 255))   # :1328-1329
-        painter.setPen(QColor(0, 0, 0))                            # :1331
+            painter.fillRect(0, 0, width, height, bg)              # :1328-1329
+        painter.setPen(QColor(*spec.hist_plot_fg))                 # :1331
         painter.drawLine(x1, y1, x2, y2)                           # :1332
         painter.drawLine(x2, height - 5, x2, height)               # :1333
         painter.drawRect(0, 0, width, height)                      # :1334

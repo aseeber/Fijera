@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from pyfiji.ij1 import color_thresholder, gui, imagej
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_frame import PlugInFrame
@@ -42,8 +43,10 @@ class BandPlot(QWidget):
     def paintEvent(self, event) -> None:                         # :1532-1559
         del event
         painter = QPainter(self)
+        spec = theme.current_theme()
         hist = self.model.histogram
-        if hist is not None and self.model.hmax > 0:
+        active = hist is not None and self.model.hmax > 0
+        if active:
             painter.fillRect(0, 0, self.WIDTH, self.HEIGHT, QColor(140, 152, 144))  # :1539-1540
             h_colors = self.model.h_colors
             hmax = self.model.hmax
@@ -56,8 +59,12 @@ class BandPlot(QWidget):
                 painter.setPen(QColor(0, 0, 0))
                 painter.drawLine(i, h_hist, i, h_hist)
         else:
-            painter.fillRect(0, 0, self.WIDTH, self.HEIGHT, QColor(255, 255, 255))  # :1552-1553
-        painter.setPen(QColor(0, 0, 0))                          # :1555-1558
+            painter.fillRect(0, 0, self.WIDTH, self.HEIGHT,
+                             QColor(*spec.hist_plot_bg))         # :1552-1553
+        # The active backdrop is a mid grey-green in both themes, where black is the
+        # legible ink; only the empty state sits on the theme's own background.
+        painter.setPen(QColor(*spec.hist_plot_fg) if not active
+                       else QColor(0, 0, 0))                     # :1555-1558
         painter.drawLine(0, self.HEIGHT - 6, 256, self.HEIGHT - 6)
         painter.drawRect(0, 0, self.WIDTH, self.HEIGHT)
         painter.drawRect(

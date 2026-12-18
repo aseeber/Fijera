@@ -101,6 +101,7 @@ from pyfiji.ij1.image_plus import (
     java_round_to_int,
 )
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_dialog import PlugInDialog
@@ -327,8 +328,10 @@ class ThresholdPlot(QWidget):
         """
         width, height = self.width_px, self.height_px
         painter = QPainter(self)
+        spec = theme.current_theme()
+        bg = QColor(*spec.hist_plot_bg)
         if self.histogram is not None:                             # :1168
-            painter.fillRect(1, 1, width, height, QColor(255, 255, 255))   # :1174-1175
+            painter.fillRect(1, 1, width, height, bg)              # :1174-1175
             if self.hmax > 0:                                      # :1169
                 scale2 = width / 256.0                             # :1177
                 bar_width = 1                                      # :1178
@@ -340,15 +343,15 @@ class ThresholdPlot(QWidget):
                     if self.colors is not None:                    # :1182
                         painter.setPen(QColor(*(int(v) for v in self.colors[i])))
                     else:
-                        painter.setPen(QColor(128, 128, 128))      # :1176, Color.gray
+                        painter.setPen(QColor(*spec.hist_plot_bar))   # :1176, Color.gray
                     x = java_int_cast(i * scale2)                  # :1183
                     top = height - (java_int_cast(height * self.histogram[i] + self.hmax - 1)
                                     // self.hmax)                  # :1185
                     for j in range(bar_width):                     # :1184
                         painter.drawLine(x + j + 1, height + 1, x + j + 1, top + 1)
         else:
-            painter.fillRect(1, 1, width, height, QColor(255, 255, 255))   # :1192-1193
-        painter.setPen(QColor(0, 0, 0))                            # :1195
+            painter.fillRect(1, 1, width, height, bg)              # :1192-1193
+        painter.setPen(QColor(*spec.hist_plot_fg))                 # :1195
         painter.drawRect(0, 0, width + 1, height + 1)              # :1196
         if self.lower_threshold == -1:                             # :1197-1198
             painter.end()
