@@ -43,16 +43,18 @@ ENV_VAR = "FIJERA_CRASH_LOG"
 MAX_LOG_BYTES = 2 * 1024 * 1024
 MAX_SESSION_REPORTS = 50
 NATIVE_FAULT_MARKERS = ("Fatal Python error:", "Windows fatal exception:")
+MAX_DIALOGS_PER_SUMMARY = 3
 _TAIL_BYTES = 64 * 1024
 
 _lock = threading.Lock()
+_hook_local = threading.local()
 
 # Module state. Plain globals rather than a class: there is exactly one process.
 _installed = False
-_in_hook = False
 _dialog_open = False
 _show_dialog = True
 _session_reports = 0
+_dialog_summary_counts: dict[str, int] = {}
 _truncation_noted = False
 _log_path: Path | None = None
 _bridge: Any = None
@@ -265,10 +267,10 @@ def enable_fault_handler(native_path: Path) -> bool:
         try:
             was_enabled = faulthandler.is_enabled()
             faulthandler.enable(file=fh, all_threads=True)
-        except (OSError, RuntimeError, io.UnsupportedOperation):
+        except (OSError, RuntimeError, ValueError, io.UnsupportedOperation):
             fh.close()
             return False
-    except (OSError, RuntimeError, io.UnsupportedOperation):
+    except (OSError, RuntimeError, ValueError, io.UnsupportedOperation):
         return False
     _fault_file, _fault_path = fh, native_path
     _fault_enabled, _fault_was_enabled = True, was_enabled
@@ -354,6 +356,12 @@ def build_crash_dialog(
     dlg.details_box.setPlainText(report)
     layout.addWidget(dlg.details_box, 1)
 
+    dlg.privacy_label = QLabel(
+        "Note: tracebacks may include local file paths; review before posting publicly."
+    )
+    dlg.privacy_label.setWordWrap(True)
+    layout.addWidget(dlg.privacy_label)
+
     buttons = QHBoxLayout()
     dlg.copy_button = QPushButton("Copy Details")
     dlg.copy_path_button = QPushButton("Copy Log Path")
@@ -389,7 +397,10 @@ def _default_presenter(
     *,
     title: str = "Fijera — Unexpected Error",
 ) -> None:
-    dlg = build_crash_dialog(summary, report, log_path, title=title, parent=parent)
+    try:
+        dlg = build_crash_dialog(summary, report, log_path, title=title, parent=parent)
+    except RuntimeError:
+        dlg = build_crash_dialog(summary, report, log_path, title=title, parent=None)
     dlg.exec()
 
 
@@ -399,14 +410,15 @@ def _default_presenter(
 @functools.lru_cache(maxsize=1)
 def _crash_bridge_class():
     """Build the `QObject` subclass once, on first use with Qt loaded."""
-    from PySide6.QtCore import QObject, Signal, Slot
+    from PySide6.QtCore import QObject, Qt, Signal, Slot
 
     class _CrashBridge(QObject):
         crash_reported = Signal(str, str, str)
 
         def __init__(self, parent=None):
             super().__init__(parent)
-            self.crash_reported.connect(self._on_crash)
+            # QueuedConnection: never open a nested modal exec() inside a failing slot/paintEvent.
+            self.crash_reported.connect(self._on_crash, Qt.ConnectionType.QueuedConnection)
 
         @Slot(str, str, str)
         def _on_crash(self, summary, report, log_path):
@@ -419,6 +431,11 @@ def _present_on_gui_thread(summary: str, report: str, log_path) -> None:
     global _dialog_open
     if _dialog_open or not _show_dialog:
         return
+    with _lock:
+        seen = _dialog_summary_counts.get(summary, 0)
+        if seen >= MAX_DIALOGS_PER_SUMMARY:
+            return
+        _dialog_summary_counts[summary] = seen + 1
     _dialog_open = True
     try:
         presenter = _presenter or _default_presenter
@@ -452,30 +469,41 @@ def _summarize(text: str) -> str:
 
 def _record(report_args: dict[str, Any], summary_text: str) -> str:
     """Count, format, write and present one report. Re-entrancy safe, never raises."""
-    global _in_hook, _session_reports, _truncation_noted
-    if _in_hook:
+    global _session_reports, _truncation_noted
+    if getattr(_hook_local, "active", False):
         return ""
-    _in_hook = True
+    _hook_local.active = True
     report = ""
+    written: Path | None = None
+    should_dispatch = False
     try:
         path = _log_path
-        if _session_reports >= MAX_SESSION_REPORTS:
-            if not _truncation_noted:
+        with _lock:
+            if _session_reports >= MAX_SESSION_REPORTS:
+                should_note = not _truncation_noted
                 _truncation_noted = True
+            else:
+                _session_reports += 1
+                should_note = None
+        if should_note is not None:
+            if should_note:
                 note = (
                     f"Fijera crash log: more than {MAX_SESSION_REPORTS} reports this session; "
                     "further reports are not written.\n"
                 )
                 write_crash_report(note, path)
             return report
-        _session_reports += 1
         report = format_crash_report(log_path=path, **report_args)
         written = write_crash_report(report, path)
-        _dispatch_dialog(_summarize(summary_text), report, written)
+        should_dispatch = True
     except Exception as exc:
         _echo_stderr(f"crash_log: reporting failed: {exc!r}")
     finally:
-        _in_hook = False
+        # Clear thread-local guard BEFORE dispatching the dialog so concurrent errors
+        # while a modal dialog is open are still logged to disk.
+        _hook_local.active = False
+    if should_dispatch:
+        _dispatch_dialog(_summarize(summary_text), report, written)
     return report
 
 
@@ -581,7 +609,7 @@ def install(
     """Hook `sys.excepthook`, `threading.excepthook` and `faulthandler`. Never makes a `QApplication`."""
     global _installed, _log_path, _bridge, _presenter, _show_dialog, _session_reports
     global _truncation_noted, _prev_excepthook, _prev_thread_hook, _our_excepthook
-    global _our_thread_hook, _atexit_registered, _dialog_open, _in_hook
+    global _our_thread_hook, _atexit_registered, _dialog_open
     if _installed:
         uninstall()
     path = Path(log_path) if log_path is not None else default_crash_log_path()
@@ -589,9 +617,10 @@ def install(
     _presenter = dialog_presenter
     _show_dialog = show_dialog
     _session_reports = 0
+    _dialog_summary_counts.clear()
     _truncation_noted = False
     _dialog_open = False
-    _in_hook = False
+    _hook_local.active = False
     set_parent(parent)
 
     _bridge = None
@@ -641,4 +670,5 @@ def uninstall() -> None:
             pass
     _presenter = None
     _parent_ref = None
+    _dialog_summary_counts.clear()
     _installed = False

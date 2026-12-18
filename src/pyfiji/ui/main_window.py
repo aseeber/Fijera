@@ -1333,7 +1333,7 @@ class MainWindow(QWidget):
         stderr rather than nowhere — a swallowed `<<Converter: image is locked>>`
         would be a silent failure."""
         print(s, file=sys.stderr)
-        if crash_log.is_installed() and isinstance(s, str) and s.startswith("Exception\n"):
+        if crash_log.is_installed() and isinstance(s, str) and s.startswith("Exception\n \n"):
             crash_log.report_logged_exception(s, source="command")
 
     def _show_progress(self, value):
