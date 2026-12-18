@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Finalized Batch AL Tier-2 `batch-gate` (merged on `main` at `11e9d2cc`):** **`861 s`** (`14m21s`: `808 s` pytest across `20,585/20,585` reconciled tests, `0` unexpected reds, `12` known reds; `41 s` `check_clauses`, `11 s` `check_sweep`, `1 s` `redaction_sweep`; `-79 s` / `-8.4%` vs `v0.6.0-cut`'s `940 s`, `-82.5%` vs Wave 27's `4,934 s`).
+- **Finalized Batch AL Tier-2 `batch-gate` (merged on `main` at `11e9d2cc`):** **`861 s`** (`14m21s`: `808 s` pytest across `20,585/20,585` reconciled tests [`+792` vs `19,793`: `+1` Wave 103 profiling warning test + `+791` Wave 104 suites], `0` unexpected reds, `12` known reds; `41 s` `check_clauses`, `11 s` `check_sweep`, `1 s` `redaction_sweep`; `-79 s` / `-8.4%` vs `v0.6.0-cut`'s `940 s`, `-82.5%` vs Wave 27's `4,934 s`).
 - **Pre-public polish & release dry-run:** verified `.github/workflows/release.yml` (`workflow_dispatch`, `dry_run=true`, run `50294590618`) green across Windows, macOS, and Ubuntu (wheel, sdist, `verify_wheel`, `twine check`, and all three PyInstaller one-folder bundles) with `ENABLE_PYPI_PUBLISH=false`; refreshed `README.md` (`33-module`, Tier-2 runtime, December 2026 commit-trailer counts), `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md`, `docs/python-support.md` (`PySide6-Essentials` optional `[gui]` note), `.github/ISSUE_TEMPLATE/{bug_report,differs_from_fiji}.yml`, and `docs/releases/v0.6.0.md` to consistent `Fijera` primary branding and Batch AL measurements; validated `CITATION.cff` against CFF `1.2.0` (`cffconvert --validate`).
 
 ### Fixed
