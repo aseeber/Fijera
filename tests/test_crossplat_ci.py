@@ -333,6 +333,8 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_smlm_degenerate.py",
     "tests/test_stitching_degenerate.py",
     "tests/test_tracking_degenerate.py",
+    # Stage 21 (Wave 107): the UI theme engine suite, pure-offline and offscreen-safe.
+    "tests/test_theme.py",
 )
 
 
@@ -518,7 +520,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # test_filters3d). All 16 stay in Tier-2.
     # Stage 20 (Batch AL, Waves 103-105) admitted 8 pure-offline zero-Qt Layer-B
     # degenerate-input suites (365 -> 373), so all 33/33 pyfiji.ext modules have a zero-Qt suite.
-    assert len(files) >= 373, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 21 (Wave 107) admitted the UI theme engine suite (373 -> 374).
+    assert len(files) >= 374, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
