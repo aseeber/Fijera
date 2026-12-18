@@ -21,6 +21,7 @@ CLI usage::
     python benchmarks/api_bench.py --suite bioimaging --json
     python benchmarks/api_bench.py --suite core --json results.json
     python benchmarks/api_bench.py --suite layerb2 --json
+    python benchmarks/api_bench.py --suite layerb3 --json
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2")
+VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1328,6 +1329,163 @@ def _bench_profiling() -> ApiBenchRow:
     )
 
 
+def _bench_hyperstack_ops() -> ApiBenchRow:
+    """Measure axis-aware 5D `from_numpy` -> `split_channels`/`merge_channels`/`slice_hyperstack`/`project_hyperstack`."""
+    from pyfiji import api
+
+    arr = np.arange(2 * 3 * 2 * 16 * 16, dtype=np.uint16).reshape(2, 3, 2, 16, 16)
+    with _trace_peak() as peak_box:
+        t0 = time.perf_counter()
+        imp = api.from_numpy(
+            arr,
+            title="hyper_b3",
+            axes="TCZYX",
+            channel_names=["DAPI", "GFP", "RFP"],
+            channel_colors=["#00FFFF", "#00FF00", "#FF00FF"],
+        )
+        chs = api.split_channels(imp)
+        merged = api.merge_channels(chs, channel_names=["DAPI", "GFP", "RFP"])
+        sliced = api.slice_hyperstack(merged, t=0, z=slice(0, 2))
+        proj = api.project_hyperstack(sliced, axis="z", method="max")
+        out_cyx = api.to_numpy(proj, axes="CYX")
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+
+    if len(chs) != 3 or out_cyx.shape != (3, 16, 16):
+        raise AssertionError(
+            f"hyperstack_ops check failed: n_ch={len(chs)}, out_shape={out_cyx.shape}"
+        )
+
+    mpix_s = (arr.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="hyperstack_ops",
+        operation="from_numpy(2x3x2x16x16 TCZYX) + split/merge/slice/project/to_numpy",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_box[0] / 1024.0,
+        detail=f"3 channels split->merged->sliced->maxZ {out_cyx.shape}",
+    )
+
+
+def _bench_ome_zarr_display_roundtrip() -> ApiBenchRow:
+    """Measure OME-Zarr v0.5 (`zarr_format=3`) omero display write/inspect/open round-trip."""
+    from pyfiji import api
+
+    arr = np.arange(1 * 2 * 2 * 16 * 16, dtype=np.uint16).reshape(1, 2, 2, 16, 16)
+    imp = api.from_numpy(arr, title="zarr_disp_b3", axes="TZCYX")
+    api.set_channel_display(imp, 0, color="#00FFFF", display_range=(10.0, 1000.0), name="Cyan")
+    api.set_channel_display(imp, 1, color="#FF00FF", display_range=(20.0, 2000.0), name="Magenta")
+
+    with tempfile.TemporaryDirectory(prefix="pyfiji_apibench_zarr3_") as td:
+        store = pathlib.Path(td) / "disp_b3.ome.zarr"
+        with _trace_peak() as peak_box:
+            t0 = time.perf_counter()
+            api.save_ome_zarr(imp, store, pyramid_levels=2, zarr_format=3)
+            meta = api.inspect_metadata(store)
+            reopened_l0 = api.open_image(store, level=0)
+            reopened_l1 = api.open_image(store, level=1)
+            wall_ms = (time.perf_counter() - t0) * 1000.0
+
+    if meta.get("pyramid_levels") != 2 or (reopened_l0.height, reopened_l0.width) != (16, 16):
+        raise AssertionError(
+            f"ome_zarr_display_roundtrip check failed: meta={meta}, shape={reopened_l0.planes.shape}"
+        )
+    if (reopened_l1.height, reopened_l1.width) != (8, 8):
+        raise AssertionError(f"level=1 shape mismatch: {reopened_l1.planes.shape}")
+
+    mpix_s = (arr.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="ome_zarr_display_roundtrip",
+        operation="set_channel_display + save_ome_zarr(v0.5, L=2) + inspect + open(0,1)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_box[0] / 1024.0,
+        detail=f"zarr_format=3, levels={meta['pyramid_levels']}, l1={reopened_l1.height}x{reopened_l1.width}",
+    )
+
+
+def _bench_roi_multichannel_quant() -> ApiBenchRow:
+    """Measure calibrated `measure_rois` across 3 channels and 4 ROIs."""
+    from pyfiji import api
+
+    h, w = 32, 32
+    arr = np.arange(3 * h * w, dtype=np.uint16).reshape(3, h, w)
+    imp = api.from_numpy(
+        arr,
+        title="roi_quant_b3",
+        axes="CYX",
+        calibration={"pixel_width": 0.5, "pixel_height": 0.5, "unit": "um"},
+        channel_names=["DAPI", "GFP", "Cy5"],
+    )
+    labels = np.zeros((h, w), dtype=np.int32)
+    labels[4:12, 4:12] = 1
+    labels[4:12, 18:26] = 2
+    labels[18:26, 4:12] = 3
+    labels[18:26, 18:26] = 4
+    rois = api.labels_to_rois(labels)
+
+    with _trace_peak() as peak_box:
+        t0 = time.perf_counter()
+        rows = api.measure_rois(imp, rois)
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+
+    if len(rows) != 4 or "DAPI_mean" not in rows[0]:
+        raise AssertionError(f"roi_multichannel_quant check failed: rows={rows[:1]}")
+
+    rois_s = len(rows) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="roi_multichannel_quant",
+        operation="api.measure_rois(3x32x32 CYX, 4 calibrated ROIs)",
+        wall_ms=wall_ms,
+        throughput=f"{rois_s:.1f} ROIs/s",
+        peak_kb=peak_box[0] / 1024.0,
+        detail=f"{len(rows)} ROIs x 3 channels, unit={rows[0]['unit']}",
+    )
+
+
+def _bench_line_profile_montage() -> ApiBenchRow:
+    """Measure `line_profile` + `render_composite_rgb` + `build_channel_montage`."""
+    from pyfiji import api
+
+    h, w = 32, 32
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    c0 = 200.0 * np.exp(-((yy - 12.0) ** 2 + (xx - 12.0) ** 2) / (2.0 * 4.0**2))
+    c1 = 180.0 * np.exp(-((yy - 20.0) ** 2 + (xx - 20.0) ** 2) / (2.0 * 4.0**2))
+    c2 = 160.0 * np.exp(-((yy - 16.0) ** 2 + (xx - 16.0) ** 2) / (2.0 * 3.0**2))
+    stack = np.stack([c0, c1, c2]).astype(np.float32)
+    imp = api.from_numpy(
+        stack,
+        title="montage_b3",
+        axes="CYX",
+        calibration={"pixel_width": 0.25, "pixel_height": 0.25, "unit": "um"},
+        channel_names=["C1", "C2", "C3"],
+        channel_colors=["#00FFFF", "#00FF00", "#FF00FF"],
+    )
+
+    with _trace_peak() as peak_box:
+        t0 = time.perf_counter()
+        prof = api.line_profile(imp, [(4.0, 4.0), (28.0, 28.0)], line_width=3)
+        comp = api.render_composite_rgb(imp)
+        montage = api.build_channel_montage(
+            imp, include_merge=True, layout="row", gap_px=4, scale_bar_length=2.0
+        )
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+
+    if prof["values"].shape[0] != 3 or comp.shape != (h, w, 3) or montage.shape[0] != h:
+        raise AssertionError(
+            f"line_profile_montage check failed: prof={prof['values'].shape}, montage={montage.shape}"
+        )
+
+    mpix_s = (stack.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="line_profile_montage",
+        operation="line_profile + render_composite_rgb + build_channel_montage (3x32x32)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_box[0] / 1024.0,
+        detail=f"profile_pts={prof['distance'].size}, montage={montage.shape}",
+    )
+
+
 def _pyside6_modules() -> set[str]:
     """Return currently loaded `PySide6` module names."""
     return {mod for mod in sys.modules if mod == "PySide6" or mod.startswith("PySide6.")}
@@ -1387,6 +1545,15 @@ def _run_layerb2_rows() -> list[ApiBenchRow]:
     ]
 
 
+def _run_layerb3_rows() -> list[ApiBenchRow]:
+    return [
+        _bench_hyperstack_ops(),
+        _bench_ome_zarr_display_roundtrip(),
+        _bench_roi_multichannel_quant(),
+        _bench_line_profile_montage(),
+    ]
+
+
 def run_core_benchmarks() -> dict[str, Any]:
     """Execute the 5 core Python API & I/O benchmarks and confirm PySide6 was never imported."""
     return run_all_benchmarks(suite="core")
@@ -1436,6 +1603,16 @@ def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
             "suite": "layerb2",
             "total_wall_ms": sum(r.wall_ms for r in b2_rows),
             "benchmarks": [dataclasses.asdict(r) for r in b2_rows],
+        }
+
+    if suite == "layerb3":
+        b3_rows = _run_layerb3_rows()
+        display_free = _assert_display_free(qt_before)
+        return {
+            "display_free": display_free,
+            "suite": "layerb3",
+            "total_wall_ms": sum(r.wall_ms for r in b3_rows),
+            "benchmarks": [dataclasses.asdict(r) for r in b3_rows],
         }
 
     if suite == "bioimaging":
@@ -1566,8 +1743,10 @@ def main(argv: list[str] | None = None) -> int:
         "--suite",
         choices=VALID_SUITES,
         default="default",
-        help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, all, or layerb2 "
-        "(4 extra Layer-B rows: filaments, registration, spectral, profiling; outside the 22).",
+        help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, all, "
+        "layerb2 (4 extra Layer-B rows: filaments, registration, spectral, profiling), or "
+        "layerb3 (4 extra Layer-B rows: hyperstack_ops, ome_zarr_display_roundtrip, "
+        "roi_multichannel_quant, line_profile_montage; outside the 22).",
     )
     parser.add_argument(
         "--json",

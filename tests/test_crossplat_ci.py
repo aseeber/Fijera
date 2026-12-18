@@ -322,7 +322,8 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_profiling_spectral_degenerate.py",
     # Admitted in Stage 20 (W104-1..W104-4, Batch AL): 8 pure-offline zero-Qt Layer-B
     # degenerate-input suites so all 33/33 pyfiji.ext modules have a dedicated zero-Qt suite
-    # (30 zero-Qt Layer-B contract/degenerate suites total); verified under both
+    # (30 zero-Qt Layer-B contract/degenerate suites at Stage 20; 36 total across all 33/33
+    # pyfiji.ext modules including 4 in Wave 114 and 2 in Wave 115); verified under both
     # QT_QPA_PLATFORM=offscreen (--noconftest -W error::RuntimeWarning) and native Windows
     # with w58_7_blockio (791 passed, 0 skips, < 2.0 s each).
     "tests/test_denoise_degenerate.py",
@@ -339,6 +340,19 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_crash_log.py",
     # Stage 23 (Wave 111): the desktop Log window, error dialog and Dark theming suite (375 -> 376).
     "tests/test_desktop_log_window.py",
+    # Stage 24 (Waves 113-115): 4 UI/CLI polish suites, 4 zero-Qt Layer-B contract suites,
+    # and 2 zero-Qt API/benchmark suites (376 -> 386; 36 zero-Qt Layer-B suites across 33/33
+    # pyfiji.ext modules: 30 at Stage 20 + 4 in Wave 114 + 2 in Wave 115).
+    "tests/test_ui_canvas_theme_polish.py",
+    "tests/test_ui_live_theme_and_finder.py",
+    "tests/test_ui_editor_recorder_polish.py",
+    "tests/test_cli_ergonomics_polish.py",
+    "tests/test_hyperstack_ops_contract.py",
+    "tests/test_ome_display_roundtrip_contract.py",
+    "tests/test_batch_and_roi_quant_contract.py",
+    "tests/test_line_profile_and_montage_contract.py",
+    "tests/test_api_bioimaging_workflows.py",
+    "tests/test_api_bench_layerb3.py",
 )
 
 
@@ -527,7 +541,10 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 21 (Wave 107) admitted the UI theme engine suite (373 -> 374).
     # Stage 22 (Wave 109) admitted the crash logger suite (374 -> 375).
     # Stage 23 (Wave 111) admitted the desktop Log window suite (375 -> 376).
-    assert len(files) >= 376, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 24 (Waves 113-115) admitted 10 fast suites (376 -> 386; 36 zero-Qt Layer-B
+    # contract/degenerate/benchmark suites across all 33/33 pyfiji.ext modules:
+    # 30 at Stage 20 + 4 in Wave 114 + 2 in Wave 115).
+    assert len(files) >= 386, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

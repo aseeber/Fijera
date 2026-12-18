@@ -4,9 +4,11 @@ Provides a clean, Pythonic facade over `pyfiji.ij1` for scripts, notebooks, and 
 plugins:
 
   * `to_numpy` / `from_numpy`: view-based `ImagePlus` <-> NumPy conversion for 8-bit,
-    16-bit, 32-bit float, RGB, stacks, and 5D `(T, Z, C, H, W)` hyperstacks.
-  * `get_calibration` / `set_calibration`: physical pixel/time calibration and channel
-    metadata inspection and updates.
+    16-bit, 32-bit float, RGB, stacks, and axis-aware 2D–5D `(T, Z, C, H, W)` hyperstacks.
+  * `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack`:
+    hyperstack channel splitting/merging, axis slicing, and Z/T projections.
+  * `get_calibration` / `set_calibration` / `set_channel_display`: physical pixel/time/value
+    calibration, origin, and per-channel LUT color/window/name configuration.
   * `roi_to_mask` / `mask_to_roi`: 2D boolean mask <-> ImageJ `Roi` conversion.
   * `labels_to_rois` / `rois_to_labels`: integer segmentation label maps <-> `Roi` lists.
   * `to_napari_layer` / `from_napari_layer`: zero-dependency Napari layer-data tuple bridge.
@@ -22,7 +24,11 @@ plugins:
   * `detect_spots` / `link_tracks` / `track_spots`: LoG/DoG spot detection & LAP tracking.
   * `gaussian_psf` / `airy_psf` / `deconvolve_rl` / `deconvolve_wiener` /
     `shading_correction`: PSF synthesis, RL/Wiener deconvolution, and shading correction.
-  * `build_qc_montage` / `export_qc_report`: HTML QC contact-sheet reports & BIDS sidecars.
+  * `build_qc_montage` / `export_qc_report` / `render_composite_rgb` /
+    `build_channel_montage`: HTML QC contact-sheet reports, BIDS sidecars, composite RGB
+    rendering, and publication channel montages with optional scale bars.
+  * `measure_rois` / `line_profile`: calibrated multi-channel ROI/label quantification
+    and strip-averaged line/polyline intensity profiling.
   * `run_fiji_python` / `macro_to_python` / `register_python_extensions`: Fiji Jython
     shim, `.ijm`-to-Python translation, and `Ext.*` macro extension registration.
   * `erode_3d` / `dilate_3d` / `opening_3d` / `closing_3d` / `tophat_3d` /
@@ -86,9 +92,9 @@ plugins:
     `compute_phasor` / `select_phasor_region` / `retrieve_phase_tie`: 2D FFT
     bandpass & destriping, à trous wavelets & denoising, Gabor filter bank,
     FLIM/spectral phasors, and TIE quantitative phase retrieval.
-  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `save_nifti`,
-    `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O, session, and
-    batch helpers.
+  * `active_image`, `open_image`, `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`,
+    `save_nifti`, `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O,
+    metadata inspection, session, and batch helpers.
 """
 from __future__ import annotations
 
@@ -144,6 +150,7 @@ __all__ = [
     "bandpass_filter_2d",
     "batch_process",
     "bilateral_filter_2d",
+    "build_channel_montage",
     "build_kymograph",
     "build_qc_montage",
     "classifier_from_json",
@@ -202,8 +209,10 @@ __all__ = [
     "gaussian_psf",
     "get_calibration",
     "glcm_features",
+    "inspect_metadata",
     "label_objects_3d",
     "labels_to_rois",
+    "line_profile",
     "link_tracks",
     "list_samples",
     "load_pipeline",
@@ -215,8 +224,10 @@ __all__ = [
     "manders_coefficients",
     "mask_to_roi",
     "measure_nuc_cyto_ratio",
+    "measure_rois",
     "median_filter_3d",
     "merge_blinking_emitters",
+    "merge_channels",
     "non_local_means_2d",
     "normalize_color_reinhard",
     "normalize_stain_macenko",
@@ -231,6 +242,7 @@ __all__ = [
     "predict_object_classes",
     "predict_pixel_labels",
     "predict_pixel_probabilities",
+    "project_hyperstack",
     "project_volume_3d",
     "quantify_stain_hscore",
     "radial_profile",
@@ -239,6 +251,7 @@ __all__ = [
     "register_python_extensions",
     "register_rigid_stack",
     "register_stack",
+    "render_composite_rgb",
     "render_superres",
     "resample_volume_3d",
     "reslice_oblique_3d",
@@ -263,10 +276,13 @@ __all__ = [
     "select_phasor_region",
     "session_info",
     "set_calibration",
+    "set_channel_display",
     "shading_correction",
     "sholl_analysis",
     "show_overlay",
     "skeletonize_2d",
+    "slice_hyperstack",
+    "split_channels",
     "stitch_grid",
     "structure_tensor_orientation",
     "to_dataframe",
@@ -321,6 +337,7 @@ def to_numpy(
     copy: bool = False,
     hyperstack: bool = False,
     slice_index: int | None = None,
+    axes: str | None = None,
 ) -> np.ndarray:
     """Return a NumPy view (or copy) of `imp`'s pixel buffer.
 
@@ -330,6 +347,8 @@ def to_numpy(
       * Any image with `hyperstack=True` -> `(T, Z, C, H, W)`
       * `COLOR_RGB` image -> appends a trailing channel axis of size 3 (`uint8` RGB):
         `(H, W, 3)`, `(N, H, W, 3)`, or `(T, Z, C, H, W, 3)` when `hyperstack=True`.
+      * Explicit `axes` (e.g. `"CYX"`, `"TCZYX"`, `"YXC"`): delegates to
+        `pyfiji.ext.volumes.image_to_numpy_axes`.
 
     With `copy=False`, `ArrayPlanes` yields a view, including for packed RGB. Flattening
     T, Z, C (channel fastest) copies if their strides cannot form a single plane stride.
@@ -338,6 +357,17 @@ def to_numpy(
     A 1-based `slice_index` takes precedence over `hyperstack` and reads just that plane.
     Otherwise virtual stacks are materialized in full.
     """
+    if axes is not None:
+        from pyfiji.ext.volumes import image_to_numpy_axes
+
+        return image_to_numpy_axes(
+            imp,
+            copy=copy,
+            hyperstack=hyperstack,
+            slice_index=slice_index,
+            axes=axes,
+        )
+
     if slice_index is not None:
         c, z, t = imp.position_from_index(int(slice_index))
         view = imp.planes.plane(t - 1, z - 1, c - 1)
@@ -376,7 +406,10 @@ def from_numpy(
     title: str = "Untitled",
     *,
     rgb: bool = False,
+    axes: str | None = None,
     calibration=None,
+    channel_names: Sequence[str | None] | None = None,
+    channel_colors: Sequence[str | tuple[int, int, int]] | None = None,
     show: bool = False,
 ) -> ImagePlus:
     """Wrap a NumPy array into an `ImagePlus`.
@@ -392,60 +425,88 @@ def from_numpy(
       * When `rgb=True`: expects trailing axis of size 3 (or 4, taking RGB channels) with
         shape `(H, W, 3)`, `(N, H, W, 3)`, or `(T, Z, C, H, W, 3)` and packs into
         a separate `COLOR_RGB` `uint32` buffer (`0xFFRRGGBB`, input alpha ignored).
-      * When `rgb=False`: expects `(H, W)`, `(N, H, W)`, or `(T, Z, C, H, W)`.
+      * When `rgb=False` and `axes=None`: expects `(H, W)`, `(N, H, W)`, or
+        `(T, Z, C, H, W)`.
+      * When `axes`, `channel_names`, or `channel_colors` is provided: delegates to
+        `pyfiji.ext.volumes.numpy_to_image_axes` for 2D–5D axis ordering, calibration
+        dicts, channel labels, and composite LUT coloring.
 
     When `show=True`, displays `imp` through `imp.show()` if a display listener or batch
     mode is active, or registers it as the current image on `WindowManager` when running
     purely headlessly.
     """
-    data = np.asarray(arr)
-    if rgb:
-        if data.ndim not in (3, 4, 6) or data.shape[-1] not in (3, 4):
-            raise ValueError(
-                "rgb=True expects shape (H, W, 3), (N, H, W, 3), or (T, Z, C, H, W, 3); "
-                f"got {data.shape}"
-            )
-        channels = data[..., :3]
-        if channels.dtype == np.bool_:
-            channels = np.where(channels, np.uint8(255), np.uint8(0))
-        elif channels.dtype != np.uint8:
-            channels = np.clip(np.rint(channels), 0, 255).astype(np.uint8)
-        packed = color_processor.pack_rgb(channels)
-        imp = ImagePlus(
-            title,
-            ArrayPlanes(packed),
-            image_type=COLOR_RGB,
+    if axes is not None or channel_names is not None or channel_colors is not None:
+        from pyfiji.ext.volumes import numpy_to_image_axes
+
+        imp = numpy_to_image_axes(
+            arr,
+            title=title,
+            rgb=rgb,
+            axes=axes,
             calibration=calibration,
+            channel_names=channel_names,
+            channel_colors=channel_colors,
         )
     else:
-        if data.ndim not in (2, 3, 5):
-            raise ValueError(
-                "expected a 2-D (H, W), 3-D (N, H, W), or 5-D (T, Z, C, H, W) array; "
-                f"got shape {data.shape} (pass rgb=True for channel-last RGB)"
+        cal_obj = None if isinstance(calibration, Mapping) else calibration
+        data = np.asarray(arr)
+        if rgb:
+            if data.ndim not in (3, 4, 6) or data.shape[-1] not in (3, 4):
+                raise ValueError(
+                    "rgb=True expects shape (H, W, 3), (N, H, W, 3), or (T, Z, C, H, W, 3); "
+                    f"got {data.shape}"
+                )
+            channels = data[..., :3]
+            if channels.dtype == np.bool_:
+                channels = np.where(channels, np.uint8(255), np.uint8(0))
+            elif channels.dtype != np.uint8:
+                channels = np.clip(np.rint(channels), 0, 255).astype(np.uint8)
+            packed = color_processor.pack_rgb(channels)
+            imp = ImagePlus(
+                title,
+                ArrayPlanes(packed),
+                image_type=COLOR_RGB,
+                calibration=cal_obj,
             )
-        if data.dtype == np.uint8:
-            image_type = GRAY8
-        elif data.dtype == np.uint16:
-            image_type = GRAY16
-        elif data.dtype == np.float32:
-            image_type = GRAY32
-        elif data.dtype == np.bool_:
-            data = np.where(data, np.uint8(255), np.uint8(0))
-            image_type = GRAY8
-        elif np.issubdtype(data.dtype, np.floating) or np.issubdtype(data.dtype, np.integer):
-            data = data.astype(np.float32)
-            image_type = GRAY32
         else:
-            raise TypeError(f"unsupported array dtype for ImagePlus: {data.dtype}")
+            if data.ndim not in (2, 3, 5):
+                raise ValueError(
+                    "expected a 2-D (H, W), 3-D (N, H, W), or 5-D (T, Z, C, H, W) array; "
+                    f"got shape {data.shape} (pass rgb=True for channel-last RGB)"
+                )
+            if data.dtype == np.uint8:
+                image_type = GRAY8
+            elif data.dtype == np.uint16:
+                image_type = GRAY16
+            elif data.dtype == np.float32:
+                image_type = GRAY32
+            elif data.dtype == np.bool_:
+                data = np.where(data, np.uint8(255), np.uint8(0))
+                image_type = GRAY8
+            elif np.issubdtype(data.dtype, np.floating) or np.issubdtype(data.dtype, np.integer):
+                data = data.astype(np.float32)
+                image_type = GRAY32
+            else:
+                raise TypeError(f"unsupported array dtype for ImagePlus: {data.dtype}")
 
-        imp = ImagePlus(
-            title,
-            ArrayPlanes(data),
-            image_type=image_type,
-            calibration=calibration,
-        )
-        if image_type in (GRAY16, GRAY32):
-            imp.reset_display_range()
+            imp = ImagePlus(
+                title,
+                ArrayPlanes(data),
+                image_type=image_type,
+                calibration=cal_obj,
+            )
+            if image_type in (GRAY16, GRAY32):
+                imp.reset_display_range()
+
+        if isinstance(calibration, Mapping):
+            from pyfiji.ext.volumes import (
+                _apply_calibration_spec,
+                _apply_validated_channel_names,
+            )
+
+            cal_ch_names = _apply_calibration_spec(imp, calibration)
+            if cal_ch_names is not None:
+                _apply_validated_channel_names(imp, cal_ch_names)
 
     if show:
         if image_plus.show_listener is not None or macro.is_batch_mode() or IJ.is_macro():
@@ -628,24 +689,68 @@ def active_image() -> ImagePlus | None:
     return WindowManager.current_image
 
 
-def open_image(path: str | os.PathLike, *, virtual: bool = False) -> ImagePlus:
-    """Open an image file from disk and return its `ImagePlus`.
+def open_image(
+    path: str | os.PathLike,
+    *,
+    virtual: bool = False,
+    level: int = 0,
+) -> ImagePlus:
+    """Open an image file or OME-Zarr store from disk and return its `ImagePlus`.
 
     When `virtual=True`, opens multi-page TIFF / OME-TIFF stacks lazily via
     `pyfiji.ext.virtual_stack.open_virtual_tiff` without loading the full pixel cube.
+    For OME-Zarr stores (`.ome.zarr`, `.zarr`, or directories containing `zarr.json`,
+    `.zgroup`, or `.zarray`), `level >= 0` selects the multi-scale pyramid resolution level.
     """
+    if isinstance(level, (bool, np.bool_)) or not isinstance(level, (int, np.integer)):
+        raise ValueError(f"level must be a non-negative integer; got {level!r}")
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+
     if virtual:
+        if level_int != 0:
+            raise ValueError(
+                f"level={level_int} is not supported when virtual=True"
+            )
         from pyfiji.ext.virtual_stack import open_virtual_tiff
 
         return open_virtual_tiff(path)
+
     from pyfiji.ext import readers
 
-    readers.install()
     path_str = os.fspath(path)
-    if not ("://" in path_str or "file:/" in path_str):
-        extra_imp = readers.open_extra(path_str)
-        if extra_imp is not None:
-            return extra_imp
+    is_url = "://" in path_str or "file:/" in path_str
+    if is_url:
+        if level_int != 0:
+            raise ValueError(
+                f"level={level_int} is only supported for local Zarr stores, not URLs: {path_str!r}"
+            )
+        readers.install()
+        return opener.open_image(path_str)
+
+    p = pathlib.Path(path_str)
+    lower = p.name.lower()
+    is_zarr = lower.endswith((".ome.zarr", ".zarr")) or (
+        p.is_dir()
+        and (
+            (p / "zarr.json").is_file()
+            or (p / ".zgroup").is_file()
+            or (p / ".zarray").is_file()
+        )
+    )
+    if is_zarr:
+        return readers.open_zarr(path_str, level=level_int)
+
+    if level_int != 0:
+        raise ValueError(
+            f"level={level_int} is only supported for OME-Zarr stores; got {path_str!r}"
+        )
+
+    readers.install()
+    extra_imp = readers.open_extra(path_str)
+    if extra_imp is not None:
+        return extra_imp
     return opener.open_image(path_str)
 
 
@@ -674,22 +779,40 @@ def save_ome_zarr(
     imp: ImagePlus,
     path: str | os.PathLike[str],
     *,
-    levels: int = 1,
+    levels: int | None = None,
+    pyramid_levels: int | None = None,
     chunks: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
+    downsample_mode: str = "mean",
+    zarr_format: int = 2,
     overwrite: bool = True,
 ) -> pathlib.Path:
-    """Save `imp` as an OME-NGFF v0.4 `.ome.zarr` store preserving calibration & channels.
+    """Save `imp` as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store preserving calibration & channels.
 
-    Delegates to `pyfiji.ext.zarr_writer.save_ome_zarr` (requires optional `zarr` from
-    `pip install "pyfiji[formats]"`).
+    Delegates to `pyfiji.ext.zarr_writer.save_ome_zarr` using pure-Python chunk
+    encoding (`zarr_format=2` or `3`; optional `zarr` from `pip install "fijera[formats]"`
+    is used when available for `zarr_format=2`).
     """
     from pyfiji.ext.zarr_writer import save_ome_zarr as _save_ome_zarr
 
+    if levels is not None and pyramid_levels is not None:
+        if isinstance(levels, (bool, np.bool_)) or isinstance(pyramid_levels, (bool, np.bool_)):
+            raise ValueError(
+                f"Conflicting levels={levels!r} and pyramid_levels={pyramid_levels!r}"
+            )
+        if int(levels) != int(pyramid_levels):
+            raise ValueError(
+                f"Conflicting levels={levels!r} and pyramid_levels={pyramid_levels!r}"
+            )
+
+    resolved_pyramid = 1 if pyramid_levels is None else pyramid_levels
     return _save_ome_zarr(
         imp,
         path,
         levels=levels,
+        pyramid_levels=resolved_pyramid,
+        downsample_mode=downsample_mode,
+        zarr_format=zarr_format,
         chunks=chunks,
         channel_names=channel_names,
         overwrite=overwrite,
@@ -817,10 +940,36 @@ def set_calibration(
     frame_interval: float | None = None,
     unit: str | None = None,
     time_unit: str | None = None,
+    value_unit: str | None = None,
+    origin: tuple[float, ...] | None = None,
     channel_names: Iterable[str | None] | None = None,
 ) -> ImagePlus:
     """Update `imp`'s `Calibration` and optional channel names in place, preserving unset fields."""
     _require_image_plus(imp)
+
+    parsed_origin: list[float] | None = None
+    if origin is not None:
+        if isinstance(origin, (str, bytes)) or not isinstance(origin, (Sequence, np.ndarray)):
+            raise ValueError(f"origin must be a 2- or 3-tuple of finite numbers; got {origin!r}")
+        origin_seq = list(origin)
+        if len(origin_seq) not in (2, 3):
+            raise ValueError(
+                f"origin must have length 2 (x, y) or 3 (x, y, z); got length {len(origin_seq)}"
+            )
+        parsed_origin = []
+        for val in origin_seq:
+            if isinstance(val, (bool, np.bool_)):
+                raise ValueError(f"origin coordinates cannot be bool; got {origin!r}")
+            try:
+                fval = float(val)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"origin coordinates must be finite numbers; got {origin!r}"
+                ) from exc
+            if not math.isfinite(fval):
+                raise ValueError(f"origin coordinates must be finite; got {origin!r}")
+            parsed_origin.append(fval)
+
     if imp.calibration is None:
         imp.set_calibration(Calibration())
     cal = imp.calibration
@@ -837,6 +986,13 @@ def set_calibration(
         cal.set_unit(str(unit))
     if time_unit is not None:
         cal.set_time_unit(str(time_unit))
+    if value_unit is not None:
+        cal.set_value_unit(str(value_unit))
+    if parsed_origin is not None:
+        cal.x_origin = parsed_origin[0]
+        cal.y_origin = parsed_origin[1]
+        if len(parsed_origin) == 3:
+            cal.z_origin = parsed_origin[2]
 
     if channel_names is not None:
         names = list(channel_names)
@@ -1406,13 +1562,26 @@ def batch_process(
     macro_path: str | os.PathLike[str] | None = None,
     eval_code: str | None = None,
     script_path: str | os.PathLike[str] | None = None,
+    run_command: str | None = None,
+    macro_arg: str | None = None,
     pattern: str = "*.tif*",
     recursive: bool = False,
     out_dir: str | os.PathLike[str] | None = None,
+    output_format: str | None = None,
+    pyramid_levels: int = 1,
+    zarr_format: int = 2,
+    downsample_mode: str = "mean",
     virtual: bool = False,
     continue_on_error: bool = True,
+    write_summary: bool = False,
+    report_path: str | os.PathLike[str] | None = None,
+    qc_report_path: str | os.PathLike[str] | None = None,
+    dry_run: bool = False,
+    resume: bool = False,
+    collect_results: bool = False,
+    results_csv_path: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
-    """Run a macro, `--eval` snippet, or `.py` script headlessly across `input_dir`.
+    """Run a macro, `--eval` snippet, `.py` script, or command headlessly across `input_dir`.
 
     Thin public facade delegating to `pyfiji.ext.batch.run_batch_folder`.
     """
@@ -1423,11 +1592,24 @@ def batch_process(
         macro_path=macro_path,
         eval_code=eval_code,
         script_path=script_path,
+        run_command=run_command,
+        macro_arg=macro_arg,
         pattern=pattern,
         recursive=recursive,
         out_dir=out_dir,
+        output_format=output_format,
+        pyramid_levels=pyramid_levels,
+        zarr_format=zarr_format,
+        downsample_mode=downsample_mode,
         virtual=virtual,
         continue_on_error=continue_on_error,
+        write_summary=write_summary,
+        report_path=report_path,
+        qc_report_path=qc_report_path,
+        dry_run=dry_run,
+        resume=resume,
+        collect_results=collect_results,
+        results_csv_path=results_csv_path,
     )
 
 
@@ -4072,4 +4254,206 @@ def retrieve_phase_tie(
         pixel_size_um=pixel_size_um,
         regularization=regularization,
         min_intensity=min_intensity,
+    )
+
+
+def split_channels(imp: ImagePlus) -> list[ImagePlus]:
+    """Split a multi-channel or `COLOR_RGB` `ImagePlus` into single-channel `ImagePlus` objects."""
+    from pyfiji.ext.volumes import split_channels as _split_channels
+
+    return _split_channels(imp)
+
+
+def merge_channels(
+    channels: Sequence[ImagePlus | np.ndarray],
+    *,
+    channel_names: Sequence[str | None] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    mode: str = "composite",
+    title: str = "Merged",
+) -> ImagePlus:
+    """Merge single-channel `ImagePlus` or 2D/3D/4D arrays into a calibrated `CompositeImage`."""
+    from pyfiji.ext.volumes import merge_channels as _merge_channels
+
+    return _merge_channels(
+        channels,
+        channel_names=channel_names,
+        colors=colors,
+        display_ranges=display_ranges,
+        mode=mode,
+        title=title,
+    )
+
+
+def slice_hyperstack(
+    imp: ImagePlus,
+    *,
+    c: int | slice | Sequence[int] | None = None,
+    z: int | slice | Sequence[int] | None = None,
+    t: int | slice | Sequence[int] | None = None,
+    copy: bool = True,
+) -> ImagePlus:
+    """Slice a hyperstack along `(C, Z, T)` while updating LUTs, channel names, and Calibration."""
+    from pyfiji.ext.volumes import slice_hyperstack as _slice_hyperstack
+
+    return _slice_hyperstack(imp, c=c, z=z, t=t, copy=copy)
+
+
+def project_hyperstack(
+    imp: ImagePlus,
+    *,
+    axis: str = "z",
+    method: str = "max",
+    start: int | None = None,
+    stop: int | None = None,
+) -> ImagePlus:
+    """Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`."""
+    from pyfiji.ext.volumes import project_hyperstack as _project_hyperstack
+
+    return _project_hyperstack(imp, axis=axis, method=method, start=start, stop=stop)
+
+
+def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels."""
+    from pyfiji.ext.readers import inspect_metadata as _inspect_metadata
+
+    return _inspect_metadata(path)
+
+
+def set_channel_display(
+    imp: ImagePlus,
+    channel: int,
+    *,
+    color: str | tuple[int, int, int] | None = None,
+    display_range: tuple[float, float] | None = None,
+    name: str | None = None,
+) -> ImagePlus:
+    """Configure LUT color, display window, and/or name for 0-based `channel` on `imp`."""
+    from pyfiji.ext.writers import set_channel_display as _set_channel_display
+
+    return _set_channel_display(
+        imp,
+        channel,
+        color=color,
+        display_range=display_range,
+        name=name,
+    )
+
+
+def measure_rois(
+    image: ImagePlus | np.ndarray,
+    rois_or_labels: Sequence[roi_module.Roi] | np.ndarray,
+    *,
+    channels: Sequence[int] | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+    pixel_size: tuple[float, float] | None = None,
+    unit: str | None = None,
+    channel_names: Sequence[str] | None = None,
+    csv_path: str | os.PathLike[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Measure calibrated geometry and multi-channel intensity statistics across ROIs or a label map."""
+    from pyfiji.ext.segmentation import measure_rois as _measure_rois
+
+    return _measure_rois(
+        image,
+        rois_or_labels,
+        channels=channels,
+        slice_z=slice_z,
+        frame_t=frame_t,
+        pixel_size=pixel_size,
+        unit=unit,
+        channel_names=channel_names,
+        csv_path=csv_path,
+    )
+
+
+def line_profile(
+    image: ImagePlus | np.ndarray,
+    line: Roi | Sequence[tuple[float, float]],
+    *,
+    line_width: int = 1,
+    step_px: float = 1.0,
+    coord_order: str = "yx",
+    channels: Sequence[int] | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+    pixel_size: float | None = None,
+    unit: str | None = None,
+) -> dict[str, Any]:
+    """Sample calibrated single- or multi-channel intensity profiles along a line or polyline."""
+    from pyfiji.ext.profiling import line_profile as _line_profile
+
+    return _line_profile(
+        image,
+        line,
+        line_width=line_width,
+        step_px=step_px,
+        coord_order=coord_order,
+        channels=channels,
+        slice_z=slice_z,
+        frame_t=frame_t,
+        pixel_size=pixel_size,
+        unit=unit,
+    )
+
+
+def render_composite_rgb(
+    imp: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    percentiles: tuple[float, float] | None = None,
+    z_projection: str | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+) -> np.ndarray:
+    """Render single- or multi-channel `ImagePlus` or array to `(H, W, 3)` `uint8` RGB."""
+    from pyfiji.ext.reporting import render_composite_rgb as _render_composite_rgb
+
+    return _render_composite_rgb(
+        imp,
+        channels=channels,
+        colors=colors,
+        display_ranges=display_ranges,
+        percentiles=percentiles,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+
+
+def build_channel_montage(
+    imp: ImagePlus | np.ndarray,
+    *,
+    include_merge: bool = True,
+    split_grayscale: bool = False,
+    layout: str = "row",
+    gap_px: int = 4,
+    gap_color: tuple[int, int, int] = (255, 255, 255),
+    scale_bar_length: float | None = None,
+    pixel_size: float | None = None,
+    scale_bar_height_px: int = 4,
+    scale_bar_margin_px: int = 12,
+    scale_bar_color: tuple[int, int, int] = (255, 255, 255),
+    **render_kwargs: Any,
+) -> np.ndarray:
+    """Build a publication-ready `[Ch_0, ..., Merge]` channel montage `(H, W, 3)` `uint8`."""
+    from pyfiji.ext.reporting import build_channel_montage as _build_channel_montage
+
+    return _build_channel_montage(
+        imp,
+        include_merge=include_merge,
+        split_grayscale=split_grayscale,
+        layout=layout,
+        gap_px=gap_px,
+        gap_color=gap_color,
+        scale_bar_length=scale_bar_length,
+        pixel_size=pixel_size,
+        scale_bar_height_px=scale_bar_height_px,
+        scale_bar_margin_px=scale_bar_margin_px,
+        scale_bar_color=scale_bar_color,
+        **render_kwargs,
     )
