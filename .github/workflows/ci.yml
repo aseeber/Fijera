@@ -485,7 +485,17 @@ jobs:
             tests/test_tracking_degenerate.py \
             tests/test_theme.py \
             tests/test_crash_log.py \
-            tests/test_desktop_log_window.py
+            tests/test_desktop_log_window.py \
+            tests/test_ui_canvas_theme_polish.py \
+            tests/test_ui_live_theme_and_finder.py \
+            tests/test_ui_editor_recorder_polish.py \
+            tests/test_cli_ergonomics_polish.py \
+            tests/test_hyperstack_ops_contract.py \
+            tests/test_ome_display_roundtrip_contract.py \
+            tests/test_batch_and_roi_quant_contract.py \
+            tests/test_line_profile_and_montage_contract.py \
+            tests/test_api_bioimaging_workflows.py \
+            tests/test_api_bench_layerb3.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

@@ -7,9 +7,51 @@ with no third-party `entry_points` plugins installed.
 """
 from __future__ import annotations
 
+import importlib
+
 from pyfiji.ext import entry_points
 
-__all__ = ["entry_points", "install"]
+_LAZY_EXPORTS: dict[str, str] = {
+    "build_channel_montage": "pyfiji.ext.reporting",
+    "inspect_metadata": "pyfiji.ext.readers",
+    "line_profile": "pyfiji.ext.profiling",
+    "measure_rois": "pyfiji.ext.segmentation",
+    "merge_channels": "pyfiji.ext.volumes",
+    "project_hyperstack": "pyfiji.ext.volumes",
+    "render_composite_rgb": "pyfiji.ext.reporting",
+    "set_channel_display": "pyfiji.ext.writers",
+    "slice_hyperstack": "pyfiji.ext.volumes",
+    "split_channels": "pyfiji.ext.volumes",
+}
+
+__all__ = [
+    "build_channel_montage",
+    "entry_points",
+    "inspect_metadata",
+    "install",
+    "line_profile",
+    "measure_rois",
+    "merge_channels",
+    "project_hyperstack",
+    "render_composite_rgb",
+    "set_channel_display",
+    "slice_hyperstack",
+    "split_channels",
+]
+
+
+def __getattr__(name: str):
+    mod_name = _LAZY_EXPORTS.get(name)
+    if mod_name is not None:
+        mod = importlib.import_module(mod_name)
+        val = getattr(mod, name)
+        globals()[name] = val
+        return val
+    raise AttributeError(f"module 'pyfiji.ext' has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
 
 
 def install(menus=None, *, entry_points_provider=None) -> list[str]:
