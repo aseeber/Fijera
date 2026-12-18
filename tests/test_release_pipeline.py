@@ -252,9 +252,11 @@ def test_validate_info_payload_accepts_valid_and_live_output() -> None:
         text=True,
         timeout=30,
     )
+    import pyfiji
+
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
-    assert mod.validate_info_payload(payload, payload["fijera_version"]) == []
+    assert mod.validate_info_payload(payload, pyfiji.__version__) == []
 
 
 def test_validate_info_payload_flags_bad_payloads() -> None:
@@ -272,7 +274,10 @@ def test_validate_info_payload_flags_bad_payloads() -> None:
     bad(lambda p: p.pop("theme"))
     bad(lambda p: p["theme"].update(mode="purple"))
     bad(lambda p: p["theme"].update(source=""))
+    bad(lambda p: p["theme"].pop("source"))
     bad(lambda p: p.pop("crash_log"))
+    bad(lambda p: p["crash_log"].pop("exists"))
+    bad(lambda p: p["crash_log"].pop("size_bytes"))
     bad(lambda p: p["crash_log"].update(path=""))
     bad(lambda p: p["crash_log"].update(native_path=""))
     bad(lambda p: p["crash_log"].update(exists=1))

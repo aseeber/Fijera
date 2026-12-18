@@ -209,3 +209,18 @@ def test_prefs_options_clause(tmp_path: pathlib.Path) -> None:
         tsv=tsv, env_tsv=env_tsv, arm_tsv=arm_tsv, prefs_mod=_fake_prefs(jfile_in_options=False)
     )
     assert len(issues) == 1 and issues[0].startswith("prefs-options:")
+
+
+def test_blank_and_partial_tsvs_never_raise(tmp_path: pathlib.Path) -> None:
+    tsv, env_tsv, arm_tsv = _valid_bundle(tmp_path)
+    blank = tmp_path / "blank.tsv"
+    blank.write_text("\n\n", encoding="utf-8")
+    assert any(i.startswith("win32-missing:") for i in nf.findings(tsv=blank, env_tsv=env_tsv, arm_tsv=arm_tsv, prefs_mod=_fake_prefs()))
+    assert any(i.startswith("env-missing:") for i in nf.findings(tsv=tsv, env_tsv=blank, arm_tsv=arm_tsv, prefs_mod=_fake_prefs()))
+    assert any(i.startswith("arm-missing:") for i in nf.findings(tsv=tsv, env_tsv=env_tsv, arm_tsv=blank, prefs_mod=_fake_prefs()))
+
+    # Truncated short rows and non-integer prefs.options report findings instead of KeyError/ValueError.
+    short_env = _write_tsv(tmp_path / "short-env.tsv", ("key", "value"), [("IJ_Prefs.txt prefs.options", "not-an-int"), ("only-key",)])
+    issues = nf.findings(tsv=tsv, env_tsv=short_env, arm_tsv=arm_tsv, prefs_mod=_fake_prefs())
+    assert any(i.startswith("env-value:") for i in issues)
+    assert any(i.startswith("prefs-stored:") for i in issues)

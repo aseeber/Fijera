@@ -1350,7 +1350,10 @@ class MainWindow(QWidget):
             crash_log.report_logged_exception(s, source="command")
         if not self._interactive_log_active():
             return
-        self._append_to_log_window(str(s))
+        try:
+            self._append_to_log_window(str(s))
+        except Exception:
+            pass
         if isinstance(s, str) and s.startswith(ERROR_PREFIX):
             body = s[len(ERROR_PREFIX):]
             title, sep, message = body.partition(": ")
@@ -1361,7 +1364,10 @@ class MainWindow(QWidget):
     def _interactive_log_active(self):
         """True once the window is on screen (or a test forces it); a bare `MainWindow()`
         built by the suite never opens a `Log` window or a dialog."""
-        return bool(self._force_log_ui or self.isVisible())
+        try:
+            return bool(self._force_log_ui or self.isVisible())
+        except RuntimeError:
+            return False
 
     def _live_log_window(self):
         """The registered, still-alive `Log` window — ours, or one another path registered."""
@@ -1396,6 +1402,7 @@ class MainWindow(QWidget):
         prev_front = WindowManager.front_window
         win = TextWindow(text_window.LOG_TITLE, "", append_rows(text), 400, 250,
                          parent=self)
+        win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         if prev_front is not None and prev_front is not win:
             WindowManager.set_window(prev_front)
         self._log_window = win
@@ -1407,21 +1414,32 @@ class MainWindow(QWidget):
         callback never nests a modal loop. Flood- and re-entrancy-guarded."""
         if self._error_dialog_open or self._error_dialog_count >= MAX_ERROR_DIALOGS:
             return
-        QTimer.singleShot(0, lambda: self._run_error_dialog(title, message))
+        QTimer.singleShot(0, self, lambda: self._run_error_dialog(title, message))
 
     def _run_error_dialog(self, title, message):
         if self._error_dialog_open or self._error_dialog_count >= MAX_ERROR_DIALOGS:
             return
+        try:
+            if not shiboken6.isValid(self):
+                return
+            presenter = self._error_presenter
+            visible = self.isVisible()
+        except RuntimeError:
+            return
+        if presenter is None and not visible:
+            return
         self._error_dialog_count += 1
         self._error_dialog_open = True
         try:
-            if self._error_presenter is not None:
-                self._error_presenter(title, message)
-            elif self.isVisible():
+            if presenter is not None:
+                presenter(title, message)
+            else:
                 box = QMessageBox(QMessageBox.Icon.Warning, title, message,
                                   QMessageBox.StandardButton.Ok, self)
+                box.setTextFormat(Qt.TextFormat.PlainText)
                 box.setTextInteractionFlags(Qt.TextSelectableByMouse)
                 box.exec()
+                box.deleteLater()
         finally:
             self._error_dialog_open = False
 
