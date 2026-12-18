@@ -190,7 +190,11 @@ def estimate_tile_offset(
     hb, wb = img_b.shape
     exp_dy = float(expected_shift[0])
     exp_dx = float(expected_shift[1])
+    if not (math.isfinite(exp_dy) and math.isfinite(exp_dx)):
+        raise ValueError(f"expected_shift must be finite; got {expected_shift!r}")
     if ha == 0 or wa == 0 or hb == 0 or wb == 0:
+        return exp_dy, exp_dx, 0.0
+    if not (bool(np.all(np.isfinite(img_a))) and bool(np.all(np.isfinite(img_b)))):
         return exp_dy, exp_dx, 0.0
     if float(np.ptp(img_a)) == 0.0 or float(np.ptp(img_b)) == 0.0:
         return exp_dy, exp_dx, 0.0
@@ -537,12 +541,13 @@ def _sample_tile_bilinear_hwc(
     v10 = tile_f[y1[:, None], x0[None, :], :]
     v11 = tile_f[y1[:, None], x1[None, :], :]
 
-    return (
-        (1.0 - fy) * (1.0 - fx) * v00
-        + (1.0 - fy) * fx * v01
-        + fy * (1.0 - fx) * v10
-        + fy * fx * v11
-    )
+    with np.errstate(invalid="ignore", over="ignore"):
+        return (
+            (1.0 - fy) * (1.0 - fx) * v00
+            + (1.0 - fy) * fx * v01
+            + fy * (1.0 - fx) * v10
+            + fy * fx * v11
+        )
 
 
 def blend_tiles(
@@ -564,10 +569,17 @@ def blend_tiles(
     entries = _normalize_tiles_and_positions(tiles, positions)
     out_layout = entries[0][1]
     out_dtype = np.result_type(*[hwc.dtype for hwc, _, _, _ in entries])
+    for hwc, _, _, _ in entries:
+        if hwc.ndim != 3:
+            raise ValueError("All tiles must have a compatible 2D/3D channel structure")
     n_channels = entries[0][0].shape[2]
     for hwc, _, _, _ in entries:
         if hwc.shape[2] != n_channels:
             raise ValueError("All tiles must have the same number of channels")
+    if not math.isfinite(float(fill_value)) and (
+        np.issubdtype(out_dtype, np.integer) or out_dtype == np.bool_
+    ):
+        raise ValueError(f"fill_value must be finite for dtype {out_dtype}; got {fill_value!r}")
 
     min_y = min(py for _, _, py, _ in entries)
     min_x = min(px for _, _, _, px in entries)
@@ -796,6 +808,8 @@ def stitch_grid(
 def _as_3x3_affine(matrix: Any) -> np.ndarray:
     """Validate and lift a `(2, 3)` or `(3, 3)` affine matrix to `float64` `(3, 3)`."""
     mat = np.asarray(matrix, dtype=np.float64)
+    if not bool(np.all(np.isfinite(mat))):
+        raise ValueError("Affine matrix entries must be finite")
     if mat.shape == (2, 3):
         out = np.eye(3, dtype=np.float64)
         out[:2, :] = mat
@@ -834,13 +848,19 @@ def _warp_with_mask(
 
     yy = np.arange(out_h, dtype=np.float64)[:, None]
     xx = np.arange(out_w, dtype=np.float64)[None, :]
-    ys = mat_inv[0, 0] * yy + mat_inv[0, 1] * xx + mat_inv[0, 2]
-    xs = mat_inv[1, 0] * yy + mat_inv[1, 1] * xx + mat_inv[1, 2]
+    with np.errstate(invalid="ignore", over="ignore"):
+        ys = mat_inv[0, 0] * yy + mat_inv[0, 1] * xx + mat_inv[0, 2]
+        xs = mat_inv[1, 0] * yy + mat_inv[1, 1] * xx + mat_inv[1, 2]
+
+    if in_h == 0 or in_w == 0:
+        empty_valid = np.zeros((out_h, out_w), dtype=bool)
+        return np.full((out_h, out_w, *img.shape[2:]), float(cval), dtype=np.float64), empty_valid
 
     src_f = img.astype(np.float64, copy=False)
     if order == 0:
-        iy = np.rint(ys).astype(np.intp)
-        ix = np.rint(xs).astype(np.intp)
+        with np.errstate(invalid="ignore", over="ignore"):
+            iy = np.rint(ys).astype(np.intp)
+            ix = np.rint(xs).astype(np.intp)
         valid = (iy >= 0) & (iy < in_h) & (ix >= 0) & (ix < in_w)
         iy_c = np.clip(iy, 0, in_h - 1)
         ix_c = np.clip(ix, 0, in_w - 1)
@@ -849,10 +869,11 @@ def _warp_with_mask(
         warped = np.where(mask_b, sampled, float(cval))
         return warped, valid
 
-    y0 = np.floor(ys).astype(np.intp)
-    x0 = np.floor(xs).astype(np.intp)
-    fy = ys - y0
-    fx = xs - x0
+    with np.errstate(invalid="ignore", over="ignore"):
+        y0 = np.floor(ys).astype(np.intp)
+        x0 = np.floor(xs).astype(np.intp)
+        fy = ys - y0
+        fx = xs - x0
     y1 = y0 + 1
     x1 = x0 + 1
 
@@ -885,7 +906,8 @@ def _warp_with_mask(
     w01 = (1.0 - fy) * fx
     w10 = fy * (1.0 - fx)
     w11 = fy * fx
-    interp = w00 * v00 + w01 * v01 + w10 * v10 + w11 * v11
+    with np.errstate(invalid="ignore", over="ignore"):
+        interp = w00 * v00 + w01 * v01 + w10 * v10 + w11 * v11
     warped = np.where(mask_b, interp, float(cval))
     return warped, valid
 
@@ -911,6 +933,10 @@ def warp_affine_2d(
       preserving `image.dtype` with integer rounding and clipping.
     """
     src = np.asarray(image)
+    if not math.isfinite(float(cval)) and (
+        np.issubdtype(src.dtype, np.integer) or src.dtype == np.bool_
+    ):
+        raise ValueError(f"cval must be finite for dtype {src.dtype}; got {cval!r}")
     warped, _ = _warp_with_mask(src, matrix, output_shape=output_shape, order=order, cval=cval)
     return _cast_like_dtype(warped, src.dtype)
 
@@ -997,6 +1023,9 @@ def estimate_rigid_transform(
     if h == 0 or w == 0:
         return 0.0, 0.0, 0.0, np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float64)
 
+    if not (bool(np.all(np.isfinite(ref))) and bool(np.all(np.isfinite(mov)))):
+        return 0.0, 0.0, 0.0, np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float64)
+
     ref_zm = ref - float(np.mean(ref))
     mov_zm = mov - float(np.mean(mov))
     if float(np.max(np.abs(ref_zm))) == 0.0 or float(np.max(np.abs(mov_zm))) == 0.0:
@@ -1035,6 +1064,9 @@ def estimate_rigid_transform(
         if score > best_score:
             best_score = score
             best_ang = float(ang)
+
+    if best_score <= -1.0:
+        return 0.0, 0.0, 0.0, np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float64)
 
     if refine and a_hi > a_lo:
         lo = max(a_lo, best_ang - 1.25 * step)
