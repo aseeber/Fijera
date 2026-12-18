@@ -1,6 +1,7 @@
 """Zero-Qt malformed-header and big-endian contracts for the NIfTI-1 and MRC readers."""
 from __future__ import annotations
 
+import io
 import struct
 import subprocess
 import sys
@@ -210,3 +211,82 @@ def test_readers_import_without_qt():
     # tests/conftest.py imports PySide6 into this process, so check in a fresh interpreter.
     code = "import sys; import pyfiji.ext.readers; sys.exit('PySide6' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+# ---------------------------------------------------------------- NPY / NPZ header
+
+
+def _npy_bytes(header: str, major: int, payload: bytes = b"") -> bytes:
+    """Synthesize an NPY stream of the given format version (1: <H length, 2/3: <I length)."""
+    body = header.encode("utf-8" if major == 3 else "latin1")
+    prefix = 10 if major == 1 else 12
+    body += b" " * ((64 - (prefix + len(body) + 1) % 64) % 64) + b"\n"
+    magic = b"\x93NUMPY" + bytes([major, 0])
+    length = struct.pack("<H" if major == 1 else "<I", len(body))
+    return magic + length + body + payload
+
+
+_HDR = "{'descr': '<f4', 'fortran_order': False, 'shape': (3, 4), }"
+
+
+def test_npy_v1_header_from_np_save(tmp_path):
+    p = tmp_path / "a.npy"
+    np.save(p, np.zeros((3, 4), dtype=np.float32))
+    info = readers.inspect_metadata(p)
+    assert info["shape"] == [3, 4]
+    assert info["dtype"] == "float32"
+
+
+@pytest.mark.parametrize("major", [1, 2, 3])
+def test_npy_header_info_per_version(major):
+    stream = io.BytesIO(_npy_bytes(_HDR, major))
+    assert readers._read_npy_header_info(stream) == ([3, 4], "float32")
+
+
+def test_npy_v2_header_via_inspect_metadata(tmp_path):
+    p = tmp_path / "v2.npy"
+    p.write_bytes(_npy_bytes(_HDR, 2, np.zeros(12, dtype="<f4").tobytes()))
+    info = readers.inspect_metadata(p)
+    assert info["shape"] == [3, 4]
+    assert info["dtype"] == "float32"
+
+
+def test_npy_v3_utf8_header_with_unicode_field_name():
+    hdr = "{'descr': [('é', '<i2')], 'fortran_order': False, 'shape': (5,), }"
+    shape, dtype = readers._read_npy_header_info(io.BytesIO(_npy_bytes(hdr, 3)))
+    assert shape == [5]
+    assert dtype == "void16"
+
+
+def test_npz_archive_inspection(tmp_path):
+    p = tmp_path / "a.npz"
+    np.savez(p, vol=np.zeros((2, 3, 4), dtype=np.uint16))
+    info = readers.inspect_metadata(p)
+    assert info["shape"] == [2, 3, 4]
+    assert info["dtype"] == "uint16"
+
+
+def test_npy_unsupported_magic_version_refused():
+    data = b"\x93NUMPY" + bytes([4, 0]) + struct.pack("<I", 0)
+    with pytest.raises(ValueError):
+        readers._read_npy_header_info(io.BytesIO(data))
+
+
+@pytest.mark.parametrize("major", [1, 2])
+def test_npy_truncated_header_length_refused(major):
+    data = b"\x93NUMPY" + bytes([major, 0]) + b"\x01"
+    with pytest.raises(ValueError, match="truncated NPY header length"):
+        readers._read_npy_header_info(io.BytesIO(data))
+
+
+def test_npy_truncated_header_payload_refused():
+    data = _npy_bytes(_HDR, 2)[:20]
+    with pytest.raises(ValueError, match="truncated NPY header"):
+        readers._read_npy_header_info(io.BytesIO(data))
+
+
+def test_npy_header_not_a_dict_or_missing_keys_refused():
+    with pytest.raises(ValueError):
+        readers._read_npy_header_info(io.BytesIO(_npy_bytes("(1, 2)", 1)))
+    with pytest.raises(ValueError):
+        readers._read_npy_header_info(io.BytesIO(_npy_bytes("{'shape': (1,)}", 1)))
