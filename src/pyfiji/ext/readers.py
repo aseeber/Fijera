@@ -1067,7 +1067,23 @@ def open_nrrd(path: str | os.PathLike[str]) -> ImagePlus:
         encoding = meta["encoding"]
 
         if meta["data_file"]:
-            data_path = p.parent / meta["data_file"]
+            # Contain the detached file to the header's directory before reading any bytes:
+            # reject empty, absolute, drive/root-anchored and ".." paths under both POSIX and
+            # Windows rules, then re-check the resolved path (symlink escapes) against p.parent.
+            raw_df = str(meta["data_file"]).strip()
+            posix_df = pathlib.PurePosixPath(raw_df.replace("\\", "/"))
+            win_df = pathlib.PureWindowsPath(raw_df)
+            if (
+                not raw_df
+                or any(q.is_absolute() or q.drive or q.root or ".." in q.parts for q in (posix_df, win_df))
+            ):
+                raise ValueError(f"{p.name}: NRRD data file {raw_df!r} must be a relative path inside the header directory")
+            base_dir = p.parent.resolve()
+            data_path = (p.parent / pathlib.Path(*posix_df.parts)).resolve()
+            try:
+                data_path.relative_to(base_dir)
+            except ValueError:
+                raise ValueError(f"{p.name}: NRRD data file {raw_df!r} escapes the header directory") from None
             payload = data_path.read_bytes()
         else:
             payload = fh.read()
