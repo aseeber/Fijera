@@ -1642,7 +1642,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **76 -> 75 by Batch 35 (2026-12-05, B35)**: retired remaining `Recorder` refusal docstring pins; denominator `354` -> `383` by v0.5.0 (Layer B `ext/` + `api` modules).
     # **383 -> 384 by Batch 2026-12-11 (fijera-bench W1)**: +1 module (`bench_core.py`), 0 new `Recorder` mentions.
     # **384 -> 385 by Wave 6 (2026-12-10, W6-5)**: +1 module (`ext/doctor.py`), 0 `Recorder` mentions.
-    assert (recorder_hits, total) == (75, 385)
+    # Batch AM (`ui/theme`) + Batch AN (`ui/crash_log`, 0 new `Recorder` mentions): 385 -> 387.
+    assert (recorder_hits, total) == (75, 387)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
