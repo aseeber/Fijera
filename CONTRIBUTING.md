@@ -1,13 +1,13 @@
-# Contributing to PyFiji
+# Contributing to Fijera (formerly PyFiji)
 
-Thank you for contributing to PyFiji! PyFiji is an **independent open-source project** (MIT License) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
+Thank you for contributing to Fijera! Fijera (formerly PyFiji) is an **independent open-source project** (MIT License) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
 
 Before writing code, please read the architecture, cleanroom licensing rules, and verification workflow below.
 
 ## How Contributions Land
 
 - **Open an issue first** for anything bigger than a small fix, so the approach is agreed before you spend time on it. Usage questions belong on the [image.sc forum](https://forum.image.sc/); see [`SUPPORT.md`](SUPPORT.md).
-- **Pull requests from outside are reviewed by the maintainer, by hand.** Most of PyFiji is written by AI agents working through `ready-for-agent` tickets (see the README's *How PyFiji Is Built*). That loop never picks up outside pull requests.
+- **Pull requests from outside are reviewed by the maintainer, by hand.** Most of Fijera is written by AI agents working through `ready-for-agent` tickets (see the README's *How Fijera Is Built*). That loop never picks up outside pull requests.
 - **Expect to rebase.** Agent work lands often, and some documents carry counts that each change updates, so your branch may need a rebase before it merges. The maintainer will help.
 - **Which issues are yours to pick up?** Look for `good first issue` and `help wanted`. Issues labelled `ready-for-agent`, `wayfinder:task` or `wayfinder:row` are worked by the agent loop, so ask before starting one. The pinned *Start here* issue explains every label.
 - Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -30,7 +30,7 @@ You may use AI tools. The same rules apply to every line however it was written:
 
 ## 1. Development Setup
 
-Python **3.10 or newer** is required. Create a virtual environment and install PyFiji in editable mode with test dependencies:
+Python **3.10 or newer** is required. Create a virtual environment and install Fijera in editable mode with test dependencies:
 
 ```bash
 python -m venv .venv
@@ -65,7 +65,7 @@ On Windows:
 
 ## 2. Layer A vs Layer B & Cleanroom Licensing Policy
 
-PyFiji separates public-domain ImageJ 1.x transcription from cleanroom Python extensions:
+Fijera separates public-domain ImageJ 1.x transcription from cleanroom Python extensions:
 
 ### Layer A (`src/pyfiji/ij1/`) — Public-Domain ImageJ 1.54p Transcription
 
@@ -78,11 +78,11 @@ PyFiji separates public-domain ImageJ 1.x transcription from cleanroom Python ex
 
 - **NEVER copy, transcribe, or derive from GPL-licensed or academic-restricted Fiji Java plugin source code.**
 - Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `readlif`, `zarr`).
-- Every contribution to PyFiji core must be compatible with PyFiji's **MIT License** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
+- Every contribution to Fijera core must be compatible with Fijera's **MIT License** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
 
 ### Layer B Clean-Room Policy Under LLM-Assisted Development
 
-Because much of PyFiji is authored with AI coding assistants, Layer B (`pyfiji.ext.*`, `pyfiji.api`, and bundled/example plugins) enforces strict clean-room boundaries so copyleft code never enters the MIT-licensed codebase:
+Because much of Fijera is authored with AI coding assistants, Layer B (`pyfiji.ext.*`, `pyfiji.api`, and bundled/example plugins) enforces strict clean-room boundaries so copyleft code never enters the MIT-licensed codebase:
 
 - **No GPL/LGPL source in prompts or context:** Never paste, read for translation, or ask an LLM to port GPL- or LGPL-licensed Fiji/ImageJ2 Java plugin source code (for example, Bio-Formats or GPL Fiji plugins) into `src/pyfiji/ext/`, `src/pyfiji/api.py`, or `examples/plugins/`.
 - **Specification- and library-driven synthesis:** Prompt and implement Layer-B features exclusively from peer-reviewed mathematical formulas, public format specifications (such as OME-NGFF or OME-XML), Layer A's public-domain primitives (`pyfiji.ij1`), and permissive Python libraries.
@@ -146,16 +146,16 @@ The full gate runs the complete pytest suite (`--ignore=tests/test_launch_proven
 
 ### Option A: External `pip`-Installable Plugin (`entry_points`)
 
-External plugins do not need to modify PyFiji's repository at all:
+External plugins do not need to modify Fijera's repository at all:
 
-1. Build a standard Python package using `pyfiji.api` (`to_numpy`, `from_numpy`, `roi_to_mask`, `mask_to_roi`, `results_to_dicts`) and/or `pyfiji.ij1.generic_dialog.GenericDialog`.
-2. Expose `[project.entry-points."pyfiji.plugins"]` in your package's `pyproject.toml` pointing to a `register_pyfiji_plugin` callable or descriptor list.
+1. Build a standard Python package using `fijera.api` / `pyfiji.api` (`to_numpy`, `from_numpy`, `roi_to_mask`, `mask_to_roi`, `results_to_dicts`) and/or `fijera.ij1.generic_dialog.GenericDialog`.
+2. Expose `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) in your package's `pyproject.toml` pointing to a `register_pyfiji_plugin` callable or descriptor list.
 3. Add headless unit tests verifying menu registration and command execution. See [`docs/plugins.md`](docs/plugins.md) for full examples and the `plugins/<Name>/pyfiji.config` directory format.
 
 ### Option B: Built-in Layer-B Extension or Microscope Format Reader (`pyfiji.ext`)
 
 1. **Provenance & Cleanroom Check:** Start the new file under `src/pyfiji/ext/` with `"""NOT A TRANSCRIPTION — ...` and verify zero GPL source copying.
-2. **Permissive & Optional Dependencies:** Avoid adding heavy runtime dependencies to core `[project.dependencies]`. Lazy-import optional vendor readers inside the reader function and raise a clear `ImportError` / `RuntimeError` telling users to run `pip install "pyfiji[formats]"` when the backend is missing.
+2. **Permissive & Optional Dependencies:** Avoid adding heavy runtime dependencies to core `[project.dependencies]`. Lazy-import optional vendor readers inside the reader function and raise a clear `ImportError` / `RuntimeError` telling users to run `pip install "fijera[formats]"` when the backend is missing.
 3. **Wire via Registration Seams:**
    - For file readers: register into `pyfiji.ij1.opener.register_extra_reader` (or `register_tiff_postprocessor`) inside `install()` and hook into `pyfiji.ext.readers` / `pyfiji.ext.__init__`.
    - For GUI commands: register into `executer.COMMANDS` (and optional menu bar items only where appropriate) inside `install(menus=None)`, keeping `install()` idempotent and display-free when `menus is None`.

@@ -236,3 +236,32 @@ def test_display_free_imports_never_import_pyside6(module_name: str):
         f"importing {module_name} failed or pulled PySide6: "
         f"rc={proc.returncode}, stderr={proc.stderr!r}, stdout={proc.stdout!r}"
     )
+
+
+def test_community_docs_and_issue_templates_use_lf_and_fijera_brand():
+    """Governance docs and GitHub issue templates use LF endings, valid YAML, and Fijera branding."""
+    for rel in (
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "CODE_OF_CONDUCT.md",
+        "docs/python-support.md",
+    ):
+        text = _read_lf_text(ROOT / rel)
+        assert "Fijera" in text, f"{rel} missing primary Fijera branding"
+
+    templates_dir = ROOT / ".github" / "ISSUE_TEMPLATE"
+    for name in ("bug_report.yml", "differs_from_fiji.yml", "feature_request.yml", "config.yml"):
+        text = _read_lf_text(templates_dir / name)
+        assert "\t" not in text, f"{name} contains tab indentation"
+        if name in ("bug_report.yml", "differs_from_fiji.yml"):
+            assert "Fijera" in text and "fijera --info --json" in text, (
+                f"{name} missing Fijera branding / CLI command"
+            )
+        try:
+            import yaml  # type: ignore[import-not-found]
+        except ImportError:
+            pass
+        else:
+            parsed = yaml.safe_load(text)
+            assert isinstance(parsed, dict), f"{name} did not parse to a YAML mapping"
