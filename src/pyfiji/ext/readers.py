@@ -38,7 +38,7 @@ from typing import Any
 
 import numpy as np
 
-from pyfiji.ij1 import file_info_virtual_stack, opener
+from pyfiji.ij1 import composite_image, file_info_virtual_stack, opener
 from pyfiji.ij1.calibration import sanitize_unit
 from pyfiji.ij1.color_processor import pack_rgb
 from pyfiji.ij1.file_info import FileInfo
@@ -138,6 +138,42 @@ def _parse_positive_int(value: str | None, default: int = 1) -> int:
     except (TypeError, ValueError):
         return default
     return parsed if parsed > 0 else default
+
+
+def _parse_finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _parse_hex_rgb(value: Any) -> tuple[tuple[int, int, int], str] | None:
+    if not isinstance(value, str):
+        return None
+    trimmed = value.strip()
+    if trimmed.startswith("#"):
+        trimmed = trimmed[1:]
+    if len(trimmed) != 6 or not re.fullmatch(r"[0-9a-fA-F]{6}", trimmed):
+        return None
+    upper = trimmed.upper()
+    rgb = (int(upper[0:2], 16), int(upper[2:4], 16), int(upper[4:6], 16))
+    return rgb, upper
+
+
+def _parse_ome_color_int(value: Any) -> tuple[int, int, int] | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed < -0x80000000 or parsed > 0xFFFFFFFF:
+        return None
+    uval = parsed & 0xFFFFFFFF
+    return ((uval >> 24) & 0xFF, (uval >> 16) & 0xFF, (uval >> 8) & 0xFF)
 
 
 def _with_sep(directory: str) -> str:
@@ -317,22 +353,22 @@ def enrich_ome_tiff(
     imp: ImagePlus,
     path: pathlib.Path | None,
     ome_xml: str | None,
-) -> None:
+) -> ImagePlus | None:
     """Enrich an opened TIFF `ImagePlus` with OME-XML calibration & channel metadata.
 
     Strictly preserves ImageJ-header TIFFs: returns immediately if `ome_xml` is absent
     or if the TIFF carries an ImageJ `ImageDescription` header.
     """
     if not ome_xml:
-        return
+        return None
     fi = imp.file_info
     if fi is not None and isinstance(fi.description, str) and fi.description.startswith("ImageJ"):
-        return
+        return None
 
     try:
         root = ET.fromstring(ome_xml)
     except ET.ParseError:
-        return
+        return None
 
     pixels = None
     for elem in root.iter():
@@ -340,7 +376,7 @@ def enrich_ome_tiff(
             pixels = elem
             break
     if pixels is None:
-        return
+        return None
 
     attrib = pixels.attrib
 
@@ -427,13 +463,51 @@ def enrich_ome_tiff(
         if time_unit:
             cal.set_time_unit(time_unit)
 
-    # 3. Channel names from <Channel Name="..."> elements.
+    # 3. Channel names and colors from <Channel Name="..." Color="..."> elements.
     channel_names: list[str | None] = []
+    channel_rgbs: list[tuple[int, int, int] | None] = []
     for child in pixels:
         if _local_tag(child.tag) == "Channel":
             channel_names.append(child.attrib.get("Name"))
+            channel_rgbs.append(_parse_ome_color_int(child.attrib.get("Color")))
     if channel_names:
         _apply_channel_names(imp, channel_names)
+
+    n_c = max(1, int(imp.n_channels))
+    if (
+        imp.image_type != COLOR_RGB
+        and not (fi is not None and fi.channel_luts)
+        and any(rgb is not None for rgb in channel_rgbs[:n_c])
+    ):
+        existing_ranges = [(lut.min, lut.max) for lut in imp.luts]
+        if n_c == 1:
+            rgb0 = channel_rgbs[0]
+            if rgb0 is not None:
+                lut = composite_image.lut_from_color(rgb0)
+                if existing_ranges:
+                    lut.min, lut.max = existing_ranges[0]
+                imp.luts = [lut]
+                imp._color_model = Lut(lut.palette.copy(), min=lut.min, max=lut.max)
+        else:
+            if not imp.composite:
+                imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+            for c in range(n_c):
+                rgb = channel_rgbs[c] if c < len(channel_rgbs) else None
+                lut = (
+                    composite_image.lut_from_color(rgb)
+                    if rgb is not None
+                    else imp.luts[c].copy()
+                )
+                if (
+                    c < len(existing_ranges)
+                    and existing_ranges[c][0] is not None
+                    and existing_ranges[c][1] is not None
+                ):
+                    lut.min, lut.max = existing_ranges[c]
+                imp.luts[c] = lut
+            imp.custom_luts = True
+
+    return imp
 
 
 # --------------------------------------------------------------------------
@@ -1771,6 +1845,100 @@ def _extract_ngff_metadata(
     )
 
 
+def _extract_ngff_omero_metadata(
+    attrs: dict[str, Any],
+    ome_root: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Parse `omero.channels` and `omero.rdefs.model` defensively from NGFF attributes."""
+    if not isinstance(attrs, Mapping):
+        return None
+    resolved_ome = (
+        ome_root
+        if isinstance(ome_root, Mapping)
+        else (attrs.get("ome") if isinstance(attrs.get("ome"), Mapping) else {})
+    )
+    omero = attrs.get("omero")
+    if not isinstance(omero, Mapping) and isinstance(resolved_ome, Mapping):
+        omero = resolved_ome.get("omero")
+    if not isinstance(omero, Mapping):
+        return None
+
+    model: str | None = None
+    rdefs = omero.get("rdefs")
+    if isinstance(rdefs, Mapping):
+        raw_model = rdefs.get("model")
+        if isinstance(raw_model, str):
+            norm_model = raw_model.strip().lower()
+            if norm_model in ("color", "colour"):
+                model = "color"
+            elif norm_model in ("greyscale", "grayscale"):
+                model = "greyscale"
+
+    parsed_channels: list[dict[str, Any]] = []
+    channels_raw = omero.get("channels")
+    if isinstance(channels_raw, list):
+        for ch in channels_raw:
+            if not isinstance(ch, Mapping):
+                parsed_channels.append(
+                    {
+                        "label": None,
+                        "color": None,
+                        "rgb": None,
+                        "window": None,
+                        "display_range": None,
+                        "active": None,
+                        "inverted": False,
+                    }
+                )
+                continue
+
+            raw_label = ch.get("label")
+            label = raw_label.strip() if isinstance(raw_label, str) and raw_label.strip() else None
+
+            parsed_color = _parse_hex_rgb(ch.get("color"))
+            rgb, color_hex = parsed_color if parsed_color is not None else (None, None)
+
+            window_dict: dict[str, float] | None = None
+            display_range: tuple[float, float] | None = None
+            win_raw = ch.get("window")
+            if isinstance(win_raw, Mapping):
+                w_start = _parse_finite_float(win_raw.get("start"))
+                w_end = _parse_finite_float(win_raw.get("end"))
+                w_min = _parse_finite_float(win_raw.get("min"))
+                w_max = _parse_finite_float(win_raw.get("max"))
+                win_clean: dict[str, float] = {}
+                for k, v in (("min", w_min), ("max", w_max), ("start", w_start), ("end", w_end)):
+                    if v is not None:
+                        win_clean[k] = v
+                if win_clean:
+                    window_dict = win_clean
+                if w_start is not None and w_end is not None and w_start <= w_end:
+                    display_range = (w_start, w_end)
+                elif w_min is not None and w_max is not None and w_min <= w_max:
+                    display_range = (w_min, w_max)
+
+            raw_active = ch.get("active")
+            active = raw_active if isinstance(raw_active, bool) else None
+            raw_inverted = ch.get("inverted")
+            inverted = raw_inverted if isinstance(raw_inverted, bool) else False
+
+            parsed_channels.append(
+                {
+                    "label": label,
+                    "color": color_hex,
+                    "rgb": rgb,
+                    "window": window_dict,
+                    "display_range": display_range,
+                    "active": active,
+                    "inverted": inverted,
+                }
+            )
+
+    if not parsed_channels and model is None:
+        return None
+    return {"channels": parsed_channels, "model": model}
+
+
 def _decode_zarr_fill_value(raw_val: Any, dtype: np.dtype) -> Any:
     if raw_val is None:
         return 0.0 if np.issubdtype(dtype, np.floating) else 0
@@ -2086,7 +2254,87 @@ def _discover_zarr_level_dirs(root: pathlib.Path, zarr_format: int) -> list[path
 _NgffMeta = tuple[Any, ...]
 
 
-def _zarr_image_plus(path: pathlib.Path, arr: Any, meta: _NgffMeta) -> ImagePlus:
+def _apply_omero_display(imp: ImagePlus, omero_meta: dict[str, Any] | None) -> ImagePlus:
+    """Apply parsed `omero.channels` and `omero.rdefs.model` display metadata onto `imp`."""
+    if not omero_meta or imp.image_type == COLOR_RGB:
+        return imp
+    ch_entries = omero_meta.get("channels") or []
+    if not ch_entries:
+        return imp
+
+    n_c = max(1, int(imp.n_channels))
+    existing_ranges = [(lut.min, lut.max) for lut in imp.luts]
+
+    if n_c == 1:
+        entry = ch_entries[0]
+        rgb = entry.get("rgb")
+        inverted = bool(entry.get("inverted"))
+        dr = entry.get("display_range")
+        if rgb is None and not inverted and dr is None:
+            return imp
+        lut = composite_image.lut_from_color(rgb) if rgb is not None else imp.luts[0].copy()
+        if inverted:
+            lut = lut.create_inverted_lut()
+        if dr is not None:
+            lo, hi = dr
+            lut.min, lut.max = float(lo), float(hi)
+            imp.luts = [lut]
+            if lo < hi:
+                imp.set_display_range(lo, hi)
+        else:
+            if existing_ranges and existing_ranges[0][0] is not None and existing_ranges[0][1] is not None:
+                lut.min, lut.max = existing_ranges[0]
+            imp.luts = [lut]
+        imp._color_model = Lut(imp.luts[0].palette.copy(), min=imp.luts[0].min, max=imp.luts[0].max)
+        return imp
+
+    mode = (
+        composite_image.GRAYSCALE
+        if omero_meta.get("model") == "greyscale"
+        else composite_image.COMPOSITE
+    )
+    imp = composite_image.wrap(imp, mode)
+    has_custom = False
+    for c in range(n_c):
+        entry = ch_entries[c] if c < len(ch_entries) else {}
+        rgb = entry.get("rgb")
+        inverted = bool(entry.get("inverted"))
+        dr = entry.get("display_range")
+        if rgb is not None:
+            lut = composite_image.lut_from_color(rgb)
+            has_custom = True
+        else:
+            lut = imp.luts[c].copy()
+        if inverted:
+            lut = lut.create_inverted_lut()
+            has_custom = True
+        if dr is not None:
+            lut.min, lut.max = float(dr[0]), float(dr[1])
+        elif (
+            c < len(existing_ranges)
+            and existing_ranges[c][0] is not None
+            and existing_ranges[c][1] is not None
+        ):
+            lut.min, lut.max = existing_ranges[c]
+        imp.luts[c] = lut
+
+    if has_custom:
+        imp.custom_luts = True
+
+    for c in range(min(len(ch_entries), len(imp.active_channels))):
+        active = ch_entries[c].get("active")
+        if active is not None:
+            imp.active_channels[c] = bool(active)
+
+    return imp
+
+
+def _zarr_image_plus(
+    path: pathlib.Path,
+    arr: Any,
+    meta: _NgffMeta,
+    omero_meta: dict[str, Any] | None = None,
+) -> ImagePlus:
     """Build the ImagePlus for an opened Zarr array with its NGFF calibration, per axis."""
     _, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _, axis_units = meta
     imp = array_to_image_plus(
@@ -2109,7 +2357,7 @@ def _zarr_image_plus(path: pathlib.Path, arr: Any, meta: _NgffMeta) -> ImagePlus
         imp.calibration.frame_interval = time_inc
         if time_unit:
             imp.calibration.set_time_unit(time_unit)
-    return imp
+    return _apply_omero_display(imp, omero_meta)
 
 
 def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
@@ -2117,11 +2365,12 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
     if path.is_dir() and (path / "zarr.json").is_file():
         root_meta = json.loads((path / "zarr.json").read_text(encoding="utf-8"))
         attrs = root_meta.get("attributes") or {}
+        omero_meta = _extract_ngff_omero_metadata(attrs)
         if root_meta.get("node_type") == "array":
             if level_int != 0:
                 raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
             meta = _extract_ngff_metadata(attrs, level=0)
-            return _zarr_image_plus(path, _read_pure_zarr_v3_array(path), meta)
+            return _zarr_image_plus(path, _read_pure_zarr_v3_array(path), meta, omero_meta=omero_meta)
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
         if ds_path is not None:
@@ -2135,7 +2384,7 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
                     f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
                 )
             arr_dir = children[level_int]
-        return _zarr_image_plus(path, _read_pure_zarr_v3_array(arr_dir), meta)
+        return _zarr_image_plus(path, _read_pure_zarr_v3_array(arr_dir), meta, omero_meta=omero_meta)
 
     if path.is_dir() and ((path / ".zgroup").is_file() or (path / ".zarray").is_file()):
         attrs = (
@@ -2143,16 +2392,17 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
             if (path / ".zattrs").is_file()
             else {}
         )
+        omero_meta = _extract_ngff_omero_metadata(attrs)
         if (path / ".zarray").is_file():
             if level_int != 0:
                 raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
             meta = _extract_ngff_metadata(attrs, level=0)
-            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path), meta)
+            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path), meta, omero_meta=omero_meta)
 
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
         if ds_path is not None and (path / ds_path / ".zarray").is_file():
-            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path / ds_path), meta)
+            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path / ds_path), meta, omero_meta=omero_meta)
         if ds_path is None:
             children = _discover_zarr_level_dirs(path, 2)
             if children:
@@ -2160,7 +2410,7 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
                     raise ValueError(
                         f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
                     )
-                return _zarr_image_plus(path, _read_pure_zarr_v2_array(children[level_int]), meta)
+                return _zarr_image_plus(path, _read_pure_zarr_v2_array(children[level_int]), meta, omero_meta=omero_meta)
     return None
 
 
@@ -2198,6 +2448,7 @@ def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
     root = zarr.open(str(path), mode="r")
     attrs = dict(getattr(root, "attrs", {}) or {})
     meta = _extract_ngff_metadata(attrs, level=level_int)
+    omero_meta = _extract_ngff_omero_metadata(attrs)
     ds_path = meta[0]
 
     if ds_path is not None:
@@ -2219,7 +2470,7 @@ def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
     else:
         arr = np.asarray(root)
 
-    return _zarr_image_plus(path, arr, meta)
+    return _zarr_image_plus(path, arr, meta, omero_meta=omero_meta)
 
 
 # --------------------------------------------------------------------------
@@ -2380,7 +2631,7 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
         else None
     )
     fmt = "OME-ZARR" if (has_ome or p.name.lower().endswith(".ome.zarr")) else "ZARR"
-    return {
+    result: dict[str, Any] = {
         "path": str(p),
         "name": p.name,
         "format": fmt,
@@ -2397,6 +2648,21 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
         "zarr_format": zarr_format,
         "size_bytes": _path_size_bytes(p),
     }
+    omero_meta = _extract_ngff_omero_metadata(attrs)
+    if omero_meta and omero_meta.get("channels"):
+        ch_colors = [
+            f"#{ch['color']}" if ch["color"] is not None else None
+            for ch in omero_meta["channels"]
+        ]
+        if any(c is not None for c in ch_colors):
+            result["channel_colors"] = ch_colors
+        ch_ranges = [
+            list(ch["display_range"]) if ch["display_range"] is not None else None
+            for ch in omero_meta["channels"]
+        ]
+        if any(r is not None for r in ch_ranges):
+            result["channel_ranges"] = ch_ranges
+    return result
 
 
 def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
@@ -2429,6 +2695,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
         unit: str | None = None
         time_unit: str | None = None
         channels: list[str] | None = None
+        channel_colors: list[str | None] | None = None
 
         if is_ome and tif.ome_metadata:
             try:
@@ -2453,15 +2720,22 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                     t_unit_raw = attr.get("TimeIncrementUnit")
                     if t_unit_raw:
                         time_unit = str(t_unit_raw)
-                    ch_names = [
-                        child.attrib.get("Name")
-                        for child in pixels
-                        if _local_tag(child.tag) == "Channel"
+                    ch_elems = [
+                        child for child in pixels if _local_tag(child.tag) == "Channel"
                     ]
+                    ch_names = [child.attrib.get("Name") for child in ch_elems]
                     if ch_names and any(ch_names):
                         channels = [
                             str(name) if name else f"Channel {i + 1}"
                             for i, name in enumerate(ch_names)
+                        ]
+                    parsed_colors = [
+                        _parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems
+                    ]
+                    if any(rgb is not None for rgb in parsed_colors):
+                        channel_colors = [
+                            f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}" if rgb is not None else None
+                            for rgb in parsed_colors
                         ]
             except ET.ParseError:
                 pass
@@ -2501,7 +2775,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                 elif res_u == 3:
                     unit = "cm"
 
-        return {
+        result: dict[str, Any] = {
             "path": str(p),
             "name": p.name,
             "format": "OME-TIFF" if is_ome else "TIFF",
@@ -2518,6 +2792,9 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             "zarr_format": None,
             "size_bytes": _path_size_bytes(p),
         }
+        if channel_colors is not None:
+            result["channel_colors"] = channel_colors
+        return result
 
 
 def _inspect_pillow_metadata(p: pathlib.Path) -> dict[str, Any]:
