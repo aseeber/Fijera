@@ -1,8 +1,8 @@
 # Fijera Scripting Guide — `.ijm` Macros, `ij.*` Python Scripts & NumPy
 
-> **Namespace note (`v0.5.0`):** the public package is **Fijera** (`pip install fijera`,
+> **Namespace note (`v0.6.0`):** the public package is **Fijera** (`pip install fijera`,
 > `from fijera import api`, `fijera` CLI). Legacy `pyfiji.*` imports and the `pyfiji` CLI keep
-> working identically in `v0.5.0`. Fiji compatibility scripts import from `ij.*`, never from
+> working identically in `v0.6.0`. Fiji compatibility scripts import from `ij.*`, never from
 > `fijera.*` or `pyfiji.*`.
 
 Fijera exposes **three scripting surfaces**, and they interoperate inside a single script:
