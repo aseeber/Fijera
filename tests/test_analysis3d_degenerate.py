@@ -220,24 +220,22 @@ def test_estimate_shift_constant_and_empty_inputs_are_zero():
     assert registration.estimate_shift(np.zeros((2, 0, 4)), np.zeros((2, 0, 4))) == (0.0, 0.0, 0.0)
 
 
-def test_estimate_shift_with_nan_pixels_does_not_raise():
+def test_estimate_shift_with_nan_pixels_raises_value_error():
     ref = np.zeros((16, 16))
     ref[8, 8] = 1.0
     mov = ref.copy()
     mov[0, 0] = np.nan
-    shift = registration.estimate_shift(ref, mov)
-    assert len(shift) == 2 and all(isinstance(s, float) for s in shift)
-    assert shift == pytest.approx((-0.7, -0.7), abs=1e-6)
+    with pytest.raises(ValueError, match="finite"):
+        registration.estimate_shift(ref, mov)
 
 
-def test_register_stack_nan_frame_pixels_do_not_raise():
+def test_register_stack_nan_frame_pixels_raise_value_error():
     frames = np.zeros((2, 16, 16), dtype=np.float32)
     frames[:, 8, 8] = 50.0
     frames[1, 3, 3] = np.nan
     frames[1, 4, 4] = np.inf
-    out, shifts = registration.register_stack(_stack(frames))
-    assert len(shifts) == 2 and shifts[0] == (0.0, 0.0)
-    assert out.planes.shape == (1, 2, 1, 16, 16)
+    with pytest.raises(ValueError, match="finite"):
+        registration.register_stack(_stack(frames))
 
 
 def test_nan_inf_inputs_emit_no_runtime_warning():
@@ -259,8 +257,10 @@ def test_nan_inf_inputs_emit_no_runtime_warning():
         analysis3d.measure_objects_3d(lbl, intensity=inten)
         inten[0, 1, 1] = np.inf
         analysis3d.measure_objects_3d(lbl, intensity=inten)
-        registration.estimate_shift(ref, mov)
-        registration.register_stack(_stack(frames))
+        with pytest.raises(ValueError, match="finite"):
+            registration.estimate_shift(ref, mov)
+        with pytest.raises(ValueError, match="finite"):
+            registration.register_stack(_stack(frames))
 
 
 def test_estimate_shift_validation():
