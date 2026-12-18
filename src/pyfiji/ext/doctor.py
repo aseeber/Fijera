@@ -29,9 +29,10 @@ Bio-Formats string is *reported*, never *registered*: registering it would make
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 __all__ = [
@@ -224,7 +225,113 @@ def _refusal_reason(label: str, cls) -> str:
     return name
 
 
-def _classify_run(label: str, options: str | None) -> tuple[str, str]:
+def _is_non_function_shortcut(token: str) -> bool:
+    """True when `token` matches a non-function-key `[x]` shortcut stripped by IJ1."""
+    if len(token) == 2 and token[0] == "N":
+        return token[1] in "0123456789/*-+."
+    if len(token) != 1:
+        return False
+    ch = token[0]
+    return ("A" <= ch <= "Z") or ("a" <= ch <= "z") or ("0" <= ch <= "9")
+
+
+def _parse_config_labels(text: str) -> list[str]:
+    """Extract quoted menu command labels from `pyfiji.config` / `plugins.config` text."""
+    labels: list[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip("\r")
+        if len(line) < 3 or line.startswith("#"):
+            continue
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        first_quote = s.find('"')
+        if first_quote == -1:
+            continue
+        rest = s[first_quote:]
+        if rest.startswith('"-"'):
+            continue
+        close_quote = rest.find('"', 1)
+        if close_quote <= 1:
+            continue
+        if not rest[close_quote + 1 :].lstrip().startswith(","):
+            continue
+        label = rest[1:close_quote]
+        if label == "-":
+            continue
+        if label.endswith("]"):
+            open_bracket = label.rfind("[")
+            if open_bracket > 0 and _is_non_function_shortcut(label[open_bracket + 1 : -1]):
+                label = label[:open_bracket]
+        if label:
+            labels.append(label)
+    return labels
+
+
+def _discover_ijpath_commands(
+    ijpath: str | os.PathLike[str] | None,
+) -> dict[str, str]:
+    """Scan `<ijpath>/plugins` and `<ijpath>/macros` on disk for plugin/script commands.
+
+    Never imports `PySide6`, calls `prefs`, or mutates `executer.COMMANDS`.
+    """
+    if not ijpath:
+        return {}
+    base = pathlib.Path(ijpath)
+    if not base.is_dir():
+        return {}
+    plugins_dir = base if base.name == "plugins" else base / "plugins"
+    macros_dir = (base.parent / "macros") if base.name == "plugins" else (base / "macros")
+    commands: dict[str, str] = {}
+    if plugins_dir.is_dir():
+        for cfg_name in ("pyfiji.config", "plugins.config"):
+            try:
+                cfg_paths = sorted(plugins_dir.rglob(cfg_name))
+            except OSError:
+                cfg_paths = []
+            for cfg_path in cfg_paths:
+                if not cfg_path.is_file():
+                    continue
+                try:
+                    text = cfg_path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                try:
+                    rel = cfg_path.relative_to(base).as_posix()
+                except ValueError:
+                    rel = str(cfg_path)
+                for label in _parse_config_labels(text):
+                    commands.setdefault(label, rel)
+    for folder in (plugins_dir, macros_dir):
+        if not folder.is_dir():
+            continue
+        try:
+            file_paths = sorted(folder.rglob("*"))
+        except OSError:
+            continue
+        for file_path in file_paths:
+            if not file_path.is_file():
+                continue
+            if file_path.suffix.lower() not in (".ijm", ".py"):
+                continue
+            if file_path.name == "__init__.py":
+                continue
+            try:
+                rel = file_path.relative_to(base).as_posix()
+            except ValueError:
+                rel = str(file_path)
+            cmd_name = file_path.stem.replace("_", " ").strip()
+            if cmd_name:
+                commands.setdefault(cmd_name, rel)
+            commands.setdefault(file_path.name, rel)
+    return commands
+
+
+def _classify_run(
+    label: str,
+    options: str | None,
+    ijpath_commands: Mapping[str, str] | None = None,
+) -> tuple[str, str]:
     """Return `(status, message)` for one `run("label"[, "options"])` call."""
     if label in BIOFORMATS_COMMANDS:
         hint = (
@@ -254,6 +361,13 @@ def _classify_run(label: str, options: str | None) -> tuple[str, str]:
         )
     entry, key = _lookup_command(label)
     if entry is None:
+        if ijpath_commands:
+            for ij_key in (label, label.strip()):
+                if ij_key in ijpath_commands:
+                    return (
+                        "supported",
+                        f"{ij_key!r} is provided under --ijpath ({ijpath_commands[ij_key]})",
+                    )
         return (
             "unrecognized",
             f"{label!r} is not a bare-IJ1 command; in Fiji it would come from a plugin "
@@ -267,12 +381,12 @@ def _classify_run(label: str, options: str | None) -> tuple[str, str]:
     return ("supported", f"{key!r} runs here ({getattr(cls, '__name__', cls)})")
 
 
-def check_macro_text(text: str, *, source: str = "<macro>") -> dict[str, Any]:
-    """Statically classify `run(...)` and `open(...)` calls in one macro.
-
-    Returns `{"source", "findings", "counts", "ok"}`. `ok` requires every finding to
-    be supported. A dynamic call leaves compatibility unverified and makes `ok` false.
-    """
+def _check_macro_text(
+    text: str,
+    *,
+    source: str = "<macro>",
+    ijpath_commands: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     tokens = [m for m in _MACRO_TOKEN.finditer(text) if m.lastgroup != "comment"]
     findings: list[dict[str, Any]] = []
@@ -293,7 +407,7 @@ def check_macro_text(text: str, *, source: str = "<macro>") -> dict[str, Any]:
             options = _literal_argument(args[2:], ")") if has_options else None
             finding["options"] = options
             if target is not None and (not has_options or options is not None):
-                status, message = _classify_run(target, options)
+                status, message = _classify_run(target, options, ijpath_commands)
             else:
                 status, message = "dynamic", "run() needs a literal command and options for preflight"
         else:
@@ -316,8 +430,30 @@ def check_macro_text(text: str, *, source: str = "<macro>") -> dict[str, Any]:
     }
 
 
-def check_macro_files(paths: Sequence[str | pathlib.Path]) -> dict[str, Any]:
+def check_macro_text(
+    text: str,
+    *,
+    source: str = "<macro>",
+    ijpath: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Statically classify `run(...)` and `open(...)` calls in one macro.
+
+    Returns `{"source", "findings", "counts", "ok"}`. `ok` requires every finding to
+    be supported. A dynamic call leaves compatibility unverified and makes `ok` false.
+    """
+    return _check_macro_text(
+        text,
+        source=source,
+        ijpath_commands=_discover_ijpath_commands(ijpath),
+    )
+
+
+def check_macro_files(
+    paths: Sequence[str | pathlib.Path],
+    ijpath: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
     """Run `check_macro_text` over each path; unreadable paths become `errors` rows."""
+    ijpath_commands = _discover_ijpath_commands(ijpath)
     files: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
     counts: dict[str, int] = {}
@@ -328,7 +464,7 @@ def check_macro_files(paths: Sequence[str | pathlib.Path]) -> dict[str, Any]:
         except OSError as exc:
             errors.append({"source": str(raw), "error": str(exc)})
             continue
-        report = check_macro_text(text, source=str(p))
+        report = _check_macro_text(text, source=str(p), ijpath_commands=ijpath_commands)
         files.append(report)
         for key, value in report["counts"].items():
             counts[key] = counts.get(key, 0) + value
