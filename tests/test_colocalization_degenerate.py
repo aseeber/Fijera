@@ -137,7 +137,7 @@ def test_constant_channel_colocalize_joint_gating_split():
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
-def test_characterization_nonfinite_pixel_zeroes_pearson_and_icq_and_costes_p(bad):
+def test_characterization_nonfinite_pixel_zeroes_pearson_and_costes_p_with_bounded_icq(bad):
     a = _with(bad)
     assert pearson_r(a, RAMP2) == 0.0
     assert costes_significance(a, RAMP2, n_randomizations=3) == 0.0
@@ -150,7 +150,7 @@ def test_characterization_single_nan_pixel_manders_and_icq():
     a = _with(math.nan)
     m1, m2 = manders_coefficients(a, RAMP2)
     assert m1 == 1.0
-    assert m2 == 0.953125  # NaN pixel drops out of the ch2 numerator (15/16 + ... = 0.953125)
+    assert m2 == 0.953125  # NaN pixel drops out of ch2 numerator (244 / 256 = 0.953125)
     assert li_icq(a, RAMP2) == -0.5
 
 

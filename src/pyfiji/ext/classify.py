@@ -1482,7 +1482,7 @@ def classifier_from_json(
         text = source.read_text(encoding="utf-8")
     elif isinstance(source, str):
         stripped = source.lstrip()
-        if stripped.startswith("{"):
+        if stripped.startswith(("{", "[")):
             text = source
         else:
             candidate = Path(source)

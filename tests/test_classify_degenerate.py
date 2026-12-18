@@ -268,7 +268,7 @@ def test_from_json_missing_path_raises_filenotfounderror(source):
         cl.classifier_from_json(source)
 
 
-@pytest.mark.parametrize("source", ["", "abc", '{"model_type": "pixel", "trees": ['])
+@pytest.mark.parametrize("source", ["", "abc", '["a/b"', '{"model_type": "pixel", "trees": ['])
 def test_from_json_malformed_text_raises_jsondecodeerror(source):
     with pytest.raises(json.JSONDecodeError):
         cl.classifier_from_json(source)

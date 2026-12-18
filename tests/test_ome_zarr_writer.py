@@ -277,7 +277,7 @@ def test_build_metadata_3d_z_stack_and_pyramid_scales() -> None:
     assert [d["path"] for d in ms_tiny["datasets"]] == ["0", "1", "2"]
 
 
-def test_build_metadata_odd_size_pyramid_scale_uses_true_level_ratios() -> None:
+def test_build_metadata_odd_size_pyramid_scale_preserves_2x_block_spacing() -> None:
     cal = Calibration()
     cal.pixel_width = 0.25
     cal.pixel_height = 0.5
@@ -286,12 +286,11 @@ def test_build_metadata_odd_size_pyramid_scale_uses_true_level_ratios() -> None:
 
     ms, _ = zarr_writer.build_ome_ngff_metadata(imp, levels=3)
     scales = [d["coordinateTransformations"][0]["scale"] for d in ms["datasets"]]
-    # Level shapes are 5x7 -> 2x3 -> 1x1, so per-axis ratios are 5/2, 7/3 then 5, 7.
+    # _downsample_2x_array crops odd trailing pixels and applies 2x2 block pooling, so true
+    # physical voxel spacing doubles (2**lvl) at every level regardless of odd image dimensions.
     assert scales[0] == [0.5, 0.25]
-    assert scales[1] == [0.5 * (5.0 / 2.0), 0.25 * (7.0 / 3.0)]
-    assert scales[1][0] == 1.25
-    assert scales[2] == [0.5 * 5.0, 0.25 * 7.0]
-    assert scales[2] == [2.5, 1.75]
+    assert scales[1] == [1.0, 0.5]
+    assert scales[2] == [2.0, 1.0]
 
 
 def test_build_metadata_5d_tczyx_composite_luts_active_and_windows() -> None:

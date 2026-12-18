@@ -472,16 +472,14 @@ def build_ome_ngff_metadata(
 
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
     datasets: list[dict[str, Any]] = []
-    orig_h, orig_w = int(level_specs[0][1]), int(level_specs[0][2])
-    for lvl, h_k, w_k in level_specs:
-        factor_y = 1.0 if lvl == 0 or h_k <= 0 else float(orig_h) / float(h_k)
-        factor_x = 1.0 if lvl == 0 or w_k <= 0 else float(orig_w) / float(w_k)
+    for lvl, _, _ in level_specs:
+        factor = float(1 << lvl)
         scale_by_axis = {
             "t": fi,
             "c": 1.0,
             "z": pd,
-            "y": ph * factor_y,
-            "x": pw * factor_x,
+            "y": ph * factor,
+            "x": pw * factor,
         }
         datasets.append(
             {

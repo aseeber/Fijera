@@ -232,14 +232,17 @@ def test_structure_tensor_nan_input_yields_nan_energy_not_exception():
     img[3, 3] = np.nan
     f = structure_tensor_orientation(img)
     assert f.energy.shape == (6, 6)
-    assert np.isnan(f.energy).any()
+    assert np.isnan(f.energy[3, 3])
+    assert np.all(np.isnan(f.energy))
 
 
 def test_structure_tensor_inf_input_yields_nonfinite_energy():
     img = np.eye(6)
     img[3, 3] = np.inf
     f = structure_tensor_orientation(img)
-    assert not np.all(np.isfinite(f.energy))
+    assert f.energy.shape == (6, 6)
+    assert not np.isfinite(f.energy[3, 3])
+    assert np.all(~np.isfinite(f.energy))
 
 
 def test_directionality_constant_image_is_all_zero():

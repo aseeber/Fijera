@@ -281,11 +281,8 @@ def test_phasor_constant_decay_sits_at_origin():
     res = fourier.compute_phasor(np.full((8, 2, 2), 3.0))
     np.testing.assert_allclose(res.g, 0.0, atol=1e-12)
     np.testing.assert_allclose(res.s, 0.0, atol=1e-12)
+    np.testing.assert_allclose(res.modulation, 0.0, atol=1e-12)
     np.testing.assert_allclose(res.intensity, 24.0)
-    # Pinned current behaviour: round-off modulation (~1e-17) is not treated as zero, so the
-    # modulation lifetime is a huge finite number instead of NaN.
-    assert np.all(np.isfinite(res.tau_mod_ns))
-    assert np.all(res.tau_mod_ns > 1e12)
 
 
 def test_phasor_min_intensity_masks_dim_pixels():

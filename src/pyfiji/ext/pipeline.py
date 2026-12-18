@@ -1607,7 +1607,7 @@ def _sha256_path(target: pathlib.Path) -> str | None:
     return None
 
 
-def _summarize_value_json(val: Any) -> Any:
+def _summarize_value_json(val: Any, *, truncate: bool = True) -> Any:
     """Return a JSON-serializable summary for step outputs and provenance."""
     if isinstance(val, np.generic):
         val = val.item()
@@ -1631,17 +1631,17 @@ def _summarize_value_json(val: Any) -> Any:
             "dtype": str(val.dtype),
         }
     if is_dataclass(val):
-        return _summarize_value_json(asdict(val))
+        return _summarize_value_json(asdict(val), truncate=truncate)
     if isinstance(val, Mapping):
-        return {str(k): _summarize_value_json(v) for k, v in val.items()}
+        return {str(k): _summarize_value_json(v, truncate=truncate) for k, v in val.items()}
     if isinstance(val, (list, tuple)):
-        if len(val) > 32:
+        if truncate and len(val) > 32:
             return {
                 "type": type(val).__name__,
                 "length": len(val),
-                "sample": [_summarize_value_json(v) for v in val[:5]],
+                "sample": [_summarize_value_json(v, truncate=True) for v in val[:5]],
             }
-        return [_summarize_value_json(v) for v in val]
+        return [_summarize_value_json(v, truncate=truncate) for v in val]
     return {"type": type(val).__name__, "repr": repr(val)}
 
 
@@ -1650,11 +1650,11 @@ def pipeline_result_to_dict(result: PipelineResult) -> dict[str, Any]:
     return {
         "name": result.name,
         "dry_run": bool(result.dry_run),
-        "elapsed_ms": _summarize_value_json(result.elapsed_ms),
-        "steps": [_summarize_value_json(s) for s in result.steps],
-        "artifacts": _summarize_value_json(dict(result.artifacts)),
-        "outputs": {k: _summarize_value_json(v) for k, v in result.outputs.items()},
-        "provenance": _summarize_value_json(result.provenance),
+        "elapsed_ms": _summarize_value_json(result.elapsed_ms, truncate=False),
+        "steps": [_summarize_value_json(s, truncate=False) for s in result.steps],
+        "artifacts": _summarize_value_json(dict(result.artifacts), truncate=False),
+        "outputs": {k: _summarize_value_json(v, truncate=True) for k, v in result.outputs.items()},
+        "provenance": _summarize_value_json(result.provenance, truncate=False),
     }
 
 

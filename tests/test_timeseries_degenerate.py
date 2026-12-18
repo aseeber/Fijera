@@ -319,7 +319,8 @@ def test_correlate_single_trace_1d_gives_1x1():
 
 def test_correlate_two_samples_max_lag_one_is_ok_and_constant_lagged_is_zero():
     out = ts.correlate_traces(np.array([[1.0, 2.0], [3.0, 3.0]]), max_lag=1)
-    assert set(out) >= {"correlation"}
+    assert out["correlation"].shape == (2, 2)
+    assert out["correlation"][0, 1] == 0.0
     assert out["cross_correlation"].shape == (2, 2, 3)
     # Row 1 is constant, so every cross-correlation involving it is exactly 0.
     np.testing.assert_array_equal(out["cross_correlation"][1], np.zeros((2, 3)))

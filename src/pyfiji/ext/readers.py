@@ -2729,17 +2729,24 @@ def _read_npy_header_info(stream: Any) -> tuple[list[int], str]:
     if len(raw_len) != len_size:
         raise ValueError("truncated NPY header length")
     (header_len,) = struct.unpack(len_fmt, raw_len)
+    if header_len > 10_000:
+        raise ValueError(f"NPY header length {header_len} exceeds 10000-byte limit")
     raw = stream.read(header_len)
     if len(raw) != header_len:
         raise ValueError("truncated NPY header")
     try:
         header = ast.literal_eval(raw.decode("utf-8" if major == 3 else "latin1"))
-    except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
+        if not isinstance(header, dict) or "shape" not in header or "descr" not in header:
+            raise ValueError("NPY header lacks 'shape' and 'descr'")
+        raw_shape = header["shape"]
+        if not isinstance(raw_shape, tuple) or any(
+            not isinstance(d, int) or isinstance(d, bool) or d < 0 for d in raw_shape
+        ):
+            raise ValueError(f"invalid NPY shape: {raw_shape!r}")
+        dtype = np.lib.format.descr_to_dtype(header["descr"])
+    except (SyntaxError, ValueError, TypeError, RecursionError, UnicodeDecodeError) as exc:
         raise ValueError(f"malformed NPY header: {exc}") from exc
-    if not isinstance(header, dict) or "shape" not in header or "descr" not in header:
-        raise ValueError("NPY header lacks 'shape' and 'descr'")
-    dtype = np.lib.format.descr_to_dtype(header["descr"])
-    return [int(d) for d in header["shape"]], str(np.dtype(dtype).name)
+    return [int(d) for d in raw_shape], str(np.dtype(dtype).name)
 
 
 def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:

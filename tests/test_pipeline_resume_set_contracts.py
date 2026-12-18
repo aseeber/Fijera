@@ -130,7 +130,7 @@ def test_report_is_strict_json_with_numpy_and_non_finite(tmp_path: pathlib.Path)
     try:
         spec = {"steps": [{"id": "s", "op": "w98_np", "params": {"v": "${x}"}}]}
         report = tmp_path / "r.json"
-        pipeline.run_pipeline(
+        res = pipeline.run_pipeline(
             spec,
             variables={"x": float("nan"), "y": np.int64(4), "z": float("inf")},
             report_path=report,
@@ -142,7 +142,26 @@ def test_report_is_strict_json_with_numpy_and_non_finite(tmp_path: pathlib.Path)
 
         data = json.loads(text, parse_constant=_reject)
         assert data["provenance"]["variables"] == {"x": None, "y": 4, "z": None}
+        assert len(data["steps"]) == 1 and data["steps"][0]["id"] == "s"
+        assert data["steps"][0]["output_summary"] == {"n": 2.5, "bad": None}
         assert data["outputs"]["s"] == {"n": 2.5, "bad": None}
+
+        # Dry-run step params also sanitize non-finite variables to strict JSON null.
+        dry_report = tmp_path / "dry.json"
+        pipeline.run_pipeline(
+            spec,
+            variables={"x": float("nan")},
+            dry_run=True,
+            report_path=dry_report,
+        )
+        dry_data = json.loads(dry_report.read_text(encoding="utf-8"), parse_constant=_reject)
+        assert dry_data["steps"][0]["params"] == {"v": None}
+
+        # Verify pipeline_result_to_dict preserves >32-item lists in provenance/artifacts without truncation.
+        long_list = list(range(40))
+        res.provenance["extra_items"] = long_list
+        d = pipeline.pipeline_result_to_dict(res)
+        assert d["provenance"]["extra_items"] == long_list
     finally:
         pipeline.unregister_step("w98_np")
 

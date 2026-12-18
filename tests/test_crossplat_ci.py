@@ -326,31 +326,28 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_pathology_degenerate.py",
     "tests/test_volumes_degenerate.py",
     "tests/test_analysis3d_degenerate.py",
+    # Admitted in Stage 19 (W99-1..W99-5): 5 pure-offline zero-Qt Layer-B degenerate-input
+    # suites completing coverage across colocalization, filaments, morphometry, timeseries,
+    # fourier, profiling, and spectral; verified under both QT_QPA_PLATFORM=offscreen
+    # (--noconftest) and native Windows with w58_7_blockio (448 passed, 0 skips).
+    "tests/test_colocalization_degenerate.py",
+    "tests/test_filaments_morphometry_degenerate.py",
+    "tests/test_timeseries_degenerate.py",
+    "tests/test_fourier_degenerate.py",
+    "tests/test_profiling_spectral_degenerate.py",
 )
 
 
 _YAML_KEY = r"(?:[A-Za-z_][A-Za-z0-9_.-]*|\"[^\"]*\"|'[^']*')"
 _YAML_TOP_KEY_RE = re.compile(rf"^{_YAML_KEY}:(?:\s|$)")
 _YAML_MAP_KEY_RE = re.compile(rf"^\s*{_YAML_KEY}:(?:\s|$)")
-_YAML_BLOCK_HEADER_RE = re.compile(rf"^(\s*)(- +)?{_YAML_KEY}:\s*[|>][+-]?\d*\s*(?:#.*)?$")
+_YAML_BLOCK_HEADER_RE = re.compile(
+    rf"^(\s*)(- +)?{_YAML_KEY}:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$"
+)
 
 
-def _validate_yaml_structure(
-    text: str, *, required_jobs: tuple[str, ...] = ("test", "packaging")
-) -> None:
-    """Validate YAML structure with PyYAML if installed, plus deterministic stdlib checks."""
-    try:
-        import yaml  # type: ignore[import-not-found]
-    except ImportError:
-        yaml = None
-
-    if yaml is not None:
-        parsed = yaml.safe_load(text)
-        assert isinstance(parsed, dict)
-        assert "jobs" in parsed and isinstance(parsed["jobs"], dict)
-        for job in required_jobs:
-            assert job in parsed["jobs"], f"missing job {job!r}"
-
+def _validate_yaml_stdlib(text: str) -> None:
+    """Deterministic zero-dependency YAML structural checks for GitHub workflow files."""
     lines = text.splitlines()
     assert lines, "workflow is empty"
     block_indent: int | None = None  # key indent of the open block scalar, if any
@@ -387,6 +384,25 @@ def _validate_yaml_structure(
     assert {"name", "on", "jobs"}.issubset(top_keys), f"missing top-level YAML keys: {top_keys}"
 
 
+def _validate_yaml_structure(
+    text: str, *, required_jobs: tuple[str, ...] = ("test", "packaging")
+) -> None:
+    """Validate YAML structure with PyYAML if installed, plus deterministic stdlib checks."""
+    try:
+        import yaml  # type: ignore[import-not-found]
+    except ImportError:
+        yaml = None
+
+    if yaml is not None:
+        parsed = yaml.safe_load(text)
+        assert isinstance(parsed, dict)
+        assert "jobs" in parsed and isinstance(parsed["jobs"], dict)
+        for job in required_jobs:
+            assert job in parsed["jobs"], f"missing job {job!r}"
+
+    _validate_yaml_stdlib(text)
+
+
 def test_all_workflows_parse_cleanly() -> None:
     """Every `.github/workflows/*.yml` passes the structural validator (ci.yml needs its jobs)."""
     files = sorted(CI_WORKFLOW.parent.glob("*.yml"))
@@ -397,9 +413,9 @@ def test_all_workflows_parse_cleanly() -> None:
         _validate_yaml_structure(path.read_text(encoding="utf-8"), required_jobs=required)
 
 
-def test_yaml_validator_rejects_column_zero_block_scalar_continuation() -> None:
-    """Reproduces the ci.yml:653 regression: a `run: |` continuation line at column 0."""
-    bad = (
+def test_yaml_validator_rejects_block_scalar_dedent_regressions() -> None:
+    """Reproduces the ci.yml:653 regression (column-0 and shallow non-key dedent in `run: |`)."""
+    bad_col0 = (
         "name: x\n"
         "on: push\n"
         "jobs:\n"
@@ -407,12 +423,26 @@ def test_yaml_validator_rejects_column_zero_block_scalar_continuation() -> None:
         "    steps:\n"
         "      - run: |\n"
         "          printf 'a\n"
-        "run(\"b\");\n"
+        'run("b");\n'
         "' > snippet.ijm\n"
     )
-    with pytest.raises(AssertionError):
-        _validate_yaml_structure(bad, required_jobs=())
-    good = bad.split("          printf")[0] + "          printf 'a' > snippet.ijm\n"
+    with pytest.raises(AssertionError, match="column-0"):
+        _validate_yaml_stdlib(bad_col0)
+
+    bad_dedent = (
+        "name: x\n"
+        "on: push\n"
+        "jobs:\n"
+        "  test:\n"
+        "    steps:\n"
+        "      - run: |\n"
+        "          printf 'a\n"
+        "        bare_continuation_line\n"
+    )
+    with pytest.raises(AssertionError, match="dedents out of a block scalar"):
+        _validate_yaml_stdlib(bad_dedent)
+
+    good = bad_col0.split("          printf")[0] + "          printf 'a' > snippet.ijm\n"
     _validate_yaml_structure(good, required_jobs=())
 
 

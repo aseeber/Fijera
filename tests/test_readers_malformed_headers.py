@@ -281,12 +281,28 @@ def test_npy_truncated_header_length_refused(major):
 
 def test_npy_truncated_header_payload_refused():
     data = _npy_bytes(_HDR, 2)[:20]
-    with pytest.raises(ValueError, match="truncated NPY header"):
+    with pytest.raises(ValueError, match=r"truncated NPY header$"):
         readers._read_npy_header_info(io.BytesIO(data))
 
 
-def test_npy_header_not_a_dict_or_missing_keys_refused():
-    with pytest.raises(ValueError):
-        readers._read_npy_header_info(io.BytesIO(_npy_bytes("(1, 2)", 1)))
-    with pytest.raises(ValueError):
-        readers._read_npy_header_info(io.BytesIO(_npy_bytes("{'shape': (1,)}", 1)))
+def test_npy_oversized_header_length_refused_without_reading():
+    data = b"\x93NUMPY" + bytes([2, 0]) + struct.pack("<I", 100_000)
+    with pytest.raises(ValueError, match="exceeds 10000-byte limit"):
+        readers._read_npy_header_info(io.BytesIO(data))
+
+
+@pytest.mark.parametrize(
+    "bad_hdr",
+    [
+        "(1, 2)",
+        "{'shape': (1,)}",
+        "{[1]: 2}",
+        "{'descr': 'not_a_dtype', 'fortran_order': False, 'shape': (2,)}",
+        "{'descr': '<f4', 'fortran_order': False, 'shape': 5}",
+        "{'descr': '<f4', 'fortran_order': False, 'shape': (-1, 2)}",
+        "{'descr': '<f4', 'fortran_order': False, 'shape': (True, 2)}",
+    ],
+)
+def test_npy_malformed_header_values_refused(bad_hdr):
+    with pytest.raises(ValueError, match="malformed NPY header"):
+        readers._read_npy_header_info(io.BytesIO(_npy_bytes(bad_hdr, 1)))
