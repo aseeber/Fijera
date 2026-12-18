@@ -220,3 +220,64 @@ def test_release_check_workflow_helper_and_cli_gate(tmp_path: pathlib.Path) -> N
     assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
     assert "[PASS] release workflow:" in proc.stdout
     assert "Release check PASSED" in proc.stdout
+
+
+def _valid_info_payload(version: str = "1.2.3") -> dict:
+    return {
+        "fijera_version": version,
+        "pyfiji_version": version,
+        "theme": {"mode": "system", "source": "default"},
+        "crash_log": {
+            "path": "/tmp/crash.log",
+            "exists": False,
+            "size_bytes": 0,
+            "native_path": "/tmp/native.log",
+            "native_exists": True,
+            "native_size_bytes": 12,
+        },
+    }
+
+
+def test_validate_info_payload_accepts_valid_and_live_output() -> None:
+    import json
+
+    mod = _load_release_check()
+    assert mod.validate_info_payload(_valid_info_payload(), "1.2.3") == []
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "fijera", "--no-prefs", "--info", "--json"],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert mod.validate_info_payload(payload, payload["fijera_version"]) == []
+
+
+def test_validate_info_payload_flags_bad_payloads() -> None:
+    mod = _load_release_check()
+
+    def bad(mutate) -> None:
+        payload = _valid_info_payload()
+        mutate(payload)
+        assert mod.validate_info_payload(payload, "1.2.3")
+
+    assert mod.validate_info_payload([], "1.2.3")
+    assert mod.validate_info_payload(None, "1.2.3")
+    bad(lambda p: p.update(fijera_version="9.9"))
+    bad(lambda p: p.update(pyfiji_version="9.9"))
+    bad(lambda p: p.pop("theme"))
+    bad(lambda p: p["theme"].update(mode="purple"))
+    bad(lambda p: p["theme"].update(source=""))
+    bad(lambda p: p.pop("crash_log"))
+    bad(lambda p: p["crash_log"].update(path=""))
+    bad(lambda p: p["crash_log"].update(native_path=""))
+    bad(lambda p: p["crash_log"].update(exists=1))
+    bad(lambda p: p["crash_log"].update(native_exists="yes"))
+    bad(lambda p: p["crash_log"].update(size_bytes=True))
+    bad(lambda p: p["crash_log"].update(size_bytes=-1))
+    bad(lambda p: p["crash_log"].update(native_size_bytes=True))
+    bad(lambda p: p["crash_log"].update(native_size_bytes=-5))

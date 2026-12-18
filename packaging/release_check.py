@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import pathlib
 import subprocess
@@ -280,8 +281,58 @@ def check_display_free_imports(
     return []
 
 
+def _is_nonempty_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _is_size(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def validate_info_payload(payload: object, expected_version: str) -> list[str]:
+    """Validate the ``--info --json`` payload; return a list of problems (empty when valid)."""
+    if not isinstance(payload, dict):
+        return [f"--info --json payload is not an object: {type(payload).__name__}"]
+    errors: list[str] = []
+    for key in ("fijera_version", "pyfiji_version"):
+        if payload.get(key) != expected_version:
+            errors.append(
+                f"--info {key} is {payload.get(key)!r}, expected {expected_version!r}"
+            )
+
+    theme = payload.get("theme")
+    if not isinstance(theme, dict):
+        errors.append(f"--info theme is not an object: {theme!r}")
+    else:
+        if theme.get("mode") not in ("light", "dark", "system"):
+            errors.append(f"--info theme.mode invalid: {theme.get('mode')!r}")
+        if not _is_nonempty_str(theme.get("source")):
+            errors.append(f"--info theme.source invalid: {theme.get('source')!r}")
+
+    crash = payload.get("crash_log")
+    if not isinstance(crash, dict):
+        errors.append(f"--info crash_log is not an object: {crash!r}")
+    else:
+        for key in ("path", "native_path"):
+            if not _is_nonempty_str(crash.get(key)):
+                errors.append(f"--info crash_log.{key} invalid: {crash.get(key)!r}")
+        for key in ("exists", "native_exists"):
+            if not isinstance(crash.get(key), bool):
+                errors.append(f"--info crash_log.{key} is not a bool: {crash.get(key)!r}")
+        for key in ("size_bytes", "native_size_bytes"):
+            if not _is_size(crash.get(key)):
+                errors.append(
+                    f"--info crash_log.{key} is not a non-negative int: {crash.get(key)!r}"
+                )
+    return errors
+
+
 def check_cli_smoke(expected_version: str) -> list[str]:
-    """Run headless CLI smoke checks (`--version` and `--batch --eval`)."""
+    """Run headless CLI smoke checks (`--version`, `--batch --eval`, and `--info --json`).
+
+    ``--info --json`` must exit 0 and print a payload that `validate_info_payload` accepts
+    (versions, ``theme`` and ``crash_log``).
+    """
     errors: list[str] = []
     env = _subprocess_env()
 
@@ -333,6 +384,27 @@ def check_cli_smoke(expected_version: str) -> list[str]:
         errors.append(
             f"`--batch --eval` output did not contain '3': stdout={batch_proc.stdout!r}"
         )
+
+    info_proc = subprocess.run(
+        [sys.executable, "-m", "fijera", "--no-prefs", "--info", "--json"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if info_proc.returncode != 0:
+        errors.append(
+            f"`python -m fijera --no-prefs --info --json` exited "
+            f"{info_proc.returncode}: {info_proc.stderr.strip()}"
+        )
+    else:
+        try:
+            payload = json.loads(info_proc.stdout)
+        except json.JSONDecodeError as exc:
+            errors.append(f"`--info --json` stdout is not valid JSON: {exc}")
+        else:
+            errors.extend(validate_info_payload(payload, expected_version))
 
     return errors
 
