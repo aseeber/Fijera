@@ -143,12 +143,19 @@ definitions still raise `NotTranscribed` (`8` whole-body, `67` branch), and the 
 census still reads `1165` built, `1800` refuses and `10` unresolved over `2,975` methods.
 The crash logger adds no refusing definition, so both refusal pins hold again.
 
-Batch AO (Waves 110–111, 2026-12-18): the `port_barrier` census still scans `387` modules, but
-its definition count rises `9,028 -> 9,036` (`+8` UI methods in `main_window`, `html_dialog` and
+Batch AO (Waves 110–111, 2026-12-18): the `port_barrier` census scanned `387` modules, and
+its definition count rose `9,028 -> 9,036` (`+8` UI methods in `main_window`, `html_dialog` and
 `text_window`, for the desktop `Log` window and the queued `IJ.error` dialog). `75` definitions
-still raise `NotTranscribed` (`8` whole-body, `67` branch), and the barrier census still reads
-`1165` built, `1800` refuses and `10` unresolved over `2,975` methods, so both refusal pins hold.
-The Batch AO Tier-2 `batch-gate` total is not measured yet, so do not quote one.
+still raised `NotTranscribed` (`8` whole-body, `67` branch), and the barrier census stood at
+`1165` built, `1800` refuses and `10` unresolved over `2,975` methods, so both refusal pins held.
+Finalized Batch AO Tier-2 `batch-gate` (verifying Batch AM + AN + AO at `4e72eeda`): **`907 s`**
+(`15m07s`, `20,675/20,675` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
+
+Batch `batch/overnight-polish` (Wave 112, 2026-12-18): the `port_barrier` census continues across
+`387` modules and rises `9,036 -> 9,110` definitions, while Wave 112 retired 3 branch-level
+refusals (`75 -> 72` refusing definitions: `8` whole-body, `64` branch; barrier census `1165`
+built, `1800` refuses, `10` unresolved over `2,975` methods). The `batch/overnight-polish` Tier-2
+`batch-gate` total will be stamped at final closeout.
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
@@ -205,4 +212,4 @@ Earlier retirements include the following.
 
 The Wave 45 workflow run passed 248/249 graded steps with the Layer-B
 `Auto Threshold` extension installed. Workflow `9.35` is the sole graded refusal.
-[Workflow validation](validation.md#wave-45-results-at-v050)
+[Workflow validation](validation.md#results-at-v060)

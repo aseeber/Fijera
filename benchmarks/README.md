@@ -6,7 +6,8 @@ in temporary directories (no binary fixtures committed to git, no GUI windows op
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
 **22-benchmark** Python API & I/O benchmark suite (`5` core + `17` Layer-B bioimaging) covering
 `to_numpy`, `TiffVirtualStack`, `labels_to_rois` / `rois_to_labels`, `save_ome_tiff`,
-`run_batch_folder`, and the cleanroom Layer-B bioimaging workflows.
+`run_batch_folder`, and the cleanroom Layer-B bioimaging workflows, plus separate opt-in
+`--suite layerb2` (`4` rows) and `--suite layerb3` (`4` rows) suites.
 
 ## Coverage (12 Bioimaging Categories, 240 Macros)
 
@@ -106,11 +107,14 @@ Run the full 240-macro PyFiji benchmark:
 python benchmarks/macro_corpus.py
 ```
 
-Run the pure display-free Python API & I/O benchmark suite (Markdown table or JSON across all 22 benchmarks):
+Run the pure display-free Python API & I/O benchmark suite (Markdown table or JSON across all 22 benchmarks, plus opt-in `--scaling` and separate `--suite layerb2` / `--suite layerb3` suites):
 
 ```bash
 python benchmarks/api_bench.py --suite all
 python benchmarks/api_bench.py --suite all --json
+python benchmarks/api_bench.py --suite all --scaling
+python benchmarks/api_bench.py --suite layerb2 --json
+python benchmarks/api_bench.py --suite layerb3 --json
 ```
 
 Run with matched headless ImageJ 1.54p (`jjs -J-Djava.awt.headless=true` against
@@ -303,6 +307,8 @@ Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscop
 | `timeseries` (`deconvolve_calcium_ar1`) | 210.95 | 25.89 | 8.1x | BLAS Gram matrix (`T <= 1024`) + padded `rfft` (`T > 1024`) |
 | `morphometry` (`local_thickness_3d` + `distance_transform_3d`) | 97.29 | 18.63 | 5.2x | Ball dominance pruning + cropped/vectorized 3D EDT (`4180.5 -> 1770.8 KB`) |
 | **Combined 22-benchmark suite** | **2034.3** | **621.2** | **3.27x** | Fresh-process run: `688.8–755.7 ms` |
+
+Pass `--scaling` for the 8/64/256-plane virtual-stack check (`planes_read=2` each), or run `--suite layerb2` (`4/4`) and `--suite layerb3` (`4/4`) for the additional Layer-B workflow rows.
 
 ## Headless ImageJ 1.54p (`ij-1.54p.jar`) Parity & Runtime Comparison
 
@@ -574,7 +580,8 @@ exact.
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in
-`--scaling` virtual-stack check, which reads 2 planes at 8, 64 and 256), **248 passing
+`--scaling` virtual-stack check, which reads 2 planes at 8, 64 and 256, and the separate
+`--suite layerb2` `4/4` and `--suite layerb3` `4/4` suites), **248 passing
 workflow steps out of 252 total** (one deliberate refusal, one needs-network step and two
 ungraded steps; validated by `workflows/validate_scoreboard.py`), **17 / 17 public CI
 audit gates** (`--templates-set public`) and **21 Layer-B analytical suites**.
@@ -604,11 +611,14 @@ The validator reads the saved JSON offline, checks counts and the correspondence
 between conformance rows, and records SHA-256 digests of the input files. See the
 [manifest fields](../docs/bench-contracts.md#reproducibility-manifest).
 
-## Extra Layer-B Rows (`benchmarks/api_bench.py --suite layerb2`)
+## Extra Layer-B Rows (`benchmarks/api_bench.py --suite layerb2` & `--suite layerb3`)
 
-`--suite layerb2` is a separate, display-free suite of four extra Layer-B rows. It is not
-part of `default`, `all`, `core` or `bioimaging`, whose row counts do not change. Its
-payload has `suite: "layerb2"` and no `bioimaging_benchmarks` key.
+`--suite layerb2` and `--suite layerb3` are separate, display-free suites of four extra Layer-B
+rows each. Neither is part of `default`, `all`, `core` or `bioimaging`, whose 22-row counts do
+not change. Each payload sets `suite` (`"layerb2"` or `"layerb3"`) and has no
+`bioimaging_benchmarks` key.
+
+### `--suite layerb2` (`4/4`)
 
 | Row | Entry point(s) |
 | --- | --- |
@@ -617,8 +627,18 @@ payload has `suite: "layerb2"` and no `bioimaging_benchmarks` key.
 | `spectral` | `api.unmix_spectral` (NNLS), 3 channels to 2 fluorophores |
 | `profiling` | `api.radial_profile` + `api.azimuthal_profile` on a 64x64 Gaussian |
 
+### `--suite layerb3` (`4/4`)
+
+| Row | Entry point(s) |
+| --- | --- |
+| `hyperstack_ops` | `api.split_channels`, `api.merge_channels`, `api.slice_hyperstack`, `api.project_hyperstack` |
+| `ome_zarr_display_roundtrip` | `api.set_channel_display`, `api.save_ome_zarr`, `api.inspect_metadata`, `api.open_image(..., level=...)` |
+| `roi_multichannel_quant` | `api.measure_rois` across multi-channel stacks |
+| `line_profile_montage` | `api.line_profile`, `api.render_composite_rgb`, `api.build_channel_montage` |
+
 ```bash
 python benchmarks/api_bench.py --suite layerb2 --json
+python benchmarks/api_bench.py --suite layerb3 --json
 ```
 
 ## IJ1 Macro Engine Bugs Fixed From This Corpus

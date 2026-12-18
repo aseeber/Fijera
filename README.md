@@ -47,7 +47,7 @@ napari.Viewer().add_image(data, **layer_kwargs)    # layer_type == "image"
 - **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
 - **Fiji's bundled plugins are not included.** Fijera covers ImageJ 1.x itself plus its own cleanroom Python extensions.
 - **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
-- **Vendor format support.** Install `fijera[formats]` for `.nd2`, `.czi`, `.lif`, and OME-Zarr. Formats such as `.vsi`, `.oir`, and `.ims` have no Fijera reader. See [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro) for supported inputs.
+- **Vendor format support.** Install `fijera[formats]` for `.nd2`, `.czi`, and `.lif` (OME-Zarr v0.4 / Zarr v2 and v0.5 / Zarr v3 read and write are built into the base install). Formats such as `.vsi`, `.oir`, and `.ims` have no Fijera reader. See [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro) for supported inputs.
 - **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p. Layer B is pure NumPy with no GPU path: the Layer-B workflows are benchmarked at `2048x2048` and scale roughly linearly in pixel count from there, so whole-slide or large light-sheet volumes want tiling or a dedicated accelerated library.
 - **Layer B is validated analytically, not against Fiji plugins.** The cleanroom `fijera.ext` modules are checked against closed-form ground truths and published invariants ([`docs/validation.md`](docs/validation.md)), not against TrackMate, Coloc 2 or DeconvolutionLab output; they are independent implementations of the same published methods, so numbers will not match those plugins digit for digit.
 
@@ -65,7 +65,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
 pip install fijera                 # headless library + CLI, no Qt, no display
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
-pip install "fijera[formats]"      # .nd2/.czi/.lif/OME-Zarr readers
+pip install "fijera[formats]"      # .nd2/.czi/.lif readers (OME-Zarr is built in)
 pip install "fijera[codecs]"       # LZW TIFF support
 pip install "fijera[all]"          # everything above
 ```
@@ -108,7 +108,7 @@ Optional extras, defined in [`pyproject.toml`](pyproject.toml):
 - **`gui`** (`PySide6-Essentials`) — the desktop window; omit it for headless installs
 - **`all`** — `gui`, `codecs` and `formats` together
 - **`codecs`** (`imagecodecs`) — LZW-compressed TIFF support
-- **`formats`** (`nd2`, `czifile`, `readlif`, `zarr`) — Nikon `.nd2`, Zeiss `.czi`, Leica `.lif`, and OME-NGFF `.ome.zarr` / `.zarr` microscope readers
+- **`formats`** (`nd2`, `czifile`, `readlif`, `zarr`) — Nikon `.nd2`, Zeiss `.czi`, and Leica `.lif` microscope readers (plus optional `zarr` package interop; OME-NGFF `.ome.zarr` / `.zarr` read/write is built into the base install)
 - **`dev`** (`pytest`) — test runner
 - **`packaging`** (`pyinstaller`) — build the standalone one-folder app yourself (see [`packaging/README.md`](packaging/README.md))
 
@@ -205,7 +205,7 @@ in-memory `ImagePlus`. Dtype conversion, RGB packing, and flattening incompatibl
 strides allocate new storage. Use `hyperstack=True` to retain the native axis
 layout, or `copy=True` for isolated pixels.
 
-See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, OME-Zarr (`save_ome_zarr` with `fijera[formats]`), `--batch-folder` CLI, and `scikit-image` / `scipy.ndimage` / `napari` / `xarray` interop guide (`to_napari_layer`, `to_xarray`, `labels_to_rois`, `get_calibration`).
+See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, OME-Zarr (`save_ome_zarr` built in), `--batch-folder` CLI, and `scikit-image` / `scipy.ndimage` / `napari` / `xarray` interop guide (`to_napari_layer`, `to_xarray`, `labels_to_rois`, `get_calibration`).
 
 ### 4. Write & install a `pip` plugin (`entry_points`)
 
@@ -247,6 +247,8 @@ Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normal
 - [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, frame-to-frame linking, MSD, and `POLYLINE` overlays)
 - [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` GUI & macro commands)
 
+Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (`multichannel_ome_figure_pipeline.py` and `batch_folder_roi_quantification.py`).
+
 ## How It Works
 
 ### Fidelity & positioning
@@ -269,9 +271,9 @@ Fijera keeps its public-domain transcription core strictly separated from permis
 - **Layer B (`fijera.ext` / `pyfiji.ext` + `fijera.api` / `pyfiji.api`):**
   Cleanroom, MIT-compatible Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
-  - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
+  - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, built-in `.ome.zarr`/`.zarr` (v0.4 and v0.5), `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **33-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 157 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack`), `save_ome_tiff`, `save_ome_zarr`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
+  - **33-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 167 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack` and multiscale `level=`), `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`, `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack`, `set_channel_display`, `measure_rois`, `line_profile`, `render_composite_rgb` / `build_channel_montage`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
 
 To install directly from GitHub with extras, run `pip install "fijera[formats] @ git+https://github.com/aseeber/Fijera.git"` (see [Install](#install)).
 
@@ -311,7 +313,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
 
-To run CI's whole fast tier, the test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 20,000 tests (roughly 15 minutes on Windows); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
+To run CI's whole fast tier, the 386 fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 20,000 tests (roughly 15 minutes on Windows); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
@@ -334,7 +336,7 @@ For users:
 - [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.6.0.md`](docs/releases/v0.6.0.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.6.0` / `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and launch announcement drafts
-- [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** in-repo regression `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
+- [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** in-repo regression `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks (plus opt-in `--scaling`, `--suite layerb2`, and `--suite layerb3`), and headless ImageJ 1.54p parity results
 
 For contributors:
 

@@ -5,9 +5,9 @@ the `fijera` CLI. Add `pip install "fijera[gui]"` for the desktop app,
 `pip install "fijera[formats]"` for optional `.nd2`/`.czi`/`.lif` microscope readers (OME-Zarr
 reading and writing are built in), or
 `pip install "fijera[all]"` for the GUI, formats, and TIFF codecs. The legacy `pyfiji`
-namespace and CLI remain available for compatibility in `v0.5.0`.
+namespace and CLI remain available for compatibility in `v0.6.0`.
 
-`fijera.api` provides a NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
+`fijera.api` provides `167` public exports (`api.__all__`), including a NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, hyperstack splitting/merging/slicing/projection, metadata inspection, per-channel display round-tripping, multi-channel ROI quantification and line profiling, publication-ready composite RGB & montage rendering, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 > **Scripting surfaces:** this document is the reference for the native `fijera.api` surface.
 > For ImageJ `.ijm` macros, Fiji-style `from ij import ...` Python scripts (`ij`, `ij.process`,
@@ -61,11 +61,12 @@ RGBA components. RGB packing allocates and discards input alpha. Grayscale dtype
 conversions also allocate. Other integer and floating dtypes convert to `float32`
 and boolean masks become `uint8` with values 0 and 255. Unsupported grayscale
 dtypes such as complex or object raise `TypeError`, and unsupported shapes raise
-`ValueError`. For a grayscale `(Z, C, H, W)` array, add a leading singleton T axis.
+`ValueError`. For a grayscale `(Z, C, H, W)` array, add a leading singleton T axis
+or pass explicit `axes="ZYX"` / `"CZYX"` / `"TCYX"` / `"TCZYX"` to `from_numpy(..., axes=..., channel_names=..., channel_colors=...)` and `to_numpy(..., axes=...)`.
 
 ### Physical Calibration & Channel Metadata (`get_calibration` / `set_calibration`)
 
-Inspect or update spatial/temporal calibration and channel labels on any `ImagePlus` without constructing `Calibration` objects by hand:
+Inspect or update spatial/temporal/intensity calibration and channel labels on any `ImagePlus` without constructing `Calibration` objects by hand:
 
 ```python
 from fijera import api
@@ -78,13 +79,15 @@ api.set_calibration(
     frame_interval=2.5,
     unit="µm",
     time_unit="s",
+    value_unit="AU",
+    origin=(0.0, 0.0, 0.0),
     channel_names=["DAPI", "GFP"],
 )
 cal_info = api.get_calibration(imp)
 print(cal_info["axes"], cal_info["scale"], cal_info["channel_names"])
 ```
 
-### Lazy Virtual Stacks, OME-TIFF & Cloud-Native OME-Zarr I/O (`open_image`, `save_ome_tiff`, `save_ome_zarr`)
+### Lazy Virtual Stacks, OME-TIFF & Cloud-Native OME-Zarr I/O (`open_image`, `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`)
 
 The [calibrated headless quickstart](../README.md#3-calibrated-headless-workflow-fijeraapi)
 shows a complete OME-TIFF round trip using the base install.
@@ -104,7 +107,12 @@ api.save_ome_tiff(
 )
 
 # Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (built in; zarr_format=3 gives v0.5)
-api.save_ome_zarr(imp, "out.ome.zarr", levels=3)
+# Supports pyramid_levels= (alias for levels=), downsample_mode="mean"|"max", and zarr_format=2|3
+api.save_ome_zarr(imp, "out.ome.zarr", pyramid_levels=3, downsample_mode="mean", zarr_format=2)
+
+# Inspect metadata without loading pixel cubes
+meta = api.inspect_metadata("out.ome.zarr")
+print(meta["format"], meta["shape"], meta["pyramid_levels"])
 
 # Open lazily via TiffVirtualStack without loading the full pixel cube
 with api.open_image("output.ome.tif", virtual=True) as vimp:
@@ -119,7 +127,40 @@ with api.open_image("output.ome.tif", virtual=True) as vimp:
 `planes_read=2` (one header/probe read at open plus the requested plane), independent of
 stack depth. `python benchmarks/api_bench.py --scaling` measures this at 8, 64 and 256 planes.
 
-For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`; `.ome.zarr` is built in), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `fijera.ext.readers.open_zarr(path, level=1)`.
+For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`; `.ome.zarr` is built in), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, pyramid_levels=3)` can be opened at any pyramid level directly via `api.open_image(path, level=1)` (`virtual=False` only; passing `level != 0` on non-Zarr inputs, URLs, or `virtual=True` raises `ValueError`).
+
+### Hyperstacks, Channel Display, ROI Quantification, Line Profiles & Montages
+
+Manipulate multi-dimensional hyperstacks, round-trip per-channel display settings (OME-Zarr `omero` & OME-TIFF `Channel.Color`), quantify multi-channel ROIs or line profiles, and render publication-ready composite RGB frames and channel montages:
+
+```python
+from fijera import api
+
+# Hyperstack splitting, merging, slicing, and Z/T projection
+channels = api.split_channels(imp)
+merged = api.merge_channels(
+    channels,
+    channel_names=["DAPI", "GFP"],
+    colors=["cyan", "green"],
+    display_ranges=[(100.0, 2500.0), (50.0, 1800.0)],
+    mode="composite",
+)
+sub = api.slice_hyperstack(merged, c=[0, 1], z=slice(0, 3), t=0)
+mip = api.project_hyperstack(sub, axis="z", method="max")
+
+# Configure per-channel color, display range, and name (preserved on save_ome_zarr / save_ome_tiff)
+api.set_channel_display(mip, 0, color=(0, 255, 255), display_range=(120.0, 2400.0), name="DAPI")
+
+# Multi-channel ROI quantification (optional CSV export) and calibrated line profiles
+roi_rows = api.measure_rois(mip, labels, channels=[0, 1], csv_path="roi_quant.csv")
+profile = api.line_profile(mip, [(16.0, 16.0), (16.0, 96.0)], line_width=3, channels=[0, 1])
+
+# Publication-ready composite RGB and labeled channel montage with optional scale bar
+comp_rgb = api.render_composite_rgb(mip, percentiles=(1.0, 99.5))
+montage_rgb = api.build_channel_montage(
+    mip, include_merge=True, layout="row", gap_px=4, scale_bar_length=20.0
+)
+```
 
 The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. They
 can ignore singleton extra dimensions, and raise `ValueError` on non-singleton
@@ -551,15 +592,19 @@ Fijera provides display-free CLI flags that run without opening Qt windows.
 python -m fijera --info
 python -m fijera --info --json
 
-# Check literal macro commands and paths before running a macro
-python -m fijera --doctor path/to/script.ijm --json
+# Inspect image or OME-Zarr metadata (plus optional HTML QC report) without loading pixels
+python -m fijera --inspect out.ome.zarr --json
+python -m fijera --inspect out.ome.zarr --qc-report qc.html
+
+# Check literal macro commands and paths before running a macro (`--strict` exits non-zero on findings)
+python -m fijera --doctor path/to/script.ijm --ijpath path/to/ij_dir --strict --json
 
 # List discovered directory (pyfiji.config) and pip (entry_points) plugins
 python -m fijera --list-plugins --ijpath path/to/ij_dir
 python -m fijera --list-plugins --json
 
-# Run an .ijm macro or .py script headlessly in batch mode
-python -m fijera --no-prefs --batch path/to/script.ijm "optional_arg"
+# Run an .ijm macro or .py script headlessly in batch mode (`--strict` exits 1 on MacroError)
+python -m fijera --no-prefs --batch --strict path/to/script.ijm "optional_arg"
 python -m fijera --no-prefs --batch path/to/analysis.py
 
 # Batch-process a folder of microscopy files headlessly without Qt
@@ -573,6 +618,9 @@ python -m fijera --pipeline workflow.yaml --dry-run
 # Evaluate an inline macro expression or run a single menu command headlessly
 python -m fijera --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
 python -m fijera --no-prefs --batch --run "Nuclei Segmentation Demo..."
+
+# Override the desktop UI color theme (`light`, `dark`, or `system`)
+fijera --theme dark
 ```
 
 `--doctor` reads one or more `.ijm` files and reports literal `run("command", "options")`
@@ -598,8 +646,10 @@ summary = api.batch_process(
     pattern="*.tif*",
     recursive=True,
     out_dir="./out",
+    collect_results=True,
+    results_csv_path="./out/results.csv",
 )
-print(summary["succeeded"], summary["failed"])
+print(summary["succeeded"], summary["failed"], summary.get("results_csv_path"))
 ```
 
 ---
@@ -700,7 +750,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fijera-my-plugin"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = ["numpy"]
 
 [project.entry-points."fijera.plugins"]
@@ -760,8 +810,11 @@ Install locally during development with `pip install -e my_ome_plugin` and verif
 
 Browse the cleanroom MIT-licensed example plugins under [`examples/plugins/`](../examples/plugins/):
 
+- [`examples/plugins/bioimaging_suite/`](../examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/ome_io/`](../examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)
 - [`examples/plugins/seg_demo/`](../examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & `ResultsTable`)
 - [`examples/plugins/batch_quant/`](../examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification & CSV export)
 - [`examples/plugins/coloc_quant/`](../examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, cytofluorogram)
 - [`examples/plugins/particle_tracker/`](../examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, track linking, MSD & `POLYLINE` overlays)
+
+Runnable display-free bioimaging workflow scripts live under `examples/workflows/` (`multichannel_ome_figure_pipeline.py` for 5D calibrated OME-Zarr v0.5 & OME-TIFF round-trips, projection, ROI quantification, line profiles, and channel montages; `batch_folder_roi_quantification.py` for `batch_process(..., collect_results=True, results_csv_path=...)` and `measure_rois`).
