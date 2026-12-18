@@ -325,12 +325,13 @@ def _bilinear_sample_frames(
     w10 = wy * (1.0 - wx)
     w11 = wy * wx
 
-    return (
-        w00[np.newaxis, :, :] * frames[:, y0, x0]
-        + w01[np.newaxis, :, :] * frames[:, y0, x1]
-        + w10[np.newaxis, :, :] * frames[:, y1, x0]
-        + w11[np.newaxis, :, :] * frames[:, y1, x1]
-    )
+    with np.errstate(invalid="ignore"):
+        return (
+            w00[np.newaxis, :, :] * frames[:, y0, x0]
+            + w01[np.newaxis, :, :] * frames[:, y0, x1]
+            + w10[np.newaxis, :, :] * frames[:, y1, x0]
+            + w11[np.newaxis, :, :] * frames[:, y1, x1]
+        )
 
 
 def _summarize_width(samples: np.ndarray, summary: str) -> np.ndarray:
@@ -450,7 +451,8 @@ def _convolve_1d_axis(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndar
         if w_f == 0.0:
             continue
         sl[axis] = slice(k_idx, k_idx + n)
-        out += w_f * padded[tuple(sl)]
+        with np.errstate(invalid="ignore", over="ignore"):
+            out += w_f * padded[tuple(sl)]
     return out
 
 
@@ -822,7 +824,9 @@ def structure_tensor_orientation(
     gs_val = _validate_positive_float(gradient_sigma, "gradient_sigma")
 
     arr = _extract_2d_or_3d_array(data)
-    if float(np.ptp(arr)) == 0.0:
+    with np.errstate(invalid="ignore"):
+        arr_ptp = float(np.ptp(arr))
+    if arr_ptp == 0.0:
         zeros = np.zeros_like(arr, dtype=np.float64)
         return OrientationField(
             orientation=zeros,
@@ -836,14 +840,15 @@ def structure_tensor_orientation(
     if arr.ndim == 2:
         j_yy, j_xx, j_xy = _structure_tensor_2d(arr, sigma=s_val, gradient_sigma=gs_val)
         energy = j_yy + j_xx
-        disc = np.hypot(j_yy - j_xx, 2.0 * j_xy)
-        coherency = np.where(energy > noise_floor, disc / np.maximum(energy, noise_floor), 0.0)
-        coherency = np.clip(coherency, 0.0, 1.0)
-        orientation = np.where(
-            energy > noise_floor,
-            0.5 * np.arctan2(2.0 * j_xy, j_yy - j_xx),
-            0.0,
-        )
+        with np.errstate(invalid="ignore", over="ignore"):
+            disc = np.hypot(j_yy - j_xx, 2.0 * j_xy)
+            coherency = np.where(energy > noise_floor, disc / np.maximum(energy, noise_floor), 0.0)
+            coherency = np.clip(coherency, 0.0, 1.0)
+            orientation = np.where(
+                energy > noise_floor,
+                0.5 * np.arctan2(2.0 * j_xy, j_yy - j_xx),
+                0.0,
+            )
         if degrees:
             orientation = np.degrees(orientation)
         return OrientationField(
@@ -940,8 +945,9 @@ def directionality_histogram(
     edges = np.linspace(-90.0, 90.0, nb + 1, dtype=np.float64)
     angles_deg = 0.5 * (edges[:-1] + edges[1:])
 
-    wrapped_deg = np.mod(theta_deg.ravel() + 90.0, 180.0) - 90.0
-    weights = (np.maximum(coh, 0.0) if weight_by_coherency else 1.0) * np.maximum(eng, 0.0)
+    with np.errstate(invalid="ignore"):
+        wrapped_deg = np.mod(theta_deg.ravel() + 90.0, 180.0) - 90.0
+        weights = (np.maximum(coh, 0.0) if weight_by_coherency else 1.0) * np.maximum(eng, 0.0)
     w_flat = np.where(np.isfinite(wrapped_deg) & np.isfinite(weights.ravel()), weights.ravel(), 0.0)
     w_sum = float(np.sum(w_flat))
 
@@ -954,11 +960,12 @@ def directionality_histogram(
             order_parameter=0.0,
         )
 
-    bin_idx = np.clip(
-        np.floor((wrapped_deg + 90.0) * (float(nb) / 180.0)).astype(np.intp),
-        0,
-        nb - 1,
-    )
+    with np.errstate(invalid="ignore"):
+        bin_idx = np.clip(
+            np.floor((wrapped_deg + 90.0) * (float(nb) / 180.0)).astype(np.intp),
+            0,
+            nb - 1,
+        )
     raw_hist = np.bincount(bin_idx, weights=w_flat, minlength=nb).astype(np.float64)
     histogram = raw_hist / w_sum
 
