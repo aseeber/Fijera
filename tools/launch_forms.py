@@ -524,7 +524,7 @@ def compare() -> list[str]:
     return findings
 
 
-def reference_findings() -> list[str]:
+def findings(rows: list[tuple[str, ...]] | None = None) -> list[str]:
     """The committed table's shape, checked without starting the launcher.
 
     The offline half of `--check`: every form has its `PARSE_KEYS`, every live form has a `ran`
@@ -532,20 +532,29 @@ def reference_findings() -> list[str]:
     `no-script`'s `main_args` is, because nothing follows the main class. What it cannot say is
     whether today's launcher still prints what the table holds -- that is `--live-parse`.
     """
-    rows = read_reference()
+    if rows is None:
+        rows = read_reference()
+    out: list[str] = []
     if not rows:
-        return [f"{REFERENCE.name}: no committed rows -- run --parse"]
-    findings = [f"malformed row: {r!r}" for r in rows
-                if len(r) != 4 or not all(cell.strip() for cell in r[:3])]
+        out.append(f"no-rows: {REFERENCE.name}: no committed rows -- run --parse")
+        return out
+    for r in rows:
+        if len(r) != 4 or not all(cell.strip() for cell in r[:3]):
+            out.append(f"malformed row: {r!r}")
     committed = {(r[0], r[1], r[2]) for r in rows if len(r) == 4}
     for form, _ in FORMS:
         for key in PARSE_KEYS:
             if ("parse", form, key) not in committed:
-                findings.append(f"parse/{form}/{key}: not in the committed table -- run --parse")
+                out.append(f"parse/{form}/{key}: not in the committed table -- run --parse")
     for form in LIVE_FORMS:
         if ("live", form, "ran") not in committed:
-            findings.append(f"live/{form}: no committed reading -- run --live")
-    return findings
+            out.append(f"live/{form}: no committed reading -- run --live")
+    return out
+
+
+def reference_findings() -> list[str]:
+    """Backward-compatible wrapper around `findings()` for callers and test stubs."""
+    return findings()
 
 
 def main(argv: list[str] | None = None) -> int:
