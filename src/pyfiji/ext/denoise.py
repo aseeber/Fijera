@@ -304,14 +304,14 @@ def _bilateral_2d_array(
     weight = np.empty((h, w), dtype=np.float64)
     rad2 = rad * rad
 
-    for dy in range(-rad, rad + 1):
-        dy2 = dy * dy
-        for dx in range(-rad, rad + 1):
-            if dy2 + dx * dx > rad2:
-                continue
-            w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
-            shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
-            with np.errstate(over="ignore", invalid="ignore"):
+    with np.errstate(over="ignore", invalid="ignore"):
+        for dy in range(-rad, rad + 1):
+            dy2 = dy * dy
+            for dx in range(-rad, rad + 1):
+                if dy2 + dx * dx > rad2:
+                    continue
+                w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
+                shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
                 np.subtract(shifted, arr, out=diff)
                 np.multiply(diff, diff, out=weight)
                 weight *= -inv_2r2
@@ -384,14 +384,14 @@ def _anisotropic_diffusion_2d_array(
     work = np.empty((h, w), dtype=np.float64)
     flux = np.empty((h, w), dtype=np.float64)
 
-    for _ in range(n_iter):
-        padded[1 : 1 + h, 1 : 1 + w] = cur
-        padded[0, 1 : 1 + w] = cur[0, :]
-        padded[h + 1, 1 : 1 + w] = cur[h - 1, :]
-        padded[:, 0] = padded[:, 1]
-        padded[:, w + 1] = padded[:, w]
+    with np.errstate(over="ignore", invalid="ignore"):
+        for _ in range(n_iter):
+            padded[1 : 1 + h, 1 : 1 + w] = cur
+            padded[0, 1 : 1 + w] = cur[0, :]
+            padded[h + 1, 1 : 1 + w] = cur[h - 1, :]
+            padded[:, 0] = padded[:, 1]
+            padded[:, w + 1] = padded[:, w]
 
-        with np.errstate(over="ignore", invalid="ignore"):
             np.subtract(padded[0:h, 1 : 1 + w], cur, out=d_n)
             np.subtract(padded[2 : 2 + h, 1 : 1 + w], cur, out=d_s)
             np.subtract(padded[1 : 1 + h, 0:w], cur, out=d_w)
@@ -521,14 +521,14 @@ def _non_local_means_2d_array(
     tmp_hw = np.empty((h, w), dtype=np.float64)
 
     sr2 = sr * sr
-    for dy in range(0, sr + 1):
-        dx_start = 1 if dy == 0 else -sr
-        dy2 = dy * dy
-        for dx in range(dx_start, sr + 1):
-            if dy2 + dx * dx > sr2:
-                continue
-            b = padded[sr + dy : sr + dy + hep, sr + dx : sr + dx + wep]
-            with np.errstate(over="ignore", invalid="ignore"):
+    with np.errstate(over="ignore", invalid="ignore"):
+        for dy in range(0, sr + 1):
+            dx_start = 1 if dy == 0 else -sr
+            dy2 = dy * dy
+            for dx in range(dx_start, sr + 1):
+                if dy2 + dx * dx > sr2:
+                    continue
+                b = padded[sr + dy : sr + dy + hep, sr + dx : sr + dx + wep]
                 np.subtract(a, b, out=d2)
                 d2 *= d2
                 np.cumsum(d2, axis=0, out=cs0[1:])
@@ -556,7 +556,6 @@ def _non_local_means_2d_array(
                 den += wb
                 np.maximum(max_w, wb, out=max_w)
 
-    with np.errstate(over="ignore", invalid="ignore"):
         w_self = np.where(max_w > _EPS, max_w, 1.0)
         num += w_self * img_core
         den += w_self
