@@ -12,6 +12,10 @@ or matplotlib dependencies:
     `inspect_metadata()` dicts.
   * `export_qc_report`: self-contained HTML QC report with embedded base64 PNG montage,
     inline SVG histograms, escaped stats table, and optional sibling `.bids.json` sidecar.
+  * `render_composite_rgb`: pure-NumPy LUT-aware additive composite `(H, W, 3)` `uint8`
+    renderer supporting `ImagePlus`, `CompositeImage`, `COLOR_RGB`, and multi-D arrays.
+  * `build_channel_montage`: publication-ready `[Ch_0, ..., Merge]` channel montage builder
+    with `"row"`/`"column"`/`"grid"` layouts and optional calibrated physical scale bar.
 """
 from __future__ import annotations
 
@@ -43,10 +47,12 @@ from pyfiji.ij1.image_plus import (
 __all__ = [
     "QCPreview",
     "build_bids_sidecar",
+    "build_channel_montage",
     "build_histogram_svg",
     "build_qc_montage",
     "export_qc_report",
     "make_qc_preview",
+    "render_composite_rgb",
     "save_png_rgb",
 ]
 
@@ -1041,3 +1047,533 @@ def export_qc_report(
         )
 
     return out_path
+
+
+_DEFAULT_CHANNEL_COLORS: tuple[tuple[int, int, int], ...] = (
+    (255, 0, 0),
+    (0, 255, 0),
+    (0, 0, 255),
+    (255, 255, 255),
+    (0, 255, 255),
+    (255, 0, 255),
+    (255, 255, 0),
+    (255, 255, 255),
+)
+
+_NAMED_RGB_COLORS: dict[str, tuple[int, int, int]] = {
+    "red": (255, 0, 0),
+    "r": (255, 0, 0),
+    "green": (0, 255, 0),
+    "g": (0, 255, 0),
+    "blue": (0, 0, 255),
+    "b": (0, 0, 255),
+    "cyan": (0, 255, 255),
+    "c": (0, 255, 255),
+    "magenta": (255, 0, 255),
+    "m": (255, 0, 255),
+    "yellow": (255, 255, 0),
+    "y": (255, 255, 0),
+    "white": (255, 255, 255),
+    "w": (255, 255, 255),
+    "gray": (255, 255, 255),
+    "grey": (255, 255, 255),
+    "grays": (255, 255, 255),
+    "orange": (255, 165, 0),
+}
+
+_VALID_Z_PROJECTIONS = ("max", "mean", "sum", "min")
+_VALID_MONTAGE_LAYOUTS = ("row", "column", "grid")
+
+
+def _validate_int_arg(value: int, name: str) -> int:
+    """Validate that `value` is an integer (rejecting booleans and fractional floats)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer; got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)) and math.isfinite(float(value)) and float(value).is_integer():
+        return int(value)
+    raise ValueError(f"{name} must be an integer; got {value!r}")
+
+
+def _validate_pos_float_arg(value: float, name: str) -> float:
+    """Validate that `value` is finite and strictly positive."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive number; got {value!r}")
+    val = float(value)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0; got {value!r}")
+    return val
+
+
+def _parse_rgb_color(color: str | Sequence[int | float]) -> tuple[int, int, int]:
+    """Parse a color name, `#RRGGBB` hex string, or 3-element RGB sequence into `(r, g, b)`."""
+    if isinstance(color, str):
+        key = color.strip().lower()
+        if key in _NAMED_RGB_COLORS:
+            return _NAMED_RGB_COLORS[key]
+        if len(key) == 7 and key.startswith("#"):
+            try:
+                return (int(key[1:3], 16), int(key[3:5], 16), int(key[5:7], 16))
+            except ValueError as exc:
+                raise ValueError(f"Invalid hex color: {color!r}") from exc
+        raise ValueError(f"Unsupported color name: {color!r}")
+
+    if isinstance(color, (bytes, bytearray)) or not isinstance(color, (Sequence, np.ndarray)):
+        raise ValueError(f"Color must be a string or 3-tuple of ints; got {color!r}")
+    items = list(color)
+    if len(items) != 3:
+        raise ValueError(f"RGB color must have 3 components; got {color!r}")
+    rgb: list[int] = []
+    for comp in items:
+        if isinstance(comp, bool):
+            raise ValueError(f"RGB color component cannot be bool; got {color!r}")
+        val = float(comp)
+        if not math.isfinite(val) or val < 0.0 or val > 255.0:
+            raise ValueError(f"RGB color components must be in [0, 255]; got {color!r}")
+        rgb.append(int(round(val)))
+    return (rgb[0], rgb[1], rgb[2])
+
+
+def _palette_from_rgb(rgb: tuple[int, int, int]) -> np.ndarray:
+    """Build a `(256, 3)` `uint8` linear ramp LUT from an `(r, g, b)` target color."""
+    ramp = np.linspace(0.0, 1.0, 256, dtype=np.float64)[:, None]
+    target = np.asarray(rgb, dtype=np.float64)[None, :]
+    return np.clip(np.rint(ramp * target), 0.0, 255.0).astype(np.uint8)
+
+
+def _project_z_stack(stack: np.ndarray, mode: str) -> np.ndarray:
+    """Safely reduce `(Z, H, W)` `float64` stack over Z without NaN/Inf warnings."""
+    if stack.shape[0] == 1:
+        return stack[0].copy()
+    finite = np.isfinite(stack)
+    cnt = np.sum(finite, axis=0)
+    has_any = cnt > 0
+    if mode == "sum":
+        with np.errstate(invalid="ignore", over="ignore"):
+            sums = np.sum(np.where(finite, stack, 0.0), axis=0)
+        return np.where(has_any, sums, np.nan)
+    if mode == "mean":
+        with np.errstate(invalid="ignore", over="ignore"):
+            sums = np.sum(np.where(finite, stack, 0.0), axis=0)
+        out = np.full(stack.shape[1:], np.nan, dtype=np.float64)
+        out[has_any] = sums[has_any] / cnt[has_any]
+        return out
+    if mode == "max":
+        return np.where(has_any, np.max(np.where(finite, stack, -np.inf), axis=0), np.nan)
+    if mode == "min":
+        return np.where(has_any, np.min(np.where(finite, stack, np.inf), axis=0), np.nan)
+    raise ValueError(f"z_projection must be one of {_VALID_Z_PROJECTIONS}; got {mode!r}")
+
+
+def _validate_channel_indices(channels: Sequence[int] | None, total_c: int) -> list[int]:
+    """Validate optional 0-based channel selection against `total_c`."""
+    if channels is None:
+        return list(range(total_c))
+    if isinstance(channels, (str, bytes)):
+        raise ValueError("channels must be a sequence of integer channel indices")
+    raw = list(channels)
+    if not raw:
+        raise ValueError("channels must be non-empty when specified")
+    out: list[int] = []
+    for ch in raw:
+        idx = _validate_int_arg(ch, "channel")
+        if idx < 0 or idx >= total_c:
+            raise IndexError(f"Channel index {idx} out of range for nC={total_c}")
+        out.append(idx)
+    return out
+
+
+def _extract_composite_inputs(
+    imp: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None,
+    z_projection: str | None,
+    slice_z: int,
+    frame_t: int,
+) -> tuple[list[np.ndarray], int, list[int], bool, ImagePlus | None]:
+    """Extract per-channel 2D `float64` planes and metadata for composite rendering."""
+    if z_projection is not None and z_projection not in _VALID_Z_PROJECTIONS:
+        raise ValueError(
+            f"z_projection must be None or one of {_VALID_Z_PROJECTIONS}; got {z_projection!r}"
+        )
+    z_idx = _validate_int_arg(slice_z, "slice_z")
+    t_idx = _validate_int_arg(frame_t, "frame_t")
+
+    if isinstance(imp, ImagePlus):
+        n_t, n_z, n_c, h, w = imp.planes.shape
+        if h == 0 or w == 0:
+            raise ValueError(f"Input ImagePlus cannot be empty; got shape {(h, w)}")
+        if t_idx < 0 or t_idx >= n_t:
+            raise IndexError(f"frame_t {t_idx} out of range for nT={n_t}")
+        if z_projection is None and (z_idx < 0 or z_idx >= n_z):
+            raise IndexError(f"slice_z {z_idx} out of range for nZ={n_z}")
+
+        if imp.image_type == COLOR_RGB:
+            total_c = 3
+            sel = _validate_channel_indices(channels, total_c)
+            if z_projection is None:
+                packed = np.asarray(imp.planes.plane(t_idx, z_idx, 0), dtype=np.uint32)
+                rgb_u8 = _unpack_rgb_plane(packed)
+                planes = [rgb_u8[..., c].astype(np.float64) for c in sel]
+            else:
+                z_planes = np.stack(
+                    [_unpack_rgb_plane(imp.planes.plane(t_idx, z, 0)).astype(np.float64) for z in range(n_z)],
+                    axis=0,
+                )
+                planes = [_project_z_stack(z_planes[..., c], z_projection) for c in sel]
+            return planes, total_c, sel, True, imp
+
+        sel = _validate_channel_indices(channels, n_c)
+        planes = []
+        for c in sel:
+            if z_projection is None:
+                planes.append(np.asarray(imp.planes.plane(t_idx, z_idx, c), dtype=np.float64))
+            else:
+                stack_c = np.stack(
+                    [np.asarray(imp.planes.plane(t_idx, z, c), dtype=np.float64) for z in range(n_z)],
+                    axis=0,
+                )
+                planes.append(_project_z_stack(stack_c, z_projection))
+        return planes, n_c, sel, False, imp
+
+    arr = np.asarray(imp)
+    if arr.size == 0 or any(dim == 0 for dim in arr.shape):
+        raise ValueError(f"Input array cannot be empty; got shape {arr.shape}")
+    if arr.ndim == 2:
+        arr_5d = arr[np.newaxis, np.newaxis, np.newaxis, :, :]
+    elif arr.ndim == 3:
+        arr_5d = arr[np.newaxis, np.newaxis, :, :, :]
+    elif arr.ndim == 4:
+        arr_5d = arr[np.newaxis, :, :, :, :]
+    elif arr.ndim == 5:
+        arr_5d = arr
+    else:
+        raise ValueError(f"Expected 2D, 3D (C, Y, X), 4D (Z, C, Y, X), or 5D (T, Z, C, Y, X) array; got {arr.shape}")
+
+    n_t, n_z, n_c, _, _ = arr_5d.shape
+    if t_idx < 0 or t_idx >= n_t:
+        raise IndexError(f"frame_t {t_idx} out of range for nT={n_t}")
+    if z_projection is None and (z_idx < 0 or z_idx >= n_z):
+        raise IndexError(f"slice_z {z_idx} out of range for nZ={n_z}")
+
+    sel = _validate_channel_indices(channels, n_c)
+    planes = []
+    for c in sel:
+        if z_projection is None:
+            planes.append(np.asarray(arr_5d[t_idx, z_idx, c], dtype=np.float64))
+        else:
+            stack_c = np.asarray(arr_5d[t_idx, :, c], dtype=np.float64)
+            planes.append(_project_z_stack(stack_c, z_projection))
+    return planes, n_c, sel, False, None
+
+
+def render_composite_rgb(
+    imp: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    percentiles: tuple[float, float] | None = None,
+    z_projection: str | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+) -> np.ndarray:
+    """Render single- or multi-channel `ImagePlus` or array to `(H, W, 3)` `uint8` RGB.
+
+    Honors `ImagePlus.luts` (palettes and `(lut.min, lut.max)` when `lut.max > lut.min`)
+    by default, supports `COLOR_RGB` unpacking and Z projections (`"max"`, `"mean"`, `"sum"`,
+    `"min"`), and falls back safely to finite min/max or percentiles without crashing on
+    constant, NaN, or Inf planes.
+    """
+    planes, total_c, sel, is_rgb, src_imp = _extract_composite_inputs(
+        imp,
+        channels=channels,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+    n_sel = len(sel)
+
+    if (
+        is_rgb
+        and channels is None
+        and colors is None
+        and display_ranges is None
+        and percentiles is None
+    ):
+        stacked = np.stack(planes, axis=-1)
+        clean = np.where(np.isfinite(stacked), stacked, 0.0)
+        return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+
+    if colors is not None:
+        color_list = list(colors)
+        if len(color_list) != n_sel:
+            raise ValueError(
+                f"colors length ({len(color_list)}) must match selected channels ({n_sel})"
+            )
+        palettes = [_palette_from_rgb(_parse_rgb_color(c)) for c in color_list]
+    elif is_rgb:
+        palettes = [_palette_from_rgb(_DEFAULT_CHANNEL_COLORS[c]) for c in sel]
+    elif src_imp is not None and len(src_imp.luts) >= total_c and (
+        src_imp.composite or total_c == 1 or any(not lut.is_default() for lut in src_imp.luts)
+    ):
+        palettes = [np.asarray(src_imp.luts[c].palette, dtype=np.uint8) for c in sel]
+    elif total_c == 1:
+        palettes = [_palette_from_rgb((255, 255, 255))]
+    else:
+        palettes = [_palette_from_rgb(_DEFAULT_CHANNEL_COLORS[c % len(_DEFAULT_CHANNEL_COLORS)]) for c in sel]
+
+    parsed_ranges: list[tuple[float, float]] | None = None
+    if display_ranges is not None:
+        range_list = list(display_ranges)
+        if len(range_list) != n_sel:
+            raise ValueError(
+                f"display_ranges length ({len(range_list)}) must match selected channels ({n_sel})"
+            )
+        parsed_ranges = []
+        for rng_item in range_list:
+            if isinstance(rng_item, (str, bytes)) or not isinstance(rng_item, (Sequence, np.ndarray)) or len(rng_item) != 2:
+                raise ValueError(f"Each display_range must be a (lo, hi) 2-tuple; got {rng_item!r}")
+            if isinstance(rng_item[0], bool) or isinstance(rng_item[1], bool):
+                raise ValueError(f"display_range bounds cannot be bool; got {rng_item!r}")
+            lo_f = float(rng_item[0])
+            hi_f = float(rng_item[1])
+            if not (math.isfinite(lo_f) and math.isfinite(hi_f)) or hi_f < lo_f:
+                raise ValueError(f"Invalid display_range {(lo_f, hi_f)!r}; require finite lo <= hi")
+            parsed_ranges.append((lo_f, hi_f))
+
+    pct_bounds: tuple[float, float] | None = None
+    if percentiles is not None:
+        if isinstance(percentiles, (str, bytes)) or not isinstance(percentiles, (Sequence, np.ndarray)) or len(percentiles) != 2:
+            raise ValueError(f"percentiles must be a (low, high) 2-tuple; got {percentiles!r}")
+        if isinstance(percentiles[0], bool) or isinstance(percentiles[1], bool):
+            raise ValueError(f"percentiles cannot be bool; got {percentiles!r}")
+        p_lo = float(percentiles[0])
+        p_hi = float(percentiles[1])
+        if not (math.isfinite(p_lo) and math.isfinite(p_hi)) or p_lo < 0.0 or p_hi > 100.0 or p_hi < p_lo:
+            raise ValueError(f"percentiles must satisfy 0 <= low <= high <= 100; got {percentiles!r}")
+        pct_bounds = (p_lo, p_hi)
+
+    h, w = planes[0].shape
+    acc = np.zeros((h, w, 3), dtype=np.int32)
+
+    for idx, c in enumerate(sel):
+        plane = planes[idx]
+        finite_mask = np.isfinite(plane)
+        if not np.any(finite_mask):
+            continue
+
+        if parsed_ranges is not None:
+            lo_v, hi_v = parsed_ranges[idx]
+        elif pct_bounds is not None:
+            finite_vals = plane[finite_mask]
+            q_lo, q_hi = np.percentile(finite_vals, [pct_bounds[0], pct_bounds[1]])
+            lo_v, hi_v = float(q_lo), float(q_hi)
+        elif (
+            not is_rgb
+            and src_imp is not None
+            and len(src_imp.luts) > c
+            and src_imp.luts[c].is_set
+            and math.isfinite(float(src_imp.luts[c].min))
+            and math.isfinite(float(src_imp.luts[c].max))
+            and float(src_imp.luts[c].max) > float(src_imp.luts[c].min)
+        ):
+            lo_v = float(src_imp.luts[c].min)
+            hi_v = float(src_imp.luts[c].max)
+        elif is_rgb:
+            lo_v, hi_v = 0.0, 255.0
+        else:
+            finite_vals = plane[finite_mask]
+            lo_v = float(np.min(finite_vals))
+            hi_v = float(np.max(finite_vals))
+
+        if not (math.isfinite(lo_v) and math.isfinite(hi_v)) or hi_v <= lo_v:
+            continue
+
+        pal = palettes[idx]
+        max_pal = len(pal) - 1
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+            scale = float(max_pal) / (hi_v - lo_v)
+            scaled = (np.where(finite_mask, plane, lo_v) - lo_v) * scale
+        lut_idx = np.clip(np.rint(scaled), 0.0, float(max_pal)).astype(np.intp)
+        rgb_ch = pal[lut_idx]
+        if not np.all(finite_mask):
+            rgb_ch = np.where(finite_mask[..., None], rgb_ch, np.uint8(0))
+        acc += rgb_ch
+
+    return np.clip(acc, 0, 255).astype(np.uint8)
+
+
+def build_channel_montage(
+    imp: ImagePlus | np.ndarray,
+    *,
+    include_merge: bool = True,
+    split_grayscale: bool = False,
+    layout: str = "row",
+    gap_px: int = 4,
+    gap_color: tuple[int, int, int] = (255, 255, 255),
+    scale_bar_length: float | None = None,
+    pixel_size: float | None = None,
+    scale_bar_height_px: int = 4,
+    scale_bar_margin_px: int = 12,
+    scale_bar_color: tuple[int, int, int] = (255, 255, 255),
+    **render_kwargs: Any,
+) -> np.ndarray:
+    """Build a publication-ready `[Ch_0, ..., Merge]` channel montage `(H, W, 3)` `uint8`.
+
+    Renders each selected channel individually (in grayscale when `split_grayscale=True` or
+    its LUT color otherwise) plus an optional additive `Merge` composite panel, arranged in
+    `"row"`, `"column"`, or `"grid"` layout with optional calibrated scale bar on the last panel.
+    """
+    if layout not in _VALID_MONTAGE_LAYOUTS:
+        raise ValueError(f"layout must be one of {_VALID_MONTAGE_LAYOUTS}; got {layout!r}")
+    gap_i = _validate_int_arg(gap_px, "gap_px")
+    if gap_i < 0:
+        raise ValueError(f"gap_px must be >= 0; got {gap_px!r}")
+    gap_rgb = _parse_rgb_color(gap_color)
+
+    bar_h = _validate_int_arg(scale_bar_height_px, "scale_bar_height_px")
+    if bar_h < 1:
+        raise ValueError(f"scale_bar_height_px must be >= 1; got {scale_bar_height_px!r}")
+    bar_margin = _validate_int_arg(scale_bar_margin_px, "scale_bar_margin_px")
+    if bar_margin < 0:
+        raise ValueError(f"scale_bar_margin_px must be >= 0; got {scale_bar_margin_px!r}")
+    bar_rgb = _parse_rgb_color(scale_bar_color)
+
+    bar_len = _validate_pos_float_arg(scale_bar_length, "scale_bar_length") if scale_bar_length is not None else None
+    px_override = _validate_pos_float_arg(pixel_size, "pixel_size") if pixel_size is not None else None
+
+    allowed_render_keys = {
+        "channels",
+        "colors",
+        "display_ranges",
+        "percentiles",
+        "z_projection",
+        "slice_z",
+        "frame_t",
+    }
+    unknown = set(render_kwargs) - allowed_render_keys
+    if unknown:
+        first = sorted(unknown)[0]
+        raise TypeError(f"build_channel_montage() got an unexpected keyword argument {first!r}")
+
+    channels = render_kwargs.get("channels")
+    colors = render_kwargs.get("colors")
+    display_ranges = render_kwargs.get("display_ranges")
+    percentiles = render_kwargs.get("percentiles")
+    z_projection = render_kwargs.get("z_projection")
+    slice_z = render_kwargs.get("slice_z", 0)
+    frame_t = render_kwargs.get("frame_t", 0)
+
+    _, _, sel_channels, _, src_imp = _extract_composite_inputs(
+        imp,
+        channels=channels,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+    n_sel = len(sel_channels)
+
+    colors_list = list(colors) if colors is not None else None
+    if colors_list is not None and len(colors_list) != n_sel:
+        raise ValueError(
+            f"colors length ({len(colors_list)}) must match selected channels ({n_sel})"
+        )
+    ranges_list = list(display_ranges) if display_ranges is not None else None
+    if ranges_list is not None and len(ranges_list) != n_sel:
+        raise ValueError(
+            f"display_ranges length ({len(ranges_list)}) must match selected channels ({n_sel})"
+        )
+
+    panels: list[np.ndarray] = []
+    for idx, ch in enumerate(sel_channels):
+        ch_colors: Sequence[str | tuple[int, int, int]] | None
+        if split_grayscale:
+            ch_colors = [(255, 255, 255)]
+        elif colors_list is not None:
+            ch_colors = [colors_list[idx]]
+        else:
+            ch_colors = None
+        ch_ranges = [ranges_list[idx]] if ranges_list is not None else None
+        panel = render_composite_rgb(
+            imp,
+            channels=[ch],
+            colors=ch_colors,
+            display_ranges=ch_ranges,
+            percentiles=percentiles,
+            z_projection=z_projection,
+            slice_z=slice_z,
+            frame_t=frame_t,
+        )
+        panels.append(panel)
+
+    if include_merge:
+        merge_panel = render_composite_rgb(
+            imp,
+            channels=channels,
+            colors=colors,
+            display_ranges=display_ranges,
+            percentiles=percentiles,
+            z_projection=z_projection,
+            slice_z=slice_z,
+            frame_t=frame_t,
+        )
+        panels.append(merge_panel)
+
+    panel_h, panel_w, _ = panels[0].shape
+
+    if bar_len is not None:
+        if px_override is not None:
+            eff_px = px_override
+        elif (
+            src_imp is not None
+            and src_imp.calibration is not None
+            and math.isfinite(float(src_imp.calibration.pixel_width))
+            and float(src_imp.calibration.pixel_width) > 0.0
+        ):
+            eff_px = float(src_imp.calibration.pixel_width)
+        else:
+            eff_px = 1.0
+
+        bar_px = max(1, int(round(bar_len / eff_px)))
+        if bar_px > panel_w:
+            raise ValueError(
+                f"Scale bar width ({bar_px} px) exceeds panel width ({panel_w} px)"
+            )
+        if bar_h > panel_h:
+            raise ValueError(
+                f"Scale bar height ({bar_h} px) exceeds panel height ({panel_h} px)"
+            )
+        margin_x = min(bar_margin, max(0, panel_w - bar_px))
+        margin_y = min(bar_margin, max(0, panel_h - bar_h))
+        x1 = panel_w - margin_x
+        x0 = x1 - bar_px
+        y1 = panel_h - margin_y
+        y0 = y1 - bar_h
+
+        last_panel = panels[-1].copy()
+        last_panel[y0:y1, x0:x1] = np.asarray(bar_rgb, dtype=np.uint8)
+        panels[-1] = last_panel
+
+    n_panels = len(panels)
+    if layout == "row":
+        n_rows, n_cols = 1, n_panels
+    elif layout == "column":
+        n_rows, n_cols = n_panels, 1
+    else:
+        n_cols = math.ceil(math.sqrt(n_panels))
+        n_rows = math.ceil(n_panels / n_cols)
+
+    canvas_h = n_rows * panel_h + max(0, n_rows - 1) * gap_i
+    canvas_w = n_cols * panel_w + max(0, n_cols - 1) * gap_i
+    canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+    canvas[:] = np.asarray(gap_rgb, dtype=np.uint8)
+
+    for idx, panel in enumerate(panels):
+        row, col = divmod(idx, n_cols)
+        y0 = row * (panel_h + gap_i)
+        x0 = col * (panel_w + gap_i)
+        canvas[y0 : y0 + panel_h, x0 : x0 + panel_w] = panel
+
+    return canvas

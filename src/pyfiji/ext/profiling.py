@@ -17,12 +17,16 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
     `dy/dx = -tan(30)` yields `+30 deg`, and vertical yields `+-90 deg`).
   * `directionality_histogram`: weighted axial orientation histogram over `[-90, 90)` degrees
     with doubled-angle circular dominant angle, axial dispersion, and nematic order parameter.
+  * `line_profile`: calibrated single- and multi-channel spatial line/polyline intensity
+    profiling with bilinear subpixel sampling, perpendicular strip aggregation, and explicit
+    finite masking.
 """
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -39,6 +43,7 @@ __all__ = [
     "build_kymograph",
     "directionality_histogram",
     "estimate_kymograph_velocities",
+    "line_profile",
     "radial_profile",
     "structure_tensor_orientation",
 ]
@@ -307,6 +312,8 @@ def _bilinear_sample_frames(
     frames: np.ndarray,
     sample_y: np.ndarray,
     sample_x: np.ndarray,
+    *,
+    ignore_zero_weights: bool = False,
 ) -> np.ndarray:
     """Bilinearly sample `(T, H, W)` frames at `(N_arc, width)` `(y, x)` coordinates."""
     _, h, w = frames.shape
@@ -325,12 +332,27 @@ def _bilinear_sample_frames(
     w10 = wy * (1.0 - wx)
     w11 = wy * wx
 
+    p00 = frames[:, y0, x0]
+    p01 = frames[:, y0, x1]
+    p10 = frames[:, y1, x0]
+    p11 = frames[:, y1, x1]
     with np.errstate(invalid="ignore"):
+        if ignore_zero_weights:
+            w00_b = w00[np.newaxis, :, :]
+            w01_b = w01[np.newaxis, :, :]
+            w10_b = w10[np.newaxis, :, :]
+            w11_b = w11[np.newaxis, :, :]
+            return (
+                np.where(w00_b > 0.0, w00_b * p00, 0.0)
+                + np.where(w01_b > 0.0, w01_b * p01, 0.0)
+                + np.where(w10_b > 0.0, w10_b * p10, 0.0)
+                + np.where(w11_b > 0.0, w11_b * p11, 0.0)
+            )
         return (
-            w00[np.newaxis, :, :] * frames[:, y0, x0]
-            + w01[np.newaxis, :, :] * frames[:, y0, x1]
-            + w10[np.newaxis, :, :] * frames[:, y1, x0]
-            + w11[np.newaxis, :, :] * frames[:, y1, x1]
+            w00[np.newaxis, :, :] * p00
+            + w01[np.newaxis, :, :] * p01
+            + w10[np.newaxis, :, :] * p10
+            + w11[np.newaxis, :, :] * p11
         )
 
 
@@ -994,3 +1016,230 @@ def directionality_histogram(
         dispersion_deg=dispersion_deg,
         order_parameter=order_param,
     )
+
+
+def _validate_int_param(value: int, name: str) -> int:
+    """Validate that `value` is an integer (rejecting booleans and fractional floats)."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer; got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)) and math.isfinite(float(value)) and float(value).is_integer():
+        return int(value)
+    raise ValueError(f"{name} must be an integer; got {value!r}")
+
+
+def _validate_channel_selection(channels: Sequence[int] | None, avail_c: int) -> list[int]:
+    """Validate optional 0-based channel indices against `avail_c`."""
+    if channels is None:
+        return list(range(avail_c))
+    if isinstance(channels, (str, bytes)):
+        raise ValueError("channels must be a sequence of integer channel indices")
+    raw = list(channels)
+    if not raw:
+        raise ValueError("channels must be non-empty when specified")
+    out: list[int] = []
+    for ch in raw:
+        idx = _validate_int_param(ch, "channel")
+        if idx < 0 or idx >= avail_c:
+            raise IndexError(f"Channel index {idx} out of range for nC={avail_c}")
+        out.append(idx)
+    return out
+
+
+def _resolve_profile_channel_names(
+    imp: ImagePlus | None,
+    sel_channels: list[int],
+    *,
+    is_rgb: bool,
+) -> list[str]:
+    """Resolve human-readable channel names from `ImagePlus` metadata or defaults."""
+    if imp is None:
+        return [f"Channel {c + 1}" for c in sel_channels]
+    prop = imp.get_prop("OME.ChannelNames") or imp.get_property("OME.ChannelNames")
+    if is_rgb:
+        if isinstance(prop, str) and prop.strip():
+            parts = [p.strip() for p in prop.splitlines() if p.strip()]
+            if len(parts) == 3:
+                return [parts[c] for c in sel_channels]
+        rgb_names = ("Red", "Green", "Blue")
+        return [rgb_names[c] for c in sel_channels]
+    n_c = max(1, int(imp.n_channels))
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        if len(parts) == n_c and any(parts):
+            resolved = [p if p else f"Channel {i + 1}" for i, p in enumerate(parts)]
+            return [resolved[c] for c in sel_channels]
+    return [f"Channel {c + 1}" for c in sel_channels]
+
+
+def _extract_line_profile_frames(
+    image: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None,
+    slice_z: int,
+    frame_t: int,
+) -> tuple[np.ndarray, list[int], list[str], ImagePlus | None]:
+    """Extract `(C, H, W)` `float64` planes, selected channel indices, and names."""
+    z_idx = _validate_int_param(slice_z, "slice_z")
+    t_idx = _validate_int_param(frame_t, "frame_t")
+
+    if isinstance(image, ImagePlus):
+        n_t, n_z, n_c, h, w = image.planes.shape
+        if h == 0 or w == 0:
+            raise ValueError(f"Input ImagePlus cannot be empty; got shape {(h, w)}")
+        if t_idx < 0 or t_idx >= n_t:
+            raise IndexError(f"frame_t {t_idx} out of range for nT={n_t}")
+        if z_idx < 0 or z_idx >= n_z:
+            raise IndexError(f"slice_z {z_idx} out of range for nZ={n_z}")
+
+        if image.image_type == COLOR_RGB:
+            packed = np.asarray(image.planes.plane(t_idx, z_idx, 0), dtype=np.uint32)
+            all_rgb = np.stack(
+                (
+                    ((packed >> 16) & 0xFF).astype(np.float64),
+                    ((packed >> 8) & 0xFF).astype(np.float64),
+                    (packed & 0xFF).astype(np.float64),
+                ),
+                axis=0,
+            )
+            sel = _validate_channel_selection(channels, 3)
+            frames = all_rgb[sel]
+            names = _resolve_profile_channel_names(image, sel, is_rgb=True)
+            return frames, sel, names, image
+
+        sel = _validate_channel_selection(channels, n_c)
+        frames = np.stack(
+            [np.asarray(image.planes.plane(t_idx, z_idx, c), dtype=np.float64) for c in sel],
+            axis=0,
+        )
+        names = _resolve_profile_channel_names(image, sel, is_rgb=False)
+        return frames, sel, names, image
+
+    arr = np.asarray(image, dtype=np.float64)
+    if arr.ndim not in (2, 3):
+        raise ValueError(f"Expected 2D (Y, X) or 3D (C, Y, X) array; got shape {arr.shape}")
+    if arr.size == 0 or any(dim == 0 for dim in arr.shape):
+        raise ValueError(f"Input image cannot be empty; got shape {arr.shape}")
+    if t_idx != 0:
+        raise IndexError(f"frame_t {t_idx} out of range for array with nT=1")
+    if z_idx != 0:
+        raise IndexError(f"slice_z {z_idx} out of range for array with nZ=1")
+
+    if arr.ndim == 2:
+        sel = _validate_channel_selection(channels, 1)
+        frames = arr[np.newaxis, :, :][sel]
+    else:
+        sel = _validate_channel_selection(channels, arr.shape[0])
+        frames = arr[sel]
+    names = _resolve_profile_channel_names(None, sel, is_rgb=False)
+    return frames, sel, names, None
+
+
+def line_profile(
+    image: ImagePlus | np.ndarray,
+    line: Roi | Sequence[tuple[float, float]],
+    *,
+    line_width: int = 1,
+    step_px: float = 1.0,
+    coord_order: str = "yx",
+    channels: Sequence[int] | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+    pixel_size: float | None = None,
+    unit: str | None = None,
+) -> dict[str, Any]:
+    """Sample calibrated single- or multi-channel intensity profiles along a line or polyline.
+
+    Accepts 2D `(Y, X)`, 3D `(C, Y, X)`, or calibrated `ImagePlus` (`COLOR_RGB` unpacked to
+    3 R/G/B channels or hyperstacks sliced at `(frame_t, slice_z)`), with bilinear subpixel
+    sampling and perpendicular strip aggregation over `line_width >= 1`.
+    """
+    lw = _validate_int_param(line_width, "line_width")
+    if lw < 1:
+        raise ValueError(f"line_width must be an integer >= 1; got {line_width!r}")
+    step_val = _validate_positive_float(step_px, "step_px")
+    eff_px_override = (
+        _validate_positive_float(pixel_size, "pixel_size") if pixel_size is not None else None
+    )
+
+    frames, sel_channels, ch_names, src_imp = _extract_line_profile_frames(
+        image, channels=channels, slice_z=slice_z, frame_t=frame_t
+    )
+    pts = _extract_polyline_points(line, coord_order)
+    sample_y, sample_x = _resample_polyline(pts, step_val, lw)
+
+    center_y = sample_y.mean(axis=1)
+    center_x = sample_x.mean(axis=1)
+    coords_yx = np.column_stack((center_y, center_x)).astype(np.float64)
+    if coords_yx.shape[0] <= 1:
+        distance_px = np.zeros(coords_yx.shape[0], dtype=np.float64)
+    else:
+        step_dists = np.hypot(np.diff(center_y), np.diff(center_x))
+        distance_px = np.concatenate((np.array([0.0], dtype=np.float64), np.cumsum(step_dists)))
+
+    if eff_px_override is not None:
+        eff_px = eff_px_override
+    elif (
+        src_imp is not None
+        and src_imp.calibration is not None
+        and math.isfinite(float(src_imp.calibration.pixel_width))
+        and float(src_imp.calibration.pixel_width) > 0.0
+    ):
+        eff_px = float(src_imp.calibration.pixel_width)
+    else:
+        eff_px = 1.0
+
+    if unit is not None:
+        eff_unit = str(unit)
+    elif src_imp is not None and src_imp.calibration is not None and src_imp.calibration.unit:
+        eff_unit = str(src_imp.calibration.unit)
+    else:
+        eff_unit = "pixel"
+
+    distance = (distance_px * eff_px).astype(np.float64)
+
+    sampled = _bilinear_sample_frames(
+        frames, sample_y, sample_x, ignore_zero_weights=True
+    )
+    finite = np.isfinite(sampled)
+    counts = np.sum(finite, axis=-1)
+    has_any = counts > 0
+
+    clean_zero = np.where(finite, sampled, 0.0)
+    sums = np.sum(clean_zero, axis=-1)
+    mean = np.full(counts.shape, np.nan, dtype=np.float64)
+    mean[has_any] = sums[has_any] / counts[has_any]
+
+    with np.errstate(invalid="ignore", over="ignore"):
+        diff = np.where(finite, sampled - mean[..., np.newaxis], 0.0)
+        sq_sums = np.sum(diff * diff, axis=-1)
+    var = np.full(counts.shape, np.nan, dtype=np.float64)
+    var[has_any] = sq_sums[has_any] / counts[has_any]
+    std = np.sqrt(var)
+
+    vmin = np.where(has_any, np.min(np.where(finite, sampled, np.inf), axis=-1), np.nan)
+    vmax = np.where(has_any, np.max(np.where(finite, sampled, -np.inf), axis=-1), np.nan)
+
+    if len(sel_channels) == 1:
+        values_out = mean[0]
+        std_out = std[0]
+        min_out = vmin[0]
+        max_out = vmax[0]
+    else:
+        values_out = mean
+        std_out = std
+        min_out = vmin
+        max_out = vmax
+
+    return {
+        "distance_px": distance_px,
+        "distance": distance,
+        "unit": eff_unit,
+        "coords_yx": coords_yx,
+        "values": values_out,
+        "std": std_out,
+        "min": min_out,
+        "max": max_out,
+        "channel_names": ch_names,
+    }
