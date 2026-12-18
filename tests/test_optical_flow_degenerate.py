@@ -204,11 +204,11 @@ def test_o1_piv_textured_vs_constant_frame1(const):
     res = piv_flow(TEX, np.full_like(TEX, const), block_size=4, overlap=2)
     for arr in (res.vy, res.vx, res.correlation, res.dense_flow):
         assert np.isfinite(arr).all()
-    # No correlation anywhere: the vector is the argmax-at-origin sentinel `-search_radius`
-    # (rad = block_size // 2 = 2), never NaN/Inf, and the correlation map is exactly zero.
+    # Constant/zero frame1 search windows have zero variance everywhere: return exact zero
+    # flow and zero correlation (matching constant frame0) rather than fabricating `-rad`.
     assert not res.correlation.any()
-    assert (res.vy == -2.0).all() and (res.vx == -2.0).all()
-    assert (res.dense_flow == -2.0).all()
+    assert not res.vy.any() and not res.vx.any()
+    assert not res.dense_flow.any()
 
 
 def test_piv_constant_frame0_zero_and_rad_zero():

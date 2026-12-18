@@ -874,6 +874,8 @@ def piv_flow(
 
                 e1 = np.maximum(0.0, sum_s2 - (sum_s1 * sum_s1) / w_sum)
                 denom = np.sqrt(e0 * e1)
+                if not np.any(denom > 1e-12):
+                    continue
                 sub_cc = np.divide(
                     num,
                     denom,

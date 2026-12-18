@@ -362,8 +362,9 @@ def test_glcm_nonfinite_angles_raise(bad):
 def test_glcm_accepts_numpy_array_distances_and_angles():
     img = np.arange(36.0).reshape(6, 6)
     out = glcm_features(img, distances=np.array([1, 2]), angles=np.array([0, 90]))
+    ref = glcm_features(img, distances=[1, 2], angles=[0, 90])
     assert set(out) == set(_GLCM_DEFAULT)
-    assert all(math.isfinite(v) for v in out.values())
+    assert out == pytest.approx(ref)
 
 
 @pytest.mark.parametrize(

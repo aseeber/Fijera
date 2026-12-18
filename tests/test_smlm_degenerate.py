@@ -185,11 +185,8 @@ def test_localize_inf_pixels_no_warning():
     img[0, 0] = np.inf
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
-        try:
-            out = localize_emitters(img, threshold=1.0)
-        except ValueError:
-            out = []
-    assert isinstance(out, list)
+        out = localize_emitters(img, threshold=1.0)
+    assert out == []
 
 
 # --------------------------------------------------------------------------- merge_blinking_emitters
@@ -227,7 +224,7 @@ def test_merge_finite_combines_and_separates():
     far = merge_blinking_emitters([_em(0, 1.0, 1.0), _em(1, 50.0, 50.0), _em(9, 1.0, 1.0)])
     assert len(far) == 3
     single = merge_blinking_emitters([_em(4, 2.0, 3.0)])
-    assert single[0].frame == 4 and single[0] is not None
+    assert len(single) == 1 and single[0].frame == 4 and single[0].detections == 1
 
 
 def test_merge_equal_distance_and_off_frames():
@@ -339,7 +336,7 @@ def test_render_huge_uncertainty_is_finite_and_fast():
     out = render_superres([_em(0, 1.0, 1.0, unc=1e12)], shape=(6, 6), pixel_size=0.1)
     assert out.dtype == np.float32
     assert np.isfinite(out).all() and (out >= 0.0).all()
-    # offscreen emitter with a huge kernel is simply skipped
+    # offscreen emitter with a huge kernel contributes no pixels inside the canvas
     far = render_superres([_em(0, 1e9, 1e9, unc=1e12)], shape=(6, 6), pixel_size=0.1)
     assert np.isfinite(far).all() and (far >= 0.0).all()
 

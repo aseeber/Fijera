@@ -26,10 +26,22 @@ from pyfiji.ext.tracking import (
 pytestmark = pytest.mark.filterwarnings("error::RuntimeWarning")
 
 CSV_HEADER = [
-    "track_id", "spot_id", "frame", "x", "y", "z", "radius", "intensity", "quality",
-    "duration", "displacement", "total_distance", "mean_speed", "max_speed",
+    "track_id",
+    "spot_id",
+    "frame",
+    "x",
+    "y",
+    "z",
+    "radius",
+    "intensity",
+    "quality",
+    "duration",
+    "displacement",
+    "total_distance",
+    "mean_speed",
+    "max_speed",
     "confinement_ratio",
-]  # fmt: skip
+]
 
 
 def _spot(i: int, frame: int, y: float, x: float, z: float = 0.0) -> Spot:
@@ -402,17 +414,29 @@ def test_xml_empty_and_filled(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ zero Qt
 
 
-def test_zero_qt_subprocess() -> None:
+def test_zero_qt_and_nonhang_subprocess() -> None:
     code = (
         "import sys\n"
         "import numpy as np\n"
         "from pyfiji.ext import tracking\n"
         "assert tracking.detect_spots(np.zeros((4, 4))) == []\n"
         "assert tracking.link_tracks([]) == []\n"
+        "sp2 = [tracking.Spot(id=i, frame=i // 2, y=float(i), x=0.0) for i in range(4)]\n"
+        "try:\n"
+        "    tracking.link_tracks(sp2, max_distance=1e200)\n"
+        "    raise AssertionError('expected ValueError for max_distance=1e200')\n"
+        "except ValueError:\n"
+        "    pass\n"
+        "sp200 = [tracking.Spot(id=i, frame=i // 100, y=float(i % 100), x=0.0) for i in range(200)]\n"
+        "try:\n"
+        "    tracking.link_tracks(sp200, max_distance=1e153)\n"
+        "    raise AssertionError('expected ValueError for forbidden overflow')\n"
+        "except ValueError:\n"
+        "    pass\n"
         "bad = [m for m in ('PySide6', 'shiboken6', 'pyfiji.ui') if m in sys.modules]\n"
         "assert not bad, bad\n"
         "print('OK')\n"
     )
-    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=15)
     assert proc.returncode == 0, proc.stderr
     assert "OK" in proc.stdout
