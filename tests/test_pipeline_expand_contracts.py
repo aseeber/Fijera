@@ -40,6 +40,25 @@ def test_unresolved_token_is_value_error():
         _lookup_binding("nope.deeper", {}, {})
 
 
+class _Obj:
+    title = "T"
+
+    def __init__(self):
+        self._secret = "s"
+
+
+def test_private_and_dunder_attributes_do_not_resolve():
+    b = {"obj": _Obj()}
+    for tok in ("obj.__class__", "obj.__dict__", "obj._secret"):
+        with pytest.raises(ValueError, match="Unresolved reference"):
+            _expand_value("${" + tok + "}", b, {})
+
+
+def test_public_attribute_and_underscore_mapping_key_still_resolve():
+    assert _expand_value("${obj.title}", {"obj": _Obj()}, {}) == "T"
+    assert _expand_value("${m._k}", {"m": {"_k": 5}}, {}) == 5
+
+
 def test_variables_dotted_lookup_is_mapping_only():
     assert _expand_value("${vars.k}", {}, {"vars": {"k": 7}}) == 7
     with pytest.raises(ValueError):
