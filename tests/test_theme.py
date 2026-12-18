@@ -3,7 +3,6 @@ mode resolution and the zero-Qt guarantee. Offline, never shows a window."""
 from __future__ import annotations
 
 import gc
-import json
 import os
 import subprocess
 import sys
@@ -190,10 +189,43 @@ def test_main_window_geometry_is_theme_invariant(app, main):
     theme.apply_theme("dark", app)
     dark = geometry()
     assert dark == light
-    assert (main.width(), main.height()) == (609, 77)
-    assert main.menubar.sizeHint().height() == 20
     assert len(main.menubar.actions()) == 8
     assert len(main.actions()) == 0
+    # On Windows under QT_QPA_PLATFORM=offscreen there is no font DB (matching
+    # test_main_window.py's real_fonts rule); verify exact 609x77 whenever real fonts exist.
+    if not (sys.platform == "win32" and os.environ.get("QT_QPA_PLATFORM") == "offscreen"):
+        assert (main.width(), main.height()) == (609, 77)
+        assert main.menubar.sizeHint().height() == 20
+
+
+def _paint_menu_item(menu, style, text, *, selected=False, marked=False):
+    from PySide6.QtGui import QFontMetrics, QPainter
+    from PySide6.QtWidgets import QStyle, QStyleOptionMenuItem
+
+    prev_marked = getattr(menu, "marked", frozenset())
+    menu.marked = frozenset({text}) if marked else frozenset()
+    try:
+        img = QImage(220, fiji_menubar.POPUP_ITEM_H, QImage.Format_RGB32)
+        img.fill(Qt.magenta)
+        painter = QPainter(img)
+        opt = QStyleOptionMenuItem()
+        opt.initFrom(menu)
+        opt.rect = img.rect()
+        opt.text = text
+        opt.font = menu.font()
+        opt.fontMetrics = QFontMetrics(menu.font())
+        opt.menuItemType = QStyleOptionMenuItem.MenuItemType.Normal
+        opt.checkType = QStyleOptionMenuItem.CheckType.NotCheckable
+        opt.state |= QStyle.StateFlag.State_Enabled
+        if selected:
+            opt.state |= QStyle.StateFlag.State_Selected
+        style.drawControl(QStyle.ControlElement.CE_MenuItem, opt, painter, menu)
+        painter.end()
+    finally:
+        menu.marked = prev_marked
+    arr = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
+        img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+    return {tuple(int(c) for c in v) for v in np.unique(arr.reshape(-1, 3), axis=0)}
 
 
 def test_menu_style_sizes_and_dark_colours(app, main):
@@ -210,9 +242,13 @@ def test_menu_style_sizes_and_dark_colours(app, main):
     theme.apply_theme("dark", app)
     dark = main.menu_style.sizeFromContents(QStyle.CT_MenuItem, opt, base, menu)
     assert light == dark
-    # the style's colours come from the live spec
-    assert theme.current_theme() is theme.DARK_THEME
-    assert theme.DARK_THEME.popup_bg != theme.LIGHT_THEME.popup_bg
+    # Painted pixels reflect DARK_THEME colours for plain, marked and selected rows.
+    plain_px = _paint_menu_item(menu, main.menu_style, "Open...")
+    marked_px = _paint_menu_item(menu, main.menu_style, "Open...", marked=True)
+    sel_px = _paint_menu_item(menu, main.menu_style, "Open...", selected=True)
+    assert theme.DARK_THEME.popup_bg in plain_px
+    assert theme.DARK_THEME.popup_mark_text in marked_px
+    assert theme.DARK_THEME.popup_highlight_bg in sel_px
 
 
 def _open(main, arr, title="t.tif"):
@@ -361,11 +397,37 @@ class _FakeApp:
     (Qt.ColorScheme.Dark, (240, 240, 240), "dark"),
     (Qt.ColorScheme.Light, (20, 20, 20), "light"),
     (Qt.ColorScheme.Unknown, (20, 20, 20), "dark"),
+    (Qt.ColorScheme.Unknown, (170, 170, 170), "light"),
     (Qt.ColorScheme.Unknown, (240, 240, 240), "light"),
 ])
 def test_detect_system_theme(scheme, window, expected):
     theme.reset_theme(None, clear_snapshot=True)
     assert theme.detect_system_theme(_FakeApp(scheme, window)) == expected
+
+
+def _grab_rgb(widget) -> set[tuple[int, int, int]]:
+    img = widget.grab().toImage().convertToFormat(QImage.Format_RGB32)
+    arr = np.frombuffer(img.constBits(), np.uint8, img.sizeInBytes()).reshape(
+        img.height(), img.bytesPerLine() // 4, 4)[:, :img.width(), 2::-1].copy()
+    return {tuple(int(c) for c in v) for v in np.unique(arr.reshape(-1, 3), axis=0)}
+
+
+def test_sub_window_plots_paint_dark_surface_when_dark(app):
+    from pyfiji.ij1 import color_thresholder as ij1_ct
+    from pyfiji.ui.color_thresholder import BandPlot
+    from pyfiji.ui.contrast_adjuster import ContrastPlot
+    from pyfiji.ui.threshold_adjuster import ThresholdPlot
+
+    cplot = ContrastPlot(1.0)
+    tplot = ThresholdPlot(1.0)
+    bplot = BandPlot(ij1_ct.BandPlotModel())
+    for widget in (cplot, tplot, bplot):
+        assert theme.LIGHT_THEME.hist_plot_bg in _grab_rgb(widget)
+    theme.apply_theme("dark", app)
+    for widget in (cplot, tplot, bplot):
+        px = _grab_rgb(widget)
+        assert theme.DARK_THEME.hist_plot_bg in px
+        assert theme.DARK_THEME.hist_plot_fg in px
 
 
 def _run(args, env_extra=None):
@@ -379,9 +441,20 @@ def _run(args, env_extra=None):
 
 
 def test_cli_reports_theme_without_qt():
-    done = _run(["-m", "pyfiji", "--theme", "dark", "--info", "--json"])
-    assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout)["theme"] == {"mode": "dark", "source": "cli"}
+    code = (
+        "import io, json, sys, contextlib\n"
+        "from pyfiji import __main__ as entry\n"
+        "buf = io.StringIO()\n"
+        "with contextlib.redirect_stdout(buf):\n"
+        "    rc = entry.main(['--theme', 'dark', '--info', '--json'])\n"
+        "assert rc == 0\n"
+        "assert 'PySide6' not in sys.modules, 'PySide6 imported by --info'\n"
+        "data = json.loads(buf.getvalue())\n"
+        "assert data['theme'] == {'mode': 'dark', 'source': 'cli'}, data['theme']\n"
+        "print('ok')\n"
+    )
+    done = _run(["-c", code])
+    assert done.returncode == 0 and "ok" in done.stdout, done.stderr
 
 
 def test_cli_help_mentions_theme():
