@@ -257,15 +257,17 @@ def _detect_frame_spots(
     """
     if arr.size == 0 or any(dim == 0 for dim in arr.shape):
         return []
-    ptp = float(np.ptp(arr))
+    with np.errstate(invalid="ignore", over="ignore"):
+        ptp = float(np.ptp(arr))
     if ptp == 0.0:
         return []
 
     sigma = max(0.5, float(radius) / math.sqrt(float(arr.ndim)))
-    if method == "log":
-        resp = _log_response(arr, sigma)
-    else:
-        resp = _dog_response(arr, sigma)
+    with np.errstate(invalid="ignore", over="ignore"):
+        if method == "log":
+            resp = _log_response(arr, sigma)
+        else:
+            resp = _dog_response(arr, sigma)
 
     max_resp = float(np.max(resp))
     if max_resp <= 0.0:
@@ -563,6 +565,8 @@ def _solve_gated_lap(
         return []
 
     forbidden = (n + 2) * dummy_cost + 1000.0
+    if not (math.isfinite(forbidden) and math.isfinite(forbidden * float(n + 2))):
+        raise ValueError("linking cost overflows float64; reduce max_distance or max_gap_distance")
     cost = np.full((n, m + n), forbidden, dtype=np.float64)
     cost[:, :m] = np.where(valid, dist_sq, forbidden)
     for i in range(n):
@@ -638,10 +642,11 @@ def compute_msd(
         mask = (lags > 0) & (lags <= max_lag_int)
         if not mask.any():
             continue
-        dx = xs[d:] - xs[:-d]
-        dy = ys[d:] - ys[:-d]
-        dz = zs[d:] - zs[:-d]
-        d2 = (dx * dx + dy * dy + dz * dz)[mask] * px_sq
+        with np.errstate(invalid="ignore", over="ignore"):
+            dx = xs[d:] - xs[:-d]
+            dy = ys[d:] - ys[:-d]
+            dz = zs[d:] - zs[:-d]
+            d2 = (dx * dx + dy * dy + dz * dz)[mask] * px_sq
         valid = lags[mask]
         if sparse:
             lag_u, inv = np.unique(valid, return_inverse=True)
@@ -756,6 +761,15 @@ def link_tracks(
     min_len = int(min_track_length)
     if min_len < 1:
         raise ValueError(f"min_track_length must be >= 1; got {min_track_length!r}")
+    if not math.isfinite(max_d * max_d):
+        raise ValueError("max_distance is too large (squared distance overflows float64)")
+    if max_gap > 0:
+        if max_gd is not None:
+            gap_sq = max_gd * max_gd
+        else:
+            gap_sq = (max_d * float(max_gap + 1)) ** 2
+        if not math.isfinite(gap_sq):
+            raise ValueError("max_gap_distance is too large (squared distance overflows float64)")
 
     if not spots:
         return []
@@ -787,8 +801,9 @@ def link_tracks(
         nxt_spots = by_frame[f + 1]
         cur_xyz = np.array([[s.x, s.y, s.z] for s in cur_spots], dtype=np.float64)
         nxt_xyz = np.array([[s.x, s.y, s.z] for s in nxt_spots], dtype=np.float64)
-        diff = cur_xyz[:, None, :] - nxt_xyz[None, :, :]
-        d_sq = np.sum(diff * diff, axis=2)
+        with np.errstate(invalid="ignore", over="ignore"):
+            diff = cur_xyz[:, None, :] - nxt_xyz[None, :, :]
+            d_sq = np.sum(diff * diff, axis=2)
         links = _solve_gated_lap(d_sq, max_d_sq, dummy_cost)
         for i, j in links:
             seg_a = spot_to_seg[(f, i)]
@@ -818,8 +833,9 @@ def link_tracks(
         valid_gap = (gaps >= 1) & (gaps <= max_gap)
 
         if np.any(valid_gap):
-            diff = end_xyz[:, None, :] - start_xyz[None, :, :]
-            d_sq = np.sum(diff * diff, axis=2)
+            with np.errstate(invalid="ignore", over="ignore"):
+                diff = end_xyz[:, None, :] - start_xyz[None, :, :]
+                d_sq = np.sum(diff * diff, axis=2)
             if max_gd is not None:
                 gate_sq: np.ndarray | float = np.where(valid_gap, max_gd * max_gd, -1.0)
                 dummy_gap = max_gd * max_gd + 1.0
