@@ -10,6 +10,7 @@ imports `PySide6` (ADR 0002).
 """
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QAction, QFont, QGuiApplication
 from PySide6.QtWidgets import (
@@ -92,6 +93,7 @@ class PlotWindowWidget(QWidget):
         self.status_label.setFont(QFont("Monospaced", 12))
         self._live_active = False
         self._style_status_label(theme.current_theme())
+        self._style_live_button(theme.current_theme())
         self.status_label.setMinimumWidth(140)
         row.addWidget(self.status_label)
 
@@ -104,6 +106,7 @@ class PlotWindowWidget(QWidget):
         self.window.status_listener = self.status_changed.emit
         if self.window.live_plot:
             self._update_live_button(True)
+        theme.subscribe(self.apply_theme)
 
     def _build_data_menu(self) -> QMenu:
         """`PlotWindow.getDataPopupMenu()`, `PlotWindow.java:345-357`."""
@@ -230,7 +233,9 @@ class PlotWindowWidget(QWidget):
         )
 
     def apply_theme(self, spec) -> None:
-        """Restyle the status label and the `Live` button. `PlotWindow` is the subscriber."""
+        """Restyle the status label and the `Live` button."""
+        if not shiboken6.isValid(self):
+            return
         self._style_status_label(spec)
         self._style_live_button(spec)
 
@@ -297,6 +302,8 @@ class PlotWindow(ImageWindow):
     def apply_theme(self, spec):
         """`ImageWindow`'s, then the panel's. Called once from `ImageWindow.__init__`
         before the panel exists, which the guard is for."""
+        if not shiboken6.isValid(self):
+            return
         super().apply_theme(spec)
         panel = getattr(self, "panel", None)
         if panel is not None:

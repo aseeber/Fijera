@@ -96,6 +96,7 @@ from __future__ import annotations
 import os
 import threading
 
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPalette
 from PySide6.QtWidgets import (
@@ -224,6 +225,7 @@ class Ij1Dialog(QDialog):
         # constructor may already have cleared.
         self.setModal(gd.modal)                 # :106, NonBlockingGenericDialog.java:17
         self._widgets = {}                      # id(cell) -> widget
+        self._themed_color_labels: list[tuple[QWidget, tuple[int, int, int]]] = []
         for cell in gd.cells:
             self._build(cell, self)
         w, h = gd.client_size
@@ -235,6 +237,7 @@ class Ij1Dialog(QDialog):
         # focuses OK when the dialog has no input field of any kind — so this is PyFiji's
         # approximation of that focus rule and it has to carry the same exception.
         self._ok.setDefault(gd.text_area1 is None)
+        theme.subscribe(self.apply_theme)
 
     def _build(self, cell, parent):
         w = self._widget_for(cell, parent)
@@ -252,13 +255,26 @@ class Ij1Dialog(QDialog):
             # style for its whole subtree and these labels sit inside a dialog whose
             # look is deliberately the platform's (see the module docstring on the
             # background).
-            pal = w.palette()
-            pal.setColor(QPalette.WindowText, QColor(*theme.map_dialog_label_color(
-                cell.color, theme.current_theme())))
-            w.setPalette(pal)
+            self._themed_color_labels.append((w, cell.color))
+            self._apply_label_color(w, cell.color, theme.current_theme())
         self._widgets[id(cell)] = w
         for child in cell.children:
             self._build(child, w)
+
+    @staticmethod
+    def _apply_label_color(w: QWidget, raw_color: tuple[int, int, int], spec) -> None:
+        pal = w.palette()
+        pal.setColor(QPalette.WindowText, QColor(*theme.map_dialog_label_color(
+            raw_color, spec)))
+        w.setPalette(pal)
+
+    def apply_theme(self, spec) -> None:
+        """Restyle coloured `addMessage` labels when the live theme changes."""
+        if not shiboken6.isValid(self):
+            return
+        for w, raw_color in self._themed_color_labels:
+            if shiboken6.isValid(w):
+                self._apply_label_color(w, raw_color, spec)
 
     def _widget_for(self, cell, parent):
         if cell.kind == "Label":

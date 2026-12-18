@@ -38,6 +38,7 @@ The same handler shows the version and memory readout (`:407`), which is the
 the handler does, `System.gc()` unless `Prefs.noClickToGC` (`:405-406`), is still
 absent and deliberately so; `imagej.click_status` says why.
 """
+import shiboken6
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import QLabel, QLineEdit, QProgressBar, QWidget
@@ -228,10 +229,13 @@ class StatusBar(QWidget):
         # `addMouseListener` is, an observer bolted on from outside.
         self.label.installEventFilter(self)
         self.pbar.installEventFilter(self)
+        theme.subscribe(self.apply_theme)
         self.apply_theme(theme.current_theme())
 
     def apply_theme(self, spec):
-        """Dress the row for `spec`. `MainWindow.apply_theme` is the one subscriber."""
+        """Dress the row for `spec`."""
+        if not shiboken6.isValid(self):
+            return
         palette = self.label.palette()
         palette.setColor(QPalette.WindowText, QColor(*spec.status_text))
         self.label.setPalette(palette)

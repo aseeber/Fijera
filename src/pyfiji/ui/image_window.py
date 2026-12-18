@@ -23,6 +23,7 @@ connection can stay in one place.
 import math
 from pathlib import Path
 
+import shiboken6
 from PySide6.QtCore import QEvent, QRect, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
@@ -166,6 +167,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         The selector is scoped to this window's class, so the background cannot cascade
         into a child (a `HistogramWindow`'s `Live` button, a `StackWindow`'s scrollbars).
         """
+        if not shiboken6.isValid(self):
+            return
         self.setStyleSheet(
             f"{type(self).__name__} {{ background-color: rgb{spec.image_window_bg}; }}")
         if self.about_notice is not None:
