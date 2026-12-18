@@ -9,9 +9,10 @@ font.
 import sys
 import threading
 
-from PySide6.QtCore import Qt
+import shiboken6
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QMenuBar, QMessageBox, QVBoxLayout, QWidget
 
 from pyfiji import ext, fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (
@@ -44,6 +45,7 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.text_panel import append_rows
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import (
     clipboard as clipboard_ui,
@@ -204,9 +206,19 @@ def display(window):
     window.show()
 
 
+#: `IJ.error`'s line in the log stream, and the cap on dialogs one session will open.
+ERROR_PREFIX = "<<error>> "
+MAX_ERROR_DIALOGS = 20
+
+
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
+        self._log_window = None
+        self._force_log_ui = False
+        self._error_presenter = None
+        self._error_dialog_open = False
+        self._error_dialog_count = 0
         self.setWindowTitle(WINDOW_TITLE)
         self.setStyleSheet(WINDOW_STYLESHEET)
         v = QVBoxLayout(self)
@@ -1329,12 +1341,94 @@ class MainWindow(QWidget):
         executer.do_command(label)
 
     def _log(self, s):
-        """`IJ.log`'s sink. ij1 opens a Log window; PyFiji has none, so this goes to
-        stderr rather than nowhere — a swallowed `<<Converter: image is locked>>`
-        would be a silent failure."""
+        """`IJ.log`'s sink. Always goes to stderr, so a swallowed
+        `<<Converter: image is locked>>` is never a silent failure; once the main window is
+        on screen it also lands in a desktop `Log` window, and `<<error>> ` lines open an
+        error dialog — a Fijera launched without a terminal would otherwise lose both."""
         print(s, file=sys.stderr)
         if crash_log.is_installed() and isinstance(s, str) and s.startswith("Exception\n \n"):
             crash_log.report_logged_exception(s, source="command")
+        if not self._interactive_log_active():
+            return
+        self._append_to_log_window(str(s))
+        if isinstance(s, str) and s.startswith(ERROR_PREFIX):
+            body = s[len(ERROR_PREFIX):]
+            title, sep, message = body.partition(": ")
+            if not sep or not title or len(title) > 60:
+                title, message = "Fijera Error", body
+            self._present_error_dialog(title, message)
+
+    def _interactive_log_active(self):
+        """True once the window is on screen (or a test forces it); a bare `MainWindow()`
+        built by the suite never opens a `Log` window or a dialog."""
+        return bool(self._force_log_ui or self.isVisible())
+
+    def _live_log_window(self):
+        """The registered, still-alive `Log` window — ours, or one another path registered."""
+        win = self._log_window
+        if win is not None:
+            try:
+                if shiboken6.isValid(win) and WindowManager.get_window(
+                        text_window.LOG_TITLE) is win:
+                    return win
+            except RuntimeError:
+                pass
+            self._log_window = None
+        other = WindowManager.get_window(text_window.LOG_TITLE)
+        if other is not None and hasattr(other, "append") and shiboken6.isValid(other):
+            self._log_window = other
+            return other
+        return None
+
+    def _append_to_log_window(self, text):
+        """Append `text` to the desktop `Log` window, creating it on first use.
+
+        Opening it must not change which window or image is active, so the front window is
+        restored afterwards; appending never raises or activates it."""
+        from pyfiji.ui.text_window import TextWindow
+
+        win = self._live_log_window()
+        if win is not None:
+            win.append(text)
+            if self.isVisible() and not win.isVisible():
+                win.show()
+            return
+        prev_front = WindowManager.front_window
+        win = TextWindow(text_window.LOG_TITLE, "", append_rows(text), 400, 250,
+                         parent=self)
+        if prev_front is not None and prev_front is not win:
+            WindowManager.set_window(prev_front)
+        self._log_window = win
+        if self.isVisible():
+            win.show()
+
+    def _present_error_dialog(self, title, message):
+        """Queue an `IJ.error` dialog on the event loop, so a failing paint or command
+        callback never nests a modal loop. Flood- and re-entrancy-guarded."""
+        if self._error_dialog_open or self._error_dialog_count >= MAX_ERROR_DIALOGS:
+            return
+        QTimer.singleShot(0, lambda: self._run_error_dialog(title, message))
+
+    def _run_error_dialog(self, title, message):
+        if self._error_dialog_open or self._error_dialog_count >= MAX_ERROR_DIALOGS:
+            return
+        self._error_dialog_count += 1
+        self._error_dialog_open = True
+        try:
+            if self._error_presenter is not None:
+                self._error_presenter(title, message)
+            elif self.isVisible():
+                box = QMessageBox(QMessageBox.Icon.Warning, title, message,
+                                  QMessageBox.StandardButton.Ok, self)
+                box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                box.exec()
+        finally:
+            self._error_dialog_open = False
+
+    def closeEvent(self, event):
+        """Drop the `Log` window handle; a deleted widget must not be touched again."""
+        self._log_window = None
+        super().closeEvent(event)
 
     def _show_progress(self, value):
         """`ProgressBar.paint`'s end of it — the state machine already ran.

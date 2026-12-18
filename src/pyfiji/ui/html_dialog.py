@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 
+import shiboken6
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
@@ -14,7 +15,11 @@ from PySide6.QtWidgets import (
 )
 
 from pyfiji.ij1 import html_dialog
+from pyfiji.ui import theme
 from pyfiji.ui.generic_dialog import center_on_imagej_screen
+
+#: Link colour on the Dark browser base — over 7:1 against `palette_base`.
+_DARK_LINK = "#7ab8ff"
 
 _KEY_CODES = {
     Qt.Key_Return: html_dialog.VK_ENTER,
@@ -62,6 +67,34 @@ class Ij1HtmlDialog(QDialog):
         outer.addLayout(buttons)
 
         self.resize(520, 420)
+        self._themed_dark = False
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
+
+    def apply_theme(self, spec) -> None:
+        """`theme.subscribe`'s callback. Light is the unstyled browser, restored only if
+        Dark had been applied; Dark sets background, text and a high-contrast link colour."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            if spec.name != "dark":
+                if self._themed_dark:
+                    self.browser.document().setDefaultStyleSheet("")
+                    self.browser.setStyleSheet("")
+                    self.browser.setHtml(self.d.message)
+                    self._themed_dark = False
+                return
+            base = "rgb({}, {}, {})".format(*spec.palette_base)
+            text = "rgb({}, {}, {})".format(*spec.palette_text)
+            self.browser.document().setDefaultStyleSheet(
+                f"body {{ background-color: {base}; color: {text}; }}"
+                f" a {{ color: {_DARK_LINK}; }}")
+            self.browser.setStyleSheet(
+                f"QTextBrowser {{ background-color: {base}; color: {text}; }}")
+            self.browser.setHtml(self.d.message)
+            self._themed_dark = True
+        except RuntimeError:
+            pass
 
     def _ok_clicked(self) -> None:
         self.d.action_performed("ok")
