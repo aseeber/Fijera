@@ -412,8 +412,8 @@ def toolbar_color_resolver(spec: ThemeSpec):
         tb.TB_TOOL: (225, 232, 240),
         (0, 48, 112): (155, 205, 255),          # C037, the Fiji macro tools
         tb.TB_GRAY: (58, 61, 66),
-        tb.TB_TRIANGLE: (255, 118, 118),
-        tb.MORE_TOOLS_COLOR: (255, 118, 118),
+        tb.TB_TRIANGLE: (255, 145, 145),
+        tb.MORE_TOOLS_COLOR: (255, 145, 145),
     }
     return _remap(flat, icons)
 
