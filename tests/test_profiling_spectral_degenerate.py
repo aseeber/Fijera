@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import subprocess
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -286,6 +287,35 @@ def test_directionality_all_nan_field_is_zero_result():
     d = directionality_histogram(OrientationField(nan, np.ones(4), np.ones(4)), n_bins=3)
     assert d.histogram.tolist() == [0.0, 0.0, 0.0]
     assert d.order_parameter == 0.0
+
+
+def test_nonfinite_profiling_paths_emit_no_runtime_warnings():
+    inf_stack = np.ones((1, 4, 4))
+    inf_stack[0, 1, 1] = np.inf
+    nan_stack = np.ones((2, 4, 4))
+    nan_stack[0, 1, 2] = np.nan
+    inf_img = np.eye(6)
+    inf_img[3, 3] = np.inf
+    nan_img = np.eye(6)
+    nan_img[3, 3] = np.nan
+    all_inf = np.full((6, 6), np.inf)
+    field = OrientationField(
+        np.array([0.0, np.nan, np.inf, 0.0]),
+        np.array([1.0, 1.0, 1.0, np.inf]),
+        np.array([2.0, 1.0, 1.0, 1.0]),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        build_kymograph(inf_stack, [(1, 0), (1, 3)])
+        build_kymograph(nan_stack, [(1, 0), (1, 3)])
+        structure_tensor_orientation(inf_img)
+        structure_tensor_orientation(nan_img)
+        structure_tensor_orientation(all_inf)
+        directionality_histogram(inf_img, n_bins=6)
+        directionality_histogram(all_inf, n_bins=6)
+        directionality_histogram(field, n_bins=2)
+    runtime = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)]
+    assert runtime == []
 
 
 def test_directionality_bad_params_rejected():

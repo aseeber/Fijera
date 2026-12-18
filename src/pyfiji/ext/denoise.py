@@ -210,7 +210,8 @@ def _gaussian_kernel_1d(sigma: float) -> np.ndarray:
         return np.array([1.0], dtype=np.float64)
     rad = max(1, int(math.ceil(3.0 * sigma)))
     offsets = np.arange(-rad, rad + 1, dtype=np.float64)
-    ker = np.exp(-0.5 * (offsets / sigma) ** 2)
+    with np.errstate(over="ignore"):
+        ker = np.exp(-0.5 * (offsets / sigma) ** 2)
     return ker / float(np.sum(ker))
 
 
@@ -288,8 +289,14 @@ def _bilateral_2d_array(
     mode = _reflect_pad_mode((h, w))
     padded = np.pad(arr, rad, mode=mode)
 
-    inv_2s2 = 0.5 / (sigma_spatial * sigma_spatial)
-    inv_2r2 = 0.5 / (sig_r * sig_r)
+    s2 = sigma_spatial * sigma_spatial
+    inv_2s2 = 0.5 / s2 if s2 > 0.0 else 1e300
+    if not math.isfinite(inv_2s2):
+        inv_2s2 = 1e300
+    r2 = sig_r * sig_r
+    inv_2r2 = 0.5 / r2 if r2 > 0.0 else 1e300
+    if not math.isfinite(inv_2r2):
+        inv_2r2 = 1e300
 
     num = np.zeros((h, w), dtype=np.float64)
     den = np.zeros((h, w), dtype=np.float64)
@@ -304,14 +311,15 @@ def _bilateral_2d_array(
                 continue
             w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
             shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
-            np.subtract(shifted, arr, out=diff)
-            np.multiply(diff, diff, out=weight)
-            weight *= -inv_2r2
-            np.exp(weight, out=weight)
-            weight *= w_spatial
-            den += weight
-            weight *= shifted
-            num += weight
+            with np.errstate(over="ignore", invalid="ignore"):
+                np.subtract(shifted, arr, out=diff)
+                np.multiply(diff, diff, out=weight)
+                weight *= -inv_2r2
+                np.exp(weight, out=weight)
+                weight *= w_spatial
+                den += weight
+                weight *= shifted
+                num += weight
 
     return np.divide(num, den, out=arr.copy(), where=den > _EPS)
 
@@ -364,7 +372,10 @@ def _anisotropic_diffusion_2d_array(
         return cur
 
     h, w = cur.shape
-    inv_k2 = 1.0 / (kappa * kappa)
+    k2 = kappa * kappa
+    inv_k2 = 1.0 / k2 if k2 > 0.0 else 1e300
+    if not math.isfinite(inv_k2):
+        inv_k2 = 1e300
     padded = np.empty((h + 2, w + 2), dtype=np.float64)
     d_n = np.empty((h, w), dtype=np.float64)
     d_s = np.empty((h, w), dtype=np.float64)
@@ -380,26 +391,27 @@ def _anisotropic_diffusion_2d_array(
         padded[:, 0] = padded[:, 1]
         padded[:, w + 1] = padded[:, w]
 
-        np.subtract(padded[0:h, 1 : 1 + w], cur, out=d_n)
-        np.subtract(padded[2 : 2 + h, 1 : 1 + w], cur, out=d_s)
-        np.subtract(padded[1 : 1 + h, 0:w], cur, out=d_w)
-        np.subtract(padded[1 : 1 + h, 2 : 2 + w], cur, out=d_e)
+        with np.errstate(over="ignore", invalid="ignore"):
+            np.subtract(padded[0:h, 1 : 1 + w], cur, out=d_n)
+            np.subtract(padded[2 : 2 + h, 1 : 1 + w], cur, out=d_s)
+            np.subtract(padded[1 : 1 + h, 0:w], cur, out=d_w)
+            np.subtract(padded[1 : 1 + h, 2 : 2 + w], cur, out=d_e)
 
-        flux.fill(0.0)
-        for grad in (d_n, d_s, d_w, d_e):
-            np.multiply(grad, grad, out=work)
-            work *= inv_k2
-            if option == 1:
-                work *= -1.0
-                np.exp(work, out=work)
-            else:
-                work += 1.0
-                np.divide(1.0, work, out=work)
-            work *= grad
-            flux += work
+            flux.fill(0.0)
+            for grad in (d_n, d_s, d_w, d_e):
+                np.multiply(grad, grad, out=work)
+                work *= inv_k2
+                if option == 1:
+                    work *= -1.0
+                    np.exp(work, out=work)
+                else:
+                    work += 1.0
+                    np.divide(1.0, work, out=work)
+                work *= grad
+                flux += work
 
-        flux *= gamma
-        cur += flux
+            flux *= gamma
+            cur += flux
 
     return cur
 
@@ -477,7 +489,10 @@ def _non_local_means_2d_array(
     sr = search_radius
     kw = 2 * pr + 1
     inv_area = 1.0 / float(kw * kw)
-    inv_h2 = 1.0 / (h_eff * h_eff)
+    h2 = h_eff * h_eff
+    inv_h2 = 1.0 / h2 if h2 > 0.0 else 1e300
+    if not math.isfinite(inv_h2):
+        inv_h2 = 1e300
     two_s2 = 2.0 * sigma_eff * sigma_eff
 
     pad = pr + 2 * sr
@@ -513,37 +528,39 @@ def _non_local_means_2d_array(
             if dy2 + dx * dx > sr2:
                 continue
             b = padded[sr + dy : sr + dy + hep, sr + dx : sr + dx + wep]
-            np.subtract(a, b, out=d2)
-            d2 *= d2
-            np.cumsum(d2, axis=0, out=cs0[1:])
-            np.subtract(cs0[kw:], cs0[:-kw], out=vert)
-            np.cumsum(vert, axis=1, out=cs1[:, 1:])
-            np.subtract(cs1[:, kw:], cs1[:, :-kw], out=ssd)
-            ssd *= inv_area
-            if two_s2 > 0.0:
-                ssd -= two_s2
+            with np.errstate(over="ignore", invalid="ignore"):
+                np.subtract(a, b, out=d2)
+                d2 *= d2
+                np.cumsum(d2, axis=0, out=cs0[1:])
+                np.subtract(cs0[kw:], cs0[:-kw], out=vert)
+                np.cumsum(vert, axis=1, out=cs1[:, 1:])
+                np.subtract(cs1[:, kw:], cs1[:, :-kw], out=ssd)
+                ssd *= inv_area
+                if two_s2 > 0.0:
+                    ssd -= two_s2
                 np.maximum(ssd, 0.0, out=ssd)
-            ssd *= -inv_h2
-            np.exp(ssd, out=ssd)
+                ssd *= -inv_h2
+                np.exp(ssd, out=ssd)
 
-            wf = ssd[sr : sr + h, sr : sr + w]
-            bf = padded[pad + dy : pad + dy + h, pad + dx : pad + dx + w]
-            np.multiply(wf, bf, out=tmp_hw)
-            num += tmp_hw
-            den += wf
-            np.maximum(max_w, wf, out=max_w)
+                wf = ssd[sr : sr + h, sr : sr + w]
+                bf = padded[pad + dy : pad + dy + h, pad + dx : pad + dx + w]
+                np.multiply(wf, bf, out=tmp_hw)
+                num += tmp_hw
+                den += wf
+                np.maximum(max_w, wf, out=max_w)
 
-            wb = ssd[sr - dy : sr - dy + h, sr - dx : sr - dx + w]
-            bb = padded[pad - dy : pad - dy + h, pad - dx : pad - dx + w]
-            np.multiply(wb, bb, out=tmp_hw)
-            num += tmp_hw
-            den += wb
-            np.maximum(max_w, wb, out=max_w)
+                wb = ssd[sr - dy : sr - dy + h, sr - dx : sr - dx + w]
+                bb = padded[pad - dy : pad - dy + h, pad - dx : pad - dx + w]
+                np.multiply(wb, bb, out=tmp_hw)
+                num += tmp_hw
+                den += wb
+                np.maximum(max_w, wb, out=max_w)
 
-    w_self = np.where(max_w > _EPS, max_w, 1.0)
-    num += w_self * img_core
-    den += w_self
-    return num / den
+    with np.errstate(over="ignore", invalid="ignore"):
+        w_self = np.where(max_w > _EPS, max_w, 1.0)
+        num += w_self * img_core
+        den += w_self
+        return num / den
 
 
 def non_local_means_2d(
@@ -751,22 +768,32 @@ def _compute_height_and_weights(
     if z_len == 1:
         return None, np.zeros((h, w), dtype=np.intp), np.zeros((h, w), dtype=np.float32)
 
-    scores = np.stack(
-        [_compute_focus_map(focus_vol[z], method, window_size) for z in range(z_len)],
-        axis=0,
-    )
-    if smooth_height_sigma > 0.0:
-        scores_s = np.stack(
-            [_gaussian_smooth_2d(scores[z], smooth_height_sigma) for z in range(z_len)],
+    with np.errstate(over="ignore", invalid="ignore"):
+        scores = np.stack(
+            [_compute_focus_map(focus_vol[z], method, window_size) for z in range(z_len)],
             axis=0,
         )
-    else:
-        scores_s = scores
+        if smooth_height_sigma > 0.0:
+            scores_s = np.stack(
+                [
+                    _gaussian_smooth_2d(scores[z], smooth_height_sigma)
+                    for z in range(z_len)
+                ],
+                axis=0,
+            )
+        else:
+            scores_s = scores
 
     if temperature is not None:
         s_max = np.max(scores_s, axis=0, keepdims=True)
         scale = np.maximum(s_max, _EPS)
-        logits = (scores_s - s_max) / (scale * temperature)
+        denom = scale * temperature
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            logits = np.where(
+                scores_s == s_max,
+                0.0,
+                np.where(denom > 0.0, (scores_s - s_max) / denom, -60.0),
+            )
         weights = np.exp(np.clip(logits, -60.0, 0.0))
         weights /= np.sum(weights, axis=0, keepdims=True)
         z_coords = np.arange(z_len, dtype=np.float64)[:, None, None]

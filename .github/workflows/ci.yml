@@ -474,7 +474,15 @@ jobs:
             tests/test_filaments_morphometry_degenerate.py \
             tests/test_timeseries_degenerate.py \
             tests/test_fourier_degenerate.py \
-            tests/test_profiling_spectral_degenerate.py
+            tests/test_profiling_spectral_degenerate.py \
+            tests/test_denoise_degenerate.py \
+            tests/test_samples_degenerate.py \
+            tests/test_optical_flow_degenerate.py \
+            tests/test_registration_degenerate.py \
+            tests/test_segmentation_degenerate.py \
+            tests/test_smlm_degenerate.py \
+            tests/test_stitching_degenerate.py \
+            tests/test_tracking_degenerate.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
