@@ -47,6 +47,7 @@ from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import (
     clipboard as clipboard_ui,
+    crash_log,
     directory_chooser as directory_chooser_ui,
     drag_and_drop as drag_and_drop_ui,
     generic_dialog as generic_dialog_ui,
@@ -1332,6 +1333,8 @@ class MainWindow(QWidget):
         stderr rather than nowhere — a swallowed `<<Converter: image is locked>>`
         would be a silent failure."""
         print(s, file=sys.stderr)
+        if crash_log.is_installed() and isinstance(s, str) and s.startswith("Exception\n \n"):
+            crash_log.report_logged_exception(s, source="command")
 
     def _show_progress(self, value):
         """`ProgressBar.paint`'s end of it — the state machine already ran.

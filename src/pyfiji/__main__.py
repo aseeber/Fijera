@@ -180,7 +180,7 @@ def collect_info(
     """Collect display-free environment, codec, format, and plugin diagnostics."""
     from pyfiji import __version__
     from pyfiji.ext import readers
-    from pyfiji.ui import theme
+    from pyfiji.ui import crash_log, theme
 
     plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
     ep_plugins = _discover_entry_point_plugins()
@@ -195,6 +195,7 @@ def collect_info(
         "platform": f"{sys.platform} ({platform.platform()})",
         "qt": _probe_qt(),
         "theme": {"mode": theme_mode, "source": theme_source},
+        "crash_log": crash_log.crash_log_status(),
         "codecs": _probe_codecs(),
         "optional_formats": _probe_optional_formats(),
         "supported_extensions": list(readers.supported_extensions()),
@@ -243,6 +244,12 @@ def format_info_text(
     theme_info = info.get("theme")
     if theme_info:
         lines.append(f"Theme: {theme_info['mode']} ({theme_info['source']})")
+    crash_info = info.get("crash_log")
+    if crash_info:
+        if crash_info["exists"]:
+            lines.append(f"Crash log: {crash_info['path']} ({crash_info['size_bytes']} bytes)")
+        else:
+            lines.append(f"Crash log: {crash_info['path']} (none)")
     lines.append("Codecs:")
     for name, details in info["codecs"].items():
         status = details["version"] if details["installed"] else "not installed"
@@ -755,6 +762,13 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         cli_theme=args.theme, no_prefs=args.no_prefs, default=theme.DEFAULT_INTERACTIVE_MODE
     )
     theme.apply_theme(theme_mode, app, persist=False)
+    from PySide6.QtCore import QTimer
+
+    from pyfiji.ui import crash_log
+
+    # Read the last run's native-fault file BEFORE `install` reopens it for this run.
+    prev_fault = crash_log.consume_previous_fault()
+    crash_log.install(app=app, show_dialog=True, enable_faulthandler=True)
     win = MainWindow()
     ext.install(None)
     # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
@@ -766,6 +780,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     imagej.exit_when_quitting = True
     win.move(60, 60)
     win.show()
+    crash_log.set_parent(win)
+    if prev_fault is not None:
+        QTimer.singleShot(
+            0, lambda: crash_log.present_previous_fault(prev_fault[0], prev_fault[1], parent=win)
+        )
 
     # ImageJ.java:247 — the startup line, written once the registry is populated.
     # Here rather than in the constructor for the same reason `prefs.load` is here:
@@ -805,7 +824,10 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
 
         executer.run(args.run)                                   # ImageJ.java:784-786
 
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        crash_log.uninstall()
 
 
 if __name__ == "__main__":

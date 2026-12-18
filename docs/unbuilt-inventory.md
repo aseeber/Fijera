@@ -137,6 +137,12 @@ Batch AM (Waves 106–107, 2026-12-18): the `port_barrier` census now scans `386
 census still reads `1165` built, `1800` refuses and `10` unresolved over `2,975` methods.
 Both refusal pins hold across this batch, so the net change in refusing definitions is zero.
 
+Batch AN (Waves 108–109, 2026-12-18): the `port_barrier` census now scans `387` modules
+(`9,028` definitions), the `+1` being `ui/crash_log`, the desktop crash logger. `75`
+definitions still raise `NotTranscribed` (`8` whole-body, `67` branch), and the barrier
+census still reads `1165` built, `1800` refuses and `10` unresolved over `2,975` methods.
+The crash logger adds no refusing definition, so both refusal pins hold again.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

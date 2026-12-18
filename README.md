@@ -73,7 +73,7 @@ pip install "fijera[all]"          # everything above
 `pip install fijera` is the one to use on a server, in CI or in a container: it installs the
 `.ijm` macro engine, the `ij.*` compatibility layer and `fijera.api` with no Qt dependency at
 all. Add `[gui]` for the desktop app. Use `fijera --info` for environment, extras, and
-codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them.
+codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them. Uncaught desktop-app errors are logged to `~/PyFiji/crash.log` (`FIJERA_CRASH_LOG` moves it, and `fijera --info` reports the path), so attach that file to a bug report.
 
 ```bash
 fijera --info
