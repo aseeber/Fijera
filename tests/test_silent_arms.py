@@ -17,6 +17,8 @@ it stops reading the file nobody else checks.
 from __future__ import annotations
 
 import ast
+import copy
+import functools
 import importlib
 import pathlib
 import subprocess
@@ -32,6 +34,57 @@ sa = importlib.import_module("silent_arms")
 
 # The per-source scanners (`prose_spans`, `live_calls`, `live_defs`) are memoised inside the
 # tool itself on the source text, and each returns a fresh copy, so no test needs a wrapper here.
+
+
+def _what_an_audit_reads() -> tuple[str, tuple]:
+    """The content of every constant and the identity of every helper `audit()` reads.
+
+    Mutable containers (`GATED`, `RULED`, `COLLIDING_ITEMS`) are keyed on their content, so an
+    in-place edit misses the cache; callables, paths and patterns are keyed on identity, so a
+    swapped helper does too. The strong refs travel beside the key so CPython cannot hand a freed
+    object's address to a later swap and alias the entry.
+    """
+    parts: list = []
+    refs: list = []
+    for name, v in sorted(vars(sa).items()):
+        if name == "audit":
+            continue
+        if isinstance(v, (dict, list, set, frozenset)):
+            items = v.items() if isinstance(v, dict) else v
+            parts.append((name, repr(sorted(items, key=repr))))
+        elif isinstance(v, (int, str, tuple, pathlib.Path)):
+            parts.append((name, repr(v)))
+        elif callable(v) or hasattr(v, "pattern"):
+            parts.append((name, id(v)))
+            refs.append(v)
+    return repr(parts), tuple(refs)
+
+
+def _memoised(real, seen: dict):
+    """`real()` over the live corpus, answered on a repeat from a deep copy of the first answer.
+
+    Any call that passes `pairs` goes straight to the real function, so every planted corpus
+    still runs the real scan. Every hit is a deep copy, so no test can taint another.
+    """
+    @functools.wraps(real)
+    def wrapper(*args, **kwargs):
+        if args or kwargs:
+            return real(*args, **kwargs)
+        key, refs = _what_an_audit_reads()
+        if key not in seen:
+            seen[key] = (refs, real())
+        return copy.deepcopy(seen[key][1])
+    return wrapper
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _audit_the_live_tree_once():
+    seen: dict = {}
+    patch = pytest.MonkeyPatch()
+    patch.setattr(sa, "audit", _memoised(sa.audit, seen))
+    yield
+    patch.undo()
+    seen.clear()
 
 
 # --------------------------------------------------------------------------------------
