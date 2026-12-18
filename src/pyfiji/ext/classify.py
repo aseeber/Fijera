@@ -1488,6 +1488,10 @@ def classifier_from_json(
             candidate = Path(source)
             if candidate.is_file():
                 text = candidate.read_text(encoding="utf-8")
+            elif "\n" not in source and (
+                source.lower().endswith(".json") or "/" in source or "\\" in source
+            ):
+                raise FileNotFoundError(f"Classifier JSON file not found: {source}")
             else:
                 text = source
     else:
@@ -1498,27 +1502,32 @@ def classifier_from_json(
         raise ValueError("Invalid classifier JSON payload: missing 'model_type'")
 
     model_type = payload["model_type"]
-    trees = [_normalize_tree_payload(t) for t in payload["trees"]]
-    metrics = _metrics_from_dict(payload["metrics"] if "metrics" in payload else None)
+    try:
+        trees = [_normalize_tree_payload(t) for t in payload["trees"]]
+        metrics = _metrics_from_dict(payload["metrics"] if "metrics" in payload else None)
 
-    if model_type == "pixel":
-        return PixelClassifierModel(
-            trees=trees,
-            classes=tuple(int(c) for c in payload["classes"]),
-            class_names=tuple(str(n) for n in payload["class_names"]),
-            feature_names=tuple(str(n) for n in payload["feature_names"]),
-            sigmas=tuple(float(s) for s in payload["sigmas"]),
-            features=tuple(str(f) for f in payload["features"]),
-            ndim=int(payload["ndim"]),
-            metrics=metrics,
-            seed=int(payload["seed"]),
-        )
-    if model_type == "object":
-        return ObjectClassifierModel(
-            trees=trees,
-            classes=tuple(payload["classes"]),
-            feature_names=tuple(str(n) for n in payload["feature_names"]),
-            metrics=metrics,
-            seed=int(payload["seed"]),
-        )
+        if model_type == "pixel":
+            return PixelClassifierModel(
+                trees=trees,
+                classes=tuple(int(c) for c in payload["classes"]),
+                class_names=tuple(str(n) for n in payload["class_names"]),
+                feature_names=tuple(str(n) for n in payload["feature_names"]),
+                sigmas=tuple(float(s) for s in payload["sigmas"]),
+                features=tuple(str(f) for f in payload["features"]),
+                ndim=int(payload["ndim"]),
+                metrics=metrics,
+                seed=int(payload["seed"]),
+            )
+        if model_type == "object":
+            return ObjectClassifierModel(
+                trees=trees,
+                classes=tuple(payload["classes"]),
+                feature_names=tuple(str(n) for n in payload["feature_names"]),
+                metrics=metrics,
+                seed=int(payload["seed"]),
+            )
+    except KeyError as exc:
+        raise ValueError(
+            f"Invalid classifier JSON payload: missing required field {exc.args[0]!r}"
+        ) from exc
     raise ValueError(f"Unsupported classifier model_type: {model_type!r}")

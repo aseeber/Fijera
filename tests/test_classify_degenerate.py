@@ -249,10 +249,9 @@ def test_from_json_unknown_model_type():
         ),
     ],
 )
-def test_from_json_missing_field_raises_keyerror(text, key):
-    with pytest.raises(KeyError) as exc:
+def test_from_json_missing_field_raises_valueerror(text, key):
+    with pytest.raises(ValueError, match=key):
         cl.classifier_from_json(text)
-    assert exc.value.args == (key,)
 
 
 def test_from_json_missing_metrics_is_none(object_model):
@@ -261,9 +260,18 @@ def test_from_json_missing_metrics_is_none(object_model):
     assert cl.classifier_from_json(json.dumps(payload)).metrics is None
 
 
-def test_from_json_nonexistent_path_string_is_parsed_as_text():
+@pytest.mark.parametrize(
+    "source", ["nonexistent_file_zz.json", "missing_dir/model.dat", "missing_dir\\model.dat"]
+)
+def test_from_json_missing_path_raises_filenotfounderror(source):
+    with pytest.raises(FileNotFoundError, match="Classifier JSON file not found"):
+        cl.classifier_from_json(source)
+
+
+@pytest.mark.parametrize("source", ["", "abc", '{"model_type": "pixel", "trees": ['])
+def test_from_json_malformed_text_raises_jsondecodeerror(source):
     with pytest.raises(json.JSONDecodeError):
-        cl.classifier_from_json("nonexistent_file_zz.json")
+        cl.classifier_from_json(source)
 
 
 def test_from_json_wrong_source_type():
