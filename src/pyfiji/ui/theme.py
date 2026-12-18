@@ -614,8 +614,9 @@ def detect_system_theme(app=None) -> str:
             from PySide6.QtWidgets import QApplication
         except ImportError:
             return DEFAULT_WIDGET_THEME
-        app = QApplication.instance()
-    if app is None:
+        inst = getattr(QApplication, "instance", None)
+        app = inst() if callable(inst) else None
+    if app is None or not callable(getattr(app, "palette", None)):
         return DEFAULT_WIDGET_THEME
     from PySide6.QtCore import Qt
 
@@ -717,9 +718,12 @@ def apply_theme(mode: str, app=None, *, persist: bool = False,
     if app is None:
         try:
             from PySide6.QtWidgets import QApplication
-            app = QApplication.instance()
+            inst = getattr(QApplication, "instance", None)
+            app = inst() if callable(inst) else None
         except ImportError:
             app = None
+    if app is not None and not callable(getattr(app, "palette", None)):
+        app = None
     if app is not None:
         _snapshot_os(app)
     resolved = detect_system_theme(app) if mode == "system" else mode

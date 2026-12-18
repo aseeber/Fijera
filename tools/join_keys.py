@@ -473,7 +473,7 @@ MISSES = (
          "so no wrong row is written -- the claim is by OMISSION instead: the census comes back ",
          "shorter and nothing anywhere says a size was missing. A guard that turns a bad cell ",
          "into an absent row has moved the defect, not removed it."),
-    Miss("native_filedialog", "check", "arms", "'forced-true'", "{}", "fires",
+    Miss("native_filedialog", "findings", "arms", "'forced-true'", "{}", "fires",
          "row:case=forced-true", 0, 1,
          "Fires twice, which is why it is the clearest `fires` in the table: the loop at ",
          ":427-433 already complains 'the arm table has no forced-true case', and :439's own ",
@@ -529,10 +529,13 @@ REMOVED = (
 # was *repeated*, not that a new one appeared. Both of the new clauses inherit the silence the
 # two rulings describe, and the `partial` one's wording covers it exactly -- a miss makes the
 # clause go quiet rather than fire.
+# **133 -> 131 and 25 -> 23 with Batch AO (`batch/desktop-dx-tier2`, Wave 110)**: splitting
+# `native_filedialog.check()` into `findings()` moved the two summary-print `env.get(...)` calls
+# out of the checked seam into `check()`'s formatter (`env_map`), leaving every clause read intact.
 READS = {
-    "reads": 133,
+    "reads": 131,
     "index": 93,
-    "branch": 25,
+    "branch": 23,
     "default": 15,
     "defaults": 11,
     "files": 22,
@@ -1352,8 +1355,8 @@ KEYED = (
           'unique only because the comprehension runs BEFORE two rows.extend calls; 2 ',
           'keys collide among the rows those add, in the table this round writes'),
     Keyed('menupopup', 'report_origin', ('case',), 'reader', '', 'asset:menupopup-origin.tsv'),
-    Keyed('native_filedialog', 'check', ('case',), 'parsed[1]', '', 'asset:open-dialog-arm.tsv'),
-    Keyed('native_filedialog', 'check', ('key',), 'parsed[1]', '', 'asset:open-dialog-env.tsv'),
+    Keyed('native_filedialog', 'findings', ('case',), 'parsed[1]', '', 'asset:open-dialog-arm.tsv'),
+    Keyed('native_filedialog', 'findings', ('key',), 'parsed[1]', '', 'asset:open-dialog-env.tsv'),
     Keyed('new_image_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
           'asset:new-image-env.tsv'),
     Keyed('options_census', '_rows', ('label',), "T[f'{arm}.{spec}']", '',

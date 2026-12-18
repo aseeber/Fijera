@@ -690,11 +690,14 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # proof that the two halves of `WindowManager` really are separate, and it is why
     # `command-effects.tsv:389` is empty with the row running.
     # Wave 1 (`a04b23e2`) added `bench_core.py` to clear front-window state between benchmark runs.
+    # Batch AO (`batch/desktop-dx-tier2`, Wave 110) added `ui/main_window.py` so `_append_to_log_window`
+    # restores the prior front window after lazily creating the desktop `Log` `TextWindow`.
     assert callers == ["bench_core.py", "ij1/ij.py", "ij1/image_window.py",
                        "ij1/non_blocking_generic_dialog.py",
                        "ij1/results_table.py", "ui/contrast_adjuster.py",
                        "ui/control_panel.py", "ui/editor.py",
-                       "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
+                       "ui/image_window.py", "ui/main_window.py",
+                       "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                 if "set_window(None)" in open(p, encoding="utf-8").read()]

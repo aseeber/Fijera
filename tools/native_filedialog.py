@@ -344,7 +344,10 @@ def _table(path):
     if not nonempty:
         return None
     header, *body = nonempty
-    return header, [dict(zip(header, row, strict=False)) for row in body]
+    return header, [
+        dict(zip(header, row + [""] * max(0, len(header) - len(row)), strict=False))
+        for row in body
+    ]
 
 
 def findings(
@@ -406,12 +409,15 @@ def findings(
                                 out.append(f"win32-forbidden: {term} in a committed row")
 
     # --- the env pane
-    env_parsed = _table(env_tsv)
+    parsed = _table(env_tsv)
     env: dict[str, str] | None = None
-    if env_parsed is None:
+    if parsed is None:
         out.append(f"env-missing: missing {env_tsv}")
     else:
-        env = {row.get("key", ""): row.get("value", "") for row in env_parsed[1]}
+        if "key" in parsed[0]:
+            env = {row["key"]: row.get("value", "") for row in parsed[1]}
+        else:
+            env = {}
         for key, want in [
                 ("Prefs.useJFileChooser@t0", "false"),
                 ("Prefs.useJFileChooser@t_after_3s_wait", "false"),
@@ -425,11 +431,14 @@ def findings(
                 out.append(f"env-value: env[{key!r}] is {got!r}, expected {want!r}")
 
     # --- the arm pane
-    arm_parsed = _table(arm_tsv)
-    if arm_parsed is None:
+    parsed = _table(arm_tsv)
+    if parsed is None:
         out.append(f"arm-missing: missing {arm_tsv}")
     else:
-        arms = {row.get("case", ""): row for row in arm_parsed[1]}
+        if "case" in parsed[0]:
+            arms = {row["case"]: row for row in parsed[1]}
+        else:
+            arms = {}
         for case, want_class in [("ambient", "java.awt.FileDialog"),
                                  ("forced-true", "javax.swing.JDialog")]:
             row = arms.get(case)
@@ -493,16 +502,17 @@ def check() -> int:
 
     env_parsed = _table(ENV_TSV)
     if env_parsed is not None:
-        env = {row.get("key", ""): row.get("value", "") for row in env_parsed[1]}
-        print(f"env: the flag reads {env.get('Prefs.useJFileChooser@t0')} at all three "
+        env_map: dict[str, str] = {}
+        for row in env_parsed[1]:
+            env_map[row.get("key", "")] = row.get("value", "")
+        print(f"env: the flag reads {env_map.get('Prefs.useJFileChooser@t0')} at all three "
               f"moments, with the override's conjuncts "
-              f"{env.get('override would fire (all conjuncts)')}")
+              f"{env_map.get('override would fire (all conjuncts)')}")
 
     arm_parsed = _table(ARM_TSV)
     if arm_parsed is not None:
-        arms = {row.get("case", ""): row for row in arm_parsed[1]}
         for case in ("ambient", "forced-true"):
-            row = arms.get(case)
+            row = next((r for r in arm_parsed[1] if r.get("case") == case), None)
             if row is not None:
                 print(f"arm {case}: useJFileChooser={row.get('useJFileChooser', '')} -> "
                       f"{row.get('window_class', '')} (multi_select={row.get('multi_select', '')})")

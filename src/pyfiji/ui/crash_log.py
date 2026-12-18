@@ -8,7 +8,7 @@ This module is the whole answer, and it is deliberately boring:
   gets one report per uncaught Python exception, rotated at 2 MiB to ``crash.log.1``. It is
   **never** ``IJ_Prefs.txt`` and never inside ``~/.imagej/``: Fiji's files are never written.
 * ``crash-native.log`` beside it is handed to :mod:`faulthandler`. It is a *separate* file
-  so that rotating ``crash.log`` never moves a file a descriptor is open on (WinError 32 on
+  so that rotating ``crash.log`` never moves a file with an open descriptor (WinError 32 on
   Windows, a renamed inode on POSIX). At the next start :func:`consume_previous_fault` finds
   a fault traceback in it and archives it to ``crash-previous.log``.
 * :func:`build_crash_dialog` is a copyable, theme-aware dialog built on the active palette.
