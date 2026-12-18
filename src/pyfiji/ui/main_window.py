@@ -225,6 +225,10 @@ class MainWindow(QWidget):
         # Held on the instance because `setStyle` does not take ownership: let this go
         # out of scope and the popups revert mid-session.
         self.menu_style = Ij1MenuStyle()
+        app_inst = QApplication.instance()
+        self._menu_style_base = (
+            app_inst.style().objectName().lower() if app_inst is not None else ""
+        )
         self._retired_menu_styles = []
         self.image_windows = []
         #: label -> QAction, for the nine checkable `Image ▸ Type` rows.
@@ -284,10 +288,11 @@ class MainWindow(QWidget):
         # row to it would be citing that table for a row it has never held.
         self._focus_search = QShortcut(QKeySequence("Ctrl+L"), self)
         self._focus_search.activated.connect(self.status_bar.focus_search)
-        # The live theme switch. `Ctrl+Alt+T` and not `Ctrl+Shift+T`, which is `Image ▸
-        # Adjust ▸ Threshold...` (`IJ_Props.txt:124`). A shortcut and a right-click menu
-        # rather than a menu-bar row, because the bar is Fiji's 501 leaves and no more.
-        self._toggle_theme = QShortcut(QKeySequence("Ctrl+Alt+T"), self)
+        # The live theme switch. `Alt+Shift+T` avoids both `Ctrl+Shift+T` (`Image ▸
+        # Adjust ▸ Threshold...`, `IJ_Props.txt:124`) and `Ctrl+Alt+T` (GNOME/Ubuntu open
+        # terminal / Windows AltGr). A shortcut and a right-click menu rather than a
+        # menu-bar row, because the bar is Fiji's 501 leaves and no more.
+        self._toggle_theme = QShortcut(QKeySequence("Alt+Shift+T"), self)
         self._toggle_theme.activated.connect(self.toggle_theme)
 
         # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
@@ -556,21 +561,28 @@ class MainWindow(QWidget):
     def apply_theme(self, spec):
         """`theme.subscribe`'s callback — dress the frame, bar, popups and status row.
 
-        The `QProxyStyle` is rebuilt rather than reused, so it never wraps a base style the
-        application has since swapped (`theme.apply_theme` sets Fusion for Dark and puts the
-        native one back for Light). Image windows subscribe themselves.
+        The `QProxyStyle` is rebuilt only when the underlying application style changes
+        (e.g. Fusion vs native), avoiding unbounded growth while never wrapping a freed
+        base style. Image windows subscribe themselves.
         """
         self.setStyleSheet(theme.window_stylesheet(spec))
         self.menubar.setStyleSheet(theme.menubar_stylesheet(spec))
-        # The old style is parked, not dropped: `setStyle` does not take ownership, and a
-        # popup this loop misses would be left holding a freed `QProxyStyle`.
-        self._retired_menu_styles.append(self.menu_style)
-        self.menu_style = Ij1MenuStyle()
+        app_inst = QApplication.instance()
+        base_now = app_inst.style().objectName().lower() if app_inst is not None else ""
+        if base_now != self._menu_style_base:
+            self._retired_menu_styles.append(self.menu_style)
+            if len(self._retired_menu_styles) > 4:
+                self._retired_menu_styles = self._retired_menu_styles[-4:]
+            self.menu_style = Ij1MenuStyle()
+            self._menu_style_base = base_now
         popups = [self._popup] + [getattr(getattr(w, "canvas", None), "_roi_popup", None)
                                   for w in self.image_windows]
         for m in [*self._qmenus.values(), *popups]:
             if m is not None:
-                m.setStyle(self.menu_style)
+                try:
+                    m.setStyle(self.menu_style)
+                except RuntimeError:
+                    pass
         self.status_bar.apply_theme(spec)
         self.toolbar.update()
 
@@ -587,6 +599,8 @@ class MainWindow(QWidget):
     def _build_theme_context_menu(self):
         """A fresh `QMenu` of the three modes. **Never added to the menu bar.**"""
         menu = QMenu(self)
+        menu.setStyle(self.menu_style)
+        menu.setFont(self.menu_font)
         group = QActionGroup(menu)
         group.setExclusive(True)
         current = theme.current_mode()

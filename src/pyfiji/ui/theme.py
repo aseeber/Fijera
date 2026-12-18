@@ -234,9 +234,9 @@ DARK_THEME = ThemeSpec(
     popup_text=(230, 232, 236),
     popup_highlight_bg=(47, 101, 202),
     popup_highlight_text=(255, 255, 255),
-    popup_gray_text=(148, 152, 160),
+    popup_gray_text=(152, 156, 164),
     popup_emboss_highlight=(62, 65, 72),
-    popup_emboss_shadow=(138, 142, 150),
+    popup_emboss_shadow=(152, 156, 164),
     popup_separator_etch=((3, (30, 32, 36)), (4, (68, 72, 79))),
     popup_mark_text=(255, 118, 118),
     status_text=(224, 226, 232),
@@ -252,9 +252,9 @@ DARK_THEME = ThemeSpec(
     about_notice_bg=(43, 45, 48),
     about_notice_fg=(216, 218, 223),
     about_notice_border=(69, 72, 78),
-    live_active_css="color: rgb(255, 110, 110);",
+    live_active_css="color: rgb(255, 145, 145);",
     live_inactive_css="color: rgb(230, 232, 236);",
-    live_active_fg=(255, 110, 110),
+    live_active_fg=(255, 145, 145),
     live_inactive_fg=(230, 232, 236),
     plot_status_bg=(52, 55, 61),
     plot_status_fg=(230, 232, 236),
@@ -294,11 +294,16 @@ _SPECS = {"light": LIGHT_THEME, "dark": DARK_THEME}
 
 
 def contrast_pairs(spec: ThemeSpec) -> tuple[tuple[str, RGB, RGB], ...]:
-    """Every `(name, foreground, background)` text pair the theme owns, which must each
-    clear `TEXT_CONTRAST`. Non-text fills (the task monitor's bar, the plot bars) are not
-    text and are not here."""
+    """Every `(name, foreground, background)` text pair the theme owns that must clear
+    `TEXT_CONTRAST` (WCAG 2.1 AA >= 4.5:1).
+
+    In Light mode, Fiji-measured `search_prompt_fg` `(150, 150, 150)` and IJ1's literal
+    `live_active_fg` `(255, 0, 0)` on the native button face are transcribed from Fiji
+    rather than invented and are therefore exempt; Dark mode invents both and enforces
+    `>= 4.5:1` on both against their real surfaces (`search_bg`, `palette_button`).
+    """
     s = spec
-    return (
+    pairs: list[tuple[str, RGB, RGB]] = [
         ("menubar_text/menubar_bg", s.menubar_text, s.menubar_bg),
         ("menubar_highlight_text/bg", s.menubar_highlight_text, s.menubar_highlight_bg),
         ("popup_text/popup_bg", s.popup_text, s.popup_bg),
@@ -307,15 +312,14 @@ def contrast_pairs(spec: ThemeSpec) -> tuple[tuple[str, RGB, RGB], ...]:
         ("popup_mark_text/popup_bg", s.popup_mark_text, s.popup_bg),
         ("status_text/window_bg", s.status_text, s.window_bg),
         ("search_text_fg/search_bg", s.search_text_fg, s.search_bg),
-        ("search_prompt_fg/search_bg", s.search_prompt_fg, s.search_bg),
         ("image_window_fg/image_window_bg", s.image_window_fg, s.image_window_bg),
         ("about_notice_fg/about_notice_bg", s.about_notice_fg, s.about_notice_bg),
-        ("live_active_fg/image_window_bg", s.live_active_fg, s.image_window_bg),
-        ("live_inactive_fg/image_window_bg", s.live_inactive_fg, s.image_window_bg),
+        ("live_inactive_fg/button", s.live_inactive_fg, s.palette_button),
         ("plot_status_fg/plot_status_bg", s.plot_status_fg, s.plot_status_bg),
         ("hist_plot_fg/hist_plot_bg", s.hist_plot_fg, s.hist_plot_bg),
         ("dialog_text/palette_window", s.dialog_text, s.palette_window),
         ("arranger_text/arranger_badge_bg", s.arranger_text, s.arranger_badge_bg),
+        ("arranger_text/palette_window", s.arranger_text, s.palette_window),
         ("window_text/window", s.palette_window_text, s.palette_window),
         ("text/base", s.palette_text, s.palette_base),
         ("alt_text/alternate_base", s.palette_text, s.palette_alternate_base),
@@ -327,7 +331,13 @@ def contrast_pairs(spec: ThemeSpec) -> tuple[tuple[str, RGB, RGB], ...]:
         ("disabled_window_text/window", s.palette_disabled_window_text, s.palette_window),
         ("disabled_text/base", s.palette_disabled_text, s.palette_base),
         ("disabled_button_text/button", s.palette_disabled_button_text, s.palette_button),
-    )
+    ]
+    if s.name == "dark":
+        pairs.extend([
+            ("search_prompt_fg/search_bg", s.search_prompt_fg, s.search_bg),
+            ("live_active_fg/button", s.live_active_fg, s.palette_button),
+        ])
+    return tuple(pairs)
 
 
 # ---------------------------------------------------------------------------
@@ -619,8 +629,9 @@ def detect_system_theme(app=None) -> str:
     from PySide6.QtGui import QPalette
 
     window = _initial_os_palette.color(QPalette.ColorRole.Window)
+    # 0.18 is perceptual midpoint lightness (~sRGB 119), so mid-grey (~170) stays light.
     return "dark" if relative_luminance(
-        (window.red(), window.green(), window.blue())) < 0.5 else "light"
+        (window.red(), window.green(), window.blue())) < 0.18 else "light"
 
 
 def build_palette(spec: ThemeSpec):
@@ -677,6 +688,25 @@ def _repaint_everything(app) -> None:
             pass
 
 
+def _initial_os_is_light() -> bool:
+    if _initial_os_palette is None:
+        return False
+    from PySide6.QtGui import QPalette
+
+    window = _initial_os_palette.color(QPalette.ColorRole.Window)
+    return relative_luminance((window.red(), window.green(), window.blue())) >= 0.18
+
+
+def _apply_app_palette(app, spec: ThemeSpec, platform_name: str | None) -> None:
+    """Apply `spec`'s palette; on Light Windows whose OS palette is already Light,
+    restore the native OS palette so ADR 0001 native controls stay exact."""
+    plat = platform_name or sys.platform
+    if spec.name == "light" and plat == "win32" and _initial_os_is_light():
+        app.setPalette(_initial_os_palette)
+    else:
+        app.setPalette(build_palette(spec))
+
+
 def apply_theme(mode: str, app=None, *, persist: bool = False,
                 platform_name: str | None = None) -> ThemeSpec:
     """Make `mode` (`light`, `dark` or `system`) the live theme and tell everyone."""
@@ -702,7 +732,7 @@ def apply_theme(mode: str, app=None, *, persist: bool = False,
 
     if app is not None:
         _set_style(app, spec, platform_name)
-        app.setPalette(build_palette(spec))
+        _apply_app_palette(app, spec, platform_name)
         try:
             from PySide6.QtCore import Qt
 
@@ -718,7 +748,7 @@ def apply_theme(mode: str, app=None, *, persist: bool = False,
             continue
         try:
             callback(spec)
-        except RuntimeError:        # the C++ object behind a widget is already gone
+        except Exception:           # isolate deleted C++ objects or per-widget errors
             pass
     if app is not None:
         _repaint_everything(app)
@@ -730,17 +760,17 @@ def reset_theme(app=None, *, clear_snapshot: bool = False) -> None:
     global _current_mode, _current_spec, _initial_os_palette, _initial_style_name, _initial_color_scheme
     _current_mode = DEFAULT_WIDGET_THEME
     _current_spec = LIGHT_THEME
-    if clear_snapshot:
-        _initial_os_palette = None
-        _initial_style_name = None
-        _initial_color_scheme = None
     _prune()
     if app is not None:
         _set_style(app, LIGHT_THEME, None)
-        app.setPalette(build_palette(LIGHT_THEME))
+        _apply_app_palette(app, LIGHT_THEME, None)
         try:
             from PySide6.QtCore import Qt
 
             app.styleHints().setColorScheme(Qt.ColorScheme.Light)
         except (AttributeError, TypeError, RuntimeError):
             pass
+    if clear_snapshot:
+        _initial_os_palette = None
+        _initial_style_name = None
+        _initial_color_scheme = None
