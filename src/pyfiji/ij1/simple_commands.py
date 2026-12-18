@@ -930,11 +930,10 @@ class SimpleCommands:
         resolves it by import."* So `IJ.runPlugIn` is not a mechanism this arm waits on, and a
         sharpened refusal naming it would have been a second false sentence rather than a fix.
 
-        **On a Mac it still refuses, and the sentence is the right one.** `open_url` raises
-        `browser_launcher.MAC_ARM_GAP` at `BrowserLauncher.java:89-90` — the macro
-        interpreter — and `BrowserLauncher.run` catches `OSError` only, so it propagates. That
-        is `MECHANISM_GAPS`' #95 narrowing arriving by deletion: the refusal a Mac user reads
-        now belongs to the class that owns the arm instead of to the class that called it.
+        **On a Mac it now runs as well.** Previously `open_url` raised `NotTranscribed` at
+        `BrowserLauncher.java:89-90` before the macro interpreter existed; the macOS arm now
+        delegates through `IJ.run_macro("exec('open', getArgument())", url)` and
+        `Functions.do_exec`.
         """
         url = URL2 + "/docs/install/"                               # :120
         # All three platform predicates are `ij.py`'s and all three are transcribed, so the

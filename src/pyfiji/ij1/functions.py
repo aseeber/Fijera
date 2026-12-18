@@ -5241,6 +5241,9 @@ class Functions:
         """`Functions.exec()`, `Functions.java:5179-5234`."""
         import subprocess
 
+        from pyfiji.ij1 import outside
+        from pyfiji.ij1.ij import IJ
+
         arg1 = self.get_first_string()                            # :5182
         if self.interp.next_token() == ord(','):                  # :5183
             cmd = [arg1]                                          # :5185
@@ -5255,7 +5258,7 @@ class Functions:
             (len(cmd) == 2 and cmd[0] == "open")
             or (len(cmd) == 5 and cmd[3] == "excel.exe")
         )                                                         # :5194
-        if opening_doc:                                           # :5195-5207
+        if opening_doc and IJ.is_windows():                       # :5195-5207
             target = cmd[1] if len(cmd) >= 2 else ""
             if target.lower().startswith("http://"):
                 cmd = ["cmd", "/c", "start", target]
@@ -5265,8 +5268,8 @@ class Functions:
         self.waitForCompletion = True                             # :5212
         try:
             if return_immediately:                                # :5213
-                subprocess.Popen(
-                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                outside.runtime_exec(
+                    tuple(cmd), "Functions.java:5210", waits=False,
                 )
                 return None                                       # :5215
             proc = subprocess.run(cmd, capture_output=True, text=True)  # :5210

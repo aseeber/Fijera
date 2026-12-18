@@ -1376,9 +1376,8 @@ def test_the_installation_chain_is_ij1s_three_arms_and_not_this_machines_one():
     directory listing `:119-127`'s missing `else` leaves.
     """
     #: What `:120-126` hands to `:127`. Recorded at the seam rather than read off
-    #: `outside.HANDOFFS`, because the macOS arm never reaches a handoff — `open_url` refuses
-    #: at `BrowserLauncher.java:89-90` — and the URL that arm builds is the one the deleted
-    #: comment claimed could not be built.
+    #: `outside.HANDOFFS`, because this test verifies the URL each platform arm builds before
+    #: `BrowserLauncher.run` dispatches it (`BrowserLauncher.java:89-125`).
     handed = []
 
     pages = {"is_macintosh": "osx.html", "is_windows": "windows.html",
@@ -1407,25 +1406,24 @@ def test_the_installation_chain_is_ij1s_three_arms_and_not_this_machines_one():
     assert len(handed) == 4
 
 
-def test_the_macintosh_arm_refuses_with_the_sentence_the_owning_class_wrote():
-    """The one platform on which `install` still refuses, and the sentence is not this
-    module's.
-
-    `BrowserLauncher.openURL`'s macOS arm is `IJ.runMacro("exec('open', getArgument())")`
-    (`BrowserLauncher.java:89-90`) — the interpreter — and `BrowserLauncher.run` catches
-    `OSError` only, so `NotTranscribed` propagates through it.
-
-    That is `MECHANISM_GAPS`' #95 narrowing arriving **by deletion**: the refusal a Mac user
-    reads now belongs to the class whose arm cannot run instead of to the class that called
-    it, and `simple_commands` names no mechanism for `install` at all.
-    """
+def test_the_macintosh_arm_routes_install_through_browser_launcher_and_exec_open():
+    """On macOS, `install` routes through `BrowserLauncher.openURL` -> `IJ.run_macro`."""
     assert "install" not in simple_commands.NOT_TRANSCRIBED
     with pytest.MonkeyPatch.context() as mp:
         # On the singleton, for the reason the test above gives at length.
+        mp.setattr(IJ, "is_windows", lambda: False)
         mp.setattr(IJ, "is_macintosh", lambda: True)
         mp.setattr(IJ, "is_mac_osx", lambda: True)
-        with pytest.raises(NotTranscribed, match=re.escape(browser_launcher.MAC_ARM_GAP)):
-            simple_commands.SimpleCommands().run("install")
+        before = len(outside.HANDOFFS)
+        simple_commands.SimpleCommands().run("install")
+        assert outside.HANDOFFS[before:] == [
+            outside.Handoff(
+                "process",
+                ("open", "http://imagej.net/ij/docs/install/osx.html"),
+                False,
+                "Functions.java:5210",
+            ),
+        ]
 
 
 def test_the_documentation_stem_has_one_spelling_and_it_is_ijs():
