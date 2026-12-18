@@ -402,6 +402,28 @@ def test_draw_overlay_on_processor_16bit_and_32bit_range_remap_and_black_bump():
     assert set(np.unique(out32[19:39, 20:65]).tolist()).issubset({0.0, 1.0, 2.0})
 
 
+def test_draw_overlay_on_processor_dispatches_16_and_32_bit_to_helper(monkeypatch):
+    """`ScaleBar.java:614-655` branches on 24-bit, 8-bit, else 16/32-bit (`_draw_16_32_overlay`)."""
+    dispatched = []
+    real_helper = scale_bar._draw_16_32_overlay
+
+    def spy_helper(overlay, processor):
+        dispatched.append((processor.image_type, len(overlay)))
+        return real_helper(overlay, processor)
+
+    monkeypatch.setattr(scale_bar, "_draw_16_32_overlay", spy_helper)
+    ov = [Roi(x=2, y=2, width=10, height=3, fill_color=(255, 255, 255), name=scale_bar.SCALE_BAR)]
+
+    for image_type, dtype in ((image_plus.GRAY16, np.uint16), (image_plus.GRAY32, np.float32)):
+        arr = np.zeros((1, 1, 1, 16, 24), dtype=dtype)
+        imp = image_plus.ImagePlus("p", arr, image_type=image_type)
+        out = scale_bar.ScaleBar(imp).draw_overlay_on_processor(ov, imp.processor())
+        assert out.image_type == image_type
+        assert out.pixels.dtype == dtype
+
+    assert dispatched == [(image_plus.GRAY16, 1), (image_plus.GRAY32, 1)]
+
+
 def test_draw_overlay_on_processor_rgb_lcd_text_and_background():
     """24-bit RGB uses LCD subpixel text blending (`text_blend.txt`) and opaque `0xFF000000` alpha."""
     arr = np.full((1, 1, 1, 60, 100), 0xFF204060, dtype=np.uint32)
