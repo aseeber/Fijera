@@ -1850,7 +1850,7 @@ def split_channels(imp: ImagePlus) -> list[ImagePlus]:
     """Split a multi-channel or `COLOR_RGB` `ImagePlus` into single-channel `ImagePlus` objects."""
     _require_image_plus(imp)
     arr5d = _planes_to_5d(imp)
-    n_t, n_z, n_c, h, w = arr5d.shape
+    n_t, n_z, n_c = arr5d.shape[:3]
     labels = _resolve_channel_labels(imp)
     has_ome = _read_ome_channel_names(imp) is not None
 

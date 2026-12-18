@@ -29,7 +29,6 @@ try:
     from pyfiji.ij1 import composite_image
     from pyfiji.ij1.calibration import Calibration
     from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
-    from pyfiji.ij1.lut import Lut
 finally:
     if _import_blocker in sys.meta_path:
         sys.meta_path.remove(_import_blocker)

@@ -14,7 +14,7 @@ import tifffile
 from pyfiji import api
 from pyfiji.ext import readers, writers, zarr_writer
 from pyfiji.ext.virtual_stack import open_virtual_tiff
-from pyfiji.ij1 import composite_image, opener
+from pyfiji.ij1 import composite_image
 from pyfiji.ij1.file_info import FileInfo
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut, inverting
