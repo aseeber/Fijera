@@ -21,15 +21,20 @@ Implemented in 100% pure NumPy and Python stdlib using only `pyfiji.ij1` types
 """
 from __future__ import annotations
 
+import csv
 import heapq
 import itertools
 import math
+import os
+import pathlib
+import re
 from collections import deque
 from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
 
+from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
@@ -38,6 +43,7 @@ __all__ = [
     "expand_labels",
     "glcm_features",
     "measure_nuc_cyto_ratio",
+    "measure_rois",
     "nearest_neighbor_distances",
     "nuc_cyto_to_results_table",
     "ripley_k",
@@ -1405,3 +1411,516 @@ def clark_evans_index(
     if exp_csr <= 0.0:
         return math.nan
     return float(obs_mean / exp_csr)
+
+
+_ROI_STAT_NAMES: tuple[str, ...] = (
+    "mean",
+    "std",
+    "min",
+    "max",
+    "median",
+    "integrated_density",
+)
+
+
+def _validate_index(value: Any, upper: int, name: str) -> int:
+    """Validate a 0-based integer slice/frame/channel index against `upper`."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer; got {value!r}")
+    idx = int(value)
+    if idx < 0 or idx >= upper:
+        raise IndexError(f"{name} {idx} out of range [0, {upper})")
+    return idx
+
+
+def _resolve_imageplus_channel_names(image: ImagePlus, n_c: int, *, is_rgb: bool) -> list[str | None]:
+    """Read explicit channel names from `ImagePlus` metadata without inventing defaults."""
+    prop = image.get_prop("OME.ChannelNames") or image.get_property("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        if len(parts) == (3 if is_rgb else n_c) and any(parts):
+            return [p if p else None for p in parts]
+
+    if is_rgb:
+        return ["R", "G", "B"]
+
+    labels = image.slice_labels
+    if (
+        n_c > 1
+        and labels is not None
+        and len(labels) >= n_c
+        and all(isinstance(lbl, str) and lbl.strip() for lbl in labels[:n_c])
+    ):
+        first_cycle = [str(lbl).strip() for lbl in labels[:n_c]]
+        n_total = image.stack_size()
+        if len(labels) == n_total and (
+            n_total == n_c
+            or all(
+                isinstance(labels[i], str) and labels[i].strip() == first_cycle[i % n_c]
+                for i in range(n_total)
+            )
+        ):
+            return list(first_cycle)
+
+    return [None] * n_c
+
+
+def _sanitize_channel_keys(
+    sel_channels: list[int],
+    raw_names: list[str | None],
+) -> list[str]:
+    """Sanitize channel names into unique identifier-safe prefixes (`ch0`, `ch1` fallback)."""
+    ch_keys: list[str] = []
+    used: set[str] = set()
+    for ci, raw_name in zip(sel_channels, raw_names, strict=True):
+        cleaned = (
+            re.sub(r"[^A-Za-z0-9_]+", "_", str(raw_name).strip()).strip("_")
+            if raw_name is not None
+            else ""
+        )
+        key = cleaned if cleaned else f"ch{ci}"
+        if key in used:
+            key = f"{key}_{ci}"
+            while key in used:
+                key = f"{key}_dup"
+        used.add(key)
+        ch_keys.append(key)
+    return ch_keys
+
+
+def _resolve_measure_planes(
+    image: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None,
+    slice_z: int,
+    frame_t: int,
+    pixel_size: tuple[float, float] | None,
+    unit: str | None,
+    channel_names: Sequence[str] | None,
+) -> tuple[int, int, list[np.ndarray], list[str], float, float, str]:
+    """Extract selected 2D `float64` channel planes, sanitized keys, and calibration."""
+    if isinstance(image, ImagePlus):
+        h = int(image.height)
+        w = int(image.width)
+        n_c = int(image.n_channels)
+        n_z = int(image.n_slices)
+        n_t = int(image.n_frames)
+        z = _validate_index(slice_z, n_z, "slice_z")
+        t = _validate_index(frame_t, n_t, "frame_t")
+
+        cal = image.calibration
+        auto_px = (
+            float(cal.pixel_width)
+            if cal is not None and math.isfinite(cal.pixel_width) and cal.pixel_width > 0.0
+            else 1.0
+        )
+        auto_py = (
+            float(cal.pixel_height)
+            if cal is not None and math.isfinite(cal.pixel_height) and cal.pixel_height > 0.0
+            else 1.0
+        )
+        auto_unit = str(cal.unit) if cal is not None and cal.unit else "pixel"
+
+        if image.image_type == COLOR_RGB and n_c == 1:
+            packed = np.asarray(image.planes.plane(t, z, 0), dtype=np.uint32)
+            all_planes = [
+                np.ascontiguousarray(((packed >> 16) & 0xFF).astype(np.float64)),
+                np.ascontiguousarray(((packed >> 8) & 0xFF).astype(np.float64)),
+                np.ascontiguousarray((packed & 0xFF).astype(np.float64)),
+            ]
+            auto_names = _resolve_imageplus_channel_names(image, n_c, is_rgb=True)
+        else:
+            all_planes = []
+            for c_idx in range(n_c):
+                plane = image.planes.plane(t, z, c_idx)
+                if image.image_type == COLOR_RGB:
+                    arr = _unpack_rgb_luminance(plane)
+                else:
+                    arr = np.ascontiguousarray(plane, dtype=np.float64)
+                all_planes.append(arr)
+            auto_names = _resolve_imageplus_channel_names(image, n_c, is_rgb=False)
+    else:
+        raw = np.asarray(image)
+        if raw.ndim == 2:
+            h, w = raw.shape
+            all_planes = [np.ascontiguousarray(raw, dtype=np.float64)]
+            auto_names = [None]
+        elif raw.ndim == 3:
+            total_c, h, w = raw.shape
+            if total_c == 0:
+                raise ValueError("3D image must have at least 1 channel (C >= 1)")
+            all_planes = [np.ascontiguousarray(raw[c_idx], dtype=np.float64) for c_idx in range(total_c)]
+            auto_names = [None] * total_c
+        else:
+            raise ValueError(
+                f"image must be a 2-D (Y, X) or 3-D (C, Y, X) array or ImagePlus; got shape {raw.shape}"
+            )
+        _validate_index(slice_z, 1, "slice_z")
+        _validate_index(frame_t, 1, "frame_t")
+        auto_px, auto_py, auto_unit = 1.0, 1.0, "pixel"
+
+    total_channels = len(all_planes)
+    if channels is None:
+        sel_channels = list(range(total_channels))
+    else:
+        ch_list = list(channels)
+        if len(ch_list) == 0:
+            raise ValueError("channels must be a non-empty sequence")
+        sel_channels = [_validate_index(c, total_channels, "channel") for c in ch_list]
+
+    if pixel_size is None:
+        px, py = auto_px, auto_py
+    else:
+        if isinstance(pixel_size, (str, bytes)) or not isinstance(pixel_size, Sequence) or len(pixel_size) != 2:
+            raise ValueError(f"pixel_size must be a 2-tuple (px, py); got {pixel_size!r}")
+        px = float(pixel_size[0])
+        py = float(pixel_size[1])
+        if not (math.isfinite(px) and px > 0.0 and math.isfinite(py) and py > 0.0):
+            raise ValueError(f"pixel_size entries must be finite and > 0; got {pixel_size!r}")
+
+    out_unit = auto_unit if unit is None else str(unit)
+
+    if channel_names is not None:
+        names_list = list(channel_names)
+        if len(names_list) == len(sel_channels):
+            raw_names = [str(n) if n is not None else None for n in names_list]
+        elif len(names_list) == total_channels:
+            raw_names = [str(names_list[c_idx]) if names_list[c_idx] is not None else None for c_idx in sel_channels]
+        else:
+            raise ValueError(
+                f"channel_names length {len(names_list)} must match selected channels "
+                f"({len(sel_channels)}) or total channels ({total_channels})"
+            )
+    else:
+        raw_names = [auto_names[c_idx] for c_idx in sel_channels]
+
+    ch_keys = _sanitize_channel_keys(sel_channels, raw_names)
+    selected_planes = [all_planes[c_idx] for c_idx in sel_channels]
+    return h, w, selected_planes, ch_keys, px, py, out_unit
+
+
+def _roi_coords_for_mask(
+    roi: roi_module.Roi,
+    h: int,
+    w: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Rasterize an ImageJ `Roi` onto clipped `(ys, xs)` pixel indices within `(h, w)`."""
+    empty = np.empty(0, dtype=np.intp)
+    if h <= 0 or w <= 0:
+        return empty, empty
+
+    if roi.type == roi_module.POINT:
+        xs_raw = roi.xs if roi.xs else (roi.x,)
+        ys_raw = roi.ys if roi.ys else (roi.y,)
+        pts_y: list[int] = []
+        pts_x: list[int] = []
+        seen: set[tuple[int, int]] = set()
+        for p_x, p_y in zip(xs_raw, ys_raw, strict=False):
+            ix, iy = int(p_x), int(p_y)
+            if 0 <= ix < w and 0 <= iy < h and (iy, ix) not in seen:
+                seen.add((iy, ix))
+                pts_y.append(iy)
+                pts_x.append(ix)
+        return np.asarray(pts_y, dtype=np.intp), np.asarray(pts_x, dtype=np.intp)
+
+    if roi.type == roi_module.LINE and len(roi.xs) >= 2 and len(roi.ys) >= 2:
+        x_a, y_a = float(roi.xs[0]), float(roi.ys[0])
+        x_b, y_b = float(roi.xs[1]), float(roi.ys[1])
+        steps = max(int(math.ceil(max(abs(x_b - x_a), abs(y_b - y_a)))), 1)
+        ts = np.linspace(0.0, 1.0, steps + 1)
+        ix = np.rint(x_a + ts * (x_b - x_a)).astype(np.intp)
+        iy = np.rint(y_a + ts * (y_b - y_a)).astype(np.intp)
+        valid = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+        if not np.any(valid):
+            return empty, empty
+        # Deduplicate Bresenham-like sampled coordinates in deterministic raster order.
+        lin = np.unique(iy[valid] * w + ix[valid])
+        return (lin // w).astype(np.intp), (lin % w).astype(np.intp)
+
+    x, y, rw, rh = roi.bounds_rect()
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(w, x + rw), min(h, y + rh)
+    if x0 >= x1 or y0 >= y1:
+        return empty, empty
+
+    local = roi_module.get_mask(roi)
+    if local is None:
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        return yy.ravel().astype(np.intp), xx.ravel().astype(np.intp)
+
+    sub = np.asarray(local[(y0 - y) : (y1 - y), (x0 - x) : (x1 - x)], dtype=bool)
+    ly, lx = np.nonzero(sub)
+    return (ly + y0).astype(np.intp), (lx + x0).astype(np.intp)
+
+
+def _finite_channel_stats(vals: np.ndarray, px: float, py: float) -> tuple[float, ...]:
+    """Compute `(mean, std, min, max, median, integrated_density)` over finite values only."""
+    finite = vals[np.isfinite(vals)]
+    if finite.size == 0:
+        return (math.nan, math.nan, math.nan, math.nan, math.nan, math.nan)
+    with np.errstate(over="ignore", invalid="ignore"):
+        std_val = float(np.std(finite))
+        sum_val = float(np.sum(finite))
+    return (
+        float(np.mean(finite)),
+        std_val,
+        float(np.min(finite)),
+        float(np.max(finite)),
+        float(np.median(finite)),
+        sum_val * px * py,
+    )
+
+
+def _append_channel_stats(
+    row: dict[str, Any],
+    ch_keys: list[str],
+    per_channel_stats: list[tuple[float, ...]],
+) -> None:
+    """Populate `f"{ch_key}_{metric}"` and optional flat single-channel keys."""
+    for ch_key, stats in zip(ch_keys, per_channel_stats, strict=True):
+        for stat_name, stat_val in zip(_ROI_STAT_NAMES, stats, strict=True):
+            row[f"{ch_key}_{stat_name}"] = stat_val
+    if len(ch_keys) == 1:
+        for stat_name, stat_val in zip(_ROI_STAT_NAMES, per_channel_stats[0], strict=True):
+            row[stat_name] = stat_val
+
+
+def _write_measure_rois_csv(
+    csv_path: pathlib.Path,
+    rows: list[dict[str, Any]],
+    ch_keys: list[str],
+) -> None:
+    """Write deterministic RFC-4180 LF CSV with header even when `rows` is empty."""
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "roi_id",
+        "name",
+        "area_px",
+        "area",
+        "centroid_x_px",
+        "centroid_y_px",
+        "centroid_x",
+        "centroid_y",
+        "bbox_x",
+        "bbox_y",
+        "bbox_w",
+        "bbox_h",
+        "unit",
+    ]
+    for ch_key in ch_keys:
+        for stat_name in _ROI_STAT_NAMES:
+            fieldnames.append(f"{ch_key}_{stat_name}")
+    if len(ch_keys) == 1:
+        fieldnames.extend(_ROI_STAT_NAMES)
+
+    with csv_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+
+
+def _measure_label_map(
+    lbl_arr: np.ndarray,
+    planes: list[np.ndarray],
+    ch_keys: list[str],
+    px: float,
+    py: float,
+    out_unit: str,
+) -> list[dict[str, Any]]:
+    """Vectorized multi-channel measurement across positive objects in a 2D label map."""
+    if lbl_arr.size == 0 or not np.any(lbl_arr > 0):
+        return []
+
+    ys_fg, xs_fg = np.nonzero(lbl_arr > 0)
+    fg_lbls = lbl_arr[ys_fg, xs_fg]
+    unique_labels, inv = np.unique(fg_lbls, return_inverse=True)
+    n_obj = int(unique_labels.size)
+
+    counts = np.bincount(inv, minlength=n_obj)
+    sum_y = np.bincount(inv, weights=ys_fg.astype(np.float64), minlength=n_obj)
+    sum_x = np.bincount(inv, weights=xs_fg.astype(np.float64), minlength=n_obj)
+
+    h, w = lbl_arr.shape
+    min_y = np.full(n_obj, h, dtype=np.int64)
+    max_y = np.full(n_obj, -1, dtype=np.int64)
+    min_x = np.full(n_obj, w, dtype=np.int64)
+    max_x = np.full(n_obj, -1, dtype=np.int64)
+    np.minimum.at(min_y, inv, ys_fg)
+    np.maximum.at(max_y, inv, ys_fg)
+    np.minimum.at(min_x, inv, xs_fg)
+    np.maximum.at(max_x, inv, xs_fg)
+
+    # Precompute per-channel stats for all objects via finite masking + grouped slices.
+    ch_obj_stats: list[list[tuple[float, ...]]] = []
+    obj_indices = np.arange(n_obj)
+    for plane in planes:
+        fg_vals = plane[ys_fg, xs_fg]
+        fin = np.isfinite(fg_vals)
+        fin_inv = inv[fin]
+        fin_vals = fg_vals[fin]
+
+        fin_counts = np.bincount(fin_inv, minlength=n_obj)
+        fin_sums = np.bincount(fin_inv, weights=fin_vals, minlength=n_obj)
+        fin_min = np.full(n_obj, np.inf, dtype=np.float64)
+        fin_max = np.full(n_obj, -np.inf, dtype=np.float64)
+        if fin_vals.size > 0:
+            np.minimum.at(fin_min, fin_inv, fin_vals)
+            np.maximum.at(fin_max, fin_inv, fin_vals)
+            order = np.argsort(fin_inv, kind="mergesort")
+            sorted_inv = fin_inv[order]
+            sorted_vals = fin_vals[order]
+            starts = np.searchsorted(sorted_inv, obj_indices, side="left")
+            ends = np.searchsorted(sorted_inv, obj_indices, side="right")
+        else:
+            sorted_vals = np.empty(0, dtype=np.float64)
+            starts = np.zeros(n_obj, dtype=np.intp)
+            ends = np.zeros(n_obj, dtype=np.intp)
+
+        per_obj: list[tuple[float, ...]] = []
+        for idx in range(n_obj):
+            fc = int(fin_counts[idx])
+            if fc == 0:
+                per_obj.append((math.nan, math.nan, math.nan, math.nan, math.nan, math.nan))
+            else:
+                obj_vals = sorted_vals[starts[idx] : ends[idx]]
+                with np.errstate(over="ignore", invalid="ignore"):
+                    std_val = float(np.std(obj_vals))
+                s_val = float(fin_sums[idx])
+                per_obj.append(
+                    (
+                        s_val / float(fc),
+                        std_val,
+                        float(fin_min[idx]),
+                        float(fin_max[idx]),
+                        float(np.median(obj_vals)),
+                        s_val * px * py,
+                    )
+                )
+        ch_obj_stats.append(per_obj)
+
+    area_scale = px * py
+    rows: list[dict[str, Any]] = []
+    for idx in range(n_obj):
+        lbl = int(unique_labels[idx])
+        area_px = int(counts[idx])
+        cx_px = float(sum_x[idx] / float(area_px))
+        cy_px = float(sum_y[idx] / float(area_px))
+        bx = int(min_x[idx])
+        by = int(min_y[idx])
+        row: dict[str, Any] = {
+            "roi_id": lbl,
+            "name": f"Label_{lbl}",
+            "area_px": area_px,
+            "area": float(area_px) * area_scale,
+            "centroid_x_px": cx_px,
+            "centroid_y_px": cy_px,
+            "centroid_x": cx_px * px,
+            "centroid_y": cy_px * py,
+            "bbox_x": bx,
+            "bbox_y": by,
+            "bbox_w": int(max_x[idx]) - bx + 1,
+            "bbox_h": int(max_y[idx]) - by + 1,
+            "unit": out_unit,
+        }
+        _append_channel_stats(row, ch_keys, [ch_stats[idx] for ch_stats in ch_obj_stats])
+        rows.append(row)
+    return rows
+
+
+def measure_rois(
+    image: ImagePlus | np.ndarray,
+    rois_or_labels: Sequence[roi_module.Roi] | np.ndarray,
+    *,
+    channels: Sequence[int] | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+    pixel_size: tuple[float, float] | None = None,
+    unit: str | None = None,
+    channel_names: Sequence[str] | None = None,
+    csv_path: str | os.PathLike[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Measure calibrated geometry and multi-channel intensity statistics across ROIs or a label map.
+
+    Does not mutate global `WindowManager` or `Analyzer` state and imports zero Qt/PySide6.
+    """
+    h, w, planes, ch_keys, px, py, out_unit = _resolve_measure_planes(
+        image,
+        channels=channels,
+        slice_z=slice_z,
+        frame_t=frame_t,
+        pixel_size=pixel_size,
+        unit=unit,
+        channel_names=channel_names,
+    )
+
+    if isinstance(rois_or_labels, (np.ndarray, ImagePlus)):
+        lbl_arr = _to_label_array(rois_or_labels, "rois_or_labels")
+        if lbl_arr.shape != (h, w):
+            raise ValueError(
+                f"rois_or_labels shape {lbl_arr.shape} does not match image shape {(h, w)}"
+            )
+        rows = _measure_label_map(lbl_arr, planes, ch_keys, px, py, out_unit)
+    elif isinstance(rois_or_labels, Sequence) and not isinstance(
+        rois_or_labels, (str, bytes, bytearray)
+    ):
+        rois = list(rois_or_labels)
+        for item in rois:
+            if not isinstance(item, roi_module.Roi):
+                raise TypeError(f"Expected Roi instances in rois_or_labels; got {type(item).__name__}")
+        rows = []
+        area_scale = px * py
+        for idx, roi_obj in enumerate(rois, start=1):
+            ys, xs = _roi_coords_for_mask(roi_obj, h, w)
+            area_px = int(ys.size)
+            roi_name = str(roi_obj.name) if roi_obj.name else f"ROI_{idx}"
+            if area_px == 0:
+                row: dict[str, Any] = {
+                    "roi_id": idx,
+                    "name": roi_name,
+                    "area_px": 0,
+                    "area": 0.0,
+                    "centroid_x_px": math.nan,
+                    "centroid_y_px": math.nan,
+                    "centroid_x": math.nan,
+                    "centroid_y": math.nan,
+                    "bbox_x": 0,
+                    "bbox_y": 0,
+                    "bbox_w": 0,
+                    "bbox_h": 0,
+                    "unit": out_unit,
+                }
+                empty_stats = (math.nan, math.nan, math.nan, math.nan, math.nan, math.nan)
+                _append_channel_stats(row, ch_keys, [empty_stats for _ in planes])
+            else:
+                cx_px = float(np.mean(xs))
+                cy_px = float(np.mean(ys))
+                bx = int(np.min(xs))
+                by = int(np.min(ys))
+                row = {
+                    "roi_id": idx,
+                    "name": roi_name,
+                    "area_px": area_px,
+                    "area": float(area_px) * area_scale,
+                    "centroid_x_px": cx_px,
+                    "centroid_y_px": cy_px,
+                    "centroid_x": cx_px * px,
+                    "centroid_y": cy_px * py,
+                    "bbox_x": bx,
+                    "bbox_y": by,
+                    "bbox_w": int(np.max(xs)) - bx + 1,
+                    "bbox_h": int(np.max(ys)) - by + 1,
+                    "unit": out_unit,
+                }
+                per_ch = [_finite_channel_stats(plane[ys, xs], px, py) for plane in planes]
+                _append_channel_stats(row, ch_keys, per_ch)
+            rows.append(row)
+    else:
+        raise ValueError(
+            f"rois_or_labels must be a Sequence[Roi] or 2-D label array; got {type(rois_or_labels).__name__}"
+        )
+
+    if csv_path is not None:
+        _write_measure_rois_csv(pathlib.Path(csv_path), rows, ch_keys)
+
+    return rows

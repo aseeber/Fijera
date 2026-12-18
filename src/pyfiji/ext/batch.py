@@ -6,8 +6,10 @@ command headlessly across each file without touching Qt or `PySide6`.
 """
 from __future__ import annotations
 
+import csv
 import fnmatch
 import json
+import math
 import os
 import pathlib
 import shutil
@@ -336,6 +338,81 @@ def _check_ij_abort_or_error() -> None:
         raise RuntimeError("Macro or command aborted")
 
 
+def _harvest_results_table(
+    rt: Any,
+    file_path: pathlib.Path,
+    resolved_input: pathlib.Path,
+) -> list[dict[str, Any]]:
+    """Snapshot rows from `rt` with batch file metadata and JSON-safe values."""
+    if rt is None:
+        return []
+    n_rows = int(rt.size())
+    if n_rows <= 0:
+        return []
+
+    try:
+        rel_path = file_path.relative_to(resolved_input).as_posix()
+    except ValueError:
+        rel_path = file_path.name
+
+    has_labels = rt._row_labels is not None
+    live_cols: list[tuple[int, str]] = []
+    for idx in range(int(rt.get_last_column()) + 1):
+        if rt.column_exists(idx):
+            heading = rt.get_column_heading(idx) or f"C{idx + 1}"
+            live_cols.append((idx, heading))
+
+    str_cols = rt._string_columns or {}
+    harvested: list[dict[str, Any]] = []
+    for row_idx in range(n_rows):
+        row: dict[str, Any] = {
+            "file": file_path.name,
+            "rel_path": rel_path,
+            "row_index": row_idx,
+        }
+        if has_labels:
+            row["Label"] = rt.get_label(row_idx)
+        for idx, heading in live_cols:
+            s_col = str_cols.get(idx)
+            if s_col is not None and row_idx < len(s_col) and s_col[row_idx] is not None:
+                row[heading] = s_col[row_idx]
+            else:
+                val = float(rt.get_value_as_double(idx, row_idx))
+                row[heading] = val if math.isfinite(val) else None
+        harvested.append(row)
+    return harvested
+
+
+def _write_results_csv(
+    csv_path: pathlib.Path,
+    rows: list[dict[str, Any]],
+) -> pathlib.Path:
+    """Write aggregated batch rows to an RFC-4180 LF CSV file."""
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    base_cols = ["file", "rel_path", "row_index"]
+    columns: list[str] = list(base_cols)
+    seen: set[str] = set(base_cols)
+    for row in rows:
+        for key in row:
+            if key not in seen:
+                seen.add(key)
+                columns.append(key)
+
+    with csv_path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=columns,
+            lineterminator="\n",
+            extrasaction="ignore",
+        )
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(
+                {col: ("" if row.get(col) is None else row.get(col)) for col in columns}
+            )
+    return csv_path
+
+
 def run_batch_folder(
     input_dir: str | os.PathLike[str],
     *,
@@ -358,6 +435,8 @@ def run_batch_folder(
     pyramid_levels: int = 1,
     zarr_format: int = 2,
     downsample_mode: str = "mean",
+    collect_results: bool = False,
+    results_csv_path: str | os.PathLike[str] | None = None,
 ) -> dict[str, Any]:
     """Run a macro, `--eval` snippet, `.py` script, or command across `input_dir` headlessly.
 
@@ -425,6 +504,7 @@ def run_batch_folder(
 
     batch_start = time.perf_counter()
     file_entries: list[dict[str, Any]] = []
+    aggregated_results: list[dict[str, Any]] = []
     qc_items: list[tuple[str, Any]] = []
     succeeded = 0
     failed = 0
@@ -581,6 +661,14 @@ def run_batch_folder(
                 finally:
                     logs_snapshot = [str(entry) for entry in IJ.logs]
                     results_rows = int(analyzer.get_counter())
+                    if collect_results or results_csv_path is not None:
+                        aggregated_results.extend(
+                            _harvest_results_table(
+                                analyzer.get_results_table(),
+                                file_path,
+                                resolved_input,
+                            )
+                        )
                     item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
 
                     _close_all_session_images(imp)
@@ -618,6 +706,10 @@ def run_batch_folder(
             macro.batch_mode = prev_batch_mode
             macro.temp_show_mode = prev_temp_show_mode
 
+    csv_out: pathlib.Path | None = None
+    if results_csv_path is not None and not dry_run:
+        csv_out = _write_results_csv(pathlib.Path(results_csv_path), aggregated_results)
+
     total_elapsed_ms = round((time.perf_counter() - batch_start) * 1000.0, 3)
     summary: dict[str, Any] = {
         "input_dir": str(resolved_input),
@@ -633,6 +725,8 @@ def run_batch_folder(
         "failed": failed,
         "elapsed_ms": total_elapsed_ms,
         "files": file_entries,
+        "aggregated_results": aggregated_results,
+        "results_csv": str(csv_out) if csv_out is not None else None,
     }
 
     if qc_report_path is not None and not dry_run:
