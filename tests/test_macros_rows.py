@@ -2434,13 +2434,13 @@ def test_installing_a_macro_file_adds_its_rows_and_a_second_install_replaces_the
     second.write_text('macro "Gamma" {}\n', encoding="latin-1")
 
     monkeypatch.setattr(open_dialog, "show_listener",
-                        lambda title, path, name: (str(tmp_path) + "\\", "first.ijm"))
+                        lambda title, path, name: (str(tmp_path) + os.sep, "first.ijm"))
     macro_installer.MacroInstaller().run("")
     labels = [item.label for item in menu.items[macro_installer.MACROS_MENU_COMMANDS:]]
     assert labels == ["Alpha", "Beta"]
 
     monkeypatch.setattr(open_dialog, "show_listener",
-                        lambda title, path, name: (str(tmp_path) + "\\", "second.txt"))
+                        lambda title, path, name: (str(tmp_path) + os.sep, "second.txt"))
     macro_installer.MacroInstaller().run("")
     labels = [item.label for item in menu.items[macro_installer.MACROS_MENU_COMMANDS:]]
     assert labels == ["Gamma"]

@@ -5,6 +5,8 @@ No widget in this module is ever shown on screen (no `.show()` calls).
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pytest
 from PySide6.QtGui import QTextCursor
@@ -77,7 +79,7 @@ def test_open_edit_and_run_ijm_via_run_button(tmp_path, app):
 
     ed = Editor(options=editor.get_options("demo.ijm"))
     try:
-        ed.open(str(tmp_path) + "\\", "demo.ijm")
+        ed.open(str(tmp_path) + os.sep, "demo.ijm")
         assert ed.get_title() == "demo.ijm"
         assert ed.language == "Macro"
         assert ed.run_button is not None
@@ -91,7 +93,7 @@ def test_open_edit_and_run_ijm_via_run_button(tmp_path, app):
 
         assert IJ.logs == ["edited_ijm"]
         assert np.all(imp.plane() == 245)
-        assert Macro_Runner.file_path == str(tmp_path) + "\\demo.ijm"
+        assert Macro_Runner.file_path == str(tmp_path) + os.sep + "demo.ijm"
     finally:
         ed.close()
 
@@ -107,7 +109,7 @@ def test_open_edit_and_run_python_via_run_button(tmp_path, app):
 
     ed = Editor(options=editor.get_options("demo.py"))
     try:
-        ed.open(str(tmp_path) + "\\", "demo.py")
+        ed.open(str(tmp_path) + os.sep, "demo.py")
         assert ed.get_title() == "demo.py"
         assert ed.language == "Python"
         assert ed.run_button is not None
@@ -121,7 +123,7 @@ def test_open_edit_and_run_python_via_run_button(tmp_path, app):
 
         assert IJ.logs == ["edited_py"]
         assert np.all(imp.plane() == 230)
-        assert Macro_Runner.file_path == str(tmp_path) + "\\demo.py"
+        assert Macro_Runner.file_path == str(tmp_path) + os.sep + "demo.py"
     finally:
         ed.close()
 

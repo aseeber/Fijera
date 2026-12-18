@@ -254,7 +254,9 @@ def test_ui_open_dialog_install_uninstall_and_headless_safe(monkeypatch, tmp_pat
     )
     opened = open_dialog.open_multiple(default_dir=str(tmp_path))
     assert [imp.title for imp in opened] == ["m1.tif", "m2.tif"]
-    assert "/" not in open_dialog.get_last_directory()
+    assert open_dialog.get_last_directory().endswith(os.sep)
+    if os.sep == "\\":
+        assert "/" not in open_dialog.get_last_directory()
 
     open_dialog_ui.uninstall()
     assert open_dialog.show_listener is None

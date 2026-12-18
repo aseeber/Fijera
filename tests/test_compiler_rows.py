@@ -724,11 +724,13 @@ def test_edit_opens_the_editor_once_a_file_has_been_picked(tmp_path, monkeypatch
     substituted and the file cannot, which is the honest half of driving an arm the row's own
     committed cell never entered (`docs/wayfinder/command-effects.tsv:377` is a cancel).
     """
+    import os
+
     from pyfiji.ij1 import editor
     from pyfiji.ui.editor import Editor
 
     (tmp_path / "Foo.ijm").write_text("run(\"Invert\");\n", encoding="utf-8")
-    directory = str(tmp_path) + "\\"
+    directory = str(tmp_path) + os.sep
     compiler.reset()
     editor.reset()
     monkeypatch.setattr(compiler.OpenDialog, "with_default_dir",

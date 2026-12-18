@@ -1061,10 +1061,11 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
         macro.set_options(None)
 
 
-def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
+def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class(monkeypatch):
     """`addPopupMenu:177-200`'s twenty-four popup items: all 24 POPUP_ITEMS wired as of B36-4."""
     from pyfiji.ij1 import macro
 
+    monkeypatch.setattr(sys, "platform", "win32")
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
     assert set(roi_manager.POPUP_METHODS) == set()

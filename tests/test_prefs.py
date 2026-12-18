@@ -856,8 +856,7 @@ def test_the_answer_is_the_working_directory_with_one_separator():
     `user.dir`, so the whole function is the working directory plus a separator."""
     import os
 
-    from pyfiji.ij1 import ij
-    assert prefs.imagej_dir() == os.getcwd() + ij.FILE_SEPARATOR
+    assert prefs.imagej_dir() == os.getcwd() + os.sep
 
 
 def test_the_drive_root_doubling_is_reproduced_not_smoothed_over(monkeypatch):
@@ -869,11 +868,10 @@ def test_the_drive_root_doubling_is_reproduced_not_smoothed_over(monkeypatch):
     """
     import os
 
-    from pyfiji.ij1 import ij
-    root = "C:" + ij.FILE_SEPARATOR
+    root = "C:" + os.sep
     prefs.reset()                                # a launch, so the capture is fresh
     monkeypatch.setattr(os, "getcwd", lambda: root)
-    assert prefs.imagej_dir() == root + ij.FILE_SEPARATOR
+    assert prefs.imagej_dir() == root + os.sep
     # ...and `prefs_path`'s `[:-1]` takes it back off, which is why the doubling
     # never reaches a path that gets opened.
     assert prefs.imagej_dir()[:-1] == root
@@ -920,13 +918,14 @@ def test_two_launches_from_two_directories_give_two_answers(tmp_path, monkeypatc
     ij1 captures `user.dir` once per JVM, so clearing the capture is the only
     honest model of starting again somewhere else.
     """
-    from pyfiji.ij1 import ij
+    import os
+
     first = prefs.imagej_dir()
     monkeypatch.chdir(tmp_path)
     prefs.reset()                                             # the second launch
     second = prefs.imagej_dir()
     assert second != first
-    assert second == str(tmp_path) + ij.FILE_SEPARATOR
+    assert second == str(tmp_path) + os.sep
 
 
 def test_the_facade_really_delegates_rather_than_recomputing(monkeypatch):
@@ -1028,7 +1027,8 @@ def test_that_rung_is_inert_today_and_the_transcription_says_so(tmp_path,
     answer. Asserted rather than left implicit, because "the rung is now wired"
     could otherwise be read as "the rung now does something."
     """
-    from pyfiji.ij1 import ij
+    import os
+
     # The chdir comes before anything asks, so the capture takes `tmp_path` — this
     # models a launch from there rather than a move after one, which is the only
     # arrangement in which the claim below is true.
@@ -1042,7 +1042,7 @@ def test_that_rung_is_inert_today_and_the_transcription_says_so(tmp_path,
     assert prefs.prefs_path() == tmp_path / "IJ_Prefs.txt"
     # ...and it is the first rung that answered, not the second: the second's
     # directory is the first's.
-    assert prefs.imagej_dir() == str(tmp_path) + ij.FILE_SEPARATOR
+    assert prefs.imagej_dir() == str(tmp_path) + os.sep
 
 
 def test_the_home_rung_still_ends_the_search(tmp_path, monkeypatch):

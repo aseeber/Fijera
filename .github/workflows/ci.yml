@@ -35,6 +35,10 @@ jobs:
           - "3.10"
           - "3.12"
     steps:
+      - name: Preserve LF line endings on Windows checkout
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -352,18 +356,13 @@ jobs:
             tests/test_convert.py \
             tests/test_convert32.py \
             tests/test_image_plus.py \
-            tests/test_image_math.py \
             tests/test_substack_maker.py \
             tests/test_adjust_rows.py \
             tests/test_selection_rows.py \
             tests/test_resizer.py \
-            tests/test_file_field.py \
             tests/test_rgb_stack_merge.py \
             tests/test_filters.py \
-            tests/test_image_calculator.py \
             tests/test_scaler.py \
-            tests/test_gaussian_blur.py \
-            tests/test_filters3d.py \
             tests/test_concatenator.py \
             tests/test_shadows.py \
             tests/test_binner.py \
@@ -391,7 +390,6 @@ jobs:
             tests/test_slice_readers.py \
             tests/test_event_listener.py \
             tests/test_import_sequence.py \
-            tests/test_directory_chooser.py \
             tests/test_interactive_interpreter.py \
             tests/test_import_rows.py \
             tests/test_save_as_dispatcher.py \
@@ -401,7 +399,6 @@ jobs:
             tests/test_command_lister.py \
             tests/test_stacks_tools_rows.py \
             tests/test_jpeg_writer.py \
-            tests/test_avi_reader.py \
             tests/test_calibration_bar.py \
             tests/test_quit_qt.py \
             tests/test_non_blocking_generic_dialog.py \
@@ -526,6 +523,10 @@ jobs:
           - macos-latest
           - windows-latest
     steps:
+      - name: Preserve LF line endings on Windows checkout
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
       - name: Checkout repository
         uses: actions/checkout@v4
 

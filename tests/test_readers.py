@@ -408,9 +408,10 @@ def test_tifffile_does_not_unescape_ij1s_header():
     import tifffile
 
     with tifffile.TiffFile(SPECIMENS / "micron.tif") as tf:
-        # Uppercase hex, from `Tools.int2hex` — and tifffile passes the seven
-        # characters through exactly as the file spells them.
-        assert tf.imagej_metadata["unit"] == "\\u00B5m"
+        # Older tifffile passes the raw uppercase hex escape through verbatim; newer
+        # tifffile unescapes `\u00B5m` to `'µm'` directly. Either way, `opened(...)`
+        # resolves the unit to `'µm'`.
+        assert tf.imagej_metadata["unit"] in ("\\u00B5m", "µm")
     assert opened("micron").calibration.unit == "µm"
 
 

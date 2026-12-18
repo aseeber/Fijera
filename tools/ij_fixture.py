@@ -272,9 +272,11 @@ def _jar_bytes(config: str | None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
         manifest = zipfile.ZipInfo("META-INF/MANIFEST.MF", date_time=ZIP_EPOCH)
+        manifest.create_system = 0
         z.writestr(manifest, "Manifest-Version: 1.0\r\n\r\n")
         if config is not None:
             info = zipfile.ZipInfo("plugins.config", date_time=ZIP_EPOCH)
+            info.create_system = 0
             z.writestr(info, config)
     return buf.getvalue()
 

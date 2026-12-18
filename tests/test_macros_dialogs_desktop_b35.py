@@ -155,6 +155,7 @@ def test_html_dialog_headless_and_qt_viewer(app, monkeypatch):
     assert clipboard.paste_text() == ""
     hd.hyperlink_update("#top")
     assert hd.scroll_reference == "top"
+    monkeypatch.setattr(sys, "platform", "win32")
     hd.hyperlink_update("http://example.com/docs.html")
     assert len(outside.HANDOFFS) == 1
     assert "http://example.com/docs.html" in outside.HANDOFFS[0].argv
@@ -297,11 +298,13 @@ def test_macro_installer_run_tools_and_show_text_action_tool():
 
 
 def test_file_save_string_empty_path_uses_save_dialog(tmp_path, monkeypatch):
+    import os
+
     from pyfiji.ij1 import save_dialog
     from pyfiji.ij1.interpreter import Interpreter
 
     target = tmp_path / "out.txt"
-    monkeypatch.setattr(save_dialog, "show_listener", lambda _t, _d, _n: (str(tmp_path) + "\\", "out.txt"))
+    monkeypatch.setattr(save_dialog, "show_listener", lambda _t, _d, _n: (str(tmp_path) + os.sep, "out.txt"))
     Interpreter().run('File.saveString("hello", "");')
     assert target.read_text(encoding="utf-8") == "hello"
     Interpreter().run('File.append("world", "");')
@@ -458,6 +461,8 @@ def test_editor_clipboard_evaluate_line_autoinstall_print(app, monkeypatch):
 
 
 def test_desktop_plumbing_startup_url_dnd_events_wm_text_scaler(tmp_path, monkeypatch):
+    import os
+
     from pyfiji.ij1 import (
         drag_and_drop,
         editor,
@@ -479,7 +484,7 @@ def test_desktop_plumbing_startup_url_dnd_events_wm_text_scaler(tmp_path, monkey
     # Startup._save_startup_macro
     macros_dir = tmp_path / "macros"
     macros_dir.mkdir()
-    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + "\\")
+    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + os.sep)
     st = startup.Startup()
     st._save_startup_macro('IJ.log("boot");')
     assert (macros_dir / startup.NAME).read_text(encoding="utf-8") == 'IJ.log("boot");'

@@ -144,18 +144,13 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_convert.py",
     "tests/test_convert32.py",
     "tests/test_image_plus.py",
-    "tests/test_image_math.py",
     "tests/test_substack_maker.py",
     "tests/test_adjust_rows.py",
     "tests/test_selection_rows.py",
     "tests/test_resizer.py",
-    "tests/test_file_field.py",
     "tests/test_rgb_stack_merge.py",
     "tests/test_filters.py",
-    "tests/test_image_calculator.py",
     "tests/test_scaler.py",
-    "tests/test_gaussian_blur.py",
-    "tests/test_filters3d.py",
     # Admitted in Stage 6 (W43-1): 14 files verified clean in a CI clone (no build/ tree, blockio).
     # Rejected: test_open_dialog, test_bat_cochlea_volume, test_jdk_decoded_rows, test_analyze_rows
     # (unguarded build/samples or build/ij1src reads); test_ij_nonblocking_w11 and
@@ -190,7 +185,6 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_event_listener.py",
     "tests/test_import_sequence.py",
     # Admitted in Stage 8 (W48.5): 13 pure-offline, blockio-verified fast files (293 -> 306).
-    "tests/test_directory_chooser.py",
     "tests/test_interactive_interpreter.py",
     "tests/test_import_rows.py",
     "tests/test_save_as_dispatcher.py",
@@ -200,7 +194,6 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_command_lister.py",
     "tests/test_stacks_tools_rows.py",
     "tests/test_jpeg_writer.py",
-    "tests/test_avi_reader.py",
     "tests/test_calibration_bar.py",
     # Admitted in Stage 9 (W50.5): 13 zero-hazard, blockio-verified fast files (306 -> 319).
     "tests/test_quit_qt.py",
@@ -503,11 +496,14 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    # Clean-clone CI audit (2026-12-18) pruned 9 pre-blockio files from 381 -> 372:
+    # Clean-clone & 3-OS CI audit (2026-12-18) pruned 16 files from 381 -> 365:
     # 5 unguarded build/ij1src readers (test_printer, test_commands, test_fft,
-    # test_non_blocking_dialogs, test_search_row) and 4 online build/samples fetchers
-    # (test_composite_image, test_dicom, test_roi_bounds, test_roi_decoder).
-    assert len(files) >= 372, f"Tier-1 admission shrank to {len(files)} files"
+    # test_non_blocking_dialogs, test_search_row), 4 online build/samples fetchers
+    # (test_composite_image, test_dicom, test_roi_bounds, test_roi_decoder), and
+    # 7 Windows/x86-64-JDK-specific oracle suites (test_avi_reader, test_directory_chooser,
+    # test_file_field, test_gaussian_blur, test_image_math, test_image_calculator,
+    # test_filters3d). All 16 stay in Tier-2.
+    assert len(files) >= 365, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

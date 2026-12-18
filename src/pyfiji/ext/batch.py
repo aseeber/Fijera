@@ -6,6 +6,7 @@ command headlessly across each file without touching Qt or `PySide6`.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import pathlib
@@ -156,7 +157,15 @@ def discover_files(
 
     seen: dict[str, pathlib.Path] = {}
     for pat in patterns:
-        iterator = root.rglob(pat) if recursive else root.glob(pat)
+        if "/" not in pat and "\\" not in pat:
+            pat_low = pat.lower()
+            raw_iter = root.rglob("*") if recursive else root.iterdir()
+            iterator = (
+                p for p in raw_iter
+                if fnmatch.fnmatchcase(p.name.lower(), pat_low)
+            )
+        else:
+            iterator = root.rglob(pat) if recursive else root.glob(pat)
         for candidate in iterator:
             if not _is_batch_target(candidate):
                 continue

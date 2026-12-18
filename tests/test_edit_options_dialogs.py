@@ -181,8 +181,10 @@ def test_appearance_checkboxes_range_and_scale():
     assert prefs.bit(prefs.USE_INVERTING_LUT_BIT) is True
     assert prefs.get(prefs.AUTO_CONTRAST) is True
     assert appearance_options.always_on_top is True
+    from pyfiji.ij1.ij import IJ
+
     assert contrast_adjuster.default_16bit_range() == 12
-    assert prefs.get(prefs.MENU_SIZE) == 18
+    assert prefs.get(prefs.MENU_SIZE) == (15 if IJ.is_mac_osx() else 18)
     assert prefs.get(prefs.GUI_SCALE) == 1.5
     assert prefs.file_value(".gui.scale") == "1.5"
 
@@ -378,17 +380,21 @@ def test_point_tool_options_multipoint_labels_and_show_all():
 
 def test_startup_unchanged_file_runs_cleanly(monkeypatch, tmp_path):
     """`command-effects.tsv:142`: existing unchanged RunAtStartup.ijm -> OK."""
+    import os
+
     macros_dir = tmp_path / "macros"
     macros_dir.mkdir()
     (macros_dir / startup.NAME).write_text("", encoding="cp1252")
-    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + "\\")
+    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + os.sep)
     _run_macro("Startup...", "text1=[] ")
 
 
 def test_startup_modified_macro_executes_and_refuses_save_string(monkeypatch, tmp_path):
+    import os
+
     macros_dir = tmp_path / "macros"
     macros_dir.mkdir()
-    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + "\\")
+    monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + os.sep)
     _run_macro("Startup...", "text1=[x = 1 + 2;] ")
     assert (macros_dir / startup.NAME).read_text(encoding="utf-8") == "x = 1 + 2;"
 

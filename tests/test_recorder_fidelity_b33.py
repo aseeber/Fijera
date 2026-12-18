@@ -257,7 +257,8 @@ def test_toolbar_color_macro_recording(live_recorder):
     ]
 
 
-def test_directory_chooser_record_path(live_recorder, tmp_path):
+def test_directory_chooser_record_path(live_recorder, tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
     folder = (tmp_path / "picked").as_posix() + "/"
     macro.set_options(f"choose={folder}")
     try:

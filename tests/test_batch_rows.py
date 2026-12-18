@@ -377,10 +377,12 @@ def test_add_separator_leaves_the_empty_string_alone():
     separator, `:97`'s first conjunct would be true and that row's log line would be about a
     folder instead of about a macro — which is the cell §3 grades.
     """
+    import os
+
     assert batch_processor.add_separator("") == ""
     assert batch_processor.add_separator("C:/x/") == "C:/x/"
     assert batch_processor.add_separator("C:\\x\\") == "C:\\x\\"
-    assert batch_processor.add_separator("C:\\x") == "C:\\x" + batch_processor.FILE_SEPARATOR
+    assert batch_processor.add_separator("C:\\x") == "C:\\x" + os.sep
 
 
 def test_validate_format_falls_back_rather_than_failing():

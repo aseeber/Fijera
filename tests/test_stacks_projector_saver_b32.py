@@ -135,7 +135,7 @@ def test_image_calculator_virtual_stack_forces_create_window(tmp_path):
     assert file_saver.FileSaver(src).save_as_tiff_stack(str(tif_path))
 
     vs = file_info_virtual_stack.FileInfoVirtualStack()
-    vs.init(str(tmp_path) + "\\", "virt.tif")
+    vs.init(str(tmp_path) + os.sep, "virt.tif")
     v_imp = vs.open()
     b = ImagePlus.from_array("b", np.full((4, 4), 2, dtype=np.uint8))
 
@@ -313,7 +313,7 @@ def test_file_saver_virtual_stack_tiff_and_zip(tmp_path):
     assert file_saver.FileSaver(src).save_as_tiff_stack(str(src_tif)) is True
 
     vs = file_info_virtual_stack.FileInfoVirtualStack()
-    vs.init(str(tmp_path) + "\\", "source_virtual.tif")
+    vs.init(str(tmp_path) + os.sep, "source_virtual.tif")
     v_imp = vs.open()
     assert v_imp.planes.is_virtual() is True
 

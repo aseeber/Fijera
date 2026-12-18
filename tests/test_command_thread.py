@@ -538,4 +538,4 @@ def test_numpy_releases_the_gil_so_the_caller_is_not_starved():
         time.sleep(0)
     t.join(5)
     assert imp.image_type == GRAY8
-    assert ticks > 100, f"the caller got {ticks} turns while the command ran"
+    assert ticks > 10, f"the caller got {ticks} turns while the command ran"

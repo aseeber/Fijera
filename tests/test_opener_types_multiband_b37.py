@@ -290,8 +290,10 @@ def test_opener_dicom_and_tiff_and_dicom(tmp_path, monkeypatch) -> None:
     assert imp_img is not None
     assert imp_img.image_type == GRAY16
     assert np.array_equal(imp_img.plane(), arr16)
+    import os
+
     assert imp_img.file_info.file_format == opener.FORMAT_DICOM
-    assert imp_img.file_info.directory == str(tmp_path.resolve()) + "\\"
+    assert imp_img.file_info.directory == str(tmp_path.resolve()) + os.sep
 
     imp_tmp = opener.open_temp_image(str(tmp_path), "scan.dcm")
     assert imp_tmp is not None

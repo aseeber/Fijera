@@ -1304,10 +1304,14 @@ def test_a_directory_fields_text_is_the_stored_path_plus_a_separator():
     A mutation dropping the call survived, because every assertion on the Dir field's
     text went through a helper that applied the same rule. Spelled literally here.
     """
+    from pyfiji.ij1.ij import IJ
+
     d = gd.GenericDialog("t", measure)
     assert d.add_directory_field("Dir:", "C:/a/b").text == "C:/a/b/"
     d2 = gd.GenericDialog("t", measure)
-    assert d2.add_directory_field("Dir:", "C:\\a\\b").text == "C:\\a\\b\\"
+    assert d2.add_directory_field("Dir:", "C:\\a\\b").text == (
+        "C:\\a\\b\\" if IJ.is_windows() else "C:\\a\\b/"
+    )
     d3 = gd.GenericDialog("t", measure)
     assert d3.add_directory_field("Dir:", "C:/a/b/").text == "C:/a/b/"
 

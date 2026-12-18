@@ -302,7 +302,9 @@ def test_function_finder_catalog_and_namespaces():
     assert any(e.name == "Plot.makeHighResolution" for e in built_only)
 
 
-def test_function_finder_filter_open_description_insert_and_seam(app):
+def test_function_finder_filter_open_description_insert_and_seam(app, monkeypatch):
+    import sys
+
     opened = []
     function_finder.show_listener = lambda ff: opened.append(ff)
 
@@ -320,6 +322,7 @@ def test_function_finder_filter_open_description_insert_and_seam(app):
     assert any(e.name == "Overlay.addSelection" for e in matches)
     assert all("overlay.add" in e.name.lower() for e in matches)
 
+    monkeypatch.setattr(sys, "platform", "win32")
     url = finder.open_description("Overlay.addSelection(color)")
     assert url.endswith("/functions.html#Overlay.addSelection")
     assert len(outside.HANDOFFS) == 1

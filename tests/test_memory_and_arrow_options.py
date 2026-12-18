@@ -93,7 +93,10 @@ def test_memory_and_arrow_options_are_registered_and_built():
 
 # -- Memory & Threads... -------------------------------------------------------
 
-def test_memory_and_threads_updates_threads_memory_and_checkboxes(tmp_path):
+def test_memory_and_threads_updates_threads_memory_and_checkboxes(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 8)
     prefs.set_pyfiji_prefs_dir(tmp_path)
     executer.run_with_options(
         "Memory & Threads...",

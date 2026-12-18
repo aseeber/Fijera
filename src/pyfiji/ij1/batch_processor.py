@@ -139,7 +139,7 @@ from pyfiji.ij1.batch_converter import (
     is_directory,
 )
 from pyfiji.ij1.batch_measure import file_list
-from pyfiji.ij1.ij import FILE_SEPARATOR, IJ, get_directory
+from pyfiji.ij1.ij import IJ, get_directory
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.results_table import open_as_string
@@ -437,7 +437,7 @@ def add_separator(path):
     if path == "":                                            # :256
         return path
     if not (path.endswith("/") or path.endswith("\\")):       # :257-258
-        return path + FILE_SEPARATOR                          # :258
+        return path + os.sep                                  # :258
     return path                                               # :259
 
 

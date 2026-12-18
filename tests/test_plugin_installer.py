@@ -408,7 +408,10 @@ def test_mkdir_failure_fallbacks_for_jars_and_tools(
     lib.write_bytes(b"jar")
     tool.write_bytes(b"tool")
 
-    def fail_mkdir(_path):
+    chooser_dir = tmp_path / "fallback"
+    chooser_dir.mkdir()
+
+    def fail_mkdir(*_args, **_kwargs):
         raise OSError("read-only")
 
     monkeypatch.setattr(os, "mkdir", fail_mkdir)
@@ -420,8 +423,6 @@ def test_mkdir_failure_fallbacks_for_jars_and_tools(
     assert calls == []
 
     # Tool `:77`: mkdir fails -> `dir = None` -> falls through to SaveDialog.
-    chooser_dir = tmp_path / "fallback"
-    chooser_dir.mkdir()
     calls = saved_to((str(chooser_dir) + os.sep, "My_Tool.jar"))
     assert plugin_installer.PluginInstaller().install(str(tool)) is True
     assert len(calls) == 1
