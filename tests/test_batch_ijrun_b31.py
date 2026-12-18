@@ -342,7 +342,10 @@ def test_batch_processor_folder_virtual_stack_and_run_test(tmp_path, monkeypatch
     assert bp_test.test_image != 0
     shown_imp = WindowManager.get_image(bp_test.test_image)
     assert shown_imp is not None
-    assert int(shown_imp.plane()[0, 0]) == 245
+    # BatchProcessor.java:464-465 takes raw File.list()[0], which is filesystem-ordered on POSIX.
+    first_name = batch_processor.file_list(str(in_dir))[0]
+    expected_px = 245 if first_name == "a_img.tif" else 205
+    assert int(shown_imp.plane()[0, 0]) == expected_px
 
 
 # ---------------------------------------------------------------------------

@@ -583,6 +583,7 @@ def test_desktop_plumbing_startup_url_dnd_events_wm_text_scaler(tmp_path, monkey
         editor.show_listener = old_ed
     assert opened_ed and opened_ed[0][0] == "hello.ijm"
 
+    monkeypatch.setattr(sys, "platform", "win32")
     macro.set_options("url=[http://example.com/guide/]")
     uo.run("")
     assert "http://example.com/guide" in outside.HANDOFFS[-1].argv
