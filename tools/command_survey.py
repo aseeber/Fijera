@@ -6297,9 +6297,11 @@ def precondition(which, directory):
     _write_other(directory / "o.tif")
 
     cwd = os.getcwd()
+    (ROOT / "build").mkdir(parents=True, exist_ok=True)
     os.chdir(ROOT / "build")                    # so the sample cache is `build/samples`
     prefs.reset()
-    prefs.load()
+    prefs.load(None if prefs.prefs_path() is not None
+               else ROOT / "docs" / "wayfinder" / "ij-prefs-fixture.txt")
     os.chdir(cwd)
 
     # Longest first, sorted rather than asserted — see `_ROOTS`. `<fiji>` is

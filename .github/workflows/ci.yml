@@ -143,7 +143,6 @@ jobs:
             tests/test_samples_repro_b22.py \
             tests/test_macro_table_dialog_b22.py \
             tests/test_plugin_installer.py \
-            tests/test_printer.py \
             tests/test_overlay_r2.py \
             tests/test_macro_string_table_dialog.py \
             tests/test_repo_hygiene.py \
@@ -286,20 +285,14 @@ jobs:
             tests/test_ij_command_dialogs.py \
             tests/test_ij_calibration_options.py \
             tests/test_zarr_reader_integrity.py \
-            tests/test_commands.py \
-            tests/test_composite_image.py \
-            tests/test_dicom.py \
-            tests/test_fft.py \
             tests/test_fitter.py \
             tests/test_generic_dialog.py \
             tests/test_hyper_stack_maker.py \
             tests/test_lut_loader.py \
             tests/test_memory_monitor.py \
-            tests/test_non_blocking_dialogs.py \
             tests/test_prefs.py \
             tests/test_results_table.py \
             tests/test_roi.py \
-            tests/test_roi_decoder.py \
             tests/test_toolbar.py \
             tests/test_undo.py \
             tests/test_opener_missing_file.py \
@@ -359,7 +352,6 @@ jobs:
             tests/test_convert.py \
             tests/test_convert32.py \
             tests/test_image_plus.py \
-            tests/test_roi_bounds.py \
             tests/test_image_math.py \
             tests/test_substack_maker.py \
             tests/test_adjust_rows.py \
@@ -403,7 +395,6 @@ jobs:
             tests/test_interactive_interpreter.py \
             tests/test_import_rows.py \
             tests/test_save_as_dispatcher.py \
-            tests/test_search_row.py \
             tests/test_threshold_adjuster.py \
             tests/test_images_to_stack.py \
             tests/test_compiler_rows.py \

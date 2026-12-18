@@ -45,7 +45,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs
 import image_census as ic
 
-from pyfiji.ij1 import executer, overlay_commands, prefs, roi as roi_module, undo
+from pyfiji.ij1 import analyzer, executer, overlay_commands, prefs, roi as roi_module, undo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
@@ -105,7 +105,9 @@ def _clean(sample_row_state):
     """
     saved = (overlay_commands.default_roi.clone(), overlay_commands.opacity,
              overlay_commands.zero_transparent)
+    analyzer.reset_counter()
     yield
+    analyzer.reset_counter()
     (overlay_commands.default_roi, overlay_commands.opacity,
      overlay_commands.zero_transparent) = saved
 
@@ -1004,16 +1006,16 @@ def test_no_pyfiji_click_reaches_the_alt_arm_and_alt_click_drives_roi_properties
         gd.number_field[0].text = "3"
         gd.was_canceled = False
 
-    saved_alt = IJ.alt_key_down
+    saved_alt = type(IJ).alt_key_down
     saved_measurer = generic_dialog.measurer
     saved_listener = generic_dialog.show_listener
     try:
-        IJ.alt_key_down = lambda: True
+        type(IJ).alt_key_down = lambda self: True
         generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
         generic_dialog.show_listener = _ok_dialog
         executer.run("Add Selection...")
     finally:
-        IJ.alt_key_down = saved_alt
+        type(IJ).alt_key_down = saved_alt
         generic_dialog.measurer = saved_measurer
         generic_dialog.show_listener = saved_listener
 
@@ -1382,17 +1384,17 @@ def test_add_selection_stack_position_checkbox_and_cancel_leave_state_accurate()
         canceled_seen.append(gd.title)
         gd.was_canceled = True
 
-    saved_alt = IJ.alt_key_down
+    saved_alt = type(IJ).alt_key_down
     saved_measurer = generic_dialog.measurer
     saved_listener = generic_dialog.show_listener
     try:
-        IJ.alt_key_down = lambda: True
+        type(IJ).alt_key_down = lambda self: True
         generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
         generic_dialog.show_listener = _cancel
         imp.set_roi(Roi(2, 2, 3, 3))
         executer.run("Add Selection...")
     finally:
-        IJ.alt_key_down = saved_alt
+        type(IJ).alt_key_down = saved_alt
         generic_dialog.measurer = saved_measurer
         generic_dialog.show_listener = saved_listener
     assert canceled_seen == ["Add to Overlay"]

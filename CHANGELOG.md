@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- **GitHub Actions live CI repair (clean-clone audit):** `tools/command_survey.py::precondition` now creates `build/` if absent and falls back to the tracked `docs/wayfinder/ij-prefs-fixture.txt` when no local `~/.imagej/IJ_Prefs.txt` exists; fixed Tier-1 order-dependent state leaks in `tests/test_opener_text_and_scripts.py` (`type(IJ).alt_key_down`), `tests/test_roi_subtypes_serialization_b35.py` (`prefs.keep_arrow_selections`), and `tests/test_overlay_commands.py` (`analyzer.reset_counter()` and `type(IJ).alt_key_down`); pruned `9` pre-`blockio` files (`5` unguarded `build/ij1src` source readers + `4` online `build/samples` fetchers) from Tier-1 CI (`381 -> 372` clean-clone-verified offline files, `11,093 passed` under `w58_7_blockio`; all `9` remain in Tier-2).
+- **Finalized `batch/v0.6.0-cut` Tier-2 `batch-gate` (merged on `main` at `da5ec9a8`):** **`940 s`** (`15m40s`; `884 s` pytest across `19,793/19,793` reconciled tests, `0` unexpected reds, `12` known reds; `43 s` `check_clauses`, `12 s` `check_sweep`, `1 s` `redaction_sweep`; `-80.9%` vs Wave 27's `4,934 s`). Live GitHub Actions `ij-conformance` verified green (`148/148`, `10m18s`).
 
 ## [0.6.0] - 2026-12-18
 

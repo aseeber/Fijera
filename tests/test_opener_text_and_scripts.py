@@ -228,7 +228,7 @@ def test_at_or_above_max_editor_size_routes_to_text_window(tmp_path, windows, fi
 def test_alt_key_down_routes_small_script_to_text_window(tmp_path, windows, monkeypatch):
     py_file = tmp_path / "hello.py"
     py_file.write_text("print(1)\n", encoding="utf-8")
-    monkeypatch.setattr(IJ, "alt_key_down", lambda: True)
+    monkeypatch.setattr(type(IJ), "alt_key_down", lambda self: True)
 
     executer.run_with_options("Open...", f"path=[{py_file}]")
 

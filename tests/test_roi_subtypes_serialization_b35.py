@@ -20,6 +20,7 @@ from pyfiji.ij1 import (
     opener,
     overlay_commands,
     point_tool_options,
+    prefs,
     recorder,
     resizer,
     roi as roi_mod,
@@ -78,9 +79,12 @@ def _clean_b35_state():
     arrow_tool_options._default_head_size = 10.0
     arrow_tool_options._default_double_headed = False
     arrow_tool_options._default_outline = False
+    prev_keep_arrow = prefs.keep_arrow_selections
+    prefs.keep_arrow_selections = False
     IJ.logs.clear()
     _reset_windows()
     yield
+    prefs.keep_arrow_selections = prev_keep_arrow
     macro.set_options(None)
     macro.reset_abort()
     macro.batch_mode = False

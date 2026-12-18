@@ -58,20 +58,14 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_ij_command_dialogs.py",
     "tests/test_ij_calibration_options.py",
     "tests/test_zarr_reader_integrity.py",
-    "tests/test_commands.py",
-    "tests/test_composite_image.py",
-    "tests/test_dicom.py",
-    "tests/test_fft.py",
     "tests/test_fitter.py",
     "tests/test_generic_dialog.py",
     "tests/test_hyper_stack_maker.py",
     "tests/test_lut_loader.py",
     "tests/test_memory_monitor.py",
-    "tests/test_non_blocking_dialogs.py",
     "tests/test_prefs.py",
     "tests/test_results_table.py",
     "tests/test_roi.py",
-    "tests/test_roi_decoder.py",
     "tests/test_toolbar.py",
     "tests/test_undo.py",
     "tests/test_opener_missing_file.py",
@@ -150,7 +144,6 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_convert.py",
     "tests/test_convert32.py",
     "tests/test_image_plus.py",
-    "tests/test_roi_bounds.py",
     "tests/test_image_math.py",
     "tests/test_substack_maker.py",
     "tests/test_adjust_rows.py",
@@ -201,7 +194,6 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_interactive_interpreter.py",
     "tests/test_import_rows.py",
     "tests/test_save_as_dispatcher.py",
-    "tests/test_search_row.py",
     "tests/test_threshold_adjuster.py",
     "tests/test_images_to_stack.py",
     "tests/test_compiler_rows.py",
@@ -511,7 +503,11 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Wave 14 admission: every expected Tier-1 path is in the conftest-derived set. The floor
     # (not `== 172`) lets later admissions land without breaking this check.
     assert {path.removeprefix("tests/") for path in EXPECTED_TIER1_FAST_TESTS} <= files
-    assert len(files) >= 376, f"Tier-1 admission shrank to {len(files)} files"
+    # Clean-clone CI audit (2026-12-18) pruned 9 pre-blockio files from 381 -> 372:
+    # 5 unguarded build/ij1src readers (test_printer, test_commands, test_fft,
+    # test_non_blocking_dialogs, test_search_row) and 4 online build/samples fetchers
+    # (test_composite_image, test_dicom, test_roi_bounds, test_roi_decoder).
+    assert len(files) >= 372, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
