@@ -25,7 +25,6 @@ import command_survey as cs
 
 from pyfiji.ij1 import browser_launcher, executer, outside
 from pyfiji.ij1.ij import IJ, URL2
-from pyfiji.ij1.shortfall import NotTranscribed
 
 JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
         / "ImageJ-1.54p" / "ij" / "plugin"
@@ -164,19 +163,40 @@ def test_the_static_error_flag_is_read_and_never_written():
         browser_launcher.error = False
 
 
-def test_the_mac_arm_refuses_by_naming_the_interpreter(monkeypatch):
-    """`:89-90` is `IJ.runMacro("exec('open', getArgument())", url)` — the macro interpreter.
-
-    The one thing here that refuses, and it refuses on a platform PyFiji is not measured on. Its
-    sentence names the mechanism rather than this class, which is `MECHANISM_GAPS`' rule applied
-    to an arm that has no row behind it — on a Mac all four rows would stop here, so it is the
-    sentence a Mac user reads.
-    """
+def test_the_mac_arm_delegates_through_run_macro_exec_open(monkeypatch):
+    """`:89-90` is `IJ.runMacro("exec('open', getArgument())", url)` via the interpreter."""
+    monkeypatch.setattr(IJ, "is_windows", lambda: False)
     monkeypatch.setattr(IJ, "is_mac_osx", lambda: True)
-    with pytest.raises(NotTranscribed, match=r"ij.macro.Interpreter"):
-        browser_launcher.open_url("http://x")
-    assert outside.HANDOFFS == []
-    assert "BrowserLauncher.java:89-90" in browser_launcher.MAC_ARM_GAP
+    browser_launcher.open_url("http://x")
+    assert outside.HANDOFFS == [
+        outside.Handoff("process", ("open", "http://x"), False, "Functions.java:5210"),
+    ]
+
+
+def test_functions_do_exec_guards_open_rewrite_by_windows(monkeypatch):
+    """`Functions.java:5195-5215`: `exec("open", url)` rewrites only when `IJ.is_windows()`."""
+    from pyfiji.ij1.interpreter import Interpreter
+
+    # Default fixture sets IJ.is_windows() -> True
+    Interpreter().run('exec("open", "http://example.com");')
+    # Non-Windows path preserves ["open", url]
+    monkeypatch.setattr(IJ, "is_windows", lambda: False)
+    Interpreter().run('exec("open", "http://example.com");')
+
+    assert outside.HANDOFFS == [
+        outside.Handoff(
+            "process",
+            ("cmd", "/c", "start", "http://example.com"),
+            False,
+            "Functions.java:5210",
+        ),
+        outside.Handoff(
+            "process",
+            ("open", "http://example.com"),
+            False,
+            "Functions.java:5210",
+        ),
+    ]
 
 
 def test_the_linux_arm_probes_ij1s_eight_browsers_in_ij1s_order(monkeypatch):

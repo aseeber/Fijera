@@ -45,8 +45,8 @@ PyFiji's own command table against `docs/wayfinder/command-inventory.tsv`, **ent
 `tests/test_command_registry.py` is where that now runs, and it is a per-entry pin rather than a
 count — [#157](https://github.com/aseeber/PyFiji/issues/157)'s lesson, one ticket later.
 
-TWO ARMS ARE TRANSCRIBED AND ONE REFUSES, WHICH IS ij1's OWN SPLIT
-==================================================================
+ALL THREE ARMS ARE TRANSCRIBED, WHICH IS ij1's OWN SPLIT
+=========================================================
 `openURL` (`:87-125`) is a three-way platform branch and the three arms are three different
 mechanisms, not three spellings of one:
 
@@ -57,8 +57,10 @@ mechanisms, not three spellings of one:
   blocking the UI.
 * **Linux** (`:104-124`) probes eight browsers with `which` and execs the first that answers. Both
   halves are the process door, so both are transcribed.
-* **macOS** (`:89-90`) is `IJ.runMacro("exec('open', getArgument())", url)` — the *macro
-  interpreter*, which PyFiji does not have. It refuses by name, and only on a Mac.
+* **macOS** (`:89-90`) runs `IJ.run_macro("exec('open', getArgument())", url)` through
+  `ij.macro.Interpreter` and `Functions.do_exec`, which routes through `outside.runtime_exec`
+  without waiting (`Functions.java:5210`). Earlier builds raised `NotTranscribed` here before
+  the macro interpreter existed.
 
 The `error` flag (`:56`, `:61`) is `false` for the life of the process: nothing in 1.54p ever
 assigns it. Transcribed as the field it is rather than dropped, because `run`'s first line reads
@@ -71,16 +73,6 @@ import shutil
 
 from pyfiji.ij1 import outside
 from pyfiji.ij1.ij import IJ, URL2
-from pyfiji.ij1.shortfall import NotTranscribed
-
-#: `openURL`'s macOS arm, and the only thing here that refuses.
-#:
-#: Worded as the mechanism rather than as this class, which is `executer.MECHANISM_GAPS`' rule —
-#: even though it is raised by the arm and never registered, because no *row* is behind it. On
-#: Windows and Linux all four rows run; on a Mac all four would stop here, and the sentence has
-#: to be the one a Mac user reads.
-MAC_ARM_GAP = ("ij.macro.Interpreter, for IJ.runMacro(\"exec('open', getArgument())\") "
-               "(BrowserLauncher.java:89-90)")
 
 #: `private static boolean error`, `BrowserLauncher.java:56` — and nothing in 1.54p writes it.
 #:
@@ -99,7 +91,8 @@ def open_url(url):
     assigned and never read in 1.54p — a named absence rather than a transcribed dead store.
     """
     if IJ.is_mac_osx():                                             # :89
-        raise NotTranscribed(f"PyFiji has no {MAC_ARM_GAP}")        # :90
+        IJ.run_macro("exec('open', getArgument())", url)            # :90
+        return
     if IJ.is_windows():                                             # :91
         cmd = "rundll32 url.dll,FileProtocolHandler " + url         # :92
         if _os_name().startswith("Windows 2000"):                   # :93
@@ -248,8 +241,7 @@ BUILT_LABELS = ("ImageJ Website...", "Dev. Resources...", "Macro Functions...",
 #: `openURL` (`:87-125`) takes `theURL` straight to a platform branch and hands it to
 #: `ij1/outside.py`'s process door — there is no table of accepted values to be outside of,
 #: which is why the claim is true here and false for every one of the other nine classes
-#: [#181](https://github.com/aseeber/PyFiji/issues/181) measured. The one gap the class does
-#: have is the macOS arm (`MAC_ARM_GAP` above), and it is a *platform's* gap rather than an
-#: argument's: on a Mac all five rows refuse and on Windows and Linux all five run, so it
-#: divides the rows not at all.
+#: [#181](https://github.com/aseeber/PyFiji/issues/181) measured. Earlier builds raised
+#: `NotTranscribed` on the macOS arm before the macro interpreter existed; all three platforms now
+#: run (`IJ.run_macro` on macOS, `rundll32` on Windows, browser probe on Linux).
 MENU_ANY_ARGUMENT = "ij.plugin.BrowserLauncher"
