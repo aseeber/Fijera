@@ -320,6 +320,19 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_timeseries_degenerate.py",
     "tests/test_fourier_degenerate.py",
     "tests/test_profiling_spectral_degenerate.py",
+    # Admitted in Stage 20 (W104-1..W104-4, Batch AL): 8 pure-offline zero-Qt Layer-B
+    # degenerate-input suites completing 33/33 (100%) pyfiji.ext module coverage (30 zero-Qt
+    # Layer-B contract/degenerate suites total); verified under both QT_QPA_PLATFORM=offscreen
+    # (--noconftest -W error::RuntimeWarning) and native Windows with w58_7_blockio
+    # (791 passed, 0 skips, < 2.0 s each).
+    "tests/test_denoise_degenerate.py",
+    "tests/test_samples_degenerate.py",
+    "tests/test_optical_flow_degenerate.py",
+    "tests/test_registration_degenerate.py",
+    "tests/test_segmentation_degenerate.py",
+    "tests/test_smlm_degenerate.py",
+    "tests/test_stitching_degenerate.py",
+    "tests/test_tracking_degenerate.py",
 )
 
 
@@ -503,7 +516,9 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # 7 Windows/x86-64-JDK-specific oracle suites (test_avi_reader, test_directory_chooser,
     # test_file_field, test_gaussian_blur, test_image_math, test_image_calculator,
     # test_filters3d). All 16 stay in Tier-2.
-    assert len(files) >= 365, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 20 (Batch AL, Waves 103-105) admitted 8 pure-offline zero-Qt Layer-B
+    # degenerate-input suites (365 -> 373), completing 33/33 pyfiji.ext module coverage.
+    assert len(files) >= 373, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
