@@ -5,6 +5,7 @@ Pure offline, no Qt. Complements tests/test_pipeline_b39.py.
 
 from __future__ import annotations
 
+import math
 import subprocess
 import sys
 
@@ -138,19 +139,15 @@ def test_apostrophe_scalar_value_round_trips(tmp_path):
     assert load_pipeline(path) == {"k": APOSTROPHE}
 
 
-def test_apostrophe_in_inline_list_item_characterization(tmp_path):
-    # Current behavior: the writer leaves "it's" unquoted and the inline-list
-    # splitter treats the apostrophe as an opening quote, swallowing the comma.
+def test_apostrophe_in_inline_list_item_round_trips(tmp_path):
+    # The writer double-quotes "it's", so the inline-list splitter keeps the comma.
     path = save_pipeline({"v": ["a", APOSTROPHE, "b"]}, tmp_path / "a.yaml")
-    assert load_pipeline(path) == {"v": ["a", "it's, b"]}
+    assert load_pipeline(path) == {"v": ["a", "it's", "b"]}
 
 
-def test_apostrophe_in_unquoted_key_characterization(tmp_path):
-    # Current behavior: the unquoted key `it's` hides its own colon from
-    # _find_key_colon, so the loader refuses the line.
+def test_apostrophe_in_key_round_trips(tmp_path):
     path = save_pipeline({APOSTROPHE: 1}, tmp_path / "a.yaml")
-    with pytest.raises(ValueError, match="Expected 'key: value'"):
-        load_pipeline(path)
+    assert load_pipeline(path) == {"it's": 1}
 
 
 def test_special_string_keys_round_trip(tmp_path):
@@ -171,14 +168,29 @@ def test_finite_numbers_and_types_round_trip(tmp_path):
     assert type(out["f"]) is float and type(out["i"]) is int and type(out["t"]) is bool
 
 
-def test_nan_inf_characterization():
-    # Current behavior: non-finite floats are emitted via repr(), which the
-    # loader's float pattern does not accept, so they come back as strings.
-    assert _format_yaml_scalar(float("nan")) == "nan"
-    assert _format_yaml_scalar(float("inf")) == "inf"
-    assert _format_yaml_scalar(float("-inf")) == "-inf"
-    assert _parse_yaml_scalar("nan") == "nan"
-    assert _parse_yaml_scalar("inf") == "inf"
+def test_nan_inf_round_trip(tmp_path):
+    assert _format_yaml_scalar(float("nan")) == ".nan"
+    assert _format_yaml_scalar(float("inf")) == ".inf"
+    assert _format_yaml_scalar(float("-inf")) == "-.inf"
+    assert math.isnan(_parse_yaml_scalar(".nan"))
+    assert _parse_yaml_scalar(".inf") == float("inf")
+    assert _parse_yaml_scalar("+.inf") == float("inf")
+    assert _parse_yaml_scalar("-.inf") == float("-inf")
+    path = save_pipeline(
+        {"a": float("nan"), "b": float("inf"), "c": float("-inf"), "l": [float("nan")]},
+        tmp_path / "f.yaml",
+    )
+    out = load_pipeline(path)
+    assert math.isnan(out["a"]) and math.isnan(out["l"][0])
+    assert out["b"] == float("inf") and out["c"] == float("-inf")
+
+
+@pytest.mark.parametrize("s", [".nan", ".inf", "-.inf", "+.inf", ".NaN", "nan", "inf", "-inf"])
+def test_non_finite_spelled_strings_stay_str(tmp_path, s):
+    path = save_pipeline({"k": s, "l": [s]}, tmp_path / "s.yaml")
+    out = load_pipeline(path)
+    assert out == {"k": s, "l": [s]}
+    assert type(out["k"]) is str
 
 
 def test_saved_yaml_is_lf_only(tmp_path):
