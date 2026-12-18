@@ -1,10 +1,10 @@
 # Code of Conduct
 
-PyFiji adopts the [Contributor Covenant, version 3.0](https://www.contributor-covenant.org/version/3/0/) as its code of conduct. Please read it: it describes the behaviour we expect from everyone who takes part, and the behaviour we will not accept.
+Fijera (formerly PyFiji) adopts the [Contributor Covenant, version 3.0](https://www.contributor-covenant.org/version/3/0/) as its code of conduct. Please read it: it describes the behaviour we expect from everyone who takes part, and the behaviour we will not accept.
 
 ## Where it applies
 
-Everywhere the project lives: this repository's issues, pull requests and discussions, and anywhere you represent PyFiji, including posts about it on the [image.sc forum](https://forum.image.sc/), which also has its own [community guidelines](https://forum.image.sc/faq).
+Everywhere the project lives: this repository's issues, pull requests and discussions, and anywhere you represent Fijera, including posts about it on the [image.sc forum](https://forum.image.sc/), which also has its own [community guidelines](https://forum.image.sc/faq).
 
 ## Reporting
 

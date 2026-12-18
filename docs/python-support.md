@@ -1,6 +1,6 @@
 # Python & Core Dependency Support Policy (SPEC 0)
 
-PyFiji follows [Scientific Python **SPEC 0** — Minimum Supported Dependencies](https://scientific-python.org/specs/spec-0000/) for choosing when minimum supported versions of Python and core scientific packages advance.
+Fijera (formerly PyFiji) follows [Scientific Python **SPEC 0** — Minimum Supported Dependencies](https://scientific-python.org/specs/spec-0000/) for choosing when minimum supported versions of Python and core scientific packages advance.
 
 ## Support windows
 
@@ -9,7 +9,7 @@ Under SPEC 0:
 - **Python**: support is maintained for at least **3 years** (36 months) after a Python minor release's initial release date.
 - **Core scientific packages** (such as NumPy): support is maintained for at least **2 years** (24 months) after a core package minor release's initial release date.
 
-Minimum supported versions are only raised in minor or major PyFiji releases, never in patch releases, and are always declared in [`pyproject.toml`](../pyproject.toml).
+Minimum supported versions are only raised in minor or major Fijera releases, never in patch releases, and are always declared in [`pyproject.toml`](../pyproject.toml).
 
 ## Current baseline (`pyproject.toml`)
 
@@ -18,13 +18,13 @@ The current declared floors in [`pyproject.toml`](../pyproject.toml) are:
 | Package | Declared floor | Notes |
 | --- | --- | --- |
 | Python | `>=3.10` | Tested in CI on Python 3.10 and 3.12 across Windows, macOS, and Linux |
-| `numpy` | `>=1.24` | Core array storage and zero-copy `pyfiji.api` bridge |
-| `PySide6-Essentials` | `>=6.5` | GUI layer (`pyfiji.ui`); `!=6.12.0` on Linux Python `<3.11` |
+| `numpy` | `>=1.24` | Core array storage and zero-copy `fijera.api` / `pyfiji.api` bridge |
 | `tifffile` | `>=2023.7.10` | TIFF / OME-TIFF I/O |
 | `Pillow` | `>=10` | JPEG, GIF, and PNG decoding |
 | `simplejpeg` | `>=1.9` | 4:4:0 JPEG chroma upsampling parity |
+| `PySide6-Essentials` *(optional `[gui]` extra)* | `>=6.5` | Optional desktop GUI layer (`fijera.ui` / `pyfiji.ui`; not required for headless `pip install fijera`; `!=6.12.0` on Linux Python `<3.11`) |
 
-Optional dependency extras (`[codecs]`, `[formats]`, `[packaging]`, `[dev]`) follow the same lower-bound floor convention in [`pyproject.toml`](../pyproject.toml).
+Optional dependency extras (`[gui]`, `[codecs]`, `[formats]`, `[packaging]`, `[all]`, `[dev]`) follow the same lower-bound floor convention in [`pyproject.toml`](../pyproject.toml).
 
 ## Lower-bound floors without upper caps
 
@@ -32,7 +32,7 @@ Per [ADR 0015](adr/0015-evidence-for-another-implementation.md) and [`pyproject.
 
 ## Verification
 
-- **CI matrix**: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) tests PyFiji on `ubuntu-latest`, `macos-latest`, and `windows-latest` with Python `3.10` and `3.12`.
+- **CI matrix**: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) tests Fijera on `ubuntu-latest`, `macos-latest`, and `windows-latest` with Python `3.10` and `3.12`.
 - **Pre-release gate**: [`packaging/release_check.py`](../packaging/release_check.py) validates version consistency, governance and license files, one-folder prerequisites, display-free imports, and headless CLI smoke checks (with `tomli` fallback on Python 3.10).
 - **Hygiene gate**: `tests/test_repo_hygiene.py` checks that `docs/python-support.md` stays aligned with `pyproject.toml`'s `requires-python` and `numpy` floor.
 

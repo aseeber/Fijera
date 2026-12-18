@@ -1,11 +1,11 @@
 name: Differs from Fiji
-description: PyFiji gives a different result, dialog or behaviour from Fiji for the same input.
+description: Fijera gives a different result, dialog or behaviour from Fiji for the same input.
 labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        PyFiji aims to behave like ImageJ 1.x as Fiji runs it; the reference is Fiji 2.14.0 with ImageJ 1.54p.
+        Fijera (formerly PyFiji) aims to behave like ImageJ 1.x as Fiji runs it; the reference is Fiji 2.14.0 with ImageJ 1.54p.
         A side-by-side comparison is the most useful report this project can get. Thank you!
   - type: textarea
     id: command
@@ -29,16 +29,16 @@ body:
     validations:
       required: true
   - type: textarea
-    id: pyfiji
+    id: fijera
     attributes:
-      label: What PyFiji does
-      description: PyFiji's result for the same input, in the same form.
+      label: What Fijera does
+      description: Fijera's result for the same input, in the same form.
     validations:
       required: true
   - type: textarea
     id: info
     attributes:
-      label: Output of `pyfiji --info --json`
+      label: Output of `fijera --info --json`
       description: Check it for anything private, such as folder paths, before pasting.
       render: json
     validations:
