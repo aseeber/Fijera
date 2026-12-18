@@ -283,8 +283,8 @@ def test_live_switching_updates_windows(app, main):
     main.toggle_theme()
     assert theme.current_theme() is theme.DARK_THEME
     for w in (win, stack):
-        assert str(theme.DARK_THEME.image_window_bg) in w.styleSheet().replace(" ", "").replace(
-            "rgb(", "(") or "rgb" + str(theme.DARK_THEME.image_window_bg) in w.styleSheet()
+        assert f"rgb{theme.DARK_THEME.image_window_bg}" in w.styleSheet()
+    assert main._toggle_theme.key().toString() == "Alt+Shift+T"
     assert _rgb(QApplication.palette().color(QPalette.Window)) == theme.DARK_THEME.palette_window
     assert _rgb(main.status.palette().color(QPalette.WindowText)) == theme.DARK_THEME.status_text
     main.set_theme("light", persist=True)

@@ -755,6 +755,27 @@ def apply_theme(mode: str, app=None, *, persist: bool = False,
     return spec
 
 
+def build_theme_context_menu(parent, *, style, font, on_select):
+    """Build a fresh checkable `QMenu` of the three theme modes (never added to the bar)."""
+    from PySide6.QtGui import QActionGroup
+    from PySide6.QtWidgets import QMenu
+
+    menu = QMenu(parent)
+    menu.setStyle(style)
+    menu.setFont(font)
+    group = QActionGroup(menu)
+    group.setExclusive(True)
+    current = current_mode()
+    for label, mode in (("Light (Classic Fiji)", "light"), ("Dark", "dark"),
+                        ("Follow System", "system")):
+        act = menu.addAction(label)
+        act.setCheckable(True)
+        act.setChecked(mode == current)
+        group.addAction(act)
+        act.triggered.connect(lambda _checked=False, m=mode: on_select(m))
+    return menu
+
+
 def reset_theme(app=None, *, clear_snapshot: bool = False) -> None:
     """Back to Light, with no subscribers' callbacks fired."""
     global _current_mode, _current_spec, _initial_os_palette, _initial_style_name, _initial_color_scheme

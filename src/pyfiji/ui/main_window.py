@@ -10,8 +10,8 @@ import sys
 import threading
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMenu, QMenuBar, QVBoxLayout, QWidget
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import ext, fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (
@@ -598,20 +598,12 @@ class MainWindow(QWidget):
 
     def _build_theme_context_menu(self):
         """A fresh `QMenu` of the three modes. **Never added to the menu bar.**"""
-        menu = QMenu(self)
-        menu.setStyle(self.menu_style)
-        menu.setFont(self.menu_font)
-        group = QActionGroup(menu)
-        group.setExclusive(True)
-        current = theme.current_mode()
-        for label, mode in (("Light (Classic Fiji)", "light"), ("Dark", "dark"),
-                            ("Follow System", "system")):
-            act = menu.addAction(label)
-            act.setCheckable(True)
-            act.setChecked(mode == current)
-            group.addAction(act)
-            act.triggered.connect(lambda _checked=False, m=mode: self.set_theme(m))
-        return menu
+        return theme.build_theme_context_menu(
+            self,
+            style=self.menu_style,
+            font=self.menu_font,
+            on_select=self.set_theme,
+        )
 
     def _show_theme_menu(self, widget, pos):
         menu = self._build_theme_context_menu()

@@ -328,14 +328,14 @@ about $1.40 of model calls. Record the Antigravity numbers in the same columns.
 
 ## 8. What to do next (`v0.6.0`+)
 
-**Current state (Batch AM, Waves 106–107):** the desktop app has Light / Dark / Follow System theme support. `--theme light|dark|system`, `FIJERA_THEME` and a saved `.fijera.theme` preference in `PyFiji_Prefs.txt` select the mode, and `Alt+Shift+T` or the right-click menu on the menu bar or status bar switches it live. `pyfiji/ui/theme.py` is the one new module, so `port_barrier` moves `MODULES` `385 -> 386` (`8,996` definitions; `75` refusing, `8` whole-body; barrier census `1165/1800/10`). Tier-1 CI Stage 21 is `373 -> 374`.
+**Current state (Batch AM, Waves 106–107):** the desktop app has Light / Dark / Follow System theme support. `--theme light|dark|system`, `FIJERA_THEME` and a saved `.fijera.theme` preference in `PyFiji_Prefs.txt` select the mode, and `Alt+Shift+T` or the right-click menu on the menu bar or status bar switches it live. `pyfiji/ui/theme.py` is the one new module, so `port_barrier` moves `MODULES` `385 -> 386` (`8,997` definitions; `75` refusing, `8` whole-body; barrier census `1165/1800/10`). Tier-1 CI Stage 21 is `373 -> 374`.
 
 1. **Close `#201` in an attended desktop session:** re-drive the 7 menu-geometry / Qt-origin
    reference tables in `.claude/ralph/known-red.txt` against `C:\Utility\Fiji.app` (with
    `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` present) and investigate the 2 `jjs` retake scripts in
    `tests/test_launch_provenance.py` (`measuring.md` §1).
 2. **Retire remaining Layer-A refusals:** `75` `NotTranscribed` `def`s remain as of Waves 82–85
-   (`8` whole-body, `67` branch across `386` modules / `8,996` defs as of Wave 107; down from `81/8` after Batch
+   (`8` whole-body, `67` branch across `386` modules / `8,997` defs as of Wave 107; down from `81/8` after Batch
    AF's 6 IJ1-oracle-verified branch retirements, lifting the barrier census from `1164/1801/10`
    to `1165/1800/10`). The Wave 45 count was `81` (`8` whole-body), down from `83/8` after the
    Wave 17 ZIP64 parity work. Check the

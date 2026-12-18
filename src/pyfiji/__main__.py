@@ -184,7 +184,7 @@ def collect_info(
 
     plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
     ep_plugins = _discover_entry_point_plugins()
-    # Neither `prefs.load()` nor Qt: the saved key is scanned straight off disk.
+    # Neither preference loading nor Qt: the saved key is scanned straight off disk.
     theme_mode, theme_source = theme.configured_theme_mode(
         cli_theme=theme_override, no_prefs=no_prefs, load_from_disk=True
     )
