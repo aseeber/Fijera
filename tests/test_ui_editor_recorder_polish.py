@@ -13,7 +13,7 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut, QTextCursor
-from PySide6.QtWidgets import QComboBox, QLabel, QPushButton
+from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QPushButton
 
 from pyfiji.ij1 import editor, executer, macro, menus, program, recorder
 from pyfiji.ij1.ij import IJ
@@ -23,6 +23,13 @@ from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.editor import Editor
 from pyfiji.ui.recorder import RecorderWindow
+
+
+@pytest.fixture(scope="module")
+def app():
+    """Return the active `QApplication`, supporting `--noconftest` runs."""
+    inst = QApplication.instance()
+    return inst if inst is not None else QApplication([])
 
 
 @pytest.fixture(autouse=True)
