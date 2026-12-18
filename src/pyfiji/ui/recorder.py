@@ -64,6 +64,8 @@ not: a click on `Record...` builds this window and stops, so the row's mechanism
 window and naming anything behind it would have filed the row under something it reaches
 only afterwards.
 """
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -165,12 +167,15 @@ class RecorderWindow(PlugInFrame):
                                        ij1_fonts.MONO_FONT_FAMILIES))        # :90
         # `:91`'s `if (IJ.isLinux()) textArea.setBackground(Color.white)` is ADR 0001's
         # Windows arm, so there is nothing to set.
-        # `:93-104`'s `KeyAdapter` runs `runCode()` on Ctrl+R, which is the *Run* button's
-        # absence reached by a second door; not wired, and named with the button.
+        # `:93-104`'s `KeyAdapter` runs `runCode()` on Ctrl+R, bound below via `QShortcut`.
 
         layout = QVBoxLayout(self)                               # :60, BorderLayout
         layout.addWidget(panel)                                  # :88, add("North", panel)
         layout.addWidget(self.text_area)                         # :92, add("Center", ...)
+
+        self._run_shortcut = QShortcut(QKeySequence("Ctrl+R"), self)   # :93-104
+        self._run_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self._run_shortcut.activated.connect(self._run_code)
 
         # `:105`'s `GUI.scale(this)` is ADR 0001's 1.0 scale, so it is the identity.
         self._pack()                                             # :106
@@ -342,6 +347,8 @@ class RecorderWindow(PlugInFrame):
         method that is not arithmetic, and dropping it would make a Ctrl+R look like it did
         nothing.
         """
+        from pyfiji.ij1.interpreter import MacroCanceled, MacroError
+
         text = self.text_area.toPlainText()
         cursor = self.text_area.textCursor()
         span = recorder.selection_to_run(text, cursor.selectionStart(),
@@ -353,7 +360,13 @@ class RecorderWindow(PlugInFrame):
         cursor.setPosition(start)                                    # :952
         cursor.setPosition(end, cursor.MoveMode.KeepAnchor)          # :953
         self.text_area.setTextCursor(cursor)
-        recorder.run_code(text[start:end], self.file_name.text())    # :955-965
+        try:
+            recorder.run_code(text[start:end], self.file_name.text())    # :955-965
+        except MacroError as exc:
+            IJ.error("Macro Error", exc.detail())
+            return
+        except MacroCanceled:
+            return
 
     # -- PlugInFrame's two overrides ---------------------------------------
     def close(self):
