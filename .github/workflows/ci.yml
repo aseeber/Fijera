@@ -649,9 +649,7 @@ jobs:
       - name: Run --doctor on a generated macro snippet
         shell: bash
         run: |
-          printf 'run("Bio-Formats Importer", "open=/data/cell.nd2");
-run("Gaussian Blur...", "sigma=2");
-' > snippet.ijm
+          printf '%s\n' 'run("Bio-Formats Importer", "open=/data/cell.nd2");' 'run("Gaussian Blur...", "sigma=2");' > snippet.ijm
           fijera --doctor snippet.ijm
           fijera --doctor snippet.ijm --json
 
