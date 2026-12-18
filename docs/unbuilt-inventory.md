@@ -151,11 +151,12 @@ still raised `NotTranscribed` (`8` whole-body, `67` branch), and the barrier cen
 Finalized Batch AO Tier-2 `batch-gate` (verifying Batch AM + AN + AO at `4e72eeda`): **`907 s`**
 (`15m07s`, `20,675/20,675` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
 
-Batch `batch/overnight-polish` (Wave 112, 2026-12-18): the `port_barrier` census continues across
-`387` modules and rises `9,036 -> 9,110` definitions, while Wave 112 retired 3 branch-level
-refusals (`75 -> 72` refusing definitions: `8` whole-body, `64` branch; barrier census `1165`
-built, `1800` refuses, `10` unresolved over `2,975` methods). The `batch/overnight-polish` Tier-2
-`batch-gate` total will be stamped at final closeout.
+Batch `batch/overnight-polish` (Waves 112–115, 2026-12-18): the `port_barrier` census continues across
+`387` modules and rises `9,036 -> 9,122` definitions (`+12` API/ext exports across Waves 114–115),
+while Wave 112 retired 3 branch-level refusals (`75 -> 72` refusing definitions: `8` whole-body,
+`64` branch; barrier census `1165` built, `1800` refuses, `10` unresolved over `2,975` methods).
+Finalized `batch/overnight-polish` Tier-2 `batch-gate` (at `1445b78c`): **`918 s`** (`15m18s`,
+`20,770/20,770` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
