@@ -149,7 +149,8 @@ def _gaussian_kernel_1d(sigma: float, radius: int | None = None) -> np.ndarray:
     """Construct a normalized 1D Gaussian kernel."""
     r = int(radius) if radius is not None else max(1, int(math.ceil(3.5 * sigma)))
     x = np.arange(-r, r + 1, dtype=np.float64)
-    k = np.exp(-0.5 * (x / sigma) ** 2)
+    with np.errstate(over="ignore"):
+        k = np.exp(-0.5 * (x / sigma) ** 2)
     s = float(np.sum(k))
     return k / s if s > 0.0 else np.array([1.0], dtype=np.float64)
 
@@ -316,30 +317,31 @@ def optical_flow_lk(
         raise ValueError(f"tau must be finite and >= 0; got {tau!r}")
 
     f0, f1 = _extract_frame_pair(frame0, frame1)
-    if sig > 0.0:
-        f0 = _gaussian_blur_2d(f0, sig)
-        f1 = _gaussian_blur_2d(f1, sig)
+    with np.errstate(invalid="ignore", over="ignore"):
+        if sig > 0.0:
+            f0 = _gaussian_blur_2d(f0, sig)
+            f1 = _gaussian_blur_2d(f1, sig)
 
-    iy, ix, it = _midpoint_spatiotemporal_gradients(f0, f1)
+        iy, ix, it = _midpoint_spatiotemporal_gradients(f0, f1)
 
-    sxx = _gaussian_window_2d(ix * ix, w_rad)
-    syy = _gaussian_window_2d(iy * iy, w_rad)
-    sxy = _gaussian_window_2d(ix * iy, w_rad)
-    sxt = _gaussian_window_2d(ix * it, w_rad)
-    syt = _gaussian_window_2d(iy * it, w_rad)
+        sxx = _gaussian_window_2d(ix * ix, w_rad)
+        syy = _gaussian_window_2d(iy * iy, w_rad)
+        sxy = _gaussian_window_2d(ix * iy, w_rad)
+        sxt = _gaussian_window_2d(ix * it, w_rad)
+        syt = _gaussian_window_2d(iy * it, w_rad)
 
-    trace = sxx + syy
-    diff = sxx - syy
-    disc = np.sqrt(np.maximum(0.0, diff * diff + 4.0 * sxy * sxy))
-    lam_min = 0.5 * (trace - disc)
-    det = sxx * syy - sxy * sxy
+        trace = sxx + syy
+        diff = sxx - syy
+        disc = np.sqrt(np.maximum(0.0, diff * diff + 4.0 * sxy * sxy))
+        lam_min = 0.5 * (trace - disc)
+        det = sxx * syy - sxy * sxy
 
-    det_floor = max(1e-15, tau_val * tau_val)
-    valid = (lam_min >= tau_val) & (det > det_floor)
+        det_floor = max(1e-15, tau_val * tau_val)
+        valid = (lam_min >= tau_val) & (det > det_floor)
 
-    safe_det = np.where(valid, det, 1.0)
-    vx = np.where(valid, (-syy * sxt + sxy * syt) / safe_det, 0.0)
-    vy = np.where(valid, (sxy * sxt - sxx * syt) / safe_det, 0.0)
+        safe_det = np.where(valid, det, 1.0)
+        vx = np.where(valid, (-syy * sxt + sxy * syt) / safe_det, 0.0)
+        vy = np.where(valid, (sxy * sxt - sxx * syt) / safe_det, 0.0)
     return np.stack((vy, vx), axis=0).astype(np.float64, copy=False)
 
 
@@ -367,41 +369,42 @@ def optical_flow_hs(
         raise ValueError(f"sigma must be finite and >= 0; got {sigma!r}")
 
     f0, f1 = _extract_frame_pair(frame0, frame1)
-    if sig > 0.0:
-        f0 = _gaussian_blur_2d(f0, sig)
-        f1 = _gaussian_blur_2d(f1, sig)
+    with np.errstate(invalid="ignore", over="ignore"):
+        if sig > 0.0:
+            f0 = _gaussian_blur_2d(f0, sig)
+            f1 = _gaussian_blur_2d(f1, sig)
 
-    iy, ix, it = _midpoint_spatiotemporal_gradients(f0, f1)
-    g2 = ix * ix + iy * iy
-    mean_g2 = float(np.mean(g2))
-    if mean_g2 <= 1e-15:
-        return np.zeros((2, f0.shape[0], f0.shape[1]), dtype=np.float64)
+        iy, ix, it = _midpoint_spatiotemporal_gradients(f0, f1)
+        g2 = ix * ix + iy * iy
+        mean_g2 = float(np.mean(g2))
+        if mean_g2 <= 1e-15:
+            return np.zeros((2, f0.shape[0], f0.shape[1]), dtype=np.float64)
 
-    # Scale smoothness weight by characteristic gradient energy for intensity-range invariance.
-    lam = 4.0 * alpha_val * mean_g2
-    denom = np.maximum(lam + g2, 1e-15)
+        # Scale smoothness weight by characteristic gradient energy for intensity-range invariance.
+        lam = 4.0 * alpha_val * mean_g2
+        denom = np.maximum(lam + g2, 1e-15)
 
-    h, w = f0.shape
-    pvy = np.zeros((h + 2, w + 2), dtype=np.float64)
-    pvx = np.zeros((h + 2, w + 2), dtype=np.float64)
-    prev_vy = np.zeros_like(f0, dtype=np.float64)
-    prev_vx = np.zeros_like(f0, dtype=np.float64)
-    omega = 1.5
+        h, w = f0.shape
+        pvy = np.zeros((h + 2, w + 2), dtype=np.float64)
+        pvx = np.zeros((h + 2, w + 2), dtype=np.float64)
+        prev_vy = np.zeros_like(f0, dtype=np.float64)
+        prev_vx = np.zeros_like(f0, dtype=np.float64)
+        omega = 1.5
 
-    for _ in range(iters):
-        _sync_pad_reflect_1px(pvy)
-        _sync_pad_reflect_1px(pvx)
-        _hs_sor_step(pvy, pvx, iy, ix, it, denom, omega)
-        cur_vy = pvy[1 : h + 1, 1 : w + 1]
-        cur_vx = pvx[1 : h + 1, 1 : w + 1]
-        delta = max(
-            float(np.max(np.abs(cur_vx - prev_vx))),
-            float(np.max(np.abs(cur_vy - prev_vy))),
-        )
-        np.copyto(prev_vy, cur_vy)
-        np.copyto(prev_vx, cur_vx)
-        if tol_val > 0.0 and delta < tol_val:
-            break
+        for _ in range(iters):
+            _sync_pad_reflect_1px(pvy)
+            _sync_pad_reflect_1px(pvx)
+            _hs_sor_step(pvy, pvx, iy, ix, it, denom, omega)
+            cur_vy = pvy[1 : h + 1, 1 : w + 1]
+            cur_vx = pvx[1 : h + 1, 1 : w + 1]
+            delta = max(
+                float(np.max(np.abs(cur_vx - prev_vx))),
+                float(np.max(np.abs(cur_vy - prev_vy))),
+            )
+            np.copyto(prev_vy, cur_vy)
+            np.copyto(prev_vx, cur_vx)
+            if tol_val > 0.0 and delta < tol_val:
+                break
 
     return np.stack((prev_vy, prev_vx), axis=0).astype(np.float64, copy=False)
 
@@ -465,7 +468,8 @@ def _bilinear_sample_2d(
         w01 = (1.0 - fy) * fx
         w10 = fy * (1.0 - fx)
         w11 = fy * fx
-        out = w00 * v00 + w01 * v01 + w10 * v10 + w11 * v11
+        with np.errstate(invalid="ignore", over="ignore"):
+            out = w00 * v00 + w01 * v01 + w10 * v10 + w11 * v11
     else:
         raise ValueError(f"order must be 0 or 1; got {order!r}")
 
@@ -577,6 +581,13 @@ def warp_flow_2d(
     if mode not in _VALID_WARP_MODES:
         raise ValueError(f"mode must be one of {_VALID_WARP_MODES}; got {mode!r}")
     cval_f = float(cval)
+    src_kind = (
+        np.dtype(image.planes.dtype).kind
+        if isinstance(image, ImagePlus)
+        else np.asarray(image).dtype.kind
+    )
+    if mode == "constant" and src_kind in ("i", "u", "b") and not math.isfinite(cval_f):
+        raise ValueError("cval must be finite for integer/bool images")
 
     if isinstance(image, ImagePlus):
         nT, nZ, nC, h, w = image.planes.shape
@@ -842,27 +853,33 @@ def piv_flow(
 
     for iy, y0 in enumerate(y_starts):
         for ix, x0 in enumerate(x_starts):
-            w0 = f0[y0 : y0 + bsize, x0 : x0 + bsize]
-            mean0 = float(np.sum(weights * w0)) / w_sum
-            dw0 = w0 - mean0
-            e0 = float(np.sum(weights * dw0 * dw0))
-            if e0 <= 1e-12:
-                continue
+            with np.errstate(invalid="ignore", over="ignore"):
+                w0 = f0[y0 : y0 + bsize, x0 : x0 + bsize]
+                mean0 = float(np.sum(weights * w0)) / w_sum
+                dw0 = w0 - mean0
+                e0 = float(np.sum(weights * dw0 * dw0))
+                if e0 <= 1e-12:
+                    continue
 
-            kern = weights * dw0
-            s_patch = f1_pad[y0 : y0 + fft_n, x0 : x0 + fft_n]
+                kern = weights * dw0
+                s_patch = f1_pad[y0 : y0 + fft_n, x0 : x0 + fft_n]
 
-            spec_k_conj = np.conj(np.fft.rfft2(kern, s=(fft_n, fft_n)))
-            spec_s1 = np.fft.rfft2(s_patch, s=(fft_n, fft_n))
-            spec_s2 = np.fft.rfft2(s_patch * s_patch, s=(fft_n, fft_n))
+                spec_k_conj = np.conj(np.fft.rfft2(kern, s=(fft_n, fft_n)))
+                spec_s1 = np.fft.rfft2(s_patch, s=(fft_n, fft_n))
+                spec_s2 = np.fft.rfft2(s_patch * s_patch, s=(fft_n, fft_n))
 
-            num = np.fft.irfft2(spec_s1 * spec_k_conj, s=(fft_n, fft_n))[:span, :span]
-            sum_s1 = np.fft.irfft2(spec_s1 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
-            sum_s2 = np.fft.irfft2(spec_s2 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
+                num = np.fft.irfft2(spec_s1 * spec_k_conj, s=(fft_n, fft_n))[:span, :span]
+                sum_s1 = np.fft.irfft2(spec_s1 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
+                sum_s2 = np.fft.irfft2(spec_s2 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
 
-            e1 = np.maximum(0.0, sum_s2 - (sum_s1 * sum_s1) / w_sum)
-            denom = np.sqrt(e0 * e1)
-            sub_cc = np.where(denom > 1e-12, num / denom, 0.0)
+                e1 = np.maximum(0.0, sum_s2 - (sum_s1 * sum_s1) / w_sum)
+                denom = np.sqrt(e0 * e1)
+                sub_cc = np.divide(
+                    num,
+                    denom,
+                    out=np.zeros_like(num, dtype=np.float64),
+                    where=denom > 1e-12,
+                )
 
             py, px = np.unravel_index(int(np.argmax(sub_cc)), sub_cc.shape)
             peak_corr = float(sub_cc[py, px])
