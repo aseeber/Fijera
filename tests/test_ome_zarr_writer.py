@@ -277,6 +277,22 @@ def test_build_metadata_3d_z_stack_and_pyramid_scales() -> None:
     assert [d["path"] for d in ms_tiny["datasets"]] == ["0", "1", "2"]
 
 
+def test_build_metadata_odd_size_pyramid_scale_preserves_2x_block_spacing() -> None:
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.5
+    cal.set_unit("mm")
+    imp = api.from_numpy(np.zeros((5, 7), dtype=np.uint8), title="odd", calibration=cal)
+
+    ms, _ = zarr_writer.build_ome_ngff_metadata(imp, levels=3)
+    scales = [d["coordinateTransformations"][0]["scale"] for d in ms["datasets"]]
+    # _downsample_2x_array crops odd trailing pixels and applies 2x2 block pooling, so true
+    # physical voxel spacing doubles (2**lvl) at every level regardless of odd image dimensions.
+    assert scales[0] == [0.5, 0.25]
+    assert scales[1] == [1.0, 0.5]
+    assert scales[2] == [2.0, 1.0]
+
+
 def test_build_metadata_5d_tczyx_composite_luts_active_and_windows() -> None:
     cube = np.zeros((2, 4, 3, 12, 16), dtype=np.uint16)
     cube[:, :, 0] = 100

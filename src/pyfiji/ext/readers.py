@@ -18,6 +18,7 @@ This module sits on the extension side of PyFiji's one-way import boundary:
 """
 from __future__ import annotations
 
+import ast
 import bz2
 import gzip
 import importlib
@@ -2720,9 +2721,32 @@ def _inspect_fits_metadata(p: pathlib.Path) -> dict[str, Any]:
 
 
 def _read_npy_header_info(stream: Any) -> tuple[list[int], str]:
-    version = np.lib.format.read_magic(stream)
-    shape, _fortran, dtype = np.lib.format._read_array_header(stream, version)
-    return [int(d) for d in shape], str(np.dtype(dtype).name)
+    major, minor = np.lib.format.read_magic(stream)
+    if (major, minor) not in ((1, 0), (2, 0), (3, 0)):
+        raise ValueError(f"unsupported NPY format version {major}.{minor}")
+    len_size, len_fmt = (2, "<H") if major == 1 else (4, "<I")
+    raw_len = stream.read(len_size)
+    if len(raw_len) != len_size:
+        raise ValueError("truncated NPY header length")
+    (header_len,) = struct.unpack(len_fmt, raw_len)
+    if header_len > 10_000:
+        raise ValueError(f"NPY header length {header_len} exceeds 10000-byte limit")
+    raw = stream.read(header_len)
+    if len(raw) != header_len:
+        raise ValueError("truncated NPY header")
+    try:
+        header = ast.literal_eval(raw.decode("utf-8" if major == 3 else "latin1"))
+        if not isinstance(header, dict) or "shape" not in header or "descr" not in header:
+            raise ValueError("NPY header lacks 'shape' and 'descr'")
+        raw_shape = header["shape"]
+        if not isinstance(raw_shape, tuple) or any(
+            not isinstance(d, int) or isinstance(d, bool) or d < 0 for d in raw_shape
+        ):
+            raise ValueError(f"invalid NPY shape: {raw_shape!r}")
+        dtype = np.lib.format.descr_to_dtype(header["descr"])
+    except (SyntaxError, ValueError, TypeError, RecursionError, UnicodeDecodeError) as exc:
+        raise ValueError(f"malformed NPY header: {exc}") from exc
+    return [int(d) for d in raw_shape], str(np.dtype(dtype).name)
 
 
 def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:

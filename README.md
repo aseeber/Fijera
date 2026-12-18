@@ -13,7 +13,7 @@
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.5.0).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 32-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported for compatibility in `v0.5.0`.)
+> **Status: alpha (v0.6.0).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 33-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported for compatibility in `v0.6.0`.)
 
 ## Why Fijera?
 
@@ -85,7 +85,7 @@ executing the macro. It flags dynamic calls, unsupported commands and formats, a
 optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first, then
 `czifile`, which is included in `fijera[formats]`.
 
-Until `v0.5.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
+Until `v0.6.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
 ```bash
 pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git"
@@ -289,7 +289,7 @@ python workflows/run.py 8 10   # run specific workflows
 For real-world `.ijm` macro coverage, run the **240-macro** in-repo regression benchmark
 corpus (**240/240 passing** in the frozen snapshot). The snapshot's ImageJ 1.54p
 conformance run recorded 153 exact matches, 7 divergences, 11 errors, and 69 blocked
-cases across 240 specs, plus 149/149 portable 3-jar CI specs. See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
+cases across 240 specs, plus 148/148 portable 3-jar CI specs. See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -331,7 +331,7 @@ For users:
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
-- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and launch announcement drafts
+- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.6.0.md`](docs/releases/v0.6.0.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.6.0` / `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and launch announcement drafts
 - [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** in-repo regression `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
 
 For contributors:

@@ -15,6 +15,8 @@ def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
 
+    assert "## [0.6.0] - 2026-12-18" in text
+    assert text.index("## [0.6.0]") < text.index("## [0.5.0]")
     assert "## [0.5.0] - 2026-12-07" in text
     assert "## [0.4.0] - 2026-11-27" in text
     assert "## [0.3.0] - 2026-11-25" in text
@@ -78,7 +80,7 @@ def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
 
 def test_release_notes_and_imagesc_announcement_draft():
     """docs/releases/v0.2.0.md through v0.5.0.md have release notes, Image.sc draft, and notices."""
-    for version in ("v0.2.0", "v0.3.0", "v0.4.0", "v0.5.0"):
+    for version in ("v0.2.0", "v0.3.0", "v0.4.0", "v0.5.0", "v0.6.0"):
         notes_path = ROOT / "docs" / "releases" / f"{version}.md"
         assert notes_path.is_file(), f"missing {notes_path}"
         raw = notes_path.read_bytes()
@@ -88,7 +90,7 @@ def test_release_notes_and_imagesc_announcement_draft():
 
         assert f"GitHub Release Notes (`{version}`)" in text
         assert "Image.sc Community Announcement Draft" in text
-        if version == "v0.5.0":
+        if version in ("v0.5.0", "v0.6.0"):
             assert "Fijera" in text
             assert "pip install fijera" in text
             assert 'pip install "fijera[codecs,formats]"' in text
@@ -176,6 +178,26 @@ def test_release_notes_and_imagesc_announcement_draft():
             f"docs/releases/v0.5.0.md must avoid overclaim {overclaim!r}"
         )
 
+    v060_text = (ROOT / "docs" / "releases" / "v0.6.0.md").read_text(encoding="utf-8")
+    for expected in (
+        "docs/python-api.md",
+        "docs/validation.md",
+        "docs/unbuilt-inventory.md",
+        "Fijera",
+        "fijera-0.6.0-py3-none-any.whl",
+        "423",
+        "240/240",
+        "153/240",
+        "148/148",
+        "2989f9ce",
+        "packaging/conda-recipe/meta.yaml",
+    ):
+        assert expected in v060_text, f"docs/releases/v0.6.0.md missing {expected!r}"
+    for overclaim in ("pixel for pixel", "Fiji replacement"):
+        assert overclaim.lower() not in v060_text.lower(), (
+            f"docs/releases/v0.6.0.md must avoid overclaim {overclaim!r}"
+        )
+
 
 def test_scripting_guide_documents_all_three_surfaces():
     """docs/scripting.md exists, uses LF endings, and covers macros, `ij.*`, and `fijera.api`."""
@@ -227,6 +249,7 @@ def test_readme_links_and_release_highlights():
 
     for target in (
         "CHANGELOG.md",
+        "docs/releases/v0.6.0.md",
         "docs/releases/v0.5.0.md",
         "docs/releases/v0.4.0.md",
         "docs/releases/v0.3.0.md",
@@ -261,6 +284,7 @@ def test_readme_links_and_release_highlights():
     # Existing docs/example targets on disk resolve cleanly
     for rel in (
         "CHANGELOG.md",
+        "docs/releases/v0.6.0.md",
         "docs/releases/v0.5.0.md",
         "docs/releases/v0.4.0.md",
         "docs/releases/v0.3.0.md",
@@ -274,13 +298,14 @@ def test_readme_links_and_release_highlights():
         assert (ROOT / rel).is_file(), f"linked file missing: {rel}"
 
 
-def test_changelog_unreleased_precedes_v050_with_wave_markers():
-    """`## [Unreleased]` sits strictly above `## [0.5.0]` and names the Wave 13-50 milestones."""
+def test_changelog_v060_precedes_v050_with_wave_markers():
+    """`## [0.6.0]` sits above `## [0.5.0]`, below `## [Unreleased]`, and names the Wave 13-101 milestones."""
     raw = (ROOT / "CHANGELOG.md").read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
     assert text.count("## [Unreleased]") == 1
-    start = text.index("## [Unreleased]")
+    assert text.index("## [Unreleased]") < text.index("## [0.6.0] - 2026-12-18")
+    start = text.index("## [0.6.0] - 2026-12-18")
     end = text.index("## [0.5.0] - 2026-12-07")
     assert start < end
     section = text[start:end]
@@ -322,9 +347,14 @@ def test_changelog_unreleased_precedes_v050_with_wave_markers():
         "339",
         "session_witness",
         "parse_properties",
+        "941 s",
+        "381",
+        "376 -> 381",
+        "148/148",
+        "2989f9ce",
+        "np.errstate",
     ):
-        assert marker in section, f"[Unreleased] missing {marker!r}"
-    assert "0.6.0" not in section, "[Unreleased] must not claim a v0.6.0 tag"
+        assert marker in section, f"[0.6.0] missing {marker!r}"
 
 
 def test_handover_and_scripting_reflect_wave_45():
@@ -392,6 +422,12 @@ def test_handover_and_scripting_reflect_wave_45():
         "`54` swept tools",
         "session_witness",
         "parse_properties",
+        "`148/148`",
+        "`381`",
+        "2989f9ce",
+        "941 s",
+        "`75`",
+        "19,307/19,307",
     ):
         assert expected in handover, f"handover.md missing {expected!r}"
     assert "so `ruff check` can become blocking" not in handover, (

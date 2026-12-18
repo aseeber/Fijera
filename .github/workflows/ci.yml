@@ -481,7 +481,12 @@ jobs:
             tests/test_auto_threshold_degenerate.py \
             tests/test_pathology_degenerate.py \
             tests/test_volumes_degenerate.py \
-            tests/test_analysis3d_degenerate.py
+            tests/test_analysis3d_degenerate.py \
+            tests/test_colocalization_degenerate.py \
+            tests/test_filaments_morphometry_degenerate.py \
+            tests/test_timeseries_degenerate.py \
+            tests/test_fourier_degenerate.py \
+            tests/test_profiling_spectral_degenerate.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
@@ -649,9 +654,7 @@ jobs:
       - name: Run --doctor on a generated macro snippet
         shell: bash
         run: |
-          printf 'run("Bio-Formats Importer", "open=/data/cell.nd2");
-run("Gaussian Blur...", "sigma=2");
-' > snippet.ijm
+          printf '%s\n' 'run("Bio-Formats Importer", "open=/data/cell.nd2");' 'run("Gaussian Blur...", "sigma=2");' > snippet.ijm
           fijera --doctor snippet.ijm
           fijera --doctor snippet.ijm --json
 

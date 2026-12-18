@@ -326,10 +326,67 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_pathology_degenerate.py",
     "tests/test_volumes_degenerate.py",
     "tests/test_analysis3d_degenerate.py",
+    # Admitted in Stage 19 (W99-1..W99-5): 5 pure-offline zero-Qt Layer-B degenerate-input
+    # suites completing coverage across colocalization, filaments, morphometry, timeseries,
+    # fourier, profiling, and spectral; verified under both QT_QPA_PLATFORM=offscreen
+    # (--noconftest) and native Windows with w58_7_blockio (448 passed, 0 skips).
+    "tests/test_colocalization_degenerate.py",
+    "tests/test_filaments_morphometry_degenerate.py",
+    "tests/test_timeseries_degenerate.py",
+    "tests/test_fourier_degenerate.py",
+    "tests/test_profiling_spectral_degenerate.py",
 )
 
 
-def _validate_yaml_structure(text: str) -> None:
+_YAML_KEY = r"(?:[A-Za-z_][A-Za-z0-9_.-]*|\"[^\"]*\"|'[^']*')"
+_YAML_TOP_KEY_RE = re.compile(rf"^{_YAML_KEY}:(?:\s|$)")
+_YAML_MAP_KEY_RE = re.compile(rf"^\s*{_YAML_KEY}:(?:\s|$)")
+_YAML_BLOCK_HEADER_RE = re.compile(
+    rf"^(\s*)(- +)?{_YAML_KEY}:\s*[|>](?:[+-]\d*|\d+[+-]?)?\s*(?:#.*)?$"
+)
+
+
+def _validate_yaml_stdlib(text: str) -> None:
+    """Deterministic zero-dependency YAML structural checks for GitHub workflow files."""
+    lines = text.splitlines()
+    assert lines, "workflow is empty"
+    block_indent: int | None = None  # key indent of the open block scalar, if any
+    for idx, line in enumerate(lines, start=1):
+        assert "\t" not in line, f"tab indentation in workflow line {idx}: {line!r}"
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            assert _YAML_TOP_KEY_RE.match(line), (
+                f"column-0 line {idx} is not a top-level mapping key: {line!r}"
+            )
+        if block_indent is not None:
+            if indent > block_indent:
+                continue  # block scalar content
+            assert stripped.startswith("- ") or stripped == "-" or _YAML_MAP_KEY_RE.match(line), (
+                f"line {idx} dedents out of a block scalar without being a key or item: {line!r}"
+            )
+            block_indent = None
+        else:
+            assert indent % 2 == 0 or indent > 6, (
+                f"unexpected odd top-level indentation ({indent}) at line {idx}: {line!r}"
+            )
+        header = _YAML_BLOCK_HEADER_RE.match(line)
+        if header:
+            block_indent = len(header.group(1)) + len(header.group(2) or "")
+
+    top_keys = {
+        line.split(":", 1)[0].strip()
+        for line in lines
+        if line and not line.startswith(" ") and not line.startswith("#") and ":" in line
+    }
+    assert {"name", "on", "jobs"}.issubset(top_keys), f"missing top-level YAML keys: {top_keys}"
+
+
+def _validate_yaml_structure(
+    text: str, *, required_jobs: tuple[str, ...] = ("test", "packaging")
+) -> None:
     """Validate YAML structure with PyYAML if installed, plus deterministic stdlib checks."""
     try:
         import yaml  # type: ignore[import-not-found]
@@ -340,27 +397,53 @@ def _validate_yaml_structure(text: str) -> None:
         parsed = yaml.safe_load(text)
         assert isinstance(parsed, dict)
         assert "jobs" in parsed and isinstance(parsed["jobs"], dict)
-        assert "test" in parsed["jobs"]
-        assert "packaging" in parsed["jobs"]
+        for job in required_jobs:
+            assert job in parsed["jobs"], f"missing job {job!r}"
 
-    lines = text.splitlines()
-    assert lines, "ci.yml is empty"
-    for idx, line in enumerate(lines, start=1):
-        assert "\t" not in line, f"tab indentation in ci.yml line {idx}: {line!r}"
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        assert indent % 2 == 0 or indent > 6, (
-            f"unexpected odd top-level indentation ({indent}) at line {idx}: {line!r}"
-        )
+    _validate_yaml_stdlib(text)
 
-    top_keys = {
-        line.split(":", 1)[0].strip()
-        for line in lines
-        if line and not line.startswith(" ") and not line.startswith("#") and ":" in line
-    }
-    assert {"name", "on", "jobs"}.issubset(top_keys), f"missing top-level YAML keys: {top_keys}"
+
+def test_all_workflows_parse_cleanly() -> None:
+    """Every `.github/workflows/*.yml` passes the structural validator (ci.yml needs its jobs)."""
+    files = sorted(CI_WORKFLOW.parent.glob("*.yml"))
+    names = {p.name for p in files}
+    assert {"ci.yml", "ij-conformance.yml", "release.yml"} <= names
+    for path in files:
+        required = ("test", "packaging") if path.name == "ci.yml" else ()
+        _validate_yaml_structure(path.read_text(encoding="utf-8"), required_jobs=required)
+
+
+def test_yaml_validator_rejects_block_scalar_dedent_regressions() -> None:
+    """Reproduces the ci.yml:653 regression (column-0 and shallow non-key dedent in `run: |`)."""
+    bad_col0 = (
+        "name: x\n"
+        "on: push\n"
+        "jobs:\n"
+        "  test:\n"
+        "    steps:\n"
+        "      - run: |\n"
+        "          printf 'a\n"
+        'run("b");\n'
+        "' > snippet.ijm\n"
+    )
+    with pytest.raises(AssertionError, match="column-0"):
+        _validate_yaml_stdlib(bad_col0)
+
+    bad_dedent = (
+        "name: x\n"
+        "on: push\n"
+        "jobs:\n"
+        "  test:\n"
+        "    steps:\n"
+        "      - run: |\n"
+        "          printf 'a\n"
+        "        bare_continuation_line\n"
+    )
+    with pytest.raises(AssertionError, match="dedents out of a block scalar"):
+        _validate_yaml_stdlib(bad_dedent)
+
+    good = bad_col0.split("          printf")[0] + "          printf 'a' > snippet.ijm\n"
+    _validate_yaml_structure(good, required_jobs=())
 
 
 def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:

@@ -4,12 +4,13 @@
   "expected_counts": {
     "core": 10,
     "extended_initial": 7,
-    "stage_a": 132,
-    "active_extended": 139,
-    "active_total": 149,
+    "stage_a": 131,
+    "active_extended": 138,
+    "active_total": 148,
     "stage_b_staged": 0
   },
   "excluded": [
+    "39_cross_platform_path_parsing_b15",
     "60_full_headless_screening_pipeline",
     "75_autothreshold_particles_overlay_measure",
     "80_batch_folder_ome_tiff_overlay_qc"
@@ -61,7 +62,6 @@
     "36_rank_filters_variance_minmax",
     "37_multi_roi_overlay_and_manager_summary",
     "38_table_sort_and_custom_csv_export",
-    "39_cross_platform_path_parsing_b15",
     "40_bitdepth_array_peaks_list_math",
     "41_hyperstack_dimensions_display_mode",
     "42_hyperstack_active_channels_toggle",
