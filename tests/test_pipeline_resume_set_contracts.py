@@ -10,6 +10,7 @@ import pathlib
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 from pyfiji.ext import pipeline
@@ -92,6 +93,58 @@ def test_dry_run_with_set_creates_no_output_directories(tmp_path: pathlib.Path) 
         assert not (tmp_path / "nested").exists()
     finally:
         pipeline.unregister_step("w86_noop")
+
+
+def test_save_pipeline_json_serializes_numpy_scalars(tmp_path: pathlib.Path) -> None:
+    spec = {"variables": {"i": np.int64(3), "f": np.float64(1.5), "b": np.bool_(True)}}
+    path = pipeline.save_pipeline(spec, tmp_path / "p.json")
+    assert json.loads(path.read_text(encoding="utf-8"))["variables"] == {
+        "i": 3, "f": 1.5, "b": True,
+    }
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), np.float64("-inf")])
+def test_save_pipeline_json_rejects_non_finite(tmp_path: pathlib.Path, bad: float) -> None:
+    with pytest.raises(ValueError):
+        pipeline.save_pipeline({"variables": {"x": bad}}, tmp_path / "p.json")
+
+
+def test_save_pipeline_json_rejects_unknown_objects(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        pipeline.save_pipeline({"variables": {"x": object()}}, tmp_path / "p.json")
+
+
+def test_summarize_value_json_unwraps_numpy_and_nulls_non_finite() -> None:
+    f = pipeline._summarize_value_json
+    assert f(np.float64(1.5)) == 1.5 and type(f(np.float64(1.5))) is float
+    assert f(np.int64(7)) == 7 and type(f(np.int64(7))) is int
+    assert f(np.bool_(True)) is True
+    assert f(float("nan")) is None and f(np.float64("inf")) is None
+    assert f({"a": [np.float32(2.5), float("-inf")], "b": (np.int64(1),)}) == {
+        "a": [2.5, None], "b": [1],
+    }
+
+
+def test_report_is_strict_json_with_numpy_and_non_finite(tmp_path: pathlib.Path) -> None:
+    pipeline.register_step("w98_np", lambda v=None: {"n": np.float64(2.5), "bad": float("nan")})
+    try:
+        spec = {"steps": [{"id": "s", "op": "w98_np", "params": {"v": "${x}"}}]}
+        report = tmp_path / "r.json"
+        pipeline.run_pipeline(
+            spec,
+            variables={"x": float("nan"), "y": np.int64(4), "z": float("inf")},
+            report_path=report,
+        )
+        text = report.read_text(encoding="utf-8")
+
+        def _reject(token: str) -> None:
+            raise AssertionError(f"non-standard JSON constant {token}")
+
+        data = json.loads(text, parse_constant=_reject)
+        assert data["provenance"]["variables"] == {"x": None, "y": 4, "z": None}
+        assert data["outputs"]["s"] == {"n": 2.5, "bad": None}
+    finally:
+        pipeline.unregister_step("w98_np")
 
 
 def test_zero_pyside6() -> None:
