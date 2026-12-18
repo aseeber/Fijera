@@ -277,6 +277,23 @@ def test_build_metadata_3d_z_stack_and_pyramid_scales() -> None:
     assert [d["path"] for d in ms_tiny["datasets"]] == ["0", "1", "2"]
 
 
+def test_build_metadata_odd_size_pyramid_scale_uses_true_level_ratios() -> None:
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.5
+    cal.set_unit("mm")
+    imp = api.from_numpy(np.zeros((5, 7), dtype=np.uint8), title="odd", calibration=cal)
+
+    ms, _ = zarr_writer.build_ome_ngff_metadata(imp, levels=3)
+    scales = [d["coordinateTransformations"][0]["scale"] for d in ms["datasets"]]
+    # Level shapes are 5x7 -> 2x3 -> 1x1, so per-axis ratios are 5/2, 7/3 then 5, 7.
+    assert scales[0] == [0.5, 0.25]
+    assert scales[1] == [0.5 * (5.0 / 2.0), 0.25 * (7.0 / 3.0)]
+    assert scales[1][0] == 1.25
+    assert scales[2] == [0.5 * 5.0, 0.25 * 7.0]
+    assert scales[2] == [2.5, 1.75]
+
+
 def test_build_metadata_5d_tczyx_composite_luts_active_and_windows() -> None:
     cube = np.zeros((2, 4, 3, 12, 16), dtype=np.uint16)
     cube[:, :, 0] = 100

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import subprocess
 import sys
+import warnings
 
 import numpy as np
 import pytest
@@ -237,6 +238,29 @@ def test_register_stack_nan_frame_pixels_do_not_raise():
     out, shifts = registration.register_stack(_stack(frames))
     assert len(shifts) == 2 and shifts[0] == (0.0, 0.0)
     assert out.planes.shape == (1, 2, 1, 16, 16)
+
+
+def test_nan_inf_inputs_emit_no_runtime_warning():
+    lbl = np.zeros((2, 3, 3), dtype=np.int32)
+    lbl[0, 1, 1] = 1
+    lbl[1, 1, 1] = 1
+    inten = np.zeros(lbl.shape, dtype=np.float64)
+    ref = np.zeros((16, 16))
+    ref[8, 8] = 1.0
+    mov = ref.copy()
+    mov[0, 0] = np.nan
+    frames = np.zeros((2, 16, 16), dtype=np.float32)
+    frames[:, 8, 8] = 50.0
+    frames[1, 3, 3] = np.nan
+    frames[1, 4, 4] = np.inf
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        inten[0, 1, 1] = np.nan
+        analysis3d.measure_objects_3d(lbl, intensity=inten)
+        inten[0, 1, 1] = np.inf
+        analysis3d.measure_objects_3d(lbl, intensity=inten)
+        registration.estimate_shift(ref, mov)
+        registration.register_stack(_stack(frames))
 
 
 def test_estimate_shift_validation():

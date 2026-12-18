@@ -88,7 +88,8 @@ def estimate_shift(
         return tuple(0.0 for _ in range(ref.ndim))
 
     reg = 1e-3 * mag_max
-    norm_cp = cross_power / (mag + reg)
+    with np.errstate(invalid="ignore", over="ignore"):
+        norm_cp = cross_power / (mag + reg)
 
     cc = np.real(np.fft.ifftn(norm_cp))
     peak_idx = np.unravel_index(int(np.argmax(cc)), cc.shape)

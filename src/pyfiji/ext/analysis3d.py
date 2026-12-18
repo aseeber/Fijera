@@ -707,11 +707,12 @@ def measure_objects_3d(
         val_sq_sum = np.bincount(inv, weights=vals * vals, minlength=n_obj)
         val_min = np.full(n_obj, np.inf, dtype=np.float64)
         val_max = np.full(n_obj, -np.inf, dtype=np.float64)
-        np.minimum.at(val_min, inv, vals)
-        np.maximum.at(val_max, inv, vals)
-        wsum_z = np.bincount(inv, weights=vals * zs, minlength=n_obj)
-        wsum_y = np.bincount(inv, weights=vals * ys, minlength=n_obj)
-        wsum_x = np.bincount(inv, weights=vals * xs, minlength=n_obj)
+        with np.errstate(invalid="ignore", over="ignore"):
+            np.minimum.at(val_min, inv, vals)
+            np.maximum.at(val_max, inv, vals)
+            wsum_z = np.bincount(inv, weights=vals * zs, minlength=n_obj)
+            wsum_y = np.bincount(inv, weights=vals * ys, minlength=n_obj)
+            wsum_x = np.bincount(inv, weights=vals * xs, minlength=n_obj)
 
     voxel_vol = sz * sy * sx
     rows: list[dict[str, Any]] = []
@@ -743,9 +744,10 @@ def measure_objects_3d(
             mean_v = s1 / vc
             var_v = max(0.0, float(val_sq_sum[idx]) / vc - mean_v * mean_v)
             if s1 != 0.0:
-                wcz = float(wsum_z[idx] / s1)
-                wcy = float(wsum_y[idx] / s1)
-                wcx = float(wsum_x[idx] / s1)
+                with np.errstate(invalid="ignore", over="ignore"):
+                    wcz = float(wsum_z[idx] / s1)
+                    wcy = float(wsum_y[idx] / s1)
+                    wcx = float(wsum_x[idx] / s1)
             else:
                 wcz, wcy, wcx = cz, cy, cx
             row.update(
