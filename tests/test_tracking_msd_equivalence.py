@@ -179,3 +179,24 @@ def test_validation_errors(kwargs):
         compute_msd(trk, **kwargs)
     with pytest.raises(ValueError):
         _oracle(trk, **kwargs)
+
+
+@pytest.mark.parametrize("span", [999_999, 1_000_000, 1_000_001])
+def test_dense_sparse_boundary_matches_oracle(span):
+    # n_bins = span + 1: span 999_999 (n_bins=1_000_000) is dense; 1_000_000+ are sparse.
+    rng = np.random.default_rng(span)
+    frames = [0, 3, 3, 1000, span // 2, span - 1, span]
+    trk = _track(_random_spots(rng, len(frames), True, frames=frames))
+    _same(trk, dt=0.25, pixel_size=2.0)
+    _same(trk, max_lag=1000)
+
+
+def test_huge_span_track_matches_oracle():
+    rng = np.random.default_rng(13)
+    trk = _track(_random_spots(rng, 3, True, frames=[0, 5, 50_000_000]))
+    lags, _ = _same(trk, dt=0.25, pixel_size=2.0)
+    assert np.array_equal(lags, np.array([5, 49_999_995, 50_000_000]) * 0.25)
+    lags, _ = _same(trk, max_lag=10, dt=0.25, pixel_size=2.0)
+    assert np.array_equal(lags, [1.25])
+    lags, _ = _same(trk, max_lag=4, dt=0.25, pixel_size=2.0)
+    assert lags.size == 0 and lags.dtype == np.float64
