@@ -8,7 +8,7 @@ pytest.importorskip("PySide6")
 shiboken6 = pytest.importorskip("shiboken6")
 
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtGui import QColor, QKeyEvent, QPalette
+from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QPalette
 from PySide6.QtWidgets import QApplication, QLabel
 
 from pyfiji.ij1 import (
@@ -309,7 +309,10 @@ def test_command_finder_navigation_and_feedback(qapp, monkeypatch):
         assert win.table.currentRow() == -1
 
         # Escape and Ctrl+W trigger close(), and QShortcut is registered
-        assert win._close_shortcut.key().toString() == "Ctrl+W"
+        assert (
+            win._close_shortcut.key().toString(QKeySequence.SequenceFormat.PortableText)
+            == "Ctrl+W"
+        )
         assert win._close_shortcut.context() == Qt.WidgetWithChildrenShortcut
         closes: list[str] = []
         orig_close = win.close
