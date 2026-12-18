@@ -345,7 +345,13 @@ def _table(path):
     return header, [dict(zip(header, row, strict=False)) for row in body]
 
 
-def check() -> int:
+def findings(
+    *,
+    tsv: pathlib.Path = TSV,
+    env_tsv: pathlib.Path = ENV_TSV,
+    arm_tsv: pathlib.Path = ARM_TSV,
+    prefs_mod=None,
+) -> list[str]:
     """All three panes, re-read offline, **and coupled to the code they justify**.
 
     Three tables were written by one launch and they answer one question, so one `--check`
@@ -360,109 +366,151 @@ def check() -> int:
     `USE_FILE_CHOOSER_BIT` out of `OPTIONS2_BITS`, this fails here rather than in a
     surprise months later.
     """
-    bad = 0
+    out: list[str] = []
 
     # --- the win32 pane
-    parsed = _table(TSV)
+    parsed = _table(tsv)
     if parsed is None:
-        print(f"missing {TSV}")
-        return 1
-    header, rows = parsed
-    if tuple(header) != HEADER:
-        print(f"header moved: {header}")
-        return 1
-    cases: dict[str, list[dict]] = {}
-    for row in rows:
-        cases.setdefault(row["case"], []).append(row)
-    if not cases:
-        print("no win32 rows")
-        return 1
-    for case, group in sorted(cases.items()):
-        dialogs = [r for r in group if r["win32_class"] in (SHELL_CLASS, AWT_DIALOG_CLASS)]
-        print(f"win32 {case}: {len(group)} window(s), {len(dialogs)} dialog(s)")
-        if len(dialogs) != 1:
-            print(f"  ! expected exactly one dialog window, got {len(dialogs)}")
-            bad += 1
-        for r in dialogs:
-            print(f"  {r['win32_class']} {r['size']} -> {r['verdict']}")
-        # The control: the ImageJ frame is in every case, so an empty enumeration and a
-        # failed one are distinguishable.
-        if not any(r["size"] == "625x116" for r in group):
-            print("  ! the 625x116 ImageJ frame is missing — no control for this case")
-            bad += 1
-        for r in group:
-            for term, pattern, _why in FORBIDDEN:
-                if pattern.search("\t".join(r.values())):
-                    print(f"  ! {term} in a committed row")
-                    bad += 1
+        out.append(f"win32-missing: missing {tsv}")
+    else:
+        header, rows = parsed
+        if tuple(header) != HEADER:
+            out.append(f"win32-header: header moved: {header}")
+        else:
+            cases: dict[str, list[dict]] = {}
+            for row in rows:
+                cases.setdefault(row["case"], []).append(row)
+            if not cases:
+                out.append("win32-empty: no win32 rows")
+            else:
+                for case, group in sorted(cases.items()):
+                    dialogs = [r for r in group
+                               if r["win32_class"] in (SHELL_CLASS, AWT_DIALOG_CLASS)]
+                    if len(dialogs) != 1:
+                        out.append(
+                            f"win32-dialogs: {case}: expected exactly one dialog window, "
+                            f"got {len(dialogs)}"
+                        )
+                    # The control: the ImageJ frame is in every case, so an empty enumeration
+                    # and a failed one are distinguishable.
+                    if not any(r["size"] == "625x116" for r in group):
+                        out.append(
+                            f"win32-control: {case}: the 625x116 ImageJ frame is missing — "
+                            f"no control for this case"
+                        )
+                    for r in group:
+                        for term, pattern, _why in FORBIDDEN:
+                            if pattern.search("\t".join(r.values())):
+                                out.append(f"win32-forbidden: {term} in a committed row")
 
     # --- the env pane
-    parsed = _table(ENV_TSV)
-    if parsed is None:
-        print(f"missing {ENV_TSV}")
-        return 1
-    env = {row["key"]: row["value"] for row in parsed[1]}
-    for key, want in [
-            ("Prefs.useJFileChooser@t0", "false"),
-            ("Prefs.useJFileChooser@t_after_3s_wait", "false"),
-            ("Prefs.useJFileChooser@t_after_command", "false"),
-            ("Prefs.useFileChooser@t0", "true"),
-            ("JFILE_CHOOSER (1<<5) in the stored options", "false"),
-            ("override would fire (all conjuncts)", "true"),
-            ('Menus.getCommands().get("Open...")', 'ij.plugin.Commands("open")')]:
-        got = env.get(key)
-        if got != want:
-            print(f"  ! env[{key!r}] is {got!r}, expected {want!r}")
-            bad += 1
-    print(f"env: the flag reads {env.get('Prefs.useJFileChooser@t0')} at all three "
-          f"moments, with the override's conjuncts "
-          f"{env.get('override would fire (all conjuncts)')}")
+    env_parsed = _table(env_tsv)
+    env: dict[str, str] | None = None
+    if env_parsed is None:
+        out.append(f"env-missing: missing {env_tsv}")
+    else:
+        env = {row["key"]: row["value"] for row in env_parsed[1]}
+        for key, want in [
+                ("Prefs.useJFileChooser@t0", "false"),
+                ("Prefs.useJFileChooser@t_after_3s_wait", "false"),
+                ("Prefs.useJFileChooser@t_after_command", "false"),
+                ("Prefs.useFileChooser@t0", "true"),
+                ("JFILE_CHOOSER (1<<5) in the stored options", "false"),
+                ("override would fire (all conjuncts)", "true"),
+                ('Menus.getCommands().get("Open...")', 'ij.plugin.Commands("open")')]:
+            got = env.get(key)
+            if got != want:
+                out.append(f"env-value: env[{key!r}] is {got!r}, expected {want!r}")
 
     # --- the arm pane
-    parsed = _table(ARM_TSV)
-    if parsed is None:
-        print(f"missing {ARM_TSV}")
-        return 1
-    arms = {row["case"]: row for row in parsed[1]}
-    for case, want_class in [("ambient", "java.awt.FileDialog"),
-                             ("forced-true", "javax.swing.JDialog")]:
-        row = arms.get(case)
-        if row is None:
-            print(f"  ! the arm table has no {case!r} case")
-            bad += 1
-            continue
-        if row["window_class"] != want_class:
-            print(f"  ! arm[{case}] is {row['window_class']}, expected {want_class}")
-            bad += 1
-        print(f"arm {case}: useJFileChooser={row['useJFileChooser']} -> "
-              f"{row['window_class']} (multi_select={row['multi_select']})")
-    if arms.get("forced-true", {}).get("multi_select") != "true":
-        print("  ! the forced arm's chooser is not multi-select, so it is jOpen's rather "
-              "than Opener.openMultiple's — the refusals name the wrong method")
-        bad += 1
+    arm_parsed = _table(arm_tsv)
+    if arm_parsed is None:
+        out.append(f"arm-missing: missing {arm_tsv}")
+    else:
+        arms = {row["case"]: row for row in arm_parsed[1]}
+        for case, want_class in [("ambient", "java.awt.FileDialog"),
+                                 ("forced-true", "javax.swing.JDialog")]:
+            row = arms.get(case)
+            if row is None:
+                out.append(f"arm-case: the arm table has no {case!r} case")
+                continue
+            if row["window_class"] != want_class:
+                out.append(
+                    f"arm-class: arm[{case}] is {row['window_class']}, expected {want_class}"
+                )
+        if arms.get("forced-true", {}).get("multi_select") != "true":
+            out.append(
+                "arm-multi: the forced arm's chooser is not multi-select, so it is jOpen's "
+                "rather than Opener.openMultiple's — the refusals name the wrong method"
+            )
 
     # --- and the coupling to PyFiji's own bits
+    if env is not None and "IJ_Prefs.txt prefs.options" in env:
+        if prefs_mod is None:
+            sys.path.insert(0, str(REPO / "src"))
+            from pyfiji.ij1 import prefs as prefs_mod
+
+        stored = int(env["IJ_Prefs.txt prefs.options"])
+        if stored & prefs_mod.JFILE_CHOOSER_BIT.mask:
+            out.append(
+                "prefs-stored: the stored word has JFILE_CHOOSER set, which the env pane denies"
+            )
+        if prefs_mod.bit(prefs_mod.JFILE_CHOOSER_BIT):
+            out.append(
+                "prefs-bit: prefs.bit(JFILE_CHOOSER_BIT) is True, so the code would take the "
+                "Swing arm the measurement says Fiji does not take"
+            )
+        if prefs_mod.USE_FILE_CHOOSER_BIT not in prefs_mod.OPTIONS2_BITS:
+            out.append(
+                "prefs-options2: USE_FILE_CHOOSER is not in OPTIONS2_BITS, so `bit()` would "
+                "mask it against `options` and return ANTIALIASING's value instead"
+            )
+        if prefs_mod.JFILE_CHOOSER_BIT not in prefs_mod.OPTIONS_BITS:
+            out.append("prefs-options: JFILE_CHOOSER is not in OPTIONS_BITS")
+
+    return out
+
+
+def check() -> int:
+    """Print the offline three-pane summary and every finding; return 1 if any failed."""
+    issues = findings()
+
+    parsed = _table(TSV)
+    if parsed is not None and tuple(parsed[0]) == HEADER:
+        cases: dict[str, list[dict]] = {}
+        for row in parsed[1]:
+            cases.setdefault(row["case"], []).append(row)
+        for case, group in sorted(cases.items()):
+            dialogs = [r for r in group if r["win32_class"] in (SHELL_CLASS, AWT_DIALOG_CLASS)]
+            print(f"win32 {case}: {len(group)} window(s), {len(dialogs)} dialog(s)")
+            for r in dialogs:
+                print(f"  {r['win32_class']} {r['size']} -> {r['verdict']}")
+
+    env_parsed = _table(ENV_TSV)
+    if env_parsed is not None:
+        env = {row["key"]: row["value"] for row in env_parsed[1]}
+        print(f"env: the flag reads {env.get('Prefs.useJFileChooser@t0')} at all three "
+              f"moments, with the override's conjuncts "
+              f"{env.get('override would fire (all conjuncts)')}")
+
+    arm_parsed = _table(ARM_TSV)
+    if arm_parsed is not None:
+        arms = {row["case"]: row for row in arm_parsed[1]}
+        for case in ("ambient", "forced-true"):
+            row = arms.get(case)
+            if row is not None:
+                print(f"arm {case}: useJFileChooser={row['useJFileChooser']} -> "
+                      f"{row['window_class']} (multi_select={row['multi_select']})")
+
     sys.path.insert(0, str(REPO / "src"))
     from pyfiji.ij1 import prefs
 
-    stored = int(env["IJ_Prefs.txt prefs.options"])
-    if stored & prefs.JFILE_CHOOSER_BIT.mask:
-        print("  ! the stored word has JFILE_CHOOSER set, which the env pane denies")
-        bad += 1
-    if prefs.bit(prefs.JFILE_CHOOSER_BIT):
-        print("  ! prefs.bit(JFILE_CHOOSER_BIT) is True, so the code would take the "
-              "Swing arm the measurement says Fiji does not take")
-        bad += 1
-    if prefs.USE_FILE_CHOOSER_BIT not in prefs.OPTIONS2_BITS:
-        print("  ! USE_FILE_CHOOSER is not in OPTIONS2_BITS, so `bit()` would mask it "
-              "against `options` and return ANTIALIASING's value instead")
-        bad += 1
-    if prefs.JFILE_CHOOSER_BIT not in prefs.OPTIONS_BITS:
-        print("  ! JFILE_CHOOSER is not in OPTIONS_BITS")
-        bad += 1
     print(f"pyfiji: prefs.bit(JFILE_CHOOSER)={prefs.bit(prefs.JFILE_CHOOSER_BIT)}, "
           f"so File > Open... takes OpenDialog.open (:159-188), the measured arm")
-    return 1 if bad else 0
+
+    for item in issues:
+        print(f"  ! {item}")
+    return 1 if issues else 0
 
 
 def main(argv=None) -> int:
