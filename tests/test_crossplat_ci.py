@@ -337,6 +337,8 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_theme.py",
     # Stage 22 (Wave 109): the crash logger and error dialog suite, offline and offscreen-safe.
     "tests/test_crash_log.py",
+    # Stage 23 (Wave 111): the desktop Log window, error dialog and Dark theming suite (375 -> 376).
+    "tests/test_desktop_log_window.py",
 )
 
 
@@ -524,7 +526,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # degenerate-input suites (365 -> 373), so all 33/33 pyfiji.ext modules have a zero-Qt suite.
     # Stage 21 (Wave 107) admitted the UI theme engine suite (373 -> 374).
     # Stage 22 (Wave 109) admitted the crash logger suite (374 -> 375).
-    assert len(files) >= 375, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 23 (Wave 111) admitted the desktop Log window suite (375 -> 376).
+    assert len(files) >= 376, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
