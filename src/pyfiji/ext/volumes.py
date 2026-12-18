@@ -1,4 +1,4 @@
-"""NOT A TRANSCRIPTION — cleanroom Layer-B 3D volume resampling, orthogonal slicing, projection, and oblique reslicing.
+"""NOT A TRANSCRIPTION — cleanroom Layer-B 3D volume resampling, orthogonal slicing, projection, oblique reslicing, and 2D–5D hyperstack operations.
 
 Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
   * `resample_volume_3d`: separable 3D trilinear (`order=1`) and nearest-neighbor (`order=0`)
@@ -13,17 +13,45 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
     (`"fire"`, `"viridis"`, `"rainbow"`, `"cyan_magenta"`, `"cool"`).
   * `reslice_oblique_3d`: arbitrary oblique plane extraction via orthonormal basis construction
     and 3D interpolation.
+  * `image_to_numpy_axes` and `numpy_to_image_axes`: axis-aware 2D–5D NumPy <-> `ImagePlus`
+    conversion with calibration, channel names, and `CompositeImage` LUT colors.
+  * `split_channels`, `merge_channels`, `slice_hyperstack`, and `project_hyperstack`:
+    Pythonic non-destructive hyperstack & multi-channel operations.
 """
 from __future__ import annotations
 
 import math
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
-from pyfiji.ij1 import color_processor
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ext.readers import (
+    _apply_channel_names,
+    _coerce_pixel_array,
+    _normalize_axes_to_tzcyx,
+)
+from pyfiji.ij1 import color_processor, composite_image, float_processor
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.composite_image import (
+    COLOR,
+    COLORS,
+    COMPOSITE,
+    GRAYSCALE,
+    MAX_CHANNELS,
+    lut_from_color,
+    wrap as wrap_composite,
+)
+from pyfiji.ij1.image_plus import (
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    ArrayPlanes,
+    ImagePlus,
+)
 from pyfiji.ij1.lut import Lut, grayscale
 
 __all__ = [
@@ -31,10 +59,16 @@ __all__ = [
     "compose_ortho_view",
     "depth_coded_projection",
     "extract_ortho_slices",
+    "image_to_numpy_axes",
     "make_isotropic_3d",
+    "merge_channels",
+    "numpy_to_image_axes",
+    "project_hyperstack",
     "project_volume_3d",
     "resample_volume_3d",
     "reslice_oblique_3d",
+    "slice_hyperstack",
+    "split_channels",
 ]
 
 _VALID_BORDER_MODES = ("edge", "nearest", "constant", "reflect", "mirror", "wrap")
@@ -1306,3 +1340,1144 @@ def reslice_oblique_3d(
         pixel_width=float(cal.pixel_width) * step,
         preserve_slice_labels=False,
     )
+
+
+# ---------------------------------------------------------------------------
+# Axis-aware 2D-5D NumPy interop & Pythonic hyperstack / channel operations
+# ---------------------------------------------------------------------------
+
+_CANONICAL_AXES = "TZCYX"
+_ALLOWED_AXES_SET = frozenset(_CANONICAL_AXES)
+_ALLOWED_RGB_AXES_SET = frozenset("TZCYXS")
+_HYPERSTACK_PROJ_METHODS = frozenset(("max", "mean", "min", "sum", "std", "median"))
+_COMPOSITE_MODES: dict[str, int] = {
+    "composite": COMPOSITE,
+    "color": COLOR,
+    "grayscale": GRAYSCALE,
+}
+_NAMED_CHANNEL_COLORS: dict[str, tuple[int, int, int]] = {
+    "red": (255, 0, 0),
+    "green": (0, 255, 0),
+    "blue": (0, 0, 255),
+    "cyan": (0, 255, 255),
+    "magenta": (255, 0, 255),
+    "yellow": (255, 255, 0),
+    "white": (255, 255, 255),
+    "gray": (255, 255, 255),
+    "grey": (255, 255, 255),
+    "grays": (255, 255, 255),
+}
+_CALIBRATION_KEYS = frozenset(
+    (
+        "pixel_width",
+        "pixel_height",
+        "pixel_depth",
+        "frame_interval",
+        "unit",
+        "time_unit",
+        "channel_names",
+    )
+)
+
+
+def _require_image_plus(imp: object) -> ImagePlus:
+    """Validate that `imp` is an `ImagePlus` instance."""
+    if not isinstance(imp, ImagePlus):
+        raise TypeError(f"Expected an ImagePlus instance; got {type(imp).__name__}")
+    return imp
+
+
+def _planes_to_5d(imp: ImagePlus) -> np.ndarray:
+    """Return `(nT, nZ, nC, H, W)` backing array (zero-copy for `ArrayPlanes`)."""
+    planes = imp.planes
+    if isinstance(planes, ArrayPlanes):
+        return planes.array
+    n_t, n_z, n_c, h, w = planes.shape
+    out = np.empty((n_t, n_z, n_c, h, w), dtype=planes.dtype)
+    for t_idx in range(n_t):
+        for z_idx in range(n_z):
+            for c_idx in range(n_c):
+                out[t_idx, z_idx, c_idx] = planes.plane(t_idx, z_idx, c_idx)
+    return out
+
+
+def _unpack_rgb_view(arr: np.ndarray) -> np.ndarray:
+    """Expose packed `0xFFRRGGBB` `uint32` pixels as a trailing `(..., 3)` `uint8` view."""
+    pixels = np.asarray(arr, dtype=np.uint32)
+    bytes_view = pixels[..., None].view(np.uint8)
+    if sys.byteorder == "little":
+        return bytes_view[..., 2::-1]
+    return bytes_view[..., 1:4]
+
+
+def _parse_color_rgb(spec: Any) -> tuple[int, int, int]:
+    """Parse a color name, `#RRGGBB` hex string, or `(r, g, b)` 0..255 int triple."""
+    if isinstance(spec, str):
+        key = spec.strip().lower()
+        if key in _NAMED_CHANNEL_COLORS:
+            return _NAMED_CHANNEL_COLORS[key]
+        if key.startswith("#") and len(key) == 7:
+            try:
+                return (
+                    int(key[1:3], 16),
+                    int(key[3:5], 16),
+                    int(key[5:7], 16),
+                )
+            except ValueError as exc:
+                raise ValueError(f"Invalid hex color string: {spec!r}") from exc
+        raise ValueError(
+            f"Unsupported color name {spec!r}; expected one of "
+            f"{tuple(_NAMED_CHANNEL_COLORS)} or '#RRGGBB'"
+        )
+    if isinstance(spec, (bytes, bytearray)) or not isinstance(spec, Sequence):
+        raise ValueError(f"Color must be a name, '#RRGGBB', or 3-int sequence; got {spec!r}")
+    if len(spec) != 3:
+        raise ValueError(f"RGB color must have 3 elements; got {spec!r}")
+    rgb: list[int] = []
+    for comp in spec:
+        if isinstance(comp, (bool, np.bool_)) or not isinstance(comp, (int, np.integer)):
+            raise ValueError(f"RGB color components must be integers in 0..255; got {spec!r}")
+        iv = int(comp)
+        if iv < 0 or iv > 255:
+            raise ValueError(f"RGB color components must be in 0..255; got {spec!r}")
+        rgb.append(iv)
+    return (rgb[0], rgb[1], rgb[2])
+
+
+def _read_ome_channel_names(imp: ImagePlus) -> list[str] | None:
+    """Return raw `OME.ChannelNames` lines if present and non-empty."""
+    prop = imp.get_prop("OME.ChannelNames")
+    if not prop:
+        prop = imp.get_property("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        return [line.strip() for line in prop.splitlines()]
+    return None
+
+
+def _resolve_channel_labels(imp: ImagePlus) -> list[str]:
+    """Resolve display labels for `imp`'s channels (or RGB R/G/B planes)."""
+    parts = _read_ome_channel_names(imp)
+    if imp.image_type == COLOR_RGB:
+        if parts is not None and len(parts) == 3 and any(parts):
+            defaults = ("red", "green", "blue")
+            return [p if p else defaults[i] for i, p in enumerate(parts)]
+        return ["red", "green", "blue"]
+
+    n_c = max(1, int(imp.n_channels))
+    if parts is not None and len(parts) == n_c and any(parts):
+        return [p if p else f"C{i + 1}" for i, p in enumerate(parts)]
+
+    labels = imp.slice_labels
+    if (
+        n_c > 1
+        and labels is not None
+        and len(labels) >= n_c
+        and all(isinstance(lbl, str) and lbl.strip() for lbl in labels[:n_c])
+    ):
+        first_cycle = [str(lbl).strip() for lbl in labels[:n_c]]
+        n_total = imp.stack_size()
+        if len(labels) == n_total and (
+            n_total == n_c
+            or all(
+                isinstance(labels[i], str) and labels[i].strip() == first_cycle[i % n_c]
+                for i in range(n_total)
+            )
+        ):
+            return first_cycle
+
+    return [f"C{i + 1}" for i in range(n_c)]
+
+
+def _copy_non_channel_props(src: ImagePlus, dst: ImagePlus) -> None:
+    """Copy `props` and `properties` other than `OME.ChannelNames` onto `dst`."""
+    for key, val in src.props.items():
+        if key != "OME.ChannelNames":
+            dst.set_prop(key, val)
+    props = src.get_properties()
+    if props is not None:
+        for key, val in props.items():
+            if key != "OME.ChannelNames":
+                dst.set_property(key, val)
+
+
+def _clone_calibration(src: ImagePlus, dst: ImagePlus) -> None:
+    """Clone `Calibration` (via `Calibration.copy()`) and global-calibration flag to `dst`."""
+    if src._calibration is not None:
+        dst.set_calibration(src._calibration.copy())
+    elif src.calibration is not None:
+        dst.set_calibration(src.calibration.copy())
+    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
+
+
+def _apply_calibration_spec(imp: ImagePlus, calibration: Any) -> list[str | None] | None:
+    """Apply a `Calibration` instance or `api.set_calibration`-compatible dict to `imp`."""
+    if calibration is None:
+        return None
+    if isinstance(calibration, Calibration):
+        imp.set_calibration(calibration)
+        return None
+    if not isinstance(calibration, Mapping):
+        raise TypeError(
+            "calibration must be a Calibration instance, mapping, or None; "
+            f"got {type(calibration).__name__}"
+        )
+    unknown = set(calibration.keys()) - _CALIBRATION_KEYS
+    if unknown:
+        raise ValueError(f"Unsupported calibration keys: {sorted(unknown)}")
+    cal = imp.calibration
+    if "pixel_width" in calibration and calibration["pixel_width"] is not None:
+        cal.pixel_width = _validate_float_scalar(
+            calibration["pixel_width"], "pixel_width", strictly_positive=True
+        )
+    if "pixel_height" in calibration and calibration["pixel_height"] is not None:
+        cal.pixel_height = _validate_float_scalar(
+            calibration["pixel_height"], "pixel_height", strictly_positive=True
+        )
+    if "pixel_depth" in calibration and calibration["pixel_depth"] is not None:
+        cal.pixel_depth = _validate_float_scalar(
+            calibration["pixel_depth"], "pixel_depth", strictly_positive=True
+        )
+    if "frame_interval" in calibration and calibration["frame_interval"] is not None:
+        fi = _validate_float_scalar(calibration["frame_interval"], "frame_interval")
+        if fi < 0.0:
+            raise ValueError(f"frame_interval must be >= 0; got {fi!r}")
+        cal.frame_interval = fi
+    if "unit" in calibration and calibration["unit"] is not None:
+        cal.set_unit(str(calibration["unit"]))
+    if "time_unit" in calibration and calibration["time_unit"] is not None:
+        cal.set_time_unit(str(calibration["time_unit"]))
+    if "channel_names" in calibration:
+        return calibration["channel_names"]
+    return None
+
+
+def _apply_validated_channel_names(
+    imp: ImagePlus,
+    channel_names: Sequence[str | None],
+) -> None:
+    """Validate and apply `channel_names` to `imp` via `OME.ChannelNames` & `slice_labels`."""
+    if isinstance(channel_names, (str, bytes)):
+        raise ValueError("channel_names must be a sequence of channel name strings, not str/bytes")
+    names = list(channel_names)
+    if not names:
+        imp.set_prop("OME.ChannelNames", None)
+        return
+    n_c = max(1, int(imp.n_channels))
+    valid_counts = tuple(sorted({1, 3, n_c})) if imp.image_type == COLOR_RGB else (n_c,)
+    if len(names) not in valid_counts:
+        expected = " or ".join(map(str, valid_counts))
+        raise ValueError(f"channel_names has {len(names)} entries; expected {expected}")
+    if imp.image_type == COLOR_RGB and len(names) != n_c:
+        cleaned = [
+            name.strip() if isinstance(name, str) and name.strip() else f"C{i + 1}"
+            for i, name in enumerate(names)
+        ]
+        imp.set_prop("OME.ChannelNames", "\n".join(cleaned))
+        return
+    _apply_channel_names(imp, names)
+
+
+def _validate_axes_string(axes: Any, *, allow_sample: bool = False) -> str:
+    """Validate an explicit axis label string with unique uppercase labels."""
+    if not isinstance(axes, str) or not axes:
+        raise ValueError(f"axes must be a non-empty string; got {axes!r}")
+    ax_upper = axes.upper()
+    allowed = _ALLOWED_RGB_AXES_SET if allow_sample else _ALLOWED_AXES_SET
+    invalid = [ch for ch in ax_upper if ch not in allowed]
+    if invalid:
+        raise ValueError(
+            f"Unsupported axis label(s) {invalid!r} in axes={axes!r}; "
+            f"allowed axes are {sorted(allowed)}"
+        )
+    if len(set(ax_upper)) != len(ax_upper):
+        raise ValueError(f"Duplicate axis labels in axes={axes!r}")
+    if "Y" not in ax_upper or "X" not in ax_upper:
+        raise ValueError(f"axes={axes!r} must include both 'Y' and 'X'")
+    return ax_upper
+
+
+def _coerce_rgb_samples(data: np.ndarray, sample_axis: int) -> np.ndarray:
+    """Slice optional alpha channel and coerce numeric/bool RGB samples to `uint8`."""
+    size = data.shape[sample_axis]
+    if size not in (3, 4):
+        raise ValueError(
+            f"RGB sample axis must have size 3 or 4; got {size} in shape {data.shape}"
+        )
+    if size == 4:
+        sl = [slice(None)] * data.ndim
+        sl[sample_axis] = slice(0, 3)
+        data = data[tuple(sl)]
+    if data.dtype == np.uint8:
+        return data
+    if data.dtype == np.bool_:
+        return np.where(data, np.uint8(255), np.uint8(0))
+    if np.issubdtype(data.dtype, np.integer) or np.issubdtype(data.dtype, np.floating):
+        with np.errstate(all="ignore"):
+            return np.clip(np.rint(data), 0, 255).astype(np.uint8)
+    raise TypeError(f"Unsupported array dtype for RGB ImagePlus: {data.dtype}")
+
+
+def image_to_numpy_axes(
+    imp: ImagePlus,
+    *,
+    copy: bool = False,
+    hyperstack: bool = False,
+    slice_index: int | None = None,
+    axes: str | None = None,
+) -> np.ndarray:
+    """Convert `imp` to a NumPy array using either `api.to_numpy` rules or explicit `axes`."""
+    _require_image_plus(imp)
+    if slice_index is not None:
+        if isinstance(slice_index, (bool, np.bool_)) or not isinstance(
+            slice_index, (int, np.integer)
+        ):
+            raise ValueError(f"slice_index must be an integer >= 1; got {slice_index!r}")
+        idx_1based = int(slice_index)
+
+    if axes is None:
+        if slice_index is not None:
+            c_pos, z_pos, t_pos = imp.position_from_index(idx_1based)
+            view = imp.planes.plane(t_pos - 1, z_pos - 1, c_pos - 1)
+            if imp.image_type == COLOR_RGB:
+                view = _unpack_rgb_view(view)
+            return np.array(view, copy=True, order="C") if copy else view
+
+        arr5d = _planes_to_5d(imp)
+        n_t, n_z, n_c, h, w = arr5d.shape
+        if hyperstack:
+            view = arr5d
+        elif n_t == 1 and n_z == 1 and n_c == 1:
+            view = arr5d[0, 0, 0]
+        elif n_t == 1 and n_c == 1:
+            view = arr5d[0, :, 0]
+        elif n_z == 1 and n_c == 1:
+            view = arr5d[:, 0, 0]
+        elif n_t == 1 and n_z == 1:
+            view = arr5d[0, 0, :]
+        else:
+            view = arr5d.reshape(n_t * n_z * n_c, h, w)
+
+        if imp.image_type == COLOR_RGB:
+            view = _unpack_rgb_view(view)
+        return np.array(view, copy=True, order="C") if copy else view
+
+    ax_str = _validate_axes_string(axes, allow_sample=False)
+
+    if slice_index is not None:
+        c_pos, z_pos, t_pos = imp.position_from_index(idx_1based)
+        plane = imp.planes.plane(t_pos - 1, z_pos - 1, c_pos - 1)
+        arr5d = plane[np.newaxis, np.newaxis, np.newaxis, :, :]
+        if imp.image_type == COLOR_RGB:
+            arr5d = np.moveaxis(_unpack_rgb_view(arr5d)[:, :, 0, :, :], -1, 2)
+    else:
+        arr5d = _planes_to_5d(imp)
+        if imp.image_type == COLOR_RGB:
+            if arr5d.shape[2] != 1:
+                raise ValueError(
+                    f"COLOR_RGB image with n_channels={arr5d.shape[2]} != 1 "
+                    "cannot be mapped to 5D TZCYX"
+                )
+            arr5d = np.moveaxis(_unpack_rgb_view(arr5d)[:, :, 0, :, :], -1, 2)
+
+    for idx, ax in enumerate("TZC"):
+        if ax not in ax_str and arr5d.shape[idx] != 1:
+            raise ValueError(
+                f"Cannot omit axis {ax!r} of extent {arr5d.shape[idx]} != 1 "
+                f"when extracting axes={axes!r}"
+            )
+
+    sel = tuple(0 if ax not in ax_str else slice(None) for ax in _CANONICAL_AXES)
+    reduced = arr5d[sel]
+    kept = [ax for ax in _CANONICAL_AXES if ax in ax_str]
+    perm = [kept.index(ax) for ax in ax_str]
+    out = reduced.transpose(perm)
+    return np.array(out, copy=True, order="C") if copy else out
+
+
+def numpy_to_image_axes(
+    arr: np.ndarray,
+    title: str = "Untitled",
+    *,
+    rgb: bool = False,
+    axes: str | None = None,
+    calibration: Any = None,
+    channel_names: Sequence[str | None] | None = None,
+    channel_colors: Sequence[str | tuple[int, int, int]] | None = None,
+) -> ImagePlus:
+    """Create an `ImagePlus` (or `CompositeImage`) from a 2D–5D NumPy array with explicit axes."""
+    data = np.asarray(arr)
+    if data.ndim < 2 or 0 in data.shape:
+        raise ValueError(
+            f"Expected a non-empty >=2D array; got shape {data.shape}"
+        )
+
+    if axes is None:
+        if not rgb:
+            if data.ndim == 4:
+                raise ValueError(
+                    "axes= is required for 4D arrays (e.g. axes='ZCYX', 'TCYX', or 'TZYX'); "
+                    f"got shape {data.shape}"
+                )
+            if data.ndim not in (2, 3, 5):
+                raise ValueError(
+                    "expected a 2-D (H, W), 3-D (N, H, W), or 5-D (T, Z, C, H, W) array; "
+                    f"got shape {data.shape}"
+                )
+            canonical, is_rgb = _normalize_axes_to_tzcyx(data, None)
+        else:
+            if data.ndim not in (3, 4, 6) or data.shape[-1] not in (3, 4):
+                raise ValueError(
+                    "rgb=True expects shape (H, W, 3), (N, H, W, 3), or (T, Z, C, H, W, 3); "
+                    f"got {data.shape}"
+                )
+            effective_axes = {3: "YXS", 4: "ZYXS", 6: "TZCYXS"}[data.ndim]
+            data_u8 = _coerce_rgb_samples(data, data.ndim - 1)
+            canonical, is_rgb = _normalize_axes_to_tzcyx(data_u8, effective_axes)
+    else:
+        ax_upper = _validate_axes_string(axes, allow_sample=bool(rgb))
+        if len(ax_upper) != data.ndim:
+            raise ValueError(
+                f"Expected one axis label per dimension ({data.ndim}); "
+                f"got axes={axes!r} for shape {data.shape}"
+            )
+        if not rgb:
+            canonical, is_rgb = _normalize_axes_to_tzcyx(data, ax_upper)
+        else:
+            if "S" in ax_upper:
+                sample_idx = ax_upper.index("S")
+                mapped_axes = ax_upper
+            elif "C" in ax_upper:
+                sample_idx = ax_upper.index("C")
+                mapped_axes = ax_upper.replace("C", "S")
+            else:
+                raise ValueError(
+                    f"rgb=True requires a sample axis 'S' or 'C'; got axes={axes!r}"
+                )
+            data_u8 = _coerce_rgb_samples(data, sample_idx)
+            canonical, is_rgb = _normalize_axes_to_tzcyx(data_u8, mapped_axes)
+
+    if is_rgb:
+        packed = color_processor.pack_rgb(canonical)
+        imp = ImagePlus(title, ArrayPlanes(packed), image_type=COLOR_RGB)
+    else:
+        if not (
+            canonical.dtype == np.bool_
+            or np.issubdtype(canonical.dtype, np.integer)
+            or np.issubdtype(canonical.dtype, np.floating)
+        ):
+            raise TypeError(f"Unsupported array dtype for ImagePlus: {canonical.dtype}")
+        coerced, image_type = _coerce_pixel_array(canonical)
+        imp = ImagePlus(title, ArrayPlanes(coerced), image_type=image_type)
+        if image_type in (GRAY16, GRAY32):
+            with np.errstate(all="ignore"):
+                imp.reset_display_range()
+
+    if imp.n_channels > 1 and imp.image_type != COLOR_RGB and (imp.n_slices > 1 or imp.n_frames > 1):
+        imp.open_as_hyperstack = True
+
+    cal_channel_names = _apply_calibration_spec(imp, calibration)
+    effective_names = channel_names if channel_names is not None else cal_channel_names
+    if effective_names is not None:
+        _apply_validated_channel_names(imp, effective_names)
+
+    if channel_colors is not None:
+        if imp.image_type == COLOR_RGB:
+            raise ValueError("channel_colors is not supported for COLOR_RGB images")
+        if isinstance(channel_colors, (str, bytes)) or not isinstance(channel_colors, Sequence):
+            raise ValueError("channel_colors must be a sequence of color specifications")
+        if len(channel_colors) != imp.n_channels:
+            raise ValueError(
+                f"channel_colors has {len(channel_colors)} entries; "
+                f"expected {imp.n_channels}"
+            )
+        parsed_colors = [_parse_color_rgb(spec) for spec in channel_colors]
+        if imp.n_channels > 1:
+            imp = wrap_composite(imp, mode=COMPOSITE, channels=imp.n_channels)
+            if imp.n_slices > 1 or imp.n_frames > 1:
+                imp.open_as_hyperstack = True
+            for c_idx, rgb_triple in enumerate(parsed_colors):
+                lo, hi = imp.luts[c_idx].min, imp.luts[c_idx].max
+                lut = lut_from_color(rgb_triple)
+                lut.min, lut.max = lo, hi
+                composite_image.set_channel_lut(imp, lut, c_idx + 1)
+        else:
+            lo, hi = imp.luts[0].min, imp.luts[0].max
+            lut = lut_from_color(parsed_colors[0])
+            lut.min, lut.max = lo, hi
+            imp.luts = [lut]
+            imp._color_model = lut.copy()
+            imp.custom_luts = True
+
+    return imp
+
+
+def _build_single_channel_image(
+    src: ImagePlus,
+    planes_5d: np.ndarray,
+    *,
+    title: str,
+    image_type: int,
+    single_lut: Lut,
+    channel_label: str | None,
+    slice_labels: list[str] | None,
+    custom_lut: bool,
+) -> ImagePlus:
+    """Construct a single-channel `ImagePlus` with non-composite state and copied metadata."""
+    dst = ImagePlus(
+        title,
+        ArrayPlanes(np.array(planes_5d, copy=True, order="C")),
+        image_type=image_type,
+    )
+    _clone_calibration(src, dst)
+    _copy_non_channel_props(src, dst)
+    dst.composite = False
+    dst.display_mode = None
+    dst.luts = [single_lut.copy()]
+    dst._color_model = single_lut.copy()
+    dst.custom_luts = custom_lut
+    dst.dimensions_set = bool(src.dimensions_set)
+    dst.signed_int = bool(src.signed_int) and image_type != COLOR_RGB
+    n_t, n_z = planes_5d.shape[0], planes_5d.shape[1]
+    dst.open_as_hyperstack = bool(n_t > 1 and n_z > 1)
+    if channel_label is not None:
+        dst.set_prop("OME.ChannelNames", channel_label)
+    if slice_labels is not None:
+        dst.slice_labels = list(slice_labels)
+    return dst
+
+
+def split_channels(imp: ImagePlus) -> list[ImagePlus]:
+    """Split a multi-channel or `COLOR_RGB` `ImagePlus` into single-channel `ImagePlus` objects."""
+    _require_image_plus(imp)
+    arr5d = _planes_to_5d(imp)
+    n_t, n_z, n_c, h, w = arr5d.shape
+    labels = _resolve_channel_labels(imp)
+    has_ome = _read_ome_channel_names(imp) is not None
+
+    if imp.image_type == COLOR_RGB:
+        if n_c != 1:
+            raise ValueError(
+                f"COLOR_RGB image with n_channels={n_c} != 1 cannot be split cleanly"
+            )
+        rgb_u8 = _unpack_rgb_view(arr5d[:, :, 0, :, :])  # (nT, nZ, H, W, 3)
+        lo, hi = imp.display_range()
+        base_lut = Lut(grayscale().palette, min=lo, max=hi)
+        src_labels = (
+            list(imp.slice_labels)
+            if imp.slice_labels is not None and len(imp.slice_labels) == n_t * n_z
+            else None
+        )
+        out: list[ImagePlus] = []
+        for idx, ch_name in enumerate(labels):
+            ch_planes = rgb_u8[..., idx][:, :, np.newaxis, :, :]
+            ch_title = f"{imp.title} - {ch_name}" if imp.title else ch_name
+            out.append(
+                _build_single_channel_image(
+                    imp,
+                    ch_planes,
+                    title=ch_title,
+                    image_type=GRAY8,
+                    single_lut=base_lut,
+                    channel_label=ch_name if has_ome else None,
+                    slice_labels=src_labels,
+                    custom_lut=False,
+                )
+            )
+        return out
+
+    has_slice_labels = (
+        imp.slice_labels is not None and len(imp.slice_labels) == n_t * n_z * n_c
+    )
+    out = []
+    for c_idx in range(n_c):
+        ch_name = labels[c_idx]
+        ch_planes = arr5d[:, :, c_idx : c_idx + 1, :, :]
+        ch_title = f"{imp.title} - {ch_name}" if imp.title else ch_name
+        ch_lut = imp.luts[c_idx].copy()
+        if has_slice_labels:
+            assert imp.slice_labels is not None
+            ch_slice_labels: list[str] | None = [
+                imp.slice_labels[(t_i * n_z + z_i) * n_c + c_idx]
+                for t_i in range(n_t)
+                for z_i in range(n_z)
+            ]
+        else:
+            ch_slice_labels = None
+        out.append(
+            _build_single_channel_image(
+                imp,
+                ch_planes,
+                title=ch_title,
+                image_type=imp.image_type,
+                single_lut=ch_lut,
+                channel_label=ch_name if has_ome else None,
+                slice_labels=ch_slice_labels,
+                custom_lut=bool(imp.custom_luts) or (not ch_lut.is_default()),
+            )
+        )
+    return out
+
+
+def _channel_plane_default_range(plane: np.ndarray, image_type: int) -> tuple[float, float]:
+    """Compute default `(min, max)` display range for a single channel's first plane."""
+    if image_type == GRAY8:
+        return (0.0, 255.0)
+    if image_type == GRAY32:
+        with np.errstate(all="ignore"):
+            return float_processor.find_min_and_max(plane)
+    return (float(plane.min()), float(plane.max()))
+
+
+def merge_channels(
+    channels: Sequence[ImagePlus | np.ndarray],
+    *,
+    channel_names: Sequence[str | None] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    mode: str = "composite",
+    title: str = "Merged",
+) -> ImagePlus:
+    """Merge single-channel `ImagePlus` or 2D/3D/4D arrays into a calibrated `CompositeImage`."""
+    if isinstance(channels, (str, bytes)) or not isinstance(channels, Sequence):
+        raise ValueError("channels must be a non-empty sequence of ImagePlus or arrays")
+    if len(channels) == 0:
+        raise ValueError("channels must not be empty")
+    if not isinstance(mode, str) or mode.lower() not in _COMPOSITE_MODES:
+        raise ValueError(
+            f"mode must be one of {tuple(_COMPOSITE_MODES)}; got {mode!r}"
+        )
+    cm_mode = _COMPOSITE_MODES[mode.lower()]
+    n_c = len(channels)
+
+    if channel_names is not None:
+        if isinstance(channel_names, (str, bytes)) or not isinstance(channel_names, Sequence):
+            raise ValueError("channel_names must be a sequence")
+        if len(channel_names) != n_c:
+            raise ValueError(
+                f"channel_names has {len(channel_names)} entries; expected {n_c}"
+            )
+
+    parsed_colors: list[tuple[int, int, int]] | None = None
+    if colors is not None:
+        if isinstance(colors, (str, bytes)) or not isinstance(colors, Sequence):
+            raise ValueError("colors must be a sequence of color specifications")
+        if len(colors) != n_c:
+            raise ValueError(f"colors has {len(colors)} entries; expected {n_c}")
+        parsed_colors = [_parse_color_rgb(spec) for spec in colors]
+
+    parsed_ranges: list[tuple[float, float]] | None = None
+    if display_ranges is not None:
+        if isinstance(display_ranges, (str, bytes)) or not isinstance(display_ranges, Sequence):
+            raise ValueError("display_ranges must be a sequence of (min, max) pairs")
+        if len(display_ranges) != n_c:
+            raise ValueError(
+                f"display_ranges has {len(display_ranges)} entries; expected {n_c}"
+            )
+        parsed_ranges = []
+        for idx, rng in enumerate(display_ranges):
+            if isinstance(rng, (str, bytes)) or not hasattr(rng, "__len__") or len(rng) != 2:
+                raise ValueError(
+                    f"display_ranges[{idx}] must be a (min, max) pair; got {rng!r}"
+                )
+            lo = _validate_float_scalar(rng[0], f"display_ranges[{idx}][0]")
+            hi = _validate_float_scalar(rng[1], f"display_ranges[{idx}][1]")
+            parsed_ranges.append((lo, hi))
+
+    arrays_4d: list[np.ndarray] = []
+    source_imps: list[ImagePlus | None] = []
+    first_src: ImagePlus | None = None
+
+    for idx, ch in enumerate(channels):
+        if isinstance(ch, ImagePlus):
+            if ch.image_type == COLOR_RGB:
+                raise ValueError(
+                    f"channels[{idx}] is COLOR_RGB; call split_channels() first"
+                )
+            if ch.n_channels != 1:
+                raise ValueError(
+                    f"channels[{idx}] has {ch.n_channels} channels; expected a single-channel "
+                    "ImagePlus (call split_channels() first)"
+                )
+            arr5d = _planes_to_5d(ch)
+            arrays_4d.append(arr5d[:, :, 0, :, :])
+            source_imps.append(ch)
+            if first_src is None:
+                first_src = ch
+        else:
+            arr = np.asarray(ch)
+            if 0 in arr.shape:
+                raise ValueError(
+                    f"channels[{idx}] has empty dimension(s): shape {arr.shape}"
+                )
+            if not (
+                arr.dtype == np.bool_
+                or np.issubdtype(arr.dtype, np.integer)
+                or np.issubdtype(arr.dtype, np.floating)
+            ):
+                raise TypeError(
+                    f"Unsupported dtype {arr.dtype} for channels[{idx}]"
+                )
+            if arr.ndim == 2:
+                arr4 = arr[np.newaxis, np.newaxis, :, :]
+            elif arr.ndim == 3:
+                arr4 = arr[np.newaxis, :, :, :]
+            elif arr.ndim == 4:
+                arr4 = arr
+            elif arr.ndim == 5 and arr.shape[2] == 1:
+                arr4 = arr[:, :, 0, :, :]
+            else:
+                raise ValueError(
+                    f"channels[{idx}] must be 2D (H, W), 3D (Z, H, W), or 4D (T, Z, H, W); "
+                    f"got shape {arr.shape}"
+                )
+            if arr4.dtype == np.bool_:
+                arr4 = np.where(arr4, np.uint8(255), np.uint8(0))
+            arrays_4d.append(arr4)
+            source_imps.append(None)
+
+    expected_shape = arrays_4d[0].shape
+    for idx, arr4 in enumerate(arrays_4d[1:], start=1):
+        if arr4.shape != expected_shape:
+            raise ValueError(
+                f"channels[{idx}] shape {arr4.shape} does not match channel 0 shape {expected_shape}"
+            )
+
+    promoted_dtype = np.result_type(*(a.dtype for a in arrays_4d))
+    promoted_arrays = [np.asarray(a, dtype=promoted_dtype) for a in arrays_4d]
+    stacked = np.stack(promoted_arrays, axis=2)  # (nT, nZ, nC, H, W)
+    coerced, image_type = _coerce_pixel_array(stacked)
+
+    dst = ImagePlus(title, ArrayPlanes(coerced), image_type=image_type)
+    if first_src is not None:
+        _clone_calibration(first_src, dst)
+        _copy_non_channel_props(first_src, dst)
+
+    dst = wrap_composite(dst, mode=cm_mode, channels=n_c)
+    if n_c > 1 and (dst.n_slices > 1 or dst.n_frames > 1):
+        dst.open_as_hyperstack = True
+
+    has_custom_source_lut = any(
+        src is not None and (src.custom_luts or not src.luts[0].is_default())
+        for src in source_imps
+    )
+
+    for c_idx in range(n_c):
+        src = source_imps[c_idx]
+        if parsed_colors is not None:
+            pal = lut_from_color(parsed_colors[c_idx]).palette
+        elif src is not None and has_custom_source_lut:
+            pal = src.luts[0].palette.copy()
+        else:
+            default_rgb = COLORS[c_idx] if c_idx < MAX_CHANNELS else (255, 255, 255)
+            pal = lut_from_color(default_rgb).palette
+
+        if parsed_ranges is not None:
+            lo, hi = parsed_ranges[c_idx]
+        elif src is not None:
+            if src.luts[0].is_set:
+                lo, hi = float(src.luts[0].min), float(src.luts[0].max)  # type: ignore[arg-type]
+            else:
+                lo, hi = _channel_plane_default_range(coerced[0, 0, c_idx], image_type)
+        else:
+            lo, hi = _channel_plane_default_range(coerced[0, 0, c_idx], image_type)
+
+        lut = Lut(pal, min=lo, max=hi)
+        if parsed_colors is not None or has_custom_source_lut:
+            composite_image.set_channel_lut(dst, lut, c_idx + 1)
+        else:
+            dst.luts[c_idx] = lut
+
+    if parsed_colors is None and not has_custom_source_lut:
+        dst.custom_luts = False
+
+    if channel_names is not None:
+        _apply_validated_channel_names(dst, channel_names)
+    else:
+        inferred_names: list[str | None] = []
+        any_inferred = False
+        for src in source_imps:
+            if src is not None:
+                parts = _read_ome_channel_names(src)
+                if parts is not None and len(parts) == 1 and parts[0]:
+                    inferred_names.append(parts[0])
+                    any_inferred = True
+                    continue
+            inferred_names.append(None)
+        if any_inferred:
+            _apply_channel_names(dst, inferred_names)
+
+    return dst
+
+
+def _resolve_axis_indices(
+    spec: int | slice | Sequence[int] | None,
+    length: int,
+    axis_name: str,
+) -> tuple[list[int], int, slice | None]:
+    """Resolve `int | slice | Sequence[int] | None` into `(indices, stride_factor, basic_slice)`."""
+    if spec is None:
+        return list(range(length)), 1, slice(None)
+
+    if isinstance(spec, (bool, np.bool_)):
+        raise ValueError(f"{axis_name} index cannot be a boolean; got {spec!r}")
+
+    if isinstance(spec, (int, np.integer)):
+        raw_idx = int(spec)
+        idx = raw_idx + length if raw_idx < 0 else raw_idx
+        if idx < 0 or idx >= length:
+            raise IndexError(
+                f"{axis_name} index {raw_idx} out of range for axis length {length}"
+            )
+        return [idx], 1, slice(idx, idx + 1)
+
+    if isinstance(spec, slice):
+        for bound_name, bound in (("start", spec.start), ("stop", spec.stop), ("step", spec.step)):
+            if bound is not None and (
+                isinstance(bound, (bool, np.bool_)) or not isinstance(bound, (int, np.integer))
+            ):
+                raise ValueError(
+                    f"{axis_name} slice {bound_name} must be an integer or None; got {bound!r}"
+                )
+        s_val = int(spec.start) if spec.start is not None else None
+        e_val = int(spec.stop) if spec.stop is not None else None
+        st_val = int(spec.step) if spec.step is not None else None
+        norm_slice = slice(s_val, e_val, st_val)
+        start, stop, step = norm_slice.indices(length)
+        indices = list(range(start, stop, step))
+        if not indices:
+            raise ValueError(
+                f"{axis_name} slice {spec!r} selected 0 elements from axis length {length}"
+            )
+        step_factor = abs(st_val) if st_val is not None else 1
+        return indices, step_factor, norm_slice
+
+    if isinstance(spec, (str, bytes)):
+        raise ValueError(f"{axis_name} selection cannot be a str/bytes; got {spec!r}")
+
+    if isinstance(spec, np.ndarray):
+        if spec.dtype == np.bool_:
+            raise ValueError(f"{axis_name} selection cannot be a boolean array")
+        if spec.ndim != 1:
+            raise ValueError(
+                f"{axis_name} array selection must be 1D; got shape {spec.shape}"
+            )
+
+    if not isinstance(spec, Sequence) and not isinstance(spec, np.ndarray):
+        raise ValueError(
+            f"{axis_name} must be int, slice, Sequence[int], or None; got {type(spec).__name__}"
+        )
+
+    if len(spec) == 0:
+        raise ValueError(f"{axis_name} selection cannot be empty")
+
+    indices = []
+    for item in spec:
+        if isinstance(item, (bool, np.bool_)) or not isinstance(item, (int, np.integer)):
+            raise ValueError(
+                f"{axis_name} sequence elements must be non-boolean integers; got {item!r}"
+            )
+        raw_idx = int(item)
+        idx = raw_idx + length if raw_idx < 0 else raw_idx
+        if idx < 0 or idx >= length:
+            raise IndexError(
+                f"{axis_name} index {raw_idx} out of range for axis length {length}"
+            )
+        indices.append(idx)
+    return indices, 1, None
+
+
+def slice_hyperstack(
+    imp: ImagePlus,
+    *,
+    c: int | slice | Sequence[int] | None = None,
+    z: int | slice | Sequence[int] | None = None,
+    t: int | slice | Sequence[int] | None = None,
+    copy: bool = True,
+) -> ImagePlus:
+    """Slice a hyperstack along `(C, Z, T)` while updating LUTs, channel names, and Calibration."""
+    _require_image_plus(imp)
+    arr5d = _planes_to_5d(imp)
+    n_t, n_z, n_c, _, _ = arr5d.shape
+
+    c_idx, _, c_basic = _resolve_axis_indices(c, n_c, "c")
+    z_idx, z_step, z_basic = _resolve_axis_indices(z, n_z, "z")
+    t_idx, t_step, t_basic = _resolve_axis_indices(t, n_t, "t")
+
+    if c_basic is not None and z_basic is not None and t_basic is not None:
+        sub = arr5d[t_basic, z_basic, c_basic]
+    else:
+        sub = arr5d[np.ix_(t_idx, z_idx, c_idx)]
+
+    if copy:
+        sub = np.array(sub, copy=True, order="C")
+
+    dst = ImagePlus(imp.title, ArrayPlanes(sub), image_type=imp.image_type)
+    _clone_calibration(imp, dst)
+    _copy_non_channel_props(imp, dst)
+
+    if z_step > 1:
+        dst.calibration.pixel_depth = float(dst.calibration.pixel_depth) * z_step
+    if t_step > 1:
+        dst.calibration.frame_interval = float(dst.calibration.frame_interval) * t_step
+
+    new_n_t, new_n_z, new_n_c = sub.shape[:3]
+    sliced_luts = [imp.luts[ci].copy() for ci in c_idx]
+
+    if new_n_c == 1:
+        dst.composite = False
+        dst.display_mode = None
+        dst.luts = [sliced_luts[0]]
+        dst._color_model = sliced_luts[0].copy()
+        dst.custom_luts = bool(imp.custom_luts)
+    elif imp.composite:
+        mode = imp.display_mode if imp.display_mode is not None else COMPOSITE
+        dst = wrap_composite(dst, mode=mode, channels=new_n_c)
+        for i, lut in enumerate(sliced_luts):
+            dst.luts[i] = lut
+        dst.custom_luts = bool(imp.custom_luts)
+        if imp._color_model is not None:
+            dst._color_model = imp._color_model.copy()
+    else:
+        dst.composite = False
+        dst.display_mode = None
+        dst.luts = sliced_luts
+        dst._color_model = sliced_luts[0].copy()
+        dst.custom_luts = bool(imp.custom_luts)
+
+    n_multi_axes = (new_n_c > 1) + (new_n_z > 1) + (new_n_t > 1)
+    dst.open_as_hyperstack = n_multi_axes >= 2
+    dst.dimensions_set = bool(imp.dimensions_set)
+    dst.signed_int = bool(imp.signed_int)
+
+    ome_parts = _read_ome_channel_names(imp)
+    sliced_names: list[str] | None = None
+    if ome_parts is not None:
+        if imp.image_type == COLOR_RGB and len(ome_parts) == 3:
+            dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
+        elif len(ome_parts) == n_c:
+            sliced_names = [
+                ome_parts[ci] if ome_parts[ci] else f"C{ci + 1}" for ci in c_idx
+            ]
+            dst.set_prop("OME.ChannelNames", "\n".join(sliced_names))
+
+    if imp.slice_labels is not None and len(imp.slice_labels) == n_t * n_z * n_c:
+        dst.slice_labels = [
+            imp.slice_labels[(ti * n_z + zi) * n_c + ci]
+            for ti in t_idx
+            for zi in z_idx
+            for ci in c_idx
+        ]
+    elif sliced_names is not None and (new_n_c > 1 or new_n_t * new_n_z == 1):
+        dst.slice_labels = [
+            sliced_names[ci]
+            for _ti in range(new_n_t)
+            for _zi in range(new_n_z)
+            for ci in range(new_n_c)
+        ]
+
+    return dst
+
+
+def _reduce_hyperstack_axis(
+    sub: np.ndarray,
+    proj_axis: int,
+    method: str,
+) -> np.ndarray:
+    """Reduce `sub` along `proj_axis` (keeping dims) without emitting `RuntimeWarning`s."""
+    is_int = np.issubdtype(sub.dtype, np.integer)
+    with np.errstate(all="ignore"):
+        if method == "max":
+            if is_int:
+                return np.max(sub, axis=proj_axis, keepdims=True)
+            work = sub.astype(np.float32, copy=False)
+            valid = ~np.isnan(work)
+            any_valid = np.any(valid, axis=proj_axis, keepdims=True)
+            filled = np.where(valid, work, np.float32(-np.inf))
+            return np.where(
+                any_valid, np.max(filled, axis=proj_axis, keepdims=True), np.float32(np.nan)
+            )
+
+        if method == "min":
+            if is_int:
+                return np.min(sub, axis=proj_axis, keepdims=True)
+            work = sub.astype(np.float32, copy=False)
+            valid = ~np.isnan(work)
+            any_valid = np.any(valid, axis=proj_axis, keepdims=True)
+            filled = np.where(valid, work, np.float32(np.inf))
+            return np.where(
+                any_valid, np.min(filled, axis=proj_axis, keepdims=True), np.float32(np.nan)
+            )
+
+        work_f = sub.astype(np.float64, copy=False)
+        if is_int:
+            if method == "sum":
+                return np.sum(work_f, axis=proj_axis, keepdims=True).astype(np.float32)
+            if method == "mean":
+                return np.mean(work_f, axis=proj_axis, keepdims=True).astype(np.float32)
+            if method == "std":
+                return np.std(work_f, axis=proj_axis, keepdims=True).astype(np.float32)
+            return np.median(work_f, axis=proj_axis, keepdims=True).astype(np.float32)
+
+        valid = ~np.isnan(work_f)
+        if method == "sum":
+            return np.sum(
+                np.where(valid, work_f, 0.0), axis=proj_axis, keepdims=True
+            ).astype(np.float32)
+
+        count = np.sum(valid, axis=proj_axis, keepdims=True)
+        if method == "mean":
+            total = np.sum(np.where(valid, work_f, 0.0), axis=proj_axis, keepdims=True)
+            res = np.where(count > 0, total / np.maximum(count, 1), np.nan)
+            return res.astype(np.float32)
+
+        if method == "std":
+            total = np.sum(np.where(valid, work_f, 0.0), axis=proj_axis, keepdims=True)
+            mean_arr = total / np.maximum(count, 1)
+            diff = np.where(valid, work_f - mean_arr, 0.0)
+            var = np.sum(diff * diff, axis=proj_axis, keepdims=True) / np.maximum(count, 1)
+            res = np.where(count > 0, np.sqrt(np.maximum(var, 0.0)), np.nan)
+            return res.astype(np.float32)
+
+        # "median": compute nanmedian only across columns that contain at least one non-NaN value.
+        moved = np.moveaxis(work_f, proj_axis, 0)
+        out_shape = moved.shape[1:]
+        flat = moved.reshape(moved.shape[0], -1)
+        any_valid_col = np.any(~np.isnan(flat), axis=0)
+        out_flat = np.full(flat.shape[1], np.nan, dtype=np.float32)
+        if np.any(any_valid_col):
+            out_flat[any_valid_col] = np.nanmedian(
+                flat[:, any_valid_col], axis=0
+            ).astype(np.float32)
+        return np.expand_dims(out_flat.reshape(out_shape), axis=proj_axis)
+
+
+def project_hyperstack(
+    imp: ImagePlus,
+    *,
+    axis: str = "z",
+    method: str = "max",
+    start: int | None = None,
+    stop: int | None = None,
+) -> ImagePlus:
+    """Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`."""
+    _require_image_plus(imp)
+    if not isinstance(axis, str) or axis.lower() not in ("z", "t"):
+        raise ValueError(f"axis must be 'z' or 't'; got {axis!r}")
+    ax_lower = axis.lower()
+
+    if not isinstance(method, str) or method.lower() not in _HYPERSTACK_PROJ_METHODS:
+        raise ValueError(
+            f"method must be one of {tuple(sorted(_HYPERSTACK_PROJ_METHODS))}; got {method!r}"
+        )
+    meth_lower = method.lower()
+
+    for b_name, b_val in (("start", start), ("stop", stop)):
+        if b_val is not None and (
+            isinstance(b_val, (bool, np.bool_)) or not isinstance(b_val, (int, np.integer))
+        ):
+            raise ValueError(f"{b_name} must be an integer or None; got {b_val!r}")
+
+    arr5d = _planes_to_5d(imp)
+    n_t, n_z, n_c, _, _ = arr5d.shape
+    ax_len = n_z if ax_lower == "z" else n_t
+    proj_axis = 1 if ax_lower == "z" else 0
+
+    s_val = int(start) if start is not None else None
+    e_val = int(stop) if stop is not None else None
+    s_idx, e_idx, _ = slice(s_val, e_val).indices(ax_len)
+    if s_idx >= e_idx:
+        raise ValueError(
+            f"Empty projection range [{start}:{stop}] for axis '{ax_lower}' of length {ax_len}"
+        )
+
+    sub = arr5d[:, s_idx:e_idx, :, :, :] if ax_lower == "z" else arr5d[s_idx:e_idx, :, :, :, :]
+    out_title = f"Project_{meth_lower}_{imp.title}" if imp.title else f"Project_{meth_lower}"
+
+    if imp.image_type == COLOR_RGB:
+        if n_c != 1:
+            raise ValueError(
+                f"COLOR_RGB image with n_channels={n_c} != 1 cannot be projected"
+            )
+        rgb_u8 = _unpack_rgb_view(sub[:, :, 0, :, :])  # (T, Z, H, W, 3)
+        if meth_lower in ("max", "min", "mean", "median"):
+            ch_res = [
+                _cast_to_dtype(
+                    _reduce_hyperstack_axis(rgb_u8[..., ch], proj_axis, meth_lower),
+                    np.dtype(np.uint8),
+                )
+                for ch in range(3)
+            ]
+            packed = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+            out_5d = packed[:, :, np.newaxis, :, :]
+            out_type = COLOR_RGB
+        else:
+            with np.errstate(all="ignore"):
+                lum = (
+                    0.299 * rgb_u8[..., 0].astype(np.float64)
+                    + 0.587 * rgb_u8[..., 1].astype(np.float64)
+                    + 0.114 * rgb_u8[..., 2].astype(np.float64)
+                )
+            out_5d = _reduce_hyperstack_axis(lum, proj_axis, meth_lower)[:, :, np.newaxis, :, :]
+            out_type = GRAY32
+
+        dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
+        _clone_calibration(imp, dst)
+        _copy_non_channel_props(imp, dst)
+        ome_parts = _read_ome_channel_names(imp)
+        if ome_parts is not None and out_type == COLOR_RGB:
+            dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
+        return dst
+
+    out_5d = _reduce_hyperstack_axis(sub, proj_axis, meth_lower)
+    if meth_lower in ("max", "min"):
+        out_5d = out_5d.astype(arr5d.dtype, copy=False)
+        out_type = imp.image_type
+    else:
+        out_5d = out_5d.astype(np.float32, copy=False)
+        out_type = GRAY32
+
+    dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
+    _clone_calibration(imp, dst)
+    _copy_non_channel_props(imp, dst)
+
+    new_n_t, new_n_z, new_n_c = out_5d.shape[:3]
+    preserved_luts = [lut.copy() for lut in imp.luts]
+    if new_n_c == 1:
+        dst.composite = False
+        dst.display_mode = None
+        dst.luts = [preserved_luts[0]]
+        dst._color_model = preserved_luts[0].copy()
+        dst.custom_luts = bool(imp.custom_luts)
+    elif imp.composite:
+        mode = imp.display_mode if imp.display_mode is not None else COMPOSITE
+        dst = wrap_composite(dst, mode=mode, channels=new_n_c)
+        for i, lut in enumerate(preserved_luts):
+            dst.luts[i] = lut
+        dst.custom_luts = bool(imp.custom_luts)
+        if imp._color_model is not None:
+            dst._color_model = imp._color_model.copy()
+    else:
+        dst.composite = False
+        dst.display_mode = None
+        dst.luts = preserved_luts
+        dst._color_model = preserved_luts[0].copy()
+        dst.custom_luts = bool(imp.custom_luts)
+
+    n_multi_axes = (new_n_c > 1) + (new_n_z > 1) + (new_n_t > 1)
+    dst.open_as_hyperstack = n_multi_axes >= 2
+    dst.dimensions_set = bool(imp.dimensions_set)
+    dst.signed_int = bool(imp.signed_int) and out_type != GRAY32
+
+    ome_parts = _read_ome_channel_names(imp)
+    if ome_parts is not None and len(ome_parts) == n_c:
+        dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
+        if new_n_c > 1 or new_n_t * new_n_z == 1:
+            resolved = [p if p else f"C{i + 1}" for i, p in enumerate(ome_parts)]
+            dst.slice_labels = [
+                resolved[c_i]
+                for _t in range(new_n_t)
+                for _z in range(new_n_z)
+                for c_i in range(new_n_c)
+            ]
+
+    return dst
