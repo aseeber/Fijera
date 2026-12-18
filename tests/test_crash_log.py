@@ -287,10 +287,11 @@ def test_presenter_that_raises_does_not_recurse_and_clears_flag(app, tmp_path):
 
 def test_errors_while_dialog_open_are_still_logged(app, tmp_path):
     calls = []
+    observed_open = []
 
     def presenter(summary, report, log_path, parent):
         calls.append(summary)
-        assert crash_log._dialog_open is True
+        observed_open.append(crash_log._dialog_open)
         sys.excepthook(*_raise_boom("nested"))  # logged, but no overlapping dialog
         app.processEvents()
 
@@ -298,6 +299,7 @@ def test_errors_while_dialog_open_are_still_logged(app, tmp_path):
     sys.excepthook(*_raise_boom("outer"))
     app.processEvents()
     text = (tmp_path / "crash.log").read_text(encoding="utf-8")
+    assert observed_open == [True]
     assert "outer" in text and "nested" in text
     assert len(calls) == 1
     assert crash_log._dialog_open is False
