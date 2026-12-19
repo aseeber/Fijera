@@ -30,7 +30,7 @@ You may use AI tools. The same rules apply to every line however it was written:
 
 ## 1. Development Setup
 
-Python **3.10 or newer** is required. Create a virtual environment and install Fijera in editable mode with test dependencies:
+Python **3.10 or newer** is required. Run tests from a git checkout rather than the PyPI sdist tarball (packages include PEP 561 `py.typed` markers in `src/fijera`, `src/pyfiji`, and `src/ij`, and the lean sdist excludes `docs/wayfinder/**/*.png`). Create a virtual environment and install Fijera in editable mode with test dependencies:
 
 ```bash
 python -m venv .venv
@@ -126,7 +126,7 @@ $env:PYTHONPATH = "$(Get-Location)\src"
 .venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py
 ```
 
-On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier, the test files listed in `.github/workflows/ci.yml`, without the agent scripts.
+On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier, the 391 test files listed in `.github/workflows/ci.yml`, without the agent scripts.
 
 Note: `tests/test_launch_provenance.py` automatically skips live Fiji retake tests unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
 

@@ -158,6 +158,12 @@ while Wave 112 retired 3 branch-level refusals (`75 -> 72` refusing definitions:
 Finalized `batch/overnight-polish` Tier-2 `batch-gate` (at `1445b78c`): **`918 s`** (`15m18s`,
 `20,770/20,770` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
 
+Batch `batch/daytime-finish` (Waves 116–118, 2026-12-19): the `port_barrier` census scans
+`387` modules and `9,127` definitions, with `69` refusing (`7` whole-body, `62` branch;
+barrier census `1165` built, `1800` refuses, `10` unresolved over `2,975` methods).
+`tools/check_clauses.py` sweeps `60` tools (`792` clauses, `790` firing, `CLAUSE_DEBT = 2`,
+`NO_TEST_FIRST = 0`) after adding the `tools/menupopup.py` `findings()` seam.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts
@@ -196,6 +202,11 @@ whole-body refusals. Several supported paths shared a single refusal helper.
   `plugin_filter_runner._reset_outside_mask` and `RankFilters.run`. That lowers
   `port_barrier.REFUSING_DEFS` from `81` to `75` (`WHOLE_BODY_REFUSALS` flat at `8`), and
   `ContrastEnhancer._reset_masked` flips `refuses -> built` (`1164/1801/10 -> 1165/1800/10`).
+
+- Wave 116 (`batch/daytime-finish`) retired 3 more refusals (`72 -> 69`, `WHOLE_BODY_REFUSALS`
+  `8 -> 7`, branch `64 -> 62`): OpenJDK `GridBagLayout.GetLayoutInfo` pass 3 column-growth
+  in `GenericDialog.arrange_grid`, `SaveDialog._replace_file_dialog`, and
+  `Recorder.create_macro` Java mode (now delegating to pure `Recorder.create_plugin`).
 
 Earlier retirements include the following.
 

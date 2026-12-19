@@ -57,9 +57,9 @@ fijera --no-prefs --batch segment_nuclei.ijm "optional_argument"
 # An inline expression
 fijera --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
 
-# A whole folder of files through one macro
+# A whole folder of files through one macro (with optional combined ResultsTable CSV)
 fijera --batch-folder ./raw --macro segment_nuclei.ijm --pattern "*.ome.tif,*.tif" \
-       --out-dir ./out --recursive --virtual --json
+       --out-dir ./out --results-csv ./out/results.csv --recursive --virtual --json
 
 # Launch the GUI and run a macro immediately after startup
 fijera --open sample.tif --macro segment_nuclei.ijm
