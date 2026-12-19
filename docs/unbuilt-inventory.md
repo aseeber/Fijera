@@ -163,6 +163,10 @@ Batch `batch/daytime-finish` (Waves 116–118, 2026-12-19): the `port_barrier` c
 barrier census `1165` built, `1801` refuses, `10` unresolved over `2,976` methods after Wave 117 added `StackWindow.apply_theme`).
 `tools/check_clauses.py` sweeps `60` tools (`792` clauses, `790` firing, `CLAUSE_DEBT = 2`,
 `NO_TEST_FIRST = 0`) after adding the `tools/menupopup.py` `findings()` seam.
+Finalized `batch/daytime-finish` Tier-2 `batch-gate` (at `9f230ade`): **`946 s`** (`15m46s`,
+`20,894/20,894` reconciled tests [`20,696 passed, 186 skipped, 12 failed`], `0` unexpected reds,
+`known_reds_now_passing: []`, `PASS_WITH_KNOWN_REDS`, exit `0`; Tier-1 `--tier1` `391` files:
+`11,787 passed, 136 skipped, 0 failed in 366.22s`).
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
