@@ -3221,7 +3221,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **13 -> 11 with Batch 37 (2026-12-06, B37)**: -2 whole-body refusals retired (`PlotWindow._refuse_buttons`, `frame_commands._refuse`).
     # **11 -> 9 with Batch 2026-12-09 (W1-W3)**: -2 whole-body refusals retired across waves 0-3.
     # **9 -> 8 with Batch 2026-12-13 (travel-07-08, Waves 7-8)**: -1 whole-body refusal (`avi_reader._refuse` retired in 7.4).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 8
+    # **8 -> 7 with Wave 116 (batch/daytime-finish)**: -1 whole-body refusal (`SaveDialog._replace_file_dialog` retired in w116-1).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 7
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
