@@ -840,21 +840,115 @@ def test_the_three_script_engines_are_what_is_left_and_the_name_field_is_what_pi
     assert recorder.run_code('x = 1;', "Macro.ijm") is None, "the built arm returns a value"
 
 
-def test_java_mode_is_the_one_arm_of_create_that_is_left(app):
-    """`createMacro:823-826` — `createPlugin`, and so `ij.plugin.NewPlugin`'s Script Editor.
-
-    The other three script modes end in the same `ed.createMacro` the Macro arm does, so
-    what is absent here is one language rather than the button. `_script_preamble` is what
-    they share and it is built, which is why this raise is on the mode and not on the text.
-
-    The window has to be **open** for the raise to be reachable at all: `:791-792`'s
-    `recordingEnabled()` guard is above everything, so a `create_macro` with no recorder
-    returns `None` and says nothing. That ordering is ij1's and it is why this test opens one
-    — a version of it without the window passed while asserting nothing.
-    """
+def test_java_mode_create_macro_returns_plugin_source(app):
+    """`createMacro:823-826` -> `createPlugin:844-873` returns `(name, source)`."""
     executer.register_menu_rows()
     executer.run(LABEL)
-    with pytest.raises(NotTranscribed) as caught:
-        recorder.create_macro("x = 1;\n", "My_Plugin.java", recorder.MODES[4])
-    assert recorder.BUTTON_GAPS["Create"] in str(caught.value)
-    assert "NewPlugin" in recorder.BUTTON_GAPS["Create"]
+    assert "Create" not in recorder.BUTTON_GAPS
+    assert "Run" in recorder.BUTTON_GAPS
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    assert recorder.script_mode() is True
+    name, source = recorder.create_macro("x = 1;\n", "My_Plugin.java", recorder.MODES[recorder.JAVA])
+    assert name == "My_Plugin.java"
+    assert source == (
+        "import ij.*;\n"
+        "import ij.process.*;\n"
+        "import ij.gui.*;\n"
+        "import java.awt.*;\n"
+        "import ij.plugin.*;\n"
+        "\n"
+        "public class My_Plugin implements PlugIn {\n"
+        "\n"
+        "    public void run(String arg) {\n"
+        "        x = 1;\n"
+        "    }\n"
+        "\n"
+        "}\n"
+    )
+
+
+def test_java_mode_extension_and_macro_mode_gate(app):
+    """Java mode strips extension and appends `.java`; Macro mode still emits `.ijm`."""
+    executer.register_menu_rows()
+    executer.run(LABEL)
+    assert recorder.script_mode() is False
+    name, text = recorder.create_macro("run(\"Crop\");\n", "Foo_Bar.java", recorder.MODES[recorder.JAVA])
+    assert name == "Foo_Bar.ijm"
+    assert text == "run(\"Crop\");\n"
+
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    for raw, expected in [
+        ("My_Plugin.txt", "My_Plugin.java"),
+        ("My_Plugin", "My_Plugin.java"),
+        ("My_Plugin.v1.ijm", "My_Plugin.v1.java"),
+    ]:
+        out_name, out_src = recorder.create_macro("x = 1;\n", raw, recorder.MODES[recorder.JAVA])
+        assert out_name == expected
+        assert f"public class {expected[:-5]} implements PlugIn {{" in out_src
+
+
+def test_create_plugin_filters_indents_declares_and_rewrites_print(app):
+    """`createPlugin:845-868` skips empty/short lines, declares once, replaces literal `print`."""
+    executer.register_menu_rows()
+    executer.run(LABEL)
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    raw = (
+        "\n"
+        "a;\n"
+        "xyz\n"
+        "\n"
+        "imp = IJ.openImage(\"a.tif\");\n"
+        "imp = IJ.openImage(\"b.tif\");\n"
+        "lut = IJ.getLut();\n"
+        "lut = other();\n"
+        "print(\"hi\");\n"
+        "println(\"there\");\n"
+    )
+    name, source = recorder.create_macro(raw, "Demo_Plugin.java", recorder.MODES[recorder.JAVA])
+    assert name == "Demo_Plugin.java"
+    assert "        a;\n" not in source
+    assert "        xyz\n" not in source
+    assert source.count("ImagePlus imp = IJ.openImage(") == 1
+    assert "        imp = IJ.openImage(\"b.tif\");\n" in source
+    assert source.count("LUT lut = IJ.getLut();") == 1
+    assert "        lut = other();\n" in source
+    assert "        IJ.log(\"hi\");\n" in source
+    assert "        IJ.logln(\"there\");\n" in source
+
+
+def test_create_macro_java_preamble_does_not_double_declare_imp(app):
+    """`_script_preamble:812-814` emits `ImagePlus imp = ...`, which `create_plugin` leaves alone."""
+    executer.register_menu_rows()
+    executer.run(LABEL)
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    _, source = recorder.create_macro("imp.show();\n", "Show_Imp.java", recorder.MODES[recorder.JAVA])
+    assert source.count("ImagePlus ") == 1
+    assert "        ImagePlus imp = IJ.getImage();\n" in source
+    assert "        imp.show();\n" in source
+
+
+def test_create_plugin_warns_without_underscore_and_still_renames(app, capsys):
+    """`Editor.updateClassName:1362-1375` warns when `_` absent and still renames `.java`."""
+    executer.register_menu_rows()
+    executer.run(LABEL)
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    name, source = recorder.create_macro("x = 1;\n", "NoUnderscore.java", recorder.MODES[recorder.JAVA])
+    assert name == "NoUnderscore.java"
+    assert "Plugins without an underscore" in capsys.readouterr().out
+    assert "public class NoUnderscore implements PlugIn {" in source
+
+
+def test_create_macro_java_preserves_color_flags_on_early_return(app):
+    """`Recorder.java:825-826` returns before `:840-841`, keeping color flags set."""
+    executer.register_menu_rows()
+    executer.run(LABEL)
+    recorder.set_file_name(recorder.MODES[recorder.JAVA])
+    recorder.fg_color_set = True
+    recorder.bg_color_set = True
+    recorder.bb_set = True
+
+    recorder.create_macro("x = 1;\n", "Keep_Flags.java", recorder.MODES[recorder.JAVA])
+    assert (recorder.fg_color_set, recorder.bg_color_set, recorder.bb_set) == (True, True, True)
+
+    recorder.create_macro("x = 1;\n", "Reset_Flags.js", recorder.MODES[recorder.JAVASCRIPT])
+    assert (recorder.fg_color_set, recorder.bg_color_set, recorder.bb_set) == (False, False, False)
