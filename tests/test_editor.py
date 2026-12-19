@@ -2894,7 +2894,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch 2026-12-14 (next-17-18, Wave 17): 83 -> 81 (-2 ZipOutputStream zip64 & method refusals in 17.4).
     # Batch 2026-12-17 (next-82-85, Waves 82-85): 81 -> 75 (-6 IJ1-oracle-verified branch refusals in Commands, OverlayCommands, Selection, Clipboard, plugin_filter_runner._reset_outside_mask, RankFilters).
     # Batch 2026-12-18 (batch/overnight-polish, Wave 112): 75 -> 72 (-3 branch refusals in BrowserLauncher.open_url, opener.open_temp_image, ScaleBar.draw_overlay_on_processor).
-    assert port_barrier.REFUSING_DEFS == 72
+    # Batch 2026-12-19 (batch/daytime-finish, Wave 116): 72 -> 69 (-3 refusing defs: arrange_grid column-growth, SaveDialog._replace_file_dialog, Recorder.create_macro Java mode).
+    assert port_barrier.REFUSING_DEFS == 69
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
