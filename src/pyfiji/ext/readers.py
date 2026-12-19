@@ -120,14 +120,14 @@ def _local_tag(tag: str) -> str:
     return tag
 
 
-def _parse_positive_float(value: str | None) -> float | None:
-    if value is None:
+def _parse_positive_float(value: Any) -> float | None:
+    if value is None or isinstance(value, (bool, np.bool_)):
         return None
     try:
         parsed = float(value)
     except (TypeError, ValueError):
         return None
-    return parsed if parsed > 0.0 else None
+    return parsed if (math.isfinite(parsed) and parsed > 0.0) else None
 
 
 def _parse_positive_int(value: str | None, default: int = 1) -> int:
@@ -1724,6 +1724,29 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
     )
 
 
+def _validate_ngff_dataset_path(ds_path: Any, base_dir: pathlib.Path | None = None) -> str:
+    """Validate an OME-Zarr `datasets[i].path` stays relative within the store root."""
+    if not isinstance(ds_path, str):
+        raise ValueError(f"OME-Zarr dataset path must be a non-empty string; got {ds_path!r}")
+    raw = ds_path.strip()
+    if not raw:
+        raise ValueError("OME-Zarr dataset path must be a non-empty string")
+    posix_p = pathlib.PurePosixPath(raw.replace("\\", "/"))
+    win_p = pathlib.PureWindowsPath(raw)
+    if any(q.is_absolute() or q.drive or q.root or ".." in q.parts for q in (posix_p, win_p)):
+        raise ValueError(f"OME-Zarr dataset path {ds_path!r} must be a relative path inside the store")
+    if not posix_p.parts or posix_p.parts == (".",):
+        raise ValueError(f"OME-Zarr dataset path {ds_path!r} must name a child dataset")
+    if base_dir is not None:
+        root_resolved = base_dir.resolve()
+        target_resolved = root_resolved.joinpath(*posix_p.parts).resolve()
+        try:
+            target_resolved.relative_to(root_resolved)
+        except ValueError:
+            raise ValueError(f"OME-Zarr dataset path {ds_path!r} escapes the store directory") from None
+    return "/".join(posix_p.parts)
+
+
 def _extract_ngff_metadata(
     attrs: dict[str, Any],
     *,
@@ -1747,6 +1770,8 @@ def _extract_ngff_metadata(
     spatial axis declares one, an axis that does not is ``"pixel"`` rather than borrowing
     a neighbour's unit, and an axis absent from the image takes the X unit.
     """
+    if not isinstance(attrs, dict):
+        raise ValueError(f"OME-Zarr attributes must be a JSON object; got {type(attrs).__name__}")
     ome_root = attrs.get("ome") if isinstance(attrs.get("ome"), dict) else {}
     multiscales = attrs.get("multiscales")
     if not multiscales and ome_root:
@@ -1767,9 +1792,19 @@ def _extract_ngff_metadata(
 
     if isinstance(multiscales, list) and multiscales:
         ms = multiscales[0]
-        if ome_version is None and isinstance(ms, dict) and ms.get("version") is not None:
+        if not isinstance(ms, dict):
+            raise ValueError(f"OME-Zarr multiscales[0] must be a JSON object; got {type(ms).__name__}")
+        if ome_version is None and ms.get("version") is not None:
             ome_version = str(ms["version"])
-        datasets = ms.get("datasets") or []
+        raw_datasets = ms.get("datasets")
+        if raw_datasets is None:
+            datasets: list[Any] = []
+        elif isinstance(raw_datasets, list):
+            datasets = raw_datasets
+        else:
+            raise ValueError(
+                f"OME-Zarr datasets must be a JSON array; got {type(raw_datasets).__name__}"
+            )
         if datasets:
             n_levels = len(datasets)
             if level < 0 or level >= len(datasets):
@@ -1783,6 +1818,10 @@ def _extract_ngff_metadata(
             raise ValueError(f"Requested OME-Zarr pyramid level {level}, but no datasets are declared")
         raw_axes = ms.get("axes")
         if raw_axes is not None:
+            if not isinstance(raw_axes, list):
+                raise ValueError(
+                    f"OME-Zarr axes must be a JSON array; got {type(raw_axes).__name__}"
+                )
             axes_names = []
             axis_units: dict[str, str] = {}
             for ax in raw_axes:
@@ -1794,10 +1833,27 @@ def _extract_ngff_metadata(
                 else:
                     axes_names.append(str(ax).upper())
             if datasets and isinstance(datasets[level], dict):
-                transforms = datasets[level].get("coordinateTransformations") or []
+                raw_transforms = datasets[level].get("coordinateTransformations")
+                if raw_transforms is None:
+                    transforms: list[Any] = []
+                elif isinstance(raw_transforms, list):
+                    transforms = raw_transforms
+                else:
+                    raise ValueError(
+                        "OME-Zarr coordinateTransformations must be a JSON array; "
+                        f"got {type(raw_transforms).__name__}"
+                    )
                 for tr in transforms:
                     if isinstance(tr, dict) and tr.get("type") == "scale":
-                        scale = tr.get("scale") or []
+                        raw_scale = tr.get("scale")
+                        if raw_scale is None:
+                            scale: list[Any] = []
+                        elif isinstance(raw_scale, list):
+                            scale = raw_scale
+                        else:
+                            raise ValueError(
+                                f"OME-Zarr scale transform must be a JSON array; got {type(raw_scale).__name__}"
+                            )
                         if len(scale) == len(axes_names):
                             scale_map = dict(zip(axes_names, scale, strict=False))
                             px = _parse_positive_float(str(scale_map["X"])) if "X" in scale_map else None
@@ -2020,9 +2076,18 @@ def _decompress_bytes(raw: bytes, codec_id: str | None) -> bytes:
 
 def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
     meta = json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
-    shape = tuple(int(d) for d in meta["shape"])
-    chunk_shape = tuple(int(c) for c in meta["chunks"])
-    dtype = np.dtype(meta["dtype"])
+    if not isinstance(meta, dict):
+        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must be a JSON object, got {type(meta).__name__}")
+    raw_shape = meta.get("shape")
+    raw_chunks = meta.get("chunks")
+    if not isinstance(raw_shape, list) or not isinstance(raw_chunks, list) or "dtype" not in meta:
+        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must declare list shape, list chunks, and dtype")
+    try:
+        shape = tuple(int(d) for d in raw_shape)
+        chunk_shape = tuple(int(c) for c in raw_chunks)
+        dtype = np.dtype(meta["dtype"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{arr_dir}: malformed Zarr v2 .zarray metadata: {exc}") from exc
     order = str(meta.get("order", "C"))
     sep = str(meta.get("dimension_separator", "."))
     fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
@@ -2175,9 +2240,17 @@ def _decode_v3_chunk(
 
 def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
     meta = json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
+    if not isinstance(meta, dict):
+        raise ValueError(f"{arr_dir}: Zarr v3 zarr.json must be a JSON object, got {type(meta).__name__}")
     if meta.get("node_type") != "array":
         raise ValueError(f"{arr_dir}: expected Zarr v3 array node, got {meta.get('node_type')!r}")
-    shape = tuple(int(d) for d in meta["shape"])
+    raw_shape = meta.get("shape")
+    if not isinstance(raw_shape, list) or "data_type" not in meta:
+        raise ValueError(f"{arr_dir}: Zarr v3 array zarr.json must declare list shape and data_type")
+    try:
+        shape = tuple(int(d) for d in raw_shape)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{arr_dir}: malformed Zarr v3 shape {raw_shape!r}") from exc
     try:
         dtype = _zarr_v3_dtype(meta["data_type"])
     except TypeError as exc:
@@ -2364,7 +2437,19 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
     """Open a Zarr v2/v3 store without the `zarr` package, or None if it is not one we can locate."""
     if path.is_dir() and (path / "zarr.json").is_file():
         root_meta = json.loads((path / "zarr.json").read_text(encoding="utf-8"))
-        attrs = root_meta.get("attributes") or {}
+        if not isinstance(root_meta, dict):
+            raise ValueError(
+                f"{path.name}: Zarr v3 zarr.json must be a JSON object, got {type(root_meta).__name__}"
+            )
+        raw_attrs = root_meta.get("attributes")
+        if raw_attrs is None:
+            attrs: dict[str, Any] = {}
+        elif isinstance(raw_attrs, dict):
+            attrs = raw_attrs
+        else:
+            raise ValueError(
+                f"{path.name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
+            )
         omero_meta = _extract_ngff_omero_metadata(attrs)
         if root_meta.get("node_type") == "array":
             if level_int != 0:
@@ -2374,7 +2459,8 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
         if ds_path is not None:
-            arr_dir = path / ds_path
+            safe_ds = _validate_ngff_dataset_path(ds_path, path)
+            arr_dir = path.joinpath(*safe_ds.split("/"))
         else:
             children = _discover_zarr_level_dirs(path, 3)
             if not children:
@@ -2392,6 +2478,10 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
             if (path / ".zattrs").is_file()
             else {}
         )
+        if not isinstance(attrs, dict):
+            raise ValueError(
+                f"{path.name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
+            )
         omero_meta = _extract_ngff_omero_metadata(attrs)
         if (path / ".zarray").is_file():
             if level_int != 0:
@@ -2401,8 +2491,11 @@ def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
 
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
-        if ds_path is not None and (path / ds_path / ".zarray").is_file():
-            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path / ds_path), meta, omero_meta=omero_meta)
+        if ds_path is not None:
+            safe_ds = _validate_ngff_dataset_path(ds_path, path)
+            ds_dir = path.joinpath(*safe_ds.split("/"))
+            if (ds_dir / ".zarray").is_file():
+                return _zarr_image_plus(path, _read_pure_zarr_v2_array(ds_dir), meta, omero_meta=omero_meta)
         if ds_path is None:
             children = _discover_zarr_level_dirs(path, 2)
             if children:
@@ -2452,7 +2545,8 @@ def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
     ds_path = meta[0]
 
     if ds_path is not None:
-        arr = np.asarray(root[ds_path])
+        safe_ds = _validate_ngff_dataset_path(ds_path, path)
+        arr = np.asarray(root[safe_ds])
     elif hasattr(root, "shape") and hasattr(root, "dtype"):
         if level_int != 0:
             raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
@@ -2559,17 +2653,35 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
     is_v3 = (p / "zarr.json").is_file()
     if is_v3:
         root_meta = json.loads((p / "zarr.json").read_text(encoding="utf-8"))
+        if not isinstance(root_meta, dict):
+            raise ValueError(
+                f"{p.name}: Zarr v3 zarr.json must be a JSON object, got {type(root_meta).__name__}"
+            )
         node_type = root_meta.get("node_type")
-        attrs = root_meta.get("attributes") or {}
+        raw_attrs = root_meta.get("attributes")
+        if raw_attrs is None:
+            attrs: dict[str, Any] = {}
+        elif isinstance(raw_attrs, dict):
+            attrs = raw_attrs
+        else:
+            raise ValueError(
+                f"{p.name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
+            )
         ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
             _extract_ngff_metadata(attrs, level=0)
         )
         if node_type == "array":
-            arr_meta = root_meta
+            arr_meta: Any = root_meta
             n_levels = 1
         else:
-            if ds_path is not None and (p / ds_path / "zarr.json").is_file():
-                arr_dir = p / ds_path
+            safe_ds_dir: pathlib.Path | None = None
+            if ds_path is not None:
+                safe_ds = _validate_ngff_dataset_path(ds_path, p)
+                candidate = p.joinpath(*safe_ds.split("/"))
+                if (candidate / "zarr.json").is_file():
+                    safe_ds_dir = candidate
+            if safe_ds_dir is not None:
+                arr_dir = safe_ds_dir
             else:
                 children = _discover_zarr_level_dirs(p, 3)
                 if children:
@@ -2582,8 +2694,24 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
                 if arr_dir is not None and (arr_dir / "zarr.json").is_file()
                 else None
             )
-        shape = [int(d) for d in arr_meta["shape"]] if arr_meta else None
-        dtype = str(_zarr_v3_dtype(arr_meta["data_type"]).name) if arr_meta else None
+        if arr_meta is not None:
+            if not isinstance(arr_meta, dict):
+                raise ValueError(
+                    f"{p.name}: Zarr v3 array metadata must be a JSON object, got {type(arr_meta).__name__}"
+                )
+            raw_shape = arr_meta.get("shape")
+            if not isinstance(raw_shape, list) or "data_type" not in arr_meta:
+                raise ValueError(
+                    f"{p.name}: Zarr v3 array metadata must declare list shape and data_type"
+                )
+            try:
+                shape = [int(d) for d in raw_shape]
+                dtype = str(_zarr_v3_dtype(arr_meta["data_type"]).name)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{p.name}: malformed Zarr v3 array metadata: {exc}") from exc
+        else:
+            shape = None
+            dtype = None
         zarr_format = 3
         has_ome = isinstance(attrs.get("ome"), dict) or bool(attrs.get("multiscales")) or "omero" in attrs
         if ome_ver is None and has_ome:
@@ -2594,6 +2722,10 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
             if (p / ".zattrs").is_file()
             else {}
         )
+        if not isinstance(attrs, dict):
+            raise ValueError(
+                f"{p.name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
+            )
         ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
             _extract_ngff_metadata(attrs, level=0)
         )
@@ -2601,8 +2733,14 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
             arr_meta = json.loads((p / ".zarray").read_text(encoding="utf-8"))
             n_levels = 1
         else:
-            if ds_path is not None and (p / ds_path / ".zarray").is_file():
-                arr_dir = p / ds_path
+            safe_ds_dir = None
+            if ds_path is not None:
+                safe_ds = _validate_ngff_dataset_path(ds_path, p)
+                candidate = p.joinpath(*safe_ds.split("/"))
+                if (candidate / ".zarray").is_file():
+                    safe_ds_dir = candidate
+            if safe_ds_dir is not None:
+                arr_dir = safe_ds_dir
             else:
                 children = _discover_zarr_level_dirs(p, 2)
                 if children:
@@ -2615,8 +2753,24 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
                 if arr_dir is not None and (arr_dir / ".zarray").is_file()
                 else None
             )
-        shape = [int(d) for d in arr_meta["shape"]] if arr_meta else None
-        dtype = str(np.dtype(arr_meta["dtype"]).name) if arr_meta else None
+        if arr_meta is not None:
+            if not isinstance(arr_meta, dict):
+                raise ValueError(
+                    f"{p.name}: Zarr v2 .zarray must be a JSON object, got {type(arr_meta).__name__}"
+                )
+            raw_shape = arr_meta.get("shape")
+            if not isinstance(raw_shape, list) or "dtype" not in arr_meta:
+                raise ValueError(
+                    f"{p.name}: Zarr v2 .zarray must declare list shape and dtype"
+                )
+            try:
+                shape = [int(d) for d in raw_shape]
+                dtype = str(np.dtype(arr_meta["dtype"]).name)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"{p.name}: malformed Zarr v2 .zarray metadata: {exc}") from exc
+        else:
+            shape = None
+            dtype = None
         zarr_format = 2
         has_ome = bool(attrs.get("multiscales")) or "omero" in attrs
         if ome_ver is None and has_ome:
@@ -2748,7 +2902,14 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                     dims["c"] = _parse_positive_int(ij_props.get("channels"), dims["c"])
                     dims["z"] = _parse_positive_int(ij_props.get("slices"), dims["z"])
                     dims["t"] = _parse_positive_int(ij_props.get("frames"), dims["t"])
-                spacing = _parse_positive_float(str(abs(float(ij_props["spacing"])))) if "spacing" in ij_props else None
+                spacing: float | None = None
+                if "spacing" in ij_props:
+                    try:
+                        parsed_spacing = abs(float(ij_props["spacing"]))
+                    except (TypeError, ValueError):
+                        parsed_spacing = None
+                    if parsed_spacing is not None and math.isfinite(parsed_spacing) and parsed_spacing > 0.0:
+                        spacing = parsed_spacing
                 if spacing is not None:
                     pz = spacing
                 finterval = _parse_positive_float(ij_props.get("finterval"))

@@ -99,7 +99,7 @@ class DirectionalityResult:
 
 def _validate_positive_float(value: float, name: str) -> float:
     """Validate that `value` is finite and strictly positive."""
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a positive number; got {value!r}")
     val = float(value)
     if not math.isfinite(val) or val <= 0.0:
@@ -109,7 +109,7 @@ def _validate_positive_float(value: float, name: str) -> float:
 
 def _validate_nonneg_float(value: float, name: str) -> float:
     """Validate that `value` is finite and >= 0."""
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a non-negative number; got {value!r}")
     val = float(value)
     if not math.isfinite(val) or val < 0.0:
@@ -1180,6 +1180,7 @@ def line_profile(
 
     if eff_px_override is not None:
         eff_px = eff_px_override
+        eff_py = eff_px_override
     elif (
         src_imp is not None
         and src_imp.calibration is not None
@@ -1187,8 +1188,11 @@ def line_profile(
         and float(src_imp.calibration.pixel_width) > 0.0
     ):
         eff_px = float(src_imp.calibration.pixel_width)
+        raw_py = float(src_imp.calibration.pixel_height)
+        eff_py = raw_py if (math.isfinite(raw_py) and raw_py > 0.0) else eff_px
     else:
         eff_px = 1.0
+        eff_py = 1.0
 
     if unit is not None:
         eff_unit = str(unit)
@@ -1197,7 +1201,13 @@ def line_profile(
     else:
         eff_unit = "pixel"
 
-    distance = (distance_px * eff_px).astype(np.float64)
+    if coords_yx.shape[0] <= 1:
+        distance = np.zeros(coords_yx.shape[0], dtype=np.float64)
+    elif eff_px == eff_py:
+        distance = (distance_px * eff_px).astype(np.float64)
+    else:
+        phys_steps = np.hypot(np.diff(center_x) * eff_px, np.diff(center_y) * eff_py)
+        distance = np.concatenate((np.array([0.0], dtype=np.float64), np.cumsum(phys_steps))).astype(np.float64)
 
     sampled = _bilinear_sample_frames(
         frames, sample_y, sample_x, ignore_zero_weights=True

@@ -155,7 +155,7 @@ class OrthoSlices:
 
 def _validate_int_scalar(value: Any, name: str, *, minimum: int = 0) -> int:
     """Validate an integer parameter, rejecting booleans and values below `minimum`."""
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
         raise ValueError(f"{name} must be an integer >= {minimum}; got {value!r}")
     iv = int(value)
     if iv < minimum:
@@ -170,7 +170,7 @@ def _validate_float_scalar(
     strictly_positive: bool = False,
 ) -> float:
     """Validate a finite float parameter, rejecting booleans."""
-    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.number)):
         raise ValueError(f"{name} must be a finite number; got {value!r}")
     fv = float(value)
     if not math.isfinite(fv):
@@ -209,7 +209,7 @@ def _validate_triplet_ints(vals: Any, name: str, *, minimum: int = 1) -> tuple[i
 
 def _validate_order(order: Any) -> int:
     """Validate interpolation order (0 = nearest, 1 = trilinear)."""
-    if isinstance(order, bool) or not isinstance(order, (int, np.integer)):
+    if isinstance(order, (bool, np.bool_)) or not isinstance(order, (int, np.integer)):
         raise ValueError(f"order must be 0 or 1; got {order!r}")
     iv = int(order)
     if iv not in (0, 1):
@@ -1171,38 +1171,60 @@ def depth_coded_projection(
         if depth_z == 1
         else np.linspace(0.0, 1.0, depth_z, dtype=np.float64)
     )
-    vmin = float(np.min(vol_f))
-    vmax = float(np.max(vol_f))
-
-    if mode == "max":
-        z_best = np.argmax(vol_f, axis=0)
-        max_vals = np.take_along_axis(vol_f, z_best[None, :, :], axis=0)[0]
-        if vmax == vmin:
-            weight = np.ones((height_h, width_w), dtype=np.float64) if vmax > 0.0 else np.zeros((height_h, width_w), dtype=np.float64)
-        else:
-            weight = (max_vals - vmin) / (vmax - vmin)
-        colors = _lookup_colormap(t_per_z[z_best], colormap)
-        rgb_f = colors * weight[..., None]
+    finite_mask = np.isfinite(vol_f)
+    if not np.any(finite_mask):
+        rgb_u8 = np.zeros((height_h, width_w, 3), dtype=np.uint8)
     else:
-        w_vol = np.maximum(vol_f - vmin, 0.0)
-        if vmax == vmin and vmax > 0.0:
-            w_vol = np.ones_like(vol_f)
-        z_colors = _lookup_colormap(t_per_z, colormap)  # (Z, 3)
-        rgb_sum = np.einsum("zyx,zc->yxc", w_vol, z_colors)
-        total_w = np.sum(w_vol, axis=0)
-        if mode == "mean":
-            mean_color = np.zeros_like(rgb_sum)
-            mask = total_w > 0.0
-            mean_color[mask] = rgb_sum[mask] / total_w[mask, None]
-            mean_int = np.mean(w_vol, axis=0)
-            max_int = float(np.max(mean_int))
-            scale = (mean_int / max_int) if max_int > 0.0 else mean_int
-            rgb_f = mean_color * scale[..., None]
-        else:  # "sum"
-            max_chan = float(np.max(rgb_sum))
-            rgb_f = (rgb_sum / max_chan) * 255.0 if max_chan > 0.0 else rgb_sum
+        finite_vals = vol_f[finite_mask]
+        vmin = float(np.min(finite_vals))
+        vmax = float(np.max(finite_vals))
+        safe_vol = np.where(finite_mask, vol_f, -np.inf)
 
-    rgb_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
+        if mode == "max":
+            z_best = np.argmax(safe_vol, axis=0)
+            max_vals = np.take_along_axis(safe_vol, z_best[None, :, :], axis=0)[0]
+            has_finite_col = np.any(finite_mask, axis=0)
+            if vmax == vmin:
+                weight = (
+                    np.where(has_finite_col, 1.0, 0.0)
+                    if vmax > 0.0
+                    else np.zeros((height_h, width_w), dtype=np.float64)
+                )
+            else:
+                with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+                    weight = np.where(has_finite_col, (max_vals - vmin) / (vmax - vmin), 0.0)
+            colors = _lookup_colormap(t_per_z[z_best], colormap)
+            rgb_f = colors * weight[..., None]
+        else:
+            with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+                w_vol = np.where(finite_mask, np.maximum(vol_f - vmin, 0.0), 0.0)
+                if vmax == vmin and vmax > 0.0:
+                    w_vol = np.where(finite_mask, 1.0, 0.0)
+                z_colors = _lookup_colormap(t_per_z, colormap)  # (Z, 3)
+                rgb_sum = np.einsum("zyx,zc->yxc", w_vol, z_colors)
+                total_w = np.sum(w_vol, axis=0)
+                if mode == "mean":
+                    mean_color = np.zeros_like(rgb_sum)
+                    mask = total_w > 0.0
+                    mean_color[mask] = rgb_sum[mask] / total_w[mask, None]
+                    mean_int = np.mean(w_vol, axis=0)
+                    max_int = float(np.max(mean_int))
+                    scale = (
+                        (mean_int / max_int)
+                        if (math.isfinite(max_int) and max_int > 0.0)
+                        else np.zeros_like(mean_int)
+                    )
+                    rgb_f = mean_color * scale[..., None]
+                else:  # "sum"
+                    max_chan = float(np.max(rgb_sum))
+                    if math.isfinite(max_chan) and max_chan > 0.0:
+                        rgb_f = (rgb_sum / max_chan) * 255.0
+                    else:
+                        rgb_f = np.zeros_like(rgb_sum)
+
+        with np.errstate(invalid="ignore", over="ignore"):
+            rgb_f = np.nan_to_num(rgb_f, nan=0.0, posinf=255.0, neginf=0.0)
+            rgb_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
     if not is_imp:
         return rgb_u8
 
@@ -1981,6 +2003,10 @@ def merge_channels(
                 )
             lo = _validate_float_scalar(rng[0], f"display_ranges[{idx}][0]")
             hi = _validate_float_scalar(rng[1], f"display_ranges[{idx}][1]")
+            if lo > hi:
+                raise ValueError(
+                    f"display_ranges[{idx}] must satisfy lo <= hi; got ({lo}, {hi})"
+                )
             parsed_ranges.append((lo, hi))
 
     arrays_4d: list[np.ndarray] = []

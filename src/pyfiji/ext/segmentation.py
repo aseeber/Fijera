@@ -1573,6 +1573,8 @@ def _resolve_measure_planes(
     else:
         if isinstance(pixel_size, (str, bytes)) or not isinstance(pixel_size, Sequence) or len(pixel_size) != 2:
             raise ValueError(f"pixel_size must be a 2-tuple (px, py); got {pixel_size!r}")
+        if isinstance(pixel_size[0], (bool, np.bool_)) or isinstance(pixel_size[1], (bool, np.bool_)):
+            raise ValueError(f"pixel_size entries cannot be bool; got {pixel_size!r}")
         px = float(pixel_size[0])
         py = float(pixel_size[1])
         if not (math.isfinite(px) and px > 0.0 and math.isfinite(py) and py > 0.0):
@@ -1581,6 +1583,10 @@ def _resolve_measure_planes(
     out_unit = auto_unit if unit is None else str(unit)
 
     if channel_names is not None:
+        if isinstance(channel_names, (str, bytes)):
+            raise ValueError(
+                "channel_names must be a sequence of channel name strings, not str/bytes"
+            )
         names_list = list(channel_names)
         if len(names_list) == len(sel_channels):
             raw_names = [str(n) if n is not None else None for n in names_list]
@@ -1761,7 +1767,8 @@ def _measure_label_map(
         fin_vals = fg_vals[fin]
 
         fin_counts = np.bincount(fin_inv, minlength=n_obj)
-        fin_sums = np.bincount(fin_inv, weights=fin_vals, minlength=n_obj)
+        with np.errstate(over="ignore", invalid="ignore"):
+            fin_sums = np.bincount(fin_inv, weights=fin_vals, minlength=n_obj)
         fin_min = np.full(n_obj, np.inf, dtype=np.float64)
         fin_max = np.full(n_obj, -np.inf, dtype=np.float64)
         if fin_vals.size > 0:

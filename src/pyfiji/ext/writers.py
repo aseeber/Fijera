@@ -355,7 +355,7 @@ def set_channel_display(
         if not isinstance(display_range, (tuple, list)) or len(display_range) != 2:
             raise ValueError(f"display_range must be a (min, max) pair, got {display_range!r}")
         raw_lo, raw_hi = display_range
-        if isinstance(raw_lo, bool) or isinstance(raw_hi, bool):
+        if isinstance(raw_lo, (bool, np.bool_)) or isinstance(raw_hi, (bool, np.bool_)):
             raise ValueError(f"display_range values must be finite numbers, got {display_range!r}")
         try:
             lo_f = float(raw_lo)
@@ -458,10 +458,10 @@ def _build_ome_metadata(
             or z_unit != "pixel"
         )
         if has_xy_cal:
-            if pw > 0.0:
+            if math.isfinite(pw) and pw > 0.0:
                 meta["PhysicalSizeX"] = pw
                 meta["PhysicalSizeXUnit"] = x_unit
-            if ph > 0.0:
+            if math.isfinite(ph) and ph > 0.0:
                 meta["PhysicalSizeY"] = ph
                 meta["PhysicalSizeYUnit"] = y_unit
 
@@ -470,12 +470,12 @@ def _build_ome_metadata(
             or pd != 1.0
             or (cal.z_unit is not None and z_unit != "pixel")
         )
-        if has_z_cal and pd > 0.0:
+        if has_z_cal and math.isfinite(pd) and pd > 0.0:
             meta["PhysicalSizeZ"] = pd
             meta["PhysicalSizeZUnit"] = z_unit
 
         frame_interval = float(cal.frame_interval)
-        if frame_interval > 0.0:
+        if math.isfinite(frame_interval) and frame_interval > 0.0:
             meta["TimeIncrement"] = frame_interval
             meta["TimeIncrementUnit"] = _normalize_time_unit(cal.time_unit)
 
@@ -537,6 +537,7 @@ def save_ome_tiff(
     data, axes, photometric = _prepare_ome_array(imp)
     metadata = _build_ome_metadata(imp, axes, channel_names=channel_names)
     use_bigtiff = data.nbytes >= _BIGTIFF_THRESHOLD_BYTES
+    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
         tifffile.imwrite(

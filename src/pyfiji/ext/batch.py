@@ -17,6 +17,8 @@ import time
 from collections.abc import Iterable
 from typing import Any
 
+import numpy as np
+
 from pyfiji import api, ext
 from pyfiji.ij1 import analyzer, executer, macro
 from pyfiji.ij1.ij import IJ
@@ -444,9 +446,13 @@ def run_batch_folder(
     per-file metadata, results row counts, captured logs, and errors.
     """
     norm_format = _normalize_output_format(output_format)
+    if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
+        raise ValueError(f"pyramid_levels must be an integer >= 1; got {pyramid_levels!r}")
     pyr_int = int(pyramid_levels)
     if pyr_int < 1:
         raise ValueError(f"pyramid_levels must be >= 1; got {pyramid_levels!r}")
+    if isinstance(zarr_format, (bool, np.bool_)) or not isinstance(zarr_format, (int, np.integer)):
+        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
     zarr_fmt_int = int(zarr_format)
     if zarr_fmt_int not in (2, 3):
         raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
@@ -661,7 +667,7 @@ def run_batch_folder(
                 finally:
                     logs_snapshot = [str(entry) for entry in IJ.logs]
                     results_rows = int(analyzer.get_counter())
-                    if collect_results or results_csv_path is not None:
+                    if status != "error" and (collect_results or results_csv_path is not None):
                         aggregated_results.extend(
                             _harvest_results_table(
                                 analyzer.get_results_table(),

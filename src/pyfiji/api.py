@@ -460,7 +460,10 @@ def from_numpy(
             if channels.dtype == np.bool_:
                 channels = np.where(channels, np.uint8(255), np.uint8(0))
             elif channels.dtype != np.uint8:
-                channels = np.clip(np.rint(channels), 0, 255).astype(np.uint8)
+                with np.errstate(invalid="ignore", over="ignore"):
+                    if np.issubdtype(channels.dtype, np.floating):
+                        channels = np.nan_to_num(channels, nan=0.0, posinf=255.0, neginf=0.0)
+                    channels = np.clip(np.rint(channels), 0, 255).astype(np.uint8)
             packed = color_processor.pack_rgb(channels)
             imp = ImagePlus(
                 title,
@@ -970,18 +973,62 @@ def set_calibration(
                 raise ValueError(f"origin coordinates must be finite; got {origin!r}")
             parsed_origin.append(fval)
 
+    parsed_scales: dict[str, float] = {}
+    for field_name, raw_val, allow_zero in (
+        ("pixel_width", pixel_width, False),
+        ("pixel_height", pixel_height, False),
+        ("pixel_depth", pixel_depth, False),
+        ("frame_interval", frame_interval, True),
+    ):
+        if raw_val is None:
+            continue
+        if isinstance(raw_val, (bool, np.bool_)):
+            raise ValueError(f"{field_name} cannot be bool; got {raw_val!r}")
+        try:
+            fval = float(raw_val)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"{field_name} must be a finite number; got {raw_val!r}"
+            ) from exc
+        if not math.isfinite(fval) or (fval < 0.0 if allow_zero else fval <= 0.0):
+            op = ">=" if allow_zero else ">"
+            raise ValueError(f"{field_name} must be finite and {op} 0; got {raw_val!r}")
+        parsed_scales[field_name] = fval
+
+    cleaned_names: list[str] | None = None
+    clear_channel_names = False
+    if channel_names is not None:
+        if isinstance(channel_names, (str, bytes)):
+            raise ValueError(
+                "channel_names must be a sequence of channel name strings, not str/bytes"
+            )
+        names = list(channel_names)
+        if not names:
+            clear_channel_names = True
+        else:
+            valid_counts = _channel_name_counts(imp)
+            if len(names) not in valid_counts:
+                expected = " or ".join(map(str, valid_counts))
+                raise ValueError(
+                    f"channel_names has {len(names)} entries; expected {expected}"
+                )
+            cleaned_names = [
+                str(name).strip() if name is not None and str(name).strip() else f"Channel {i + 1}"
+                for i, name in enumerate(names)
+            ]
+
     if imp.calibration is None:
         imp.set_calibration(Calibration())
     cal = imp.calibration
 
-    if pixel_width is not None:
-        cal.pixel_width = float(pixel_width)
-    if pixel_height is not None:
-        cal.pixel_height = float(pixel_height)
-    if pixel_depth is not None:
-        cal.pixel_depth = float(pixel_depth)
-    if frame_interval is not None:
-        cal.frame_interval = float(frame_interval)
+    if "pixel_width" in parsed_scales:
+        cal.pixel_width = parsed_scales["pixel_width"]
+    if "pixel_height" in parsed_scales:
+        cal.pixel_height = parsed_scales["pixel_height"]
+    if "pixel_depth" in parsed_scales:
+        cal.pixel_depth = parsed_scales["pixel_depth"]
+    if "frame_interval" in parsed_scales:
+        cal.frame_interval = parsed_scales["frame_interval"]
     if unit is not None:
         cal.set_unit(str(unit))
     if time_unit is not None:
@@ -994,22 +1041,10 @@ def set_calibration(
         if len(parsed_origin) == 3:
             cal.z_origin = parsed_origin[2]
 
-    if channel_names is not None:
-        names = list(channel_names)
-        if not names:
-            imp.set_prop("OME.ChannelNames", None)
-        else:
-            valid_counts = _channel_name_counts(imp)
-            if len(names) not in valid_counts:
-                expected = " or ".join(map(str, valid_counts))
-                raise ValueError(
-                    f"channel_names has {len(names)} entries; expected {expected}"
-                )
-            cleaned = [
-                str(name).strip() if name is not None and str(name).strip() else f"Channel {i + 1}"
-                for i, name in enumerate(names)
-            ]
-            imp.set_prop("OME.ChannelNames", "\n".join(cleaned))
+    if clear_channel_names:
+        imp.set_prop("OME.ChannelNames", None)
+    elif cleaned_names is not None:
+        imp.set_prop("OME.ChannelNames", "\n".join(cleaned_names))
 
     return imp
 
