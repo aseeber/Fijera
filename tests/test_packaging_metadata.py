@@ -17,7 +17,7 @@ PY_TYPED_MARKERS = (
 )
 
 EXPECTED_SDIST_EXCLUDES = {
-    "docs/wayfinder/*.png",
+    "docs/wayfinder/**/*.png",
     "paper",
     ".claude",
     ".codex",

@@ -145,7 +145,7 @@ force-include = { "licenses" = "pyfiji/licenses" }
 # Running the full test suite (which checks docs/wayfinder/*.png) requires
 # a git checkout rather than the lean sdist.
 exclude = [
-    "docs/wayfinder/*.png",
+    "docs/wayfinder/**/*.png",
     "paper",
     ".claude",
     ".codex",
