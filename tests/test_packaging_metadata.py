@@ -63,3 +63,28 @@ def test_sdist_uses_exclude_for_lean_archive() -> None:
     assert isinstance(exclude, list)
     assert EXPECTED_SDIST_EXCLUDES.issubset(set(exclude))
     assert len(exclude) == len(set(exclude)), "duplicate entries in sdist.exclude"
+
+
+def test_project_classifiers_authors_and_pytest_minversion() -> None:
+    data = _load_pyproject()
+    project = data["project"]
+    assert project.get("authors") == [{"name": "Andrew Seeber"}]
+    keywords = project.get("keywords")
+    assert isinstance(keywords, list) and {"ImageJ", "Fiji", "microscopy"} <= set(keywords)
+
+    classifiers = project.get("classifiers")
+    assert isinstance(classifiers, list) and classifiers
+    assert len(classifiers) == len(set(classifiers)), "duplicate entries in project.classifiers"
+    assert {
+        "License :: OSI Approved :: MIT License",
+        "Operating System :: OS Independent",
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.12",
+    }.issubset(set(classifiers))
+
+    extras = project.get("optional-dependencies", {})
+    assert all(isinstance(v, list) and v for v in extras.values()), "empty optional-dependency extra"
+
+    pytest_cfg = data["tool"]["pytest"]["ini_options"]
+    assert pytest_cfg.get("minversion") == "7.0"
