@@ -296,3 +296,30 @@ def test_recorder_window_macro_error_and_ctrl_r_shortcut(app):
         assert IJ.logs == ["recorder_ctrl_r"]
     finally:
         rw.close()
+
+
+def test_recorder_window_java_mode_create_opens_single_editor(app):
+    """`RecorderWindow._create_macro` in Java mode opens one `Editor` with plugin source."""
+    opened = []
+
+    def _open_editor(rows=24, columns=80, font_size=0, options=0):
+        ed = Editor(rows, columns, font_size, options)
+        opened.append(ed)
+        return ed
+
+    editor.show_listener = _open_editor
+    rw = RecorderWindow()
+    try:
+        rw.mode.setCurrentText(recorder.MODES[recorder.JAVA])
+        rw.text_area.setPlainText('print("hello");\n')
+        rw._create_macro()
+        assert len(opened) == 1
+        ed = opened[0]
+        assert ed.get_title() == "My_Plugin.java"
+        text = ed.get_text()
+        assert "public class My_Plugin implements PlugIn {" in text
+        assert '        IJ.log("hello");\n' in text
+    finally:
+        for ed in opened:
+            ed.close()
+        rw.close()

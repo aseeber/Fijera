@@ -226,14 +226,12 @@ NOTHING_SELECTED = ("Executes the selected text or the line\ncontaining the curs
 #: the mode this window opens in — each button has everything it needs. The sentence survived
 #: because nothing had tried to press them.
 #:
-#: What is left is `createMacro`'s **Java** arm (`:823-826`), which calls `createPlugin` and
-#: so `ij.plugin.NewPlugin` and the Script Editor, and `runCode`'s two remaining script arms
-#: (`:958-961`), which want `Macro_Runner.runJavaScript`/`runBeanShell` (`:962-963` Python
-#: now dispatches to `Macro_Runner.run_python`). These are reachable only by picking a language
-#: from the `Choice`, which is the one control on this window with no committed cell behind it.
+#: `createMacro`'s **Java** arm (`:823-826`) is now transcribed in `create_plugin` below. What
+#: is left is `runCode`'s two remaining script arms (`:958-961`), which want
+#: `Macro_Runner.runJavaScript`/`runBeanShell` (`:962-963` Python now dispatches to
+#: `Macro_Runner.run_python`). These are reachable only by picking a language from the `Choice`
+#: or typing a `.js`/`.bsh`/`.java` suffix in the Name field.
 BUTTON_GAPS = {
-    "Create": ("ij.plugin.NewPlugin's Script Editor, which Recorder.createPlugin:869 hands "
-               "the rewritten text to (Recorder.java:823-826) — reached only in Java mode"),
     "Run": ("ij.plugin.Macro_Runner's runJavaScript and runBeanShell "
             "(Recorder.java:958-961), the two script engines this port does not embed — "
             "reached only when the Name field ends in js, bsh or java"),
@@ -1357,8 +1355,8 @@ def macro_file_name(name):
     So a field reading `Macro.ijm` becomes `Macro.ijm` again and one reading `Macro.txt` is
     left alone, which is ij1 keeping the one extension its own `Open...` filter knows.
 
-    The four script arms (`:804-832`) rewrite the *text* as well as the name and three of the
-    four end in `ed.createMacro`; the fourth is Java and is `BUTTON_GAPS["Create"]`.
+    The four script arms (`:804-832`) rewrite the *text* as well as the name; three end in
+    `ed.createMacro` and the fourth (Java) returns `create_plugin(text, name)`.
     """
     if name.endswith(".txt"):                                        # :834
         return name
@@ -1389,19 +1387,66 @@ def create_macro(text, name, mode_name):
     if text is None or text == "":                                   # :794
         IJ.show_message("Recorder", NOTHING_RECORDED)                # :795
         return None                                                  # :796
-    if mode_name == MODES[JAVA]:                                     # :823-826
-        raise NotTranscribed(f"PyFiji has no {BUTTON_GAPS['Create']} yet")
     if script_output:                                                # :804
         text = _script_preamble(text, mode_name)
-        dot = name.rfind(".")
+        dot = name.rfind(".")                                        # :803
         if dot >= 0:                                                 # :805
             name = name[:dot]
+        if mode_name == MODES[JAVA]:                                 # :823-826
+            name += ".java"                                          # :824
+            # Return before :840-841 so fg_color_set, bg_color_set, and bb_set stay set.
+            return create_plugin(text, name)                         # :825-826
         name += {MODES[BEANSHELL]: ".bsh", MODES[PYTHON]: ".py"}.get(mode_name, ".js")
     else:
         name = macro_file_name(name)                                 # :833-837
     fg_color_set = bg_color_set = False                              # :840
     bb_set = False                                                   # :841
     return name, text                                                # :839
+
+
+def create_plugin(text, name):
+    """createPlugin, Recorder.java:844-873 — pure-string Java plugin generation.
+
+    Transcribes `Recorder.createPlugin` without opening a GUI window (so `ui/recorder.py`
+    opens a single `Editor` from the returned `(name, source)` instead of duplicating one via
+    `NewPlugin.create_plugin`). Formats the body through `new_plugin.plugin_source`
+    (`NewPlugin.java:70, 114-128`) and applies `Editor.updateClassName`
+    (`Editor.java:1361-1375`) starting from `"Converted_Macro.java"`.
+    """
+    from pyfiji.ij1 import new_plugin
+
+    imp_declared = False                                             # :847
+    lut_declared = False                                             # :848
+    parts = []                                                       # :850
+    for line in (tok for tok in text.split("\n") if tok):            # :845-852
+        if len(line) > 3:                                            # :853
+            parts.append("\t\t")                                     # :854
+            if line.startswith("imp =") and not imp_declared:        # :855
+                parts.append("ImagePlus ")                           # :856
+                imp_declared = True                                  # :857
+            if line.startswith("lut =") and not lut_declared:        # :859
+                parts.append("LUT ")                                 # :860
+                lut_declared = True                                  # :861
+            parts.append(line)                                       # :863
+            parts.append("\n")                                       # :864
+    text2 = "".join(parts).replace("print", "IJ.log")                # :867-868
+    source = new_plugin.plugin_source("Converted_Macro", text2)      # :869
+    old_name = "Converted_Macro.java"                                # NewPlugin.java:70
+    if "_" not in name:                                              # Editor.java:1362
+        IJ.show_message(                                             # Editor.java:1363-1364
+            "Plugin Editor",
+            "Plugins without an underscore in their name will not\n"
+            "be automatically installed when ImageJ is restarted.")
+    if (old_name != name and old_name.endswith(".java")              # Editor.java:1365
+            and name.endswith(".java")):
+        old_stem = old_name[:-5]                                     # Editor.java:1367
+        new_stem = name[:-5]                                         # Editor.java:1368
+        decl = "public class "
+        index = source.find(decl + old_stem)                         # Editor.java:1370
+        if index >= 0:                                               # Editor.java:1371
+            head = index + len(decl)                                 # Editor.java:1373
+            source = source[:head] + new_stem + source[head + len(old_stem):]
+    return name, source                                              # :872
 
 
 def _script_preamble(text, mode_name):
