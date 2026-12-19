@@ -1604,7 +1604,7 @@ class CurveFitter:
             -(math.log(self.max_rel_error) / math.log(10.0)), 0,
         )
         gd.show_dialog()                                      # :1352
-        if gd.was_canceled():                                 # :1353
+        if gd.was_canceled:                                   # :1353
             return                                            # :1354
         for i in range(self.num_params):                      # :1356
             p = gd.get_next_number()                          # :1357

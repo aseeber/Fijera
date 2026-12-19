@@ -388,7 +388,7 @@ def test_curve_fitter_error_checks_custom_and_settings_dialog(monkeypatch):
     # show_settings=True opens GenericDialog("Simplex Fitting Options") cleanly.
     nums = iter([0.5, 0.5, 1.0, 500.0, 1.0, 8.0])
     monkeypatch.setattr(generic_dialog.GenericDialog, "show_dialog", lambda self: None)
-    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: False)
+    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", property(lambda self: False))
     monkeypatch.setattr(generic_dialog.GenericDialog, "get_next_number", lambda self: next(nums))
     cf_set = cf_mod.CurveFitter([0, 1, 2, 3], [1, 2, 5, 10])
     cf_set.do_fit(cf_mod.POLY2, show_settings=True)

@@ -209,12 +209,12 @@ def test_fitter_user_defined_fit_runs_end_to_end(monkeypatch):
 
     # Cancelled Formula dialog returns False and leaves equation untouched.
     monkeypatch.setattr(generic_dialog.GenericDialog, "show_dialog", lambda self: None)
-    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: True)
+    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", property(lambda self: True))
     assert model.do_fit(fitter_mod.USER_DEFINED) is False
     assert fitter_mod.equation == fitter_mod.DEFAULT_EQUATION
 
     # Valid formula fits, logs, and plots.
-    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: False)
+    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", property(lambda self: False))
     monkeypatch.setattr(
         generic_dialog.GenericDialog, "get_next_string", lambda self: "y = a + b*x + c*x*x"
     )

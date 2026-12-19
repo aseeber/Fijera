@@ -754,7 +754,7 @@ class GelAnalyzer:
                 gd.add_message(HORIZONTAL_LANES_MESSAGE)               # :181
                 gd.set_ok_label("Yes")                                 # :182
                 gd.show_dialog()                                       # :183
-                if gd.was_canceled():                                  # :184
+                if gd.was_canceled:                                    # :184
                     return
                 show_lane_dialog = False                               # :185
             is_vertical = False                                        # :187
