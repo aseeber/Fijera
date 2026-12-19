@@ -21,6 +21,7 @@ correct behaviour rather than an unimplemented one — and it means the marshall
 connection can stay in one place.
 """
 import math
+import warnings
 from pathlib import Path
 
 import shiboken6
@@ -171,7 +172,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             return
         self.setStyleSheet(
             f"{type(self).__name__} {{ background-color: rgb{spec.image_window_bg}; }}")
-        if self.about_notice is not None:
+        if self.about_notice is not None and shiboken6.isValid(self.about_notice):
             self.about_notice.setStyleSheet(theme.about_notice_stylesheet(spec))
         self.update()
 
@@ -552,14 +553,20 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         selectors are child widgets of this one and go with it.
         """
         m = marshal()
-        for signal, slot in ((m.repaint, self._repainted),
-                             (m.sliders_enabled, self._sliders_enabled),
-                             (m.animate, self._animate_changed),
-                             (m.geometry, self._geometry_changed)):
-            signal.disconnect(slot)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            for signal, slot in ((m.repaint, self._repainted),
+                                 (m.sliders_enabled, self._sliders_enabled),
+                                 (m.animate, self._animate_changed),
+                                 (m.geometry, self._geometry_changed)):
+                try:
+                    signal.disconnect(slot)
+                except RuntimeError:
+                    pass
         if self in self.app.image_windows:
             self.app.image_windows.remove(self)
-        self.hide()
+        if shiboken6.isValid(self):
+            self.hide()
 
     def closeEvent(self, event):
         """`windowClosing(WindowEvent)`, ImageWindow.java:619-629 — the title-bar X.
@@ -614,7 +621,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         `self.pos()` back into `frame_origin` and a user who dragged the window would
         otherwise see it jump on the next repaint.
         """
-        if imp is not self.imp:
+        if not shiboken6.isValid(self) or imp is not self.imp:
             return
         if self._pending_move is not None:
             self.move(*self._pending_move)
@@ -645,6 +652,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
 
     def _repainted(self, imp):
         """`ImagePlus.repaintWindow`'s far end. One signal, every window."""
+        if not shiboken6.isValid(self):
+            return
         if imp is self.imp:
             self.image_changed()
 
@@ -749,7 +758,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         plus stylesheet padding so wrapped text never clips on 125%–200% HiDPI
         scaling or Linux ``Liberation Sans`` metrics.
         """
-        if self.about_notice is None:
+        if self.about_notice is None or not shiboken6.isValid(self.about_notice):
             return 0
         width = max(canvas_w, image_window.SELECTOR_MIN_WIDTH)
         self.about_notice.ensurePolished()
@@ -778,7 +787,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
 
     def _about_notice_band(self, canvas_w: int) -> int:
         """Return the total vertical band (footer + VGAP) reserved for the About notice."""
-        if self.about_notice is None:
+        if self.about_notice is None or not shiboken6.isValid(self.about_notice):
             return 0
         return self._about_notice_height(canvas_w) + image_window.VGAP
 
@@ -800,7 +809,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                             image_window.selector_width(cw), sel.height())
         footer_band = 0
         win_w = cw + 2 * image_window.HGAP
-        if self.about_notice is not None:
+        if self.about_notice is not None and shiboken6.isValid(self.about_notice):
             footer_w = max(cw, image_window.SELECTOR_MIN_WIDTH)
             footer_h = self._about_notice_height(cw)
             footer_y = self.text_gap + image_window.VGAP + ch + image_window.VGAP

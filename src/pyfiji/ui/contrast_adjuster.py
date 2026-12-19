@@ -62,6 +62,7 @@ notifies, so the normal path still joins in ij1's own order.
 import threading
 
 import numpy as np
+import shiboken6
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
@@ -351,7 +352,8 @@ class ContrastAdjusterWindow(PlugInDialog):
         self.worker_idle = threading.Event()
         self._sliders_changed.connect(self._apply_slider_values)
         self._labels_changed.connect(self._apply_label_text)
-        self._plot_changed.connect(self.plot.update)
+        self._plot_changed.connect(self._apply_plot_update)
+        theme.subscribe(self.apply_theme)
         self._thread = threading.Thread(target=self._worker,
                                         name="ContrastAdjuster", daemon=True)   # :248
         self._thread.start()                                       # :250
@@ -831,6 +833,18 @@ class ContrastAdjusterWindow(PlugInDialog):
                 stats = imp.get_statistics()
         self.plot.set_histogram(stats, QColor(128, 128, 128))      # :633, :636
 
+    def apply_theme(self, spec):
+        """`theme.subscribe`'s callback — repaint the histogram plot for the new palette."""
+        if not shiboken6.isValid(self) or not shiboken6.isValid(self.plot):
+            return
+        self.plot.update()
+
+    def _apply_plot_update(self):
+        """The GUI-thread end of `_update_plot`."""
+        if not shiboken6.isValid(self) or not shiboken6.isValid(self.plot):
+            return
+        self.plot.update()
+
     # -- the three widget writes, each from either thread --------------------
     def _update_plot(self):
         """`updatePlot()`, ContrastAdjuster.java:421-425 — two fields and a repaint.
@@ -839,9 +853,14 @@ class ContrastAdjusterWindow(PlugInDialog):
         and `:423` run on the worker); only `repaint()` crosses the seam. See the module
         docstring.
         """
+        if not shiboken6.isValid(self):
+            return
         self.plot.min = self.min                                   # :422
         self.plot.max = self.max                                   # :423
-        self._plot_changed.emit()                                  # :424
+        try:
+            self._plot_changed.emit()                              # :424
+        except RuntimeError:
+            return
 
     def _update_labels(self, imp):
         """`updateLabels(ImagePlus)`, ContrastAdjuster.java:427-462.
@@ -862,21 +881,35 @@ class ContrastAdjusterWindow(PlugInDialog):
         if self.window_level:                                      # :450
             window, level = contrast_adjuster.window_level_label_text(
                 minimum, maximum, self.digits)                     # :451-454
-            self._labels_changed.emit(window, level)
+            if shiboken6.isValid(self):
+                try:
+                    self._labels_changed.emit(window, level)
+                except RuntimeError:
+                    return
         else:                                                      # :455
             low, high = contrast_adjuster.min_max_label_text(
                 minimum, maximum, self.digits, self.blank_label_8)  # :456-460
-            self._labels_changed.emit(low, high)
+            if shiboken6.isValid(self):
+                try:
+                    self._labels_changed.emit(low, high)
+                except RuntimeError:
+                    return
 
     def _apply_label_text(self, first, second):
         """The GUI-thread end of `_update_labels`. `W&L` gets window and level in ij1's own
         creation order (`:453-454`); the other two arms get the minimum and the maximum."""
+        if not shiboken6.isValid(self):
+            return
         if self.window_level:
-            self.window_label.setText(first)                       # :453
-            self.level_label.setText(second)                       # :454
+            if shiboken6.isValid(self.window_label):
+                self.window_label.setText(first)                   # :453
+            if shiboken6.isValid(self.level_label):
+                self.level_label.setText(second)                   # :454
         else:
-            self.min_label.setText(first)                          # :457
-            self.max_label.setText(second)                         # :460
+            if shiboken6.isValid(self.min_label):
+                self.min_label.setText(first)                      # :457
+            if shiboken6.isValid(self.max_label):
+                self.max_label.setText(second)                     # :460
 
     def _update_scroll_bars(self, source, new_range):
         """`updateScrollBars(Scrollbar, boolean)`, ContrastAdjuster.java:464-499.
@@ -922,7 +955,11 @@ class ContrastAdjusterWindow(PlugInDialog):
                            contrast_adjuster.scale_down(self.max, self.default_min,
                                                         self.default_max,
                                                         self.slider_range), new_range))
-        self._sliders_changed.emit(values)
+        if shiboken6.isValid(self):
+            try:
+                self._sliders_changed.emit(values)
+            except RuntimeError:
+                return
 
     def _apply_slider_values(self, values):
         """The GUI-thread end of `_update_scroll_bars`.
@@ -933,7 +970,11 @@ class ContrastAdjusterWindow(PlugInDialog):
         the same guard `ui/line_width_adjuster._item_state_changed` argues for a checkbox,
         and here it is load-bearing rather than defensive — without it `setup` would loop.
         """
+        if not shiboken6.isValid(self):
+            return
         for slider, value, new_range in values:
+            if not shiboken6.isValid(slider):
+                continue
             blocked = slider.blockSignals(True)
             if new_range:
                 slider.setRange(0, self.slider_range - 1)          # :473, setValues

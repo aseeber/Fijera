@@ -581,7 +581,8 @@ class MainWindow(QWidget):
         if not shiboken6.isValid(self):
             return
         self.setStyleSheet(theme.window_stylesheet(spec))
-        self.menubar.setStyleSheet(theme.menubar_stylesheet(spec))
+        if shiboken6.isValid(self.menubar):
+            self.menubar.setStyleSheet(theme.menubar_stylesheet(spec))
         app_inst = QApplication.instance()
         base_now = app_inst.style().objectName().lower() if app_inst is not None else ""
         if base_now != self._menu_style_base:
@@ -598,8 +599,10 @@ class MainWindow(QWidget):
                     m.setStyle(self.menu_style)
                 except RuntimeError:
                     pass
-        self.status_bar.apply_theme(spec)
-        self.toolbar.update()
+        if shiboken6.isValid(self.status_bar):
+            self.status_bar.apply_theme(spec)
+        if shiboken6.isValid(self.toolbar):
+            self.toolbar.update()
 
     def set_theme(self, mode, *, persist=True):
         """Switch the live theme to `mode` (`light`, `dark` or `system`) and say so."""
@@ -1456,6 +1459,8 @@ class MainWindow(QWidget):
         `value` is `None` when the bar has finished, which draws ij1's idle state:
         flat background, no widget (`ij1/progress_bar.py`).
         """
+        if not shiboken6.isValid(self) or not shiboken6.isValid(self.pbar):
+            return
         self.pbar.progress = value
         self.pbar.update()
 
@@ -1536,7 +1541,7 @@ class MainWindow(QWidget):
         try:
             from pyfiji.ui.command_finder import CommandFinderWindow
 
-            if self.command_finder is None:
+            if self.command_finder is None or not shiboken6.isValid(self.command_finder):
                 self.command_finder = CommandFinderWindow(self)
             if query:                                       # CommandFinder.java:438
                 self.command_finder.search(query)
@@ -1905,6 +1910,8 @@ class MainWindow(QWidget):
         (`WindowManager.java:642-643`), asked here because this is the only place it can be
         asked: minimising is the window manager's doing and it tells `ij1/` nothing.
         """
+        if not shiboken6.isValid(target):
+            return
         if target.pending_state is not None:
             # `Frame.NORMAL` is the only value any caller passes — see
             # `ij1/image_window.NORMAL` — and `WindowNoState` is Qt's word for it.
@@ -1957,6 +1964,8 @@ class MainWindow(QWidget):
         the exit, and a `closeEvent` that vetoed the close would be vetoing a quit that has
         already passed both of its stopping arms.
         """
+        if not shiboken6.isValid(target):
+            return
         target.close()
 
     def _max_window_bounds(self):
@@ -1974,7 +1983,9 @@ class MainWindow(QWidget):
         window is dragged to another monitor, which is `GUI.getMaxWindowBounds`'s own
         per-component answer arriving by a different route.
         """
-        scr = self.screen() or QApplication.primaryScreen()
+        scr = (self.screen() if shiboken6.isValid(self) else None) or QApplication.primaryScreen()
+        if scr is None:
+            return (0, 0, 1920, 1080)
         g = scr.availableGeometry()
         return g.x(), g.y(), g.width(), g.height()
 
@@ -1995,7 +2006,9 @@ class MainWindow(QWidget):
         [#599](https://github.com/aseeber/PyFiji/issues/599), for
         `Plugins ▸ Utilities ▸ Capture Screen` and `Capture Delayed...`.
         """
-        scr = self.screen() or QApplication.primaryScreen()
+        scr = (self.screen() if shiboken6.isValid(self) else None) or QApplication.primaryScreen()
+        if scr is None:
+            return (0, 0, 1920, 1080)
         g = scr.geometry()
         return g.x(), g.y(), g.width(), g.height()
 
@@ -2029,6 +2042,8 @@ class MainWindow(QWidget):
         self.set_status(imagej.startup_status())
 
     def set_status(self, s):
+        if not shiboken6.isValid(self) or not shiboken6.isValid(self.status_bar):
+            return
         self.status_bar.set_status(s)
 
     def open_image(self, imp, show=True, factory=None):

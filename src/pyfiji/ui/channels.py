@@ -44,6 +44,7 @@ mode, each box reflects and toggles `CompositeImage.getActiveChannels()` (`:254-
 `COLOR` or `GRAYSCALE` mode, only the active channel's box is checked and clicking any box
 selects that channel (`:266`).
 """
+import shiboken6
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -215,6 +216,8 @@ class ChannelsWindow(PlugInDialog):
         signal firing and make the suppression a property of this class rather than of the
         statement.
         """
+        if not shiboken6.isValid(self.choice):
+            return
         blocked = self.choice.blockSignals(True)
         try:
             self.choice.setCurrentIndex(index)                # :162
@@ -229,6 +232,8 @@ class ChannelsWindow(PlugInDialog):
         `_select_mode` so programmatic syncs never re-enter `_checkbox_toggled`.
         """
         for box, state in zip(self.checkbox, states, strict=False):
+            if not shiboken6.isValid(box):
+                continue
             blocked = box.blockSignals(True)
             try:
                 box.setChecked(bool(state))                   # :147
@@ -265,6 +270,8 @@ class ChannelsWindow(PlugInDialog):
         `location` it saves one statement earlier is what puts the replacement where the
         original was.
         """
+        if not shiboken6.isValid(self):
+            return
         ci = channels.get_image()                             # :133
         if ci is None or not self.checkbox:                   # :134
             return                                            # :135
@@ -327,7 +334,7 @@ class ChannelsWindow(PlugInDialog):
         gd = GenericDialog(WindowManager.current_image.title)  # :192
         gd.add_message("Convert to multichannel composite image?")       # :193
         gd.show_dialog()                                      # :194
-        if gd.was_canceled():                                 # :195
+        if gd.was_canceled:                                   # :195
             return False                                      # :196
         executer.do_command("Make Composite")                 # :198
         return False                                          # :204
