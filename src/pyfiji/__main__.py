@@ -391,13 +391,18 @@ def _run_batch(script_args, eval_code=None, run_cmd=None, *, strict=False, prog=
     from pyfiji.ij1 import executer, macro  # importing executer registers COMMANDS
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.interpreter import Interpreter, MacroError
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     ext.install(None)
     prev_batch_mode = macro.batch_mode
     prev_log_listener = IJ.log_listener
     macro.batch_mode = True                                      # ImageJ.java:736
     if IJ.log_listener is None:
-        IJ.log_listener = lambda s: print(s)
+        IJ.log_listener = lambda s: (
+            None
+            if str(s).startswith("<<error>> RunMacro: Macro or script not found:")
+            else print(s)
+        )
     orig_run_with_argument = Interpreter.run_with_argument
     captured_errors: list[MacroError] = []
 
@@ -409,18 +414,31 @@ def _run_batch(script_args, eval_code=None, run_cmd=None, *, strict=False, prog=
                 captured_errors.append(exc)
             raise
 
+    missing_file_err = False
     Interpreter.run_with_argument = _capturing_run_with_argument
     try:
         if script_args:
             _run_macro_file(script_args)
-        if eval_code is not None:
+            err = IJ.last_error_message
+            if err and err.startswith("Macro or script not found:"):
+                IJ.get_error_message()
+                macro.reset_abort()
+                missing_file_err = True
+        if not missing_file_err and eval_code is not None:
             _eval_macro(eval_code)
-        if run_cmd is not None:
+        if not missing_file_err and run_cmd is not None:
             executer.run(run_cmd)                                # ImageJ.java:784-786
+    except (OSError, ValueError, NotTranscribed) as exc:
+        print(f"{prog}: error: {exc}", file=sys.stderr)
+        return 1
     finally:
         Interpreter.run_with_argument = orig_run_with_argument
         IJ.log_listener = prev_log_listener
         macro.batch_mode = prev_batch_mode
+
+    if missing_file_err:
+        print(f"{prog}: error: file not found: {script_args[0]}", file=sys.stderr)
+        return 1
 
     if captured_errors:
         for exc in captured_errors:
@@ -462,6 +480,11 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
         macro_path = args.macro[0]
         macro_arg = args.macro[1] if len(args.macro) > 1 else None
 
+    extra_kwargs: dict[str, Any] = {}
+    if args.results_csv is not None:
+        extra_kwargs["collect_results"] = True
+        extra_kwargs["results_csv_path"] = args.results_csv
+
     try:
         summary = run_batch_folder(
             args.batch_folder,
@@ -482,6 +505,7 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
             pyramid_levels=_opt("pyramid_levels"),
             zarr_format=_opt("zarr_format"),
             downsample_mode=_opt("downsample_mode"),
+            **extra_kwargs,
         )
     except _EXPECTED_RUN_ERRORS as exc:
         print(f"{prog}: error: {exc}", file=sys.stderr)
@@ -533,13 +557,13 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     diag_group.add_argument("--inspect", metavar="PATH",
                             help="inspect metadata for an image file or OME-Zarr store and exit")
     diag_group.add_argument("--doctor", nargs="+", metavar="MACRO",
-                            help="statically check .ijm macro file(s) for Fijera compatibility and exit")
+                            help=f"statically check .ijm macro file(s) for {brand} compatibility and exit")
     ap.add_argument("--json", action="store_true",
                     help="emit machine-readable JSON with --info, --list-plugins, --inspect, --doctor, --batch-folder, or --pipeline")
     ap.add_argument("--strict", action="store_true",
                     help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
     ap.add_argument("--open", metavar="FILE",
-                    help="open a TIFF or PGM (milestone 1's fixture, or any)")
+                    help="open an image file on startup")
     ap.add_argument("--demo", action="store_true",
                     help="also open a synthetic 2048x2048 16-bit image")
     ap.add_argument("--no-prefs", action="store_true",
@@ -574,6 +598,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="write JSON run summary report for --batch-folder or --pipeline to PATH")
     ap.add_argument("--qc-report", metavar="PATH",
                     help="write an HTML QC report for --batch-folder or --inspect to PATH")
+    ap.add_argument("--results-csv", metavar="PATH",
+                    help="write aggregated ResultsTable rows from --batch-folder to CSV")
     ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
                     help="optional export format for --batch-folder (ome-zarr, ome-tiff, tiff, png)")
     ap.add_argument("--pyramid-levels", type=int, default=None, metavar="N",
@@ -598,6 +624,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         or args.pipeline is not None
     ):
         ap.error("--json requires --info or --list-plugins (or --inspect / --doctor / --batch-folder / --pipeline)")
+    if args.strict and args.doctor is None and args.batch is None:
+        ap.error("--strict is only valid with --doctor or --batch")
     if args.set and args.pipeline is None:
         ap.error("--set requires --pipeline")
     if args.pipeline is not None and (args.batch is not None or args.batch_folder is not None):
@@ -618,6 +646,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                 ("--pyramid-levels", args.pyramid_levels is not None),
                 ("--zarr-format", args.zarr_format is not None),
                 ("--downsample-mode", args.downsample_mode is not None),
+                ("--results-csv", args.results_csv is not None),
             )
             if given
         ]
@@ -743,7 +772,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         and args.output_format is None
         and not args.dry_run
     ):
-        ap.error("--batch-folder requires --macro, --eval, or --run")
+        ap.error("--batch-folder requires --macro, --eval, or --run (or --output-format / --dry-run)")
     if args.macro is not None and len(args.macro) > 2:
         ap.error("--macro takes SCRIPT [ARG] (at most 2 arguments)")
 
@@ -824,62 +853,74 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     # Read the last run's native-fault file BEFORE `install` reopens it for this run.
     prev_fault = crash_log.consume_previous_fault()
     crash_log.install(app=app, show_dialog=True, enable_faulthandler=True)
-    win = MainWindow()
-    ext.install(None)
-    # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
-    # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
-    # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,
-    # quits without ending the process. This is the only assignment in the tree, which is
-    # what keeps `File ▸ Quit` from ending a pytest run
-    # ([#630](https://github.com/aseeber/PyFiji/issues/630)).
-    imagej.exit_when_quitting = True
-    win.move(60, 60)
-    win.show()
-    crash_log.set_parent(win)
-    if prev_fault is not None:
-        QTimer.singleShot(
-            0, lambda: crash_log.present_previous_fault(prev_fault[0], prev_fault[1], parent=win)
-        )
-
-    # ImageJ.java:247 — the startup line, written once the registry is populated.
-    # Here rather than in the constructor for the same reason `prefs.load` is here:
-    # it reports a count, and a constructor that reports state can report it early.
-    # Whatever opens next overwrites it, exactly as in Fiji.
-    win.show_startup_status()
-
-    below = win.y() + win.frameGeometry().height() + 5
-    if args.open:
-        from pyfiji.ij1.opener import open_image
-        iw = win.open_image(open_image(args.open))
-        iw.move(60, below)
-    if args.demo:
-        from pyfiji.demo import make_test_image
-        from pyfiji.ij1.image_plus import ImagePlus
-        imp = ImagePlus.from_array("demo_cam0_green.tif", make_test_image())
-        # `Opener`'s own rule for a freshly opened image, so the demo starts where
-        # a real file would rather than at some other range.
-        imp.reset_display_range()
-        iw = win.open_image(imp)
-        iw.move(60 if not args.open else 700, below)
-        iw.canvas.roi = (60, 40, 300, 190)
-        iw.canvas.update()
-    if args.macro:
-        from pyfiji.ij1 import macro
-
-        prev_batch_mode = macro.batch_mode
-        macro.batch_mode = True                                  # ImageJ.java:737-738
-        try:
-            _run_macro_file(args.macro)
-        finally:
-            macro.batch_mode = prev_batch_mode
-    if args.eval is not None:
-        _eval_macro(args.eval)
-    if args.run is not None:
-        from pyfiji.ij1 import executer
-
-        executer.run(args.run)                                   # ImageJ.java:784-786
-
     try:
+        win = MainWindow()
+        ext.install(None)
+        opened_imp = None
+        if args.open:
+            from pyfiji.ij1.opener import open_image
+
+            try:
+                opened_imp = open_image(args.open)
+            except (OSError, ValueError) as exc:
+                print(f"{prog}: error: {exc}", file=sys.stderr)
+                return 1
+            if opened_imp is None:
+                print(f"{prog}: error: could not open image: {args.open}", file=sys.stderr)
+                return 1
+
+        # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
+        # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
+        # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,
+        # quits without ending the process. This is the only assignment in the tree, which is
+        # what keeps `File ▸ Quit` from ending a pytest run
+        # ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+        imagej.exit_when_quitting = True
+        win.move(60, 60)
+        win.show()
+        crash_log.set_parent(win)
+        if prev_fault is not None:
+            QTimer.singleShot(
+                0, lambda: crash_log.present_previous_fault(prev_fault[0], prev_fault[1], parent=win)
+            )
+
+        # ImageJ.java:247 — the startup line, written once the registry is populated.
+        # Here rather than in the constructor for the same reason `prefs.load` is here:
+        # it reports a count, and a constructor that reports state can report it early.
+        # Whatever opens next overwrites it, exactly as in Fiji.
+        win.show_startup_status()
+
+        below = win.y() + win.frameGeometry().height() + 5
+        if opened_imp is not None:
+            iw = win.open_image(opened_imp)
+            iw.move(60, below)
+        if args.demo:
+            from pyfiji.demo import make_test_image
+            from pyfiji.ij1.image_plus import ImagePlus
+            imp = ImagePlus.from_array("demo_cam0_green.tif", make_test_image())
+            # `Opener`'s own rule for a freshly opened image, so the demo starts where
+            # a real file would rather than at some other range.
+            imp.reset_display_range()
+            iw = win.open_image(imp)
+            iw.move(60 if not args.open else 700, below)
+            iw.canvas.roi = (60, 40, 300, 190)
+            iw.canvas.update()
+        if args.macro:
+            from pyfiji.ij1 import macro
+
+            prev_batch_mode = macro.batch_mode
+            macro.batch_mode = True                                  # ImageJ.java:737-738
+            try:
+                _run_macro_file(args.macro)
+            finally:
+                macro.batch_mode = prev_batch_mode
+        if args.eval is not None:
+            _eval_macro(args.eval)
+        if args.run is not None:
+            from pyfiji.ij1 import executer
+
+            executer.run(args.run)                                   # ImageJ.java:784-786
+
         return app.exec()
     finally:
         crash_log.uninstall()

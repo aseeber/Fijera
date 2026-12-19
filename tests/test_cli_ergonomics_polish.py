@@ -290,3 +290,229 @@ def test_zero_qt_subprocess_probe_doctor_batch_and_info(tmp_path: pathlib.Path) 
         timeout=30,
     )
     assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--no-prefs", "--strict"],
+        ["--no-prefs", "--info", "--strict"],
+        ["--no-prefs", "--batch-folder", ".", "--eval", "1;", "--strict"],
+    ],
+)
+def test_orphan_strict_is_rejected(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        entry.main(argv, prog="fijera")
+    assert exc.value.code == 2
+    assert "--strict is only valid with --doctor or --batch" in capsys.readouterr().err
+
+
+def test_results_csv_validation_and_forwarding(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from pyfiji.ext import batch
+
+    csv_path = tmp_path / "results.csv"
+    with pytest.raises(SystemExit) as exc:
+        entry.main(["--no-prefs", "--results-csv", str(csv_path)], prog="fijera")
+    assert exc.value.code == 2
+    assert "--results-csv requires --batch-folder" in capsys.readouterr().err
+
+    seen: dict[str, object] = {}
+
+    def _fake_run_batch_folder(folder, **kwargs):
+        seen.clear()
+        seen.update(kwargs)
+        return {"failed": 0, "files": [], "succeeded": 0, "total": 0}
+
+    monkeypatch.setattr(batch, "run_batch_folder", _fake_run_batch_folder)
+    monkeypatch.setattr(batch, "format_batch_text", lambda summary: "ok")
+
+    assert (
+        entry.main(["--no-prefs", "--batch-folder", str(tmp_path), "--eval", "1;"], prog="fijera")
+        == 0
+    )
+    assert "collect_results" not in seen
+    assert "results_csv_path" not in seen
+
+    assert (
+        entry.main(
+            [
+                "--no-prefs",
+                "--batch-folder",
+                str(tmp_path),
+                "--eval",
+                "1;",
+                "--results-csv",
+                str(csv_path),
+            ],
+            prog="fijera",
+        )
+        == 0
+    )
+    assert seen["collect_results"] is True
+    assert seen["results_csv_path"] == str(csv_path)
+
+
+@pytest.mark.parametrize("extra_flags", [[], ["--strict"]])
+def test_batch_missing_file_reports_clean_error_and_exits_1(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], extra_flags: list[str]
+) -> None:
+    missing = tmp_path / "does_not_exist.ijm"
+    rc = entry.main(
+        ["--no-prefs", "--batch", str(missing), *extra_flags, "--eval", 'print("should-not-run");'],
+        prog="fijera",
+    )
+    assert rc == 1
+    cap = capsys.readouterr()
+    assert f"fijera: error: file not found: {missing}" in cap.err
+    assert "<<error>> RunMacro:" not in cap.out
+    assert "should-not-run" not in cap.out
+    assert macro.aborted() is False
+    assert IJ.get_error_message() is None
+
+
+@pytest.mark.parametrize(
+    "exc_factory",
+    [
+        lambda: OSError("disk unreadable"),
+        lambda: ValueError("bad value"),
+        lambda: _make_not_transcribed("missing Java method"),
+    ],
+)
+def test_batch_domain_errors_exit_1_across_script_eval_and_run(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    exc_factory,
+) -> None:
+    from pyfiji.ij1.macro_runner import Macro_Runner
+
+    def _raise(*args, **kwargs):
+        raise exc_factory()
+
+    script = tmp_path / "ok.ijm"
+    script.write_text('print("hi");\n', encoding="utf-8")
+
+    monkeypatch.setattr(IJ, "run_macro_file", _raise)
+    assert entry.main(["--no-prefs", "--batch", str(script)], prog="fijera") == 1
+    err = capsys.readouterr().err
+    assert "fijera: error:" in err
+    assert "Traceback" not in err
+    assert macro.batch_mode is False
+    assert IJ.log_listener is None
+
+    monkeypatch.setattr(Macro_Runner, "run_macro", _raise)
+    assert entry.main(["--no-prefs", "--batch", "--eval", "1;"], prog="fijera") == 1
+    assert "fijera: error:" in capsys.readouterr().err
+
+    monkeypatch.setattr(executer, "run", _raise)
+    assert entry.main(["--no-prefs", "--batch", "--run", "Invert"], prog="fijera") == 1
+    assert "fijera: error:" in capsys.readouterr().err
+
+
+def _make_not_transcribed(msg: str) -> Exception:
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    return NotTranscribed(msg)
+
+
+@pytest.mark.parametrize(
+    "outcome,expected_fragment",
+    [
+        (FileNotFoundError("no such image"), "fijera: error: no such image"),
+        (OSError("permission denied"), "fijera: error: permission denied"),
+        (ValueError("corrupt header"), "fijera: error: corrupt header"),
+        (None, "fijera: error: could not open image:"),
+    ],
+)
+def test_gui_open_errors_exit_1_without_showing_window_and_uninstall_crash_log(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    outcome,
+    expected_fragment: str,
+) -> None:
+    import types
+
+    from pyfiji import ext
+    from pyfiji.ij1 import opener
+    from pyfiji.ui import crash_log, theme
+
+    events: list[str] = []
+
+    class _FakeApp:
+        def __init__(self, argv):
+            events.append("app")
+
+        def exec(self):
+            events.append("exec")
+            return 0
+
+    class _FakeMainWindow:
+        def move(self, x, y):
+            events.append("move")
+
+        def show(self):
+            events.append("show")
+
+    fake_qt = types.ModuleType("PySide6")
+    fake_qtwidgets = types.ModuleType("PySide6.QtWidgets")
+    fake_qtwidgets.QApplication = _FakeApp
+    fake_qtcore = types.ModuleType("PySide6.QtCore")
+    fake_qtcore.QTimer = types.SimpleNamespace(singleShot=lambda *_a, **_kw: None)
+    fake_main_window_mod = types.ModuleType("pyfiji.ui.main_window")
+    fake_main_window_mod.MainWindow = _FakeMainWindow
+
+    monkeypatch.setitem(sys.modules, "PySide6", fake_qt)
+    monkeypatch.setitem(sys.modules, "PySide6.QtWidgets", fake_qtwidgets)
+    monkeypatch.setitem(sys.modules, "PySide6.QtCore", fake_qtcore)
+    monkeypatch.setitem(sys.modules, "pyfiji.ui.main_window", fake_main_window_mod)
+
+    monkeypatch.setattr(theme, "apply_theme", lambda *a, **kw: None)
+    monkeypatch.setattr(crash_log, "consume_previous_fault", lambda: None)
+    monkeypatch.setattr(crash_log, "install", lambda **kw: events.append("install"))
+    monkeypatch.setattr(crash_log, "uninstall", lambda: events.append("uninstall"))
+    monkeypatch.setattr(ext, "install", lambda *_a, **_kw: None)
+
+    def _fake_open_image(path):
+        if outcome is None:
+            return None
+        raise outcome
+
+    monkeypatch.setattr(opener, "open_image", _fake_open_image)
+
+    target = tmp_path / "bad.tif"
+    rc = entry.main(["--no-prefs", "--open", str(target)], prog="fijera", brand="Fijera")
+    assert rc == 1
+    assert expected_fragment in capsys.readouterr().err
+    assert "show" not in events
+    assert "exec" not in events
+    assert "install" in events
+    assert events[-1] == "uninstall"
+
+
+def test_help_and_batch_folder_error_text_are_branded_and_current(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_pyfiji:
+        entry.main(["--help"], prog="pyfiji", brand="PyFiji")
+    assert exc_pyfiji.value.code == 0
+    help_pyfiji = " ".join(capsys.readouterr().out.split())
+    assert "for PyFiji compatibility and exit" in help_pyfiji
+    assert "for Fijera compatibility" not in help_pyfiji
+    assert "milestone 1's fixture" not in help_pyfiji
+    assert "--results-csv" in help_pyfiji
+
+    with pytest.raises(SystemExit) as exc_fijera:
+        entry.main(["--help"], prog="fijera", brand="Fijera")
+    assert exc_fijera.value.code == 0
+    help_fijera = " ".join(capsys.readouterr().out.split())
+    assert "for Fijera compatibility and exit" in help_fijera
+
+    with pytest.raises(SystemExit) as exc_bf:
+        entry.main(["--no-prefs", "--batch-folder", "."], prog="fijera")
+    assert exc_bf.value.code == 2
+    err_bf = capsys.readouterr().err
+    assert "--batch-folder requires --macro, --eval, or --run" in err_bf
+    assert "--output-format / --dry-run" in err_bf
