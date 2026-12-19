@@ -160,7 +160,7 @@ Finalized `batch/overnight-polish` Tier-2 `batch-gate` (at `1445b78c`): **`918 s
 
 Batch `batch/daytime-finish` (Waves 116–118, 2026-12-19): the `port_barrier` census scans
 `387` modules and `9,127` definitions, with `69` refusing (`7` whole-body, `62` branch;
-barrier census `1165` built, `1800` refuses, `10` unresolved over `2,975` methods).
+barrier census `1165` built, `1801` refuses, `10` unresolved over `2,976` methods after Wave 117 added `StackWindow.apply_theme`).
 `tools/check_clauses.py` sweeps `60` tools (`792` clauses, `790` firing, `CLAUSE_DEBT = 2`,
 `NO_TEST_FIRST = 0`) after adding the `tools/menupopup.py` `findings()` seam.
 

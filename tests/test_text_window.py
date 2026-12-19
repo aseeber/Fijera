@@ -1908,10 +1908,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1798 -> 1799 (batch 2026-12-13, Wave 3 ij-conformance): +1 (`Functions._run_command` helper in W3-2b; `1165/1799/10` over `2974` methods).
     # 1799 -> 1801 (batch 2026-12-13, travel-05-06 Waves 5-6): +2 (`TiffEncoder._metadata_bytes` + `_get_metadata_size` via `str.encode` by-name resolution in Brief 6.3; `1164/1801/10` over `2975` methods).
     # 1801 -> 1800 (batch 2026-12-17, next-82-85 Waves 82-85): -1 (`ContrastEnhancer._reset_masked` flips `refuses -> built` after `plugin_filter_runner._reset_outside_mask` retired its `NotTranscribed` branch in `w82-5`; `1165/1800/10` over `2975` methods).
+    # 1800 -> 1801 (batch 2026-12-19, batch/daytime-finish Wave 117 w117-1): +1 (`StackWindow.apply_theme` added to `transcribed_methods` over `2976` methods; `0` removed, `0` changed; `1165/1801/10`).
     # The call-graph population grew 2967 -> 2973 because waves 1-3 transcribed new
     # methods — `Roi.set_group`, `Plot.make_high_resolution`/`set_scale` among them — and
     # every one of the six arrived keyed on an ij1 `(class, method)` this census can see.
-    assert census["refuses"] == 1800, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 1801, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
