@@ -433,6 +433,8 @@ def build_ome_ngff_metadata(
     """
     if not isinstance(imp, ImagePlus):
         raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
+    if isinstance(levels, (bool, np.bool_)) or not isinstance(levels, (int, np.integer)):
+        raise ValueError(f"levels must be an integer >= 1; got {levels!r}")
     levels_int = int(levels)
     if levels_int < 1:
         raise ValueError(f"levels must be >= 1; got {levels!r}")
@@ -448,10 +450,14 @@ def build_ome_ngff_metadata(
         x_unit = y_unit = z_unit = "pixel"
         t_unit = "second"
     else:
-        pw = float(cal.pixel_width) if float(cal.pixel_width) > 0.0 else 1.0
-        ph = float(cal.pixel_height) if float(cal.pixel_height) > 0.0 else 1.0
-        pd = float(cal.pixel_depth) if float(cal.pixel_depth) > 0.0 else 1.0
-        fi = float(cal.frame_interval) if float(cal.frame_interval) > 0.0 else 1.0
+        raw_pw = float(cal.pixel_width)
+        raw_ph = float(cal.pixel_height)
+        raw_pd = float(cal.pixel_depth)
+        raw_fi = float(cal.frame_interval)
+        pw = raw_pw if (math.isfinite(raw_pw) and raw_pw > 0.0) else 1.0
+        ph = raw_ph if (math.isfinite(raw_ph) and raw_ph > 0.0) else 1.0
+        pd = raw_pd if (math.isfinite(raw_pd) and raw_pd > 0.0) else 1.0
+        fi = raw_fi if (math.isfinite(raw_fi) and raw_fi > 0.0) else 1.0
         x_unit = _normalize_ngff_space_unit(cal.unit)
         y_unit = _normalize_ngff_space_unit(cal.y_unit if cal.y_unit else cal.unit)
         z_unit = _normalize_ngff_space_unit(cal.z_unit if cal.z_unit else cal.unit)
@@ -536,10 +542,9 @@ def build_ome_ngff_metadata(
 
 
 def _validate_zarr_format(zarr_format: int) -> int:
-    try:
-        fmt = int(zarr_format)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}") from exc
+    if isinstance(zarr_format, (bool, np.bool_)) or not isinstance(zarr_format, (int, np.integer)):
+        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
+    fmt = int(zarr_format)
     if fmt not in (2, 3):
         raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
     return fmt
@@ -1151,8 +1156,12 @@ def save_ome_zarr(
     zarr_fmt = _validate_zarr_format(zarr_format)
     ds_mode = _validate_downsample_mode(downsample_mode)
 
+    if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
+        raise ValueError(f"pyramid_levels must be an integer >= 1; got {pyramid_levels!r}")
     pyr_int = int(pyramid_levels)
     if levels is not None:
+        if isinstance(levels, (bool, np.bool_)) or not isinstance(levels, (int, np.integer)):
+            raise ValueError(f"levels must be an integer >= 1; got {levels!r}")
         lvl_int = int(levels)
         if pyr_int != 1 and lvl_int != pyr_int:
             raise ValueError(

@@ -1087,7 +1087,7 @@ _VALID_MONTAGE_LAYOUTS = ("row", "column", "grid")
 
 def _validate_int_arg(value: int, name: str) -> int:
     """Validate that `value` is an integer (rejecting booleans and fractional floats)."""
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be an integer; got {value!r}")
     if isinstance(value, (int, np.integer)):
         return int(value)
@@ -1098,7 +1098,7 @@ def _validate_int_arg(value: int, name: str) -> int:
 
 def _validate_pos_float_arg(value: float, name: str) -> float:
     """Validate that `value` is finite and strictly positive."""
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a positive number; got {value!r}")
     val = float(value)
     if not math.isfinite(val) or val <= 0.0:
@@ -1126,7 +1126,7 @@ def _parse_rgb_color(color: str | Sequence[int | float]) -> tuple[int, int, int]
         raise ValueError(f"RGB color must have 3 components; got {color!r}")
     rgb: list[int] = []
     for comp in items:
-        if isinstance(comp, bool):
+        if isinstance(comp, (bool, np.bool_)):
             raise ValueError(f"RGB color component cannot be bool; got {color!r}")
         val = float(comp)
         if not math.isfinite(val) or val < 0.0 or val > 255.0:
@@ -1335,7 +1335,7 @@ def render_composite_rgb(
         for rng_item in range_list:
             if isinstance(rng_item, (str, bytes)) or not isinstance(rng_item, (Sequence, np.ndarray)) or len(rng_item) != 2:
                 raise ValueError(f"Each display_range must be a (lo, hi) 2-tuple; got {rng_item!r}")
-            if isinstance(rng_item[0], bool) or isinstance(rng_item[1], bool):
+            if isinstance(rng_item[0], (bool, np.bool_)) or isinstance(rng_item[1], (bool, np.bool_)):
                 raise ValueError(f"display_range bounds cannot be bool; got {rng_item!r}")
             lo_f = float(rng_item[0])
             hi_f = float(rng_item[1])
@@ -1347,7 +1347,7 @@ def render_composite_rgb(
     if percentiles is not None:
         if isinstance(percentiles, (str, bytes)) or not isinstance(percentiles, (Sequence, np.ndarray)) or len(percentiles) != 2:
             raise ValueError(f"percentiles must be a (low, high) 2-tuple; got {percentiles!r}")
-        if isinstance(percentiles[0], bool) or isinstance(percentiles[1], bool):
+        if isinstance(percentiles[0], (bool, np.bool_)) or isinstance(percentiles[1], (bool, np.bool_)):
             raise ValueError(f"percentiles cannot be bool; got {percentiles!r}")
         p_lo = float(percentiles[0])
         p_hi = float(percentiles[1])
@@ -1394,9 +1394,20 @@ def render_composite_rgb(
         pal = palettes[idx]
         max_pal = len(pal) - 1
         with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-            scale = float(max_pal) / (hi_v - lo_v)
-            scaled = (np.where(finite_mask, plane, lo_v) - lo_v) * scale
-        lut_idx = np.clip(np.rint(scaled), 0.0, float(max_pal)).astype(np.intp)
+            span = hi_v - lo_v
+            if math.isfinite(span) and span > 0.0:
+                scale = float(max_pal) / span
+                scaled = (np.where(finite_mask, plane, lo_v) - lo_v) * scale
+            else:
+                half_span = (hi_v * 0.5) - (lo_v * 0.5)
+                if math.isfinite(half_span) and half_span > 0.0:
+                    scaled = (
+                        (np.where(finite_mask, plane, lo_v) * 0.5 - lo_v * 0.5) / half_span
+                    ) * float(max_pal)
+                else:
+                    scaled = np.zeros_like(plane, dtype=np.float64)
+            scaled = np.nan_to_num(scaled, nan=0.0, posinf=float(max_pal), neginf=0.0)
+            lut_idx = np.clip(np.rint(scaled), 0.0, float(max_pal)).astype(np.intp)
         rgb_ch = pal[lut_idx]
         if not np.all(finite_mask):
             rgb_ch = np.where(finite_mask[..., None], rgb_ch, np.uint8(0))
@@ -1511,9 +1522,9 @@ def build_channel_montage(
     if include_merge:
         merge_panel = render_composite_rgb(
             imp,
-            channels=channels,
-            colors=colors,
-            display_ranges=display_ranges,
+            channels=sel_channels,
+            colors=colors_list,
+            display_ranges=ranges_list,
             percentiles=percentiles,
             z_projection=z_projection,
             slice_z=slice_z,
@@ -1536,7 +1547,17 @@ def build_channel_montage(
         else:
             eff_px = 1.0
 
-        bar_px = max(1, int(round(bar_len / eff_px)))
+        ratio = bar_len / eff_px
+        if not math.isfinite(ratio):
+            raise ValueError(
+                f"Scale bar ratio {bar_len!r} / {eff_px!r} overflows finite float"
+            )
+        try:
+            bar_px = max(1, int(round(ratio)))
+        except (OverflowError, ValueError) as exc:
+            raise ValueError(
+                f"Scale bar width for length {bar_len!r} and pixel_size {eff_px!r} overflows"
+            ) from exc
         if bar_px > panel_w:
             raise ValueError(
                 f"Scale bar width ({bar_px} px) exceeds panel width ({panel_w} px)"

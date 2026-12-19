@@ -875,10 +875,10 @@ class ShimGenericDialog(_BaseProxy):
         self._target.show_dialog()
 
     def wasCanceled(self) -> bool:
-        return bool(self._target.was_canceled())
+        return bool(self._target.was_canceled)
 
     def wasOKed(self) -> bool:
-        return bool(self._target.was_oked())
+        return bool(self._target.was_oked)
 
     def getNextString(self) -> str:
         return str(self._target.get_next_string())
