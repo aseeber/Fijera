@@ -1323,7 +1323,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
             gd.add_numeric_field("Upper threshold level: ", level2,      # :766
                                  digits if abs(level2) < 1e7 else -4, 10, "")
             gd.show_dialog()                                       # :767
-            if gd.was_canceled():                                  # :768
+            if gd.was_canceled:                                    # :768
                 self.set_button_pressed = False                    # :769
                 return                                             # :770
             level1 = gd.get_next_number()                          # :772

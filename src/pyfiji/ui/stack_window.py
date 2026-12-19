@@ -51,6 +51,7 @@ Three things NOT transcribed, each for a reason worth stating:
     `showSlice:221` is the third and lives on the other side of the seam; see
     `ij1/image_window.show_slice`, which names it.
 """
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QScrollBar, QWidget
@@ -207,7 +208,8 @@ class ScrollbarWithLabel(QWidget):
 
     def update_play_pause_icon(self):
         """ScrollbarWithLabel.updatePlayPauseIcon, `:143-145`."""
-        self.icon.update_play_pause_icon()
+        if shiboken6.isValid(self.icon):
+            self.icon.update_play_pause_icon()
 
     # No `setEnabled` override. There was one, forwarding to the bar, and a mutation
     # test showed it did nothing: Qt propagates a parent's disabled state to its
@@ -247,6 +249,18 @@ class StackWindow(ImageWindow):
         self.add_scrollbars(imp)                           # :29
         self._place()                                      # :33, `pack()`
         self.refresh()
+
+    def apply_theme(self, spec):
+        """Repaint selector chrome (play/pause icon and bar) on live theme switch."""
+        if not shiboken6.isValid(self):
+            return
+        super().apply_theme(spec)
+        for sel in self.selectors:
+            if not shiboken6.isValid(sel):
+                continue
+            if hasattr(sel, "update_play_pause_icon"):
+                sel.update_play_pause_icon()
+            sel.update()
 
     # -- StackWindow.addScrollbars, StackWindow.java:51-114 -----------------
     def add_scrollbars(self, imp):
@@ -385,6 +399,8 @@ class StackWindow(ImageWindow):
         raises the repaint listener and the Marshal delivers it there. Same
         guarantee, one hop earlier.
         """
+        if not shiboken6.isValid(self):
+            return
         if self.z_selector is None or self.imp is None:
             return
         n = self.imp.n_slices
@@ -395,6 +411,8 @@ class StackWindow(ImageWindow):
     # -- StackWindow.setSlidersEnabled, StackWindow.java:117-127 -----------
     def _sliders_enabled(self, imp, enabled):
         """The marshalled far end; `ImageWindow`'s is the not-a-StackWindow branch."""
+        if not shiboken6.isValid(self):
+            return
         if imp is self.imp:
             self.set_sliders_enabled(enabled)
 
@@ -404,8 +422,11 @@ class StackWindow(ImageWindow):
         #36 captured the greyed band as well as the enabled one — 1440 px apart —
         so this state has pixels rather than an assumption behind it.
         """
+        if not shiboken6.isValid(self):
+            return
         for sel in self.selectors:                         # :120-124
-            sel.setEnabled(b)
+            if shiboken6.isValid(sel):
+                sel.setEnabled(b)
 
     # -- StackWindow.getNScrollbars, StackWindow.java:352-358 --------------
     def n_scrollbars(self):
@@ -421,7 +442,10 @@ class StackWindow(ImageWindow):
         repaints the window anyway. Starting an animation on a one-slice-per-second
         stack would otherwise leave the old subtitle up until the first tick.
         """
-        if imp is not self.imp or self.animation_selector is None:  # :343
+        if not shiboken6.isValid(self):
+            return
+        if (imp is not self.imp or self.animation_selector is None
+                or not shiboken6.isValid(self.animation_selector)):  # :343
             return
         self.animation_selector.update_play_pause_icon()            # :344
         self.update()
