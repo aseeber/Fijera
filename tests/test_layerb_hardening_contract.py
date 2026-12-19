@@ -131,6 +131,8 @@ def test_depth_coded_projection_all_nan_and_partial_nan(mode: str) -> None:
         out_huge = volumes.depth_coded_projection(huge, mode=mode)
     assert out_huge.dtype == np.uint8
     assert out_huge.shape == (1, 2, 3)
+    assert out_huge[0, 0].tolist() == [0, 0, 0]
+    assert int(out_huge[0, 1].max()) > 0
 
 
 def test_merge_channels_validates_display_ranges_and_np_bool() -> None:
@@ -409,6 +411,32 @@ def test_ngff_malformed_json_raises_value_error(tmp_path: pathlib.Path) -> None:
         readers._open_pure_zarr(v3_missing, 0)
     with pytest.raises(ValueError):
         readers._inspect_zarr_metadata(v3_missing)
+
+    for label, extra in [
+        ("grid_empty", {"chunk_grid": {}}),
+        ("grid_bad", {"chunk_grid": "bad"}),
+        (
+            "enc_bad",
+            {
+                "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [4, 4]}},
+                "chunk_key_encoding": "bad",
+            },
+        ),
+        (
+            "enc_cfg_bad",
+            {
+                "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [4, 4]}},
+                "chunk_key_encoding": {"name": "default", "configuration": "bad"},
+            },
+        ),
+    ]:
+        bad_v3 = tmp_path / f"v3_{label}.ome.zarr"
+        bad_v3.mkdir()
+        payload = {"zarr_format": 3, "node_type": "array", "shape": [4, 4], "data_type": "uint8"}
+        payload.update(extra)
+        (bad_v3 / "zarr.json").write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError):
+            readers._open_pure_zarr(bad_v3, 0)
 
     v2_list = tmp_path / "v2_list.ome.zarr"
     v2_list.mkdir()

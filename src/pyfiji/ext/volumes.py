@@ -1179,6 +1179,10 @@ def depth_coded_projection(
         vmin = float(np.min(finite_vals))
         vmax = float(np.max(finite_vals))
         safe_vol = np.where(finite_mask, vol_f, -np.inf)
+        with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+            span = vmax - vmin
+            half_span = (vmax * 0.5) - (vmin * 0.5)
+        use_half = (vmax != vmin) and not (math.isfinite(span) and span > 0.0) and math.isfinite(half_span) and half_span > 0.0
 
         if mode == "max":
             z_best = np.argmax(safe_vol, axis=0)
@@ -1190,16 +1194,30 @@ def depth_coded_projection(
                     if vmax > 0.0
                     else np.zeros((height_h, width_w), dtype=np.float64)
                 )
+            elif use_half:
+                with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+                    weight = np.where(
+                        has_finite_col,
+                        ((max_vals * 0.5) - (vmin * 0.5)) / half_span,
+                        0.0,
+                    )
             else:
                 with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
-                    weight = np.where(has_finite_col, (max_vals - vmin) / (vmax - vmin), 0.0)
+                    weight = np.where(has_finite_col, (max_vals - vmin) / span, 0.0)
             colors = _lookup_colormap(t_per_z[z_best], colormap)
             rgb_f = colors * weight[..., None]
         else:
             with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
-                w_vol = np.where(finite_mask, np.maximum(vol_f - vmin, 0.0), 0.0)
-                if vmax == vmin and vmax > 0.0:
-                    w_vol = np.where(finite_mask, 1.0, 0.0)
+                if use_half:
+                    w_vol = np.where(
+                        finite_mask,
+                        np.maximum(((vol_f * 0.5) - (vmin * 0.5)) / half_span, 0.0),
+                        0.0,
+                    )
+                else:
+                    w_vol = np.where(finite_mask, np.maximum(vol_f - vmin, 0.0), 0.0)
+                    if vmax == vmin and vmax > 0.0:
+                        w_vol = np.where(finite_mask, 1.0, 0.0)
                 z_colors = _lookup_colormap(t_per_z, colormap)  # (Z, 3)
                 rgb_sum = np.einsum("zyx,zc->yxc", w_vol, z_colors)
                 total_w = np.sum(w_vol, axis=0)

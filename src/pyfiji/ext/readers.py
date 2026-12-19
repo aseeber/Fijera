@@ -2257,19 +2257,53 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         raise _UnsupportedPureZarrCodec(
             f"Zarr v3 data_type {meta['data_type']!r} is not decoded by the pure-Python reader"
         ) from exc
-    grid = meta.get("chunk_grid") or {}
+    raw_grid = meta.get("chunk_grid")
+    if raw_grid is None:
+        grid: dict[str, Any] = {}
+    elif isinstance(raw_grid, dict):
+        grid = raw_grid
+    else:
+        raise ValueError(
+            f"{arr_dir}: Zarr v3 chunk_grid must be a JSON object, got {type(raw_grid).__name__}"
+        )
     if str(grid.get("name", "regular")).lower() != "regular":
         raise _UnsupportedPureZarrCodec(f"Zarr v3 chunk grid {grid.get('name')!r} is not read by the pure-Python reader")
     if meta.get("storage_transformers"):
         raise _UnsupportedPureZarrCodec("Zarr v3 storage transformers are not applied by the pure-Python reader")
-    chunk_shape = tuple(int(c) for c in grid["configuration"]["chunk_shape"])
+    grid_cfg = grid.get("configuration")
+    if not isinstance(grid_cfg, dict):
+        raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration must be a JSON object")
+    raw_chunk_shape = grid_cfg.get("chunk_shape")
+    if not isinstance(raw_chunk_shape, list) or any(isinstance(c, bool) for c in raw_chunk_shape):
+        raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration.chunk_shape must be a JSON array")
+    try:
+        chunk_shape = tuple(int(c) for c in raw_chunk_shape)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{arr_dir}: malformed Zarr v3 chunk_shape {raw_chunk_shape!r}") from exc
     if len(chunk_shape) != len(shape) or any(c <= 0 for c in chunk_shape):
         raise ValueError(f"{arr_dir}: Zarr v3 chunk shape {chunk_shape} does not fit shape {shape}")
-    encoding = meta.get("chunk_key_encoding") or {"name": "default", "configuration": {"separator": "/"}}
+    raw_encoding = meta.get("chunk_key_encoding")
+    if raw_encoding is None:
+        encoding: dict[str, Any] = {"name": "default", "configuration": {"separator": "/"}}
+    elif isinstance(raw_encoding, dict):
+        encoding = raw_encoding
+    else:
+        raise ValueError(
+            f"{arr_dir}: Zarr v3 chunk_key_encoding must be a JSON object, got {type(raw_encoding).__name__}"
+        )
     enc_name = str(encoding.get("name", "default")).lower()
     if enc_name not in ("default", "v2"):
         raise _UnsupportedPureZarrCodec(f"Zarr v3 chunk key encoding {enc_name!r} is not read by the pure-Python reader")
-    enc_cfg = encoding.get("configuration") or {}
+    raw_enc_cfg = encoding.get("configuration")
+    if raw_enc_cfg is None:
+        enc_cfg: dict[str, Any] = {}
+    elif isinstance(raw_enc_cfg, dict):
+        enc_cfg = raw_enc_cfg
+    else:
+        raise ValueError(
+            f"{arr_dir}: Zarr v3 chunk_key_encoding.configuration must be a JSON object, "
+            f"got {type(raw_enc_cfg).__name__}"
+        )
     sep = str(enc_cfg.get("separator", "/" if enc_name == "default" else "."))
     fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
     codecs = meta.get("codecs") or [{"name": "bytes", "configuration": {"endian": "little"}}]
