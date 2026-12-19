@@ -495,7 +495,12 @@ jobs:
             tests/test_batch_and_roi_quant_contract.py \
             tests/test_line_profile_and_montage_contract.py \
             tests/test_api_bioimaging_workflows.py \
-            tests/test_api_bench_layerb3.py
+            tests/test_api_bench_layerb3.py \
+            tests/test_ui_remaining_windows_polish.py \
+            tests/test_packaging_metadata.py \
+            tests/test_layerb_hardening_contract.py \
+            tests/test_launch_forms.py \
+            tests/test_native_filedialog.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

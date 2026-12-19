@@ -353,6 +353,15 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_line_profile_and_montage_contract.py",
     "tests/test_api_bioimaging_workflows.py",
     "tests/test_api_bench_layerb3.py",
+    # Stage 25 (Waves 116-119): 5 fast cross-platform 0-skip suites (386 -> 391):
+    # 1 UI polish suite and 4 zero-Qt suites (packaging metadata, Layer-B hardening
+    # contract, launch forms, native filedialog). tests/test_menupopup.py stays in Tier-2
+    # + check_clauses because its live check diffs Windows popup pixels.
+    "tests/test_ui_remaining_windows_polish.py",
+    "tests/test_packaging_metadata.py",
+    "tests/test_layerb_hardening_contract.py",
+    "tests/test_launch_forms.py",
+    "tests/test_native_filedialog.py",
 )
 
 
@@ -544,7 +553,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 24 (Waves 113-115) admitted 10 fast suites (376 -> 386; 36 zero-Qt Layer-B
     # contract/degenerate/benchmark suites across all 33/33 pyfiji.ext modules:
     # 30 at Stage 20 + 4 in Wave 114 + 2 in Wave 115).
-    assert len(files) >= 386, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 25 (Waves 116-119) admitted 5 fast cross-platform 0-skip suites (386 -> 391).
+    assert len(files) >= 391, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
