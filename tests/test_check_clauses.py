@@ -163,7 +163,7 @@ def test_the_inline_half_is_split_by_the_question_that_decides_observability():
 
 
 def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
-    """#214 closed out: the two pinned tuples are empty and the residue sits at 3 (W42: 21->13, W56: 13->8, W58: 8->7, W60: 7->6, W67: 6->5, W71: 5->4, W78: 4->3).
+    """#214 closed out: the two pinned tuples are empty and the residue sits at 0 (W42: 21->13, W56: 13->8, W58: 8->7, W60: 7->6, W67: 6->5, W71: 5->4, W78: 4->3, Batch AO: 3->1, W118: 1->0).
 
     The measurement that made *"a seam without a pair records nothing"* a fact was
     `cell_reproducibility` and `ij_fixture` — a seam each since they were written, seven
@@ -177,7 +177,7 @@ def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
     for tool in ("cell_reproducibility", "ij_fixture"):
         assert tool in cc.pairs(), "the pair #214 bought, not a seam that went away"
         assert cc.clauses(tool), "and it still has clauses to return a verdict on"
-    assert cc.NO_TEST_FIRST == 1, "only menupopup remains after Batch AO (launch_forms & native_filedialog swept)"
+    assert cc.NO_TEST_FIRST == 0, "all --check tools have a findings() seam and test module after Wave 118 (menupopup swept)"
 
 
 def test_a_seam_without_a_pair_would_still_be_a_finding(monkeypatch):

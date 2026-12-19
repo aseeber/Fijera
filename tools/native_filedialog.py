@@ -53,11 +53,49 @@ from __future__ import annotations
 
 import argparse
 import ctypes as C
-import ctypes.wintypes as W
 import os
 import pathlib
 import sys
 import time
+
+try:
+    import ctypes.wintypes as W
+except (ImportError, ValueError, AttributeError):
+    class _NoWintypes:
+        """Stand-in for ctypes.wintypes off Windows, so the module imports."""
+
+        class RECT(C.Structure):
+            _fields_ = [("left", C.c_long), ("top", C.c_long),
+                        ("right", C.c_long), ("bottom", C.c_long)]
+
+        BOOL = C.c_int
+        DWORD = C.c_ulong
+        LPARAM = C.c_longlong
+        HWND = C.c_void_p
+        LPWSTR = C.c_void_p
+
+        def __getattr__(self, name):
+            return C.c_void_p
+
+    W = _NoWintypes()
+
+
+class _NoFn:
+    restype = argtypes = None
+
+    def __init__(self, name: str):
+        self._name = name
+
+    def __call__(self, *args, **kwargs):
+        raise OSError(f"{self._name}: Windows only")
+
+
+class _NoDll:
+    def __init__(self, name: str):
+        self._name = name
+
+    def __getattr__(self, fn: str):
+        return _NoFn(f"{self._name}.{fn}")
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -77,9 +115,10 @@ SHELL_CLASS = "#32770"
 SHELL_VIEW = "SHELLDLL_DefView"
 AWT_DIALOG_CLASS = "SunAwtDialog"
 
-u32 = C.WinDLL("user32", use_last_error=True)
+_dll = C.WinDLL if hasattr(C, "WinDLL") else (lambda name, **_kw: _NoDll(name))
+u32 = _dll("user32", use_last_error=True)
 
-WNDENUMPROC = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+WNDENUMPROC = getattr(C, "WINFUNCTYPE", C.CFUNCTYPE)(W.BOOL, W.HWND, W.LPARAM)
 u32.EnumWindows.argtypes = [WNDENUMPROC, W.LPARAM]
 u32.EnumChildWindows.argtypes = [W.HWND, WNDENUMPROC, W.LPARAM]
 u32.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, C.c_int]

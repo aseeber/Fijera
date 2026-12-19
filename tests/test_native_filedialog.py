@@ -5,11 +5,6 @@ import pathlib
 import sys
 import types
 
-import pytest
-
-if sys.platform != "win32":
-    pytest.skip("tools/native_filedialog.py binds Win32 user32", allow_module_level=True)
-
 REPO = pathlib.Path(__file__).resolve().parent.parent
 if str(REPO / "tools") not in sys.path:
     sys.path.insert(0, str(REPO / "tools"))

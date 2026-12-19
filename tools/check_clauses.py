@@ -268,6 +268,8 @@ CLAUSE_DEBT = {
     "mechanism_reach": 0,
     # 45 -> 0 in Wave 32.1 (batch/next-31-32): synthetic-fault tests in test_menu_census.py fire all 45 clauses.
     "menu_census": 0,
+    # 0 from Wave 118 (brief/w118-2): 4/4 clauses fire via offline tests in test_menupopup.py.
+    "menupopup": 0,
     # 0 from Wave 71 (batch/next-70-73): 3/3 clauses fire via offline tests in test_menutree.py.
     "menutree": 0,
     # 0 from Wave 110 (batch/desktop-dx-tier2): 16/16 clauses fire via offline tests in test_native_filedialog.py (Batch AO).
@@ -413,9 +415,10 @@ SEAM_OWED: tuple[str, ...] = ()
 # 4 -> 3 in Wave 78 (batch/next-78-81): command_survey renamed headline_findings() -> findings()
 # and gained offline tests in test_command_survey.py at CLAUSE_DEBT == 0 (6 new clauses, 0 never).
 # 3 -> 1 in Batch AO (batch/desktop-dx-tier2, Wave 110): `launch_forms` and `native_filedialog` moved
-# into the sweep (each gained a findings() seam and a test module), leaving only `menupopup`, whose
-# `--check` renders the popup check-mark comparison rather than a ratchet.
-NO_TEST_FIRST = 1
+# into the sweep (each gained a findings() seam and a test module).
+# 1 -> 0 in Wave 118 (brief/w118-2): `menupopup` gained a findings() seam and offline tests in
+# test_menupopup.py at CLAUSE_DEBT == 0 (4 new clauses, 0 never).
+NO_TEST_FIRST = 0
 
 
 class Clause:

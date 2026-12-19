@@ -3670,20 +3670,27 @@ def _gutter(arr, origin, index):
                origin[1]:origin[1] + fiji_menubar.POPUP_CHECK_GUTTER]
 
 
-def report_check(out=sys.stdout):
-    """PyFiji's check mark against Fiji's own, and the two states that are not black."""
-    print("\nTHE CHECK MARK -- against Fiji's own captured pixels", file=out)
-    reference, ref_origin = read_reference()
-    if reference is None:
-        print(f"  {REFERENCE} missing -- nothing to diff against", file=out)
+_UNSET = object()
+
+
+def _check_details(reference=_UNSET, ref_origin=_UNSET, mine=_UNSET, disabled=_UNSET):
+    if reference is _UNSET:
+        reference, loaded_origin = read_reference()
+        if ref_origin is _UNSET:
+            ref_origin = loaded_origin
+    elif reference is None:
         return None
-    mine, _keep = render_pyfiji_reference_rows()
+    elif ref_origin is _UNSET:
+        ref_origin = (REFERENCE_MARGIN + fiji_menubar.POPUP_CLIENT_INSET,) * 2
+    if reference is None:
+        return None
+    if mine is _UNSET:
+        mine, _keep = render_pyfiji_reference_rows()
+    if disabled is _UNSET:
+        disabled, _k = render_pyfiji_reference_rows(checked="a disabled item")
     mine_origin = (fiji_menubar.POPUP_CLIENT_INSET,) * 2
     glyph = sum(row.count("#") for row in fiji_menubar.POPUP_CHECK_GLYPH)
-    top, height = fiji_menubar.check_square()
-    print(f"  pinned glyph {glyph} px in {len(fiji_menubar.POPUP_CHECK_GLYPH)}x"
-          f"{len(fiji_menubar.POPUP_CHECK_GLYPH[0])}, square rows {top}..{top + height - 1}"
-          f" of a {fiji_menubar.POPUP_ITEM_H} px item", file=out)
+    gutters = {}
     for label in ("16-bit", "32-bit"):
         index = REFERENCE_ITEMS.index(label)
         theirs = _gutter(reference, ref_origin, index)
@@ -3692,20 +3699,69 @@ def report_check(out=sys.stdout):
         total = theirs.shape[0] * theirs.shape[1]
         ink = int(np.any(theirs != np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8),
                          axis=2).sum())
+        gutters[label] = (same, total, ink)
+    cell = _gutter(disabled, mine_origin, REFERENCE_ITEMS.index("a disabled item"))
+    disabled_ink = np.any(cell != np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8), axis=2)
+    seen = sorted({tuple(int(v) for v in p) for p in cell[disabled_ink]})
+    return mine, glyph, gutters, int(disabled_ink.sum()), seen
+
+
+def findings(reference=_UNSET, ref_origin=_UNSET, mine=_UNSET, disabled=_UNSET) -> list[str]:
+    """Tagged findings for the offline check-mark comparison."""
+    bad: list[str] = []
+    details = _check_details(reference=reference, ref_origin=ref_origin,
+                             mine=mine, disabled=disabled)
+    if details is None:
+        bad.append(f"missing-reference: {REFERENCE} missing -- nothing to diff against")
+        return bad
+    _mine, glyph, gutters, disabled_px, seen = details
+    same, total, _ink = gutters["16-bit"]
+    if same != total:
+        bad.append(f"checked-gutter: 16-bit gutter {same}/{total} identical")
+    same, total, _ink = gutters["32-bit"]
+    if same != total:
+        bad.append(f"unchecked-gutter: 32-bit gutter {same}/{total} identical")
+    if seen != [fiji_menubar.GRAY_TEXT] or disabled_px != glyph:
+        bad.append(
+            f"disabled-glyph: checked + disabled {disabled_px} px in {seen} "
+            f"(expected {glyph} px in {[fiji_menubar.GRAY_TEXT]})"
+        )
+    return bad
+
+
+def report_check(out=sys.stdout):
+    """PyFiji's check mark against Fiji's own, and the two states that are not black."""
+    print("\nTHE CHECK MARK -- against Fiji's own captured pixels", file=out)
+    details = _check_details()
+    if details is None:
+        print(f"  {REFERENCE} missing -- nothing to diff against", file=out)
+        return None
+    mine, glyph, gutters, disabled_px, seen = details
+    top, height = fiji_menubar.check_square()
+    print(f"  pinned glyph {glyph} px in {len(fiji_menubar.POPUP_CHECK_GLYPH)}x"
+          f"{len(fiji_menubar.POPUP_CHECK_GLYPH[0])}, square rows {top}..{top + height - 1}"
+          f" of a {fiji_menubar.POPUP_ITEM_H} px item", file=out)
+    for label in ("16-bit", "32-bit"):
+        same, total, ink = gutters[label]
         print(f"  {label:8s} {'checked' if ink else 'unchecked':9s} gutter: "
               f"{same}/{total} identical, {ink} px of ink   "
               f"{'OK' if same == total else 'DELTA'}", file=out)
     # `DrawCheck` runs before the emboss and the emboss only re-draws the string, so a
     # disabled checked row's mark is plain `GRAY_TEXT` — one colour, drawn once. The
     # tempting symmetry (emboss the glyph too) is the thing this line exists to catch.
-    disabled, _k = render_pyfiji_reference_rows(checked="a disabled item")
-    cell = _gutter(disabled, mine_origin, REFERENCE_ITEMS.index("a disabled item"))
-    ink = np.any(cell != np.array(fiji_menubar.POPUP_BACKGROUND, np.uint8), axis=2)
-    seen = sorted({tuple(int(v) for v in p) for p in cell[ink]})
-    print(f"  checked + disabled: {int(ink.sum())} px in {seen}   "
-          f"{'OK' if seen == [fiji_menubar.GRAY_TEXT] and int(ink.sum()) == glyph else 'DELTA'}"
+    print(f"  checked + disabled: {disabled_px} px in {seen}   "
+          f"{'OK' if seen == [fiji_menubar.GRAY_TEXT] and disabled_px == glyph else 'DELTA'}"
           f"   (GRAY_TEXT, and not embossed)", file=out)
     return mine
+
+
+def check(out=None) -> int:
+    """Print findings from the offline check-mark comparison; return 1 if any failed."""
+    stream = sys.stdout if out is None else out
+    issues = findings()
+    for item in issues:
+        print(f"  ! {item}", file=stream)
+    return 1 if issues else 0
 
 
 def check_pair(reference, mine, index=1, zoom=10):
@@ -3772,6 +3828,8 @@ if __name__ == "__main__":
         checked = report_check()
         if checked is not None:
             extra.extend(check_pair(read_reference()[0], checked))
+        if "--check" in sys.argv and "--sheet" not in sys.argv:
+            raise SystemExit(check())
     if "--dropdown-probe" in sys.argv:
         report_dropdown_probe()
     if "--dropdown-sweep" in sys.argv:
