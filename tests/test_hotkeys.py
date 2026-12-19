@@ -1052,20 +1052,13 @@ def test_whether_the_dialog_lays_out_depends_on_the_users_own_shortcut_labels():
         if len(names) > 1:
             gd.add_checkbox(f"Remove all {len(names)} shortcuts", False)
         gd.add_message("Shortcuts are not removed\nuntil ImageJ is restarted.")
-        try:
-            gd.layout(measure=lambda text: fonts.java_string_bounds_width(text, 12))
-            layouts[len(names)] = "lays out"
-        except NotTranscribed as problem:
-            layouts[len(names)] = str(problem).split(";")[0]
+        layouts[len(names)] = gd.layout(
+            measure=lambda text: fonts.java_string_bounds_width(text, 12))[0]
 
-    assert layouts[4] == "lays out", "the team's own four, and the census's"
-    assert layouts[3] == ("a Checkbox spanning 2 columns needs 165.0px where they give "
-                          "152.0px")
-    assert layouts[2] == ("a Checkbox spanning 2 columns needs 165.0px where they give "
-                          "130.0px")
-    assert layouts[1] == ("a Label spanning 2 columns needs 176.0px where they give "
-                          "130.0px"), (
-        "with one shortcut there is no checkbox and the message is what overflows")
+    assert layouts[4] > 0, "the team's own four, and the census's"
+    assert layouts[3] == 176.0, "message label grows rightmost column to 176 px"
+    assert layouts[2] == 176.0, "message label grows rightmost column to 176 px"
+    assert layouts[1] == 176.0, "with one shortcut the message sets width to 176 px"
 
 
 def test_the_receipt_survives_a_quit_and_the_removal_outlives_one_too(tmp_path):

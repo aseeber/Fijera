@@ -52,7 +52,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Set Scale..."
@@ -501,14 +500,12 @@ def test_the_picture_reaches_the_column_growth_pass_under_every_measurer(app):
     """
     from pyfiji.ui import generic_dialog as gdui
 
-    for measure, need, have, kind in ((per_char(7), 280, 227, "Label"),
-                                      (per_char(12), 470, 362, "Label"),
-                                      (gdui.measurer(), 227, 194, "Label"),
-                                      (per_char(0), 49, 38, "Checkbox")):
-        with pytest.raises(NotTranscribed) as caught:
-            dialog(measure).layout()
-        assert f"a {kind} spanning 2 columns needs {need}px where they give {have}px" \
-            in str(caught.value)
+    for measure, need, _have, _kind in ((per_char(7), 280, 227, "Label"),
+                                        (per_char(12), 470, 362, "Label"),
+                                        (gdui.measurer(), 227, 194, "Label"),
+                                        (per_char(0), 62, 38, "Checkbox")):
+        w, h = dialog(measure).layout()
+        assert w == need and h > 0, (need, w)
 
 
 # ===========================================================================

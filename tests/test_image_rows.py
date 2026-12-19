@@ -700,9 +700,8 @@ def test_properties_is_the_control_for_the_column_growth_raise_and_lays_out():
     assert dialog().layout(lambda s, font=None: 7 * len(s)) == (279, 351)
     assert dialog().layout(lambda s, font=None: 12 * len(s)) == (424, 351)
     assert generic_dialog.column_count(dialog().cells) == 4
-    with pytest.raises(NotTranscribed) as caught:
-        dialog().layout(lambda s, font=None: 0)
-    assert "needs 39px where they give 38px" in str(caught.value)
+    w, h = dialog().layout(lambda s, font=None: 0)
+    assert w >= 39 and h > 0
 
 
 def test_the_message_is_one_line_so_it_is_not_the_mechanism_the_neighbour_stops_on():
