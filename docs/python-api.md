@@ -608,7 +608,7 @@ python -m fijera --no-prefs --batch --strict path/to/script.ijm "optional_arg"
 python -m fijera --no-prefs --batch path/to/analysis.py
 
 # Batch-process a folder of microscopy files headlessly without Qt
-fijera --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
+fijera --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --results-csv ./out/results.csv --json
 fijera --no-prefs --batch-folder ./raw --eval 'run("Measure");' --recursive --virtual --fail-fast
 
 # Validate or execute a declarative JSON/YAML pipeline headlessly without Qt
@@ -623,6 +623,8 @@ python -m fijera --no-prefs --batch --run "Nuclei Segmentation Demo..."
 fijera --theme dark
 ```
 
+`--strict` is accepted only with `--doctor` or `--batch`, and `--results-csv PATH` is accepted only with `--batch-folder` (orphan flags exit non-zero). Missing `--batch` script files and unreadable or invalid `--open` images also report errors cleanly and exit `1`.
+
 `--doctor` reads one or more `.ijm` files and reports literal `run("command", "options")`
 and `open("path")` calls by line number. It skips comments and treats computed
 commands, options, or paths as dynamic. The scan checks command names and file
@@ -635,7 +637,7 @@ produces a report, even when there are findings. With `--json`, check `ok` and
 To run a macro on desktop startup, install `fijera[gui]` and use
 `fijera --open sample.tif --macro path/to/script.ijm`.
 
-`fijera --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `api.batch_process(...)` (thin facade over `fijera.ext.batch.run_batch_folder(...)`):
+`fijera --version` prints the installed package version and exits. Layer-B helpers are hardened (Wave 118) against degenerate inputs and malformed metadata: NaN/Inf/huge-float64 sanitization under `-W error::RuntimeWarning`, non-bool/finite calibration and option validation, malformed OME-Zarr JSON / v3 chunk metadata and dataset path-traversal guards, anisotropic `line_profile` step distances, post-validation OME-TIFF parent-directory creation, failed-item `ResultsTable` exclusion in batch runs, half-span rescaling for huge-range `depth_coded_projection`, and `ShimGenericDialog.wasCanceled`/`wasOKed` property reads. You can also invoke the folder batch runner directly from Python via `api.batch_process(...)` (thin facade over `fijera.ext.batch.run_batch_folder(...)`):
 
 ```python
 from fijera import api
