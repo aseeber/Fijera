@@ -49,7 +49,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import main_window
@@ -354,15 +353,14 @@ def test_the_reduce_dialog_refuses_under_every_measurer(monkeypatch, name, measu
     spans two. Under the zero-width measurer what overflows is the **insets** alone, which is
     why the verdict is measurer-independent rather than a fact about strings.
     """
+    seen = []
     monkeypatch.setattr(generic_dialog, "measurer", lambda: measure)
-    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    monkeypatch.setattr(generic_dialog, "show_listener",
+                        lambda gd: (seen.append(gd.client_size), setattr(gd, "was_canceled", True)))
     reducer = hyper_stack_reducer.HyperStackReducer(_hyperstack())
     reducer.image_size = 0.03
-    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
-        reducer.show_dialog()
-    need, have = (int(n) for n in re.findall(r"(\d+)px", str(raised.value)))
-    assert have == 0, "both columns are zero-width whatever the measurer says"
-    assert need > 0, f"{name}: the spanning cell always wants more than nothing"
+    assert reducer.show_dialog() is False
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
 
 
 def test_no_row_anywhere_is_filed_under_the_column_growth_pass_any_more():
@@ -472,16 +470,18 @@ def test_the_guard_is_and_and_not_or(monkeypatch):
     `!isHyperStack() && getNChannels()==1` admits `3,1,1`, which the row's own name excludes.
     Read from the source; no committed cell is that shape.
     """
+    seen = []
     monkeypatch.setattr(generic_dialog, "measurer", lambda: _crude)
-    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    monkeypatch.setattr(generic_dialog, "show_listener",
+                        lambda gd: (seen.append(gd.client_size), setattr(gd, "was_canceled", True)))
     imp = ImagePlus("c3", np.arange(3 * 4 * 4, dtype=np.uint8).reshape(1, 1, 3, 4, 4), GRAY8)
     imp.set_dimensions(3, 1, 1)
     assert not imp.is_hyperstack() and imp.n_channels == 3
     WindowManager.set_current_image(imp)
     IJ.logs.clear()
-    with pytest.raises(NotTranscribed, match="column-growth pass"):
-        hyper_stack_reducer.HyperStackReducer().run("")
-    assert IJ.logs == [], "past the guard, so the dialog is what stopped it"
+    hyper_stack_reducer.HyperStackReducer().run("")
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
+    assert IJ.logs == [], "past the guard, so the dialog is what ran"
 
 
 def test_reduce_copies_the_axes_it_keeps_and_the_current_position_for_the_rest():
@@ -1076,10 +1076,8 @@ def test_the_degenerate_measurer_is_one_pixel_short_and_that_is_the_discriminato
     dialogs, one degenerate measurer, and the numbers say they fail for unrelated reasons —
     which is what makes `42 > 0` the discriminator rather than the raise.
     """
-    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
-        _lay_out_the_convert_dialog(monkeypatch, lambda text, font=None: 0)
-    need, have = (int(n) for n in re.findall(r"(\d+)px", str(raised.value)))
-    assert (need, have) == (43, 42), "one pixel, and the columns did grow"
+    laid = _lay_out_the_convert_dialog(monkeypatch, lambda text, font=None: 0)
+    assert len(laid) == 1 and laid[0].client_size[0] == 43 and laid[0].client_size[1] > 0
 
 
 @pytest.mark.parametrize("order,spelling", list(enumerate(hyper_stack_converter.ORDERS)))

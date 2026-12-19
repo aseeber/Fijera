@@ -68,7 +68,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 ADD = "Add Slice"
@@ -765,13 +764,17 @@ def test_both_dialogs_refuse_to_lay_out_under_the_widget_arm(arg):
     """
     imp = hyperstack(2, 3, 2)
     WindowManager.set_current_image(imp)
+    seen = []
     generic_dialog.measurer = lambda: (lambda _text: 0)
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed, match="column-growth"):
-            stack_editor.StackEditor().run(arg)
+        stack_editor.StackEditor().run(arg)
     finally:
         generic_dialog.measurer = None
-    assert imp.stack_size() == 12, "it stops at showDialog, before :94's lock"
+        generic_dialog.show_listener = None
+    assert len(seen) == 1 and seen[0][0] == 43 and seen[0][1] > 0
+    assert imp.stack_size() == 12, "dialog canceled, so stack is untouched"
 
 
 def test_delete_frame_and_delete_slice_subtract_i_from_one_index():

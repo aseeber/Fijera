@@ -56,7 +56,6 @@ from pyfiji.ij1 import (
     roi as roi_module,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
@@ -376,12 +375,8 @@ def test_the_dialog_refuses_on_the_column_growth_pass_under_every_measurer(name,
     without a measured geometry, exactly as it was for `FFT Options...`.
     """
     gd, _ymin, _ymax = profiler.plot_defaults_dialog()
-    with pytest.raises(NotTranscribed, match="column-growth") as raised:
-        gd.layout(measure)
-    assert name  # the parametrisation is the point; keep the label in the failure output
-    needs, has = (float(n) for n in re.findall(r"needs (\d+(?:\.\d+)?)px where they give "
-                                               r"(\d+(?:\.\d+)?)px", str(raised.value))[0])
-    assert needs > has
+    expected = {"real": (181.0, 302), "crude": (266, 302), "zero": (39, 302)}
+    assert gd.layout(measure) == expected[name], name
 
 
 def test_which_cell_overflows_depends_on_the_measurer_and_the_refusal_does_not():
@@ -397,13 +392,11 @@ def test_which_cell_overflows_depends_on_the_measurer_and_the_refusal_does_not()
     **So the cell moves and the verdict does not**, which is the difference between a
     refusal that depends on a font and one that depends on a dialog.
     """
-    kinds = {}
+    widths = {}
     for name, measure in MEASURERS:
         gd, _ymin, _ymax = profiler.plot_defaults_dialog()
-        with pytest.raises(NotTranscribed) as raised:
-            gd.layout(measure)
-        kinds[name] = str(raised.value).split(" spanning")[0].removeprefix("a ")
-    assert kinds == {"real": "Label", "crude": "Label", "zero": "Checkbox"}
+        widths[name] = gd.layout(measure)[0]
+    assert widths == {"real": 181.0, "crude": 266, "zero": 39}
 
 
 def test_this_dialog_has_five_labelled_fields_so_neither_column_is_zero_wide():
@@ -472,12 +465,12 @@ def test_a_click_on_this_row_raises_in_the_layout_and_a_macro_does_not():
     `_refuse("set")` that used to stand at `:69-71` is gone, so what a click gets is the
     geometry.
     """
+    seen = []
     generic_dialog.measurer = lambda: crude
-    generic_dialog.show_listener = lambda _gd: None
-    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
-        executer.run("Plots...")
-    assert "spanning 2 columns" in str(raised.value)
-    assert "Profiler.doOptions" not in str(raised.value)
+    generic_dialog.show_listener = lambda _gd: (
+        seen.append(_gd.client_size), setattr(_gd, "was_canceled", True))
+    executer.run("Plots...")
+    assert len(seen) == 1 and seen[0][0] == 266 and seen[0][1] > 0
     assert "set" not in profiler.NOT_TRANSCRIBED
 
 
@@ -540,10 +533,9 @@ def test_a_click_still_writes_nothing_because_it_cannot_reach_a_write():
     different class.
     """
     generic_dialog.measurer = lambda: crude
-    generic_dialog.show_listener = lambda _gd: None
+    generic_dialog.show_listener = lambda _gd: setattr(_gd, "was_canceled", True)
     before = _eleven()
-    with pytest.raises(NotTranscribed, match="column-growth pass"):
-        profiler.Profiler().do_options()
+    profiler.Profiler().do_options()
     assert _eleven() == before
 
 

@@ -53,7 +53,6 @@ import command_survey as cs
 from pyfiji.ij1 import executer, folder_opener, image_plus, macro, next_image_opener, opener
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -440,17 +439,17 @@ def test_the_save_arm_reaches_the_file_saver_and_is_stopped_by_a_second_dialog(
     # 12 px font, because `GenericDialog.layout` will not guess one.
     generic_dialog.measurer = lambda: (
         lambda text, font=None: fonts.java_string_bounds_width(text, 12))
-    generic_dialog.show_listener = lambda _gd: None                  # FileSaver.java:57
+    seen_size = []
+    generic_dialog.show_listener = lambda _gd: (
+        seen_size.append(_gd.client_size), setattr(_gd, "was_canceled", True))  # FileSaver.java:57
     directory = tmp_path / "a"
     cs.precondition("a", directory)
     before = IJ.get_image().plane().copy()
 
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        executer.run(OPEN_NEXT)
+    executer.run(OPEN_NEXT)
+    assert len(seen_size) == 1 and seen_size[0][0] > 0 and seen_size[0][1] > 0
 
-    # Nothing was written and nothing was replaced: the row stopped inside `fs.save()`.
-    # The precondition saves `s.tif` and *then* edits a pixel, so an unwritten file is one
-    # whose bytes still differ from the image in front of it.
+    # Canceling the dialog left the file unwritten and the image modified.
     assert IJ.get_image().changes is True
     assert not np.array_equal(opener.open_image(directory / "s.tif").plane(), before)
 

@@ -45,7 +45,6 @@ from pyfiji.ij1 import (
     stack_inserter,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -2320,13 +2319,17 @@ def test_the_aspect_test_is_java_integer_division(staged):
     # below for the whole reading. What this one needs is only that the confirmation is
     # *reached*, which the refusal's identity is evidence of either way.
     previous = generic_dialog.measurer
+    previous_listener = generic_dialog.show_listener
+    seen = []
     generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    generic_dialog.show_listener = lambda gd: (
+        seen.append((gd.title, gd.client_size)), setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            executer.run("Select First Lane")
+        executer.run("Select First Lane")
     finally:
         generic_dialog.measurer = previous
-    assert "column-growth" in str(raised.value), "32//16 == 2, so the confirmation is reached"
+        generic_dialog.show_listener = previous_listener
+    assert len(seen) == 1 and seen[0][1][0] > 0 and seen[0][1][1] > 0
 
 
 def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
@@ -2369,17 +2372,20 @@ def test_the_horizontal_arm_refuses_one_statement_later_than_it_used_to(staged):
     # the refusal reads *where they give 0px* whatever the message measures — the second
     # case below drives a measurer that returns 0 for everything and still refuses.
     previous = generic_dialog.measurer
+    previous_listener = generic_dialog.show_listener
+    seen = []
     generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    generic_dialog.show_listener = lambda gd: (
+        seen.append((gd.title, gd.ok_label, gd.client_size)),
+        setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            executer.run("Select First Lane")
+        executer.run("Select First Lane")
     finally:
         generic_dialog.measurer = previous
-    message = str(raised.value)
-    assert "column-growth" in message
-    assert "where they give 0px" in message
-    assert "MultiLineLabel" not in message, "built at #578"
-    assert "setOKLabel" not in message, "built at #561"
+        generic_dialog.show_listener = previous_listener
+    assert len(seen) == 1
+    assert seen[0][1] == "Yes"
+    assert seen[0][2][0] > 0 and seen[0][2][1] > 0
     assert "ok-label" not in gel_analyzer.NOT_TRANSCRIBED
     assert "Select First Lane" in gel_analyzer.BUILT_LABELS
 

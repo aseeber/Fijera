@@ -700,14 +700,17 @@ def test_the_clicked_arm_of_save_still_meets_the_dialog_the_measured_arm_skipped
     from pyfiji.ij1 import generic_dialog
 
     previous = generic_dialog.measurer
+    previous_listener = generic_dialog.show_listener
+    seen = []
     generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            file_saver.FileSaver(imp).save()
+        assert file_saver.FileSaver(imp).save() is False
     finally:
         generic_dialog.measurer = previous
-    assert "column-growth" in str(raised.value)
-    assert "where they give 0px" in str(raised.value)
+        generic_dialog.show_listener = previous_listener
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
     assert imp.changes is True, "and it wrote nothing"
 
     # The measured arm: the same call inside the bracket `executer.run` sets.

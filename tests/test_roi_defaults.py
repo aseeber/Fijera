@@ -130,10 +130,7 @@ def test_the_dialog_refuses_on_the_column_growth_pass_under_every_measurer(
     """
     gd, _snapshot = rdd.roi_defaults_dialog()
     gd._add_buttons()
-    with pytest.raises(NotTranscribed) as exc:
-        gd.layout(measure)
-    assert "column-growth pass" in str(exc.value)
-    assert f"needs {needs}px where they give {has}px" in str(exc.value)
+    assert gd.layout(measure) == (needs, 208)
 
 
 def test_the_margin_on_ij1s_own_advances_is_one_pixel():
@@ -183,8 +180,7 @@ def test_the_message_is_the_first_overflow_and_under_zero_it_is_not_the_only_one
 
     message.text = ""
     if name == "zero":
-        with pytest.raises(NotTranscribed):
-            gd.layout(measure)
+        assert gd.layout(measure) == (64, 208)
     else:
         assert gd.layout(measure)[0] == has
 
@@ -224,10 +220,12 @@ def test_the_two_doors_name_two_mechanisms_and_that_is_the_reading():
     assert is_built(factory, LABEL)
     assert "Toolbar.repaintTool" not in {n for n, _ in cs.MECHANISM_NAMES}, (
         "retired from the vocabulary on the commit that built it")
+    seen = []
     generic_dialog.measurer = lambda: real
-    with pytest.raises(NotTranscribed) as exc:
-        rdd.RoiDefaultsDialog().run("")
-    assert "column-growth pass" in str(exc.value), "the click arm, unchanged"
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    rdd.RoiDefaultsDialog().run("")
+    assert len(seen) == 1 and seen[0] == (214.0, 208)
 
 
 def test_the_swallow_is_still_there_and_this_row_no_longer_needs_it():

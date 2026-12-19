@@ -25,7 +25,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.lut import Lut
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 WAYFINDER = (
@@ -500,17 +499,22 @@ def test_show_dialog_listener_updates_message_and_cancel_leaves_source_alone():
     assert rgb_stack_converter.static_keep is False
     assert gd.get_message().text == "512x512x2 (2MB)"
 
-    # Interactive non-macro show_dialog hits GridBagLayout's column-growth shortfall
+    # Interactive non-macro show_dialog now lays out via GridBagLayout pass 3.
     planes = np.zeros((2, 3, 2, 64, 64), dtype=np.uint8)
     imp = _make_composite(planes, mode=composite_image.COMPOSITE, title="hs_dlg.tif", show=True)
     saved_measurer = generic_dialog.measurer
+    saved_listener = generic_dialog.show_listener
+    seen_dlg = []
     generic_dialog.measurer = lambda: (lambda t: len(t) * 7)
+    generic_dialog.show_listener = lambda d: (
+        seen_dlg.append(d.client_size), setattr(d, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed, match="column-growth"):
-            rgb_stack_converter.RGBStackConverter().run("")
+        rgb_stack_converter.RGBStackConverter().run("")
     finally:
         generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
         imp.unlock()
+    assert len(seen_dlg) == 1 and seen_dlg[0][0] > 0 and seen_dlg[0][1] > 0
 
     # Canceling show_dialog leaves source untouched and unlocked
     conv2 = rgb_stack_converter.RGBStackConverter()

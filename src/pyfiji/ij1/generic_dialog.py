@@ -1612,22 +1612,24 @@ def arrange_grid(cells, measure):
         _w, _h = cell.preferred_size(measure)
         sizes[id(cell)] = (_w + cell.ipadx, _h)
 
-    # -- column widths: single-column cells only ------------------------------
+    # -- column widths: single-column cells, then spanning cells ---------------
+    # OpenJDK java.awt.GridBagLayout.GetLayoutInfo pass 3 (weightx == 0, since
+    # GenericDialog.java never sets c.weightx): walk spanning cells in ascending
+    # span order and add any deficit to the rightmost column of the span.
     col_w = [0] * ncolumns
     for cell in cells:
         if spans[id(cell)] == 1:
             w = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]
             col_w[cols[id(cell)]] = max(col_w[cols[id(cell)]], w)
-    for cell in cells:                                  # the growth two rows now need
+    spanning = [cell for cell in cells if spans[id(cell)] > 1]
+    spanning.sort(key=lambda c: spans[id(c)])
+    for cell in spanning:
+        col = cols[id(cell)]
         span = spans[id(cell)]
-        if span > 1:
-            need = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]
-            have = sum(col_w[cols[id(cell)]:cols[id(cell)] + span])
-            if need > have:
-                raise NotTranscribed(
-                    f"a {cell.kind} spanning {span} columns needs {need}px where they "
-                    f"give {have}px; GridBagLayout's column-growth pass is not "
-                    "transcribed because no measured ij1 dialog reaches it")
+        need = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]
+        have = sum(col_w[col:col + span])
+        if need > have:
+            col_w[col + span - 1] += need - have
 
     # ~~*"The accumulation is unobservable at two columns, because `col_x[0]` is 0 and so
     # `col_x[1] = col_x[0] + col_w[0]` and `col_x[1] = col_w[0]` agree. A mutation to the

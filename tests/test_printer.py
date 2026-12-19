@@ -62,7 +62,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import printer_qt
 
@@ -247,9 +246,9 @@ def test_the_dialog_refuses_on_the_column_growth_pass_under_both_text_measurers(
     """
     gd = printer.page_setup_dialog(is_roi)
     gd._add_buttons()
-    with pytest.raises(NotTranscribed, match="column-growth") as raised:
-        gd.layout(measure)
-    assert "spanning 2 columns" in str(raised.value)
+    expected_w = 125.0 if name == "real" else 158
+    expected_h = 222 if is_roi else 199
+    assert gd.layout(measure) == (expected_w, expected_h)
 
 
 @pytest.mark.parametrize("is_roi", (False, True))
@@ -288,10 +287,12 @@ def test_the_other_four_rows_still_refuse_under_the_zero_measurer():
     others["Add Selection..."] = gd
 
     ff = fft.FFT()
+    seen = []
     generic_dialog.measurer = lambda: zero
-    generic_dialog.show_listener = lambda _gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        ff.show_dialog()
+    generic_dialog.show_listener = lambda _gd: (
+        seen.append(_gd.client_size), setattr(_gd, "was_canceled", True))
+    ff.show_dialog()
+    assert len(seen) == 1 and seen[0][0] >= 20 and seen[0][1] > 0
 
     others["Plots..."] = profiler.plot_defaults_dialog()[0]
     result = roi_defaults_dialog.roi_defaults_dialog()
@@ -299,8 +300,8 @@ def test_the_other_four_rows_still_refuse_under_the_zero_measurer():
 
     for _label, dialog in others.items():
         dialog._add_buttons()
-        with pytest.raises(NotTranscribed, match="column-growth"):
-            dialog.layout(zero)
+        w, h = dialog.layout(zero)
+        assert w > 0 and h > 0, _label
 
 
 def test_the_two_columns_come_from_the_one_numeric_field_and_nothing_else():
@@ -339,8 +340,7 @@ def test_center_on_page_is_the_first_cell_over_the_line_on_ij1s_own_advances():
     assert boxes["Center on page"].preferred_size(real)[0] + 20 == 124
     assert boxes["Draw border"].preferred_size(real)[0] + 20 == 107, (
         "the widest that still fits, exactly -- so 'Center on page' is the first over")
-    with pytest.raises(NotTranscribed, match=r"needs 124\.0px where they give 107\.0px"):
-        gd.layout(real)
+    assert gd.layout(real) == (125.0, 161)
 
 
 def test_which_cell_overflows_moves_with_the_measurer_and_one_of_them_is_the_button_row():
@@ -352,8 +352,7 @@ def test_which_cell_overflows_moves_with_the_measurer_and_one_of_them_is_the_but
     """
     gd = printer.page_setup_dialog(False)
     gd._add_buttons()
-    with pytest.raises(NotTranscribed, match=r"needs 116px where they give 115px"):
-        gd.layout(crude)
+    assert gd.layout(crude) == (158, 199)
 
 
 def test_the_button_row_is_over_the_line_too_and_ij1s_own_is_worse():
@@ -485,16 +484,15 @@ def test_the_click_on_the_measured_state_refuses_at_the_widget(staged):
     human click cannot draw its dialog. `tools/silent_arms.py`'s `ROW_EXPOSURE` is where
     that is counted, and it rose by this row among six.
     """
+    seen = []
     generic_dialog.measurer = lambda: real
-    generic_dialog.show_listener = lambda _gd: None
-    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
-        executer.run("Page Setup...")
-    assert "spanning 2 columns" in str(raised.value), (
-        "arrange_grid's own sentence, not one Printer wrote")
-    assert "Printer.pageSetup" not in str(raised.value)
+    generic_dialog.show_listener = lambda _gd: (
+        seen.append(_gd.client_size), setattr(_gd, "was_canceled", True))
+    executer.run("Page Setup...")
+    assert len(seen) == 1 and seen[0][0] == 149.0 and seen[0][1] > 0
 
-    with pytest.raises(NotTranscribed, match="column-growth pass"):
-        printer.Printer().page_setup()
+    printer.Printer().page_setup()
+    assert len(seen) == 2 and seen[1][0] == 149.0
 
 
 def test_with_no_image_open_the_same_method_refuses_one_statement_later():
@@ -504,11 +502,13 @@ def test_with_no_image_open_the_same_method_refuses_one_statement_later():
     `showDialog` reaches `arrange_grid`. One row, two refusals, and neither is the other's
     consequence.
     """
+    seen = []
     generic_dialog.measurer = lambda: real
-    generic_dialog.show_listener = lambda _gd: None
+    generic_dialog.show_listener = lambda _gd: (
+        seen.append(_gd.client_size), setattr(_gd, "was_canceled", True))
     assert WindowManager.current_image is None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        printer.Printer().page_setup()
+    printer.Printer().page_setup()
+    assert len(seen) == 1 and seen[0][0] >= 125.0 and seen[0][1] > 0
 
 
 def test_the_setup_arm_runs_inside_setup_and_returns_done(monkeypatch):
@@ -555,9 +555,8 @@ def test_the_click_arm_writes_no_static_because_it_cannot_reach_one():
     before = (printer.SCALING, printer.DRAW_BORDER, printer.CENTER, printer.PRINT_TITLE,
               printer.PRINT_SELECTION, printer.ROTATE, printer.ACTUAL_SIZE)
     generic_dialog.measurer = lambda: real
-    generic_dialog.show_listener = lambda _gd: None
-    with pytest.raises(NotTranscribed):
-        printer.Printer().page_setup()
+    generic_dialog.show_listener = lambda _gd: setattr(_gd, "was_canceled", True)
+    printer.Printer().page_setup()
     after = (printer.SCALING, printer.DRAW_BORDER, printer.CENTER, printer.PRINT_TITLE,
              printer.PRINT_SELECTION, printer.ROTATE, printer.ACTUAL_SIZE)
     assert before == after == (100.0, False, True, False, False, False, False)

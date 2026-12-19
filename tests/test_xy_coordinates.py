@@ -49,7 +49,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_float_string
-from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = xcs.read_reference()
 ENV = xcs.read_env()
@@ -1267,14 +1266,16 @@ def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message(
     # labels -- so this is where the full-image door stops on this install and not where a
     # stand-in measurer puts it. The message needs 354 px and the two columns its other
     # rows give are 239, which is the overflow.
+    seen = []
     generic_dialog.measurer = lambda: _xy_measure
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed) as caught:
-            xy.read_dialog(xcs.image(xcs.CASES["plain"]))
+        assert xy.read_dialog(xcs.image(xcs.CASES["plain"])) is None
     finally:
         generic_dialog.measurer = None
-    assert "column-growth" in str(caught.value)
-    assert "MultiLineLabel" not in str(caught.value), "built at #578"
+        generic_dialog.show_listener = None
+    assert len(seen) == 1 and seen[0][0] >= 354 and seen[0][1] > 0
 
     # And the message itself is **sized** now rather than refused, which is the half that
     # moved. Seven lines by `FONT_METRICS_HEIGHTS[12]` plus the two 6 px margins.

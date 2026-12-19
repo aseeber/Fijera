@@ -563,3 +563,62 @@ def test_the_four_modules_that_kept_a_refuse_helper_no_longer_need_one():
         assert not hasattr(module, "_refuse"), module.__name__
         assert not hasattr(module, "NOT_TRANSCRIBED_SENTENCE"), module.__name__
     assert not hasattr(avi_writer, "ARM_GAPS")
+
+
+def test_replace_file_dialog_ok_and_cancel(monkeypatch):
+    from pyfiji.ij1 import generic_dialog
+
+    seen = []
+
+    def _ok(gd):
+        seen.append((
+            gd.title,
+            gd.ok_label,
+            [(c.text, c.font) for c in gd.cells if c.kind == "Label"],
+        ))
+        gd.was_canceled = False
+
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda t, font=None: 7 * len(t)))
+    monkeypatch.setattr(generic_dialog, "show_listener", _ok)
+    macro.reset_abort()
+    assert sd_module._replace_file_dialog("out.tif") == "out.tif"
+    assert macro.aborted() is False
+    assert seen == [(
+        "Replace File?",
+        "Replace",
+        [
+            ('"out.tif" already exists.\nDo you want to replace it?', ("SansSerif", 12)),
+            ('To avoid this dialog, enable\n"Show all filename extensions"\nin Finder Preferences.', None),
+        ],
+    )]
+
+    def _cancel(gd):
+        gd.was_canceled = True
+
+    monkeypatch.setattr(generic_dialog, "show_listener", _cancel)
+    macro.reset_abort()
+    assert sd_module._replace_file_dialog("out.tif") is None
+    assert macro.aborted() is True
+
+
+def test_save_dialog_assigns_replace_file_dialog_return_value(tmp_path, monkeypatch):
+    from pyfiji.ij1 import generic_dialog
+
+    target = tmp_path / "img.tif"
+    target.write_bytes(b"existing")
+    monkeypatch.setattr(IJ, "is_mac_osx", staticmethod(lambda: True))
+    monkeypatch.setattr(IJ, "is_macro", staticmethod(lambda: False))
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda t, font=None: 7 * len(t)))
+    monkeypatch.setattr(sd_module, "show_listener", _listener((str(tmp_path) + "/", "img")))
+
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: setattr(gd, "was_canceled", True))
+    macro.reset_abort()
+    sd_cancel = sd_module.SaveDialog("Save as Tiff", "img", ".tif")
+    assert sd_cancel.name is None
+    assert macro.aborted() is True
+
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: setattr(gd, "was_canceled", False))
+    macro.reset_abort()
+    sd_ok = sd_module.SaveDialog("Save as Tiff", "img", ".tif")
+    assert sd_ok.name == "img.tif"
+    assert macro.aborted() is False
