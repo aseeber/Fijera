@@ -41,7 +41,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Reslice [/]..."
@@ -318,11 +317,13 @@ def test_the_click_arm_of_the_dialog_stops_in_generic_dialogs_layout(width_of):
     imp = ss.image("z8", "raw", "none")
     instance = sl.Slicer()
     instance.imp = imp
+    seen = []
     generic_dialog.measurer = lambda: width_of
-    generic_dialog.show_listener = lambda gd: None
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
     assert macro.get_options() is None                     # the click arm
-    with pytest.raises(NotTranscribed, match=r"column-growth pass"):
-        instance.show_dialog(imp)
+    assert instance.show_dialog(imp) is False
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
 
 
 def test_the_statics_write_the_click_arm_would_reach_is_transcribed_and_correct():

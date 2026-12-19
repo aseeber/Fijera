@@ -651,7 +651,7 @@ def run():
         gd = generic_dialog.GenericDialog(QUIT_DIALOG_TITLE)   # :849
         gd.add_message(ARE_YOU_SURE)                      # :850
         gd.show_dialog()                                  # :851
-        _quitting = not gd.was_canceled()                 # :852
+        _quitting = not gd.was_canceled                   # :852
         _window_closed = False                            # :853
     if not _quitting:                                     # :855
         return False                                      # :856

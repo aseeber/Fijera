@@ -236,7 +236,8 @@ class Ij1Dialog(QDialog):
         # made OK the default. ij1 has no default-button concept at all — `:1562` only
         # focuses OK when the dialog has no input field of any kind — so this is PyFiji's
         # approximation of that focus rule and it has to carry the same exception.
-        self._ok.setDefault(gd.text_area1 is None)
+        if getattr(self, "_ok", None) is not None:
+            self._ok.setDefault(gd.text_area1 is None)
         theme.subscribe(self.apply_theme)
 
     def _build(self, cell, parent):
@@ -356,7 +357,7 @@ class Ij1Dialog(QDialog):
         if cell.text == generic_dialog.HELP_LABEL:
             b.clicked.connect(self._help_clicked)
             return b
-        if cell.text == generic_dialog.OK_LABEL:
+        if cell.text == self.gd.ok_label:
             b.clicked.connect(self._ok_clicked)
             self._ok = b
             return b
@@ -785,7 +786,7 @@ def _imagej_screen():
     `getDefaultScreenDevice()` returns — measured as `\\Display1`, the monitor at the
     desktop origin, *not* the device at index 0 (`dialogpos-env.tsv`).
     """
-    if _parent is not None:
+    if _parent is not None and shiboken6.isValid(_parent):
         screen = _parent.screen()
         if screen is not None:
             return screen
@@ -874,7 +875,8 @@ def _open(payload):
     """
     gd, box = payload
     try:
-        dlg = Ij1Dialog(gd, _parent)
+        parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+        dlg = Ij1Dialog(gd, parent)
         # ij1's order: `pack()` (the constructor's `setFixedSize`), then the centring,
         # then `setVisible(true)` (`:1560-1568`). Placing after the modal run would be
         # placing after the dialog has been dismissed.

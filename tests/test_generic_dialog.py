@@ -476,19 +476,16 @@ def test_the_button_panel_spans_two_columns_and_not_remainder():
 
 
 def test_a_spanning_cell_too_wide_for_its_columns_refuses_by_name():
-    """`GridBagLayout`'s column-growth pass is not transcribed, because nothing
-    measured reaches it — the panel is 111 px inside a 226 px span. A guessed
-    distribution rule dressed as a transcription is worse than a refusal."""
+    """OpenJDK `GridBagLayout.GetLayoutInfo` pass 3 widens the rightmost column of the
+    spanning cell when `need > have` (`weightx == 0`)."""
     d = gd.GenericDialog("t", measure)
     d.add_numeric_field("A", 1, 0)
-    # a panel far wider than the 21 + 31 the two columns give
+    # a panel wider than the 21 + 31 the two columns give
     d.cells.append(gd.Cell("Panel", 0, 1, 2, gd.EAST, (0, 0, 0, 0),
                            children=[gd.Cell("Button", 0, 0, 1, gd.WEST,
                                              (0, 0, 0, 0),
                                              text="Sort names numerically")]))
-    with pytest.raises(Exception) as e:
-        d.layout()
-    assert "column-growth" in str(e.value)
+    assert d.layout() == (144, 54)
 
 
 def test_columns_minus_two_is_the_windows_branch_and_it_moves_the_dialog():
@@ -1652,3 +1649,119 @@ def test_a_second_slider_lands_on_a_row_of_its_own():
     e.add_slider("X offset:", -100, 100, 0.0, 0.1)
     assert len(e.slider) == 1 and len(e.number_field) == 2
     assert e.slider_indexes == [1], "the join is into number_field, not into slider"
+
+
+class _FixedCell(gd.Cell):
+    def __init__(self, gridx, gridy, gridwidth, w, h, insets=(0, 0, 0, 0)):
+        super().__init__("Label", gridx, gridy, gridwidth, gd.WEST, insets)
+        self._fixed = (w, h)
+
+    def preferred_size(self, _measure):
+        return self._fixed
+
+
+@pytest.mark.parametrize("name,specs,expected_w,expected_h,expected_last_x_w", [
+    # Values measured from OpenJDK 8 java.awt.GridBagLayout via headless jjs.
+    ("gw2_overflow", [
+        (0, 0, 1, 60, 20, (0, 5, 0, 10)),
+        (gd.RELATIVE, 0, 1, 40, 20, (0, 0, 0, 5)),
+        (0, 1, 2, 200, 20, (0, 10, 0, 20)),
+    ], 230, 40, (10, 200)),
+    ("rem_2col_overflow", [
+        (0, 0, 1, 50, 20, (0, 20, 0, 0)),
+        (gd.RELATIVE, 0, 1, 50, 20, (0, 0, 0, 0)),
+        (0, 1, gd.REMAINDER, 180, 20, (0, 20, 0, 10)),
+    ], 210, 40, (20, 180)),
+    ("rem_3col_overflow", [
+        (0, 0, 1, 40, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 50, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (0, 1, gd.REMAINDER, 200, 20, (0, 10, 0, 15)),
+    ], 225, 40, (10, 200)),
+    ("zero_single_col_rem", [
+        (0, 0, gd.REMAINDER, 120, 20, (0, 20, 0, 0)),
+        (0, 1, gd.REMAINDER, 180, 20, (0, 10, 0, 15)),
+    ], 205, 40, (10, 180)),
+    ("ascending_span_order", [
+        (0, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (0, 1, 3, 150, 20, (0, 0, 0, 0)),
+        (0, 2, 2, 110, 20, (0, 0, 0, 0)),
+    ], 150, 60, (0, 110)),
+    ("span2_col1_and_span3", [
+        (0, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (gd.RELATIVE, 0, 1, 30, 20, (0, 0, 0, 0)),
+        (1, 1, 2, 100, 20, (0, 0, 0, 0)),
+        (0, 2, 3, 120, 20, (0, 0, 0, 0)),
+    ], 130, 60, (0, 120)),
+    ("zero_single_col_gw2", [
+        (0, 0, 2, 150, 20, (0, 5, 0, 10)),
+        (0, 1, 2, 90, 20, (0, 10, 0, 5)),
+    ], 165, 40, (10, 90)),
+    ("convolve_like", [
+        (0, 0, gd.REMAINDER, 200, 100, (10, 20, 0, 20)),
+        (0, 1, 2, 140, 20, (0, 20, 0, 0)),
+        (0, 2, 2, 240, 20, (5, 20, 0, 0)),
+    ], 260, 155, (20, 240)),
+])
+def test_arrange_grid_column_growth_matches_jjs_oracle(
+    name, specs, expected_w, expected_h, expected_last_x_w
+):
+    cells = [_FixedCell(*s) for s in specs]
+    assert gd.arrange_grid(cells, measure) == (expected_w, expected_h), name
+    assert (cells[-1].x, cells[-1].w) == expected_last_x_w, name
+
+
+def test_arrange_grid_ascending_span_order_places_third_column_at_jjs_x():
+    """Verify exact column boundary from ascending span order: col_w=[30, 80, 40], col_x=[0, 30, 110]."""
+    cells = [
+        _FixedCell(0, 0, 1, 30, 20),
+        _FixedCell(gd.RELATIVE, 0, 1, 30, 20),
+        _FixedCell(gd.RELATIVE, 0, 1, 30, 20),
+        _FixedCell(0, 1, 3, 150, 20),
+        _FixedCell(0, 2, 2, 110, 20),
+    ]
+    assert gd.arrange_grid(cells, measure) == (150, 60)
+    assert [c.x for c in cells[:3]] == [0, 30, 110]
+
+
+def test_ui_generic_dialog_set_ok_label_and_deleted_parent_guard(monkeypatch):
+    import threading
+
+    import shiboken6
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from pyfiji.ui import generic_dialog as ui_gd
+
+    _app = QApplication.instance() or QApplication([])
+
+    d = gd.GenericDialog("Replace File?", lambda text, font=None: 7 * len(text))
+    d.add_message("File exists.")
+    d.set_ok_label("Replace")
+    d._add_buttons()
+    d.layout()
+    dlg = ui_gd.Ij1Dialog(d)
+    assert dlg._ok.text() == "Replace"
+    dlg._ok.click()
+    assert d.was_oked is True
+    assert d.was_canceled is False
+    dlg.close()
+    dlg.deleteLater()
+
+    # Destroyed parent widget must not crash _imagej_screen() or _open().
+    parent = QWidget()
+    monkeypatch.setattr(ui_gd, "_parent", parent)
+    shiboken6.delete(parent)
+    assert ui_gd._imagej_screen() is not None
+
+    d2 = gd.GenericDialog("After Delete", lambda text, font=None: 7 * len(text))
+    d2.add_message("Safe.")
+    d2._add_buttons()
+    d2.layout()
+    box = {"done": threading.Event()}
+    monkeypatch.setattr(ui_gd, "run_modal", lambda _dlg: None)
+    monkeypatch.setattr(ui_gd, "place", lambda _dlg, _gd: None)
+    ui_gd._open((d2, box))
+    assert box["done"].is_set()

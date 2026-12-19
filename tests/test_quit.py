@@ -46,7 +46,6 @@ import pytest
 from pyfiji.ij1 import commands, frame_commands, generic_dialog as gd_module, imagej
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
@@ -399,16 +398,15 @@ def test_the_are_you_sure_arm_is_triply_unreachable_and_stops_where_save_does(mo
     # A crude advance, because nothing here is a geometry assertion: the wall is below the
     # measurer gate, so a toolkit-free test has to get past it to see the real one — which is
     # `test_commands`'s own reason, one dialog over.
+    seen = []
     gd_module.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    gd_module.show_listener = lambda gd: (
+        seen.append((gd.title, gd.client_size)), setattr(gd, "was_canceled", True))
 
-    with pytest.raises(NotTranscribed) as raised:
-        imagej.run()
+    imagej.run()
 
-    assert "column-growth" in str(raised.value)
-    assert "where they give 0px" in str(raised.value)
-    assert disposed == [], "the quit stopped before anything was disposed"
-    # And the record says the branch was entered, which is what distinguishes *the arm was
-    # reached and refused* from *the arm was never taken*.
+    assert len(seen) == 1 and seen[0][1][0] > 0 and seen[0][1][1] > 0
+    assert disposed == [], "the canceled quit stopped before anything was disposed"
     assert imagej.quit_record[-1][-1] is True
 
 

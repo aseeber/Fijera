@@ -913,10 +913,12 @@ def test_the_resize_dialog_refuses_to_lay_out_under_either_measurer(measure, tmp
     arm of two rather than a row that works.
     """
     cs.precondition("a", tmp_path / "a")
+    seen = []
     generic_dialog.measurer = lambda: measure
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        executer.run(SIZE)
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    executer.run(SIZE)
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
 
 
 def test_crop_needs_no_dialog_and_so_runs_on_both_arms(tmp_path):

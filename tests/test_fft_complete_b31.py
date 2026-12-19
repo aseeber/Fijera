@@ -31,7 +31,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY32, ImagePlus
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -297,12 +296,14 @@ def test_gui_show_composite_advisory_guards_and_dialog(monkeypatch):
     assert gui.show_composite_advisory(comp, "FFT") is True
     IJ.set_macro_running(False)
 
-    # Interactive dialog without single-column fields hits arrange_grid's column-growth pass
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        gui.show_composite_advisory(comp, "FFT")
+    # Interactive dialog without single-column fields now lays out via GridBagLayout pass 3
+    seen_size = []
+    generic_dialog.show_listener = lambda gd: (
+        seen_size.append(gd.client_size), setattr(gd, "was_canceled", True))
+    assert gui.show_composite_advisory(comp, "FFT") is False
+    assert len(seen_size) == 1 and seen_size[0][0] > 0 and seen_size[0][1] > 0
 
-    # Bypass layout growth to verify message text, OK, Cancel, and FFT.run("fft") early return
-    monkeypatch.setattr(generic_dialog.GenericDialog, "layout", lambda self: (100, 50))
+    # Verify message text, OK, Cancel, and FFT.run("fft") early return
     seen_messages: list[list[str]] = []
 
     def _ok(gd):

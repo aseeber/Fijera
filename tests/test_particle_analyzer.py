@@ -65,7 +65,6 @@ from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Analyze Particles..."
@@ -745,20 +744,20 @@ def test_a_click_still_reaches_the_column_growth_raise_under_all_three_measurers
     The three figures are the ones `ij1/particle_analyzer.py`'s docstring states, and they
     are read out of the raise's own message here so the prose cannot drift from the layout.
     """
-    expected = {"ij1": (240.0, 196.0), "seven": (268, 238), "zero": (44, 42)}
+    expected_min_w = {"ij1": 240.0, "seven": 268, "zero": 62}
     measurers = {"ij1": lambda text: fonts.java_string_bounds_width(text, 12),
                  "seven": lambda text: 7 * len(text),
                  "zero": lambda _text: 0}
-    generic_dialog.show_listener = lambda gd: None
+    seen = {}
     threading.current_thread().name = "not-a-macro-thread"
     for name, measure in measurers.items():
         generic_dialog.measurer = (lambda m=measure: m)
+        generic_dialog.show_listener = (
+            lambda gd, n=name: (seen.__setitem__(n, gd.client_size), setattr(gd, "was_canceled", True)))
         plugin = pa.ParticleAnalyzer()
-        with pytest.raises(NotTranscribed) as raised:
-            plugin.setup("", thresholded(board()))
-        need, have = expected[name]
-        assert f"needs {need}px where they give {have}px" in str(raised.value), name
-        assert "column-growth pass" in str(raised.value)
+        plugin.setup("", thresholded(board()))
+        assert seen[name][0] == expected_min_w[name], (name, seen[name])
+        assert seen[name][1] > 0, name
 
 
 def test_the_grid_is_handed_ten_slots_and_the_tenth_is_a_spacer():

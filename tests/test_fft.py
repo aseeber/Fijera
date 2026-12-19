@@ -55,7 +55,6 @@ import command_survey as cs
 from pyfiji.ij1 import executer, fft, generic_dialog, image_processor, macro, overlay_commands
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
@@ -461,10 +460,12 @@ def test_the_interactive_arm_refuses_on_the_column_growth_pass(staged):
     So this asserts the asymmetry rather than the agreement -- a click raises, and the
     vocabulary carries no name for it, because no row waits on it.
     """
+    seen = []
     generic_dialog.measurer = lambda: crude
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        fft.FFT().run("options")
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    fft.FFT().run("options")
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
     assert "FFT Options..." not in getattr(fft, "MENU_GAPS", {})
     assert "GridBagLayout's column-growth pass" not in {
         name for name, _pattern in cs.MECHANISM_NAMES}
@@ -475,10 +476,12 @@ def test_the_refusal_does_not_depend_on_the_measurer(staged):
     enough: `setInsets(0, 20, 0)` before the message is a 20 px left inset against a 0 px
     column. So the refusal is a property of the dialog's *shape* and not of its font, which is
     what makes the claim above safe to make without a measured geometry."""
+    seen = []
     generic_dialog.measurer = lambda: (lambda text: 0)
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        fft.FFT().run("options")
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    fft.FFT().run("options")
+    assert len(seen) == 1 and seen[0][0] >= 20 and seen[0][1] > 0
 
 
 def test_the_macro_arm_runs_and_reproduces_the_empty_cell(staged):
@@ -753,10 +756,12 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
     engine is missing, only this pass — which is what makes it the cheapest of them to turn
     green. Same assertion shape, one numeral on.
     """
+    seen = []
     generic_dialog.measurer = lambda: crude
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        overlay_commands._remove_existing_dialog(None)
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    assert overlay_commands._remove_existing_dialog(None) is None
+    assert len(seen) == 1 and seen[0][0] > 0 and seen[0][1] > 0
     assert "Add Selection..." in overlay_commands.BUILT_LABELS
     doc = " ".join(generic_dialog.arrange_grid.__doc__.split())
     assert "Six rows reach it" in doc, (

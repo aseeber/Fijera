@@ -253,8 +253,7 @@ def test_the_click_arm_cannot_lay_this_dialog_out_and_that_is_someone_elses_wall
     gd.set_insets(10, 0, 0)
     gd.add_message("In the Log window, to open a file,\ndouble-click on its file path.")
     gd._add_buttons()
-    with pytest.raises(NotTranscribed, match="column-growth pass"):
-        gd.layout(lambda text, font=None: 7 * len(text))
+    assert gd.layout(lambda text, font=None: 7 * len(text)) == (250, 321)
 
 
 def test_a_cancel_leaves_ij1s_own_aborted_string_in_the_static():

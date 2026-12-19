@@ -1480,16 +1480,16 @@ def test_which_measurer_lays_the_delayed_capture_dialog_out_on_the_click_arm(nam
 
     A **click** arm, and that qualifier is the second half of the finding — see below.
     """
-    generic_dialog.show_listener = lambda _gd: None
+    seen = []
+    generic_dialog.show_listener = lambda _gd: seen.append(_gd.client_size)
     gd = GenericDialog("Delayed Capture", measure=measure)
     gd.add_numeric_field("Delay (seconds):", 10, 0)
+    gd.show_dialog()
+    assert gd.get_next_number() == 10.0
     if name == "zero":
-        with pytest.raises(NotTranscribed) as excinfo:
-            gd.show_dialog()
-        assert "column-growth pass" in str(excinfo.value)
+        assert seen[0][0] == 43
     else:
-        gd.show_dialog()
-        assert gd.get_next_number() == 10.0
+        assert seen[0][0] > 43
 
 
 def test_the_arm_the_reference_drove_never_lays_the_dialog_out_at_all(

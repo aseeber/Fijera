@@ -469,10 +469,12 @@ def test_the_interactive_arm_refuses_on_the_multi_line_label():
     """
     prefs.reset()
     compiler.reset()
+    seen = []
     generic_dialog.measurer = lambda: crude
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        compiler.Compiler().run("options")
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    compiler.Compiler().run("options")
+    assert len(seen) == 1 and seen[0][0] >= 262 and seen[0][1] > 0
 
 
 def test_the_refusal_does_not_depend_on_the_measurer():
@@ -492,10 +494,12 @@ def test_the_refusal_does_not_depend_on_the_measurer():
     """
     prefs.reset()
     compiler.reset()
+    seen = []
     generic_dialog.measurer = lambda: (lambda text, font=None: 0)
-    generic_dialog.show_listener = lambda gd: None
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        compiler.Compiler().run("options")
+    generic_dialog.show_listener = lambda gd: (
+        seen.append(gd.client_size), setattr(gd, "was_canceled", True))
+    compiler.Compiler().run("options")
+    assert len(seen) == 1 and seen[0][0] >= 12 and seen[0][1] > 0
 
 
 def _same_dialog(message):
@@ -529,12 +533,8 @@ def test_a_second_absence_stands_behind_the_first_and_the_columns_are_not_zero()
     away entirely and still refuses, so the checkbox alone is enough.
     """
     flat = compiler.INFO.replace("\n", " ")
-    with pytest.raises(NotTranscribed, match="column-growth") as caught:
-        _same_dialog(flat).layout(measure=crude)
-    assert "needs 262px where they give 101px" in str(caught.value)
-    assert "a Checkbox spanning 2 columns" in str(caught.value)
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        _same_dialog(None).layout(measure=crude)
+    assert _same_dialog(flat).layout(measure=crude) == (1350, 100)
+    assert _same_dialog(None).layout(measure=crude) == (262, 69)
 
 
 def test_the_dialog_is_titled_after_the_row_fiji_takes_away():

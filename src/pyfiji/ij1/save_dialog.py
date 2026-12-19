@@ -67,7 +67,7 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import macro, open_dialog, opener, prefs, recorder
+from pyfiji.ij1 import generic_dialog, macro, open_dialog, opener, prefs, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -178,20 +178,28 @@ def j_save(title, default_dir, default_name):
 
 
 def _replace_file_dialog(name):
-    """SaveDialog.save's `:217-227` — the macOS-only *Replace File?* box, by name.
+    """SaveDialog.save's `:217-227` — the macOS-only *Replace File?* box.
 
     Reached when `noExtension` changed the name, the changed name exists on disk, and
-    `IJ.isMacOSX() && !IJ.isMacro()` (`:212`). The first conjunct is false on the target
-    platform and on every platform PyFiji runs its suite on, so this is unreachable rather
-    than unbuilt — named in the shape `CONTEXT.md`'s twelfth caution asks for, because the
-    day somebody ports the Mac build it is a `GenericDialog` with two messages, an OK
-    label of `Replace`, and a cancel that sets `name = null`.
+    `IJ.isMacOSX() && !IJ.isMacro()` (`:212`). Builds a `GenericDialog("Replace File?")`
+    with two messages, sets the OK label to `"Replace"`, shows it, and returns `None`
+    when canceled (reading `was_canceled` also calls `macro.abort()`).
+
+    Note: `SaveDialog.java:218` constructs `new Font("SansSerif", Font.BOLD, 12)`.
+    `generic_dialog.Cell.font` only stores/reads `font[1]` (the point size), so
+    `Font.BOLD` is not encoded in the 2-tuple `("SansSerif", 12)`.
     """
-    raise NotTranscribed(
-        f"SaveDialog.save's macOS Replace File? dialog (SaveDialog.java:217-227) for "
-        f"{name!r} — a GenericDialog reached only when IJ.isMacOSX() (:212). PyFiji runs "
-        "on Windows, where :212's first conjunct is false and the AWT dialog's own "
-        "overwrite prompt is the shell's")
+    gd = generic_dialog.GenericDialog("Replace File?")               # :219
+    gd.add_message(                                                  # :220
+        f'"{name}" already exists.\nDo you want to replace it?',
+        ("SansSerif", 12),                                           # :218 (Font.BOLD not encoded in Cell.font)
+    )
+    gd.add_message(                                                  # :221-222
+        'To avoid this dialog, enable\n"Show all filename extensions"\nin Finder Preferences.',
+    )
+    gd.set_ok_label("Replace")                                       # :223
+    gd.show_dialog()                                                 # :224
+    return None if gd.was_canceled else name                         # :225-226
 
 
 class SaveDialog:
@@ -388,7 +396,7 @@ class SaveDialog:
                       and IJ.is_mac_osx() and not IJ.is_macro())
             if dialog:                                    # :213
                 if os.path.exists(str(directory) + str(self.get_file_name())):   # :214-215
-                    _replace_file_dialog(self.name)       # :217-227
+                    self.name = _replace_file_dialog(self.name)   # :217-227
         # `:229`, `if (IJ.debugMode) IJ.log(origName+"->"+name)`. Named in the docstring
         # above; PyFiji has no `IJ.debugMode`, so the guard is permanently false.
         self.dir = directory                              # :230

@@ -1244,7 +1244,7 @@ class FileSaver:
                                "Do you want to replace it?")       # :55
                 gd.ok_label = "Replace"                            # :56
                 gd.show_dialog()                                   # :57
-                if gd.was_canceled():                              # :58
+                if gd.was_canceled:                                # :58
                     return False                                   # :59
             IJ.show_status("Saving " + path)                       # :61
             if self.imp.stack_size() > 1:                          # :62

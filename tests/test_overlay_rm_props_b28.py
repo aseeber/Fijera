@@ -26,7 +26,6 @@ from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.macro_builtins_image_io import OVERLAY_MEMBERS, OVERLAY_MEMBERS_ABSENT
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -538,21 +537,22 @@ def test_rm_properties_hyperstack_text_and_image_roi_and_confirm_all():
     assert got_tr.angle == 10.0
 
     # Confirmation dialog when all ROIs selected, n > 1, !is_macro, and imp.win is present:
-    # single-label GenericDialog reaches GridBagLayout column-growth pass (NotTranscribed).
+    # single-label GenericDialog now lays out via GridBagLayout pass 3.
     rm.deselect()  # get_indexes() returns [0, 1] == get_count()
     seen_titles = []
 
     def _on_dialog(gd):
         seen_titles.append(gd.title)
-        gd.was_canceled = False
         if gd.title == "Properties ":
+            gd.was_canceled = False
             gd.string_field[3].text = "magenta"
+        else:
+            gd.was_canceled = True
 
     generic_dialog.measurer = lambda: (lambda text, font=None: len(text) * 7)
     generic_dialog.show_listener = _on_dialog
-    with pytest.raises(NotTranscribed, match="column-growth"):
-        rm.set_properties()
-    assert seen_titles == ["Properties "]
+    rm.set_properties()
+    assert seen_titles == ["Properties ", "ROI Manager"]
     assert rm.get_roi(1).stroke_color != colors.MAGENTA
 
     # ImageRoi opacity via Image ROI Properties dialog

@@ -35,7 +35,6 @@ from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
@@ -688,12 +687,14 @@ def test_the_dialog_seeds_all_nine_states_before_the_layout_it_still_cannot_do(m
 
     monkeypatch.setattr(generic_dialog, "measurer",
                         lambda: (lambda text: java_string_bounds_width(text, 12)))
-    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    seen = []
+    monkeypatch.setattr(generic_dialog, "show_listener",
+                        lambda gd: (seen.append(gd.client_size), setattr(gd, "was_canceled", True)))
     monkeypatch.setattr(macro_module, "get_options", lambda *a, **k: None)
     plugin = particle_analyzer.ParticleAnalyzer()
-    with pytest.raises(NotTranscribed) as caught:
-        plugin.setup("", Img())
-    assert "column-growth pass" in str(caught.value)
+    plugin.setup("", Img())
+    assert len(seen) == 1
+    assert seen[0][0] >= 240.0 and seen[0][1] > 0
     size, circularity, show, labels, states = plugin.pending
     assert size == "0-Infinity"
     # `IJ.d2s(double)` is the two-decimal overload, so ij1's own default circularity

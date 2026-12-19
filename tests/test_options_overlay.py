@@ -35,7 +35,6 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -280,14 +279,16 @@ def test_overlay_options_click_path_checkbox_defaults_labels_and_unhide():
     draws = []
     imp.repaint_listener = draws.append
 
+    seen_dlg = []
     try:
         generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
-        generic_dialog.show_listener = lambda gd: None
-        with pytest.raises(NotTranscribed, match="column-growth pass"):
-            executer.Executer("Overlay Options...").run()
+        generic_dialog.show_listener = lambda gd: (
+            seen_dlg.append(gd.client_size), setattr(gd, "was_canceled", True))
+        executer.Executer("Overlay Options...").run()
     finally:
         generic_dialog.show_listener = saved_listener
         generic_dialog.measurer = saved_measurer
+    assert len(seen_dlg) == 1 and seen_dlg[0][0] > 0 and seen_dlg[0][1] > 0
 
     # Bypassing arrange_grid() exercises the live widget defaults and Show labels / Hide wiring.
     seen = []

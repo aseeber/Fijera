@@ -1513,13 +1513,16 @@ def test_every_row_of_the_message_box_reference_is_pyfijis_answer_too():
         # The comment below has named it since #167; this is the first time anything has
         # reached it.
         previous = generic_dialog.show_listener
-        generic_dialog.show_listener = lambda gd: None
+        seen = []
+        generic_dialog.show_listener = lambda gd, s=seen: (
+            s.append((gd.title, gd.client_size)), setattr(gd, "was_canceled", True))
         try:
             with _with_a_measurer():
-                with pytest.raises(NotTranscribed, match="column-growth"):
-                    IJ.show_message_with_cancel(title, message)
+                assert IJ.show_message_with_cancel(title, message) is False
         finally:
             generic_dialog.show_listener = previous
+        assert len(seen) == 1 and seen[0][0] == title
+        assert seen[0][1][0] > 0 and seen[0][1][1] > 0
 
     # And the two `box` rows: the macro arm answers OK at both new sites, as it does at the
     # one `box under macro` already measured.
@@ -1778,14 +1781,17 @@ def test_the_threshold_warning_is_a_generic_dialog_and_the_macro_arm_answers_it_
     # and one of them was a `Canvas` with an eight-line `getPreferredSize` while the other
     # is a layout algorithm; a refusal naming two absences prices them as one.
     previous = generic_dialog.show_listener
-    generic_dialog.show_listener = lambda gd: None
+    seen_dlg = []
+    generic_dialog.show_listener = lambda gd: (
+        seen_dlg.append((gd.title, gd.client_size)), setattr(gd, "was_canceled", True))
     try:
         with _with_a_measurer():
-            with pytest.raises(NotTranscribed, match="column-growth"):
-                IJ.show_message_with_cancel("Find Maxima",
-                                            maximum_finder.THRESHOLD_WARNING)
+            assert IJ.show_message_with_cancel(
+                "Find Maxima", maximum_finder.THRESHOLD_WARNING) is False
     finally:
         generic_dialog.show_listener = previous
+    assert len(seen_dlg) == 1 and seen_dlg[0][0] == "Find Maxima"
+    assert seen_dlg[0][1][0] > 0 and seen_dlg[0][1][1] > 0
 
     # `:880` is `!wasCanceled()` and not a constant, which needs a dialog that *was*
     # cancelled — so the dialog is substituted rather than shown. It also pins `:877-878`:
