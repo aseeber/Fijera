@@ -135,6 +135,35 @@ def test_depth_coded_projection_all_nan_and_partial_nan(mode: str) -> None:
     assert int(out_huge[0, 1].max()) > 0
 
 
+@pytest.mark.parametrize("mode", ["max", "mean", "sum"])
+def test_depth_coded_projection_huge_finite_span_no_overflow(mode: str) -> None:
+    single = np.array([[[0.0, 1e308]]], dtype=np.float64)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        out_single = volumes.depth_coded_projection(single, mode=mode)
+    assert out_single.dtype == np.uint8
+    assert out_single.shape == (1, 2, 3)
+    assert out_single[0, 0].tolist() == [0, 0, 0]
+    assert int(out_single[0, 1].max()) > 0
+
+    stack = np.array(
+        [
+            [[0.0, 1e308], [5e307, 1e308]],
+            [[0.0, 5e307], [1e308, 1e308]],
+        ],
+        dtype=np.float64,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        out_stack = volumes.depth_coded_projection(stack, mode=mode)
+    assert out_stack.dtype == np.uint8
+    assert out_stack.shape == (2, 2, 3)
+    assert out_stack[0, 0].tolist() == [0, 0, 0]
+    assert int(out_stack[0, 1].max()) > 0
+    assert int(out_stack[1, 0].max()) > 0
+    assert int(out_stack[1, 1].max()) > 0
+
+
 def test_merge_channels_validates_display_ranges_and_np_bool() -> None:
     c0 = np.zeros((4, 4), dtype=np.uint8)
     c1 = np.ones((4, 4), dtype=np.uint8)

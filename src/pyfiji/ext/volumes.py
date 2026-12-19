@@ -1218,6 +1218,8 @@ def depth_coded_projection(
                     w_vol = np.where(finite_mask, np.maximum(vol_f - vmin, 0.0), 0.0)
                     if vmax == vmin and vmax > 0.0:
                         w_vol = np.where(finite_mask, 1.0, 0.0)
+                    elif vmax > vmin and span > 1e100:
+                        w_vol = w_vol / span
                 z_colors = _lookup_colormap(t_per_z, colormap)  # (Z, 3)
                 rgb_sum = np.einsum("zyx,zc->yxc", w_vol, z_colors)
                 total_w = np.sum(w_vol, axis=0)

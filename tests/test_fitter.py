@@ -406,12 +406,14 @@ def test_the_user_defined_arm_opens_the_formula_dialog_and_then_names_what_is_mi
     model.run("")
 
     monkeypatch.setattr(generic_dialog.GenericDialog, "show_dialog",
-                        lambda self: setattr(self, "_canceled", True))
-    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: True)
+                        lambda self: setattr(self, "_was_canceled", True))
+    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled",
+                        property(lambda self: True))
     assert model.do_fit(fitter.USER_DEFINED) is False
     assert fitter.equation == fitter.DEFAULT_EQUATION          # :129-130, untouched
 
-    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: False)
+    monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled",
+                        property(lambda self: False))
     monkeypatch.setattr(generic_dialog.GenericDialog, "get_next_string",
                         lambda self: "y = a*x")
     assert model.do_fit(fitter.USER_DEFINED) is True

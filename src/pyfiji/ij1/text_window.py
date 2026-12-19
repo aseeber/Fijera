@@ -686,7 +686,7 @@ def rename(window, new_title=None):
         gd = GenericDialog("Rename")
         gd.add_string_field("Title:", get_new_title(title1), 20)
         gd.show_dialog()
-        if gd.was_canceled():
+        if gd.was_canceled:
             return
         title2 = gd.get_next_string()
     if title1 is not None and title1 == RESULTS_TITLE:           # :660-665

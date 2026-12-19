@@ -569,7 +569,7 @@ class Fitter:
         gd = GenericDialog("Formula")                         # :126
         gd.add_string_field("Formula:", equation, 38)          # :127
         gd.show_dialog()                                      # :128
-        if gd.was_canceled():                                 # :129
+        if gd.was_canceled:                                   # :129
             return None                                       # :130
         equation = gd.get_next_string()                       # :131
         return equation                                       # :132

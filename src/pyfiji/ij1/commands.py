@@ -170,7 +170,7 @@ def close_all():
                 f"{msg} with unsaved changes. {pronoun} will\nbe closed without being "
                 f'saved if you click "OK".')
             gd.show_dialog()                             # :116
-            if gd.was_canceled():                        # :117
+            if gd.was_canceled:                          # :117
                 return False                             # :118
         # `:120` — Prefs.closingAll = true. See the docstring.
         for image_id in ids:                             # :121
