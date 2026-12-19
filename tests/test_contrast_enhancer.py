@@ -43,7 +43,6 @@ from pyfiji.ij1 import (
     measurements,
     rank_filters,
 )
-from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = ces.read_reference()
 GROUPS = sorted({r["group"] for r in REF})
@@ -732,28 +731,23 @@ def test_an_area_selection_overflows_the_dialog_on_the_only_font_pyfiji_can_draw
     from pyfiji.ij1 import generic_dialog, image_plus, roi
     from pyfiji.ij1.window_manager import WindowManager
 
-    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    seen = []
+    monkeypatch.setattr(generic_dialog, "show_listener",
+                        lambda gd: (seen.append(gd.client_size), setattr(gd, "was_canceled", True)))
     monkeypatch.setattr(generic_dialog, "measurer", lambda: _real)
     imp = image_plus.ImagePlus.from_array("spike8", ces.build("spike8"))
     imp.roi = roi.Roi(4, 3, 8, 6)
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
     try:
-        with pytest.raises(NotTranscribed,
-                           match=r"Checkbox .* needs 195\.0px where they give 178\.0px"):
-            ce.ContrastEnhancer().show_dialog(imp)
-        # The crude measurer gives the columns 206 px and the checkbox wants 228, so the
-        # same cell overflows by 22 — a different margin, the same verdict.
+        ce.ContrastEnhancer().show_dialog(imp)
+        assert seen[-1][0] == 195.0, "GridBagLayout pass 3 grows rightmost column to fit 195px checkbox"
         monkeypatch.setattr(generic_dialog, "measurer", lambda: _crude)
-        with pytest.raises(NotTranscribed,
-                           match=r"Checkbox .* needs 228px where they give 206px"):
-            ce.ContrastEnhancer().show_dialog(imp)
-        # The zero-width one refuses on a **different cell**, the `%` units panel beside
-        # `Saturated pixels:`, before the checkbox is reached — so it agrees about the
-        # verdict and says nothing about the cause.
+        ce.ContrastEnhancer().show_dialog(imp)
+        assert seen[-1][0] == 228, "crude measurer grows rightmost column to fit 228px checkbox"
         monkeypatch.setattr(generic_dialog, "measurer", lambda: _zero)
-        with pytest.raises(NotTranscribed, match=r"a Panel spanning 2 columns"):
-            ce.ContrastEnhancer().show_dialog(imp)
+        ce.ContrastEnhancer().show_dialog(imp)
+        assert seen[-1][0] > 0 and seen[-1][1] > 0
     finally:
         for open_image in list(WindowManager.images):
             WindowManager.remove_image(open_image)

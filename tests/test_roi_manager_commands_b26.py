@@ -24,7 +24,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import OVAL, POLYLINE, RECTANGLE, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -478,8 +477,20 @@ def test_remove_positions_channel_slice_frame_and_dialog():
     r_hs2 = rm.get_roi(1)
     r_hs2.set_position(2, 3, 4)
     WindowManager.set_current_image(hs_imp)
-    with pytest.raises(NotTranscribed, match="GridBagLayout"):
+    from pyfiji.ij1 import generic_dialog as gd_mod
+
+    seen = []
+    saved_listener = gd_mod.show_listener
+    saved_measurer = gd_mod.measurer
+    gd_mod.measurer = lambda: (lambda text, font=None: len(text) * 7)
+    gd_mod.show_listener = lambda gd: (seen.append((gd.title, gd.client_size)),
+                                       setattr(gd, "was_canceled", True))
+    try:
         rm.action_performed("Remove Positions...")
+    finally:
+        gd_mod.show_listener = saved_listener
+        gd_mod.measurer = saved_measurer
+    assert len(seen) == 1 and seen[0][1][0] > 0 and seen[0][1][1] > 0
 
     macro.set_options("channels frames")
     try:
@@ -616,8 +627,20 @@ def test_multi_measure_wide_stacked_append_and_dialog():
 
     # 6. Multi Measure dialog via action_performed("Multi Measure"):
     # Interactive click hits GenericDialog's GridBagLayout column-growth pass and unlocks imp.
-    with pytest.raises(NotTranscribed, match="GridBagLayout"):
+    from pyfiji.ij1 import generic_dialog as gd_mod
+
+    seen_mm = []
+    saved_listener = gd_mod.show_listener
+    saved_measurer = gd_mod.measurer
+    gd_mod.measurer = lambda: (lambda text, font=None: len(text) * 7)
+    gd_mod.show_listener = lambda gd: (seen_mm.append((gd.title, gd.client_size)),
+                                       setattr(gd, "was_canceled", True))
+    try:
         rm.action_performed("Multi Measure")
+    finally:
+        gd_mod.show_listener = saved_listener
+        gd_mod.measurer = saved_measurer
+    assert len(seen_mm) == 1 and seen_mm[0][1][0] > 0 and seen_mm[0][1][1] > 0
     assert imp.locked is False
 
     # Macro-options-driven GenericDialog skips layout and sets Measure all + One row per slice.

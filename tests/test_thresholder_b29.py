@@ -29,7 +29,6 @@ from pyfiji.ij1.image_plus import (
     ImagePlus,
 )
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT, Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.thresholder import Thresholder
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -474,14 +473,16 @@ def test_out_of_scope_arms_still_refuse():
     WindowManager.set_current_image(single)
     saved_listener = gd_module.show_listener
     saved_measurer = gd_module.measurer
-    gd_module.measurer = lambda: (lambda text: max(1, len(text)) * 7)
-    gd_module.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    seen = []
+    gd_module.measurer = lambda: (lambda text, font=None: max(1, len(text)) * 7)
+    gd_module.show_listener = lambda gd: (seen.append((gd.title, gd.client_size)),
+                                          setattr(gd, "was_canceled", True))
     try:
-        with pytest.raises(NotTranscribed, match="GridBagLayout"):
-            Thresholder().run("")
+        Thresholder().run("")
     finally:
         gd_module.show_listener = saved_listener
         gd_module.measurer = saved_measurer
+    assert len(seen) == 1 and seen[0][1][0] > 0 and seen[0][1][1] > 0
 
     th.imp = single
     th.item_state_changed(0, "Otsu")

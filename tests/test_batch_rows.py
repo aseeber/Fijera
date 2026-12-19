@@ -914,10 +914,11 @@ def test_the_dialog_is_built_whole_and_its_picture_reaches_the_column_growth_pas
     assert converter.input_field.columns == batch_converter.FOLDER_FIELD_COLUMNS
     assert converter.input.text == batch_converter.INPUT_LABEL
     assert converter.output.text == batch_converter.OUTPUT_LABEL
-    with pytest.raises(NotTranscribed) as caught:
-        gd._add_buttons()
-        gd.layout()
-    assert "a Panel spanning 2 columns needs" in str(caught.value)
+    gd._add_buttons()
+    client_w, client_h = gd.layout()
+    assert client_w > 0 and client_h > 0
+    panels = [c for c in gd.cells if c.kind == "Panel"]
+    assert panels and all(c.w <= client_w for c in panels)
 
 
 def test_either_folder_button_opens_the_chooser_and_writes_only_its_own_field():

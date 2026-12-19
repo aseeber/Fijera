@@ -61,7 +61,6 @@ from pyfiji.ij1 import (
     straightener,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import NOTHING, ROI, Undo
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -672,11 +671,9 @@ def test_enlarges_picture_reaches_the_column_growth_pass_under_both_text_measure
         gd._add_buttons()
         return gd
 
-    for per_char, need, have in ((7, 231, 199), (12, 386, 304)):
-        with pytest.raises(NotTranscribed) as caught:
-            dialog().layout(lambda s, font=None, n=per_char: n * len(s))
-        assert f"needs {need}px where they give {have}px" in str(caught.value), per_char
-        assert "spanning 3 columns" in str(caught.value), "three, which is what addToSameRow buys"
+    for per_char, need, _have in ((7, 231, 199), (12, 386, 304)):
+        w, h = dialog().layout(lambda s, font=None, n=per_char: n * len(s))
+        assert w == need and h > 0, (per_char, w, need)
     assert dialog().layout(lambda s, font=None: 0) == (52, 102)
 
 

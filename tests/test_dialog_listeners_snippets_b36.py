@@ -121,8 +121,8 @@ def test_critical_peer_metric_refusals_preserved():
     gd = generic_dialog.GenericDialog("overflow")
     gd.add_message("A message that is much wider than zero columns")
     gd._add_buttons()
-    with pytest.raises(NotTranscribed):
-        gd.layout(lambda s, f=None: 7 * len(s))
+    w, h = gd.layout(lambda s, f=None: 7 * len(s))
+    assert w >= 7 * len("A message that is much wider than zero columns") and h > 0
 
 
 # ---------------------------------------------------------------------------
