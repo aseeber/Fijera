@@ -189,10 +189,11 @@ def _replace_file_dialog(name):
     `generic_dialog.Cell.font` only stores/reads `font[1]` (the point size), so
     `Font.BOLD` is not encoded in the 2-tuple `("SansSerif", 12)`.
     """
+    font = ("SansSerif", 12)                                         # :218 (Font.BOLD not encoded in Cell.font)
     gd = generic_dialog.GenericDialog("Replace File?")               # :219
     gd.add_message(                                                  # :220
         f'"{name}" already exists.\nDo you want to replace it?',
-        ("SansSerif", 12),                                           # :218 (Font.BOLD not encoded in Cell.font)
+        font,
     )
     gd.add_message(                                                  # :221-222
         'To avoid this dialog, enable\n"Show all filename extensions"\nin Finder Preferences.',
