@@ -4,14 +4,6 @@ Every expectation marked with ``jjs`` was measured read-only against headless
 ``ij-1.54p.jar`` via Nashorn (``jjs -J-Djava.awt.headless=true``) and pinned here
 as a pure-offline, zero-Qt assertion so the suite never shells out to ``jjs`` at
 test time.
-
-Known real divergence discovered against ``jjs`` (NOT fixed in this test-only brief):
-- ``Overlay.moveSelection`` + ``Overlay.getBounds`` on ``OvalRoi`` / subpixel ovals:
-  ``Roi.set_location`` (``src/pyfiji/ij1/roi.py``) does not translate ``self.bounds``
-  (``Roi.java:260-269``), so ``Overlay.getBounds`` (which calls ``float_bounds()``)
-  returns stale coordinates after ``moveSelection`` even though
-  ``Overlay.activateSelection`` + ``getSelectionBounds`` and ``Overlay.measure`` reflect
-  the moved position.
 """
 from __future__ import annotations
 
@@ -434,7 +426,6 @@ def test_overlay_lifecycle_style_measure_and_remove() -> None:
 
 def test_overlay_move_and_getbounds_rect_and_polygon() -> None:
     # Verified bit-exact against headless jjs (ij-1.54p.jar).
-    # (OvalRoi moveSelection + getBounds divergence is documented in module docstring.)
     assert (
         _run_macro(
             """
@@ -460,6 +451,58 @@ def test_overlay_move_and_getbounds_rect_and_polygon() -> None:
             """
         )
         == "5.00,6.00,20.00,20.00"
+    )
+    assert (
+        _run_macro(
+            """
+            newImage("o", "8-bit black", 64, 64, 1);
+            makeOval(30, 30, 16, 16);
+            Overlay.addSelection("green", 2);
+            Overlay.moveSelection(0, 32, 28);
+            Overlay.getBounds(0, x, y, w, h);
+            return "" + x + "," + y + "," + w + "," + h;
+            """
+        )
+        == "32,28,16,16"
+    )
+    assert (
+        _run_macro(
+            """
+            newImage("o2", "8-bit black", 64, 64, 1);
+            makeOval(10.5, 20.25, 16, 12);
+            Overlay.addSelection("blue", 1);
+            Overlay.moveSelection(0, 5, 7);
+            Overlay.getBounds(0, x, y, w, h);
+            return d2s(x, 2) + "," + d2s(y, 2) + "," + d2s(w, 2) + "," + d2s(h, 2);
+            """
+        )
+        == "5.00,7.00,16.00,12.00"
+    )
+    assert (
+        _run_macro(
+            """
+            newImage("l", "8-bit black", 64, 64, 1);
+            makeLine(10.5, 12.25, 30.5, 22.25);
+            Overlay.addSelection("red", 1);
+            Overlay.moveSelection(0, 5, 7);
+            Overlay.getBounds(0, x, y, w, h);
+            return d2s(x, 2) + "," + d2s(y, 2) + "," + d2s(w, 2) + "," + d2s(h, 2);
+            """
+        )
+        == "5.00,7.00,20.00,10.00"
+    )
+    assert (
+        _run_macro(
+            """
+            newImage("l2", "8-bit black", 64, 64, 1);
+            makeLine(30.5, 22.25, 10.5, 12.25);
+            Overlay.addSelection("red", 1);
+            Overlay.moveSelection(0, 5, 7);
+            Overlay.getBounds(0, x, y, w, h);
+            return d2s(x, 2) + "," + d2s(y, 2) + "," + d2s(w, 2) + "," + d2s(h, 2);
+            """
+        )
+        == "5.00,7.00,20.00,10.00"
     )
 
 
