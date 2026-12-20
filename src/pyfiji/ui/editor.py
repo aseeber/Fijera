@@ -52,17 +52,32 @@ from __future__ import annotations
 
 import contextlib
 import io
+import keyword
 import locale
 import os
 import pathlib
 import traceback
 
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut, QTextCursor
+import shiboken6
+from PySide6.QtCore import QEvent, QRect, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QGuiApplication,
+    QKeySequence,
+    QPainter,
+    QShortcut,
+    QSyntaxHighlighter,
+    QTextCharFormat,
+    QTextCursor,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -71,6 +86,7 @@ from PySide6.QtWidgets import (
 
 from pyfiji.ij1 import editor
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.plug_in_frame import PlugInFrame
 
@@ -85,6 +101,702 @@ PLATFORM_CHARSET = locale.getpreferredencoding(False)
 #: skips, spelled as `index+13` twice in one expression at `:1373`. Here so that the 13 is
 #: `len()` of the string a reader can see.
 CLASS_DECLARATION = "public class "
+
+#: ImageJ Macro (`.ijm`) and Python (`.py`) keyword/builtin tables for `_ScriptHighlighter`.
+_IJM_KEYWORDS = frozenset((
+    "break", "continue", "do", "else", "false", "for", "function",
+    "if", "macro", "return", "true", "var", "while",
+))
+_IJM_BUILTINS = frozenset((
+    "Array", "Dialog", "Ext", "File", "PI", "Stack", "String",
+    "abs", "call", "close", "cos", "d2s", "drawLine", "drawRect",
+    "drawString", "eval", "exec", "exit", "exp", "fillRect", "floor",
+    "getBoolean", "getDimensions", "getDirectory", "getFileList",
+    "getHeight", "getImageID", "getNumber", "getPixel", "getResult",
+    "getSliceNumber", "getStatistics", "getString", "getTitle",
+    "getValue", "getWidth", "indexOf", "lastIndexOf", "lengthOf",
+    "log", "makeLine", "makeOval", "makePoint", "makePolygon",
+    "makeRectangle", "maxOf", "minOf", "nImages", "nResults", "nSlices",
+    "newArray", "newImage", "open", "parseFloat", "parseInt", "pow",
+    "print", "random", "replace", "roiManager", "round", "run", "save",
+    "saveAs", "selectImage", "selectWindow", "setAutoThreshold",
+    "setBatchMode", "setColor", "setOption", "setPixel", "setResult",
+    "setSlice", "setThreshold", "showMessage", "showStatus", "sin",
+    "split", "sqrt", "substring", "tan", "toLowerCase", "toUpperCase",
+    "updateDisplay", "waitForUser",
+))
+_PY_KEYWORDS = frozenset(keyword.kwlist)
+_PY_BUILTINS = frozenset((
+    "AttributeError", "Exception", "FileNotFoundError", "IndexError",
+    "KeyError", "NotImplementedError", "OSError", "RuntimeError",
+    "StopIteration", "TypeError", "ValueError", "abs", "all", "any",
+    "bool", "bytes", "callable", "classmethod", "delattr", "dict",
+    "enumerate", "filter", "float", "format", "frozenset", "getattr",
+    "hasattr", "hash", "id", "int", "isinstance", "issubclass", "iter",
+    "len", "list", "map", "max", "min", "next", "object", "open",
+    "print", "property", "range", "repr", "reversed", "round", "set",
+    "setattr", "sorted", "staticmethod", "str", "sum", "super", "tuple",
+    "type", "zip",
+))
+_PY_STRING_PREFIXES = frozenset(("r", "b", "u", "f", "rb", "br", "rf", "fr"))
+
+
+def _rgb_css(rgb: tuple[int, int, int]) -> str:
+    return f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})"
+
+
+def _editor_colors(spec: theme.ThemeSpec) -> dict[str, tuple[int, int, int]]:
+    """Derive WCAG-AA-legible editor syntax and gutter colors from `ThemeSpec`."""
+    if spec.name == "dark":
+        return {
+            "base": spec.palette_base,
+            "text": spec.palette_text,
+            "keyword": (122, 170, 255),
+            "builtin": (232, 186, 104),
+            "string": (126, 208, 126),
+            "comment": (156, 162, 172),
+            "number": (240, 142, 178),
+            "gutter_bg": spec.palette_alternate_base,
+            "gutter_fg": (152, 158, 168),
+            "gutter_active_fg": spec.palette_text,
+            "gutter_border": spec.palette_mid,
+            "bar_bg": spec.palette_window,
+            "bar_border": spec.palette_mid,
+            "bar_text": spec.palette_window_text,
+        }
+    return {
+        "base": spec.palette_base,
+        "text": spec.palette_text,
+        "keyword": (0, 51, 179),
+        "builtin": (122, 62, 0),
+        "string": (6, 125, 23),
+        "comment": (105, 110, 118),
+        "number": (160, 26, 88),
+        "gutter_bg": spec.palette_alternate_base,
+        "gutter_fg": (96, 100, 108),
+        "gutter_active_fg": spec.palette_text,
+        "gutter_border": spec.palette_mid,
+        "bar_bg": spec.palette_window,
+        "bar_border": spec.palette_mid,
+        "bar_text": spec.palette_window_text,
+    }
+
+
+class _ScriptHighlighter(QSyntaxHighlighter):
+    """Inline syntax highlighter for ImageJ Macro (`.ijm`) and Python (`.py`)."""
+
+    _STATE_IJM_COMMENT = 1
+    _STATE_PY_DQUOTE = 2
+    _STATE_PY_SQUOTE = 3
+
+    def __init__(self, document: QTextDocument) -> None:
+        super().__init__(document)
+        self._mode: str | None = None
+        self._colors = _editor_colors(theme.current_spec())
+        self._formats = self._build_formats(self._colors)
+
+    @staticmethod
+    def _build_formats(colors: dict[str, tuple[int, int, int]]) -> dict[str, QTextCharFormat]:
+        formats: dict[str, QTextCharFormat] = {}
+        for kind in ("keyword", "builtin", "string", "comment", "number"):
+            fmt = QTextCharFormat()
+            fmt.setForeground(QColor(*colors[kind]))
+            if kind == "keyword":
+                fmt.setFontWeight(QFont.Weight.Bold)
+            elif kind == "comment":
+                fmt.setFontItalic(True)
+            formats[kind] = fmt
+        return formats
+
+    def _set_mode(self, mode: str | None) -> None:
+        if mode == self._mode:
+            return
+        self._mode = mode
+        if shiboken6.isValid(self):
+            self.rehighlight()
+
+    def _apply_theme(self, spec: theme.ThemeSpec) -> None:
+        self._colors = _editor_colors(spec)
+        self._formats = self._build_formats(self._colors)
+        if shiboken6.isValid(self):
+            self.rehighlight()
+
+    def highlightBlock(self, text: str) -> None:
+        self.setCurrentBlockState(0)
+        if not text or self._mode is None:
+            return
+        if self._mode == "ijm":
+            self._highlight_ijm(text)
+        elif self._mode == "py":
+            self._highlight_py(text)
+
+    def _scan_single_string(self, text: str, start: int, quote: str) -> int:
+        n = len(text)
+        i = start + 1
+        while i < n:
+            ch = text[i]
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                return i + 1
+            i += 1
+        return n
+
+    def _scan_number(self, text: str, start: int, *, allow_underscore: bool = False) -> int:
+        n = len(text)
+        i = start
+        if text[i] == "0" and i + 1 < n and text[i + 1] in "xX":
+            i += 2
+            while i < n and (text[i] in "0123456789abcdefABCDEF"
+                             or (allow_underscore and text[i] == "_")):
+                i += 1
+            return i
+        if allow_underscore and text[i] == "0" and i + 1 < n and text[i + 1] in "bBoO":
+            digits = "01_" if text[i + 1] in "bB" else "01234567_"
+            i += 2
+            while i < n and text[i] in digits:
+                i += 1
+            return i
+        saw_dot = False
+        while i < n:
+            ch = text[i]
+            if ch.isdigit() or (allow_underscore and ch == "_"):
+                i += 1
+            elif ch == "." and not saw_dot:
+                saw_dot = True
+                i += 1
+            else:
+                break
+        if i < n and text[i] in "eE":
+            j = i + 1
+            if j < n and text[j] in "+-":
+                j += 1
+            if j < n and text[j].isdigit():
+                i = j + 1
+                while i < n and (text[i].isdigit() or (allow_underscore and text[i] == "_")):
+                    i += 1
+        return i
+
+    def _highlight_ijm(self, text: str) -> None:
+        n = len(text)
+        i = 0
+        fmt_comment = self._formats["comment"]
+        fmt_string = self._formats["string"]
+        fmt_number = self._formats["number"]
+        fmt_keyword = self._formats["keyword"]
+        fmt_builtin = self._formats["builtin"]
+
+        if self.previousBlockState() == self._STATE_IJM_COMMENT:
+            end = text.find("*/")
+            if end < 0:
+                self.setFormat(0, n, fmt_comment)
+                self.setCurrentBlockState(self._STATE_IJM_COMMENT)
+                return
+            self.setFormat(0, end + 2, fmt_comment)
+            i = end + 2
+
+        while i < n:
+            ch = text[i]
+            if ch == "/" and i + 1 < n:
+                nxt = text[i + 1]
+                if nxt == "/":
+                    self.setFormat(i, n - i, fmt_comment)
+                    return
+                if nxt == "*":
+                    end = text.find("*/", i + 2)
+                    if end < 0:
+                        self.setFormat(i, n - i, fmt_comment)
+                        self.setCurrentBlockState(self._STATE_IJM_COMMENT)
+                        return
+                    self.setFormat(i, end + 2 - i, fmt_comment)
+                    i = end + 2
+                    continue
+            if ch == '"' or ch == "'":
+                end = self._scan_single_string(text, i, ch)
+                self.setFormat(i, end - i, fmt_string)
+                i = end
+                continue
+            if ch.isdigit() or (ch == "." and i + 1 < n and text[i + 1].isdigit()):
+                end = self._scan_number(text, i)
+                self.setFormat(i, end - i, fmt_number)
+                i = end
+                continue
+            if ch.isalpha() or ch == "_":
+                end = i + 1
+                while end < n and (text[end].isalnum() or text[end] == "_"):
+                    end += 1
+                word = text[i:end]
+                if word in _IJM_KEYWORDS:
+                    self.setFormat(i, end - i, fmt_keyword)
+                elif word in _IJM_BUILTINS:
+                    self.setFormat(i, end - i, fmt_builtin)
+                i = end
+                continue
+            i += 1
+
+    def _scan_py_triple(self, text: str, start: int, delim: str) -> tuple[int, bool]:
+        n = len(text)
+        i = start
+        while i < n:
+            if text[i] == "\\":
+                i += 2
+                continue
+            if text.startswith(delim, i):
+                return i + 3, True
+            i += 1
+        return n, False
+
+    def _highlight_py(self, text: str) -> None:
+        n = len(text)
+        i = 0
+        fmt_comment = self._formats["comment"]
+        fmt_string = self._formats["string"]
+        fmt_number = self._formats["number"]
+        fmt_keyword = self._formats["keyword"]
+        fmt_builtin = self._formats["builtin"]
+
+        prev = self.previousBlockState()
+        if prev in (self._STATE_PY_DQUOTE, self._STATE_PY_SQUOTE):
+            delim = '"""' if prev == self._STATE_PY_DQUOTE else "'''"
+            end, closed = self._scan_py_triple(text, 0, delim)
+            self.setFormat(0, end, fmt_string)
+            if not closed:
+                self.setCurrentBlockState(prev)
+                return
+            i = end
+
+        while i < n:
+            ch = text[i]
+            if ch == "#":
+                self.setFormat(i, n - i, fmt_comment)
+                return
+            if text.startswith('"""', i) or text.startswith("'''", i):
+                delim = text[i:i + 3]
+                state = self._STATE_PY_DQUOTE if delim == '"""' else self._STATE_PY_SQUOTE
+                end, closed = self._scan_py_triple(text, i + 3, delim)
+                self.setFormat(i, end - i, fmt_string)
+                if not closed:
+                    self.setCurrentBlockState(state)
+                    return
+                i = end
+                continue
+            if ch == '"' or ch == "'":
+                end = self._scan_single_string(text, i, ch)
+                self.setFormat(i, end - i, fmt_string)
+                i = end
+                continue
+            if ch.isdigit() or (ch == "." and i + 1 < n and text[i + 1].isdigit()):
+                end = self._scan_number(text, i, allow_underscore=True)
+                self.setFormat(i, end - i, fmt_number)
+                i = end
+                continue
+            if ch.isalpha() or ch == "_":
+                end = i + 1
+                while end < n and (text[end].isalnum() or text[end] == "_"):
+                    end += 1
+                word = text[i:end]
+                if (end < n and text[end] in ("'", '"')
+                        and word.lower() in _PY_STRING_PREFIXES):
+                    quote = text[end]
+                    if text.startswith(quote * 3, end):
+                        delim = quote * 3
+                        state = (self._STATE_PY_DQUOTE if quote == '"'
+                                 else self._STATE_PY_SQUOTE)
+                        str_end, closed = self._scan_py_triple(text, end + 3, delim)
+                        self.setFormat(i, str_end - i, fmt_string)
+                        if not closed:
+                            self.setCurrentBlockState(state)
+                            return
+                        i = str_end
+                        continue
+                    str_end = self._scan_single_string(text, end, quote)
+                    self.setFormat(i, str_end - i, fmt_string)
+                    i = str_end
+                    continue
+                if word in _PY_KEYWORDS:
+                    self.setFormat(i, end - i, fmt_keyword)
+                elif word in _PY_BUILTINS:
+                    self.setFormat(i, end - i, fmt_builtin)
+                i = end
+                continue
+            i += 1
+
+
+class _LineNumberArea(QWidget):
+    """Line-number gutter painted inside `Editor.ta`'s left viewport margin."""
+
+    def __init__(self, editor_window: Editor) -> None:
+        super().__init__(editor_window.ta)
+        self._editor = editor_window
+        self._colors = _editor_colors(theme.current_spec())
+
+    def _gutter_width(self) -> int:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta):
+            return 0
+        digits = max(2, len(str(max(1, ta.blockCount()))))
+        return 10 + ta.fontMetrics().horizontalAdvance("9") * digits + 6
+
+    def sizeHint(self) -> QSize:
+        return QSize(self._gutter_width(), 0)
+
+    def _update_width(self) -> None:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta):
+            return
+        ta.setViewportMargins(self._gutter_width(), 0, 0, 0)
+        self._update_geometry()
+
+    def _update_geometry(self) -> None:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta) or not shiboken6.isValid(self):
+            return
+        cr = ta.contentsRect()
+        self.setGeometry(QRect(cr.left(), cr.top(), self._gutter_width(), cr.height()))
+
+    def _on_update_request(self, rect: QRect, dy: int) -> None:
+        if not shiboken6.isValid(self):
+            return
+        if dy:
+            self.scroll(0, dy)
+        else:
+            self.update(0, rect.y(), self.width(), rect.height())
+        ta = self._editor.ta
+        if ta is not None and shiboken6.isValid(ta) and rect.contains(ta.viewport().rect()):
+            self._update_width()
+
+    def _apply_theme(self, spec: theme.ThemeSpec) -> None:
+        self._colors = _editor_colors(spec)
+        if shiboken6.isValid(self):
+            self.update()
+
+    def paintEvent(self, event) -> None:
+        if self._editor._closed:
+            return
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta):
+            return
+        painter = QPainter(self)
+        try:
+            colors = self._colors
+            painter.fillRect(event.rect(), QColor(*colors["gutter_bg"]))
+            painter.setPen(QColor(*colors["gutter_border"]))
+            right_x = self.width() - 1
+            painter.drawLine(right_x, event.rect().top(), right_x, event.rect().bottom())
+
+            normal_font = QFont(ta.font())
+            active_font = QFont(normal_font)
+            active_font.setBold(True)
+            active_block = ta.textCursor().blockNumber()
+
+            block = ta.firstVisibleBlock()
+            block_num = block.blockNumber()
+            top = round(ta.blockBoundingGeometry(block).translated(ta.contentOffset()).top())
+            bottom = top + round(ta.blockBoundingRect(block).height())
+            text_width = max(0, self.width() - 6)
+            normal_fg = QColor(*colors["gutter_fg"])
+            active_fg = QColor(*colors["gutter_active_fg"])
+
+            while block.isValid() and top <= event.rect().bottom():
+                if block.isVisible() and bottom >= event.rect().top():
+                    if block_num == active_block:
+                        painter.setFont(active_font)
+                        painter.setPen(active_fg)
+                    else:
+                        painter.setFont(normal_font)
+                        painter.setPen(normal_fg)
+                    painter.drawText(
+                        0,
+                        top,
+                        text_width,
+                        ta.fontMetrics().height(),
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                        str(block_num + 1),
+                    )
+                block = block.next()
+                top = bottom
+                bottom = top + round(ta.blockBoundingRect(block).height())
+                block_num += 1
+        finally:
+            painter.end()
+
+
+class _FindReplaceBar(QWidget):
+    """Non-modal inline Find/Replace bar, hidden until explicitly opened."""
+
+    def __init__(self, editor_window: Editor) -> None:
+        super().__init__(editor_window)
+        self._editor = editor_window
+        self.setVisible(False)
+        self.setObjectName("editorFindReplaceBar")
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(4, 3, 4, 3)
+        layout.setSpacing(4)
+
+        self.find_input = QLineEdit(self)
+        self.find_input.setPlaceholderText("Find...")
+        self.replace_input = QLineEdit(self)
+        self.replace_input.setPlaceholderText("Replace...")
+        self.case_checkbox = QCheckBox("Match case", self)
+        self.find_prev_btn = QPushButton("Find Previous", self)
+        self.find_next_btn = QPushButton("Find Next", self)
+        self.replace_btn = QPushButton("Replace", self)
+        self.replace_all_btn = QPushButton("Replace All", self)
+        self.status_label = QLabel("", self)
+        self.status_label.setMinimumWidth(68)
+        self.close_btn = QPushButton("Close", self)
+
+        for widget in (
+            self.find_input,
+            self.replace_input,
+            self.case_checkbox,
+            self.find_prev_btn,
+            self.find_next_btn,
+            self.replace_btn,
+            self.replace_all_btn,
+            self.status_label,
+            self.close_btn,
+        ):
+            layout.addWidget(widget)
+
+        self.find_input.textChanged.connect(lambda _text: self._update_status())
+        self.find_input.returnPressed.connect(self._on_find_return)
+        self.replace_input.returnPressed.connect(self._replace_current)
+        self.case_checkbox.toggled.connect(lambda _checked: self._update_status())
+        self.find_prev_btn.clicked.connect(lambda _checked=False: self._find_previous())
+        self.find_next_btn.clicked.connect(lambda _checked=False: self._find_next())
+        self.replace_btn.clicked.connect(lambda _checked=False: self._replace_current())
+        self.replace_all_btn.clicked.connect(lambda _checked=False: self._replace_all())
+        self.close_btn.clicked.connect(lambda _checked=False: self._close_bar())
+
+        self._esc_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        self._esc_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self._esc_shortcut.activated.connect(self._close_bar)
+
+        self._apply_theme(theme.current_spec())
+
+    def _apply_theme(self, spec: theme.ThemeSpec) -> None:
+        if not shiboken6.isValid(self):
+            return
+        colors = _editor_colors(spec)
+        if spec.name == "dark":
+            self.setStyleSheet(
+                f"#editorFindReplaceBar {{"
+                f" background-color: {_rgb_css(colors['bar_bg'])};"
+                f" border-top: 1px solid {_rgb_css(colors['bar_border'])}; }}"
+                f"#editorFindReplaceBar QLabel, #editorFindReplaceBar QCheckBox {{"
+                f" color: {_rgb_css(colors['bar_text'])}; }}"
+                f"#editorFindReplaceBar QLineEdit {{"
+                f" background-color: {_rgb_css(colors['base'])};"
+                f" color: {_rgb_css(colors['text'])};"
+                f" border: 1px solid {_rgb_css(colors['bar_border'])};"
+                f" padding: 2px 4px; }}"
+            )
+        else:
+            self.setStyleSheet(
+                f"#editorFindReplaceBar {{"
+                f" background-color: {_rgb_css(colors['bar_bg'])};"
+                f" border-top: 1px solid {_rgb_css(colors['bar_border'])}; }}"
+            )
+
+    def _find_flags(self) -> QTextDocument.FindFlag:
+        flags = QTextDocument.FindFlag(0)
+        if self.case_checkbox.isChecked():
+            flags |= QTextDocument.FindFlag.FindCaseSensitively
+        return flags
+
+    def _find_matches(self) -> list[tuple[int, int]]:
+        ta = self._editor.ta
+        query = self.find_input.text()
+        if ta is None or not shiboken6.isValid(ta) or not query:
+            return []
+        doc = ta.document()
+        flags = self._find_flags()
+        matches: list[tuple[int, int]] = []
+        pos = 0
+        while True:
+            cursor = doc.find(query, pos, flags)
+            if cursor.isNull() or cursor.selectionEnd() <= cursor.selectionStart():
+                break
+            start, end = cursor.selectionStart(), cursor.selectionEnd()
+            matches.append((start, end))
+            pos = end
+        return matches
+
+    def _update_status(self, matches: list[tuple[int, int]] | None = None) -> tuple[int, int]:
+        query = self.find_input.text()
+        if not query:
+            self.status_label.setText("")
+            return (0, 0)
+        found = self._find_matches() if matches is None else matches
+        total = len(found)
+        if total == 0:
+            self.status_label.setText("No matches")
+            return (0, 0)
+        ta = self._editor.ta
+        active_idx = 0
+        if ta is not None and shiboken6.isValid(ta):
+            cur = ta.textCursor()
+            span = (cur.selectionStart(), cur.selectionEnd())
+            for i, match in enumerate(found):
+                if match == span:
+                    active_idx = i + 1
+                    break
+        self.status_label.setText(f"{active_idx}/{total}")
+        return (active_idx, total)
+
+    def _select_span(self, start: int, end: int) -> None:
+        ta = self._editor.ta
+        cursor = ta.textCursor()
+        cursor.setPosition(start)
+        cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+        ta.setTextCursor(cursor)
+        ta.ensureCursorVisible()
+
+    def _find_next(self) -> bool:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta):
+            return False
+        query = self.find_input.text()
+        if not query:
+            self._open(focus_replace=False)
+            return False
+        matches = self._find_matches()
+        if not matches:
+            self.status_label.setText("No matches")
+            return False
+        cur = ta.textCursor()
+        sel = (cur.selectionStart(), cur.selectionEnd())
+        target_idx = 0
+        if sel in matches:
+            target_idx = (matches.index(sel) + 1) % len(matches)
+        else:
+            pos = cur.selectionEnd()
+            for i, (start, _end) in enumerate(matches):
+                if start >= pos:
+                    target_idx = i
+                    break
+        start, end = matches[target_idx]
+        self._select_span(start, end)
+        self.status_label.setText(f"{target_idx + 1}/{len(matches)}")
+        return True
+
+    def _find_previous(self) -> bool:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta):
+            return False
+        query = self.find_input.text()
+        if not query:
+            self._open(focus_replace=False)
+            return False
+        matches = self._find_matches()
+        if not matches:
+            self.status_label.setText("No matches")
+            return False
+        cur = ta.textCursor()
+        sel = (cur.selectionStart(), cur.selectionEnd())
+        target_idx = len(matches) - 1
+        if sel in matches:
+            target_idx = (matches.index(sel) - 1) % len(matches)
+        else:
+            pos = cur.selectionStart()
+            for i in range(len(matches) - 1, -1, -1):
+                if matches[i][1] <= pos:
+                    target_idx = i
+                    break
+        start, end = matches[target_idx]
+        self._select_span(start, end)
+        self.status_label.setText(f"{target_idx + 1}/{len(matches)}")
+        return True
+
+    def _selection_matches_query(self) -> bool:
+        ta = self._editor.ta
+        query = self.find_input.text()
+        if ta is None or not shiboken6.isValid(ta) or not query:
+            return False
+        cur = ta.textCursor()
+        if not cur.hasSelection():
+            return False
+        selected = cur.selectedText().replace("\u2029", "\n")
+        if self.case_checkbox.isChecked():
+            return selected == query
+        return selected.casefold() == query.casefold()
+
+    def _replace_current(self) -> bool:
+        ta = self._editor.ta
+        if ta is None or not shiboken6.isValid(ta) or not self.find_input.text():
+            return False
+        if not self._selection_matches_query():
+            self._find_next()
+            return False
+        cursor = ta.textCursor()
+        cursor.insertText(self.replace_input.text())
+        ta.setTextCursor(cursor)
+        self._find_next()
+        return True
+
+    def _replace_all(self) -> int:
+        ta = self._editor.ta
+        query = self.find_input.text()
+        if ta is None or not shiboken6.isValid(ta) or not query:
+            self.status_label.setText("")
+            return 0
+        matches = self._find_matches()
+        if not matches:
+            self.status_label.setText("No matches")
+            return 0
+        replacement = self.replace_input.text()
+        cursor = QTextCursor(ta.document())
+        cursor.beginEditBlock()
+        try:
+            for start, end in reversed(matches):
+                cursor.setPosition(start)
+                cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+                cursor.insertText(replacement)
+        finally:
+            cursor.endEditBlock()
+        count = len(matches)
+        self.status_label.setText(f"Replaced {count}")
+        return count
+
+    def _on_find_return(self) -> None:
+        if QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._find_previous()
+        else:
+            self._find_next()
+
+    def _open(self, focus_replace: bool = False) -> None:
+        ta = self._editor.ta
+        if ta is not None and shiboken6.isValid(ta):
+            cur = ta.textCursor()
+            if cur.hasSelection():
+                selected = cur.selectedText()
+                if "\u2029" not in selected and "\n" not in selected:
+                    self.find_input.blockSignals(True)
+                    try:
+                        self.find_input.setText(selected)
+                    finally:
+                        self.find_input.blockSignals(False)
+        self.setVisible(True)
+        self._update_status()
+        target = self.replace_input if focus_replace else self.find_input
+        target.setFocus()
+        target.selectAll()
+
+    def _close_bar(self) -> None:
+        self.setVisible(False)
+        ta = self._editor.ta
+        if ta is not None and shiboken6.isValid(ta):
+            ta.setFocus()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self._close_bar()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 class Editor(PlugInFrame):
@@ -232,15 +944,27 @@ class Editor(PlugInFrame):
         #: of them here needs the same name to land on.
         self.ta = QPlainTextEdit(self)
         self.ta.setFont(ij_font(editor.SIZES[self.font_size_index]))
+        self._highlighter = _ScriptHighlighter(self.ta.document())
+        self._line_number_area = _LineNumberArea(self)
+        self.ta.blockCountChanged.connect(lambda _count: self._line_number_area._update_width())
+        self.ta.updateRequest.connect(self._line_number_area._on_update_request)
+        self.ta.cursorPositionChanged.connect(self._line_number_area.update)
         if self.cursor_label is not None:
             self.ta.cursorPositionChanged.connect(self._update_cursor_label)
         outer.addWidget(self.ta)                                  # :167, add(ta)
+        self._find_bar = _FindReplaceBar(self)
+        outer.addWidget(self._find_bar)
         self._shortcuts = []
         for seq, handler in (
             ("Ctrl+R", self.run_script),
+            ("Ctrl+Shift+R", self.run_script),
             ("Ctrl+Y", self.evaluate_line),
             ("Ctrl+I", lambda: self.install_macros(self.get_text())),
             ("Ctrl+S", self.save),
+            ("Ctrl+F", lambda: self._find_bar._open(focus_replace=False)),
+            ("Ctrl+H", lambda: self._find_bar._open(focus_replace=True)),
+            ("F3", self._find_bar._find_next),
+            ("Shift+F3", self._find_bar._find_previous),
         ):
             sc = QShortcut(QKeySequence(seq), self)
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -265,6 +989,10 @@ class Editor(PlugInFrame):
         # `ui/main_window` owns the shortcuts and Qt delivers to the focused widget.
         # `:168` pack() — AWT asking the layout for its preferred size. Qt's layout does it.
         self._set_font()                                          # :169
+        self._line_number_area._update_width()
+        self._themed_dark = False
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_spec())
         self.position_window()                                    # :170
         # `:171-172` if (addRunBar) ta.requestFocus() — *"needed for selections to show"*,
         # says ij1's own comment. A focus grab on an unshown window is a no-op in Qt and a
@@ -316,6 +1044,7 @@ class Editor(PlugInFrame):
         """
         # `:280` — Menus.updateWindowMenuItem(getTitle(), title).
         self.setWindowTitle(title)                                # :281
+        self._sync_highlight_mode()
 
     # -- the two ways text arrives, :284-419 --------------------------------
     def create(self, name, text):
@@ -384,6 +1113,7 @@ class Editor(PlugInFrame):
         self.language = (editor.language_for(name)                # :327-333
                          if self.run_bar else None)
         self._sync_language_choice()
+        self._sync_highlight_mode()
         if text.startswith("//@AutoInstall") and name.endswith((".ijm", ".txt")):   # :334
             install_in_plugins = "Tool." not in name              # :335
             self.install_macros(text, install_in_plugins)         # :336
@@ -797,6 +1527,63 @@ class Editor(PlugInFrame):
     def _on_language_selected(self, lang: str) -> None:
         if lang:
             self.language = lang
+            self._sync_highlight_mode(prefer_language=True)
+
+    def _sync_highlight_mode(self, *, prefer_language: bool = False) -> None:
+        if not hasattr(self, "_highlighter") or self._highlighter is None:
+            return
+        if prefer_language and self.language is not None:
+            if self.language == "Python":
+                mode = "py"
+            elif self.language == "Macro":
+                mode = "ijm"
+            else:
+                mode = None
+        else:
+            title = self.get_title()
+            if title.endswith(".py"):
+                mode = "py"
+            elif title.endswith(".ijm"):
+                mode = "ijm"
+            elif title.endswith((".js", ".bsh", ".java", ".txt")):
+                mode = None
+            elif self.language == "Python":
+                mode = "py"
+            elif self.language == "Macro":
+                mode = "ijm"
+            else:
+                mode = None
+        self._highlighter._set_mode(mode)
+
+    def apply_theme(self, spec=None) -> None:
+        """`theme.subscribe`'s callback — recolor text area, gutter, highlighter, and find bar."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            active = theme.current_spec() if spec is None else spec
+            if active.name != "dark":
+                if self._themed_dark:
+                    if self.ta is not None and shiboken6.isValid(self.ta):
+                        self.ta.setStyleSheet("")
+                    self._themed_dark = False
+            else:
+                if self.ta is not None and shiboken6.isValid(self.ta):
+                    self.ta.setStyleSheet(
+                        f"QPlainTextEdit {{"
+                        f" background-color: {_rgb_css(active.palette_base)};"
+                        f" color: {_rgb_css(active.palette_text)};"
+                        f" selection-background-color: {_rgb_css(active.palette_highlight)};"
+                        f" selection-color: {_rgb_css(active.palette_highlighted_text)}; }}"
+                    )
+                self._themed_dark = True
+            if hasattr(self, "_highlighter") and self._highlighter is not None:
+                self._highlighter._apply_theme(active)
+            if hasattr(self, "_line_number_area") and shiboken6.isValid(self._line_number_area):
+                self._line_number_area._apply_theme(active)
+            if hasattr(self, "_find_bar") and shiboken6.isValid(self._find_bar):
+                self._find_bar._apply_theme(active)
+        except RuntimeError:
+            pass
 
     def _sync_language_choice(self) -> None:
         if self.language_choice is None or self.language is None:
@@ -838,6 +1625,9 @@ class Editor(PlugInFrame):
         """
         if watched is self.ta and event.type() == QEvent.KeyRelease:
             self.key_released(event)
+        elif watched is self.ta and event.type() == QEvent.Resize:
+            if hasattr(self, "_line_number_area") and shiboken6.isValid(self._line_number_area):
+                self._line_number_area._update_geometry()
         return False
 
     def key_released(self, e):
@@ -1005,6 +1795,7 @@ class Editor(PlugInFrame):
         if index > -1:                                            # :1222
             title = title[:index]                                 # :1223
         self.setWindowTitle(title + ext)                          # :1224
+        self._sync_highlight_mode()
 
     def enter_interactive_mode(self):
         """enterInteractiveMode(), Editor.java:1227-1244 — a guard, a dialog, a banner, a flag.
@@ -1303,6 +2094,7 @@ class Editor(PlugInFrame):
         # `:1293-1302` — the save prompt. See the docstring: `changes` is false, so ij1's own
         # condition takes the no-prompt arm and the YesNoCancelDialog is not reached.
         self._closed = True
+        theme.unsubscribe(self.apply_theme)
         super().close()                                           # :1305-1306
         editor.window_closed()                                    # :1307
         editor.set_instance(None)                                 # :1308
@@ -1353,6 +2145,8 @@ class Editor(PlugInFrame):
         no-argument `setFont()` the constructor and the Font menu call.
         """
         self.ta.setFont(ij_font(editor.SIZES[self.font_size_index]))
+        if hasattr(self, "_line_number_area") and shiboken6.isValid(self._line_number_area):
+            self._line_number_area._update_width()
 
     def position_window(self):
         """positionWindow(), Editor.java:262-277 — the arithmetic is `ij1/editor`'s.
