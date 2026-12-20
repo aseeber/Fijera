@@ -919,13 +919,19 @@ def test_ij_run_quoting_strings_arrays_results_and_recursion() -> None:
 
 
 def test_from_ij_scripting_pipeline_zero_qt(tmp_path: pathlib.Path) -> None:
+    from pyfiji.ij1 import threshold_adjuster
+
+    prev_method = threshold_adjuster.method
     arr = np.zeros((32, 32), dtype=np.uint8)
     arr[8:24, 8:24] = 220
     imp = ImagePlus("spots [ch1]", arr)
-    IJ.run(imp, "Gaussian Blur...", "sigma=1.5")
-    IJ.setAutoThreshold(imp, "Otsu")
-    IJ.run(imp, "Convert to Mask", "")
-    IJ.run(imp, "Measure", "")
+    try:
+        IJ.run(imp, "Gaussian Blur...", "sigma=1.5")
+        IJ.setAutoThreshold(imp, "Otsu")
+        IJ.run(imp, "Convert to Mask", "")
+        IJ.run(imp, "Measure", "")
+    finally:
+        threshold_adjuster.method = prev_method
 
     rt = IjResultsTable.getResultsTable()
     assert rt.size() == 1
