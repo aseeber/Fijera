@@ -86,13 +86,13 @@ def decode_qurl(url: QUrl) -> pathlib.Path | None:
     Windows UNC shares (``file://server/share/...`` or ``file:////server/share/...``).
     Returns ``None`` for empty or non-local URLs (e.g. ``http://`` / ``https://``).
     """
-    if url is None or url.isEmpty() or not url.isLocalFile():
+    if url is None or not url.isValid() or url.isEmpty() or not url.isLocalFile():
         return None
     if url.host().lower() == "localhost":
         local = urllib.parse.unquote(url.path())
     else:
         local = url.toLocalFile()
-    if not local:
+    if not local or not local.strip("/\\ \t\r\n") or "\x00" in local:
         return None
     return pathlib.Path(_normalize_uri_local_path(local))
 
@@ -108,24 +108,27 @@ def decode_uri_list(raw: str) -> tuple[list[pathlib.Path], list[str]]:
     """
     paths: list[pathlib.Path] = []
     urls: list[str] = []
-    if not raw:
+    if not raw or not isinstance(raw, str):
         return paths, urls
     for line in raw.splitlines():
         s = line.strip()
-        if not s or s.startswith("#"):
+        if not s or s.startswith("#") or "\x00" in s:
+            continue
+        if not urllib.parse.unquote(s).strip():
             continue
         lower = s.lower()
         if lower.startswith(("http://", "https://", "http:/", "https:/")):
-            urls.append(s)
+            if lower not in ("http://", "https://", "http:/", "https:/"):
+                urls.append(s)
             continue
         if lower.startswith("file:"):
             decoded = decode_qurl(QUrl(s))
             if decoded is not None:
                 paths.append(decoded)
-                continue
+            continue
         if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
             s = s[1:-1].strip()
-        if s:
+        if s and "\x00" not in s:
             paths.append(pathlib.Path(s))
     return paths, urls
 
@@ -139,12 +142,14 @@ def decode_mime_items(mime, handler: dnd.DragAndDrop) -> list:
     non_local_urls: list[str] = []
     if mime.hasUrls():
         for u in mime.urls():
+            if u is None or not u.isValid() or u.isEmpty():
+                continue
             decoded = decode_qurl(u)
             if decoded is not None:
                 files.append(decoded)
-            elif not u.isEmpty():
+            else:
                 raw_url = u.toString().strip()
-                if raw_url and not raw_url.startswith("#"):
+                if raw_url and not raw_url.startswith("#") and "\x00" not in raw_url:
                     non_local_urls.append(raw_url)
         if files:
             return handler.transfer_items(file_list=files, text=None)
@@ -160,17 +165,17 @@ def decode_mime_items(mime, handler: dnd.DragAndDrop) -> list:
             return handler.transfer_items(file_list=[], text="\n".join(uri_urls))
 
     if mime.hasText():
-        raw_text = mime.text()
-        if 'href="' in raw_text or 'src="' in raw_text:
-            return handler.transfer_items(file_list=[], text=raw_text)
-        text_paths, text_urls = decode_uri_list(raw_text)
-        if text_paths and text_urls:
-            return [*text_paths, *text_urls]
-        if text_paths:
-            return handler.transfer_items(file_list=text_paths, text=None)
-        if text_urls:
-            return handler.transfer_items(file_list=[], text="\n".join(text_urls))
-        return []
+        raw_text = mime.text() or ""
+        if raw_text.strip():
+            if 'href="' in raw_text or 'src="' in raw_text:
+                return handler.transfer_items(file_list=[], text=raw_text)
+            text_paths, text_urls = decode_uri_list(raw_text)
+            if text_paths and text_urls:
+                return [*text_paths, *text_urls]
+            if text_paths:
+                return handler.transfer_items(file_list=text_paths, text=None)
+            if text_urls:
+                return handler.transfer_items(file_list=[], text="\n".join(text_urls))
 
     if non_local_urls:
         return handler.transfer_items(file_list=[], text="\n".join(non_local_urls))
@@ -228,9 +233,12 @@ class DropFilter(QObject):
                 return self._drop(event)
             return False
         except Exception as exc:
-            dnd.IJ.show_status(f"Drag and drop error: {exc}")
-            dnd.IJ.error("Drag and Drop", f"Drag and drop failed: {exc}")
+            self._report_error(exc)
             return False
+
+    def _report_error(self, exc):
+        dnd.IJ.show_status(f"Drag and drop error: {exc}")
+        dnd.IJ.error("Drag and Drop", f"Drag and drop failed: {exc}")
 
     def _enter(self, event):
         """dragEnter, `:122-127` — `e.acceptDrag(ACTION_COPY)` is the accept below.
@@ -276,13 +284,17 @@ class DropFilter(QObject):
         The thread is `ij1/`'s, at ij1's own site — see `drag_and_drop.start` and the
         module docstring there on why this does *not* go through `executer.do_command`.
         """
-        items = self._items(event)
-        if not items:
-            dnd.IJ.show_status("Drag and drop failed: no files or URLs found")
+        try:
+            items = self._items(event)
+            if not items:
+                dnd.IJ.show_status("Drag and drop failed: no files or URLs found")
+                return False
+            event.acceptProposedAction()                 # :37, :88
+            self.last_thread = self.handler.start(items)  # :80-82
+            return True
+        except Exception as exc:
+            self._report_error(exc)
             return False
-        event.acceptProposedAction()                     # :37, :88
-        self.last_thread = self.handler.start(items)     # :80-82
-        return True
 
     def _items(self, event):
         """Decode the transfer's items across Qt URLs, ``text/uri-list``, and text.
