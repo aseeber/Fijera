@@ -500,7 +500,15 @@ jobs:
             tests/test_packaging_metadata.py \
             tests/test_layerb_hardening_contract.py \
             tests/test_launch_forms.py \
-            tests/test_native_filedialog.py
+            tests/test_native_filedialog.py \
+            tests/test_was_canceled_properties.py \
+            tests/test_realworld_macro_parity.py \
+            tests/test_interop_contract.py \
+            tests/test_reproducibility_methods_and_cite.py \
+            tests/test_examples_cookbook.py \
+            tests/test_ui_editor_ux.py \
+            tests/test_ui_command_finder_ux.py \
+            tests/test_ui_canvas_dnd_ux.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
