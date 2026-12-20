@@ -362,6 +362,20 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_layerb_hardening_contract.py",
     "tests/test_launch_forms.py",
     "tests/test_native_filedialog.py",
+    # Stage 26 (Waves 120-123): 8 of 9 fast cross-platform 0-skip suites (391 -> 399):
+    # 5 zero-Qt suites (verified under offscreen, native Windows, and w58_7_blockio --noconftest)
+    # and 3 UI UX suites (verified under offscreen, native Windows, and w58_7_blockio; 97 passed,
+    # 0 skips, -W error::RuntimeWarning). Rejected: tests/test_api_docs_coverage.py (passes under
+    # --noconftest, but :50 asserts PySide6/shiboken6 absent from sys.modules in-process, which
+    # fails with tests/conftest.py loaded; needs a clean-subprocess check).
+    "tests/test_was_canceled_properties.py",
+    "tests/test_realworld_macro_parity.py",
+    "tests/test_interop_contract.py",
+    "tests/test_reproducibility_methods_and_cite.py",
+    "tests/test_examples_cookbook.py",
+    "tests/test_ui_editor_ux.py",
+    "tests/test_ui_command_finder_ux.py",
+    "tests/test_ui_canvas_dnd_ux.py",
 )
 
 
@@ -554,7 +568,9 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # contract/degenerate/benchmark suites across all 33/33 pyfiji.ext modules:
     # 30 at Stage 20 + 4 in Wave 114 + 2 in Wave 115).
     # Stage 25 (Waves 116-119) admitted 5 fast cross-platform 0-skip suites (386 -> 391).
-    assert len(files) >= 391, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 26 (Waves 120-123) admitted 8 of 9 fast cross-platform 0-skip suites (391 -> 399);
+    # tests/test_api_docs_coverage.py is excluded pending a subprocess zero-Qt check.
+    assert len(files) >= 399, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
