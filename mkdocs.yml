@@ -1,0 +1,85 @@
+site_name: Fijera
+site_description: ImageJ 1.x rewritten in pure Python — desktop app, headless .ijm macro engine, ij.* compatibility layer, and 33-module cleanroom bioimaging API.
+site_url: https://github.com/aseeber/Fijera
+repo_name: aseeber/Fijera
+repo_url: https://github.com/aseeber/Fijera
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+  - toc:
+      permalink: true
+
+exclude_docs: |
+  wayfinder/
+  agents/
+  map/
+  adr/
+  *.avi
+  *.tif
+  *.npy
+  *.png
+  *.tsv
+  *.txt
+
+validation:
+  nav:
+    omitted_files: ignore
+    not_found: warn
+  links:
+    not_found: warn
+    unrecognized_links: ignore
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Migrating from Fiji: migrating-from-fiji.md
+  - Cookbook: cookbook.md
+  - CLI Reference: cli-reference.md
+  - API Reference: api-reference.md
+  - Guides:
+      - Python API Guide: python-api.md
+      - Scripting Guide: scripting.md
+      - Plugins: plugins.md
+  - Validation & Scope:
+      - Validation: validation.md
+      - Python Support: python-support.md
+      - Unbuilt Inventory: unbuilt-inventory.md
+      - Benchmark Contracts: bench-contracts.md
+  - Releases:
+      - v0.6.0: releases/v0.6.0.md
+      - v0.5.0: releases/v0.5.0.md
+      - v0.4.0: releases/v0.4.0.md
+      - v0.3.0: releases/v0.3.0.md
+      - v0.2.0: releases/v0.2.0.md
