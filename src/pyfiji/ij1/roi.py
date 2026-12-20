@@ -2246,9 +2246,10 @@ class Roi:
         selection on the output **at the origin** — because the output's pixels start where
         the selection's bounds did, so the shape has to move by the same amount.
 
-        NOT TRANSCRIBED: the `bounds` translate for a subpixel ROI (`:260-269`), the
-        `cachedMask` invalidation, and the `startX`/`oldX` drag bookkeeping at `:258-259` —
-        PyFiji has no mask cache and no drag state. The `xs`/`ys` vertices **are** moved,
+        NOT TRANSCRIBED: the `cachedMask` invalidation and the `startX`/`oldX` drag
+        bookkeeping at `:258-259` — PyFiji has no mask cache and no drag state. The
+        `bounds` translate (`:260-269`) and the `LINE` endpoint shift
+        (`Line.java:659-666`) are transcribed; the `xs`/`ys` vertices **are** moved,
         because they are the truth for the polygon family and leaving them behind would put
         the box in one place and the outline in another.
 
@@ -2258,8 +2259,41 @@ class Roi:
         `tests/test_translator.py::test_the_overlay_and_roi_citations_name_the_methods_they_quote`
         is now the oracle for this one and for the three beside it.
         """
+        if self.type == LINE:                                     # Line.java:659-666
+            x1d, y1d, x2d, y2d = line_ends(self)
+            bx = min(x1d, x2d)
+            by = min(y1d, y2d)
+            nx1 = float(x) + (x1d - bx)
+            ny1 = float(y) + (y1d - by)
+            nx2 = float(x) + (x2d - bx)
+            ny2 = float(y) + (y2d - by)
+            nbx, nby = min(nx1, nx2), min(ny1, ny2)
+            nbw, nbh = abs(nx2 - nx1), abs(ny2 - ny1)
+            self.x, self.y, self.width, self.height = int_bounds(nbx, nby, nbw, nbh, True)
+            self.bounds = (nx1, ny1, nx2, ny2)
+            return
         dx, dy = x - self.x, y - self.y
-        self.x, self.y = x, y
+        old_bx, old_by = self._float_base()
+        self.x, self.y = x, y                                     # :256-257
+        if self.bounds is not None:                               # :260-269
+            from pyfiji.ij1.java_math import cast_int
+            dx_f = x - old_bx
+            dy_f = y - old_by
+            if cast_int(old_bx) != old_bx or cast_int(old_by) != old_by:  # :261
+                self.width = int(math.ceil(self.bounds[2]))       # :263
+                self.height = int(math.ceil(self.bounds[3]))      # :264
+            self.bounds = (float(x), float(y), float(self.bounds[2]), float(self.bounds[3]))  # :266-267
+            if self.xs:
+                self.xs = tuple(v + dx_f for v in self.xs)
+                self.ys = tuple(v + dy_f for v in self.ys)
+            if self.x_spline is not None:
+                self.x_spline = tuple(v + dx_f for v in self.x_spline)
+                self.y_spline = tuple(v + dy_f for v in self.y_spline)
+            if self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE, POINT):  # :268
+                self.x, self.y, self.width, self.height = int_bounds(
+                    *self.bounds, self.is_line_or_point()
+                )
+            return
         if self.xs:
             self.xs = tuple(v + dx for v in self.xs)
             self.ys = tuple(v + dy for v in self.ys)
