@@ -294,7 +294,13 @@ class StatusBar(QWidget):
         handler clears the status the same way (`Executer.java:75`), and in Fiji that
         leaves the version line too.
         """
-        self.label.setText(imagej.version() if not s else s)
+        text = imagej.version() if not s else s
+        self.label.setText(text)
+        # Mirror readouts wider than the unobstructed span onto the tooltip without
+        # altering the measured 870x18 label geometry or Light-mode pixels.
+        visible_w = fsb.PROGRESS_X - fsb.LABEL_X
+        tip = text if self.label.fontMetrics().horizontalAdvance(text) > visible_w else ""
+        self.label.setToolTip(tip)
 
     def focus_search(self):
         """What Fiji's `Plugins ▸ Utilities ▸ Focus Search Bar` does — Ctrl+L.

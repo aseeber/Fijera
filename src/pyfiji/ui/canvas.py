@@ -952,6 +952,71 @@ class Canvas(QWidget):
         else:
             dispatch(self.state, "mouse_moved", awt_events.mouse_event(self.state, e))
 
+    @staticmethod
+    def _format_hover_status(imp, ox: int, oy: int) -> str:
+        """Format the hover status readout for pixel `(ox, oy)`.
+
+        Preserves `x={ox}, y={oy}, value={val}` for uncalibrated single-plane
+        grayscale images; adds physical coordinates for calibrated images,
+        `c`/`z`/`t` indices for stacks/hyperstacks, `(r,g,b)` unpacking for
+        packed `COLOR_RGB`, and safe `NaN`/`Inf`/`-Inf` formatting for floats.
+        """
+        raw = imp.plane()[oy, ox]
+        if getattr(imp, "image_type", None) == image_plus.COLOR_RGB:
+            packed = int(raw) & 0xFFFFFFFF
+            val_str = (
+                f"({(packed >> 16) & 0xFF},"
+                f"{(packed >> 8) & 0xFF},"
+                f"{packed & 0xFF})"
+            )
+        elif isinstance(raw, (float, np.floating)):
+            fv = float(raw)
+            if math.isnan(fv):
+                val_str = "NaN"
+            elif math.isinf(fv):
+                val_str = "-Inf" if fv < 0 else "Inf"
+            else:
+                val_str = f"{raw}"
+        else:
+            val_str = f"{raw}"
+
+        x_part = f"x={ox}"
+        y_part = f"y={oy}"
+        cal = getattr(imp, "calibration", None)
+        if cal is not None:
+            unit = (getattr(cal, "unit", None) or "").strip()
+            try:
+                pw = float(getattr(cal, "pixel_width", 1.0))
+                ph = float(getattr(cal, "pixel_height", 1.0))
+            except (TypeError, ValueError):
+                pw = ph = float("nan")
+            if (unit and unit != "pixel"
+                    and math.isfinite(pw) and pw > 0.0
+                    and math.isfinite(ph) and ph > 0.0):
+                px = (cal.get_x(ox) if hasattr(cal, "get_x")
+                      else (ox - getattr(cal, "x_origin", 0.0)) * pw)
+                py = (cal.get_y(oy) if hasattr(cal, "get_y")
+                      else (oy - getattr(cal, "y_origin", 0.0)) * ph)
+                y_unit = (cal.get_y_unit() if hasattr(cal, "get_y_unit") else unit) or unit
+                if math.isfinite(px) and math.isfinite(py):
+                    x_part = f"x={ox} ({px:.2f} {unit})"
+                    y_part = f"y={oy} ({py:.2f} {y_unit})"
+
+        parts = [x_part, y_part]
+        nc = int(getattr(imp, "n_channels", 1) or 1)
+        nz = int(getattr(imp, "n_slices", 1) or 1)
+        nt = int(getattr(imp, "n_frames", 1) or 1)
+        if nc > 1 or nz > 1 or nt > 1:
+            pos = getattr(imp, "position", (1, 1, 1))
+            if nc > 1:
+                parts.append(f"c={int(pos[0])}/{nc}")
+            if nz > 1:
+                parts.append(f"z={int(pos[1])}/{nz}")
+            if nt > 1:
+                parts.append(f"t={int(pos[2])}/{nt}")
+        parts.append(f"value={val_str}")
+        return ", ".join(parts)
+
     def _moved(self, e):
         """The body of ij1's own `ImageCanvas.mouseMoved`. See `mouseMoveEvent`."""
         sx, sy = self.event_logical_pos(e)
@@ -964,7 +1029,7 @@ class Canvas(QWidget):
         self.state.mouse_exited = False                       # :617
         if 0 <= ox < self.iw and 0 <= oy < self.ih:
             self.win.app.set_status(
-                f"x={ox}, y={oy}, value={self.imp.plane()[oy, ox]}")
+                self._format_hover_status(self.imp, ox, oy))
         if not (e.buttons() & Qt.LeftButton):
             return
         if self._scroll_start is not None:                    # scroll, :1033-1048
