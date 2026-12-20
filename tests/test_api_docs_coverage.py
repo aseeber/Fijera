@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -47,10 +48,20 @@ def test_api_reference_declares_live_count_and_no_qt_imported() -> None:
 
     text = API_REF_PATH.read_text(encoding="utf-8")
     assert f"**{len(api.__all__)}**" in text
-    assert not any(
-        mod == "PySide6" or mod.startswith(("PySide6.", "shiboken6"))
-        for mod in sys.modules
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import fijera.api; "
+            "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith(('PySide6.', 'shiboken6'))]; "
+            "assert not qt, f'Unexpected Qt modules: {qt}'",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
 def test_new_mkdocs_pages_have_lf_and_valid_internal_links() -> None:
