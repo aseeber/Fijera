@@ -104,7 +104,7 @@ import os
 import pathlib
 import sys
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -642,11 +642,17 @@ def results_to_dicts(rt: ResultsTable | None = None) -> list[dict[str, float | s
         if has_labels:
             row[label_heading] = table.get_label(r)
         for idx, heading in live_cols:
+            num_val = table.get_value_as_double(idx, r)
             s_col = str_cols.get(idx)
-            if s_col is not None and r < len(s_col) and s_col[r] is not None:
+            if (
+                s_col is not None
+                and r < len(s_col)
+                and s_col[r] is not None
+                and math.isnan(num_val)
+            ):
                 row[heading] = s_col[r]
             else:
-                row[heading] = table.get_value_as_double(idx, r)
+                row[heading] = num_val
         rows.append(row)
     return rows
 
@@ -669,14 +675,16 @@ def dicts_to_results(
         rt.increment_counter()
         for key, val in row.items():
             col_name = str(key)
-            if col_name == "Label" and isinstance(val, str):
+            if col_name == "Label" and val is None:
+                rt.add_label(cast(Any, None))
+            elif col_name == "Label" and isinstance(val, str):
                 rt.add_label(val)
             elif val is None:
                 rt.add_value(col_name, math.nan)
             elif isinstance(val, str):
                 rt.add_value(col_name, val)
             else:
-                rt.add_value(col_name, float(val))
+                rt.add_value(col_name, float(cast(Any, val)))
 
     if show:
         if title == "Results" and IJ.get_text_panel() is None:
@@ -1207,26 +1215,39 @@ def from_napari_layer(
     axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper()
 
     arr = np.asarray(data)
+    ch_axis: int | None = None
+    if channel_axis is not None:
+        if isinstance(channel_axis, (bool, np.bool_)) or not isinstance(
+            channel_axis, (int, np.integer)
+        ):
+            raise ValueError(f"channel_axis must be an integer or None; got {channel_axis!r}")
+        raw_axis = int(channel_axis)
+        if not (-arr.ndim <= raw_axis < arr.ndim):
+            raise ValueError(
+                f"channel_axis={raw_axis} is out of bounds for array with {arr.ndim} dimensions"
+            )
+        ch_axis = raw_axis + arr.ndim if raw_axis < 0 else raw_axis
+
     if is_rgb:
         if arr.ndim == 5 and arr.shape[-1] in (3, 4):
             # (T, Z, H, W, C_rgb) -> (T, Z, 1, H, W, C_rgb)
             arr = arr[:, :, None, :, :, :]
     else:
         if arr.ndim == 4:
-            if channel_axis == 0:
+            if ch_axis == 0:
                 arr = np.moveaxis(arr, 0, 1)[None, ...]
-            elif channel_axis == 1:
+            elif ch_axis == 1:
                 arr = arr[None, ...]
             else:
                 arr = arr[:, :, None, :, :]
-        elif arr.ndim == 5 and channel_axis is not None and channel_axis != 2:
-            if channel_axis in (0, 1):
-                arr = np.moveaxis(arr, int(channel_axis), 2)
+        elif arr.ndim == 5 and ch_axis is not None and ch_axis != 2:
+            if ch_axis in (0, 1):
+                arr = np.moveaxis(arr, ch_axis, 2)
 
     imp = from_numpy(arr, title=resolved_title, rgb=is_rgb)
 
     if not is_rgb and arr.ndim == 3:
-        if channel_axis == 0:
+        if ch_axis == 0:
             imp.set_dimensions(arr.shape[0], 1, 1)
         elif axes_hint.startswith("T") and len(axes_hint) == 3:
             imp.set_dimensions(1, 1, arr.shape[0])
@@ -1255,8 +1276,8 @@ def from_napari_layer(
             elif imp.n_slices > 1 and pixel_depth is None:
                 pixel_depth = scale_vals[0]
         elif len(scale_vals) == 4:
-            if channel_axis is not None:
-                depth_idx = 0 if int(channel_axis) == 1 else 1
+            if ch_axis is not None:
+                depth_idx = 0 if ch_axis == 1 else 1
                 if pixel_depth is None:
                     pixel_depth = scale_vals[depth_idx]
             else:
@@ -1337,6 +1358,7 @@ def to_xarray(imp: ImagePlus, *, hyperstack: bool = True):
     if is_rgb:
         all_coords["S"] = ["R", "G", "B"]
 
+    out_dims: tuple[str, ...]
     if hyperstack:
         out_dims = all_dims
         out_data = data
@@ -1367,6 +1389,9 @@ def to_xarray(imp: ImagePlus, *, hyperstack: bool = True):
             "pixel_height": ph,
             "pixel_depth": pd,
             "frame_interval": fi,
+            "x_origin": x_origin,
+            "y_origin": y_origin,
+            "z_origin": z_origin,
             "unit": cal_info["unit"],
             "time_unit": cal_info["time_unit"],
             "channel_names": list(cal_info["channel_names"]),
@@ -1394,7 +1419,13 @@ def _infer_step_from_coord(coord_obj: Any) -> float | None:
     vals = np.asarray(getattr(coord_obj, "values", coord_obj))
     if vals.ndim != 1 or vals.size < 2 or not np.issubdtype(vals.dtype, np.number):
         return None
-    step = float(vals[1] - vals[0])
+    fvals = vals.astype(np.float64, copy=False)
+    if not np.all(np.isfinite(fvals)):
+        return None
+    diffs = np.diff(fvals)
+    if not np.all(diffs > 0.0):
+        return None
+    step = float(diffs[0])
     if math.isfinite(step) and step > 0.0:
         return step
     return None
@@ -1474,6 +1505,14 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
         if isinstance(c_vals, list) and c_vals and all(isinstance(v, str) for v in c_vals):
             channel_names = c_vals
 
+    origin: tuple[float, ...] | None = None
+    if any(k in cal_map for k in ("x_origin", "y_origin", "z_origin")):
+        origin = (
+            float(cal_map.get("x_origin", 0.0)),
+            float(cal_map.get("y_origin", 0.0)),
+            float(cal_map.get("z_origin", 0.0)),
+        )
+
     set_calibration(
         imp,
         pixel_width=pw,
@@ -1482,6 +1521,7 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
         frame_interval=fi,
         unit=unit,
         time_unit=time_unit,
+        origin=origin,
         channel_names=channel_names,
     )
     return imp
@@ -1579,7 +1619,7 @@ def from_dataframe(df: Any, *, title: str = "Results") -> ResultsTable:
             col_name = str(key)
             if col_name == "Label":
                 if _is_missing_cell(val, pd_mod):
-                    rt.add_label(None)
+                    rt.add_label(cast(Any, None))
                 else:
                     rt.add_label(str(val))
             elif _is_missing_cell(val, pd_mod):
