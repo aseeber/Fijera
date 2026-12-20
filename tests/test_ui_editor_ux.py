@@ -379,3 +379,33 @@ def test_ctrl_shift_r_runs_selection_and_preserves_editor_invariants(app):
     finally:
         plain.close()
         ed.close()
+
+
+def test_highlighter_preserves_multiline_state_across_blank_lines() -> None:
+    from pyfiji.ui.editor import _ScriptHighlighter
+
+    ed_py = Editor()
+    ed_ijm = Editor()
+    try:
+        ed_py.create("doc.py", 's = """a\n\nb"""\nx = 1')
+        doc_py = ed_py.ta.document()
+        states_py = [doc_py.findBlockByNumber(i).userState() for i in range(4)]
+        assert states_py == [
+            _ScriptHighlighter._STATE_PY_DQUOTE,
+            _ScriptHighlighter._STATE_PY_DQUOTE,
+            0,
+            0,
+        ]
+
+        ed_ijm.create("comment.ijm", "/* a\n\nb */\nx = 1;")
+        doc_ijm = ed_ijm.ta.document()
+        states_ijm = [doc_ijm.findBlockByNumber(i).userState() for i in range(4)]
+        assert states_ijm == [
+            _ScriptHighlighter._STATE_IJM_COMMENT,
+            _ScriptHighlighter._STATE_IJM_COMMENT,
+            0,
+            0,
+        ]
+    finally:
+        ed_py.close()
+        ed_ijm.close()

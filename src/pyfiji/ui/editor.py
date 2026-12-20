@@ -223,7 +223,15 @@ class _ScriptHighlighter(QSyntaxHighlighter):
 
     def highlightBlock(self, text: str) -> None:
         self.setCurrentBlockState(0)
-        if not text or self._mode is None:
+        if self._mode is None:
+            return
+        if not text:
+            prev = self.previousBlockState()
+            if (
+                (self._mode == "ijm" and prev == self._STATE_IJM_COMMENT)
+                or (self._mode == "py" and prev in (self._STATE_PY_DQUOTE, self._STATE_PY_SQUOTE))
+            ):
+                self.setCurrentBlockState(prev)
             return
         if self._mode == "ijm":
             self._highlight_ijm(text)
