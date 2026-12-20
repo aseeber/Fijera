@@ -558,6 +558,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                             help="inspect metadata for an image file or OME-Zarr store and exit")
     diag_group.add_argument("--doctor", nargs="+", metavar="MACRO",
                             help=f"statically check .ijm macro file(s) for {brand} compatibility and exit")
+    diag_group.add_argument("--cite", nargs="?", const="bibtex", default=None,
+                            choices=("bibtex", "text"), metavar="STYLE",
+                            help="print a software citation (bibtex or text) and exit")
     ap.add_argument("--json", action="store_true",
                     help="emit machine-readable JSON with --info, --list-plugins, --inspect, --doctor, --batch-folder, or --pipeline")
     ap.add_argument("--strict", action="store_true",
@@ -664,6 +667,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             ("--list-plugins", args.list_plugins),
             ("--inspect", args.inspect is not None),
             ("--doctor", args.doctor is not None),
+            ("--cite", args.cite is not None),
         )
         if given
     ]
@@ -694,6 +698,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             if args.json
             else format_plugins_text(plugins_info, show_fijera_group=(prog == "fijera"))
         )
+        return 0
+    if args.cite is not None:
+        from pyfiji.ext.reproducibility import format_citation
+
+        print(format_citation(style=args.cite))
         return 0
     if args.doctor is not None:
         # Display-free by construction: `pyfiji.ext.doctor` reads `executer.COMMANDS`

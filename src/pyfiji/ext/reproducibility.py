@@ -9,6 +9,10 @@ aligned with QUAREP-LiMi microscopy reporting recommendations (#665 Phase 3):
     and temporal calibration, channel names, overlay count, and LUT count.
   * `export_report(path, *, images=None, extra=None)`: deterministic UTF-8 JSON export
     combining session provenance, image metadata, and optional user context.
+  * `format_citation(*, style="bibtex", cff_path=None)`: BibTeX or plain-text software
+    citation derived from `CITATION.cff` with version/metadata fallback.
+  * `generate_methods_text(*, images=None, steps=None, extra=None, clock=None)`:
+    deterministic QUAREP-LiMi-aligned Methods paragraph.
 """
 from __future__ import annotations
 
@@ -19,6 +23,7 @@ import json
 import os
 import pathlib
 import platform as _platform
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -35,6 +40,8 @@ from pyfiji.ij1.image_plus import (
 
 __all__ = [
     "export_report",
+    "format_citation",
+    "generate_methods_text",
     "image_metadata",
     "session_info",
 ]
@@ -363,3 +370,316 @@ def export_report(
     )
     out_path.write_bytes((rendered + "\n").encode("utf-8"))
     return out_path
+
+
+_DEFAULT_CITATION_TITLE = "Fijera"
+_DEFAULT_CITATION_AUTHORS: tuple[dict[str, str], ...] = (
+    {"family-names": "Seeber", "given-names": "Andrew"},
+)
+_DEFAULT_CITATION_URL = "https://github.com/aseeber/Fijera"
+_DEFAULT_CITATION_LICENSE = "MIT"
+_CITATION_STYLES: tuple[str, ...] = ("bibtex", "text")
+_STEP_NAME_KEYS: tuple[str, ...] = ("name", "step", "command", "action", "op")
+_STEP_PARAM_KEYS: tuple[str, ...] = ("params", "parameters", "kwargs")
+
+
+def _extract_year(date_str: str) -> str | None:
+    match = re.match(r"^(\d{4})(?:-\d{2}(?:-\d{2})?)?$", date_str.strip())
+    return match.group(1) if match else None
+
+
+def _slugify(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", value.lower())
+
+
+def _normalize_authors(raw_authors: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_authors, list) or not raw_authors:
+        return [dict(a) for a in _DEFAULT_CITATION_AUTHORS]
+    normalized: list[dict[str, str]] = []
+    for entry in raw_authors:
+        if isinstance(entry, Mapping):
+            item = {str(k): str(v).strip() for k, v in entry.items() if v is not None and str(v).strip()}
+            if item:
+                normalized.append(item)
+        elif isinstance(entry, str) and entry.strip():
+            normalized.append({"name": entry.strip()})
+    return normalized or [dict(a) for a in _DEFAULT_CITATION_AUTHORS]
+
+
+def _format_author_bibtex(author: Mapping[str, str]) -> str:
+    family = author.get("family-names", "")
+    given = author.get("given-names", "")
+    if family and given:
+        return f"{family}, {given}"
+    if author.get("name"):
+        return author["name"]
+    return family or given
+
+
+def _format_author_text(author: Mapping[str, str]) -> str:
+    given = author.get("given-names", "")
+    family = author.get("family-names", "")
+    if given and family:
+        return f"{given} {family}"
+    if author.get("name"):
+        return author["name"]
+    return family or given
+
+
+def _escape_bibtex_value(value: str) -> str:
+    return value.replace("{", r"\{").replace("}", r"\}")
+
+
+def _normalize_images(images: Iterable[ImagePlus] | ImagePlus | None) -> list[ImagePlus]:
+    if images is None:
+        return []
+    if isinstance(images, ImagePlus):
+        return [images]
+    return list(images)
+
+
+def _format_value(value: Any) -> str:
+    if isinstance(value, os.PathLike):
+        return os.fspath(value)
+    if isinstance(value, np.generic):
+        return str(value.item())
+    if isinstance(value, float):
+        return f"{value:g}"
+    if isinstance(value, np.ndarray):
+        return str(value.tolist())
+    return str(value)
+
+
+def _format_step(step: str | Mapping[str, Any]) -> str:
+    if isinstance(step, str):
+        return step.strip()
+    if not isinstance(step, Mapping):
+        raise TypeError(f"Each step must be a string or mapping, got {type(step).__name__}")
+
+    name: str | None = None
+    used_keys: set[str] = set()
+    for key in _STEP_NAME_KEYS:
+        val = step.get(key)
+        if val is not None and str(val).strip():
+            name = str(val).strip()
+            used_keys.add(key)
+            break
+
+    param_parts: list[str] = []
+    for key in _STEP_PARAM_KEYS:
+        if key in step and step[key] is not None:
+            used_keys.add(key)
+            pval = step[key]
+            if isinstance(pval, Mapping):
+                for pk in sorted(pval, key=str):
+                    param_parts.append(f"{pk}={_format_value(pval[pk])}")
+            elif isinstance(pval, str):
+                if pval.strip():
+                    param_parts.append(pval.strip())
+            else:
+                param_parts.append(_format_value(pval))
+
+    for key in sorted(step, key=str):
+        if key in used_keys or step[key] is None:
+            continue
+        param_parts.append(f"{key}={_format_value(step[key])}")
+
+    if name is None:
+        return ", ".join(param_parts) if param_parts else "unspecified step"
+    if param_parts:
+        return f"{name} ({', '.join(param_parts)})"
+    return name
+
+
+def _format_image_summary(meta: Mapping[str, Any]) -> str:
+    title = str(meta["title"])
+    dims = meta["dimensions"]
+    width = dims["width"]
+    height = dims["height"]
+    n_c = dims["n_channels"]
+    n_z = dims["n_slices"]
+    n_t = dims["n_frames"]
+    bit_depth = meta["bit_depth"]
+    image_type = meta["image_type"]
+    cal = meta["calibration"]
+    channels = meta["channel_names"]
+
+    ch_label = "channel" if n_c == 1 else "channels"
+    details: list[str] = [
+        f"{width}x{height} px",
+        f"{n_c} {ch_label} [{', '.join(channels)}]",
+    ]
+    if n_z > 1:
+        details.append(f"{n_z} Z-slices")
+    if n_t > 1:
+        details.append(f"{n_t} time frames")
+    details.append(f"{bit_depth}-bit {image_type}")
+
+    unit = str(cal["unit"] or "pixel")
+    pw = float(cal["pixel_width"])
+    ph = float(cal["pixel_height"])
+    pd = float(cal["pixel_depth"])
+    if n_z > 1:
+        cal_text = f"calibration {pw:g}x{ph:g}x{pd:g} {unit}"
+    else:
+        cal_text = f"calibration {pw:g}x{ph:g} {unit}"
+    fi = float(cal["frame_interval"])
+    if fi > 0.0:
+        time_unit = str(cal["time_unit"] or "sec")
+        cal_text += f", frame interval {fi:g} {time_unit}"
+    details.append(cal_text)
+
+    return f'"{title}" ({", ".join(details)})'
+
+
+def format_citation(
+    *,
+    style: str = "bibtex",
+    cff_path: str | os.PathLike[str] | None = None,
+) -> str:
+    """Format a software citation from `CITATION.cff` (with package metadata fallback).
+
+    Parameters
+    ----------
+    style:
+        Either ``"bibtex"`` (default) or ``"text"``.
+    cff_path:
+        Optional explicit path to a ``CITATION.cff`` file. When omitted, the
+        repository root and current working directory are searched. If absent,
+        canonical Fijera metadata and ``pyfiji.__version__`` are used.
+    """
+    if style not in _CITATION_STYLES:
+        raise ValueError(
+            f"Unknown citation style {style!r}; expected one of {', '.join(_CITATION_STYLES)}"
+        )
+
+    import pyfiji
+
+    pkg_version = str(getattr(pyfiji, "__version__", "unknown"))
+    parsed = _parse_citation_cff(pathlib.Path(cff_path) if cff_path is not None else None) or {}
+
+    title = str(parsed.get("title") or _DEFAULT_CITATION_TITLE).strip()
+    version = str(parsed.get("version") or pkg_version).strip()
+    url = str(
+        parsed.get("repository-code") or parsed.get("url") or _DEFAULT_CITATION_URL
+    ).strip()
+    license_name = str(parsed.get("license") or _DEFAULT_CITATION_LICENSE).strip()
+    doi = str(parsed.get("doi") or "").strip()
+    year = _extract_year(str(parsed.get("date-released") or ""))
+    authors = _normalize_authors(parsed.get("authors"))
+
+    if style == "bibtex":
+        bib_authors = " and ".join(_format_author_bibtex(a) for a in authors)
+        first_family = authors[0].get("family-names") or authors[0].get("name") or "author"
+        key_parts = [p for p in (_slugify(first_family), _slugify(title), year or "") if p]
+        cite_key = "_".join(key_parts) or "fijera"
+        fields: list[tuple[str, str]] = [
+            ("author", _escape_bibtex_value(bib_authors)),
+            ("title", _escape_bibtex_value(title)),
+            ("version", _escape_bibtex_value(version)),
+        ]
+        if year is not None:
+            fields.append(("year", year))
+        if doi:
+            fields.append(("doi", _escape_bibtex_value(doi)))
+        if url:
+            fields.append(("url", url))
+        if license_name:
+            fields.append(("license", _escape_bibtex_value(license_name)))
+        body = ",\n".join(f"  {k} = {{{v}}}" for k, v in fields)
+        return f"@software{{{cite_key},\n{body}\n}}"
+
+    text_authors = [_format_author_text(a) for a in authors]
+    if len(text_authors) == 1:
+        author_str = text_authors[0]
+    elif len(text_authors) == 2:
+        author_str = f"{text_authors[0]} and {text_authors[1]}"
+    else:
+        author_str = ", ".join(text_authors[:-1]) + f", and {text_authors[-1]}"
+
+    parts: list[str] = [f"{author_str} ({year})." if year is not None else f"{author_str}."]
+    parts.append(f"{title} (version {version}) [Software].")
+    if license_name:
+        parts.append(f"{license_name} License.")
+    if doi:
+        parts.append(f"https://doi.org/{doi}.")
+    if url:
+        parts.append(f"{url}.")
+    return " ".join(parts)
+
+
+def generate_methods_text(
+    *,
+    images: Iterable[ImagePlus] | ImagePlus | None = None,
+    steps: Iterable[str | Mapping[str, Any]] | None = None,
+    extra: Mapping[str, Any] | None = None,
+    clock: Callable[[], datetime.datetime] | None = None,
+) -> str:
+    """Generate a deterministic QUAREP-LiMi-aligned Methods paragraph.
+
+    Relies on `session_info(clock=clock)` so optional and format-backend package
+    versions are inspected via `importlib.metadata` only (`metadata_only=True`),
+    without importing native libraries or Qt.
+    """
+    image_list = _normalize_images(images)
+    image_metas = [image_metadata(imp) for imp in image_list]
+
+    if steps is None:
+        step_texts: list[str] = []
+    elif isinstance(steps, (str, bytes)):
+        raise TypeError("steps must be an iterable of strings or mappings, not str/bytes")
+    else:
+        step_texts = [t for t in (_format_step(s) for s in steps) if t]
+
+    if extra is not None and not isinstance(extra, Mapping):
+        raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+
+    info = session_info(clock=clock)
+    citation = info.get("citation") or {}
+    repo_url = str(
+        citation.get("repository-code") or citation.get("url") or _DEFAULT_CITATION_URL
+    ).strip()
+    pyfiji_version = info["pyfiji_version"]
+    python_version = info["python_version"]
+    platform_str = info["platform"]
+    timestamp_utc = info["timestamp_utc"]
+    packages: Mapping[str, str] = info["packages"]
+
+    sentences: list[str] = [
+        (
+            f"Image analysis was performed using Fijera (version {pyfiji_version}; "
+            f"{repo_url}) under Python {python_version} on {platform_str} "
+            f"({timestamp_utc})."
+        )
+    ]
+
+    core_names = [name for name, _ in _CORE_PACKAGES if name in packages]
+    extra_pkg_names = sorted(name for name in packages if name not in core_names)
+    pkg_clauses: list[str] = []
+    if core_names:
+        pkg_clauses.append(", ".join(f"{name} {packages[name]}" for name in core_names))
+    if extra_pkg_names:
+        pkg_clauses.append(
+            "optional/backend packages: "
+            + ", ".join(f"{name} {packages[name]}" for name in extra_pkg_names)
+        )
+    if pkg_clauses:
+        sentences.append(f"Software dependencies included {'; '.join(pkg_clauses)}.")
+
+    if image_metas:
+        noun = "image" if len(image_metas) == 1 else "images"
+        summaries = "; ".join(_format_image_summary(m) for m in image_metas)
+        sentences.append(f"Input data comprised {len(image_metas)} {noun}: {summaries}.")
+
+    if step_texts:
+        numbered = "; ".join(f"({idx}) {text}" for idx, text in enumerate(step_texts, start=1))
+        sentences.append(f"Processing steps were applied in the following order: {numbered}.")
+
+    if extra:
+        extra_pairs = "; ".join(
+            f"{key}={_format_value(extra[key])}" for key in sorted(extra, key=str)
+        )
+        sentences.append(f"Additional provenance details: {extra_pairs}.")
+
+    sentences.append("Reporting follows QUAREP-LiMi recommendations.")
+    return " ".join(sentences)
