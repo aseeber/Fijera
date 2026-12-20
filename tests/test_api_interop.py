@@ -69,7 +69,7 @@ def _install_mock_xarray(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 # 1. __all__ & display-free guarantee
 # ---------------------------------------------------------------------------
 def test_api_all_exports_and_display_free_import() -> None:
-    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 167
+    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 169
     assert set(api.__all__) == _PUBLIC_SIGNATURES.keys()
     for name, expected in _PUBLIC_SIGNATURES.items():
         assert str(inspect.signature(getattr(api, name))) == expected, name
@@ -585,6 +585,7 @@ _PUBLIC_SIGNATURES = {
     "fit_frap_recovery": "(times: 'Sequence[float] | np.ndarray', intensities: 'Sequence[float] | np.ndarray', *, pre_bleach: 'float | None' = None)",
     "fit_gaussian_emitter_2d": "(patch: 'np.ndarray', *, initial_sigma: 'float' = 1.3, method: 'str' = 'lsq', pixel_size: 'float' = 1.0, gain: 'float' = 1.0, offset: 'float' = 0.0, max_iter: 'int' = 30, frame: 'int' = 0)",
     "flow_kinematics": "(flow: 'np.ndarray', *, pixel_size: 'float | tuple[float, float]' = 1.0, dt: 'float' = 1.0)",
+    "format_citation": "(*, style: 'str' = 'bibtex', cff_path: 'str | os.PathLike[str] | None' = None) -> 'str'",
     "fourier_ring_correlation": "(source_a: 'Sequence[Any] | np.ndarray', source_b: 'Sequence[Any] | np.ndarray | None' = None, *, pixel_size: 'float' = 0.1, shape: 'tuple[int, int] | None' = None, threshold: 'float | str' = '1/7', seed: 'int' = 0)",
     "fractal_lacunarity": "(mask: 'np.ndarray | ImagePlus', *, box_sizes: 'Sequence[int] | np.ndarray | None' = None, min_box: 'int' = 2, max_box: 'int | None' = None, num_scales: 'int' = 8)",
     "frangi_vesselness": "(image: 'np.ndarray | ImagePlus', *, sigmas: 'float | Sequence[float]' = (1.0, 2.0, 3.0), alpha: 'float' = 0.5, beta: 'float' = 0.5, gamma: 'float | None' = None, black_ridges: 'bool' = False) -> 'np.ndarray | ImagePlus'",
@@ -595,6 +596,7 @@ _PUBLIC_SIGNATURES = {
     "gabor_filter_bank_2d": "(image: 'np.ndarray | ImagePlus', *, orientations: 'int' = 8, wavelengths: 'Sequence[float]' = (4.0, 8.0, 16.0), aspect_ratio: 'float' = 0.5, bandwidth: 'float' = 1.0) -> 'dict[str, np.ndarray]'",
     "gaussian_filter_3d": "(volume: 'np.ndarray | ImagePlus', sigma: 'float | int | tuple[float, ...] | list[float]') -> 'np.ndarray | ImagePlus'",
     "gaussian_psf": "(shape: 'tuple[int, ...]', sigma: 'float | tuple[float, ...] | list[float]') -> 'np.ndarray'",
+    "generate_methods_text": "(*, images: 'Iterable[ImagePlus] | ImagePlus | None' = None, steps: 'Iterable[str | Mapping[str, Any]] | None' = None, extra: 'Mapping[str, Any] | None' = None, clock: 'Any' = None) -> 'str'",
     "get_calibration": "(imp: 'ImagePlus') -> 'dict[str, Any]'",
     "glcm_features": "(image: 'ImagePlus | np.ndarray', *, distances: 'Sequence[int]' = (1,), angles: 'Sequence[float]' = (0.0, 45.0, 90.0, 135.0), levels: 'int' = 32, symmetric: 'bool' = True, mask: 'ImagePlus | np.ndarray | None' = None) -> 'dict[str, float]'",
     "inspect_metadata": "(path: 'str | os.PathLike[str]') -> 'dict[str, Any]'",

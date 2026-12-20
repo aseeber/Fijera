@@ -13,6 +13,8 @@ from pyfiji.ext import entry_points
 
 _LAZY_EXPORTS: dict[str, str] = {
     "build_channel_montage": "pyfiji.ext.reporting",
+    "format_citation": "pyfiji.ext.reproducibility",
+    "generate_methods_text": "pyfiji.ext.reproducibility",
     "inspect_metadata": "pyfiji.ext.readers",
     "line_profile": "pyfiji.ext.profiling",
     "measure_rois": "pyfiji.ext.segmentation",
@@ -27,6 +29,8 @@ _LAZY_EXPORTS: dict[str, str] = {
 __all__ = [
     "build_channel_montage",
     "entry_points",
+    "format_citation",
+    "generate_methods_text",
     "inspect_metadata",
     "install",
     "line_profile",

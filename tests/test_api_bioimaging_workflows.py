@@ -116,7 +116,7 @@ def test_api_and_ext_exports_and_zero_qt_subprocess() -> None:
     import fijera.api as fijera_api
     import fijera.ext as fijera_ext
 
-    assert len(api.__all__) == 167
+    assert len(api.__all__) == 169
     for name in _NEW_EXPORTS:
         assert name in api.__all__
         assert name in ext.__all__

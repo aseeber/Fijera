@@ -197,6 +197,7 @@ __all__ = [
     "fit_frap_recovery",
     "fit_gaussian_emitter_2d",
     "flow_kinematics",
+    "format_citation",
     "fourier_ring_correlation",
     "fractal_lacunarity",
     "frangi_vesselness",
@@ -207,6 +208,7 @@ __all__ = [
     "gabor_filter_bank_2d",
     "gaussian_filter_3d",
     "gaussian_psf",
+    "generate_methods_text",
     "get_calibration",
     "glcm_features",
     "inspect_metadata",
@@ -4532,3 +4534,27 @@ def build_channel_montage(
         scale_bar_color=scale_bar_color,
         **render_kwargs,
     )
+
+
+def format_citation(
+    *,
+    style: str = "bibtex",
+    cff_path: str | os.PathLike[str] | None = None,
+) -> str:
+    """Format a software citation from `CITATION.cff` (with package metadata fallback)."""
+    from pyfiji.ext.reproducibility import format_citation as _format_citation
+
+    return _format_citation(style=style, cff_path=cff_path)
+
+
+def generate_methods_text(
+    *,
+    images: Iterable[ImagePlus] | ImagePlus | None = None,
+    steps: Iterable[str | Mapping[str, Any]] | None = None,
+    extra: Mapping[str, Any] | None = None,
+    clock: Any = None,
+) -> str:
+    """Generate a deterministic QUAREP-LiMi-aligned Methods paragraph."""
+    from pyfiji.ext.reproducibility import generate_methods_text as _generate_methods_text
+
+    return _generate_methods_text(images=images, steps=steps, extra=extra, clock=clock)

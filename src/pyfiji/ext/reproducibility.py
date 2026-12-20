@@ -20,6 +20,7 @@ import datetime
 import importlib
 import importlib.metadata
 import json
+import math
 import os
 import pathlib
 import platform as _platform
@@ -399,7 +400,7 @@ def _normalize_authors(raw_authors: Any) -> list[dict[str, str]]:
     for entry in raw_authors:
         if isinstance(entry, Mapping):
             item = {str(k): str(v).strip() for k, v in entry.items() if v is not None and str(v).strip()}
-            if item:
+            if item.get("family-names") or item.get("given-names") or item.get("name"):
                 normalized.append(item)
         elif isinstance(entry, str) and entry.strip():
             normalized.append({"name": entry.strip()})
@@ -426,8 +427,28 @@ def _format_author_text(author: Mapping[str, str]) -> str:
     return family or given
 
 
+_BIBTEX_ESCAPES: dict[str, str] = {
+    "\\": r"\textbackslash{}",
+    "{": r"\{",
+    "}": r"\}",
+    "%": r"\%",
+    "&": r"\&",
+    "#": r"\#",
+    "$": r"\$",
+    "_": r"\_",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+
+
 def _escape_bibtex_value(value: str) -> str:
-    return value.replace("{", r"\{").replace("}", r"\}")
+    collapsed = " ".join(value.splitlines()).strip()
+    return "".join(_BIBTEX_ESCAPES.get(ch, ch) for ch in collapsed)
+
+
+def _escape_bibtex_url(url: str) -> str:
+    collapsed = " ".join(url.splitlines()).strip()
+    return collapsed.replace("{", r"\{").replace("}", r"\}").replace("%", r"\%").replace("#", r"\#")
 
 
 def _normalize_images(images: Iterable[ImagePlus] | ImagePlus | None) -> list[ImagePlus]:
@@ -441,6 +462,8 @@ def _normalize_images(images: Iterable[ImagePlus] | ImagePlus | None) -> list[Im
 def _format_value(value: Any) -> str:
     if isinstance(value, os.PathLike):
         return os.fspath(value)
+    if isinstance(value, np.floating):
+        return f"{float(value.item()):g}"
     if isinstance(value, np.generic):
         return str(value.item())
     if isinstance(value, float):
@@ -520,11 +543,16 @@ def _format_image_summary(meta: Mapping[str, Any]) -> str:
     ph = float(cal["pixel_height"])
     pd = float(cal["pixel_depth"])
     if n_z > 1:
-        cal_text = f"calibration {pw:g}x{ph:g}x{pd:g} {unit}"
-    else:
+        if all(math.isfinite(v) for v in (pw, ph, pd)):
+            cal_text = f"calibration {pw:g}x{ph:g}x{pd:g} {unit}"
+        else:
+            cal_text = "calibration unspecified"
+    elif math.isfinite(pw) and math.isfinite(ph):
         cal_text = f"calibration {pw:g}x{ph:g} {unit}"
+    else:
+        cal_text = "calibration unspecified"
     fi = float(cal["frame_interval"])
-    if fi > 0.0:
+    if math.isfinite(fi) and fi > 0.0:
         time_unit = str(cal["time_unit"] or "sec")
         cal_text += f", frame interval {fi:g} {time_unit}"
     details.append(cal_text)
@@ -558,19 +586,34 @@ def format_citation(
     pkg_version = str(getattr(pyfiji, "__version__", "unknown"))
     parsed = _parse_citation_cff(pathlib.Path(cff_path) if cff_path is not None else None) or {}
 
-    title = str(parsed.get("title") or _DEFAULT_CITATION_TITLE).strip()
-    version = str(parsed.get("version") or pkg_version).strip()
-    url = str(
-        parsed.get("repository-code") or parsed.get("url") or _DEFAULT_CITATION_URL
-    ).strip()
-    license_name = str(parsed.get("license") or _DEFAULT_CITATION_LICENSE).strip()
-    doi = str(parsed.get("doi") or "").strip()
+    title = str(parsed.get("title") or "").strip() or _DEFAULT_CITATION_TITLE
+    version = str(parsed.get("version") or "").strip() or pkg_version
+    url = (
+        str(parsed.get("repository-code") or "").strip()
+        or str(parsed.get("url") or "").strip()
+        or _DEFAULT_CITATION_URL
+    )
+    license_name = str(parsed.get("license") or "").strip() or _DEFAULT_CITATION_LICENSE
+    raw_doi = str(parsed.get("doi") or "").strip()
+    if raw_doi.lower().startswith("https://doi.org/"):
+        doi = raw_doi[len("https://doi.org/"):].strip()
+    elif raw_doi.lower().startswith("http://doi.org/"):
+        doi = raw_doi[len("http://doi.org/"):].strip()
+    elif raw_doi.lower().startswith("doi:"):
+        doi = raw_doi[len("doi:"):].strip()
+    else:
+        doi = raw_doi
     year = _extract_year(str(parsed.get("date-released") or ""))
     authors = _normalize_authors(parsed.get("authors"))
 
     if style == "bibtex":
         bib_authors = " and ".join(_format_author_bibtex(a) for a in authors)
-        first_family = authors[0].get("family-names") or authors[0].get("name") or "author"
+        first_family = (
+            authors[0].get("family-names")
+            or authors[0].get("name")
+            or authors[0].get("given-names")
+            or "author"
+        )
         key_parts = [p for p in (_slugify(first_family), _slugify(title), year or "") if p]
         cite_key = "_".join(key_parts) or "fijera"
         fields: list[tuple[str, str]] = [
@@ -583,7 +626,7 @@ def format_citation(
         if doi:
             fields.append(("doi", _escape_bibtex_value(doi)))
         if url:
-            fields.append(("url", url))
+            fields.append(("url", _escape_bibtex_url(url)))
         if license_name:
             fields.append(("license", _escape_bibtex_value(license_name)))
         body = ",\n".join(f"  {k} = {{{v}}}" for k, v in fields)
@@ -626,8 +669,8 @@ def generate_methods_text(
 
     if steps is None:
         step_texts: list[str] = []
-    elif isinstance(steps, (str, bytes)):
-        raise TypeError("steps must be an iterable of strings or mappings, not str/bytes")
+    elif isinstance(steps, (str, bytes, Mapping)):
+        raise TypeError("steps must be an iterable of strings or mappings, not str/bytes/Mapping")
     else:
         step_texts = [t for t in (_format_step(s) for s in steps) if t]
 

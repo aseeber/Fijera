@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+import pathlib
 import re
 import sys
 
@@ -236,3 +237,57 @@ def test_cli_cite_default_bibtex_text_and_errors(capsys: pytest.CaptureFixture[s
         cli.main(["--cite", "--eval", "1+1"], prog="fijera", brand="Fijera")
     assert exc_combo.value.code == 2
     assert "--cite cannot be combined with --eval" in capsys.readouterr().err
+
+
+def test_reproducibility_verifier_edge_cases(tmp_path: pathlib.Path) -> None:
+    cff = tmp_path / "CITATION.cff"
+    cff.write_text(
+        "cff-version: 1.2.0\n"
+        'title: "   "\n'
+        'version: " "\n'
+        'license: "MIT & BSD 100%"\n'
+        'doi: "https://doi.org/10.5281/zenodo.12345"\n'
+        'repository-code: "https://example.org/{x}#frag"\n'
+        "date-released: not-a-date\n"
+        "authors:\n"
+        '  - orcid: "0000-0001-2345-6789"\n'
+        '  - given-names: "Ada"\n'
+        '  - given-names: "Grace"\n'
+        '    family-names: "Hopper"\n',
+        encoding="utf-8",
+    )
+    bib = reproducibility.format_citation(style="bibtex", cff_path=cff)
+    assert "@software{ada_fijera," in bib
+    assert r"license = {MIT \& BSD 100\%}" in bib
+    assert r"url = {https://example.org/\{x\}\#frag}" in bib
+    assert "doi = {10.5281/zenodo.12345}" in bib
+    assert "year =" not in bib
+    assert "author = {Ada and Hopper, Grace}" in bib
+
+    txt = reproducibility.format_citation(style="text", cff_path=cff)
+    assert txt.startswith("Ada and Grace Hopper.")
+    assert "https://doi.org/10.5281/zenodo.12345." in txt
+    assert "https://doi.org/https://" not in txt
+
+    # Directory path falls back cleanly
+    assert "@software{" in reproducibility.format_citation(style="bibtex", cff_path=tmp_path)
+
+    # Mapping steps rejected
+    with pytest.raises(TypeError, match="Mapping"):
+        reproducibility.generate_methods_text(steps={"name": "Blur"})  # type: ignore[arg-type]
+
+    # Non-finite calibration, np.floating, and empty 0x0 image
+    imp = ImagePlus.from_array("empty.tif", np.zeros((0, 0), dtype=np.uint8))
+    imp.calibration.pixel_width = float("nan")
+    imp.calibration.frame_interval = float("inf")
+    msg = reproducibility.generate_methods_text(
+        images=[imp],
+        steps=["  ", {}, {"name": "Scale", "params": {"gain": np.float64(1.0)}}],
+        extra={"threshold": np.float64(2.0)},
+        clock=lambda: datetime.datetime(2026, 1, 2, 3, 4, 5),
+    )
+    assert "calibration unspecified" in msg
+    assert "frame interval inf" not in msg
+    assert "gain=1)" in msg
+    assert "threshold=2." in msg or "threshold=2" in msg
+    assert "1.0" not in msg.split("Additional provenance")[1]
