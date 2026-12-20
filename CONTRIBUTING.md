@@ -160,3 +160,4 @@ External plugins do not need to modify Fijera's repository at all:
    - For file readers: register into `pyfiji.ij1.opener.register_extra_reader` (or `register_tiff_postprocessor`) inside `install()` and hook into `pyfiji.ext.readers` / `pyfiji.ext.__init__`.
    - For GUI commands: register into `executer.COMMANDS` (and optional menu bar items only where appropriate) inside `install(menus=None)`, keeping `install()` idempotent and display-free when `menus is None`.
 4. **Tests:** Add focused tests under `tests/` covering synthetic round-trips, mocked optional dependencies, missing-dependency error messages, and `tests/test_provenance.py`. Never call `.show()` in tests.
+5. **Documentation & API coverage:** If you add or remove an export in `fijera.api.__all__`, update `docs/api-reference.md` so `tests/test_api_docs_coverage.py` passes (the MkDocs Material site config lives in `mkdocs.yml`).

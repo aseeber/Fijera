@@ -157,6 +157,7 @@ fijera --version                                  # print Fijera version and exi
 fijera --info [--json]                            # print display-free environment/codec/plugin diagnostics
 fijera --list-plugins [--json]                    # list discovered directory and entry-point plugins
 fijera --inspect PATH [--qc-report QC.html] [--json]  # inspect image/OME-Zarr metadata & optional HTML QC report
+fijera --cite [bibtex|text]                       # print software citation from CITATION.cff and exit
 fijera --batch SCRIPT [ARG]                       # run headless in batch mode and exit (--strict exits 1 on MacroError)
 fijera --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --results-csv ./out/results.csv --resume --json
 fijera --pipeline workflow.yaml [--set KEY=VAL] [--dry-run] [--json]  # run declarative JSON/YAML pipeline headless
@@ -247,7 +248,7 @@ Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normal
 - [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, frame-to-frame linking, MSD, and `POLYLINE` overlays)
 - [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` GUI & macro commands)
 
-Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (`multichannel_ome_figure_pipeline.py` and `batch_folder_roi_quantification.py`).
+Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (7 scripts covering multi-channel OME-Zarr v0.5 figures, batch folder ROI quantification, Costes colocalization QC, declarative QUAREP-LiMi pipelines, 2D/3D cell segmentation & morphology, flatfield stitching, and time-lapse LAP tracking/MSD — see [`docs/cookbook.md`](docs/cookbook.md)).
 
 ## How It Works
 
@@ -273,7 +274,7 @@ Fijera keeps its public-domain transcription core strictly separated from permis
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
   - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, built-in `.ome.zarr`/`.zarr` (v0.4 and v0.5), `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **33-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 167 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack` and multiscale `level=`), `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`, `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack`, `set_channel_display`, `measure_rois`, `line_profile`, `render_composite_rgb` / `build_channel_montage`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
+  - **33-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 169 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack` and multiscale `level=`), `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`, `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack`, `set_channel_display`, `measure_rois`, `line_profile`, `render_composite_rgb` / `build_channel_montage`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, declarative pipelines, and QUAREP-LiMi Methods & citation generation (`generate_methods_text`, `format_citation`) — see [`docs/api-reference.md`](docs/api-reference.md).
 
 To install directly from GitHub with extras, run `pip install "fijera[formats] @ git+https://github.com/aseeber/Fijera.git"` (see [Install](#install)).
 
@@ -332,6 +333,7 @@ What keeps that honest is measurement rather than trust: every module opens with
 
 For users:
 
+- [`docs/getting-started.md`](docs/getting-started.md), [`docs/migrating-from-fiji.md`](docs/migrating-from-fiji.md), [`docs/cookbook.md`](docs/cookbook.md), [`docs/cli-reference.md`](docs/cli-reference.md), and [`docs/api-reference.md`](docs/api-reference.md) — MkDocs Material user docs covering installation, migration from Fiji/Bio-Formats, all 7 cookbook workflows, CLI flags, and all 169 `fijera.api` exports
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
@@ -348,7 +350,7 @@ For contributors:
 
 ## Citing Fijera
 
-If Fijera helps your research, please cite it. [`CITATION.cff`](CITATION.cff) holds the citation details, and GitHub's **Cite this repository** button formats them.
+If Fijera helps your research, please cite it. [`CITATION.cff`](CITATION.cff) holds the citation details, GitHub's **Cite this repository** button formats them, and `fijera --cite bibtex|text` (or `api.format_citation()` / `api.generate_methods_text()`) prints citations and Methods paragraphs directly.
 
 ## Licence & Third-Party Notices
 

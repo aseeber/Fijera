@@ -216,8 +216,10 @@ macro options, `api.register_python_extensions({...})` exposes Python callables 
 
 ## 5. Plugins & Further Reading
 
-- [`python-api.md`](python-api.md) — the complete `fijera.api` / `fijera.ext` reference and
-  the headless CLI flag list.
+- [`api-reference.md`](api-reference.md) — complete signature reference for all 169 `fijera.api` exports.
+- [`cookbook.md`](cookbook.md) — seven runnable display-free bioimaging scripts under `examples/workflows/`.
+- [`cli-reference.md`](cli-reference.md) — complete CLI flag reference (including `--cite`, `--doctor`, `--batch-folder`, `--pipeline`).
+- [`python-api.md`](python-api.md) — the `fijera.api` / `fijera.ext` narrative guide and headless workflows.
 - [`plugins.md`](plugins.md) — packaging a script as a menu-installed plugin
   (`fijera.config` directories or the `fijera.plugins` entry-point group).
 - [`unbuilt-inventory.md`](unbuilt-inventory.md) — what still refuses, and how to list it live.
