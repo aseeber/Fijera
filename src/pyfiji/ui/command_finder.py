@@ -14,6 +14,7 @@ chrome around them is Qt's.
 puts that out of scope and routes the field here instead, to ij1's own finder. The
 divergence is deliberate and recorded there.
 """
+import shiboken6
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -29,10 +30,49 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from pyfiji.ij1 import command_finder, imagej
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import command_finder, imagej, menus
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import theme
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
+
+
+def _rgb_css(color: tuple[int, int, int]) -> str:
+    return f"rgb({color[0]}, {color[1]}, {color[2]})"
+
+
+def _shortcut_lookup() -> dict[str, str]:
+    """Read-only `label -> formatted shortcut` map built from `menus.shortcuts()`."""
+    by_label: dict[str, str] = {}
+    for code, label in sorted(menus.shortcuts().items()):
+        if not label or label in by_label:
+            continue
+        shift = code >= 200
+        base = code - 200 if shift else code
+        if menus.VK_F1 <= base <= menus.VK_F12:
+            key = f"F{base - menus.VK_F1 + 1}"
+            text = f"Shift+{key}" if shift else key
+        else:
+            text = fiji_menubar.accelerator_text(menus.shortcut_token(base), shift)
+        by_label[label] = text
+    return by_label
+
+
+def _format_row_tooltip(
+    command: str,
+    menu_location: str,
+    class_command: str,
+    shortcut: str | None,
+) -> str:
+    lines = [command]
+    if menu_location:
+        lines.append(f"Menu: {menu_location}")
+    if shortcut:
+        lines.append(f"Shortcut: {shortcut}")
+    if class_command:
+        lines.append(f"Class: {class_command}")
+    return "\n".join(lines)
 
 
 class CommandFinderWindow(QWidget):
@@ -54,11 +94,12 @@ class CommandFinderWindow(QWidget):
         outer = QVBoxLayout(self)
 
         north = QHBoxLayout()
-        label = QLabel(" Search:")                # :515 — the leading space is ij1's
-        label.setFont(ij_font(imagej.UI_FONT_SIZE))
-        north.addWidget(label)
+        self._search_label = QLabel(" Search:")   # :515 — the leading space is ij1's
+        self._search_label.setFont(ij_font(imagej.UI_FONT_SIZE))
+        north.addWidget(self._search_label)
         self.prompt = QLineEdit()
         self.prompt.setFont(ij_font(imagej.UI_FONT_SIZE))
+        self.prompt.setClearButtonEnabled(True)
         self.prompt.textChanged.connect(self._repopulate)   # PromptDocumentListener
         north.addWidget(self.prompt)
         outer.addLayout(north)
@@ -103,12 +144,86 @@ class CommandFinderWindow(QWidget):
         self._close_shortcut.activated.connect(self.close)
 
         self._repopulate("")
+        self._themed_dark = False
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_spec())
         self.resize(command_finder.TABLE_WIDTH,
                     self.sizeHint().height())
         #: `MainWindow._front` reads these off whatever `Marshal.front` carries. See
         #: `ui/image_window.ImageWindow.__init__`.
         self.pending_front = False
         self.pending_state = None
+
+    def apply_theme(self, spec) -> None:
+        """`theme.subscribe`'s callback. Light keeps the unstyled widgets; Dark paints
+        WCAG-readable surfaces across the prompt, table, header, buttons, and labels."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            if spec.name != "dark":
+                if self._themed_dark:
+                    self.setStyleSheet("")
+                    self._search_label.setStyleSheet("")
+                    self.prompt.setStyleSheet("")
+                    self.table.setStyleSheet("")
+                    self.run_button.setStyleSheet("")
+                    self.close_button.setStyleSheet("")
+                    self.match_label.setStyleSheet("")
+                    self._themed_dark = False
+                return
+
+            win_bg = _rgb_css(spec.palette_window)
+            win_fg = _rgb_css(spec.palette_window_text)
+            status_fg = _rgb_css(spec.status_text)
+            base = _rgb_css(spec.palette_base)
+            alt_base = _rgb_css(spec.palette_alternate_base)
+            text = _rgb_css(spec.palette_text)
+            btn_bg = _rgb_css(spec.palette_button)
+            btn_fg = _rgb_css(spec.palette_button_text)
+            btn_hover = _rgb_css(spec.palette_midlight)
+            mid = _rgb_css(spec.palette_mid)
+            light = _rgb_css(spec.palette_light)
+            hl = _rgb_css(spec.palette_highlight)
+            hl_fg = _rgb_css(spec.palette_highlighted_text)
+            tip_bg = _rgb_css(spec.palette_tooltip_base)
+            tip_fg = _rgb_css(spec.palette_tooltip_text)
+
+            self.setStyleSheet(
+                f"CommandFinderWindow {{ background-color: {win_bg}; color: {win_fg}; }}"
+                f"QToolTip {{ background-color: {tip_bg}; color: {tip_fg};"
+                f" border: 1px solid {mid}; }}"
+            )
+            self._search_label.setStyleSheet(f"QLabel {{ color: {win_fg}; }}")
+            self.prompt.setStyleSheet(
+                f"QLineEdit {{ background-color: {base}; color: {text};"
+                f" border: 1px solid {mid}; selection-background-color: {hl};"
+                f" selection-color: {hl_fg}; padding: 2px 4px; }}"
+                f"QLineEdit:focus {{ border: 1px solid {hl}; }}"
+            )
+            self.table.setStyleSheet(
+                f"QTableWidget {{ background-color: {base}; color: {text};"
+                f" alternate-background-color: {alt_base};"
+                f" gridline-color: {mid};"
+                f" border: 1px solid {mid};"
+                f" selection-background-color: {hl};"
+                f" selection-color: {hl_fg}; }}"
+                f"QHeaderView::section {{ background-color: {btn_bg}; color: {btn_fg};"
+                f" border: 1px solid {mid}; padding: 2px 4px; }}"
+                f"QTableCornerButton::section {{ background-color: {btn_bg};"
+                f" border: 1px solid {mid}; }}"
+            )
+            button_css = (
+                f"QPushButton {{ background-color: {btn_bg}; color: {btn_fg};"
+                f" border: 1px solid {light}; padding: 3px 10px; }}"
+                f"QPushButton:hover {{ background-color: {btn_hover}; }}"
+                f"QPushButton:pressed {{ background-color: {hl}; color: {hl_fg}; }}"
+            )
+            self.run_button.setStyleSheet(button_css)
+            self.close_button.setStyleSheet(button_css)
+            self.match_label.setStyleSheet(f"QLabel {{ color: {status_fg}; }}")
+            self._themed_dark = True
+        except RuntimeError:
+            pass
 
     # -- CommandFinder.java:476-488, the frame's two overrides (#326) -------
     def showEvent(self, e):
@@ -125,7 +240,14 @@ class CommandFinderWindow(QWidget):
         way a `QWidget` becomes visible and `setVisible(true)` is ij1's own hook.
         """
         super().showEvent(e)
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_spec())
         WindowManager.add_window(self)                     # :479
+
+    def closeEvent(self, event):
+        """Unsubscribe from live theme updates when the window closes."""
+        theme.unsubscribe(self.apply_theme)
+        super().closeEvent(event)
 
     def hideEvent(self, e):
         """`dispose()`'s `WindowManager.removeWindow(this)` (`:483-488`).
@@ -196,10 +318,20 @@ class CommandFinderWindow(QWidget):
         keystroke.
         """
         rows = command_finder.populate_list(text, self._actions)
+        shortcuts_by_label = _shortcut_lookup()
         self.table.setRowCount(len(rows))
         for r, row in enumerate(rows):
+            command, menu_location, class_command, _file = row
+            tooltip = _format_row_tooltip(
+                command,
+                menu_location,
+                class_command,
+                shortcuts_by_label.get(command),
+            )
             for c, value in enumerate(row):
-                self.table.setItem(r, c, QTableWidgetItem(value))
+                item = QTableWidgetItem(value)
+                item.setToolTip(tooltip)
+                self.table.setItem(r, c, item)
         self.match_label.setText(
             "No matching commands" if len(rows) == 0 else f"{len(rows)} command(s)"
         )
