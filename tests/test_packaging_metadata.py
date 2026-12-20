@@ -68,7 +68,7 @@ def test_sdist_uses_exclude_for_lean_archive() -> None:
 def test_project_classifiers_authors_and_pytest_minversion() -> None:
     data = _load_pyproject()
     project = data["project"]
-    assert project.get("authors") == [{"name": "Andrew Seeber"}]
+    assert project.get("authors") == [{"name": "A. Seeber"}]
     keywords = project.get("keywords")
     assert isinstance(keywords, list) and {"ImageJ", "Fiji", "microscopy"} <= set(keywords)
 

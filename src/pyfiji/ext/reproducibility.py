@@ -375,7 +375,7 @@ def export_report(
 
 _DEFAULT_CITATION_TITLE = "Fijera"
 _DEFAULT_CITATION_AUTHORS: tuple[dict[str, str], ...] = (
-    {"family-names": "Seeber", "given-names": "Andrew"},
+    {"family-names": "Seeber", "given-names": "A."},
 )
 _DEFAULT_CITATION_URL = "https://github.com/aseeber/Fijera"
 _DEFAULT_CITATION_LICENSE = "MIT"

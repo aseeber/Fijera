@@ -9,7 +9,7 @@ description = "Fijera — a pure-Python reimplementation of ImageJ 1.x with a Fi
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
-authors = [{ name = "Andrew Seeber" }]
+authors = [{ name = "A. Seeber" }]
 keywords = [
     "ImageJ",
     "Fiji",

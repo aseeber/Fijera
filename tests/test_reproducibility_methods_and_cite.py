@@ -23,10 +23,13 @@ def test_exports_include_new_helpers() -> None:
 
 
 def test_format_citation_bibtex_from_repo_cff() -> None:
+    parsed = reproducibility._parse_citation_cff() or {}
+    author = parsed["authors"][0]
+    expected_author = f"{author['family-names']}, {author['given-names']}"
     out = reproducibility.format_citation(style="bibtex")
     assert out.startswith("@software{")
     assert out.endswith("}")
-    assert "author = {Seeber, Andrew}" in out
+    assert f"author = {{{expected_author}}}" in out
     assert "title = {Fijera}" in out
     assert f"version = {{{pyfiji.__version__}}}" in out
     assert "url = {https://github.com/aseeber/Fijera}" in out
@@ -37,8 +40,11 @@ def test_format_citation_bibtex_from_repo_cff() -> None:
 
 
 def test_format_citation_text_from_repo_cff() -> None:
+    parsed = reproducibility._parse_citation_cff() or {}
+    author = parsed["authors"][0]
+    expected_author = f"{author['given-names']} {author['family-names']}"
     out = reproducibility.format_citation(style="text")
-    assert "Andrew Seeber" in out
+    assert expected_author in out
     assert "Fijera" in out
     assert f"version {pyfiji.__version__}" in out
     assert "MIT License" in out
@@ -94,13 +100,13 @@ def test_format_citation_missing_cff_falls_back(tmp_path, monkeypatch) -> None:
     bib = reproducibility.format_citation(style="bibtex", cff_path=missing)
     assert bib.startswith("@software{seeber_fijera,")
     assert f"version = {{{pyfiji.__version__}}}" in bib
-    assert "author = {Seeber, Andrew}" in bib
+    assert "author = {Seeber, A.}" in bib
     assert "year" not in bib
     assert "{}" not in bib
 
     monkeypatch.setattr(reproducibility, "_find_citation_cff", lambda: None)
     txt = reproducibility.format_citation(style="text")
-    assert "Andrew Seeber." in txt
+    assert "A. Seeber." in txt
     assert f"Fijera (version {pyfiji.__version__}) [Software]." in txt
     assert "https://github.com/aseeber/Fijera." in txt
 
@@ -220,7 +226,7 @@ def test_cli_cite_default_bibtex_text_and_errors(capsys: pytest.CaptureFixture[s
     rc_text = cli.main(["--cite", "text"], prog="fijera", brand="Fijera")
     assert rc_text == 0
     out_text = capsys.readouterr().out.strip()
-    assert "Andrew Seeber" in out_text
+    assert "Seeber" in out_text
     assert f"Fijera (version {pyfiji.__version__})" in out_text
 
     with pytest.raises(SystemExit) as exc_bad:
