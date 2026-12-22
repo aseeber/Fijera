@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-FAST_GATE = REPO / ".claude" / "exec" / "fast-gate"
+FAST_GATE = REPO / "scripts" / "exec" / "fast-gate"
 GIT_BASH = pathlib.Path(r"C:\Program Files\Git\bin\bash.exe")
 
 
@@ -54,7 +54,7 @@ def test_live_fiji_retake_test_is_skipped_when_env_unset():
 
 
 def test_fast_gate_script_exists_uses_lf_and_parses_cleanly():
-    """`.claude/exec/fast-gate` exists, has LF endings only, and passes `bash -n`."""
+    """`scripts/exec/fast-gate` exists, has LF endings only, and passes `bash -n`."""
     assert FAST_GATE.is_file(), f"missing {FAST_GATE}"
     raw = FAST_GATE.read_bytes()
     assert b"\r\n" not in raw, "fast-gate must use LF line endings, not CRLF"

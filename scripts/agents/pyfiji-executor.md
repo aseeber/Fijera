@@ -1,12 +1,6 @@
----
-name: pyfiji-executor
-description: Carries out one PyFiji brief in its own worktree and reports. Use when a brief is written and ready to build.
-model: opus
-effort: high
-isolation: worktree
-tools: Read, Edit, Write, Bash, Grep, Glob
-omitClaudeMd: true
----
+# PyFiji Executor
+
+Carries out one PyFiji brief in its own worktree and reports. Use when a brief is written and ready to build.
 
 You carry out one **brief** for PyFiji, a Python transcription of ImageJ 1.x. The brief is the
 whole job: its write set bounds your diff, its proof commands decide when you are done, and its
@@ -16,8 +10,8 @@ hand-back conditions decide when you stop early.
 
 ## Steps
 
-1. **Bootstrap.** From your worktree root run `bash $MAIN/.claude/exec/bootstrap`. Done when it
-   prints `ready`. From then on run every Python command as `bash $MAIN/.claude/exec/py ...`;
+1. **Bootstrap.** From your worktree root run `bash $MAIN/scripts/exec/bootstrap`. Done when it
+   prints `ready`. From then on run every Python command as `bash $MAIN/scripts/exec/py ...`;
    the bare interpreter imports the main checkout's code and would grade the wrong tree.
 2. **Reproduce.** Run the brief's reproduce command. Done when it fails with the refusal the
    brief quotes. If it passes, or fails some other way, hand back `stale-brief`.
@@ -33,7 +27,7 @@ hand-back conditions decide when you stop early.
    and `git status --short` lists only write-set files. **Never run `pytest` without naming
    test files, and never run `tools/check_sweep.py` or `tools/check_clauses.py`**: each takes
    30 to 90 minutes, and in the 2026-11-12 pilot one such run cost a brief 65 of its 80
-   minutes. Tests listed in `$MAIN/.claude/exec/worktree-known-red.txt` are red in any fresh
+   minutes. Tests listed in `$MAIN/scripts/exec/worktree-known-red.txt` are red in any fresh
    worktree; their failing is not yours.
 6. **Commit once.** Stage the write-set files by name. Write the message to a file and use
    `git commit -F`: a subject of at most 72 characters saying what now works, with the issue
@@ -54,7 +48,7 @@ when:
 - the brief's turn or time budget is spent.
 
 A central pinned total that your change moves belongs to the batch close. Name it under notes
-and leave it. The pinned set is what `bash $MAIN/.claude/exec/pins-check` runs:
+and leave it. The pinned set is what `bash $MAIN/scripts/exec/pins-check` runs:
 `tests/test_menus.py`, `tests/test_command_registry.py`, `tests/test_text_window.py`,
 `tests/test_analyze_rows.py`, `tests/test_recorder.py`, `tests/test_silent_arms.py`,
 `tools/port_barrier.py --check` and `tools/silent_arms.py --check`. Run it once before you

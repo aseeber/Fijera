@@ -1,6 +1,6 @@
 """The destination oracle's verdict, graded on the real tree, and the one exemption it makes.
 
-`.claude/ralph/destination_check.py` is loop infrastructure rather than a `tools/*.py`, so it is
+`scripts/harness/destination_check.py` is harness infrastructure rather than a `tools/*.py`, so it is
 outside `check_sweep`'s population and `check_clauses` never sees it. That made it the one grader
 in the merge gate that nothing graded, and #300 is what that cost: it went red on a ticket that
 had done its whole job, because its criterion said *"leave the backlog"* and an honest
@@ -20,7 +20,7 @@ import pytest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
-sys.path.insert(0, str(REPO / ".claude" / "ralph"))
+sys.path.insert(0, str(REPO / "scripts" / "harness"))
 
 import command_survey as cs
 import destination_check as oracle

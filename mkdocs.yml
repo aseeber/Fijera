@@ -52,6 +52,7 @@ exclude_docs: |
   *.png
   *.tsv
   *.txt
+  !robots.txt
 
 validation:
   nav:

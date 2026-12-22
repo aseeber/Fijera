@@ -151,10 +151,10 @@ def test_the_file_that_grep_skips_is_swept_and_clean():
 
 def test_powershell_scripts_are_swept_and_caught(tmp_path):
     """`.ps1` scripts are in the swept surface so comments cannot hide home paths."""
-    ralph_ps1 = REPO / ".claude" / "ralph" / "ralph.ps1"
-    assert ralph_ps1 in set(rs.tracked())
-    assert rs.is_text(ralph_ps1)
-    hits, unread, checked = rs.sweep([ralph_ps1])
+    clean = tmp_path / "clean.ps1"
+    clean.write_text("# clean script\nWrite-Host 'ok'\n", encoding="utf-8")
+    assert rs.is_text(clean)
+    hits, unread, checked = rs.sweep([clean])
     assert (checked, unread, hits) == (1, [], [])
 
     planted = tmp_path / "planted.ps1"

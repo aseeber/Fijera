@@ -145,16 +145,20 @@ def test_citation_cff_has_required_1_2_0_fields():
         import yaml  # type: ignore[import-not-found]
     except ImportError:
         assert re.search(r"(?m)^cff-version:\s*1\.2\.0\s*$", text)
-        for key in ("message", "title", "type", "authors", "repository-code", "license"):
+        for key in ("message", "title", "type", "authors", "repository-code"):
             assert re.search(rf"(?m)^{re.escape(key)}:", text), f"CITATION.cff missing {key}"
+        assert re.search(r"(?m)^license(?:-url)?:", text), "CITATION.cff missing license or license-url"
         assert re.search(r"(?m)^\s*-\s*family-names:\s*\S+", text)
         assert re.search(r"(?m)^\s*given-names:\s*\S+", text)
     else:
         data = yaml.safe_load(text)
         assert isinstance(data, dict)
         assert str(data.get("cff-version")) == "1.2.0"
-        for key in ("message", "title", "type", "repository-code", "license"):
+        for key in ("message", "title", "type", "repository-code"):
             assert data.get(key), f"CITATION.cff missing {key}"
+        assert data.get("license") or data.get("license-url"), (
+            "CITATION.cff missing license or license-url"
+        )
         authors = data.get("authors")
         assert isinstance(authors, list) and authors
         assert authors[0].get("family-names") and authors[0].get("given-names")

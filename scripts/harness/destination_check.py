@@ -42,9 +42,9 @@ the gate calls it for every DONE, and the harness tickets must not pay the surve
 
 Run with the venv (`pyfiji_rows()` builds a real menu bar; bare Python has no PySide6):
 
-    .venv/Scripts/python.exe .claude/ralph/destination_check.py <issue-number>
-    .venv/Scripts/python.exe .claude/ralph/destination_check.py --body-file <path>
-    .venv/Scripts/python.exe .claude/ralph/destination_check.py --undischarged
+    .venv/Scripts/python.exe scripts/harness/destination_check.py <issue-number>
+    .venv/Scripts/python.exe scripts/harness/destination_check.py --body-file <path>
+    .venv/Scripts/python.exe scripts/harness/destination_check.py --undischarged
 """
 
 import pathlib

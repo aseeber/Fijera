@@ -8,7 +8,7 @@ GitHub issue labelled `brief`, with this body.
 
 ```markdown
 Unblocks: workflow <n>, step "<label>"        <!-- ids from the workflow scoreboard -->
-Run as: opus/high | opus/medium | sonnet/medium
+Run as: high | medium | low
 Oracle: committed | headless | desk
 Review: yes | no
 
@@ -46,9 +46,8 @@ Turns: <n>.  Wall clock: <minutes>.
   label it `needs-desktop` and keep it out of executor queues.
 - **Write sets do not overlap within a batch.** Two briefs that touch the same file run one
   after the other.
-- **Run as.** `opus/high` when the ImageJ code has branching the transcription must get
-  right. `opus/medium` for a straight port of arithmetic or a dialog. Everything that writes
-  code runs on Opus 5.5; Sonnet reads only (ruled 2026-11-12).
+- **Run as.** `high` when the ImageJ code has branching the transcription must get
+  right. `medium` for a straight port of arithmetic or a dialog. `low` for read-only scouting.
 - **Review: yes** for anything that changes a shared mechanism (the command layer, dialogs,
   the image model, the canvas). Those go to the verifier before merging.
 - **A brief that leaves no commit runs without worktree isolation.** A spike or a
@@ -64,6 +63,6 @@ the batch close. A brief's diff is code and tests.
 The pins live in more places than a brief's own tests show. The pilot's close found them in
 `tests/test_menus.py`, `test_command_registry.py`, `test_text_window.py`,
 `test_analyze_rows.py`, `test_recorder.py` and `test_silent_arms.py`, and behind `--check` on
-`tools/port_barrier.py` and `tools/silent_arms.py`. `bash .claude/exec/pins-check` runs exactly
+`tools/port_barrier.py` and `tools/silent_arms.py`. `bash scripts/exec/pins-check` runs exactly
 that set (about five minutes); the close runs it before the full gate and moves every pin it
 shows red, in one commit.

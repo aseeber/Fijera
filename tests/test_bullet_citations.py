@@ -477,14 +477,11 @@ def test_the_real_tree_carries_more_citations_than_the_floor():
     assert a["checked"], "a run that checks nothing is a run with no oracle"
 
 
-def test_the_one_ruled_file_is_the_loops_own_prompt_and_it_still_owes_one():
-    """The single live `RULED` entry. It is the file the Ralph harness refuses to let the loop
-    edit, so the debt cannot be paid by the process that reads it — and if somebody with the
-    permission pays it, `debt paid` says so."""
-    assert set(bc.RULED) == {".claude/ralph/PROMPT.md"}
+def test_no_ruled_debt_remains_on_the_real_tree():
+    """Live `RULED` debt is empty and the real tree has no unanchored citations."""
+    assert bc.RULED == {}
     a = bc.audit()
-    owed = [c for c in a["unanchored"] if c.path == ".claude/ralph/PROMPT.md"]
-    assert len(owed) == bc.RULED[".claude/ralph/PROMPT.md"][0]
+    assert a["unanchored"] == []
 
 
 def test_the_defect_181_left_behind_is_the_one_this_tool_checks():
@@ -509,10 +506,10 @@ def test_this_test_module_cannot_be_its_own_hit():
     assert list(bc.CITE.finditer(text)) == []
 
 
-@pytest.mark.parametrize("path", sorted(bc.RULED))
-def test_every_ruled_path_is_still_in_the_tree(path):
+def test_every_ruled_path_is_still_in_the_tree():
     """A pin naming a file nobody can find is a ruling about nothing."""
-    assert (ROOT / path).exists()
+    for path in sorted(bc.RULED):
+        assert (ROOT / path).exists()
 
 
 def test_prefilter_and_incremental_line_numbers_handle_case_and_multi_hits():

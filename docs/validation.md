@@ -2,7 +2,7 @@
 
 Fijera's claims rest on measurement rather than on trust, which matters doubly for software written largely by AI agents. This page says what has been verified against ImageJ 1.54p and Fiji 2.14.0 (Layer A) and against exact analytical ground truths and mathematical invariants (Layer B), how it was verified, and where the evidence lives, so you can judge it, and re-run it, yourself.
 
-The results below use the **frozen snapshot for v0.6.0 (2026-12-18, source `2989f9ce`)**. The earlier Wave 45 snapshot for v0.5.0 (2026-12-15, source `33095388`) is kept as history in the progression numbers. The commands next to them produce the current numbers.
+The results below use the **frozen snapshot for v0.6.0 (2026-12-18, source `ce9bf067`)**. The earlier Wave 45 snapshot for v0.5.0 (2026-12-15, source `0d7ef38d`) is kept as history in the progression numbers. The commands next to them produce the current numbers.
 
 ## How verification works
 
@@ -69,7 +69,7 @@ The 21 Layer-B suites use closed-form or brute-force ground truths and mathemati
 - **The look is matched by eye, not pixel for pixel**, to Fiji on Windows. On macOS and Linux Fijera draws the same Windows-style widgets inside the operating system's own window frames.
 - **Not everything is ported.** Unported commands, options and branches refuse with `NotTranscribed`.
 - **Fiji's bundled plugins are not included.** Only ImageJ 1.x itself and Fijera's own Python extensions are.
-- **Speed differs.** In the `v0.6.0` 14-macro unpatched-oracle comparison (`2989f9ce`), Fijera took 1,110.1 ms against 285.7 ms for ImageJ inside an already-running JVM, and 1,221.6 ms for ImageJ including JVM start-up; see [`benchmarks/README.md`](../benchmarks/README.md).
+- **Speed differs.** In the `v0.6.0` 14-macro unpatched-oracle comparison (`ce9bf067`), Fijera took 1,110.1 ms against 285.7 ms for ImageJ inside an already-running JVM, and 1,221.6 ms for ImageJ including JVM start-up; see [`benchmarks/README.md`](../benchmarks/README.md).
 
 ## Found a difference?
 

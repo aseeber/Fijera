@@ -9,4 +9,4 @@ or open a window, never commit `hel1.tif`, `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` o
 are, and what to do next.
 
 Use `F:\PyFiji\.venv\Scripts\python.exe` for Python, and Git Bash at
-`C:\Program Files\Git\bin\bash.exe` for the scripts in `.claude/exec/`.
+`C:\Program Files\Git\bin\bash.exe` for the scripts in `scripts/exec/`.

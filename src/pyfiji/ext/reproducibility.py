@@ -378,7 +378,7 @@ _DEFAULT_CITATION_AUTHORS: tuple[dict[str, str], ...] = (
     {"family-names": "Seeber", "given-names": "A."},
 )
 _DEFAULT_CITATION_URL = "https://github.com/aseeber/Fijera"
-_DEFAULT_CITATION_LICENSE = "MIT"
+_DEFAULT_CITATION_LICENSE = "LicenseRef-MITNC-1.0"
 _CITATION_STYLES: tuple[str, ...] = ("bibtex", "text")
 _STEP_NAME_KEYS: tuple[str, ...] = ("name", "step", "command", "action", "op")
 _STEP_PARAM_KEYS: tuple[str, ...] = ("params", "parameters", "kwargs")

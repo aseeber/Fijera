@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-[![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
 **ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
@@ -270,7 +270,7 @@ Fijera keeps its public-domain transcription core strictly separated from permis
 - **Layer A (`fijera.ij1` / `pyfiji.ij1` + `ij` compatibility package):**
   Public-domain ImageJ 1.54p transcription, macro interpreter, `ResultsTable`, `RoiManager`, and `from ij import IJ` compatibility facade. Every module cites the ImageJ source file and line numbers it transcribes.
 - **Layer B (`fijera.ext` / `pyfiji.ext` + `fijera.api` / `pyfiji.api`):**
-  Cleanroom, MIT-compatible Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
+  Cleanroom, permissive-Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
   - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, built-in `.ome.zarr`/`.zarr` (v0.4 and v0.5), `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
@@ -320,11 +320,11 @@ To run CI's whole fast tier, the 391 fast test files listed in [`.github/workflo
 
 ## How Fijera Is Built
 
-Fijera (formerly PyFiji) is written almost entirely by AI coding agents, and says so:
+Fijera (formerly PyFiji) is written largely with AI coding agents, and says so:
 
-- **Tools and models.** [Claude Code](https://claude.com/claude-code) (Claude 5 / 5.5 Opus, Sonnet, and Haiku), Gemini 4 models through Gemini CLI / Antigravity, and OpenAI Codex. Commit trailers record which: of the 1,626 commits on `main` as of December 2026 (`11e9d2cc`), 755 carry a Claude trailer, 329 carry Gemini, 30 carry Codex/OpenAI (a few carry more than one), and 519 carry no AI trailer.
-- **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Their standing instructions are [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md) and [`.claude/`](.claude/).
-- **How work flows.** The project follows Matt Pocock's open-source [agent skills](https://github.com/mattpocock/skills): a domain glossary ([`CONTEXT.md`](CONTEXT.md)), architecture decision records ([`docs/adr/`](docs/adr/)), a map of tickets, and triage labels. An unattended loop ([`.claude/ralph/`](.claude/ralph/)) picks up tickets labelled `ready-for-agent`, runs the repository's checks, and merges the pull request when they pass.
+- **Tools and models.** Gemini models through Google Antigravity / Gemini CLI and OpenAI Codex under human direction and review.
+- **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Standing instructions and verification gates live in [`GEMINI.md`](GEMINI.md), [`docs/agents/`](docs/agents/), and [`scripts/`](scripts/).
+- **How work flows.** The project follows Matt Pocock's open-source [agent skills](https://github.com/mattpocock/skills): a domain glossary ([`CONTEXT.md`](CONTEXT.md)), architecture decision records ([`docs/adr/`](docs/adr/)), a map of tickets, and triage labels.
 - **What the author does.** Sets direction, makes the decisions recorded in the ADRs, and attends the sessions that need a live Fiji (tickets labelled `needs-desktop`).
 
 What keeps that honest is measurement rather than trust: every module opens with a provenance line, Layer A code cites the ImageJ source lines it transcribes, behaviour is checked against values measured from a running Fiji and committed under [`docs/wayfinder/`](docs/wayfinder/), and the test suite enforces all three.
@@ -354,7 +354,7 @@ If Fijera helps your research, please cite it. [`CITATION.cff`](CITATION.cff) ho
 
 ## Licence & Third-Party Notices
 
-Fijera itself is licensed under the **MIT License** — see [`LICENSE`](LICENSE).
+Fijera itself is source-available under the **MIT + NO CLAUDE License (`MITNC-1.0`, `LicenseRef-MITNC-1.0`)** — permissive MIT-style terms for everyone except Anthropic, PBC — see [`LICENSE`](LICENSE).
 
 Third-party notices and full licence texts ship in [`licenses/`](licenses/):
 
@@ -365,7 +365,7 @@ ImageJ 1.x itself is in the public domain, which permits faithful Layer-A transc
 
 ## Independence & Trademark Notice
 
-Fijera is an **independent open-source project** and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project. "ImageJ" and "Fiji" are names/trademarks of their respective upstream projects and are referenced solely to document compatibility and public-domain ImageJ 1.x transcription provenance.
+Fijera is an **independent source-available project** and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project. "ImageJ" and "Fiji" are names/trademarks of their respective upstream projects and are referenced solely to document compatibility and public-domain ImageJ 1.x transcription provenance.
 
 ## Contributing
 

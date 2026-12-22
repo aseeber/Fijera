@@ -76,7 +76,7 @@ See the [Scripting Guide](scripting.md) for side-by-side examples of mixing `.ij
 
 ## Step 4: Replace Fiji-Only Plugins with Layer-B Equivalents
 
-Fijera does not copy GPL-licensed Fiji plugin Java source. Instead, its cleanroom MIT-compatible Layer-B suite (`fijera.api`) covers common workflows analytically validated against closed-form ground truths (see [Validation](validation.md)):
+Fijera does not copy GPL-licensed Fiji plugin Java source. Instead, its cleanroom Layer-B suite (`fijera.api`) covers common workflows analytically validated against closed-form ground truths (see [Validation](validation.md)):
 
 | Fiji Plugin / Workflow | Fijera Layer-B Equivalent (`fijera.api`) |
 | --- | --- |

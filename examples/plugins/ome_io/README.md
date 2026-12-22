@@ -1,6 +1,6 @@
 # Virtual TIFF, OME-TIFF & OME-Zarr I/O (`ome_io`)
 
-Cleanroom MIT-licensed Python plugin for PyFiji providing GUI, macro, and headless access to lazy O(1)-RAM `VirtualStack` reading (`pyfiji.api.open_image(..., virtual=True)`), calibrated OME-TIFF hyperstack export (`pyfiji.api.save_ome_tiff(...)`), and OME-NGFF v0.4 `.ome.zarr` export (`pyfiji.api.save_ome_zarr(...)`).
+Cleanroom MITNC-1.0-licensed Python plugin for PyFiji providing GUI, macro, and headless access to lazy O(1)-RAM `VirtualStack` reading (`pyfiji.api.open_image(..., virtual=True)`), calibrated OME-TIFF hyperstack export (`pyfiji.api.save_ome_tiff(...)`), and OME-NGFF v0.4 `.ome.zarr` export (`pyfiji.api.save_ome_zarr(...)`).
 
 ## Commands Installed
 

@@ -429,9 +429,9 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Frozen v0.6.0 results (2026-12-18, SHA `2989f9ce`, `v0.6.0`)
+### Frozen v0.6.0 results (2026-12-18, SHA `ce9bf067`, `v0.6.0`)
 
-The frozen Wave 45 snapshot (2026-12-15, SHA `33095388`, `v0.5.0`) recorded the same
+The frozen Wave 45 snapshot (2026-12-15, SHA `0d7ef38d`, `v0.5.0`) recorded the same
 local-Fiji headline, and the `v0.6.0` freeze re-measured it unchanged. The local-Fiji raw
 report contained 240 rows, with **153 exact matches** and zero close
 matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63%)**

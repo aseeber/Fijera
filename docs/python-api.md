@@ -812,7 +812,7 @@ Install locally during development with `pip install -e my_ome_plugin` and verif
 
 ### Reference Example Plugins in This Repository
 
-Browse the cleanroom MIT-licensed example plugins under [`examples/plugins/`](../examples/plugins/):
+Browse the cleanroom `MITNC-1.0`-licensed example plugins under [`examples/plugins/`](../examples/plugins/):
 
 - [`examples/plugins/bioimaging_suite/`](../examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/ome_io/`](../examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)

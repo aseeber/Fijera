@@ -1,6 +1,6 @@
 # Contributing to Fijera (formerly PyFiji)
 
-Thank you for contributing to Fijera! Fijera (formerly PyFiji) is an **independent open-source project** (MIT License) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
+Thank you for contributing to Fijera! Fijera (formerly PyFiji) is an **independent source-available project** (MIT + NO CLAUDE License, `MITNC-1.0`) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
 
 Before writing code, please read the architecture, cleanroom licensing rules, and verification workflow below.
 
@@ -23,8 +23,8 @@ You may use AI tools. The same rules apply to every line however it was written:
 ### Authorship, AI Provenance & Copyright
 
 - The `Co-Authored-By:` and `Assisted-by:` commit trailers are Fijera's transparent audit trail of AI model assistance alongside human commits: every assisted commit names the model that helped.
-- Human maintainers and human contributors direct the architecture (recorded in [`docs/adr/`](docs/adr/)), review and verify every change against measured references, and license the copyrightable expression in this repository under the MIT License ([`LICENSE`](LICENSE)), aligned with the authorship recorded in [`CITATION.cff`](CITATION.cff).
-- By submitting a pull request, outside human contributors confirm they have the right to license their contribution under this repository's MIT License ([`LICENSE`](LICENSE)).
+- Human maintainers and human contributors direct the architecture (recorded in [`docs/adr/`](docs/adr/)), review and verify every change against measured references, and license the copyrightable expression in this repository under the MIT + NO CLAUDE License (`MITNC-1.0`, [`LICENSE`](LICENSE)), aligned with the authorship recorded in [`CITATION.cff`](CITATION.cff).
+- By submitting a pull request, outside human contributors confirm they have the right to license their contribution under this repository's MIT + NO CLAUDE License (`MITNC-1.0`, [`LICENSE`](LICENSE)).
 
 ---
 
@@ -47,7 +47,7 @@ python -m pip install -e ".[dev,codecs,formats,packaging]"
 On Windows:
 
 - Use the venv interpreter (`.venv\Scripts\python.exe`, or activate the venv first) so `PySide6-Essentials` and all dependencies resolve cleanly.
-- If you are working inside a `git worktree`, run Python with `PYTHONPATH` pointed at **your worktree's `src/`** (or via Git Bash `bash .claude/exec/py <args>`), otherwise the shared editable `.venv` will import the main checkout's `src/` instead of yours:
+- If you are working inside a `git worktree`, run Python with `PYTHONPATH` pointed at **your worktree's `src/`** (or via Git Bash `bash scripts/exec/py <args>`), otherwise the shared editable `.venv` will import the main checkout's `src/` instead of yours:
 
   ```powershell
   $env:PYTHONPATH = "$(Get-Location)\src"
@@ -78,11 +78,11 @@ Fijera separates public-domain ImageJ 1.x transcription from cleanroom Python ex
 
 - **NEVER copy, transcribe, or derive from GPL-licensed or academic-restricted Fiji Java plugin source code.**
 - Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `readlif`, `zarr`).
-- Every contribution to Fijera core must be compatible with Fijera's **MIT License** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
+- Every contribution to Fijera core must be compatible with Fijera's **MIT + NO CLAUDE License (`MITNC-1.0`)** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
 
 ### Layer B Clean-Room Policy Under LLM-Assisted Development
 
-Because much of Fijera is authored with AI coding assistants, Layer B (`pyfiji.ext.*`, `pyfiji.api`, and bundled/example plugins) enforces strict clean-room boundaries so copyleft code never enters the MIT-licensed codebase:
+Because much of Fijera is authored with AI coding assistants, Layer B (`pyfiji.ext.*`, `pyfiji.api`, and bundled/example plugins) enforces strict clean-room boundaries so copyleft code never enters the codebase:
 
 - **No GPL/LGPL source in prompts or context:** Never paste, read for translation, or ask an LLM to port GPL- or LGPL-licensed Fiji/ImageJ2 Java plugin source code (for example, Bio-Formats or GPL Fiji plugins) into `src/pyfiji/ext/`, `src/pyfiji/api.py`, or `examples/plugins/`.
 - **Specification- and library-driven synthesis:** Prompt and implement Layer-B features exclusively from peer-reviewed mathematical formulas, public format specifications (such as OME-NGFF or OME-XML), Layer A's public-domain primitives (`pyfiji.ij1`), and permissive Python libraries.
@@ -108,14 +108,14 @@ Verify that every module satisfies this rule before committing:
 
 ## 4. Two-Tier Verification Workflow
 
-### Fast Daily Verification (`.claude/exec/fast-gate`)
+### Fast Daily Verification (`scripts/exec/fast-gate`)
 
 For day-to-day development and pull requests, run the Tier-1 fast gate (`< 90s`):
 
 ```bash
-bash .claude/exec/fast-gate
+bash scripts/exec/fast-gate
 # or pass extra focused test files:
-bash .claude/exec/fast-gate tests/test_ext_layer.py tests/test_api.py
+bash scripts/exec/fast-gate tests/test_ext_layer.py tests/test_api.py
 ```
 
 On Windows PowerShell without Git Bash, run the same Tier-1 checks directly:
@@ -130,12 +130,12 @@ On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier
 
 Note: `tests/test_launch_provenance.py` automatically skips live Fiji retake tests unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
 
-### Full Release Verification (`.claude/exec/batch-gate`)
+### Full Release Verification (`scripts/exec/batch-gate`)
 
 Before cutting a release or closing a milestone batch, run the full gate:
 
 ```bash
-bash .claude/exec/batch-gate <worktree-path> <output-dir>
+bash scripts/exec/batch-gate <worktree-path> <output-dir>
 ```
 
 The full gate runs the complete pytest suite (`--ignore=tests/test_launch_provenance.py`), `workflows/run.py`, and the `--check` verification sweeps (`tools/check_sweep.py --check`, `tools/check_clauses.py --check`, `tools/port_barrier.py --check`, `tools/claim_audit.py --check`, etc.).

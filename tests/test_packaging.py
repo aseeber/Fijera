@@ -98,14 +98,15 @@ def _make_synthetic_wheel(
     return path
 
 
-def test_mit_license_file_and_third_party_notices() -> None:
+def test_mitnc_license_file_and_third_party_notices() -> None:
     license_path = REPO_ROOT / "LICENSE"
     assert license_path.is_file(), "top-level LICENSE file is missing"
     raw = license_path.read_bytes()
     assert b"\r\n" not in raw, "LICENSE must use LF line endings"
     text = raw.decode("utf-8")
-    assert "MIT License" in text
-    assert "Copyright (c) 2026 Fijera (formerly PyFiji) contributors" in text
+    assert "MIT + NO CLAUDE License (MITNC-1.0)" in text
+    assert "SPDX-License-Identifier: LicenseRef-MITNC-1.0" in text
+    assert "Copyright (c) 2026 A. Seeber and Fijera contributors" in text
 
     licenses_dir = REPO_ROOT / "licenses"
     for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
@@ -121,7 +122,8 @@ def test_pyproject_packaging_metadata() -> None:
     assert project["name"] == "fijera"
     assert project["version"] == "0.6.0"
     assert project["version"] == fijera.__version__ == pyfiji.__version__
-    assert project["license"] == {"file": "LICENSE"}
+    assert project["license"] == "LicenseRef-MITNC-1.0"
+    assert project["license-files"] == ["LICENSE"]
     assert project["scripts"]["fijera"] == "fijera.__main__:main"
     assert project["scripts"]["pyfiji"] == "pyfiji.__main__:main"
 

@@ -1,7 +1,7 @@
-"""Tests for the batch-close gate: `.claude/exec/batch-gate` and `batch_gate_report.py`.
+"""Tests for the batch-close gate: `scripts/exec/batch-gate` and `batch_gate_report.py`.
 
 Every scenario runs the real gate script under Git Bash, through the real
-`.claude/exec/py` wrapper, against a throwaway git repository built in `tmp_path`. The
+`scripts/exec/py` wrapper, against a throwaway git repository built in `tmp_path`. The
 stub repository has its own `tests/` and stub `tools/` sweeps, so nothing here ever runs
 against the real checkout. Its `.venv` is a junction to the project venv, unlinked in a
 `finally` before pytest cleans `tmp_path` (a cleanup that followed the junction would
@@ -26,7 +26,7 @@ from dataclasses import dataclass
 import pytest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-EXEC = REPO / ".claude" / "exec"
+EXEC = REPO / "scripts" / "exec"
 BATCH_GATE = EXEC / "batch-gate"
 REPORT = EXEC / "batch_gate_report.py"
 PY_WRAPPER = EXEC / "py"
@@ -160,7 +160,7 @@ class StubRepo:
     def known_red(self, *nodeids: str) -> None:
         body = "# known reds for the stub\n" + "".join(
             f"{n}  # authorized for the batch-gate test\n" for n in nodeids)
-        self.write(".claude/ralph/known-red.txt", body)
+        self.write("scripts/exec/known-red.txt", body)
 
     def run_gate(self, cap: int | None = None, **env_extra: str) -> GateRun:
         env = {k: v for k, v in os.environ.items()
@@ -170,7 +170,7 @@ class StubRepo:
         if cap is not None:
             env["BATCH_GATE_PYTEST_CAP"] = str(cap)
         env.update(env_extra)
-        gate = self.root / ".claude" / "exec" / "batch-gate"
+        gate = self.root / "scripts" / "exec" / "batch-gate"
         proc = subprocess.run(
             [BASH, gate.as_posix(), self.root.as_posix(), self.out.as_posix()],
             cwd=str(self.root), env=env, capture_output=True, text=True,
@@ -236,7 +236,7 @@ def _template_root(factory: pytest.TempPathFactory) -> pathlib.Path:
         repo.known_red()
         for name in ("check_sweep", "check_clauses", "redaction_sweep"):
             repo.write(f"tools/{name}.py", _TOOL_STUB)
-        exec_dir = root / ".claude" / "exec"
+        exec_dir = root / "scripts" / "exec"
         exec_dir.mkdir(parents=True, exist_ok=True)
         for src in (PY_WRAPPER, BATCH_GATE, REPORT):
             (exec_dir / src.name).write_bytes(src.read_bytes())
@@ -374,7 +374,7 @@ def _write_empty(s: StubRepo) -> None:
 def _write_e2e(s: StubRepo) -> None:
     _write_clean(s)
     s.write("tools/check_sweep.py", _E2E_SWEEP_STUB)
-    s.write(".claude/exec/worktree-known-red.txt",
+    s.write("scripts/exec/worktree-known-red.txt",
             "# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
 
 

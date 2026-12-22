@@ -134,7 +134,7 @@ API benchmarks completed without skips (`python benchmarks/api_bench.py --suite 
 
 # AI usage disclosure
 
-Fijera is written largely by AI coding agents (Claude Code and Gemini CLI), which
+Fijera is written largely by AI coding agents, which
 produced most of the transcription, tests, and documentation under human direction;
 commit trailers record which agent contributed each change. Trust rests on mechanical
 verification rather than on the agents: tests enforce provenance lines and ImageJ

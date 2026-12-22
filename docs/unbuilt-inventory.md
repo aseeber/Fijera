@@ -109,7 +109,7 @@ Fiji boundaries:
 
 ## 3. Branch-Level Refusals & Named Absences
 
-At Wave 45 (2026-12-15, `33095388`), the `port_barrier` census scanned 385 Python modules
+At Wave 45 (2026-12-15, `0d7ef38d`), the `port_barrier` census scanned 385 Python modules
 (8941 definitions) under `src/pyfiji` and found 81 definitions that can raise
 `NotTranscribed`. Of those, 8 refuse in their entire body and 73 refuse on particular
 branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). The
@@ -117,10 +117,10 @@ branches. Wave 11 had counted 83 definitions (8 whole-body, 75 branch-level). Th
 scope that always raises. Use the live call graph and docstring censuses for current
 counts and refusal paths.
 
-At `v0.6.0` (2026-12-18, `2989f9ce`) the census is unchanged from the update below: `385`
+At `v0.6.0` (2026-12-18, `ce9bf067`) the census is unchanged from the update below: `385`
 modules, `8,945` definitions, `75` refusing (`8` whole-body, `67` branch), barrier census
 `1165` built, `1800` refuses and `10` unresolved over `2,975` methods, and `silent_arms`
-lists `499` named absences across `163` files. The Wave 45 (`33095388`) figures above are
+lists `499` named absences across `163` files. The Wave 45 (`0d7ef38d`) figures above are
 the historical comparison.
 
 Post-Wave-45 update (Batch AF, Waves 82–85): the `port_barrier` census now scans `385` modules
@@ -148,14 +148,14 @@ its definition count rose `9,028 -> 9,036` (`+8` UI methods in `main_window`, `h
 `text_window`, for the desktop `Log` window and the queued `IJ.error` dialog). `75` definitions
 still raised `NotTranscribed` (`8` whole-body, `67` branch), and the barrier census stood at
 `1165` built, `1800` refuses and `10` unresolved over `2,975` methods, so both refusal pins held.
-Finalized Batch AO Tier-2 `batch-gate` (verifying Batch AM + AN + AO at `4e72eeda`): **`907 s`**
+Finalized Batch AO Tier-2 `batch-gate` (verifying Batch AM + AN + AO at `f0bcbb36`): **`907 s`**
 (`15m07s`, `20,675/20,675` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
 
 Batch `batch/overnight-polish` (Waves 112–115, 2026-12-18): the `port_barrier` census continues across
 `387` modules and rises `9,036 -> 9,122` definitions (`+12` API/ext exports across Waves 114–115),
 while Wave 112 retired 3 branch-level refusals (`75 -> 72` refusing definitions: `8` whole-body,
 `64` branch; barrier census `1165` built, `1800` refuses, `10` unresolved over `2,975` methods).
-Finalized `batch/overnight-polish` Tier-2 `batch-gate` (at `1445b78c`): **`918 s`** (`15m18s`,
+Finalized `batch/overnight-polish` Tier-2 `batch-gate` (at `94cead01`): **`918 s`** (`15m18s`,
 `20,770/20,770` reconciled tests, `0` unexpected reds, `PASS_WITH_KNOWN_REDS`).
 
 Batch `batch/daytime-finish` (Waves 116–118, 2026-12-19): the `port_barrier` census scans
@@ -163,7 +163,7 @@ Batch `batch/daytime-finish` (Waves 116–118, 2026-12-19): the `port_barrier` c
 barrier census `1165` built, `1801` refuses, `10` unresolved over `2,976` methods after Wave 117 added `StackWindow.apply_theme`).
 `tools/check_clauses.py` sweeps `60` tools (`792` clauses, `790` firing, `CLAUSE_DEBT = 2`,
 `NO_TEST_FIRST = 0`) after adding the `tools/menupopup.py` `findings()` seam.
-Finalized `batch/daytime-finish` Tier-2 `batch-gate` (at `9f230ade`): **`946 s`** (`15m46s`,
+Finalized `batch/daytime-finish` Tier-2 `batch-gate` (at `fa9cb1ca`): **`946 s`** (`15m46s`,
 `20,894/20,894` reconciled tests [`20,696 passed, 186 skipped, 12 failed`], `0` unexpected reds,
 `known_reds_now_passing: []`, `PASS_WITH_KNOWN_REDS`, exit `0`; Tier-1 `--tier1` `391` files:
 `11,787 passed, 136 skipped, 0 failed in 366.22s`).

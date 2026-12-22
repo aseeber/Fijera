@@ -692,21 +692,9 @@ def audit(cites: list[Citation] | None = None, pairs=None,
 # DEBT and not a licence, so the count moves in both directions -- red when it grows, and red
 # when it falls, because an unread pin is how a debt stops being one.
 #
-# **One entry, and it is the file that tells the agent to apply this rule.**
-# `.claude/ralph/PROMPT.md` points at bullet 4 of its own four-item list in the word order
-# this file may not write, which is correct today (the list and the sentence landed in one
-# commit, #269) and unanchored, so an
-# insertion above it retargets the sentence silently. #216 could not correct it: the Ralph
-# harness refuses an edit to its own prompt at the **permission layer**, to the one process
-# that would ever be reading this line. That is the same mechanism as the desktop refusal and
-# it is working as intended -- so the citation is named here rather than routed around, and the
-# `agent-decides` review queue is where a human takes it. Excluding `.claude/` from `tracked()`
-# was the other option and is `redaction_sweep`'s one forbidden exemption: the sweep would stop
-# reading the file nobody else checks.
-RULED: dict[str, tuple[int, str]] = {
-    ".claude/ralph/PROMPT.md": (
-        1, "the loop's own prompt, which the harness refuses to let the loop edit (#216)"),
-}
+# Zero live entries: the former harness prompt that owed one unanchored citation (#216) was
+# removed when the repository retired the old loop files, so the live debt is now zero.
+RULED: dict[str, tuple[int, str]] = {}
 
 
 def findings(a: dict | None = None, floor: int | None = None,

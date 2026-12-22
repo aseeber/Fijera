@@ -4,9 +4,9 @@
 
 Fijera (formerly PyFiji) is an independent desktop application and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the core engine inside Fiji — in pure Python on **PySide6** and **NumPy**, with **no Java, no JVM, no `pyimagej`, no `scyjava`, and no Bio-Formats**.
 
-Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom, MIT-compatible **33-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **169 public API functions**.
+Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom **33-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **169 public API functions**.
 
-> **Status: Alpha (`v0.6.0`).** Fijera is an independent open-source project and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Where an ImageJ 1.x command, option, or branch is not yet ported, Fijera raises `NotTranscribed` naming what is missing instead of guessing — see the [Unbuilt Inventory](unbuilt-inventory.md).
+> **Status: Alpha (`v0.6.0`).** Fijera is an independent source-available project (`MITNC-1.0`) and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Where an ImageJ 1.x command, option, or branch is not yet ported, Fijera raises `NotTranscribed` naming what is missing instead of guessing — see the [Unbuilt Inventory](unbuilt-inventory.md).
 
 ## What You Can Do with Fijera
 
@@ -33,7 +33,7 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 
 ## Frozen `v0.6.0` Validation Snapshot
 
-In the frozen `v0.6.0` validation snapshot (`2989f9ce`):
+In the frozen `v0.6.0` validation snapshot (`ce9bf067`):
 
 - **248/249** graded core IJ1 workflow steps pass (1 deliberate compression-7 refusal, 1 network-dependent step, 2 ungraded)
 - **240/240** in-repo `.ijm` regression macros pass (**14/14** selected macros matched against unmodified headless `ij-1.54p.jar`)

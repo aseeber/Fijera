@@ -6,7 +6,7 @@
 # files were briefed and the full gate found the other two -- this list is the whole set
 # known so far. Add a file here when a gate finds a pin outside it.
 #
-#   bash .claude/exec/pins-check          # run from the checkout root (main or a worktree)
+#   bash scripts/exec/pins-check          # run from the checkout root (main or a worktree)
 #
 # Exit 0 when every pin holds. Otherwise each red is printed; move its number (one line of
 # comment naming the batch), never the derivation.

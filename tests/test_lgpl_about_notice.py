@@ -59,7 +59,7 @@ def test_about_image_window_shows_lgpl_notice_without_mutating_image(app):
     resolved = _licenses_dir()
     assert resolved.is_dir()
     assert str(resolved) in text
-    assert "independent open-source project" in text.lower()
+    assert "independent source-available project" in text.lower()
     assert "not affiliated" in text.lower()
     assert "ImageJ" in text and "Fiji" in text
 
@@ -100,7 +100,7 @@ def test_normal_image_window_does_not_show_about_notice_footer(app):
     "licenses/GPL-3.0.txt",
 ])
 def test_license_and_notice_files_exist_and_are_non_empty(relpath):
-    """Required MIT, LGPLv3, GPLv3, and NOTICE files ship in the repository."""
+    """Required MITNC-1.0, LGPLv3, GPLv3, and NOTICE files ship in the repository."""
     path = ROOT / relpath
     assert path.is_file(), f"missing {relpath}"
     assert path.stat().st_size > 0, f"empty {relpath}"

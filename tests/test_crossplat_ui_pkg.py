@@ -49,7 +49,7 @@ def _make_synthetic_bundle(
         (bundle_dir / exe_name).write_bytes(b"binary-launcher")
 
     if not omit_top_license:
-        (internal / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+        (internal / "LICENSE").write_text("MIT + NO CLAUDE License (MITNC-1.0)\n", encoding="utf-8")
 
     for fname in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
         if fname != omit_license:
@@ -219,7 +219,7 @@ def test_verify_bundle_rejects_missing_executable_qt_lib_and_licenses(
     ofl_errs = mod.verify_bundle(no_ofl, platform=platform)
     assert any("OFL-1.1.txt" in e for e in ofl_errs), ofl_errs
 
-    # Missing top-level MIT LICENSE
+    # Missing top-level LICENSE
     no_mit = _make_synthetic_bundle(
         tmp_path / f"no_mit_{platform}", platform, omit_top_license=True
     )

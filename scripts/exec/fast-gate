@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tier-1 fast verification loop (<60-90s target) for daily briefs and PR iteration.
-# Uses THIS checkout/worktree's src/ via .claude/exec/py; leaves Tier-2 full-suite +
-# sweep ratchets to .claude/exec/batch-gate at batch/release close.
+# Uses THIS checkout/worktree's src/ via scripts/exec/py; leaves Tier-2 full-suite +
+# sweep ratchets to scripts/exec/batch-gate at batch/release close.
 #
-#   "C:\Program Files\Git\bin\bash.exe" .claude/exec/fast-gate [extra_pytest_paths...]
+#   "C:\Program Files\Git\bin\bash.exe" scripts/exec/fast-gate [extra_pytest_paths...]
 #
 # Equivalent Windows PowerShell invocation (from the worktree root):
 #   $env:PYTHONPATH = "$(Get-Location)\src"; Remove-Item Env:PYTHONUTF8 -ErrorAction SilentlyContinue

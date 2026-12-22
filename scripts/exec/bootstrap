@@ -7,7 +7,7 @@
 # second. The inputs are COPIED, never junctioned: `git worktree remove --force` follows
 # a junction and deletes the main checkout's build/.
 #
-#   bash <main checkout>/.claude/exec/bootstrap      # run once, from inside the worktree
+#   bash <main checkout>/scripts/exec/bootstrap      # run once, from inside the worktree
 set -euo pipefail
 
 norm() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi | tr 'A-Z' 'a-z'; }

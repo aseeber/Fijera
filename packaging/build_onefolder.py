@@ -233,7 +233,7 @@ def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[
         bundle_dir / "LICENSE",
     )
     if not any(p.is_file() for p in top_license_candidates):
-        errors.append(f"missing bundled MIT LICENSE under {bundle_dir}")
+        errors.append(f"missing bundled LICENSE under {bundle_dir}")
 
     return errors
 

@@ -189,7 +189,7 @@ def test_release_notes_and_imagesc_announcement_draft():
         "240/240",
         "153/240",
         "148/148",
-        "2989f9ce",
+        "ce9bf067",
         "packaging/conda-recipe/meta.yaml",
     ):
         assert expected in v060_text, f"docs/releases/v0.6.0.md missing {expected!r}"
@@ -351,7 +351,7 @@ def test_changelog_v060_precedes_v050_with_wave_markers():
         "381",
         "376 -> 381",
         "148/148",
-        "2989f9ce",
+        "ce9bf067",
         "np.errstate",
     ):
         assert marker in section, f"[0.6.0] missing {marker!r}"
@@ -391,7 +391,7 @@ def test_handover_and_scripting_reflect_wave_45():
         "`153/240`",
         "226 -> 3",
         "21 -> 13",
-        "33095388",
+        "0d7ef38d",
         "validate_scoreboard.py",
         "BATCH_GATE_PYTEST_CAP",
         "`293`",
@@ -424,7 +424,7 @@ def test_handover_and_scripting_reflect_wave_45():
         "parse_properties",
         "`148/148`",
         "`381`",
-        "2989f9ce",
+        "ce9bf067",
         "941 s",
         "`75`",
         "19,307/19,307",

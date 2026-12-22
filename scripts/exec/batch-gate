@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The full gate for a batch close. Writes everything to files; prints nothing you must watch.
 #
-#   bash .claude/exec/batch-gate <batch worktree> <output folder>
-#   e.g. bash F:/PyFiji/.claude/exec/batch-gate F:/PyFiji/.claude/worktrees/batch-2026-11-20 \
-#                                             F:/PyFiji/.scratch/batch-2026-11-20-gate
+#   bash scripts/exec/batch-gate <batch worktree> <output folder>
+#   e.g. bash F:/PyFiji/scripts/exec/batch-gate F:/PyFiji/.scratch/worktrees/batch-2026-11-20 \
+#                                               F:/PyFiji/.scratch/batch-2026-11-20-gate
 #
-# Runs, in the worktree, through .claude/exec/py:
+# Runs, in the worktree, through scripts/exec/py:
 #   pytest -q -rfE (with tests/test_launch_provenance.py ignored) and explicit
 #     batch_gate_report ledger + phase timing plugin;
 #   tools/check_sweep.py --check, tools/check_clauses.py --check, tools/redaction_sweep.py --check.
@@ -72,7 +72,7 @@ echo "total secs=$(( $(date +%s) - T0 ))" >> "$out/summary.txt"
 
 $py "$here_win/batch_gate_report.py" --reconcile "$out_win" \
     --pytest-cap "$pytest_cap" \
-    --known-red "$here_win/../ralph/known-red.txt" \
+    --known-red "$here_win/known-red.txt" \
     --known-red "$here_win/worktree-known-red.txt" >> "$out/summary.txt"
 gate_rc=$?
 

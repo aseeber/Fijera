@@ -14,8 +14,8 @@
 # home directory, the account name, the user folder), and nothing is committed unless a
 # check for those three patterns comes back empty.
 #
-#   bash .claude/exec/backup-planning            # copy, scrub, check, commit, push
-#   bash .claude/exec/backup-planning --no-push  # stop after the commit
+#   bash scripts/exec/backup-planning            # copy, scrub, check, commit, push
+#   bash scripts/exec/backup-planning --no-push  # stop after the commit
 set -euo pipefail
 
 push=1
@@ -45,7 +45,7 @@ fi
 
 # The copied folders start empty each time, so a file deleted from .scratch/ leaves the
 # backup too. Nothing else on the branch is touched.
-copied=(planning .claude/agents .claude/exec)
+copied=(planning scripts/agents scripts/exec)
 for d in "${copied[@]}"; do rm -rf "${wt:?}/$d"; done
 
 put() {  # put <destination dir on the branch> <files...>
@@ -77,9 +77,9 @@ for g in "$scratch"/batch-*-gate; do
     [ -d "$g" ] || continue
     put "planning/$(basename "$g")" "$g"/*.txt "$g"/check_*.log "$g"/redaction_sweep.log
 done
-put .claude/agents      "$main"/.claude/agents/pyfiji-*.md
-put .claude/exec        "$main"/.claude/exec/bootstrap "$main"/.claude/exec/py \
-                        "$main"/.claude/exec/backup-planning "$main"/.claude/exec/BRIEF.md
+put scripts/agents      "$main"/scripts/agents/pyfiji-*.md
+put scripts/exec        "$main"/scripts/exec/bootstrap "$main"/scripts/exec/py \
+                        "$main"/scripts/exec/backup-planning "$main"/scripts/exec/BRIEF.md
 
 cat > "$wt/planning/README.md" <<'EOF'
 # Planning backup
@@ -91,13 +91,13 @@ than one disk. This branch is cut from `main` and is never merged back into it.
   these files as `.scratch/...` refer to that working copy. To restore, copy this folder's
   contents back to `.scratch/` (reports go to `.scratch/stocktake/reports/`, probes to
   `.scratch/stocktake/`). `workflows/scoreboard.json` is left out: `run.py` rewrites it.
-- `.claude/agents/` and `.claude/exec/` are copies of the untracked agent definitions and
+- `scripts/agents/` and `scripts/exec/` are copies of the agent definitions and
   scripts. Their real home is `main`, once a batch that carries them lands.
 
 Start with `planning/endgame-plan.md`. Home-directory paths and the account name were
 replaced on the way in, so some paths here read `~/...` and some sentences say "the owner".
 
-Refresh with `bash .claude/exec/backup-planning` from the main checkout.
+Refresh with `bash scripts/exec/backup-planning` from the main checkout.
 EOF
 
 # Scrub what was copied, by the three rules of tools/redaction_sweep.py.
@@ -127,8 +127,6 @@ else
         echo
         echo "Working planning files copied from the git-ignored .scratch/ folder, with the"
         echo "agent definitions and scripts. Not for merging into main."
-        echo
-        echo "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
     } > "$msg"
     git -C "$wt" commit -q -F "$msg"
     rm -f "$msg"

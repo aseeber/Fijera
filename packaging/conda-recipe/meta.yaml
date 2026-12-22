@@ -60,8 +60,9 @@ about:
     Fijera (formerly PyFiji) is an independent, pure-Python reimplementation of
     ImageJ 1.x with a Fiji-style desktop GUI (PySide6) and a zero-copy NumPy API,
     with no JVM.
-  license: MIT
-  license_family: MIT
+  # MIT + NO CLAUDE License (MITNC-1.0); source-available, not OSI-approved.
+  license: LicenseRef-MITNC-1.0
+  license_family: OTHER
   license_file:
     - LICENSE
     - licenses/NOTICE.md

@@ -118,7 +118,7 @@ def test_validation_docs_agree_with_portable_manifest_and_v060_snapshot():
     assert f"**{active} / {active} `MATCH_EXACT`**" in text["bench"]
     assert f"{active}/{active} portable 3-jar CI specs" in text["readme"]
     for name in ("validation", "bench", "inventory"):
-        assert "2989f9ce" in text[name]
+        assert "ce9bf067" in text[name]
     assert "153/240" in text["validation"]
     assert "153 exact matches" in text["readme"]
     assert "Opener.java:871" in text["bench"]

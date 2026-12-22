@@ -5,8 +5,8 @@
 # `python -m pytest` inside a worktree imports the main checkout's code and grades the
 # wrong tree without saying so. This wrapper puts the current checkout first.
 #
-#   bash .claude/exec/py -m pytest tests/test_roi.py -q
-#   bash .claude/exec/py tools/command_survey.py --pane backlog
+#   bash scripts/exec/py -m pytest tests/test_roi.py -q
+#   bash scripts/exec/py tools/command_survey.py --pane backlog
 set -euo pipefail
 
 top="$(git rev-parse --show-toplevel)"

@@ -275,7 +275,7 @@ def test_session_info_image_metadata_and_export_report_roundtrip(tmp_path: pathl
     citation = info["citation"]
     assert isinstance(citation, dict)
     assert citation["title"] == "Fijera"
-    assert citation["license"] == "MIT"
+    assert citation["license-url"] == "https://github.com/aseeber/Fijera/blob/main/LICENSE"
     assert citation["authors"]
 
     blobs = api.sample_image("blobs")

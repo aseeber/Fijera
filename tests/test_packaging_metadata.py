@@ -19,7 +19,7 @@ PY_TYPED_MARKERS = (
 EXPECTED_SDIST_EXCLUDES = {
     "docs/wayfinder/**/*.png",
     "paper",
-    ".claude",
+    "scripts",
     ".codex",
     "AGENTS.md",
     "hel1.tif",
@@ -72,11 +72,13 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
     keywords = project.get("keywords")
     assert isinstance(keywords, list) and {"ImageJ", "Fiji", "microscopy"} <= set(keywords)
 
+    assert project.get("license") == "LicenseRef-MITNC-1.0"
+    assert project.get("license-files") == ["LICENSE"]
     classifiers = project.get("classifiers")
     assert isinstance(classifiers, list) and classifiers
     assert len(classifiers) == len(set(classifiers)), "duplicate entries in project.classifiers"
+    assert "License :: OSI Approved :: MIT License" not in classifiers
     assert {
-        "License :: OSI Approved :: MIT License",
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.10",

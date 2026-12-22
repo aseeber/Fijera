@@ -33,7 +33,7 @@ def test_format_citation_bibtex_from_repo_cff() -> None:
     assert "title = {Fijera}" in out
     assert f"version = {{{pyfiji.__version__}}}" in out
     assert "url = {https://github.com/aseeber/Fijera}" in out
-    assert "license = {MIT}" in out
+    assert "license = {LicenseRef-MITNC-1.0}" in out
     # Repo CITATION.cff lacks date-released: year must be omitted, never empty.
     assert "year" not in out
     assert "{}" not in out
@@ -47,7 +47,7 @@ def test_format_citation_text_from_repo_cff() -> None:
     assert expected_author in out
     assert "Fijera" in out
     assert f"version {pyfiji.__version__}" in out
-    assert "MIT License" in out
+    assert "LicenseRef-MITNC-1.0 License" in out
     assert "https://github.com/aseeber/Fijera" in out
     assert "()" not in out
 

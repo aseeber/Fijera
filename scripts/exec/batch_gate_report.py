@@ -1,4 +1,4 @@
-"""Evidence and verdict for `.claude/exec/batch-gate`.
+"""Evidence and verdict for `scripts/exec/batch-gate`.
 
 Two roles in one file, so the format the plugin writes and the format the reconciler
 reads cannot drift apart:

@@ -1,7 +1,7 @@
 # Tests that are red in ANY fresh git worktree on a clean main, for reasons of the checkout
 # and not of the code. Measured 2026-11-12: each was re-run on a detached worktree of main
-# 35b1022 and failed there too. They are nobody's brief; compare against this list AND
-# .claude/ralph/known-red.txt before owning a red. In the main checkout itself they may pass.
+# 038ea39 and failed there too. They are nobody's brief; compare against this list AND
+# scripts/exec/known-red.txt before owning a red. In the main checkout itself they may pass.
 #
 # One id per line; text after the id is ignored.
 

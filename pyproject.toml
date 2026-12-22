@@ -7,7 +7,8 @@ name = "fijera"
 version = "0.6.0"
 description = "Fijera — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI and bioimaging suite"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "A. Seeber" }]
 keywords = [
@@ -21,7 +22,6 @@ keywords = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -167,7 +167,7 @@ force-include = { "licenses" = "pyfiji/licenses" }
 exclude = [
     "docs/wayfinder/**/*.png",
     "paper",
-    ".claude",
+    "scripts",
     ".codex",
     "AGENTS.md",
     "hel1.tif",

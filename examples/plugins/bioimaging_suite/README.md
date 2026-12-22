@@ -1,6 +1,6 @@
 # PyFiji Bioimaging GUI Plugin Suite (`bioimaging_suite`)
 
-Optional, cleanroom MIT-licensed Layer-B GUI plugin pack exposing PyFiji's pure-NumPy bioimaging algorithms under **`Plugins ▸ PyFiji Bioimaging`**.
+Optional, cleanroom MITNC-1.0-licensed Layer-B GUI plugin pack exposing PyFiji's pure-NumPy bioimaging algorithms under **`Plugins ▸ PyFiji Bioimaging`**.
 
 All eight commands use standard ImageJ `GenericDialog` dialogs with underscore-joined macro keys and `macro.get_options()` injection, so they work identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run`, and `--batch` headlessly with **zero `PySide6` imports**.
 

@@ -10,7 +10,7 @@ authors:
   - family-names: "Seeber"
     given-names: "Andrew"
 repository-code: "https://github.com/aseeber/Fijera"
-license: MIT
+license-url: "https://github.com/aseeber/Fijera/blob/main/LICENSE"
 keywords:
   - ImageJ
   - Fiji

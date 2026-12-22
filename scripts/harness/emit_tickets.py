@@ -12,16 +12,15 @@ rank, and every figure in a body it writes is read off the same functions `--pan
 prints from -- so a body that disagrees with the pane is a bug here rather than a second
 opinion about the backlog.
 
-**It lives in `.claude/ralph/` and not in `tools/` on purpose.** A new `tools/*.py` containing
-the literal "--check" joins `check_sweep`'s population and owes CLAUDE.md's running total a
-correction in the same commit. This is loop infrastructure, like `frontier.ps1`: it grades
+**It lives in `scripts/harness/` and not in `tools/` on purpose.** A new `tools/*.py` containing
+the literal "--check" joins `check_sweep`'s population. This is harness infrastructure: it grades
 nothing and measures nothing.
 
 Run it with the venv -- `pyfiji_rows()` builds a real menu bar, and bare Python here has no
 PySide6:
 
-    .venv/Scripts/python.exe .claude/ralph/emit_tickets.py             # dry run, the default
-    .venv/Scripts/python.exe .claude/ralph/emit_tickets.py --limit 8 --apply
+    .venv/Scripts/python.exe scripts/harness/emit_tickets.py             # dry run, the default
+    .venv/Scripts/python.exe scripts/harness/emit_tickets.py --limit 8 --apply
 
 **Waves, not the whole queue.** A 96-ticket frontier makes the prompt's priority ordering
 meaningless -- every choice looks alike -- and it fixes today's queue in amber while the
@@ -151,7 +150,7 @@ def body_for(key, ticket, backlog_total):
            "<!-- " + MARK + "-rows: " + str(n) + " -->",
            "<!-- " + MARK + "-paths: " + joined + " -->", ""]
     out += [
-        "Part of #140. **Generated** by `.claude/ralph/emit_tickets.py` from "
+        "Part of #140. **Generated** by `scripts/harness/emit_tickets.py` from "
         "`tools/command_survey.py --pane tickets`, which owns this queue and its unit "
         "([#142](https://github.com/aseeber/PyFiji/issues/142)).",
         "",

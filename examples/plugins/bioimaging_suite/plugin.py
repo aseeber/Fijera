@@ -1,6 +1,6 @@
 """NOT A TRANSCRIPTION — cleanroom Layer-B Bioimaging GUI Plugin Pack for PyFiji.
 
-Optional MIT-licensed plugin suite exposing eight pure-NumPy Layer-B bioimaging
+Optional MITNC-1.0-licensed plugin suite exposing eight pure-NumPy Layer-B bioimaging
 workflows under `Plugins>PyFiji Bioimaging`:
 
   1. `DeconvolutionPlugin` — 2D/3D Richardson-Lucy (with optional TV regularization

@@ -241,7 +241,7 @@ TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
 #: The commit whose `command-effects.tsv` this reference replaced. It is the other arm of the
 #: natural experiment, and it is named rather than copied into the tree: `git show` is how
 #: `caution_numbers` already reads a committed past state.
-OLD_REF = "82ea8ce"
+OLD_REF = "72eb309"
 
 #: The row of the old reference's env table that says the sweep resumed, and the field both
 #: current halves must read 0 on. A resume boundary is a precondition change nothing else records.

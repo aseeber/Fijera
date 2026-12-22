@@ -45,7 +45,7 @@ src/pyfiji/fiji_bridge_rows.tsv -text
 LICENSE -text
 .github/workflows/*.yml -text
 .github/dependabot.yml -text
-.claude/exec/* -text
+scripts/exec/* -text
 licenses/*.txt -text
 licenses/*.md -text
 docs/python-api.md -text

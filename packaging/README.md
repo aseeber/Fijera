@@ -1,6 +1,6 @@
 # Packaging Fijera (formerly PyFiji)
 
-Fijera is licensed under the MIT License (`LICENSE`) and ships Qt via `PySide6-Essentials`
+Fijera is licensed under the MIT + NO CLAUDE License (`MITNC-1.0`, `LICENSE`) and ships Qt via `PySide6-Essentials`
 under LGPLv3 (`licenses/NOTICE.md`, `licenses/LGPL-3.0.txt`, `licenses/GPL-3.0.txt`).
 Per [ADR 0004](../docs/adr/0004-lgpl-compliance.md), standalone binaries are always built
 as a **one-folder** (`COLLECT`) distribution so the Qt shared libraries stay replaceable on
