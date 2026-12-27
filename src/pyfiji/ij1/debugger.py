@@ -14,6 +14,7 @@ or scripted command sequences without spawning background GUI threads.
 from __future__ import annotations
 
 import inspect
+import math
 import time
 from collections.abc import Callable, Iterable, Iterator
 from typing import Any
@@ -51,6 +52,39 @@ _TYPE_NAMES: dict[int, str] = {
     variable_module.STRING: "string",
 }
 
+_SAFE_WATCH_FUNCS: dict[str, Any] = {
+    "abs": abs,
+    "round": round,
+    "min": min,
+    "max": max,
+    "len": len,
+    "lengthOf": len,
+    "int": int,
+    "float": float,
+    "str": str,
+    "bool": bool,
+    "sqrt": math.sqrt,
+    "pow": pow,
+    "floor": math.floor,
+    "ceil": math.ceil,
+}
+
+
+def resolve_debug_mode(mode: str | int) -> int:
+    """Resolve a mode integer or string alias (`'trace'`, `'step'`, ...) to a `Debugger` constant."""
+    if isinstance(mode, bool):
+        raise ValueError(f"Unknown debug mode: {mode!r}")
+    if isinstance(mode, int):
+        if NOT_DEBUGGING <= mode <= RUN_TO_CARET:
+            return mode
+        raise ValueError(f"Unknown debug mode: {mode!r}")
+    if isinstance(mode, str):
+        key = mode.strip().lower()
+        if key in _MODE_ALIASES:
+            return _MODE_ALIASES[key]
+        raise ValueError(f"Unknown debug mode: {mode!r}")
+    raise TypeError(f"Unsupported debug mode type: {type(mode).__name__}")
+
 
 def _extract_variable_value(var) -> tuple[Any, str]:
     """Return `(python_value, type_name)` for an `ij1.variable.Variable`."""
@@ -74,14 +108,21 @@ def _extract_variable_value(var) -> tuple[Any, str]:
     return var.get_value(), "number"
 
 
-def _evaluate_expression_condition(expr: str, interp, variables: list[dict[str, Any]]) -> bool:
-    """Evaluate a simple condition expression against the current macro variables."""
+def _evaluate_expression_value(expr: str, variables: list[dict[str, Any]]) -> Any:
+    """Evaluate a sandboxed expression against current macro variables."""
     env: dict[str, Any] = {entry["name"]: entry["value"] for entry in variables}
+    env.update(_SAFE_WATCH_FUNCS)
     env["true"] = True
     env["false"] = False
     env["NaN"] = float("nan")
+    env["PI"] = math.pi
+    return eval(expr, {"__builtins__": {}}, env)
+
+
+def _evaluate_expression_condition(expr: str, interp, variables: list[dict[str, Any]]) -> bool:
+    """Evaluate a simple condition expression against the current macro variables."""
     try:
-        return bool(eval(expr, {"__builtins__": {}}, env))
+        return bool(_evaluate_expression_value(expr, variables))
     except Exception:
         return False
 
@@ -120,9 +161,13 @@ class MacroDebugger:
         breakpoints: Iterable[int] | None = None,
         run_to_line: int = 0,
         expression: Callable[..., bool] | str | None = None,
+        watch: Iterable[str] | None = None,
+        max_steps: int | None = None,
         trace_delay_ms: float = 0.0,
         fast_trace_delay_ms: float = 0.0,
     ) -> None:
+        if max_steps is not None and int(max_steps) < 0:
+            raise ValueError("max_steps must be >= 0")
         self.editor = editor
         self.mode: int = int(mode)
         self.step_callback = step_callback
@@ -132,12 +177,15 @@ class MacroDebugger:
         self.breakpoints: set[int] = {int(line) for line in (breakpoints or ())}
         self.run_to_line: int = int(run_to_line)
         self.expression = expression
+        self.watch: list[str] = [str(w) for w in (watch or ())]
+        self.max_steps: int | None = int(max_steps) if max_steps is not None else None
         self.trace_delay_ms: float = float(trace_delay_ms)
         self.fast_trace_delay_ms: float = float(fast_trace_delay_ms)
 
         self.previous_line: int = 0
         self.aborted: bool = False
         self.finished: bool = False
+        self.max_steps_reached: bool = False
         self.events: list[dict[str, Any]] = []
         self.lines_visited: list[int] = []
         self.current_line: int = 0
@@ -244,6 +292,55 @@ class MacroDebugger:
                 "display": repr(var),
             })
         return entries
+
+    def evaluate_watch(
+        self,
+        expr: str,
+        interp=None,
+        *,
+        variables: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate one watch expression against current macro variables."""
+        if variables is None:
+            target = interp if interp is not None else self._interp
+            variables = self.get_variables(target)
+        try:
+            value = _evaluate_expression_value(expr, variables)
+            return {"expression": expr, "value": value, "ok": True}
+        except Exception as exc:
+            return {"expression": expr, "error": str(exc), "ok": False}
+
+    def evaluate_watches(
+        self,
+        interp=None,
+        *,
+        variables: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate all configured `self.watch` expressions."""
+        if not self.watch:
+            return {}
+        if variables is None:
+            target = interp if interp is not None else self._interp
+            variables = self.get_variables(target)
+        results: dict[str, Any] = {}
+        for expr in self.watch:
+            res = self.evaluate_watch(expr, interp, variables=variables)
+            results[expr] = res["value"] if res["ok"] else {"error": res["error"]}
+        return results
+
+    def get_state(self, interp=None) -> dict[str, Any]:
+        """Return a snapshot of debugger state (`mode`, `current_line`, `breakpoints`, `variables`)."""
+        target = interp if interp is not None else self._interp
+        return {
+            "mode": self.mode,
+            "current_line": self.current_line,
+            "breakpoints": self.get_breakpoints(),
+            "aborted": self.aborted,
+            "finished": self.finished,
+            "max_steps_reached": self.max_steps_reached,
+            "steps": len(self.events),
+            "variables": self.get_variables(target),
+        }
 
     # -- Debugger hook -------------------------------------------------------
 
@@ -420,19 +517,26 @@ class MacroDebugger:
             self.previous_line = 0
             return 0
 
+        if self.max_steps is not None and len(self.events) >= self.max_steps:
+            self.max_steps_reached = True
+            self.abort(interp)
+            return 0
+
         self.previous_line = n                                    # :1731
         self.current_line = n
         self.lines_visited.append(n)
         self._highlight_editor_line(n)
 
         variables = self.get_variables(interp)
-        event = {
+        event: dict[str, Any] = {
             "line": n,
             "mode": mode,
             "variables": variables,
             "breakpoint": breakpoint_hit,
             "interp": interp,
         }
+        if self.watch:
+            event["watches"] = self.evaluate_watches(interp, variables=variables)
         self.events.append(event)
 
         handled = self._next_scripted_command(event, interp)

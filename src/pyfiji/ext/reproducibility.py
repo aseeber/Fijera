@@ -16,6 +16,7 @@ aligned with QUAREP-LiMi microscopy reporting recommendations (#665 Phase 3):
 """
 from __future__ import annotations
 
+import contextvars
 import datetime
 import importlib
 import importlib.metadata
@@ -40,10 +41,12 @@ from pyfiji.ij1.image_plus import (
 )
 
 __all__ = [
+    "ProvenanceRecorder",
     "export_report",
     "format_citation",
     "generate_methods_text",
     "image_metadata",
+    "record_provenance",
     "session_info",
 ]
 
@@ -726,3 +729,323 @@ def generate_methods_text(
 
     sentences.append("Reporting follows QUAREP-LiMi recommendations.")
     return " ".join(sentences)
+
+
+def write_methods_bundle(
+    methods_path: str | os.PathLike[str],
+    *,
+    images: Iterable[ImagePlus] | ImagePlus | None = None,
+    steps: Iterable[str | Mapping[str, Any]] | None = None,
+    extra: Mapping[str, Any] | None = None,
+    citation_style: str = "bibtex",
+    clock: Callable[[], datetime.datetime] | None = None,
+) -> pathlib.Path:
+    """Write QUAREP-LiMi Methods prose and software citation to `methods_path` (UTF-8 LF)."""
+    prose = generate_methods_text(images=images, steps=steps, extra=extra, clock=clock)
+    bib = format_citation(style=citation_style)
+    out_path = pathlib.Path(methods_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    rendered = (
+        f"Methods\n"
+        f"-------\n"
+        f"{prose}\n\n"
+        f"Citation ({citation_style})\n"
+        f"-----------------\n"
+        f"{bib}\n"
+    )
+    out_path.write_bytes(rendered.encode("utf-8"))
+    return out_path
+
+
+def _summarize_provenance_value(val: Any, *, _depth: int = 0) -> Any:
+    """Convert step arguments/results into bounded JSON-safe provenance summaries."""
+    if isinstance(val, np.generic):
+        val = val.item()
+    if isinstance(val, float) and not math.isfinite(val):
+        return None
+    if val is None or isinstance(val, (bool, int, float, str)):
+        return val
+    if isinstance(val, os.PathLike):
+        return os.fspath(val)
+    if isinstance(val, ImagePlus):
+        return {
+            "type": "ImagePlus",
+            "title": str(val.title or ""),
+            "shape": [int(d) for d in val.planes.shape],
+            "dtype": str(val.planes.dtype),
+        }
+    if isinstance(val, np.ndarray):
+        return {
+            "type": "ndarray",
+            "shape": [int(d) for d in val.shape],
+            "dtype": str(val.dtype),
+        }
+    if _depth >= 3:
+        return repr(val)
+    if isinstance(val, Mapping):
+        return {
+            str(k): _summarize_provenance_value(v, _depth=_depth + 1)
+            for k, v in val.items()
+        }
+    if isinstance(val, (list, tuple)):
+        if len(val) > 16:
+            return {
+                "type": type(val).__name__,
+                "length": len(val),
+                "sample": [_summarize_provenance_value(v, _depth=_depth + 1) for v in val[:5]],
+            }
+        return [_summarize_provenance_value(v, _depth=_depth + 1) for v in val]
+    return {"type": type(val).__name__, "repr": repr(val)}
+
+
+class ProvenanceRecorder:
+    """Context-managed provenance recorder for QUAREP-LiMi steps and images."""
+
+    def __init__(
+        self,
+        title: str = "Fijera Analysis",
+        *,
+        steps: Iterable[str | Mapping[str, Any]] | None = None,
+        report_path: str | os.PathLike[str] | None = None,
+        methods_path: str | os.PathLike[str] | None = None,
+        clock: Callable[[], datetime.datetime] | None = None,
+    ) -> None:
+        self.title = str(title)
+        self.steps: list[dict[str, Any]] = []
+        if steps is not None:
+            if isinstance(steps, (str, bytes, Mapping)):
+                raise TypeError("steps must be an iterable of strings or mappings, not str/bytes/Mapping")
+            for item in steps:
+                if isinstance(item, str):
+                    self.steps.append({"name": item})
+                elif isinstance(item, Mapping):
+                    self.steps.append(dict(item))
+                else:
+                    raise TypeError(f"Each step must be a string or mapping, got {type(item).__name__}")
+        self.images: list[ImagePlus] = []
+        self._image_ids: set[int] = set()
+        self._report_path = pathlib.Path(report_path) if report_path is not None else None
+        self._methods_path = pathlib.Path(methods_path) if methods_path is not None else None
+        self._clock = clock
+        self._tokens: list[contextvars.Token[tuple[ProvenanceRecorder, ...]]] = []
+
+    def add_image(self, imp: ImagePlus) -> None:
+        """Register an `ImagePlus` once in order of appearance."""
+        if isinstance(imp, ImagePlus) and id(imp) not in self._image_ids:
+            self._image_ids.add(id(imp))
+            self.images.append(imp)
+
+    def _collect_images(self, obj: Any, *, _depth: int = 0) -> None:
+        if obj is None or _depth > 3:
+            return
+        if isinstance(obj, ImagePlus):
+            self.add_image(obj)
+            return
+        if isinstance(obj, Mapping):
+            for v in obj.values():
+                self._collect_images(v, _depth=_depth + 1)
+            return
+        if isinstance(obj, (list, tuple)):
+            for item in obj:
+                self._collect_images(item, _depth=_depth + 1)
+
+    def record_step(
+        self,
+        name: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        inputs: Any = None,
+        outputs: Any = None,
+        elapsed_ms: float | None = None,
+        images: Iterable[ImagePlus] | ImagePlus | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Record a single analysis step and any associated `ImagePlus` instances."""
+        self._collect_images(images)
+        self._collect_images(inputs)
+        self._collect_images(outputs)
+
+        now = (
+            self._clock()
+            if self._clock is not None
+            else datetime.datetime.now(datetime.timezone.utc)
+        )
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=datetime.timezone.utc)
+        else:
+            now = now.astimezone(datetime.timezone.utc)
+        timestamp_utc = now.isoformat().replace("+00:00", "Z")
+
+        entry: dict[str, Any] = {
+            "name": str(name),
+            "timestamp_utc": timestamp_utc,
+        }
+        if params is not None:
+            entry["params"] = _summarize_provenance_value(dict(params))
+        if elapsed_ms is not None:
+            entry["elapsed_ms"] = round(float(elapsed_ms), 3)
+        if metadata is not None:
+            entry["metadata"] = _summarize_provenance_value(dict(metadata))
+
+        self.steps.append(entry)
+        return entry
+
+    def __enter__(self) -> ProvenanceRecorder:
+        stack = _PROVENANCE_STACK.get()
+        token = _PROVENANCE_STACK.set((*stack, self))
+        self._tokens.append(token)
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if self._tokens:
+            _PROVENANCE_STACK.reset(self._tokens.pop())
+        if exc_type is None and (self._report_path is not None or self._methods_path is not None):
+            self.export(self._report_path, methods_path=self._methods_path)
+
+    def to_report(
+        self,
+        *,
+        extra: Mapping[str, Any] | None = None,
+        clock: Callable[[], datetime.datetime] | None = None,
+    ) -> dict[str, Any]:
+        """Return a QUAREP-LiMi-aligned report dict for this provenance session."""
+        merged_extra: dict[str, Any] = {
+            "title": self.title,
+            "steps": list(self.steps),
+        }
+        if extra is not None:
+            if not isinstance(extra, Mapping):
+                raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+            merged_extra.update(extra)
+        return {
+            "schema": "pyfiji.quarep-limi/v1",
+            "session": session_info(clock=clock or self._clock),
+            "images": [image_metadata(imp) for imp in self.images],
+            "extra": merged_extra,
+        }
+
+    def methods_text(
+        self,
+        *,
+        extra: Mapping[str, Any] | None = None,
+        clock: Callable[[], datetime.datetime] | None = None,
+    ) -> str:
+        """Return deterministic QUAREP-LiMi Methods prose for recorded images and steps."""
+        merged_extra: dict[str, Any] = {"title": self.title}
+        if extra is not None:
+            if not isinstance(extra, Mapping):
+                raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+            merged_extra.update(extra)
+        return generate_methods_text(
+            images=self.images,
+            steps=self.steps,
+            extra=merged_extra,
+            clock=clock or self._clock,
+        )
+
+    def citation(
+        self,
+        *,
+        style: str = "bibtex",
+        cff_path: str | os.PathLike[str] | None = None,
+    ) -> str:
+        """Return software citation in `"bibtex"` or `"text"` format."""
+        return format_citation(style=style, cff_path=cff_path)
+
+    def export(
+        self,
+        report_path: str | os.PathLike[str] | None = None,
+        *,
+        methods_path: str | os.PathLike[str] | None = None,
+        extra: Mapping[str, Any] | None = None,
+        clock: Callable[[], datetime.datetime] | None = None,
+    ) -> dict[str, pathlib.Path]:
+        """Write JSON provenance report and/or QUAREP-LiMi Methods + BibTeX file."""
+        use_clock = clock or self._clock
+        written: dict[str, pathlib.Path] = {}
+
+        if report_path is not None:
+            merged_extra: dict[str, Any] = {
+                "title": self.title,
+                "steps": list(self.steps),
+            }
+            if extra is not None:
+                if not isinstance(extra, Mapping):
+                    raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+                merged_extra.update(extra)
+            written["report"] = export_report(
+                report_path,
+                images=self.images,
+                extra=merged_extra,
+                clock=use_clock,
+            )
+
+        if methods_path is not None:
+            methods_extra: dict[str, Any] = {"title": self.title}
+            if extra is not None:
+                if not isinstance(extra, Mapping):
+                    raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+                methods_extra.update(extra)
+            written["methods"] = write_methods_bundle(
+                methods_path,
+                images=self.images,
+                steps=self.steps,
+                extra=methods_extra,
+                clock=use_clock,
+            )
+
+        return written
+
+
+_PROVENANCE_STACK: contextvars.ContextVar[tuple[ProvenanceRecorder, ...]] = contextvars.ContextVar(
+    "pyfiji_provenance_stack",
+    default=(),
+)
+
+
+def active_provenance() -> ProvenanceRecorder | None:
+    """Return the innermost active `ProvenanceRecorder`, or `None` if inactive."""
+    stack = _PROVENANCE_STACK.get()
+    return stack[-1] if stack else None
+
+
+def _record_provenance_step(
+    name: str,
+    *,
+    params: Mapping[str, Any] | None = None,
+    inputs: Any = None,
+    outputs: Any = None,
+    elapsed_ms: float | None = None,
+    images: Iterable[ImagePlus] | ImagePlus | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> bool:
+    """Record a step into the active `record_provenance()` context if one is active."""
+    rec = active_provenance()
+    if rec is None:
+        return False
+    rec.record_step(
+        name,
+        params=params,
+        inputs=inputs,
+        outputs=outputs,
+        elapsed_ms=elapsed_ms,
+        images=images,
+        metadata=metadata,
+    )
+    return True
+
+
+def record_provenance(
+    title: str = "Fijera Analysis",
+    *,
+    steps: Iterable[str | Mapping[str, Any]] | None = None,
+    report_path: str | os.PathLike[str] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+) -> ProvenanceRecorder:
+    """Return a context manager that records Layer-B provenance steps and images."""
+    return ProvenanceRecorder(
+        title=title,
+        steps=steps,
+        report_path=report_path,
+        methods_path=methods_path,
+    )

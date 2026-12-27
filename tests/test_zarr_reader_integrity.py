@@ -241,18 +241,45 @@ def test_v3_codec_order_is_validated_before_allocation(
 @pytest.mark.parametrize(
     "codecs",
     [
-        [{"name": "sharding_indexed", "configuration": {"chunk_shape": [1, 1], "codecs": [_bytes_codec()]}}],
-        [_bytes_codec(), {"name": "crc32c"}],
-        [_bytes_codec(), {"name": "zstd", "configuration": {"level": 0}}],
-        [_bytes_codec(), {"name": "blosc", "configuration": {"cname": "lz4"}}],
+        [_bytes_codec(), {"name": "zfp"}],
+        [{"name": "delta"}, _bytes_codec()],
+        [_bytes_codec(), {"name": "lzma", "configuration": {"format": "raw"}}],
+        [{"name": "sharding_indexed", "configuration": {"chunk_shape": [1, 1], "codecs": [_bytes_codec(), {"name": "zfp"}]}}],
         # An unsupported codec is handed off even when the rest of the chain is malformed.
-        [_transpose([0, 0]), {"name": "sharding_indexed"}],
+        [_transpose([0, 0]), {"name": "zfp"}],
     ],
 )
 def test_v3_unsupported_codec_is_refused_before_allocation(tmp_path: pathlib.Path, codecs: list[Any]) -> None:
     store = _write_v3(tmp_path / "u.zarr", shape=HUGE, chunks=[1, 1], data_type="uint8", codecs=codecs)
     with pytest.raises(readers._UnsupportedPureZarrCodec):
         readers._read_pure_zarr_v3_array(store)
+
+
+def test_v3_zstd_and_blosc_without_runtime_compressor_refused_before_allocation(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for mod in (
+        "compression.zstd",
+        "zstandard",
+        "numcodecs",
+        "numcodecs.zstd",
+        "numcodecs.blosc",
+        "numcodecs.lz4",
+        "blosc",
+        "blosc2",
+        "lz4",
+        "lz4.block",
+        "imagecodecs",
+        "pyzstd",
+    ):
+        monkeypatch.setitem(sys.modules, mod, None)
+    for codecs in (
+        [_bytes_codec(), {"name": "zstd", "configuration": {"level": 0}}],
+        [_bytes_codec(), {"name": "blosc", "configuration": {"cname": "lz4"}}],
+    ):
+        store = _write_v3(tmp_path / "opt.zarr", shape=HUGE, chunks=[1, 1], data_type="uint8", codecs=codecs)
+        with pytest.raises(readers._UnsupportedPureZarrCodec):
+            readers._read_pure_zarr_v3_array(store)
 
 
 def test_v3_truncated_chunk_is_reported(tmp_path: pathlib.Path) -> None:
@@ -296,8 +323,7 @@ def test_v2_fortran_order_edge_chunks_with_zlib(tmp_path: pathlib.Path) -> None:
     ("compressor", "filters"),
     [
         (None, [{"id": "delta", "dtype": "<u2"}]),
-        ({"id": "blosc", "cname": "lz4", "clevel": 5, "shuffle": 1}, None),
-        ({"id": "zstd", "level": 1}, None),
+        ({"id": "zfp", "mode": 4, "tolerance": 0.01}, None),
         ({"id": "lzma", "format": 3, "filters": [{"id": 33}]}, None),
     ],
 )
@@ -346,15 +372,15 @@ def _install_fake_zarr(monkeypatch: pytest.MonkeyPatch, data: np.ndarray, attrs:
     return opened
 
 
-def test_open_zarr_v2_blosc_falls_back_to_external_zarr(
+def test_open_zarr_v2_unsupported_falls_back_to_external_zarr(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = _write_v2(
-        tmp_path / "blosc.zarr",
+        tmp_path / "zfp.zarr",
         shape=HUGE,
         chunks=[1, 1],
         dtype="<u2",
-        compressor={"id": "blosc", "cname": "zstd"},
+        compressor={"id": "zfp", "mode": 4},
         attrs={},
     )
     data = np.arange(12, dtype=np.uint16).reshape(3, 4)
@@ -365,15 +391,15 @@ def test_open_zarr_v2_blosc_falls_back_to_external_zarr(
     np.testing.assert_array_equal(api.to_numpy(imp), data)
 
 
-def test_open_zarr_v3_sharding_falls_back_to_external_zarr(
+def test_open_zarr_v3_unsupported_falls_back_to_external_zarr(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = _write_v3(
-        tmp_path / "shard.zarr",
+        tmp_path / "zfp.zarr",
         shape=HUGE,
         chunks=[1, 1],
         data_type="uint8",
-        codecs=[{"name": "sharding_indexed", "configuration": {"chunk_shape": [1, 1]}}],
+        codecs=[_bytes_codec(), {"name": "zfp"}],
     )
     data = np.arange(6, dtype=np.uint8).reshape(2, 3)
     ngff = {
@@ -414,7 +440,7 @@ def test_open_zarr_unsupported_without_zarr_reraises(
         store = _write_v2(tmp_path / "x.zarr", shape=HUGE, chunks=[1, 1], dtype="<u2", filters=[{"id": "delta"}])
     else:
         store = _write_v3(
-            tmp_path / "x.zarr", shape=HUGE, chunks=[1, 1], data_type="uint8", codecs=[{"name": "sharding_indexed"}]
+            tmp_path / "x.zarr", shape=HUGE, chunks=[1, 1], data_type="uint8", codecs=[_bytes_codec(), {"name": "zfp"}]
         )
     with pytest.raises(readers._UnsupportedPureZarrCodec, match="Install the `zarr` package"):
         readers.open_zarr(store)

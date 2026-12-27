@@ -21,15 +21,25 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext.optics import (
+    OpticalQCResult,
+    correct_z_attenuation,
+    deconvolve_hyperstack,
+    estimate_psf_from_beads,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
+    "OpticalQCResult",
     "airy_psf",
     "convolve_fft",
+    "correct_z_attenuation",
+    "deconvolve_hyperstack",
     "deconvolve_rl",
     "deconvolve_wiener",
+    "estimate_psf_from_beads",
     "estimate_shading",
     "gaussian_psf",
     "shading_correction",
@@ -931,3 +941,4 @@ def shading_correction(
         df = _normalize_darkfield(darkfield, (h, w))
 
     return _apply_shading_array(arr, ff, df, preserve_mean=preserve_mean)
+

@@ -27,7 +27,7 @@ import shutil
 import sys
 import tempfile
 import zlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -46,6 +46,7 @@ from pyfiji.ij1.image_plus import (
 __all__ = [
     "build_ome_ngff_metadata",
     "save_ome_zarr",
+    "save_ome_zarr_plate",
 ]
 
 _CANONICAL_AXIS_ORDER: tuple[str, ...] = ("t", "c", "z", "y", "x")
@@ -609,7 +610,24 @@ def _accepted_kwargs(fn: Any, candidates: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in candidates.items() if k in params}
 
 
-def _open_zarr_group(zarr_mod: Any, out_path: pathlib.Path, *, overwrite: bool) -> Any:
+def _zarr_supports_v3(zarr_mod: Any) -> bool:
+    if getattr(zarr_mod, "supports_v3", False):
+        return True
+    ver = str(getattr(zarr_mod, "__version__", "")).strip()
+    if not ver:
+        return False
+    major_str = ver.split(".", 1)[0]
+    digits = "".join(ch for ch in major_str if ch.isdigit())
+    return bool(digits) and int(digits) >= 3
+
+
+def _open_zarr_group(
+    zarr_mod: Any,
+    out_path: pathlib.Path,
+    *,
+    overwrite: bool,
+    zarr_format: int = 2,
+) -> Any:
     """Open or create a Zarr group across Zarr v2 and Zarr v3 APIs."""
     open_fn = getattr(zarr_mod, "open_group", None)
     if open_fn is None:
@@ -617,8 +635,7 @@ def _open_zarr_group(zarr_mod: Any, out_path: pathlib.Path, *, overwrite: bool) 
     mode = "w" if overwrite else "w-"
     candidates: dict[str, Any] = {"mode": mode}
 
-    # Prefer Zarr format 2 on Zarr v3 for widest OME-NGFF v0.4 compatibility,
-    # falling back cleanly if the backend or mock does not accept `zarr_format`.
+    # Pass explicit zarr_format when the backend accepts it (e.g. Zarr v3 supports both 2 and 3).
     try:
         sig = inspect.signature(open_fn)
         has_zarr_format = "zarr_format" in sig.parameters
@@ -627,7 +644,7 @@ def _open_zarr_group(zarr_mod: Any, out_path: pathlib.Path, *, overwrite: bool) 
 
     if has_zarr_format:
         try:
-            return open_fn(str(out_path), mode=mode, zarr_format=2)
+            return open_fn(str(out_path), mode=mode, zarr_format=zarr_format)
         except TypeError:
             pass
     kwargs = _accepted_kwargs(open_fn, candidates)
@@ -1192,11 +1209,12 @@ def save_ome_zarr(
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
 
     zarr_mod: Any = None
-    if zarr_fmt == 2:
-        try:
-            zarr_mod = importlib.import_module("zarr")
-        except ImportError:
-            zarr_mod = None
+    try:
+        candidate_mod = importlib.import_module("zarr")
+    except ImportError:
+        candidate_mod = None
+    if candidate_mod is not None and (zarr_fmt == 2 or _zarr_supports_v3(candidate_mod)):
+        zarr_mod = candidate_mod
 
     # Stage the whole write in a hidden sibling directory, validate it, and only then swap it
     # over `out_path`: a failure mid-write must never destroy a pre-existing destination.
@@ -1242,12 +1260,20 @@ def _write_store(
 ) -> None:
     """Write the complete store for `imp` at the (fresh) path `out_path`."""
     if zarr_mod is not None:
-        root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite)
+        root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite, zarr_format=zarr_fmt)
+        dim_names = axes_names if zarr_fmt == 3 else None
         if isinstance(imp.planes, ArrayPlanes):
             cur = _prepare_eager_level0(imp, axes_names)
             for lvl, _, _ in level_specs:
                 lvl_chunks = _clamp_chunks(chunks, cur.shape)
-                _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+                _create_zarr_array(
+                    root,
+                    str(lvl),
+                    data=cur,
+                    chunks=lvl_chunks,
+                    overwrite=overwrite,
+                    dimension_names=dim_names,
+                )
                 if lvl + 1 < len(level_specs):
                     cur = _downsample_2x_array(cur, ds_mode)
         else:
@@ -1260,9 +1286,17 @@ def _write_store(
                 chunks,
                 overwrite,
                 downsample_mode=ds_mode,
+                dimension_names=dim_names,
             )
-        root.attrs["multiscales"] = [multiscale_meta]
-        root.attrs["omero"] = omero_meta
+        if zarr_fmt == 3:
+            root.attrs["ome"] = {
+                "version": "0.5",
+                "multiscales": [multiscale_meta],
+                "omero": omero_meta,
+            }
+        else:
+            root.attrs["multiscales"] = [multiscale_meta]
+            root.attrs["omero"] = omero_meta
         return
 
     pure_root = _PureZarrGroup(out_path, zarr_format=zarr_fmt)
@@ -1377,3 +1411,219 @@ def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwr
         shutil.rmtree(holder, ignore_errors=True)
         raise
     shutil.rmtree(holder, ignore_errors=True)
+
+
+def _validate_plate_segment(name: Any, kind: str) -> str:
+    text = str(name).strip()
+    if not text or text in (".", "..") or "/" in text or "\\" in text:
+        raise ValueError(f"Invalid OME-NGFF plate {kind} name: {name!r}")
+    return text
+
+
+def _normalize_plate_well_key(key: Any) -> tuple[str, str]:
+    if isinstance(key, str):
+        parts = [p for p in key.strip().split("/") if p]
+        if len(parts) != 2:
+            raise ValueError(f"Plate well key string must be 'row/column'; got {key!r}")
+        return _validate_plate_segment(parts[0], "row"), _validate_plate_segment(parts[1], "column")
+    if isinstance(key, tuple) and len(key) == 2:
+        return _validate_plate_segment(key[0], "row"), _validate_plate_segment(key[1], "column")
+    raise ValueError(f"Plate well key must be a (row, column) 2-tuple or 'row/column' string; got {key!r}")
+
+
+def _normalize_plate_fields(value: Any) -> list[tuple[str, ImagePlus]]:
+    if isinstance(value, ImagePlus):
+        return [("0", value)]
+    if isinstance(value, Mapping):
+        if not value:
+            raise ValueError("Plate well field mapping must not be empty")
+        out: list[tuple[str, ImagePlus]] = []
+        for k, imp in value.items():
+            if not isinstance(imp, ImagePlus):
+                raise TypeError(f"Expected ImagePlus for field {k!r}, got {type(imp).__name__}")
+            out.append((_validate_plate_segment(k, "field"), imp))
+        return out
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        if not value:
+            raise ValueError("Plate well field sequence must not be empty")
+        out = []
+        for idx, imp in enumerate(value):
+            if not isinstance(imp, ImagePlus):
+                raise TypeError(f"Expected ImagePlus at field index {idx}, got {type(imp).__name__}")
+            out.append((str(idx), imp))
+        return out
+    raise TypeError(
+        f"Well value must be ImagePlus, Sequence[ImagePlus], or Mapping[str|int, ImagePlus]; got {type(value).__name__}"
+    )
+
+
+def save_ome_zarr_plate(
+    wells: Mapping[tuple[str, str] | str, Sequence[ImagePlus] | Mapping[str | int, ImagePlus] | ImagePlus],
+    path: str | os.PathLike[str],
+    *,
+    plate_name: str = "plate",
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    overwrite: bool = True,
+) -> pathlib.Path:
+    """Save an HCS multi-well/multi-field plate as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store."""
+    if not isinstance(wells, Mapping) or not wells:
+        raise ValueError("`wells` must be a non-empty mapping of {(row, column): ImagePlus | fields}")
+
+    zarr_fmt = _validate_zarr_format(zarr_format)
+    if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
+        raise ValueError(f"pyramid_levels must be an integer >= 1; got {pyramid_levels!r}")
+    pyr_int = int(pyramid_levels)
+    if pyr_int < 1:
+        raise ValueError(f"pyramid_levels must be >= 1; got {pyramid_levels!r}")
+
+    out_path = pathlib.Path(path)
+    if not overwrite and out_path.exists():
+        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+
+    normalized_wells: list[tuple[str, str, list[tuple[str, ImagePlus]]]] = []
+    seen_wells: set[tuple[str, str]] = set()
+    rows_order: list[str] = []
+    cols_order: list[str] = []
+    for raw_key, raw_val in wells.items():
+        r_name, c_name = _normalize_plate_well_key(raw_key)
+        if (r_name, c_name) in seen_wells:
+            raise ValueError(f"Duplicate well ({r_name!r}, {c_name!r}) in plate")
+        seen_wells.add((r_name, c_name))
+        if r_name not in rows_order:
+            rows_order.append(r_name)
+        if c_name not in cols_order:
+            cols_order.append(c_name)
+        fields = _normalize_plate_fields(raw_val)
+        normalized_wells.append((r_name, c_name, fields))
+
+    row_index_map = {r: i for i, r in enumerate(rows_order)}
+    col_index_map = {c: i for i, c in enumerate(cols_order)}
+    ome_version = "0.4" if zarr_fmt == 2 else "0.5"
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    staging_dir = pathlib.Path(tempfile.mkdtemp(dir=out_path.parent, prefix=_STAGING_PREFIX))
+    try:
+        staged = staging_dir / out_path.name
+        staged.mkdir(parents=True)
+
+        well_entries: list[dict[str, Any]] = []
+        for r_name, c_name, fields in normalized_wells:
+            well_dir = staged / r_name / c_name
+            well_dir.mkdir(parents=True, exist_ok=True)
+            well_images: list[dict[str, Any]] = []
+            for f_name, imp in fields:
+                field_dir = well_dir / f_name
+                save_ome_zarr(
+                    imp,
+                    field_dir,
+                    pyramid_levels=pyr_int,
+                    zarr_format=zarr_fmt,
+                    overwrite=True,
+                )
+                well_images.append({"path": f_name, "acquisition": 0})
+
+            well_meta: dict[str, Any] = {
+                "images": well_images,
+                "version": ome_version,
+            }
+            if zarr_fmt == 2:
+                (well_dir / ".zgroup").write_text(
+                    json.dumps({"zarr_format": 2}, indent=2) + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                (well_dir / ".zattrs").write_text(
+                    json.dumps({"well": well_meta}, indent=2) + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+            else:
+                (well_dir / "zarr.json").write_text(
+                    json.dumps(
+                        {
+                            "zarr_format": 3,
+                            "node_type": "group",
+                            "attributes": {
+                                "ome": {
+                                    "version": "0.5",
+                                    "well": well_meta,
+                                }
+                            },
+                        },
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+            well_entries.append(
+                {
+                    "path": f"{r_name}/{c_name}",
+                    "rowIndex": row_index_map[r_name],
+                    "columnIndex": col_index_map[c_name],
+                }
+            )
+
+        if zarr_fmt == 3:
+            for r_name in rows_order:
+                row_dir = staged / r_name
+                if not (row_dir / "zarr.json").exists():
+                    (row_dir / "zarr.json").write_text(
+                        json.dumps({"zarr_format": 3, "node_type": "group", "attributes": {}}, indent=2) + "\n",
+                        encoding="utf-8",
+                        newline="\n",
+                    )
+        else:
+            for r_name in rows_order:
+                row_dir = staged / r_name
+                if not (row_dir / ".zgroup").exists():
+                    (row_dir / ".zgroup").write_text(
+                        json.dumps({"zarr_format": 2}, indent=2) + "\n",
+                        encoding="utf-8",
+                        newline="\n",
+                    )
+                    (row_dir / ".zattrs").write_text("{}\n", encoding="utf-8", newline="\n")
+
+        plate_meta: dict[str, Any] = {
+            "version": ome_version,
+            "name": str(plate_name),
+            "rows": [{"name": r} for r in rows_order],
+            "columns": [{"name": c} for c in cols_order],
+            "wells": well_entries,
+        }
+        if zarr_fmt == 2:
+            (staged / ".zgroup").write_text(
+                json.dumps({"zarr_format": 2}, indent=2) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (staged / ".zattrs").write_text(
+                json.dumps({"plate": plate_meta}, indent=2) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+        else:
+            (staged / "zarr.json").write_text(
+                json.dumps(
+                    {
+                        "zarr_format": 3,
+                        "node_type": "group",
+                        "attributes": {
+                            "ome": {
+                                "version": "0.5",
+                                "plate": plate_meta,
+                            }
+                        },
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+        _commit_staged_store(staged, out_path, overwrite=overwrite)
+    finally:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+    return out_path

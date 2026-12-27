@@ -16,14 +16,22 @@ import math
 
 import numpy as np
 
+from pyfiji.ext.optics import (
+    apply_chromatic_correction,
+    calibrate_chromatic_shift,
+    register_volume_timelapse,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
+    "apply_chromatic_correction",
     "apply_shift",
+    "calibrate_chromatic_shift",
     "estimate_shift",
     "register_stack",
+    "register_volume_timelapse",
 ]
 
 _VALID_BORDER_MODES = ("constant", "nearest", "edge", "reflect", "mirror", "wrap")
@@ -395,3 +403,4 @@ def register_stack(
     )
     _copy_image_metadata(imp, aligned_imp)
     return aligned_imp, shifts
+

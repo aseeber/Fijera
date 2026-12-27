@@ -6,15 +6,20 @@ command headlessly across each file without touching Qt or `PySide6`.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import csv
 import fnmatch
+import inspect
 import json
 import math
+import multiprocessing
 import os
 import pathlib
+import pickle
 import shutil
+import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import numpy as np
@@ -22,6 +27,7 @@ import numpy as np
 from pyfiji import api, ext
 from pyfiji.ij1 import analyzer, executer, macro
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
 from pyfiji.ij1.macro_runner import MACRO_CHARSET, Macro_Runner
 from pyfiji.ij1.window_manager import WindowManager
@@ -415,6 +421,450 @@ def _write_results_csv(
     return csv_path
 
 
+_POOL_SUPPORTS_MAX_TASKS = (
+    "max_tasks_per_child"
+    in inspect.signature(concurrent.futures.ProcessPoolExecutor.__init__).parameters
+)
+_WORKER_EXT_INSTALLED = False
+_COMPILED_SCRIPT_CACHE: dict[tuple[str, int], Any] = {}
+
+
+def _resolve_workers(workers: int | str) -> int:
+    if isinstance(workers, str):
+        stripped = workers.strip()
+        if stripped.lower() == "auto":
+            return max(1, os.cpu_count() or 1)
+        try:
+            val = int(stripped)
+        except ValueError as exc:
+            raise ValueError(
+                f"workers must be an integer >= 1 or 'auto'; got {workers!r}"
+            ) from exc
+    elif isinstance(workers, (bool, np.bool_)) or not isinstance(workers, (int, np.integer)):
+        raise ValueError(f"workers must be an integer >= 1 or 'auto'; got {workers!r}")
+    else:
+        val = int(workers)
+    if val < 1:
+        raise ValueError(f"workers must be >= 1 or 'auto'; got {workers!r}")
+    return val
+
+
+def _resolve_positive_int_opt(value: int | None, name: str) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer >= 1; got {value!r}")
+    ival = int(value)
+    if ival < 1:
+        raise ValueError(f"{name} must be >= 1; got {value!r}")
+    return ival
+
+
+def _emit_progress(
+    done: int,
+    total: int,
+    file_path: pathlib.Path,
+    status: str,
+    progress: bool | Callable[[int, int, pathlib.Path, str], None],
+    quiet: bool,
+) -> None:
+    if quiet:
+        return
+    if callable(progress):
+        progress(done, total, file_path, status)
+    elif progress:
+        print(f"[{done}/{total}] {file_path.name}", file=sys.stderr, flush=True)
+
+
+def _invoke_batch_fn(
+    fn: Callable[..., Any],
+    imp: ImagePlus,
+    file_path: pathlib.Path,
+    params: Mapping[str, Any] | None,
+) -> Any:
+    sig = inspect.signature(fn)
+    param_list = list(sig.parameters.values())
+    pos_params = [
+        p
+        for p in param_list
+        if p.kind
+        in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    ]
+    has_var_pos = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in param_list)
+    has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in param_list)
+
+    n_pos = 2 if (has_var_pos or len(pos_params) >= 2) else 1
+    bound_pos_names = {p.name for p in pos_params[:n_pos]}
+    kw_param_names = {
+        p.name
+        for p in param_list
+        if p.kind
+        in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    }
+
+    kw_args: dict[str, Any] = {}
+    if params:
+        for k, v in params.items():
+            if k in bound_pos_names:
+                continue
+            if k in kw_param_names or has_var_kw:
+                kw_args[k] = v
+
+    if n_pos >= 2:
+        return fn(imp, file_path, **kw_args)
+    return fn(imp, **kw_args)
+
+
+def _execute_single_item(
+    *,
+    file_path: pathlib.Path,
+    resolved_input: pathlib.Path,
+    resolved_out: pathlib.Path | None,
+    target_out: pathlib.Path | None,
+    ijm_text: str | None,
+    resolved_macro: pathlib.Path | None,
+    py_source: str | None,
+    py_script_path: pathlib.Path | None,
+    py_code_obj: Any,
+    has_scijava_params: bool,
+    eval_code: str | None,
+    run_command: str | None,
+    macro_arg: str | None,
+    pipeline_spec: dict[str, Any] | None,
+    pipeline_vars: dict[str, Any] | None,
+    fn: Callable[..., Any] | None,
+    params: dict[str, Any] | None,
+    virtual: bool,
+    norm_format: str | None,
+    pyr_int: int,
+    zarr_fmt_int: int,
+    downsample_mode: str,
+    collect_results: bool,
+    want_qc_preview: bool,
+    want_image_meta: bool,
+    env_vars: dict[str, str] | None,
+) -> dict[str, Any]:
+    """Execute one batch file headlessly and return its entry, rows, and optional preview."""
+    item_start = time.perf_counter()
+    imp = None
+    title: str | None = None
+    shape: list[int] | None = None
+    error_msg: str | None = None
+    status = "ok"
+    qc_preview = None
+    item_meta: dict[str, Any] | None = None
+    fn_rows: list[dict[str, Any]] = []
+    script_outputs_summary: dict[str, Any] | None = None
+
+    try:
+        rel_path = file_path.relative_to(resolved_input).as_posix()
+    except ValueError:
+        rel_path = file_path.name
+
+    prev_batch_mode = macro.batch_mode
+    prev_temp_show_mode = macro.temp_show_mode
+    prev_log_listener = IJ.log_listener
+    prev_file_path = Macro_Runner.file_path
+    tracked_env: dict[str, str | None] = {
+        "PYFIJI_INPUT_FILE": os.environ.get("PYFIJI_INPUT_FILE"),
+        "PYFIJI_OUTPUT_DIR": os.environ.get("PYFIJI_OUTPUT_DIR"),
+        "FIJERA_INPUT_FILE": os.environ.get("FIJERA_INPUT_FILE"),
+        "FIJERA_OUTPUT_DIR": os.environ.get("FIJERA_OUTPUT_DIR"),
+    }
+    if env_vars:
+        for k in env_vars:
+            tracked_env[str(k)] = os.environ.get(str(k))
+
+    _reset_item_state()
+    macro.batch_mode = True
+    IJ.log_listener = None
+    arg_str = _build_macro_arg(file_path, resolved_out, macro_arg)
+    out_dir_env = str(resolved_out) if resolved_out is not None else ""
+    os.environ["PYFIJI_INPUT_FILE"] = str(file_path)
+    os.environ["PYFIJI_OUTPUT_DIR"] = out_dir_env
+    os.environ["FIJERA_INPUT_FILE"] = str(file_path)
+    os.environ["FIJERA_OUTPUT_DIR"] = out_dir_env
+    if env_vars:
+        for k, v in env_vars.items():
+            os.environ[str(k)] = str(v)
+
+    logs_snapshot: list[str] = []
+    results_rows = 0
+    table_rows: list[dict[str, Any]] = []
+
+    try:
+        imp = api.open_image(file_path, virtual=virtual)
+        WindowManager.set_current_image(imp)
+        title = imp.title
+        shape = [int(dim) for dim in imp.planes.shape]
+
+        if ijm_text is not None and resolved_macro is not None:
+            Macro_Runner.file_path = str(resolved_macro)
+            _run_ijm_code(ijm_text, arg_str)
+            _check_ij_abort_or_error()
+
+        if py_source is not None and py_script_path is not None:
+            Macro_Runner.file_path = str(py_script_path)
+            if has_scijava_params:
+                from pyfiji.ext.scripting import (
+                    parse_script_parameters,
+                    run_fiji_python,
+                )
+
+                inputs_spec, output_names = parse_script_parameters(py_source)
+                effective_params: dict[str, Any] = dict(params or {})
+                for p in inputs_spec:
+                    if (
+                        p["type"].lower() in ("imageplus", "image_plus")
+                        and p["name"] not in effective_params
+                    ):
+                        effective_params[p["name"]] = imp
+                py_extra: dict[str, Any] = {
+                    "__file__": str(py_script_path),
+                    "input_path": file_path,
+                    "output_dir": resolved_out,
+                    "output_path": target_out,
+                    "pyramid_levels": pyr_int,
+                    "zarr_format": zarr_fmt_int,
+                    "api": api,
+                    "IJ": IJ,
+                }
+                script_res = run_fiji_python(
+                    py_source,
+                    arg=arg_str,
+                    extra_globals=py_extra,
+                    params=effective_params,
+                )
+                _check_ij_abort_or_error()
+                if output_names:
+                    from pyfiji.ext.pipeline import _summarize_value_json
+
+                    script_outputs_summary = {
+                        name: _summarize_value_json(script_res.get(name))
+                        for name in output_names
+                    }
+                    if len(output_names) == 1 and isinstance(
+                        script_res.get(output_names[0]), ImagePlus
+                    ):
+                        WindowManager.set_current_image(script_res[output_names[0]])
+            else:
+                if py_code_obj is None:
+                    cache_key = (str(py_script_path), len(py_source))
+                    py_code_obj = _COMPILED_SCRIPT_CACHE.get(cache_key)
+                    if py_code_obj is None:
+                        py_code_obj = compile(py_source, str(py_script_path), "exec")
+                        _COMPILED_SCRIPT_CACHE[cache_key] = py_code_obj
+                py_ns: dict[str, Any] = {
+                    "__name__": "__main__",
+                    "__file__": str(py_script_path),
+                    "imp": imp,
+                    "input_path": file_path,
+                    "output_dir": resolved_out,
+                    "output_path": target_out,
+                    "pyramid_levels": pyr_int,
+                    "zarr_format": zarr_fmt_int,
+                    "api": api,
+                    "IJ": IJ,
+                    "getArgument": (lambda a=arg_str: a),
+                    "params": dict(params or {}),
+                }
+                if params:
+                    for k, v in params.items():
+                        py_ns.setdefault(k, v)
+                exec(py_code_obj, py_ns)
+                _check_ij_abort_or_error()
+
+        if pipeline_spec is not None:
+            from pyfiji.ext.pipeline import run_pipeline
+
+            vars_for_file: dict[str, Any] = {}
+            if params:
+                vars_for_file.update(params)
+            if pipeline_vars:
+                vars_for_file.update(pipeline_vars)
+            vars_for_file["input"] = str(file_path)
+            vars_for_file["output"] = str(target_out) if target_out is not None else ""
+            vars_for_file["output_dir"] = str(resolved_out) if resolved_out is not None else ""
+            pipe_res = run_pipeline(pipeline_spec, variables=vars_for_file)
+            _check_ij_abort_or_error()
+            for step_rec in reversed(pipe_res.steps):
+                if step_rec.get("status") == "ok":
+                    last_val = pipe_res.outputs.get(step_rec["id"])
+                    if isinstance(last_val, tuple) and last_val and isinstance(last_val[0], ImagePlus):
+                        last_val = last_val[0]
+                    if isinstance(last_val, ImagePlus):
+                        WindowManager.set_current_image(last_val)
+                    break
+
+        if fn is not None:
+            fn_ret = _invoke_batch_fn(fn, imp, file_path, params)
+            _check_ij_abort_or_error()
+            if isinstance(fn_ret, ImagePlus):
+                WindowManager.set_current_image(fn_ret)
+            elif isinstance(fn_ret, Mapping):
+                fn_rows.append(
+                    {
+                        "file": file_path.name,
+                        "rel_path": rel_path,
+                        "row_index": len(fn_rows),
+                        **{str(k): v for k, v in fn_ret.items()},
+                    }
+                )
+            elif (
+                isinstance(fn_ret, (list, tuple))
+                and fn_ret
+                and all(isinstance(row, Mapping) for row in fn_ret)
+            ):
+                for row in fn_ret:
+                    fn_rows.append(
+                        {
+                            "file": file_path.name,
+                            "rel_path": rel_path,
+                            "row_index": len(fn_rows),
+                            **{str(k): v for k, v in row.items()},
+                        }
+                    )
+
+        if eval_code is not None:
+            _run_ijm_code(eval_code, arg_str)
+            _check_ij_abort_or_error()
+
+        if run_command is not None:
+            executer.run(run_command)
+            _check_ij_abort_or_error()
+
+        if norm_format is not None and target_out is not None:
+            out_imp = WindowManager.current_image or imp
+            target_out.parent.mkdir(parents=True, exist_ok=True)
+            if norm_format != "ome-zarr":
+                _remove_stale_target(target_out)
+            if norm_format == "ome-zarr":
+                from pyfiji.ext.zarr_writer import save_ome_zarr
+
+                save_ome_zarr(
+                    out_imp,
+                    target_out,
+                    pyramid_levels=pyr_int,
+                    downsample_mode=downsample_mode,
+                    zarr_format=zarr_fmt_int,
+                    overwrite=True,
+                )
+            elif norm_format == "ome-tiff":
+                api.save_ome_tiff(out_imp, target_out)
+            elif norm_format == "tiff":
+                IJ.save_as(out_imp, "Tiff", str(target_out))
+            elif norm_format == "png":
+                IJ.save_as(out_imp, "PNG", str(target_out))
+            _check_ij_abort_or_error()
+            if not _target_is_complete(target_out):
+                raise RuntimeError(f"Export produced no complete output at {target_out}")
+
+        if want_qc_preview:
+            from pyfiji.ext.reporting import make_qc_preview
+
+            preview_imp = WindowManager.current_image or imp
+            if preview_imp is not None:
+                qc_preview = make_qc_preview(preview_imp, label=file_path.name)
+                preview_imp = None
+
+        if want_image_meta:
+            from pyfiji.ext.reproducibility import image_metadata
+
+            meta_imp = WindowManager.current_image or imp
+            if meta_imp is not None:
+                item_meta = image_metadata(meta_imp)
+    except Exception as exc:
+        status = "error"
+        error_msg = str(exc) or type(exc).__name__
+    finally:
+        logs_snapshot = [str(entry) for entry in IJ.logs]
+        table_counter = int(analyzer.get_counter())
+        if status != "error" and (collect_results or fn_rows):
+            if collect_results:
+                table_rows = _harvest_results_table(
+                    analyzer.get_results_table(),
+                    file_path,
+                    resolved_input,
+                )
+            table_rows.extend(fn_rows)
+        results_rows = max(table_counter, len(fn_rows)) if fn_rows else table_counter
+        item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
+
+        _close_all_session_images(imp)
+        _reset_item_state()
+
+        for env_key, prev_val in tracked_env.items():
+            if prev_val is None:
+                os.environ.pop(env_key, None)
+            else:
+                os.environ[env_key] = prev_val
+
+        Macro_Runner.file_path = prev_file_path
+        IJ.log_listener = prev_log_listener
+        macro.batch_mode = prev_batch_mode
+        macro.temp_show_mode = prev_temp_show_mode
+
+    entry: dict[str, Any] = {
+        "path": str(file_path),
+        "output_path": str(target_out) if target_out is not None else None,
+        "status": status,
+        "elapsed_ms": item_elapsed_ms,
+        "title": title,
+        "shape": shape,
+        "results_rows": results_rows,
+        "logs": logs_snapshot,
+        "error": error_msg,
+    }
+    if script_outputs_summary is not None:
+        entry["outputs"] = script_outputs_summary
+
+    return {
+        "entry": entry,
+        "rows": table_rows,
+        "qc_preview": qc_preview,
+        "image_meta": item_meta,
+    }
+
+
+def _process_batch_item_worker(task: dict[str, Any]) -> dict[str, Any]:
+    """Top-level picklable worker entrypoint for spawned `ProcessPoolExecutor`."""
+    global _WORKER_EXT_INSTALLED
+    if not _WORKER_EXT_INSTALLED:
+        ext.install(None)
+        _WORKER_EXT_INSTALLED = True
+
+    res = _execute_single_item(
+        file_path=pathlib.Path(task["file_path"]),
+        resolved_input=pathlib.Path(task["resolved_input"]),
+        resolved_out=pathlib.Path(task["resolved_out"]) if task["resolved_out"] is not None else None,
+        target_out=pathlib.Path(task["target_out"]) if task["target_out"] is not None else None,
+        ijm_text=task["ijm_text"],
+        resolved_macro=pathlib.Path(task["resolved_macro"]) if task["resolved_macro"] is not None else None,
+        py_source=task["py_source"],
+        py_script_path=pathlib.Path(task["py_script_path"]) if task["py_script_path"] is not None else None,
+        py_code_obj=None,
+        has_scijava_params=task["has_scijava_params"],
+        eval_code=task["eval_code"],
+        run_command=task["run_command"],
+        macro_arg=task["macro_arg"],
+        pipeline_spec=task["pipeline_spec"],
+        pipeline_vars=task["pipeline_vars"],
+        fn=task["fn"],
+        params=task["params"],
+        virtual=task["virtual"],
+        norm_format=task["norm_format"],
+        pyr_int=task["pyr_int"],
+        zarr_fmt_int=task["zarr_fmt_int"],
+        downsample_mode=task["downsample_mode"],
+        collect_results=task["collect_results"],
+        want_qc_preview=task["want_qc_preview"],
+        want_image_meta=task["want_image_meta"],
+        env_vars=task["env_vars"],
+    )
+    res["worker_pid"] = os.getpid()
+    return res
+
+
 def run_batch_folder(
     input_dir: str | os.PathLike[str],
     *,
@@ -439,11 +889,23 @@ def run_batch_folder(
     downsample_mode: str = "mean",
     collect_results: bool = False,
     results_csv_path: str | os.PathLike[str] | None = None,
+    workers: int | str = 1,
+    max_tasks_per_child: int | None = None,
+    limit: int | None = None,
+    pipeline_path: str | os.PathLike[str] | None = None,
+    pipeline_vars: Mapping[str, Any] | None = None,
+    fn: Callable[..., Any] | None = None,
+    params: Mapping[str, Any] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+    quarep_report_path: str | os.PathLike[str] | None = None,
+    progress: bool | Callable[[int, int, pathlib.Path, str], None] = False,
+    quiet: bool = False,
+    env_vars: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Run a macro, `--eval` snippet, `.py` script, or command across `input_dir` headlessly.
+    """Run a macro, `--eval` snippet, `.py` script, pipeline, callable, or command across `input_dir`.
 
-    Returns a JSON-serializable summary dict with overall counts, elapsed timing, and
-    per-file metadata, results row counts, captured logs, and errors.
+    Supports single-process (`workers=1`) and spawned multi-process (`workers >= 2` or
+    `"auto"`) execution while preserving deterministic input ordering across all outputs.
     """
     norm_format = _normalize_output_format(output_format)
     if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
@@ -457,16 +919,32 @@ def run_batch_folder(
     if zarr_fmt_int not in (2, 3):
         raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
 
+    workers_int = _resolve_workers(workers)
+    max_tasks_int = _resolve_positive_int_opt(max_tasks_per_child, "max_tasks_per_child")
+    limit_int = _resolve_positive_int_opt(limit, "limit")
+
+    if fn is not None and not callable(fn):
+        raise TypeError(f"fn must be callable; got {type(fn).__name__}")
+    if fn is not None and workers_int > 1:
+        try:
+            pickle.dumps(fn)
+        except Exception as exc:
+            raise ValueError(
+                "fn must be a picklable top-level callable when workers > 1 (or use workers=1)"
+            ) from exc
+
     if (
         macro_path is None
         and eval_code is None
         and script_path is None
         and run_command is None
         and norm_format is None
+        and pipeline_path is None
+        and fn is None
         and not dry_run
     ):
         raise ValueError(
-            "At least one of macro_path, eval_code, script_path, run_command, or output_format must be provided"
+            "At least one of macro_path, eval_code, script_path, run_command, pipeline_path, fn, or output_format must be provided"
         )
     if norm_format is not None and out_dir is None:
         raise ValueError("out_dir must be provided when output_format is specified")
@@ -481,6 +959,8 @@ def run_batch_folder(
     files = discover_files(
         resolved_input, pattern=pattern, recursive=recursive, exclude_dirs=exclude_dirs
     )
+    if limit_int is not None:
+        files = files[:limit_int]
     _validate_batch_plan(files, resolved_input, resolved_out, norm_format)
     if resolved_out is not None and not dry_run:
         resolved_out.mkdir(parents=True, exist_ok=True)
@@ -488,7 +968,9 @@ def run_batch_folder(
     ijm_text: str | None = None
     resolved_macro: pathlib.Path | None = None
     py_script_path: pathlib.Path | None = None
+    py_source: str | None = None
     py_code_obj: Any = None
+    has_scijava_params = False
 
     if macro_path is not None:
         resolved_macro = pathlib.Path(macro_path)
@@ -506,12 +988,46 @@ def run_batch_folder(
 
     if py_script_path is not None and not dry_run:
         py_source = py_script_path.read_text(encoding=MACRO_CHARSET)
-        py_code_obj = compile(py_source, str(py_script_path), "exec")
+        from pyfiji.ext.scripting import parse_script_parameters
+
+        in_spec, out_spec = parse_script_parameters(py_source)
+        has_scijava_params = bool(in_spec or out_spec)
+        if not has_scijava_params:
+            py_code_obj = compile(py_source, str(py_script_path), "exec")
+
+    pipeline_spec: dict[str, Any] | None = None
+    resolved_pipeline_vars = {str(k): v for k, v in pipeline_vars.items()} if pipeline_vars else None
+    resolved_params = {str(k): v for k, v in params.items()} if params else None
+    resolved_env_vars = {str(k): str(v) for k, v in env_vars.items()} if env_vars else None
+
+    if pipeline_path is not None:
+        from pyfiji.ext.pipeline import load_pipeline, validate_pipeline
+
+        resolved_pipeline = pathlib.Path(pipeline_path)
+        if not resolved_pipeline.is_file():
+            raise FileNotFoundError(f"Pipeline file not found: {resolved_pipeline}")
+        pipeline_spec = load_pipeline(resolved_pipeline)
+        check_vars: dict[str, Any] = {}
+        if resolved_params:
+            check_vars.update(resolved_params)
+        if resolved_pipeline_vars:
+            check_vars.update(resolved_pipeline_vars)
+        check_vars.setdefault("input", "")
+        check_vars.setdefault("output", "")
+        check_vars.setdefault("output_dir", "")
+        p_errors = validate_pipeline(pipeline_spec, variables=check_vars)
+        if p_errors:
+            raise ValueError("Invalid pipeline: " + "; ".join(p_errors))
+
+    want_results = bool(collect_results or results_csv_path is not None)
+    want_qc = qc_report_path is not None
+    want_meta = bool(methods_path is not None or quarep_report_path is not None)
 
     batch_start = time.perf_counter()
     file_entries: list[dict[str, Any]] = []
     aggregated_results: list[dict[str, Any]] = []
-    qc_items: list[tuple[str, Any]] = []
+    qc_items: list[Any] = []
+    image_metas: list[dict[str, Any]] = []
     succeeded = 0
     failed = 0
     skipped = 0
@@ -539,178 +1055,189 @@ def run_batch_folder(
                     "error": None,
                 }
             )
-    else:
+    elif workers_int == 1:
         ext.install(None)
-
-        prev_batch_mode = macro.batch_mode
-        prev_temp_show_mode = macro.temp_show_mode
-        prev_log_listener = IJ.log_listener
-        prev_file_path = Macro_Runner.file_path
-        prev_env_input = os.environ.get("PYFIJI_INPUT_FILE")
-        prev_env_output = os.environ.get("PYFIJI_OUTPUT_DIR")
-
-        try:
-            IJ.log_listener = None
-            for file_path in files:
-                target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
-                if resume and target_out is not None and _target_is_complete(target_out):
-                    skipped += 1
-                    file_entries.append(
-                        {
-                            "path": str(file_path),
-                            "output_path": str(target_out),
-                            "status": "skipped",
-                            "elapsed_ms": 0.0,
-                            "title": None,
-                            "shape": None,
-                            "results_rows": 0,
-                            "logs": [],
-                            "error": None,
-                        }
-                    )
-                    continue
-
-                item_start = time.perf_counter()
-                imp = None
-                title: str | None = None
-                shape: list[int] | None = None
-                error_msg: str | None = None
-                status = "ok"
-
-                _reset_item_state()
-                macro.batch_mode = True
-                arg_str = _build_macro_arg(file_path, resolved_out, macro_arg)
-                os.environ["PYFIJI_INPUT_FILE"] = str(file_path)
-                os.environ["PYFIJI_OUTPUT_DIR"] = (
-                    str(resolved_out) if resolved_out is not None else ""
+        total_files = len(files)
+        for idx, file_path in enumerate(files, start=1):
+            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+            if resume and target_out is not None and _target_is_complete(target_out):
+                skipped += 1
+                file_entries.append(
+                    {
+                        "path": str(file_path),
+                        "output_path": str(target_out),
+                        "status": "skipped",
+                        "elapsed_ms": 0.0,
+                        "title": None,
+                        "shape": None,
+                        "results_rows": 0,
+                        "logs": [],
+                        "error": None,
+                    }
                 )
+                _emit_progress(idx, total_files, file_path, "skipped", progress, quiet)
+                continue
 
-                try:
-                    imp = api.open_image(file_path, virtual=virtual)
-                    WindowManager.set_current_image(imp)
-                    title = imp.title
-                    shape = [int(dim) for dim in imp.planes.shape]
+            item_res = _execute_single_item(
+                file_path=file_path,
+                resolved_input=resolved_input,
+                resolved_out=resolved_out,
+                target_out=target_out,
+                ijm_text=ijm_text,
+                resolved_macro=resolved_macro,
+                py_source=py_source,
+                py_script_path=py_script_path,
+                py_code_obj=py_code_obj,
+                has_scijava_params=has_scijava_params,
+                eval_code=eval_code,
+                run_command=run_command,
+                macro_arg=macro_arg,
+                pipeline_spec=pipeline_spec,
+                pipeline_vars=resolved_pipeline_vars,
+                fn=fn,
+                params=resolved_params,
+                virtual=virtual,
+                norm_format=norm_format,
+                pyr_int=pyr_int,
+                zarr_fmt_int=zarr_fmt_int,
+                downsample_mode=downsample_mode,
+                collect_results=want_results,
+                want_qc_preview=want_qc,
+                want_image_meta=want_meta,
+                env_vars=resolved_env_vars,
+            )
+            entry = item_res["entry"]
+            file_entries.append(entry)
+            if entry["status"] == "ok":
+                succeeded += 1
+                aggregated_results.extend(item_res["rows"])
+                if item_res["qc_preview"] is not None:
+                    qc_items.append(item_res["qc_preview"])
+                if item_res["image_meta"] is not None:
+                    image_metas.append(item_res["image_meta"])
+            else:
+                failed += 1
 
-                    if ijm_text is not None and resolved_macro is not None:
-                        Macro_Runner.file_path = str(resolved_macro)
-                        _run_ijm_code(ijm_text, arg_str)
-                        _check_ij_abort_or_error()
+            _emit_progress(idx, total_files, file_path, entry["status"], progress, quiet)
+            if entry["status"] == "error" and not continue_on_error:
+                break
+    else:
+        total_files = len(files)
+        results_by_idx: dict[int, dict[str, Any]] = {}
+        pending_tasks: list[tuple[int, pathlib.Path, dict[str, Any]]] = []
+        done_count = 0
 
-                    if py_code_obj is not None and py_script_path is not None:
-                        Macro_Runner.file_path = str(py_script_path)
-                        py_ns: dict[str, Any] = {
-                            "__name__": "__main__",
-                            "__file__": str(py_script_path),
-                            "imp": imp,
-                            "input_path": file_path,
-                            "output_dir": resolved_out,
-                            "output_path": target_out,
-                            "pyramid_levels": pyr_int,
-                            "zarr_format": zarr_fmt_int,
-                            "api": api,
-                            "IJ": IJ,
-                            "getArgument": (lambda a=arg_str: a),
-                        }
-                        exec(py_code_obj, py_ns)
-                        _check_ij_abort_or_error()
+        for idx, file_path in enumerate(files):
+            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+            if resume and target_out is not None and _target_is_complete(target_out):
+                skipped += 1
+                done_count += 1
+                results_by_idx[idx] = {
+                    "entry": {
+                        "path": str(file_path),
+                        "output_path": str(target_out),
+                        "status": "skipped",
+                        "elapsed_ms": 0.0,
+                        "title": None,
+                        "shape": None,
+                        "results_rows": 0,
+                        "logs": [],
+                        "error": None,
+                    },
+                    "rows": [],
+                    "qc_preview": None,
+                    "image_meta": None,
+                }
+                _emit_progress(done_count, total_files, file_path, "skipped", progress, quiet)
+                continue
 
-                    if eval_code is not None:
-                        _run_ijm_code(eval_code, arg_str)
-                        _check_ij_abort_or_error()
+            task = {
+                "file_path": str(file_path),
+                "resolved_input": str(resolved_input),
+                "resolved_out": str(resolved_out) if resolved_out is not None else None,
+                "target_out": str(target_out) if target_out is not None else None,
+                "ijm_text": ijm_text,
+                "resolved_macro": str(resolved_macro) if resolved_macro is not None else None,
+                "py_source": py_source,
+                "py_script_path": str(py_script_path) if py_script_path is not None else None,
+                "has_scijava_params": has_scijava_params,
+                "eval_code": eval_code,
+                "run_command": run_command,
+                "macro_arg": macro_arg,
+                "pipeline_spec": pipeline_spec,
+                "pipeline_vars": resolved_pipeline_vars,
+                "fn": fn,
+                "params": resolved_params,
+                "virtual": virtual,
+                "norm_format": norm_format,
+                "pyr_int": pyr_int,
+                "zarr_fmt_int": zarr_fmt_int,
+                "downsample_mode": downsample_mode,
+                "collect_results": want_results,
+                "want_qc_preview": want_qc,
+                "want_image_meta": want_meta,
+                "env_vars": resolved_env_vars,
+            }
+            pending_tasks.append((idx, file_path, task))
 
-                    if run_command is not None:
-                        executer.run(run_command)
-                        _check_ij_abort_or_error()
+        if pending_tasks:
+            mp_ctx = multiprocessing.get_context("spawn")
+            use_native_recycle = _POOL_SUPPORTS_MAX_TASKS and max_tasks_int is not None
+            if max_tasks_int is not None and not _POOL_SUPPORTS_MAX_TASKS:
+                chunk_size = max(1, workers_int * max_tasks_int)
+                chunks = [
+                    pending_tasks[start : start + chunk_size]
+                    for start in range(0, len(pending_tasks), chunk_size)
+                ]
+            else:
+                chunks = [pending_tasks]
 
-                    if norm_format is not None and target_out is not None:
-                        out_imp = WindowManager.current_image or imp
-                        target_out.parent.mkdir(parents=True, exist_ok=True)
-                        if norm_format != "ome-zarr":
-                            _remove_stale_target(target_out)
-                        if norm_format == "ome-zarr":
-                            from pyfiji.ext.zarr_writer import save_ome_zarr
-
-                            save_ome_zarr(
-                                out_imp,
-                                target_out,
-                                pyramid_levels=pyr_int,
-                                downsample_mode=downsample_mode,
-                                zarr_format=zarr_fmt_int,
-                                overwrite=True,
-                            )
-                        elif norm_format == "ome-tiff":
-                            api.save_ome_tiff(out_imp, target_out)
-                        elif norm_format == "tiff":
-                            IJ.save_as(out_imp, "Tiff", str(target_out))
-                        elif norm_format == "png":
-                            IJ.save_as(out_imp, "PNG", str(target_out))
-                        _check_ij_abort_or_error()
-                        if not _target_is_complete(target_out):
-                            raise RuntimeError(
-                                f"Export produced no complete output at {target_out}"
-                            )
-
-                    if qc_report_path is not None:
-                        from pyfiji.ext.reporting import make_qc_preview
-
-                        preview_imp = WindowManager.current_image or imp
-                        if preview_imp is not None:
-                            # Keep only the compact preview; full-res pixels die with the item.
-                            qc_items.append(make_qc_preview(preview_imp, label=file_path.name))
-                            preview_imp = None
-
-                    succeeded += 1
-                except Exception as exc:
-                    status = "error"
-                    error_msg = str(exc) or type(exc).__name__
-                    failed += 1
-                finally:
-                    logs_snapshot = [str(entry) for entry in IJ.logs]
-                    results_rows = int(analyzer.get_counter())
-                    if status != "error" and (collect_results or results_csv_path is not None):
-                        aggregated_results.extend(
-                            _harvest_results_table(
-                                analyzer.get_results_table(),
-                                file_path,
-                                resolved_input,
-                            )
-                        )
-                    item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
-
-                    _close_all_session_images(imp)
-                    _reset_item_state()
-
-                    file_entries.append(
-                        {
-                            "path": str(file_path),
-                            "output_path": str(target_out) if target_out is not None else None,
-                            "status": status,
-                            "elapsed_ms": item_elapsed_ms,
-                            "title": title,
-                            "shape": shape,
-                            "results_rows": results_rows,
-                            "logs": logs_snapshot,
-                            "error": error_msg,
-                        }
-                    )
-
-                if status == "error" and not continue_on_error:
+            aborted_early = False
+            for chunk in chunks:
+                if aborted_early:
                     break
-        finally:
-            if prev_env_input is None:
-                os.environ.pop("PYFIJI_INPUT_FILE", None)
-            else:
-                os.environ["PYFIJI_INPUT_FILE"] = prev_env_input
+                pool_kwargs: dict[str, Any] = {
+                    "max_workers": min(workers_int, len(chunk)),
+                    "mp_context": mp_ctx,
+                }
+                if use_native_recycle:
+                    pool_kwargs["max_tasks_per_child"] = max_tasks_int
 
-            if prev_env_output is None:
-                os.environ.pop("PYFIJI_OUTPUT_DIR", None)
-            else:
-                os.environ["PYFIJI_OUTPUT_DIR"] = prev_env_output
+                executor = concurrent.futures.ProcessPoolExecutor(**pool_kwargs)
+                try:
+                    future_to_meta = {
+                        executor.submit(_process_batch_item_worker, task): (idx, fp)
+                        for idx, fp, task in chunk
+                    }
+                    for fut in concurrent.futures.as_completed(future_to_meta):
+                        idx, fp = future_to_meta[fut]
+                        res = fut.result()
+                        results_by_idx[idx] = res
+                        done_count += 1
+                        item_status = res["entry"]["status"]
+                        _emit_progress(done_count, total_files, fp, item_status, progress, quiet)
+                        if item_status == "error" and not continue_on_error:
+                            aborted_early = True
+                            for pending_fut in future_to_meta:
+                                pending_fut.cancel()
+                            executor.shutdown(wait=True, cancel_futures=True)
+                            break
+                finally:
+                    executor.shutdown(wait=True)
 
-            Macro_Runner.file_path = prev_file_path
-            IJ.log_listener = prev_log_listener
-            macro.batch_mode = prev_batch_mode
-            macro.temp_show_mode = prev_temp_show_mode
+        for idx in sorted(results_by_idx):
+            res = results_by_idx[idx]
+            entry = res["entry"]
+            file_entries.append(entry)
+            if entry["status"] == "ok":
+                succeeded += 1
+                aggregated_results.extend(res["rows"])
+                if res["qc_preview"] is not None:
+                    qc_items.append(res["qc_preview"])
+                if res["image_meta"] is not None:
+                    image_metas.append(res["image_meta"])
+            elif entry["status"] == "error":
+                failed += 1
 
     csv_out: pathlib.Path | None = None
     if results_csv_path is not None and not dry_run:
@@ -722,6 +1249,7 @@ def run_batch_folder(
         "output_dir": str(resolved_out) if resolved_out is not None else None,
         "pattern": pattern,
         "output_format": norm_format,
+        "workers": workers_int,
         "dry_run": bool(dry_run),
         "resume": bool(resume),
         "total": len(files),
@@ -734,6 +1262,8 @@ def run_batch_folder(
         "aggregated_results": aggregated_results,
         "results_csv": str(csv_out) if csv_out is not None else None,
     }
+    if limit_int is not None:
+        summary["limit"] = limit_int
 
     if qc_report_path is not None and not dry_run:
         from pyfiji.ext.reporting import export_qc_report
@@ -745,6 +1275,75 @@ def run_batch_folder(
             images=qc_items,
         )
         summary["qc_report"] = str(qc_path)
+
+    if (methods_path is not None or quarep_report_path is not None) and not dry_run:
+        from pyfiji.ext.reproducibility import export_report, write_methods_bundle
+
+        batch_steps: list[dict[str, Any]] = []
+        if resolved_macro is not None and ijm_text is not None:
+            batch_steps.append({"name": f"macro:{resolved_macro.name}"})
+        if py_script_path is not None:
+            batch_steps.append({"name": f"script:{py_script_path.name}", "params": resolved_params or {}})
+        if pipeline_path is not None:
+            batch_steps.append({"name": f"pipeline:{pathlib.Path(pipeline_path).name}"})
+        if fn is not None:
+            batch_steps.append({"name": f"callable:{getattr(fn, '__name__', type(fn).__name__)}"})
+        if eval_code is not None:
+            batch_steps.append({"name": "eval_macro"})
+        if run_command is not None:
+            batch_steps.append({"name": f"run:{run_command}"})
+        if norm_format is not None:
+            batch_steps.append({"name": f"export:{norm_format}"})
+
+        batch_extra: dict[str, Any] = {
+            "input_dir": str(resolved_input),
+            "output_dir": str(resolved_out) if resolved_out is not None else None,
+            "pattern": pattern,
+            "output_format": norm_format,
+            "workers": workers_int,
+            "total": len(files),
+            "succeeded": succeeded,
+            "skipped": skipped,
+            "failed": failed,
+            "elapsed_ms": total_elapsed_ms,
+            "image_metadata": image_metas,
+            "steps": batch_steps,
+        }
+        if methods_path is not None:
+            mp = write_methods_bundle(
+                methods_path,
+                steps=batch_steps,
+                extra={
+                    "input_dir": str(resolved_input),
+                    "total": len(files),
+                    "succeeded": succeeded,
+                    "workers": workers_int,
+                },
+            )
+            summary["methods_path"] = str(mp)
+        if quarep_report_path is not None:
+            qp = export_report(quarep_report_path, extra=batch_extra)
+            summary["quarep_report"] = str(qp)
+
+    if not dry_run:
+        from pyfiji.ext.reproducibility import _record_provenance_step
+
+        _record_provenance_step(
+            "batch_folder",
+            params={
+                "input_dir": str(resolved_input),
+                "pattern": pattern,
+                "workers": workers_int,
+                "output_format": norm_format,
+            },
+            elapsed_ms=total_elapsed_ms,
+            metadata={
+                "total": len(files),
+                "succeeded": succeeded,
+                "skipped": skipped,
+                "failed": failed,
+            },
+        )
 
     if write_summary and not dry_run and resolved_out is not None:
         summary_file = resolved_out / "batch_summary.json"

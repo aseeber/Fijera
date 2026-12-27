@@ -19,24 +19,33 @@ import csv
 import itertools
 import math
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
+from pyfiji.ij1 import roi as roi_mod
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.roi import Roi
 
 __all__ = [
     "Spot",
     "Track",
+    "classify_track_motion",
     "compute_msd",
     "detect_spots",
     "export_trackmate_xml",
     "export_tracks_csv",
+    "fit_msd",
+    "import_trackmate_xml",
     "link_tracks",
+    "render_tracks_rgb",
     "track_spots",
     "tracks_to_results_table",
+    "tracks_to_rois",
 ]
 
 _VALID_METHODS = ("log", "dog")
@@ -69,6 +78,10 @@ class Track:
     max_speed: float
     confinement_ratio: float
     msd: tuple[np.ndarray, np.ndarray] | None = None
+    parent_ids: tuple[int, ...] = ()
+    child_ids: tuple[int, ...] = ()
+    splits: tuple[tuple[int, int, int], ...] = ()
+    merges: tuple[tuple[int, int, int], ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -131,6 +144,15 @@ def _gaussian_filter(arr: np.ndarray, sigma: float) -> np.ndarray:
     return out
 
 
+def _gaussian_filter_aniso(arr: np.ndarray, sigmas: tuple[float, ...]) -> np.ndarray:
+    """Apply separable anisotropic Gaussian smoothing with per-axis `sigmas`."""
+    out = np.asarray(arr, dtype=np.float64)
+    for axis, s in enumerate(sigmas):
+        if out.shape[axis] > 1:
+            out = _convolve1d_axis(out, _gaussian_kernel_1d(s), axis)
+    return out
+
+
 def _log_response(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Compute scale-normalized `-sigma^2 * nabla^2 (G_sigma * arr)` (bright peaks > 0)."""
     g = _gaussian_kernel_1d(sigma)
@@ -169,6 +191,30 @@ def _dog_response(arr: np.ndarray, sigma: float) -> np.ndarray:
     s1 = float(sigma)
     s2 = 1.6 * s1
     return _gaussian_filter(arr, s1) - _gaussian_filter(arr, s2)
+
+
+def _log_response_aniso(arr: np.ndarray, sigmas: tuple[float, ...]) -> np.ndarray:
+    """Compute scale-normalized anisotropic `-sum_a sigma_a^2 d^2/dx_a^2 (G_sigmas * arr)`."""
+    g_kernels = [_gaussian_kernel_1d(s) for s in sigmas]
+    g2_kernels = [_gaussian_second_deriv_kernel_1d(s) for s in sigmas]
+    total = np.zeros(arr.shape, dtype=np.float64)
+    for diff_ax in range(arr.ndim):
+        if arr.shape[diff_ax] <= 1:
+            continue
+        cur = np.asarray(arr, dtype=np.float64)
+        for ax in range(arr.ndim):
+            if cur.shape[ax] <= 1:
+                continue
+            ker = g2_kernels[ax] if ax == diff_ax else g_kernels[ax]
+            cur = _convolve1d_axis(cur, ker, ax)
+        total += (float(sigmas[diff_ax]) ** 2) * cur
+    return -total
+
+
+def _dog_response_aniso(arr: np.ndarray, sigmas: tuple[float, ...]) -> np.ndarray:
+    """Compute anisotropic Difference-of-Gaussians `G(sigmas) - G(1.6 * sigmas)`."""
+    s2 = tuple(1.6 * float(s) for s in sigmas)
+    return _gaussian_filter_aniso(arr, sigmas) - _gaussian_filter_aniso(arr, s2)
 
 
 def _subpixel_quadratic_offset(
@@ -250,6 +296,7 @@ def _detect_frame_spots(
     method: str,
     subpixel: bool,
     min_sep: float,
+    axis_spacing: tuple[float, ...] | None = None,
 ) -> list[tuple[float, float, float, float, float]]:
     """Detect spots in one 2D `(Y, X)` or 3D `(Z, Y, X)` float64 frame.
 
@@ -262,12 +309,24 @@ def _detect_frame_spots(
     if ptp == 0.0:
         return []
 
-    sigma = max(0.5, float(radius) / math.sqrt(float(arr.ndim)))
-    with np.errstate(invalid="ignore", over="ignore"):
-        if method == "log":
-            resp = _log_response(arr, sigma)
-        else:
-            resp = _dog_response(arr, sigma)
+    is_unit = axis_spacing is None or all(s == 1.0 for s in axis_spacing)
+    if is_unit:
+        sigma = max(0.5, float(radius) / math.sqrt(float(arr.ndim)))
+        with np.errstate(invalid="ignore", over="ignore"):
+            if method == "log":
+                resp = _log_response(arr, sigma)
+            else:
+                resp = _dog_response(arr, sigma)
+    else:
+        sigmas = tuple(
+            max(0.5, (float(radius) / float(s)) / math.sqrt(float(arr.ndim)))
+            for s in axis_spacing  # type: ignore[union-attr]
+        )
+        with np.errstate(invalid="ignore", over="ignore"):
+            if method == "log":
+                resp = _log_response_aniso(arr, sigmas)
+            else:
+                resp = _dog_response_aniso(arr, sigmas)
 
     max_resp = float(np.max(resp))
     if max_resp <= 0.0:
@@ -310,12 +369,16 @@ def _detect_frame_spots(
     kept_coords: list[tuple[float, ...]] = []
     results: list[tuple[float, float, float, float, float]] = []
     min_sep_sq = float(min_sep) ** 2
+    sp_weights = axis_spacing if axis_spacing is not None else tuple(1.0 for _ in range(arr.ndim))
 
     for qual, refined, _idx in candidates:
         if min_sep > 0.0 and kept_coords:
             too_close = False
             for kc in kept_coords:
-                d2 = sum((a - b) ** 2 for a, b in zip(refined, kc, strict=False))
+                d2 = sum(
+                    (float(w) * (a - b)) ** 2
+                    for w, a, b in zip(sp_weights, refined, kc, strict=False)
+                )
                 if d2 < min_sep_sq:
                     too_close = True
                     break
@@ -345,19 +408,75 @@ def _rgb_plane_to_gray(plane: np.ndarray) -> np.ndarray:
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
+def _validate_channel_1based(channel: int | None) -> int | None:
+    if channel is None:
+        return None
+    if isinstance(channel, bool):
+        raise ValueError(f"channel is 1-based (>= 1); got {channel!r}")
+    ch = int(channel)
+    if ch <= 0:
+        raise ValueError(f"channel is 1-based (>= 1); got {channel!r}")
+    return ch
+
+
+def _resolve_voxel_spacing(
+    image: np.ndarray | ImagePlus,
+    *,
+    use_calibration: bool,
+    voxel_size: tuple[float, float, float] | None,
+) -> tuple[float, float, float]:
+    """Return `(sz, sy, sx)` voxel spacing (unit `(1.0, 1.0, 1.0)` when uncalibrated)."""
+    if voxel_size is not None:
+        if isinstance(voxel_size, (str, bytes)) or not isinstance(voxel_size, (tuple, list, np.ndarray)):
+            raise ValueError(f"voxel_size must be a 3-tuple (sz, sy, sx); got {voxel_size!r}")
+        vals = [float(v) for v in voxel_size]
+        if len(vals) == 2:
+            vals = [1.0, vals[0], vals[1]]
+        elif len(vals) != 3:
+            raise ValueError(f"voxel_size must have length 3 (sz, sy, sx); got {voxel_size!r}")
+        for v in vals:
+            if not math.isfinite(v) or v <= 0.0:
+                raise ValueError(f"voxel_size entries must be finite and > 0; got {voxel_size!r}")
+        return (vals[0], vals[1], vals[2])
+
+    if use_calibration and isinstance(image, ImagePlus) and image.calibration is not None:
+        cal = image.calibration
+        sx = float(cal.pixel_width)
+        sy = float(cal.pixel_height)
+        sz = float(cal.pixel_depth)
+        if (
+            math.isfinite(sx)
+            and sx > 0.0
+            and math.isfinite(sy)
+            and sy > 0.0
+            and math.isfinite(sz)
+            and sz > 0.0
+        ):
+            return (sz, sy, sx)
+
+    return (1.0, 1.0, 1.0)
+
+
 def _unpack_frames(
     image: np.ndarray | ImagePlus,
     *,
     is_3d: bool,
+    channel: int | None = None,
 ) -> list[np.ndarray]:
     """Normalize NumPy `(Y,X)`, `(T,Y,X)`, `(Z,Y,X)`, `(T,Z,Y,X)` or `ImagePlus` to frame list."""
+    ch_1 = _validate_channel_1based(channel)
+
     if isinstance(image, ImagePlus):
         n_frames = int(image.n_frames)
         n_slices = int(image.n_slices)
+        n_channels = int(image.n_channels)
+        c_use = 1 if ch_1 is None else ch_1
+        if c_use > n_channels:
+            raise ValueError(f"channel must be in 1..{n_channels}; got {c_use!r}")
         is_rgb = image.image_type == COLOR_RGB
 
         def _get_2d(t_idx: int, z_idx: int) -> np.ndarray:
-            plane = image.plane(c=1, z=z_idx + 1, t=t_idx + 1)
+            plane = image.plane(c=c_use, z=z_idx + 1, t=t_idx + 1)
             if is_rgb:
                 return _rgb_plane_to_gray(plane)
             return np.asarray(plane, dtype=np.float64)
@@ -374,6 +493,11 @@ def _unpack_frames(
                 return [np.stack([_get_2d(0, z) for z in range(n_slices)], axis=0)]
             return [_get_2d(0, z) for z in range(n_slices)]
         return [_get_2d(0, 0)]
+
+    if ch_1 is not None and ch_1 > 1:
+        raise ValueError(
+            f"channel={ch_1} out of range for single-channel NumPy array (pass ImagePlus for multi-channel)"
+        )
 
     arr = np.asarray(image, dtype=np.float64)
     if arr.ndim == 2:
@@ -401,6 +525,9 @@ def detect_spots(
     subpixel: bool = True,
     min_separation: float | None = None,
     is_3d: bool = False,
+    channel: int | None = None,
+    use_calibration: bool = True,
+    voxel_size: tuple[float, float, float] | None = None,
 ) -> list[Spot]:
     """Detect bright 2D or 3D spots across a single image, volume, or time-lapse stack.
 
@@ -410,7 +537,7 @@ def detect_spots(
         NumPy array of shape `(Y, X)`, `(T, Y, X)` (`is_3d=False`), `(Z, Y, X)`
         (`is_3d=True`), or `(T, Z, Y, X)`, or an `ImagePlus` instance.
     radius:
-        Expected spot radius in pixels (> 0). Sets filter scale `sigma = max(0.5, radius / sqrt(d))`.
+        Expected spot radius in pixels (or calibrated units when non-unit calibration is active).
     threshold:
         Minimum filter response (`quality`) for a spot to be retained (>= 0).
     method:
@@ -419,10 +546,18 @@ def detect_spots(
         Whether to refine peak coordinates with clamped 1D-per-axis quadratic interpolation.
     min_separation:
         Minimum Euclidean separation between detected spots in the same frame. Defaults to
-        `max(1.0, float(radius))`.
+        `max(1.0, float(radius))` on unit calibration, or physical scale when calibrated.
     is_3d:
         Disambiguates 3D NumPy arrays `(Z, Y, X)` vs `(T, Y, X)` and single-frame Z-stacks
         in `ImagePlus`.
+    channel:
+        Optional 1-based channel index (`>= 1`) for `ImagePlus`. Defaults to `1` for
+        `ImagePlus` and leaves 2D/3D `np.ndarray` inputs untouched when `None`.
+    use_calibration:
+        When `True` (default), reads `ImagePlus.calibration` for anisotropic `(sz, sy, sx)`
+        LoG/DoG filter scales while preserving exact pixel behavior on unit calibration.
+    voxel_size:
+        Optional explicit `(sz, sy, sx)` spacing overriding `ImagePlus.calibration`.
     """
     r_val = float(radius)
     if not math.isfinite(r_val) or r_val <= 0.0:
@@ -434,8 +569,16 @@ def detect_spots(
     if method_norm not in _VALID_METHODS:
         raise ValueError(f"method must be one of {_VALID_METHODS}; got {method!r}")
 
+    sz, sy, sx = _resolve_voxel_spacing(
+        image, use_calibration=bool(use_calibration), voxel_size=voxel_size
+    )
+    is_unit = (sz == 1.0 and sy == 1.0 and sx == 1.0)
+
     if min_separation is None:
-        min_sep = max(1.0, r_val)
+        if is_unit:
+            min_sep = max(1.0, r_val)
+        else:
+            min_sep = max(min(sx, sy), r_val)
     else:
         min_sep = float(min_separation)
         if not math.isfinite(min_sep) or min_sep < 0.0:
@@ -443,10 +586,16 @@ def detect_spots(
                 f"min_separation must be finite and >= 0; got {min_separation!r}"
             )
 
-    frames = _unpack_frames(image, is_3d=bool(is_3d))
+    frames = _unpack_frames(image, is_3d=bool(is_3d), channel=channel)
     spots: list[Spot] = []
     spot_id = 0
     for frame_idx, frame_arr in enumerate(frames):
+        if is_unit:
+            ax_sp: tuple[float, ...] | None = None
+        elif frame_arr.ndim == 2:
+            ax_sp = (sy, sx)
+        else:
+            ax_sp = (sz, sy, sx)
         frame_hits = _detect_frame_spots(
             frame_arr,
             frame=frame_idx,
@@ -455,6 +604,7 @@ def detect_spots(
             method=method_norm,
             subpixel=bool(subpixel),
             min_sep=min_sep,
+            axis_spacing=ax_sp,
         )
         for qual, z_val, y_val, x_val, intensity in frame_hits:
             spots.append(
@@ -539,10 +689,19 @@ def _hungarian_rectangular(cost: np.ndarray) -> np.ndarray:
     return assign
 
 
-def _spot_dist_sq(a: Spot, b: Spot) -> float:
+def _spot_dist_sq(
+    a: Spot,
+    b: Spot,
+    spacing: tuple[float, float, float] | None = None,
+) -> float:
     dx = b.x - a.x
     dy = b.y - a.y
     dz = b.z - a.z
+    if spacing is not None:
+        sz, sy, sx = spacing
+        dx *= sx
+        dy *= sy
+        dz *= sz
     return dx * dx + dy * dy + dz * dz
 
 
@@ -678,8 +837,63 @@ def compute_msd(
     return lags_arr, msd_arr
 
 
-def _build_track(track_id: int, spots: list[Spot]) -> Track:
+def _compute_msd_spaced(
+    track: Track,
+    spacing: tuple[float, float, float],
+) -> tuple[np.ndarray, np.ndarray]:
+    sz, sy, sx = spacing
+    if sz == 1.0 and sy == 1.0 and sx == 1.0:
+        return compute_msd(track)
+    if sx == sy == sz:
+        return compute_msd(track, pixel_size=sx)
+    spots = sorted(track.spots, key=lambda s: s.frame)
+    n = len(spots)
+    if n < 2:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
+    duration = int(spots[-1].frame - spots[0].frame)
+    if duration < 1:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
+    f = np.array([s.frame for s in spots], dtype=np.float64)
+    xs = np.array([s.x * sx for s in spots], dtype=np.float64)
+    ys = np.array([s.y * sy for s in spots], dtype=np.float64)
+    zs = np.array([s.z * sz for s in spots], dtype=np.float64)
+    sums_d: dict[int, float] = {}
+    counts_d: dict[int, int] = {}
+    for d in range(1, n):
+        lags = np.trunc(f[d:] - f[:-d]).astype(np.int64)
+        mask = lags > 0
+        if not mask.any():
+            continue
+        dx = (xs[d:] - xs[:-d])[mask]
+        dy = (ys[d:] - ys[:-d])[mask]
+        dz = (zs[d:] - zs[:-d])[mask]
+        d2 = dx * dx + dy * dy + dz * dz
+        lag_u, inv = np.unique(lags[mask], return_inverse=True)
+        s_u = np.bincount(inv, weights=d2)
+        c_u = np.bincount(inv)
+        for lv, sv, cv in zip(lag_u.tolist(), s_u.tolist(), c_u.tolist(), strict=True):
+            sums_d[lv] = sums_d.get(lv, 0.0) + sv
+            counts_d[lv] = counts_d.get(lv, 0) + cv
+    if not counts_d:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64)
+    present_s = np.array(sorted(counts_d), dtype=np.float64)
+    s_p = np.array([sums_d[int(k)] for k in present_s], dtype=np.float64)
+    c_p = np.array([counts_d[int(k)] for k in present_s], dtype=np.float64)
+    return present_s, s_p / c_p
+
+
+def _build_track(
+    track_id: int,
+    spots: list[Spot],
+    *,
+    spacing: tuple[float, float, float] | None = None,
+    parent_ids: tuple[int, ...] = (),
+    child_ids: tuple[int, ...] = (),
+    splits: tuple[tuple[int, int, int], ...] = (),
+    merges: tuple[tuple[int, int, int], ...] = (),
+) -> Track:
     """Construct a `Track` with exact summary kinematics and MSD."""
+    sp = spacing if spacing is not None else (1.0, 1.0, 1.0)
     ordered = sorted(spots, key=lambda s: (s.frame, s.z, s.y, s.x, s.id))
     if len(ordered) == 1:
         trk = Track(
@@ -692,18 +906,22 @@ def _build_track(track_id: int, spots: list[Spot]) -> Track:
             max_speed=0.0,
             confinement_ratio=0.0,
             msd=None,
+            parent_ids=parent_ids,
+            child_ids=child_ids,
+            splits=splits,
+            merges=merges,
         )
-        trk.msd = compute_msd(trk)
+        trk.msd = _compute_msd_spaced(trk, sp)
         return trk
 
     duration = int(ordered[-1].frame - ordered[0].frame)
-    displacement = math.sqrt(_spot_dist_sq(ordered[0], ordered[-1]))
+    displacement = math.sqrt(_spot_dist_sq(ordered[0], ordered[-1], sp))
     total_distance = 0.0
     max_speed = 0.0
     for k in range(len(ordered) - 1):
         s0 = ordered[k]
         s1 = ordered[k + 1]
-        step_dist = math.sqrt(_spot_dist_sq(s0, s1))
+        step_dist = math.sqrt(_spot_dist_sq(s0, s1, sp))
         total_distance += step_dist
         df = max(1, int(s1.frame - s0.frame))
         step_speed = step_dist / float(df)
@@ -724,9 +942,25 @@ def _build_track(track_id: int, spots: list[Spot]) -> Track:
         max_speed=float(max_speed),
         confinement_ratio=float(confinement_ratio),
         msd=None,
+        parent_ids=parent_ids,
+        child_ids=child_ids,
+        splits=splits,
+        merges=merges,
     )
-    trk.msd = compute_msd(trk)
+    trk.msd = _compute_msd_spaced(trk, sp)
     return trk
+
+
+def _validate_spacing_3(spacing: tuple[float, float, float] | None) -> tuple[float, float, float]:
+    if spacing is None:
+        return (1.0, 1.0, 1.0)
+    vals = [float(v) for v in spacing]
+    if len(vals) != 3:
+        raise ValueError(f"spacing must be a 3-tuple (sz, sy, sx); got {spacing!r}")
+    for v in vals:
+        if not math.isfinite(v) or v <= 0.0:
+            raise ValueError(f"spacing entries must be finite and > 0; got {spacing!r}")
+    return (vals[0], vals[1], vals[2])
 
 
 def link_tracks(
@@ -736,13 +970,19 @@ def link_tracks(
     max_gap_frames: int = 0,
     max_gap_distance: float | None = None,
     min_track_length: int = 1,
+    allow_splits: bool = False,
+    allow_merges: bool = False,
+    max_split_distance: float | None = None,
+    max_merge_distance: float | None = None,
+    spacing: tuple[float, float, float] | None = None,
 ) -> list[Track]:
     """Link `spots` across frames into optimal `Track` trajectories via LAP.
 
     Stage 1 performs optimal frame-to-frame linear assignment between consecutive frames
     within `max_distance`. Stage 2 (when `max_gap_frames > 0`) closes gaps up to
     `max_gap_frames` missing frames via segment end-to-start linear assignment within
-    `max_gap_distance` (defaulting to `max_distance * (gap + 1)`).
+    `max_gap_distance` (defaulting to `max_distance * (gap + 1)`). Stage 3 (when
+    `allow_splits` or `allow_merges` is enabled) links Jaqaman split/merge lineage events.
     """
     max_d = float(max_distance)
     if not math.isfinite(max_d) or max_d < 0.0:
@@ -758,6 +998,22 @@ def link_tracks(
             )
     else:
         max_gd = None
+    if max_split_distance is not None:
+        max_sd = float(max_split_distance)
+        if not math.isfinite(max_sd) or max_sd < 0.0:
+            raise ValueError(
+                f"max_split_distance must be finite and >= 0; got {max_split_distance!r}"
+            )
+    else:
+        max_sd = max_d
+    if max_merge_distance is not None:
+        max_md = float(max_merge_distance)
+        if not math.isfinite(max_md) or max_md < 0.0:
+            raise ValueError(
+                f"max_merge_distance must be finite and >= 0; got {max_merge_distance!r}"
+            )
+    else:
+        max_md = max_d
     min_len = int(min_track_length)
     if min_len < 1:
         raise ValueError(f"min_track_length must be >= 1; got {min_track_length!r}")
@@ -771,6 +1027,9 @@ def link_tracks(
             gap_sq = gap_lim * gap_lim
         if not math.isfinite(gap_sq):
             raise ValueError("max_gap_distance is too large (squared distance overflows float64)")
+
+    sz, sy, sx = _validate_spacing_3(spacing)
+    sp_scale = np.array([sx, sy, sz], dtype=np.float64)
 
     if not spots:
         return []
@@ -800,8 +1059,8 @@ def link_tracks(
             continue
         cur_spots = by_frame[f]
         nxt_spots = by_frame[f + 1]
-        cur_xyz = np.array([[s.x, s.y, s.z] for s in cur_spots], dtype=np.float64)
-        nxt_xyz = np.array([[s.x, s.y, s.z] for s in nxt_spots], dtype=np.float64)
+        cur_xyz = np.array([[s.x, s.y, s.z] for s in cur_spots], dtype=np.float64) * sp_scale
+        nxt_xyz = np.array([[s.x, s.y, s.z] for s in nxt_spots], dtype=np.float64) * sp_scale
         with np.errstate(invalid="ignore", over="ignore"):
             diff = cur_xyz[:, None, :] - nxt_xyz[None, :, :]
             d_sq = np.sum(diff * diff, axis=2)
@@ -820,13 +1079,19 @@ def link_tracks(
         k = len(active_segments)
         end_frames = np.array([seg[-1].frame for seg in active_segments], dtype=np.int64)
         start_frames = np.array([seg[0].frame for seg in active_segments], dtype=np.int64)
-        end_xyz = np.array(
-            [[seg[-1].x, seg[-1].y, seg[-1].z] for seg in active_segments],
-            dtype=np.float64,
+        end_xyz = (
+            np.array(
+                [[seg[-1].x, seg[-1].y, seg[-1].z] for seg in active_segments],
+                dtype=np.float64,
+            )
+            * sp_scale
         )
-        start_xyz = np.array(
-            [[seg[0].x, seg[0].y, seg[0].z] for seg in active_segments],
-            dtype=np.float64,
+        start_xyz = (
+            np.array(
+                [[seg[0].x, seg[0].y, seg[0].z] for seg in active_segments],
+                dtype=np.float64,
+            )
+            * sp_scale
         )
 
         # Missing frames `gap = start_frames[j] - end_frames[i] - 1`
@@ -865,11 +1130,110 @@ def link_tracks(
                 merged_segments.append(chain)
             active_segments = merged_segments
 
-    # Filter by min_track_length and build Track objects in deterministic order
+    # Filter by min_track_length and sort deterministically before lineage linking
     kept = [seg for seg in active_segments if len(seg) >= min_len]
     kept.sort(key=lambda seg: (seg[0].frame, seg[0].z, seg[0].y, seg[0].x, seg[0].id))
+    for seg in kept:
+        seg.sort(key=lambda s: (s.frame, s.z, s.y, s.x, s.id))
 
-    return [_build_track(track_id, seg) for track_id, seg in enumerate(kept)]
+    n_tracks = len(kept)
+    parents_map: list[list[int]] = [[] for _ in range(n_tracks)]
+    children_map: list[list[int]] = [[] for _ in range(n_tracks)]
+    splits_map: list[list[tuple[int, int, int]]] = [[] for _ in range(n_tracks)]
+    merges_map: list[list[tuple[int, int, int]]] = [[] for _ in range(n_tracks)]
+
+    if (allow_splits or allow_merges) and n_tracks > 1:
+        frame_spot_map: dict[int, list[tuple[int, Spot]]] = {}
+        for tid, seg in enumerate(kept):
+            for s in seg:
+                frame_spot_map.setdefault(int(s.frame), []).append((tid, s))
+
+        if allow_splits:
+            split_sq = max_sd * max_sd
+            starts_by_frame: dict[int, list[int]] = {}
+            for tid, seg in enumerate(kept):
+                starts_by_frame.setdefault(int(seg[0].frame), []).append(tid)
+            for f_start, child_tids in sorted(starts_by_frame.items()):
+                cand_parents = [
+                    (ptid, sp_p)
+                    for ptid, sp_p in frame_spot_map.get(f_start - 1, [])
+                ]
+                if not cand_parents:
+                    continue
+                c_xyz = (
+                    np.array([[kept[cid][0].x, kept[cid][0].y, kept[cid][0].z] for cid in child_tids], dtype=np.float64)
+                    * sp_scale
+                )
+                p_xyz = (
+                    np.array([[sp_p.x, sp_p.y, sp_p.z] for _, sp_p in cand_parents], dtype=np.float64)
+                    * sp_scale
+                )
+                with np.errstate(invalid="ignore", over="ignore"):
+                    diff = c_xyz[:, None, :] - p_xyz[None, :, :]
+                    d_sq = np.sum(diff * diff, axis=2)
+                for row_i, cid in enumerate(child_tids):
+                    for col_j, (ptid, _) in enumerate(cand_parents):
+                        if cid == ptid:
+                            d_sq[row_i, col_j] = math.inf
+                links = _solve_gated_lap(d_sq, split_sq, split_sq + 1.0)
+                for row_i, col_j in links:
+                    cid = child_tids[row_i]
+                    ptid = cand_parents[col_j][0]
+                    if ptid not in parents_map[cid]:
+                        parents_map[cid].append(ptid)
+                    if cid not in children_map[ptid]:
+                        children_map[ptid].append(cid)
+                    splits_map[ptid].append((ptid, cid, int(f_start)))
+
+        if allow_merges:
+            merge_sq = max_md * max_md
+            ends_by_frame: dict[int, list[int]] = {}
+            for tid, seg in enumerate(kept):
+                ends_by_frame.setdefault(int(seg[-1].frame), []).append(tid)
+            for f_end, merge_tids in sorted(ends_by_frame.items()):
+                cand_targets = [
+                    (ttid, sp_t)
+                    for ttid, sp_t in frame_spot_map.get(f_end + 1, [])
+                ]
+                if not cand_targets:
+                    continue
+                m_xyz = (
+                    np.array([[kept[mid][-1].x, kept[mid][-1].y, kept[mid][-1].z] for mid in merge_tids], dtype=np.float64)
+                    * sp_scale
+                )
+                t_xyz = (
+                    np.array([[sp_t.x, sp_t.y, sp_t.z] for _, sp_t in cand_targets], dtype=np.float64)
+                    * sp_scale
+                )
+                with np.errstate(invalid="ignore", over="ignore"):
+                    diff = m_xyz[:, None, :] - t_xyz[None, :, :]
+                    d_sq = np.sum(diff * diff, axis=2)
+                for row_i, mid in enumerate(merge_tids):
+                    for col_j, (ttid, _) in enumerate(cand_targets):
+                        if mid == ttid:
+                            d_sq[row_i, col_j] = math.inf
+                links = _solve_gated_lap(d_sq, merge_sq, merge_sq + 1.0)
+                for row_i, col_j in links:
+                    mid = merge_tids[row_i]
+                    ttid = cand_targets[col_j][0]
+                    if mid not in parents_map[ttid]:
+                        parents_map[ttid].append(mid)
+                    if ttid not in children_map[mid]:
+                        children_map[mid].append(ttid)
+                    merges_map[ttid].append((mid, ttid, int(f_end + 1)))
+
+    return [
+        _build_track(
+            track_id,
+            seg,
+            spacing=(sz, sy, sx),
+            parent_ids=tuple(sorted(parents_map[track_id])),
+            child_ids=tuple(sorted(children_map[track_id])),
+            splits=tuple(splits_map[track_id]),
+            merges=tuple(merges_map[track_id]),
+        )
+        for track_id, seg in enumerate(kept)
+    ]
 
 
 def track_spots(
@@ -883,6 +1247,9 @@ def track_spots(
     min_track_length: int = 2,
     subpixel: bool = True,
     is_3d: bool = False,
+    channel: int | None = None,
+    use_calibration: bool = True,
+    voxel_size: tuple[float, float, float] | None = None,
 ) -> list[Track]:
     """Detect spots in `image` and link them into tracks in one call."""
     spots = detect_spots(
@@ -892,12 +1259,19 @@ def track_spots(
         method=method,
         subpixel=subpixel,
         is_3d=is_3d,
+        channel=channel,
+        use_calibration=use_calibration,
+        voxel_size=voxel_size,
+    )
+    sp = _resolve_voxel_spacing(
+        image, use_calibration=bool(use_calibration), voxel_size=voxel_size
     )
     return link_tracks(
         spots,
         max_distance=max_distance,
         max_gap_frames=max_gap_frames,
         min_track_length=min_track_length,
+        spacing=sp,
     )
 
 
@@ -1201,3 +1575,590 @@ def export_trackmate_xml(
         text += "\n"
     out_path.write_bytes(text.encode("utf-8"))
     return out_path
+
+
+# ---------------------------------------------------------------------------
+# Biophysical MSD model fitting, motion classification, XML import & display
+# ---------------------------------------------------------------------------
+
+
+def _run_lm_1d(
+    t: np.ndarray,
+    y: np.ndarray,
+    init: np.ndarray,
+    bounds_lo: np.ndarray,
+    bounds_hi: np.ndarray,
+    eval_fn: Any,
+    max_iter: int = 50,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Damped Levenberg-Marquardt nonlinear least squares for 1D curve fitting."""
+    theta = np.clip(np.asarray(init, dtype=np.float64), bounds_lo, bounds_hi)
+    pred, jac = eval_fn(t, theta)
+    res = pred - y
+    cur_sse = float(np.sum(res * res))
+    lam = 1e-3
+    k = theta.size
+
+    for _ in range(max_iter):
+        jtj = jac.T @ jac
+        jtr = jac.T @ res
+        diag = np.maximum(np.diag(jtj), 1e-9)
+        accepted = False
+        for _attempt in range(12):
+            lhs = jtj + lam * np.diag(diag)
+            try:
+                step = -np.linalg.solve(lhs, jtr)
+            except np.linalg.LinAlgError:
+                lam *= 10.0
+                continue
+            if not np.all(np.isfinite(step)):
+                lam *= 10.0
+                continue
+            cand = np.clip(theta + step, bounds_lo, bounds_hi)
+            cand_pred, cand_jac = eval_fn(t, cand)
+            cand_res = cand_pred - y
+            cand_sse = float(np.sum(cand_res * cand_res))
+            if cand_sse < cur_sse:
+                rel = (cur_sse - cand_sse) / max(cur_sse, 1e-12)
+                step_norm = float(np.max(np.abs(cand - theta)))
+                theta = cand
+                pred, jac, res = cand_pred, cand_jac, cand_res
+                cur_sse = cand_sse
+                lam = max(lam * 0.3, 1e-10)
+                accepted = True
+                if rel < 1e-10 or step_norm < 1e-9:
+                    return theta, pred, jac
+                break
+            lam = min(lam * 10.0, 1e12)
+        if not accepted:
+            break
+    if jac.shape[1] != k:
+        pred, jac = eval_fn(t, theta)
+    return theta, pred, jac
+
+
+def _model_stats(
+    y: np.ndarray,
+    y_hat: np.ndarray,
+    jac: np.ndarray,
+    param_names: tuple[str, ...],
+) -> tuple[float, float, dict[str, float]]:
+    """Compute `(aicc, r_squared, param_stderr)` for a fitted MSD model."""
+    n = int(y.size)
+    k = len(param_names)
+    res = y - y_hat
+    rss = float(np.sum(res * res))
+    tss = float(np.sum((y - float(np.mean(y))) ** 2))
+    if tss > 1e-30:
+        r_squared = 1.0 - rss / tss
+    else:
+        r_squared = 1.0 if rss <= 1e-24 else 0.0
+
+    dof = max(n - k, 1)
+    s2 = rss / float(dof)
+    jtj = jac.T @ jac
+    try:
+        cov = np.linalg.pinv(jtj + 1e-15 * np.eye(k)) * s2
+        se_arr = np.sqrt(np.maximum(np.diag(cov), 0.0))
+    except np.linalg.LinAlgError:
+        se_arr = np.full(k, math.nan, dtype=np.float64)
+    stderr = {name: float(se_arr[i]) for i, name in enumerate(param_names)}
+
+    p = k + 1
+    eps = 1e-24 * max(float(np.mean(y * y)), 1.0)
+    aic = float(n) * math.log(rss / float(n) + eps) + 2.0 * float(p)
+    if n > p + 1:
+        aicc = aic + (2.0 * float(p) * float(p + 1)) / float(n - p - 1)
+    else:
+        aicc = aic + 2.0 * float(p) * float(p + 1)
+    return float(aicc), float(r_squared), stderr
+
+
+def fit_msd(
+    lags: np.ndarray | Sequence[float],
+    msd: np.ndarray | Sequence[float],
+    *,
+    dim: int = 2,
+    max_lag_fraction: float = 0.5,
+) -> dict[str, Any]:
+    """Fit Brownian, anomalous, directed, and confined diffusion models to `(lags, msd)` with AICc."""
+    if isinstance(dim, bool) or int(dim) < 1:
+        raise ValueError(f"dim must be >= 1; got {dim!r}")
+    dim_i = int(dim)
+    frac = float(max_lag_fraction)
+    if not math.isfinite(frac) or frac <= 0.0 or frac > 1.0:
+        raise ValueError(f"max_lag_fraction must be in (0, 1]; got {max_lag_fraction!r}")
+
+    t_all = np.asarray(lags, dtype=np.float64)
+    y_all = np.asarray(msd, dtype=np.float64)
+    if t_all.ndim != 1 or y_all.ndim != 1 or t_all.shape != y_all.shape:
+        raise ValueError(
+            f"lags and msd must be 1D arrays of identical length; got {t_all.shape} and {y_all.shape}"
+        )
+
+    valid = np.isfinite(t_all) & np.isfinite(y_all) & (t_all > 0.0) & (y_all >= 0.0)
+    t_all = t_all[valid]
+    y_all = y_all[valid]
+    if t_all.size < 2:
+        raise ValueError("Need at least 2 valid positive-lag points to fit MSD")
+
+    order = np.argsort(t_all)
+    t_all = t_all[order]
+    y_all = y_all[order]
+
+    t_cut = float(np.max(t_all)) * frac
+    mask = t_all <= t_cut + 1e-12 * float(np.max(t_all))
+    if int(np.sum(mask)) >= 3:
+        t = t_all[mask]
+        y = y_all[mask]
+    elif t_all.size <= 3:
+        t = t_all
+        y = y_all
+    else:
+        keep_n = min(t_all.size, max(3, int(math.ceil(t_all.size * frac))))
+        t = t_all[:keep_n]
+        y = y_all[:keep_n]
+
+    factor = 2.0 * float(dim_i)
+    models: dict[str, dict[str, Any]] = {}
+
+    # 1. Brownian: MSD(t) = 2*dim*D*t
+    denom_b = factor * float(np.sum(t * t))
+    d_brown = max(0.0, float(np.sum(t * y)) / max(denom_b, 1e-30))
+    y_hat_b = factor * d_brown * t
+    jac_b = (factor * t)[:, None]
+    aicc_b, r2_b, se_b = _model_stats(y, y_hat_b, jac_b, ("D",))
+    models["brownian"] = {
+        "D": float(d_brown),
+        "aicc": aicc_b,
+        "r_squared": r2_b,
+        "param_stderr": se_b,
+    }
+
+    # 2. Anomalous: MSD(t) = 2*dim*D*t^alpha
+    pos = y > 0.0
+    if int(np.sum(pos)) >= 2:
+        lt = np.log(t[pos])
+        ly = np.log(y[pos])
+        lt_m = float(np.mean(lt))
+        ly_m = float(np.mean(ly))
+        dlt = lt - lt_m
+        den_l = float(np.sum(dlt * dlt))
+        if den_l > 1e-18:
+            alpha0 = float(np.clip(np.sum(dlt * (ly - ly_m)) / den_l, 0.05, 2.5))
+            d0 = max(1e-12, math.exp(ly_m - alpha0 * lt_m) / factor)
+        else:
+            alpha0 = 1.0
+            d0 = max(d_brown, 1e-12)
+    else:
+        alpha0 = 1.0
+        d0 = max(d_brown, 1e-12)
+
+    def _eval_anom(tv: np.ndarray, th: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        d_val, al_val = float(th[0]), float(th[1])
+        ta = np.power(tv, al_val)
+        pred = factor * d_val * ta
+        jac = np.column_stack([factor * ta, pred * np.log(tv)])
+        return pred, jac
+
+    th_a, y_hat_a, jac_a = _run_lm_1d(
+        t,
+        y,
+        np.array([d0, alpha0], dtype=np.float64),
+        np.array([0.0, 0.02], dtype=np.float64),
+        np.array([1e12, 2.5], dtype=np.float64),
+        _eval_anom,
+    )
+    aicc_a, r2_a, se_a = _model_stats(y, y_hat_a, jac_a, ("D", "alpha"))
+    models["anomalous"] = {
+        "D": float(th_a[0]),
+        "alpha": float(th_a[1]),
+        "aicc": aicc_a,
+        "r_squared": r2_a,
+        "param_stderr": se_a,
+    }
+
+    # 3. Directed: MSD(t) = 2*dim*D*t + v^2*t^2
+    x_dir = np.column_stack([factor * t, t * t])
+    coef_dir, _, _, _ = np.linalg.lstsq(x_dir, y, rcond=None)
+    a_dir, b_dir = float(coef_dir[0]), float(coef_dir[1])
+    if a_dir < 0.0 and b_dir >= 0.0:
+        a_dir = 0.0
+        b_dir = max(0.0, float(np.sum((t * t) * y)) / max(float(np.sum(t ** 4)), 1e-30))
+    elif b_dir < 0.0 and a_dir >= 0.0:
+        b_dir = 0.0
+        a_dir = max(0.0, d_brown)
+    elif a_dir < 0.0 and b_dir < 0.0:
+        a_dir = 0.0
+        b_dir = 0.0
+    d_dir = float(a_dir)
+    v_dir = math.sqrt(max(0.0, float(b_dir)))
+    y_hat_d = factor * d_dir * t + (v_dir * v_dir) * (t * t)
+    jac_d = np.column_stack([factor * t, 2.0 * v_dir * (t * t)])
+    aicc_d, r2_d, se_d = _model_stats(y, y_hat_d, jac_d, ("D", "velocity"))
+    models["directed"] = {
+        "D": float(d_dir),
+        "velocity": float(v_dir),
+        "aicc": aicc_d,
+        "r_squared": r2_d,
+        "param_stderr": se_d,
+    }
+
+    # 4. Confined: MSD(t) = R^2 * (1 - exp(-2*dim*D*t / R^2))
+    r0 = max(math.sqrt(max(float(np.max(y)) * 1.1, 1e-12)), 1e-6)
+    d0_c = max(float(y[0]) / max(factor * float(t[0]), 1e-12), 1e-12)
+
+    def _eval_conf(tv: np.ndarray, th: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        d_val, r_val = float(th[0]), float(th[1])
+        r2 = r_val * r_val
+        u = np.minimum((factor * d_val * tv) / max(r2, 1e-24), 500.0)
+        ex = np.exp(-u)
+        pred = r2 * (1.0 - ex)
+        dd = factor * tv * ex
+        dr = 2.0 * r_val * (1.0 - ex) - (2.0 * factor * d_val * tv * ex) / max(r_val, 1e-12)
+        jac = np.column_stack([dd, dr])
+        return pred, jac
+
+    th_c, y_hat_c, jac_c = _run_lm_1d(
+        t,
+        y,
+        np.array([d0_c, r0], dtype=np.float64),
+        np.array([0.0, 1e-6], dtype=np.float64),
+        np.array([1e12, 1e9], dtype=np.float64),
+        _eval_conf,
+    )
+    aicc_c, r2_c, se_c = _model_stats(y, y_hat_c, jac_c, ("D", "confinement_radius"))
+    models["confined"] = {
+        "D": float(th_c[0]),
+        "confinement_radius": float(th_c[1]),
+        "aicc": aicc_c,
+        "r_squared": r2_c,
+        "param_stderr": se_c,
+    }
+
+    best_name = min(models, key=lambda name: models[name]["aicc"])
+    best = models[best_name]
+    return {
+        "best_model": best_name,
+        "D": float(best["D"]),
+        "alpha": best.get("alpha"),
+        "velocity": best.get("velocity"),
+        "confinement_radius": best.get("confinement_radius"),
+        "aicc": float(best["aicc"]),
+        "r_squared": float(best["r_squared"]),
+        "models": models,
+        "param_stderr": dict(best["param_stderr"]),
+    }
+
+
+def classify_track_motion(
+    track: Track,
+    *,
+    dt: float = 1.0,
+    pixel_size: float = 1.0,
+    dim: int = 2,
+) -> dict[str, Any]:
+    """Classify a `Track` into `'brownian'`, `'directed'`, `'confined'`, `'anomalous'`, or `'immobile'`."""
+    lags, msd = compute_msd(track, dt=dt, pixel_size=pixel_size)
+    if len(track.spots) < 2 or lags.size < 2 or float(np.max(msd)) <= 1e-12:
+        return {
+            "motion_type": "immobile",
+            "best_model": "immobile",
+            "D": 0.0,
+            "alpha": None,
+            "velocity": 0.0,
+            "confinement_radius": None,
+            "confinement_ratio": float(track.confinement_ratio),
+            "aicc": math.inf,
+            "r_squared": 0.0,
+            "models": {},
+            "param_stderr": {},
+        }
+
+    fit_res = fit_msd(lags, msd, dim=dim)
+    best_model = str(fit_res["best_model"])
+    d_val = float(fit_res["D"])
+    v_val = float(fit_res["velocity"] or 0.0)
+    if d_val <= 1e-12 and v_val <= 1e-12:
+        motion_type = "immobile"
+    else:
+        motion_type = best_model
+
+    return {
+        **fit_res,
+        "motion_type": motion_type,
+        "confinement_ratio": float(track.confinement_ratio),
+    }
+
+
+def import_trackmate_xml(path: str | Path) -> tuple[list[Track], dict[str, Any]]:
+    """Import tracks and calibration metadata from a TrackMate XML file."""
+    in_path = Path(path)
+    tree = ET.parse(in_path)
+    root = tree.getroot()
+
+    model_el = root.find("Model")
+    if model_el is None:
+        raise ValueError(f"Invalid TrackMate XML: missing <Model> in {in_path}")
+
+    space_units = model_el.attrib.get("spatialunits", "pixel")
+    time_units = model_el.attrib.get("timeunits", "frame")
+
+    px_w = 1.0
+    px_h = 1.0
+    px_d = 1.0
+    dt_val = 1.0
+    img_data = root.find(".//Settings/ImageData")
+    if img_data is not None:
+        def _pos_attr(key: str, default: float) -> float:
+            raw = img_data.attrib.get(key)
+            if raw is None:
+                return default
+            try:
+                v = float(raw)
+                return v if math.isfinite(v) and v > 0.0 else default
+            except ValueError:
+                return default
+
+        px_w = _pos_attr("pixelwidth", 1.0)
+        px_h = _pos_attr("pixelheight", px_w)
+        px_d = _pos_attr("voxeldepth", px_w)
+        dt_val = _pos_attr("timeinterval", 1.0)
+
+    spots_by_id: dict[int, Spot] = {}
+    all_spots_el = model_el.find("AllSpots")
+    if all_spots_el is not None:
+        for sp_el in all_spots_el.findall(".//Spot"):
+            sid = int(sp_el.attrib["ID"])
+            frame = int(float(sp_el.attrib.get("FRAME", "0")))
+            x = float(sp_el.attrib.get("POSITION_X", "0")) / px_w
+            y = float(sp_el.attrib.get("POSITION_Y", "0")) / px_h
+            z = float(sp_el.attrib.get("POSITION_Z", "0")) / px_d
+            radius = float(sp_el.attrib.get("RADIUS", "1")) / px_w
+            intensity = float(sp_el.attrib.get("MEAN_INTENSITY_CH1", "0"))
+            quality = float(sp_el.attrib.get("QUALITY", "0"))
+            spots_by_id[sid] = Spot(
+                id=sid,
+                frame=frame,
+                y=y,
+                x=x,
+                z=z,
+                radius=radius,
+                intensity=intensity,
+                quality=quality,
+            )
+
+    filtered_el = model_el.find("FilteredTracks")
+    filtered_ids: set[int] | None = None
+    if filtered_el is not None:
+        f_list = [int(el.attrib["TRACK_ID"]) for el in filtered_el.findall("TrackID") if "TRACK_ID" in el.attrib]
+        if f_list:
+            filtered_ids = set(f_list)
+
+    tracks: list[Track] = []
+    all_tracks_el = model_el.find("AllTracks")
+    if all_tracks_el is not None:
+        for idx, trk_el in enumerate(all_tracks_el.findall("Track")):
+            tid = int(trk_el.attrib.get("TRACK_ID", idx))
+            if filtered_ids is not None and tid not in filtered_ids:
+                continue
+            spot_ids_in_trk: set[int] = set()
+            for edge_el in trk_el.findall("Edge"):
+                src = int(edge_el.attrib["SPOT_SOURCE_ID"])
+                dst = int(edge_el.attrib["SPOT_TARGET_ID"])
+                spot_ids_in_trk.add(src)
+                spot_ids_in_trk.add(dst)
+            trk_spots = [spots_by_id[sid] for sid in spot_ids_in_trk if sid in spots_by_id]
+            if not trk_spots:
+                continue
+            tracks.append(_build_track(tid, trk_spots))
+
+    metadata = {
+        "pixel_size": px_w,
+        "pixel_width": px_w,
+        "pixel_height": px_h,
+        "voxel_depth": px_d,
+        "dt": dt_val,
+        "space_units": space_units,
+        "time_units": time_units,
+        "n_spots": len(spots_by_id),
+        "n_tracks": len(tracks),
+    }
+    return tracks, metadata
+
+
+_TRACK_PALETTE: tuple[tuple[int, int, int], ...] = (
+    (255, 85, 85),
+    (80, 250, 123),
+    (139, 233, 253),
+    (255, 184, 108),
+    (189, 147, 249),
+    (255, 121, 198),
+    (241, 250, 140),
+    (255, 255, 255),
+)
+
+
+def _scalar_to_rgb(norm: float) -> tuple[int, int, int]:
+    """Map normalized `[0, 1]` scalar to a vivid blue->cyan->yellow->red RGB tuple."""
+    v = max(0.0, min(1.0, float(norm)))
+    if v < 0.33:
+        t = v / 0.33
+        return (0, int(round(255 * t)), 255)
+    if v < 0.66:
+        t = (v - 0.33) / 0.33
+        return (int(round(255 * t)), 255, int(round(255 * (1.0 - t))))
+    t = (v - 0.66) / 0.34
+    return (255, int(round(255 * (1.0 - t))), 0)
+
+
+def _track_colors(tracks: Sequence[Track], color_by: str) -> list[tuple[int, int, int]]:
+    mode = str(color_by).lower()
+    if mode not in ("track", "speed", "duration"):
+        raise ValueError(
+            f"color_by must be one of ('track', 'speed', 'duration'); got {color_by!r}"
+        )
+    if not tracks:
+        return []
+    if mode == "track":
+        return [_TRACK_PALETTE[int(trk.id) % len(_TRACK_PALETTE)] for trk in tracks]
+
+    vals = [
+        float(trk.mean_speed if mode == "speed" else trk.duration)
+        for trk in tracks
+    ]
+    lo = min(vals)
+    hi = max(vals)
+    span = hi - lo
+    if span <= 1e-12:
+        return [_scalar_to_rgb(0.5) for _ in tracks]
+    return [_scalar_to_rgb((v - lo) / span) for v in vals]
+
+
+def tracks_to_rois(
+    tracks: Sequence[Track],
+    *,
+    color_by: str = "track",
+) -> list[Roi]:
+    """Convert `tracks` into ImageJ `POLYLINE` (or `POINT`) `Roi` overlays."""
+    colors = _track_colors(tracks, color_by)
+    rois: list[Roi] = []
+    for trk, rgb in zip(tracks, colors, strict=True):
+        ordered = sorted(trk.spots, key=lambda s: s.frame)
+        if not ordered:
+            continue
+        xs = [float(s.x) for s in ordered]
+        ys = [float(s.y) for s in ordered]
+        if len(ordered) == 1:
+            r = roi_mod.make_point_roi(xs, ys)
+        else:
+            r = roi_mod.polygon_roi_from_points(xs, ys, roi_mod.POLYLINE, sub_pixel=True)
+        r.name = f"Track_{trk.id}"
+        r.stroke_color = rgb
+        r.stroke_width = 1.5
+        rois.append(r)
+    return rois
+
+
+def _draw_line_rgb(
+    canvas: np.ndarray,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    color: tuple[int, int, int],
+) -> None:
+    """Draw a 1-px Bresenham segment on an `(H, W, 3)` `uint8` array in place."""
+    h, w, _ = canvas.shape
+    dx = abs(x1 - x0)
+    dy = -abs(y1 - y0)
+    sx = 1 if x0 < x1 else -1
+    sy = 1 if y0 < y1 else -1
+    err = dx + dy
+    cx, cy = x0, y0
+    while True:
+        if 0 <= cx < w and 0 <= cy < h:
+            canvas[cy, cx] = color
+        if cx == x1 and cy == y1:
+            break
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            cx += sx
+        if e2 <= dx:
+            err += dx
+            cy += sy
+
+
+def render_tracks_rgb(
+    imp: ImagePlus | np.ndarray,
+    tracks: Sequence[Track],
+    *,
+    frame_t: int | None = None,
+    tail_length: int | None = None,
+) -> np.ndarray:
+    """Render trajectories onto an `(H, W, 3)` `uint8` RGB image for visualization."""
+    from pyfiji.ext import reporting
+
+    if tail_length is not None and int(tail_length) < 0:
+        raise ValueError(f"tail_length must be >= 0; got {tail_length!r}")
+    t_idx = int(frame_t) if frame_t is not None else 0
+    if t_idx < 0:
+        raise ValueError(f"frame_t must be >= 0; got {frame_t!r}")
+
+    if isinstance(imp, ImagePlus):
+        bg = reporting.render_composite_rgb(imp, frame_t=t_idx)
+    else:
+        arr = np.asarray(imp)
+        if arr.ndim == 2:
+            bg = reporting.render_composite_rgb(arr)
+        elif arr.ndim == 3 and arr.shape[2] in (3, 4):
+            rgb = arr[..., :3]
+            if rgb.dtype == np.uint8:
+                bg = rgb.copy()
+            else:
+                bg = reporting._to_uint8_rgb(rgb, normalize=True)
+        elif arr.ndim == 3:
+            if t_idx >= arr.shape[0]:
+                raise IndexError(f"frame_t {t_idx} out of range for T={arr.shape[0]}")
+            bg = reporting.render_composite_rgb(arr[t_idx])
+        elif arr.ndim == 4:
+            if t_idx >= arr.shape[0]:
+                raise IndexError(f"frame_t {t_idx} out of range for T={arr.shape[0]}")
+            bg = reporting.render_composite_rgb(np.max(arr[t_idx], axis=0))
+        elif arr.ndim == 5:
+            bg = reporting.render_composite_rgb(arr, frame_t=t_idx)
+        else:
+            raise ValueError(f"Unsupported array shape {arr.shape} for render_tracks_rgb")
+
+    canvas = np.array(bg, dtype=np.uint8, copy=True)
+    h, w, _ = canvas.shape
+    colors = _track_colors(tracks, "track")
+    tail = int(tail_length) if tail_length is not None else None
+
+    for trk, rgb in zip(tracks, colors, strict=True):
+        ordered = sorted(trk.spots, key=lambda s: s.frame)
+        if frame_t is not None:
+            pts = [s for s in ordered if s.frame <= t_idx]
+            if tail is not None:
+                pts = [s for s in pts if s.frame >= t_idx - tail]
+        else:
+            pts = ordered
+        if not pts:
+            continue
+
+        for k in range(len(pts) - 1):
+            x0, y0 = int(round(pts[k].x)), int(round(pts[k].y))
+            x1, y1 = int(round(pts[k + 1].x)), int(round(pts[k + 1].y))
+            _draw_line_rgb(canvas, x0, y0, x1, y1, rgb)
+
+        head = pts[-1]
+        hx, hy = int(round(head.x)), int(round(head.y))
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                py, px = hy + dy, hx + dx
+                if 0 <= px < w and 0 <= py < h:
+                    canvas[py, px] = rgb
+
+    return canvas
+

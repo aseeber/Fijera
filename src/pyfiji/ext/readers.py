@@ -22,6 +22,7 @@ import ast
 import bz2
 import gzip
 import importlib
+import inspect
 import itertools
 import json
 import lzma
@@ -30,6 +31,9 @@ import os
 import pathlib
 import re
 import struct
+import urllib.error
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -1283,10 +1287,142 @@ def open_pillow(path: pathlib.Path) -> ImagePlus:
 
 
 # --------------------------------------------------------------------------
+# Scene / position selection & remote URL helpers
+# --------------------------------------------------------------------------
+def is_ome_zarr_url(path_or_url: str | os.PathLike[str]) -> bool:
+    """Return True if `path_or_url` is a remote `s3://`, `gs://`, `https://`, or `http://` `.ome.zarr`/`.zarr` URL."""
+    if isinstance(path_or_url, os.PathLike):
+        raw = os.fspath(path_or_url)
+    elif isinstance(path_or_url, str):
+        raw = path_or_url
+    else:
+        return False
+    parsed = urllib.parse.urlparse(raw.strip())
+    if parsed.scheme.lower() not in ("s3", "gs", "https", "http"):
+        return False
+    clean_path = parsed.path.rstrip("/").lower()
+    return clean_path.endswith((".ome.zarr", ".zarr"))
+
+
+def _is_remote_url(path_or_url: str | os.PathLike[str]) -> bool:
+    raw = os.fspath(path_or_url).strip() if isinstance(path_or_url, (str, os.PathLike)) else ""
+    parsed = urllib.parse.urlparse(raw)
+    return parsed.scheme.lower() in ("s3", "gs", "https", "http")
+
+
+def _resolve_scene_arg(
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> int | str | None:
+    """Resolve `scene` and `position` aliases, raising `ValueError` on conflicting values."""
+    if isinstance(scene, bool):
+        raise ValueError(f"scene must be an integer index or scene name string, got {scene!r}")
+    if isinstance(position, bool):
+        raise ValueError(f"position must be an integer index or scene name string, got {position!r}")
+    if scene is not None and position is not None:
+        s_cmp = int(scene) if isinstance(scene, np.integer) else scene
+        p_cmp = int(position) if isinstance(position, np.integer) else position
+        if s_cmp != p_cmp:
+            raise ValueError(
+                f"Conflicting scene={scene!r} and position={position!r}; pass only one or matching values."
+            )
+    val = scene if scene is not None else position
+    if isinstance(val, np.integer):
+        return int(val)
+    return val
+
+
+def _select_scene_index(scenes: Sequence[Mapping[str, Any]], selector: int | str) -> int:
+    """Resolve a 0-based index or exact scene name/id against a `list_scenes()` list."""
+    if isinstance(selector, bool):
+        raise ValueError(f"scene must be an integer index or scene name string, got {selector!r}")
+    if not scenes:
+        raise ValueError("No scenes found")
+    if isinstance(selector, (int, np.integer)):
+        idx = int(selector)
+        if idx < 0 or idx >= len(scenes):
+            raise ValueError(f"Scene index {idx} out of range (0..{len(scenes) - 1})")
+        return idx
+    if isinstance(selector, str):
+        for i, entry in enumerate(scenes):
+            if entry.get("name") == selector or entry.get("id") == selector:
+                return i
+        available = [str(entry.get("name")) for entry in scenes]
+        raise ValueError(f"Scene {selector!r} not found; available scenes: {available}")
+    raise ValueError(f"scene must be an integer index or string name, got {type(selector).__name__}")
+
+
+def _nd2_position_names(nd2_file: Any, n_pos: int) -> list[str]:
+    names: list[str] = []
+    pos_attr = getattr(nd2_file, "position_names", None)
+    if isinstance(pos_attr, Sequence) and not isinstance(pos_attr, (str, bytes)):
+        names = [str(x) for x in pos_attr[:n_pos]]
+    if not names:
+        exp = getattr(nd2_file, "experiment", None)
+        if isinstance(exp, Sequence):
+            for loop in exp:
+                loop_type = type(loop).__name__
+                if "XYPos" in loop_type or getattr(loop, "type", "") == "XYPosLoop":
+                    params = getattr(loop, "parameters", None)
+                    points = getattr(params, "points", None) if params is not None else None
+                    if isinstance(points, Sequence):
+                        for i, pt in enumerate(points[:n_pos]):
+                            nm = getattr(pt, "name", None)
+                            names.append(str(nm).strip() if isinstance(nm, str) and nm.strip() else f"Position {i}")
+                        break
+    while len(names) < n_pos:
+        names.append(f"Position {len(names)}")
+    return names
+
+
+def _nd2_scenes_from_file(nd2_file: Any) -> tuple[list[dict[str, Any]], bool]:
+    """Return `(scenes, has_p_axis)` from an open `ND2File` without decoding pixels."""
+    sizes = getattr(nd2_file, "sizes", None)
+    raw_shape = getattr(nd2_file, "shape", None)
+    has_p = isinstance(sizes, Mapping) and "P" in sizes
+    if has_p:
+        n_pos = max(1, int(sizes["P"]))
+        scene_axes_list = [str(ax) for ax in sizes if ax != "P"]
+        scene_shape = [int(v) for ax, v in sizes.items() if ax != "P"]
+        axes_str = "".join(scene_axes_list) if scene_axes_list else None
+    elif isinstance(sizes, Mapping):
+        n_pos = 1
+        scene_axes_list = [str(ax) for ax in sizes]
+        scene_shape = [int(v) for v in sizes.values()]
+        axes_str = "".join(scene_axes_list) if scene_axes_list else None
+    else:
+        n_pos = 1
+        scene_shape = [int(v) for v in raw_shape] if raw_shape is not None else None
+        axes_str = None
+
+    names = _nd2_position_names(nd2_file, n_pos)
+    dims = _dims_from_shape_axes(scene_shape, axes_str)
+    scenes: list[dict[str, Any]] = []
+    for idx in range(n_pos):
+        scenes.append(
+            {
+                "index": idx,
+                "id": str(idx),
+                "name": names[idx],
+                "shape": list(scene_shape) if scene_shape is not None else None,
+                "axes": axes_str,
+                "dims": dict(dims),
+            }
+        )
+    return scenes, has_p
+
+
+# --------------------------------------------------------------------------
 # Optional vendor microscope readers (lazy-imported)
 # --------------------------------------------------------------------------
-def open_nd2(path: pathlib.Path) -> ImagePlus:
+def open_nd2(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
     """Open a Nikon `.nd2` file via the optional `nd2` package."""
+    selected = _resolve_scene_arg(scene, position)
     try:
         nd2 = importlib.import_module("nd2")
     except ImportError as exc:
@@ -1300,8 +1436,18 @@ def open_nd2(path: pathlib.Path) -> ImagePlus:
     nd2_file_cls = getattr(nd2, "ND2File", None)
     if nd2_file_cls is not None:
         with nd2_file_cls(str(path)) as f:
-            arr = np.asarray(f.asarray())
             sizes = getattr(f, "sizes", None)
+            scenes, has_p = _nd2_scenes_from_file(f)
+            if has_p and len(scenes) > 1 and selected is None:
+                raise ValueError(
+                    f"ND2 axis 'P' has size {len(scenes)} ({len(scenes)} positions). "
+                    "Select a single scene/position before opening."
+                )
+            selected_idx: int | None = None
+            if selected is not None:
+                selected_idx = _select_scene_index(scenes, selected)
+
+            arr = np.asarray(f.asarray())
             if sizes is not None:
                 if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
                     raise ValueError(
@@ -1309,6 +1455,11 @@ def open_nd2(path: pathlib.Path) -> ImagePlus:
                         "Check the ND2 dimension metadata."
                     )
                 axes = list(sizes)
+                if has_p and selected_idx is not None:
+                    p_axis = axes.index("P")
+                    arr = np.take(arr, selected_idx, axis=p_axis)
+                    axes.pop(p_axis)
+
             voxel_fn = getattr(f, "voxel_size", None)
             if callable(voxel_fn):
                 vs = voxel_fn()
@@ -1325,6 +1476,8 @@ def open_nd2(path: pathlib.Path) -> ImagePlus:
                     getattr(getattr(ch, "channel", ch), "name", None) for ch in channels
                 ]
     else:
+        if selected not in (None, 0):
+            raise ValueError(f"Scene {selected!r} out of range (0..0)")
         arr = np.asarray(nd2.imread(str(path)))
 
     return array_to_image_plus(
@@ -1359,6 +1512,60 @@ def _czi_pixel_sizes_from_xml(meta_xml: str | None) -> tuple[float | None, float
     if not scales:
         return None
     return (scales.get("X"), scales.get("Y"), scales.get("Z"))
+
+
+def _czi_xml_details(meta_xml: str | None) -> tuple[dict[int, str], list[str | None] | None, str | None]:
+    """Extract `(scene_names_by_idx, channel_names, pixel_type)` from CZI XML metadata."""
+    if not meta_xml or not isinstance(meta_xml, str):
+        return {}, None, None
+    try:
+        root = ET.fromstring(meta_xml)
+    except ET.ParseError:
+        return {}, None, None
+
+    scene_names: dict[int, str] = {}
+    channel_names: list[str | None] = []
+    pixel_type: str | None = None
+
+    for elem in root.iter():
+        tag = _local_tag(elem.tag)
+        if tag == "PixelType" and elem.text and pixel_type is None:
+            pt = elem.text.strip().lower()
+            mapping = {
+                "gray8": "uint8",
+                "gray16": "uint16",
+                "gray32float": "float32",
+                "gray32": "int32",
+                "bgr24": "uint8",
+                "bgr48": "uint16",
+            }
+            pixel_type = mapping.get(pt, pt)
+        elif tag == "Scenes":
+            for idx_fallback, child in enumerate(elem):
+                if _local_tag(child.tag) == "Scene":
+                    idx_raw = child.attrib.get("Index")
+                    try:
+                        s_idx = int(idx_raw) if idx_raw is not None else idx_fallback
+                    except ValueError:
+                        s_idx = idx_fallback
+                    nm = child.attrib.get("Name")
+                    if not nm:
+                        for sub in child:
+                            if _local_tag(sub.tag) == "Name" and sub.text:
+                                nm = sub.text.strip()
+                                break
+                    if nm and s_idx not in scene_names:
+                        scene_names[s_idx] = nm
+        elif tag == "Dimensions":
+            for child in elem:
+                if _local_tag(child.tag) == "Channels":
+                    for ch in child:
+                        if _local_tag(ch.tag) == "Channel":
+                            nm = ch.attrib.get("Name") or ch.attrib.get("Id")
+                            channel_names.append(nm.strip() if isinstance(nm, str) and nm.strip() else None)
+                    break
+
+    return scene_names, (channel_names if channel_names else None), pixel_type
 
 
 def _read_tzc_planes(
@@ -1506,22 +1713,40 @@ def _czi_subblocks(source: Any) -> list[_CziBlock] | None:
     return None
 
 
-def _czi_tzc_ranges(*sources: Any, bounds: Mapping[str, Any] | None = None) -> tuple[range, range, range]:
+def _czi_tzc_ranges(
+    *sources: Any,
+    bounds: Mapping[str, Any] | None = None,
+    scene_value: int | None = None,
+    precomputed_subblocks: list[_CziBlock] | None = None,
+) -> tuple[range, range, range]:
     """Enumerate and validate full-resolution subblocks before any pixels are decoded."""
-    for source in sources:
-        subblocks = _czi_subblocks(source)
-        if subblocks is not None:
-            break
+    if precomputed_subblocks is not None:
+        subblocks = precomputed_subblocks
     else:
-        raise _CziNoSubblockApi("CZI backend exposes no subblock directory; cannot verify planes before reading.")
+        for source in sources:
+            subblocks = _czi_subblocks(source)
+            if subblocks is not None:
+                break
+        else:
+            raise _CziNoSubblockApi("CZI backend exposes no subblock directory; cannot verify planes before reading.")
     blocks = [(c, r) for c, r, pyramid in subblocks if not pyramid]
     if not blocks:
         raise ValueError("CZI contains no full-resolution subblocks. The file may be corrupt.")
 
+    if scene_value is not None:
+        has_s = any("S" in coords for coords, _ in blocks)
+        if has_s:
+            filtered = [(c, r) for c, r in blocks if c.get("S", 0) == scene_value]
+            if not filtered:
+                raise ValueError(f"CZI scene {scene_value} contains no full-resolution subblocks.")
+            blocks = filtered
+
     for ax in sorted({ax for coords, _ in blocks for ax in coords} - set("TZC0")):
         values = {coords.get(ax, 0) for coords, _ in blocks}
-        if ax == "S" and len(values) > 1:
-            raise ValueError(f"CZI contains {len(values)} scenes. Select a single scene before opening.")
+        if ax == "S":
+            if len(values) > 1:
+                raise ValueError(f"CZI contains {len(values)} scenes. Select a single scene before opening.")
+            continue
         if ax == "M" and len(values) > 1:
             raise ValueError(f"CZI is a mosaic of {len(values)} tiles (M). Stitch or select one tile first.")
         if len(values) > 1:
@@ -1555,28 +1780,212 @@ def _czi_tzc_ranges(*sources: Any, bounds: Mapping[str, Any] | None = None) -> t
     return ranges[0], ranges[1], ranges[2]
 
 
-def _read_pylibczi(doc: Any) -> tuple[np.ndarray, str]:
-    """pylibCZIrw.read() defaults to the minimum coordinate on every plane axis."""
-    scenes = getattr(doc, "scenes_bounding_rectangle", {})
-    if len(scenes) > 1:
-        raise ValueError(f"CZI contains {len(scenes)} scenes. Select a single scene before opening.")
+def _czi_shape_axes_from_blocks(blocks: list[tuple[dict[str, int], tuple[int, ...]]]) -> tuple[list[int] | None, str | None]:
+    if not blocks:
+        return None, None
+    ts = {c.get("T", 0) for c, _ in blocks}
+    zs = {c.get("Z", 0) for c, _ in blocks}
+    cs = {c.get("C", 0) for c, _ in blocks}
+    _, _, w, h = blocks[0][1]
+    return [len(ts), len(zs), len(cs), int(h), int(w)], "TZCYX"
 
-    bounds = getattr(doc, "total_bounding_box", {})
+
+def _czi_scenes_from_pylibczi(
+    doc: Any,
+    scene_names: Mapping[int, str],
+    *,
+    subblocks: list[_CziBlock] | None = None,
+) -> tuple[list[dict[str, Any]], list[int]]:
+    scenes_rect = getattr(doc, "scenes_bounding_rectangle", {}) or {}
+    bounds = getattr(doc, "total_bounding_box", {}) or {}
+    if subblocks is None:
+        subblocks = _czi_subblocks(doc)
+    full_blocks = [(c, r) for c, r, pyr in subblocks if not pyr] if subblocks is not None else []
+
+    if scenes_rect:
+        s_keys = sorted(int(k) for k in scenes_rect)
+    else:
+        s_keys = sorted({int(c.get("S", 0)) for c, _ in full_blocks}) if full_blocks else [0]
+        if "S" in bounds:
+            s0, s1 = bounds["S"]
+            if s1 - s0 > len(s_keys):
+                s_keys = list(range(int(s0), int(s1)))
+
+    scenes: list[dict[str, Any]] = []
+    for idx, s_val in enumerate(s_keys):
+        s_blocks = [b for b in full_blocks if b[0].get("S", 0) == s_val] if full_blocks else []
+        if s_blocks:
+            shape, axes_str = _czi_shape_axes_from_blocks(s_blocks)
+        else:
+            rect = scenes_rect.get(s_val)
+            w_val = _czi_field(rect, "w", "width") if rect is not None else None
+            h_val = _czi_field(rect, "h", "height") if rect is not None else None
+            if w_val is None and "X" in bounds:
+                w_val = bounds["X"][1] - bounds["X"][0]
+            if h_val is None and "Y" in bounds:
+                h_val = bounds["Y"][1] - bounds["Y"][0]
+            n_t = (bounds["T"][1] - bounds["T"][0]) if "T" in bounds else 1
+            n_z = (bounds["Z"][1] - bounds["Z"][0]) if "Z" in bounds else 1
+            n_c = (bounds["C"][1] - bounds["C"][0]) if "C" in bounds else 1
+            if w_val is not None and h_val is not None:
+                shape = [int(n_t), int(n_z), int(n_c), int(h_val), int(w_val)]
+                axes_str = "TZCYX"
+            else:
+                shape, axes_str = None, None
+        scenes.append(
+            {
+                "index": idx,
+                "id": str(s_val),
+                "name": scene_names.get(s_val, f"Scene {s_val}"),
+                "shape": shape,
+                "axes": axes_str,
+                "dims": _dims_from_shape_axes(shape, axes_str),
+            }
+        )
+    return scenes, s_keys
+
+
+def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[list[dict[str, Any]], list[Any]]:
+    scenes_map = getattr(cf, "scenes", None)
+    if scenes_map is not None:
+        keys = list(scenes_map.keys())
+        scenes: list[dict[str, Any]] = []
+        for idx, key in enumerate(keys):
+            sc = scenes_map[key]
+            raw_dims = getattr(sc, "dims", None)
+            axes_str = "".join(str(d) for d in raw_dims) if raw_dims is not None else None
+            raw_shape = getattr(sc, "shape", None)
+            if raw_shape is not None:
+                shape = [int(v) for v in raw_shape]
+            else:
+                sub = _czi_subblocks(sc)
+                full = [(c, r) for c, r, pyr in sub if not pyr] if sub else []
+                shape, axes_fallback = _czi_shape_axes_from_blocks(full)
+                if axes_str is None:
+                    axes_str = axes_fallback
+            try:
+                s_idx_key = int(key)
+            except (TypeError, ValueError):
+                s_idx_key = idx
+            name = scene_names.get(s_idx_key, str(key) if isinstance(key, str) else f"Scene {key}")
+            scenes.append(
+                {
+                    "index": idx,
+                    "id": str(key),
+                    "name": name,
+                    "shape": shape,
+                    "axes": axes_str,
+                    "dims": _dims_from_shape_axes(shape, axes_str),
+                }
+            )
+        return scenes, keys
+
+    subblocks = _czi_subblocks(cf)
+    full_blocks = [(c, r) for c, r, pyr in subblocks if not pyr] if subblocks is not None else []
+    s_values = sorted({int(c.get("S", 0)) for c, _ in full_blocks}) if full_blocks else [0]
+    raw_axes = getattr(cf, "axes", None)
+    raw_shape = getattr(cf, "shape", None)
+    if len(s_values) == 1 and raw_axes is not None and "S" in str(raw_axes).upper() and raw_shape is not None:
+        s_pos = str(raw_axes).upper().index("S")
+        if s_pos < len(raw_shape) and int(raw_shape[s_pos]) > 1:
+            s_values = list(range(int(raw_shape[s_pos])))
+
+    scenes = []
+    for idx, s_val in enumerate(s_values):
+        s_blocks = [b for b in full_blocks if b[0].get("S", 0) == s_val] if full_blocks else []
+        if s_blocks:
+            shape, axes_str = _czi_shape_axes_from_blocks(s_blocks)
+        elif raw_shape is not None and raw_axes is not None:
+            ax_list = [ax for ax in str(raw_axes)]
+            sh_list = [int(v) for v in raw_shape]
+            if "S" in [a.upper() for a in ax_list]:
+                s_idx = [a.upper() for a in ax_list].index("S")
+                ax_list.pop(s_idx)
+                sh_list.pop(s_idx)
+            shape = sh_list
+            axes_str = "".join(ax_list)
+        else:
+            shape, axes_str = None, None
+        scenes.append(
+            {
+                "index": idx,
+                "id": str(s_val),
+                "name": scene_names.get(s_val, f"Scene {s_val}"),
+                "shape": shape,
+                "axes": axes_str,
+                "dims": _dims_from_shape_axes(shape, axes_str),
+            }
+        )
+    return scenes, s_values
+
+
+def _read_pylibczi(
+    doc: Any,
+    *,
+    selected_scene: int | str | None = None,
+    scene_names: Mapping[int, str] | None = None,
+) -> tuple[np.ndarray, str]:
+    """pylibCZIrw.read() defaults to the minimum coordinate on every plane axis."""
+    scenes_rect = getattr(doc, "scenes_bounding_rectangle", {}) or {}
+    bounds = getattr(doc, "total_bounding_box", {}) or {}
+
+    if len(scenes_rect) > 1 and selected_scene is None:
+        raise ValueError(f"CZI contains {len(scenes_rect)} scenes. Select a single scene before opening.")
+
     for ax, (start, stop) in bounds.items():
+        if ax == "S":
+            continue
         if ax not in ("T", "Z", "C", "Y", "X") and stop - start != 1:
             raise ValueError(
                 f"Unsupported CZI axis {ax!r} of size {stop - start}. "
                 "Select a single position on this axis before opening."
             )
 
+    subblocks = _czi_subblocks(doc)
+    if subblocks is None:
+        raise _CziNoSubblockApi("CZI backend exposes no subblock directory; cannot verify planes before reading.")
+
+    scenes_meta, s_keys = _czi_scenes_from_pylibczi(doc, scene_names or {}, subblocks=subblocks)
+    if len(s_keys) > 1 and selected_scene is None:
+        raise ValueError(f"CZI contains {len(s_keys)} scenes. Select a single scene before opening.")
+
+    target_s: int | None = None
+    if selected_scene is not None:
+        idx = _select_scene_index(scenes_meta, selected_scene)
+        target_s = s_keys[idx]
+
     # read() zero-fills planes and composites tiles, so the subblocks are the evidence.
-    times, slices, channels = _czi_tzc_ranges(doc, bounds=bounds)
+    times, slices, channels = _czi_tzc_ranges(
+        doc,
+        bounds=bounds,
+        scene_value=target_s,
+        precomputed_subblocks=subblocks,
+    )
     shape = (len(times), len(slices), len(channels))
 
+    read_fn = doc.read
+    try:
+        read_sig = inspect.signature(read_fn)
+        accepts_scene = "scene" in read_sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in read_sig.parameters.values()
+        )
+    except (TypeError, ValueError):
+        accepts_scene = False
+
     def read_plane(t: int, z: int, c: int) -> np.ndarray:
-        if shape == (1, 1, 1) and (times.start, slices.start, channels.start) == (0, 0, 0):
-            return doc.read()
-        return doc.read(plane={"T": times[t], "Z": slices[z], "C": channels[c]})
+        if (
+            target_s is None
+            and len(s_keys) <= 1
+            and shape == (1, 1, 1)
+            and (times.start, slices.start, channels.start) == (0, 0, 0)
+        ):
+            return read_fn()
+        plane_dict: dict[str, int] = {"T": times[t], "Z": slices[z], "C": channels[c]}
+        if target_s is not None and (len(s_keys) > 1 or scenes_rect):
+            if accepts_scene:
+                return read_fn(plane=plane_dict, scene=target_s)
+            plane_dict["S"] = target_s
+        return read_fn(plane=plane_dict)
 
     arr, axes = _read_tzc_planes(shape, read_plane)
     if axes.endswith("S") and arr.shape[-1] == 3:
@@ -1585,25 +1994,47 @@ def _read_pylibczi(doc: Any) -> tuple[np.ndarray, str]:
     return arr, axes
 
 
-def _read_czifile(cf: Any) -> tuple[np.ndarray, list[str]]:
+def _read_czifile(
+    cf: Any,
+    *,
+    selected_scene: int | str | None = None,
+    scene_names: Mapping[int, str] | None = None,
+) -> tuple[np.ndarray, list[str]]:
     scenes = getattr(cf, "scenes", None)
     if scenes is not None:
         # The scene API separates scenes from the S (color samples) axis.
-        if len(scenes) != 1:
+        if len(scenes) != 1 and selected_scene is None:
             raise ValueError(f"CZI contains {len(scenes)} scenes. Select a single scene before opening.")
-        scene = next(iter(scenes.values()))
+        scenes_meta, keys = _czi_scenes_from_czifile(cf, scene_names or {})
+        idx = 0 if selected_scene is None else _select_scene_index(scenes_meta, selected_scene)
+        scene = scenes[keys[idx]]
         ranges = _czi_tzc_ranges(scene, cf)
         arr, axes = np.asarray(scene.asarray()), list(scene.dims)
     else:
         # The original file API labels scenes S and interleaved samples 0.
-        ranges = _czi_tzc_ranges(cf)
+        scenes_meta, s_values = _czi_scenes_from_czifile(cf, scene_names or {})
+        if len(s_values) > 1 and selected_scene is None:
+            raise ValueError(f"CZI contains {len(s_values)} scenes. Select a single scene before opening.")
+        target_idx: int | None = None
+        target_s: int | None = None
+        if selected_scene is not None:
+            target_idx = _select_scene_index(scenes_meta, selected_scene)
+            target_s = s_values[target_idx]
+        ranges = _czi_tzc_ranges(cf, scene_value=target_s)
         arr = np.asarray(cf.asarray())
-        axes = getattr(cf, "axes", None)
-        if axes is None:
+        axes_raw = getattr(cf, "axes", None)
+        if axes_raw is None:
             if arr.ndim != 2:
                 raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
-            axes = "YX"
-        axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+            axes_raw = "YX"
+        axes = list(axes_raw)
+        s_upper = [ax.upper() for ax in axes]
+        if target_idx is not None and "S" in s_upper:
+            s_pos = s_upper.index("S")
+            arr = np.take(arr, target_idx, axis=s_pos)
+            axes.pop(s_pos)
+        else:
+            axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
     for ax, axis_range in zip("TZC", ranges, strict=True):
         size = arr.shape[axes.index(ax)] if ax in axes else 1
         if size != len(axis_range):
@@ -1611,8 +2042,14 @@ def _read_czifile(cf: Any) -> tuple[np.ndarray, list[str]]:
     return arr, axes
 
 
-def open_czi(path: pathlib.Path) -> ImagePlus:
+def open_czi(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
     """Open a Zeiss `.czi` file via `pylibCZIrw` or `czifile`."""
+    selected = _resolve_scene_arg(scene, position)
     pyczi = None
     czifile = None
     try:
@@ -1629,14 +2066,17 @@ def open_czi(path: pathlib.Path) -> ImagePlus:
     path = pathlib.Path(path)
     axes: str | list[str]
     pixel_sizes = None
+    channel_names: list[str | None] | None = None
 
     if pyczi is not None:
         try:
             with pyczi.open_czi(str(path)) as doc:
-                arr, axes = _read_pylibczi(doc)
                 meta = getattr(doc, "raw_metadata", None)
+                scene_names, ch_names, _ = _czi_xml_details(meta if isinstance(meta, str) else None)
+                arr, axes = _read_pylibczi(doc, selected_scene=selected, scene_names=scene_names)
                 if isinstance(meta, str):
                     pixel_sizes = _czi_pixel_sizes_from_xml(meta)
+                channel_names = ch_names
         except _CziNoSubblockApi as exc:
             # Only a missing enumeration API falls back; a file that fails validation never does.
             try:
@@ -1647,10 +2087,13 @@ def open_czi(path: pathlib.Path) -> ImagePlus:
                 ) from exc
     if czifile is not None:
         with czifile.CziFile(str(path)) as cf:
-            arr, axes = _read_czifile(cf)
             meta_fn = getattr(cf, "metadata", None)
-            if callable(meta_fn):
-                pixel_sizes = _czi_pixel_sizes_from_xml(meta_fn())
+            meta_xml = meta_fn() if callable(meta_fn) else None
+            scene_names, ch_names, _ = _czi_xml_details(meta_xml if isinstance(meta_xml, str) else None)
+            arr, axes = _read_czifile(cf, selected_scene=selected, scene_names=scene_names)
+            if isinstance(meta_xml, str):
+                pixel_sizes = _czi_pixel_sizes_from_xml(meta_xml)
+            channel_names = ch_names
 
     return array_to_image_plus(
         path.name,
@@ -1659,11 +2102,62 @@ def open_czi(path: pathlib.Path) -> ImagePlus:
         axes=axes,
         pixel_sizes=pixel_sizes,
         unit="µm" if pixel_sizes is not None else None,
+        channel_names=channel_names,
     )
 
 
-def open_lif(path: pathlib.Path) -> ImagePlus:
+def _lif_scenes_from_file(lif: Any) -> list[dict[str, Any]]:
+    """Extract scene metadata from an open `readlif.reader.LifFile` without calling `get_frame`."""
+    img_list = getattr(lif, "image_list", None)
+    if isinstance(img_list, Sequence) and len(img_list) > 0:
+        n_images = len(img_list)
+    else:
+        raw_n = getattr(lif, "num_images", None)
+        n_images = int(raw_n) if raw_n is not None else 1
+
+    scenes: list[dict[str, Any]] = []
+    for idx in range(n_images):
+        entry = img_list[idx] if (isinstance(img_list, Sequence) and idx < len(img_list)) else None
+        img = lif.get_image(idx) if hasattr(lif, "get_image") else None
+        dims = getattr(img, "dims", None) if img is not None else None
+
+        if isinstance(entry, Mapping):
+            name = str(entry.get("name") or f"Image {idx}")
+            entry_dims = entry.get("dims")
+            if dims is None and isinstance(entry_dims, Mapping):
+                dims = type("_D", (), entry_dims)()
+            n_c = int(entry.get("channels", getattr(img, "channels", 1) if img is not None else 1))
+        else:
+            name = str(getattr(img, "name", None) or f"Image {idx}")
+            n_c = max(1, int(getattr(img, "channels", 1))) if img is not None else 1
+
+        nx = max(1, int(getattr(dims, "x", 1))) if dims is not None else 1
+        ny = max(1, int(getattr(dims, "y", 1))) if dims is not None else 1
+        nz = max(1, int(getattr(dims, "z", 1))) if dims is not None else 1
+        nt = max(1, int(getattr(dims, "t", 1))) if dims is not None else 1
+        shape = [nt, nz, n_c, ny, nx]
+        axes_str = "TZCYX"
+        scenes.append(
+            {
+                "index": idx,
+                "id": str(idx),
+                "name": name,
+                "shape": shape,
+                "axes": axes_str,
+                "dims": {"x": nx, "y": ny, "z": nz, "c": n_c, "t": nt},
+            }
+        )
+    return scenes
+
+
+def open_lif(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
     """Open a Leica `.lif` file via the optional `readlif` package."""
+    selected = _resolve_scene_arg(scene, position)
     try:
         readlif_reader = importlib.import_module("readlif.reader")
     except ImportError:
@@ -1678,12 +2172,12 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
 
     path = pathlib.Path(path)
     lif = lif_cls(str(path))
-    n_images = getattr(lif, "num_images", None)
-    if n_images is None and hasattr(lif, "image_list"):
-        n_images = len(lif.image_list)
-    if n_images is not None and n_images != 1:
+    scenes = _lif_scenes_from_file(lif)
+    n_images = len(scenes)
+    if n_images > 1 and selected is None:
         raise ValueError(f"LIF contains {n_images} images. Select a single image before opening.")
-    img = lif.get_image(0)
+    idx = 0 if selected is None else _select_scene_index(scenes, selected)
+    img = lif.get_image(idx)
     dims = getattr(img, "dims", None)
     if getattr(dims, "m", 1) != 1:
         raise ValueError(f"LIF contains {dims.m} mosaic tiles. Select a single tile before opening.")
@@ -1714,7 +2208,7 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
         if any(v is not None for v in (sx, sy, sz)):
             pixel_sizes = (sx, sy, sz)
 
-    return array_to_image_plus(
+    imp = array_to_image_plus(
         path.name,
         arr,
         path=path,
@@ -1722,6 +2216,167 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
         pixel_sizes=pixel_sizes,
         unit="µm" if pixel_sizes is not None else None,
     )
+    if scenes and idx < len(scenes) and scenes[idx].get("name"):
+        imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+    return imp
+
+
+def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Element]]:
+    """Extract scene descriptors and matching OME `<Image>` elements from an open `TiffFile`."""
+    ome_images: list[ET.Element] = []
+    if bool(getattr(tif, "is_ome", False)) and getattr(tif, "ome_metadata", None):
+        try:
+            root = ET.fromstring(tif.ome_metadata)
+            ome_images = [el for el in root if _local_tag(el.tag) == "Image"]
+        except ET.ParseError:
+            ome_images = []
+
+    scenes: list[dict[str, Any]] = []
+    series_list = list(getattr(tif, "series", ()) or ())
+    if series_list:
+        for idx, s in enumerate(series_list):
+            shape = [int(d) for d in s.shape]
+            raw_axes = str(s.axes) if getattr(s, "axes", None) else None
+            norm_axes = raw_axes
+            if norm_axes:
+                # tifffile uses Q/I for generic stack dimensions
+                norm_axes = "".join("Z" if ch in ("Q", "I") else ch for ch in norm_axes)
+            dims = _dims_from_shape_axes(shape, norm_axes)
+            img_el = ome_images[idx] if idx < len(ome_images) else None
+            img_id = img_el.attrib.get("ID") if img_el is not None else None
+            img_name = img_el.attrib.get("Name") if img_el is not None else None
+            if img_el is not None:
+                pixels = next((el for el in img_el if _local_tag(el.tag) == "Pixels"), None)
+                if pixels is not None:
+                    attr = pixels.attrib
+                    dims = {
+                        "x": _parse_positive_int(attr.get("SizeX"), dims["x"]),
+                        "y": _parse_positive_int(attr.get("SizeY"), dims["y"]),
+                        "z": _parse_positive_int(attr.get("SizeZ"), dims["z"]),
+                        "c": _parse_positive_int(attr.get("SizeC"), dims["c"]),
+                        "t": _parse_positive_int(attr.get("SizeT"), dims["t"]),
+                    }
+            scenes.append(
+                {
+                    "index": idx,
+                    "id": img_id or str(idx),
+                    "name": img_name or getattr(s, "name", None) or f"Series {idx}",
+                    "shape": shape,
+                    "axes": raw_axes,
+                    "dims": dims,
+                }
+            )
+    elif getattr(tif, "pages", None):
+        page0 = tif.pages[0]
+        n_pages = len(tif.pages)
+        shape = ([n_pages] + [int(d) for d in page0.shape]) if n_pages > 1 else [int(d) for d in page0.shape]
+        axes_str = ("Z" + str(page0.axes)) if (n_pages > 1 and page0.axes) else (str(page0.axes) or None)
+        scenes.append(
+            {
+                "index": 0,
+                "id": "0",
+                "name": "Series 0",
+                "shape": shape,
+                "axes": axes_str,
+                "dims": _dims_from_shape_axes(shape, axes_str),
+            }
+        )
+    return scenes, ome_images
+
+
+def open_ome_tiff_series(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
+    """Open a specific series/scene from a single- or multi-series OME-TIFF / TIFF."""
+    import tifffile
+
+    selected = _resolve_scene_arg(scene, position)
+    p = pathlib.Path(path)
+    with tifffile.TiffFile(str(p)) as tif:
+        scenes, ome_images = _tiff_scenes_from_tif(tif)
+        if not scenes:
+            raise ValueError(f"{p.name}: TIFF contains no readable series or pages")
+        idx = 0 if selected is None else _select_scene_index(scenes, selected)
+        if tif.series and idx < len(tif.series):
+            series = tif.series[idx]
+            arr = np.asarray(series.asarray())
+            raw_axes = str(series.axes) if getattr(series, "axes", None) else None
+        else:
+            arr = np.asarray(tif.asarray())
+            raw_axes = None
+
+        axes_for_imp: str | None = None
+        if raw_axes:
+            axes_chars = list(raw_axes.upper())
+            for i, ch in enumerate(axes_chars):
+                if ch in ("Q", "I"):
+                    axes_chars[i] = "Z" if "Z" not in axes_chars else ("T" if "T" not in axes_chars else "C")
+                elif ch == "R":
+                    axes_chars[i] = "C"
+            axes_for_imp = "".join(axes_chars)
+
+        pixel_sizes = None
+        unit = None
+        time_inc = None
+        time_unit = None
+        channel_names: list[str | None] | None = None
+        channel_rgbs: list[tuple[int, int, int] | None] = []
+
+        if idx < len(ome_images):
+            img_el = ome_images[idx]
+            pixels = next((el for el in img_el if _local_tag(el.tag) == "Pixels"), None)
+            if pixels is not None:
+                attr = pixels.attrib
+                px = _parse_positive_float(attr.get("PhysicalSizeX"))
+                py = _parse_positive_float(attr.get("PhysicalSizeY"))
+                pz = _parse_positive_float(attr.get("PhysicalSizeZ"))
+                if any(v is not None for v in (px, py, pz)):
+                    pixel_sizes = (px, py, pz)
+                    unit = attr.get("PhysicalSizeXUnit") or attr.get("PhysicalSizeYUnit") or attr.get("PhysicalSizeZUnit") or "µm"
+                time_inc = _parse_positive_float(attr.get("TimeIncrement"))
+                time_unit = attr.get("TimeIncrementUnit")
+                ch_elems = [child for child in pixels if _local_tag(child.tag) == "Channel"]
+                if ch_elems:
+                    channel_names = [child.attrib.get("Name") for child in ch_elems]
+                    channel_rgbs = [_parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems]
+
+        imp = array_to_image_plus(
+            p.name,
+            arr,
+            path=p,
+            axes=axes_for_imp,
+            pixel_sizes=pixel_sizes,
+            unit=unit,
+            channel_names=channel_names,
+            file_format=opener.FORMAT_TIFF,
+        )
+        if time_inc is not None:
+            imp.calibration.frame_interval = time_inc
+            if time_unit:
+                imp.calibration.set_time_unit(time_unit)
+        if scenes[idx].get("name"):
+            imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+        if imp.image_type != COLOR_RGB and any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
+            n_c = max(1, int(imp.n_channels))
+            if n_c == 1 and channel_rgbs[0] is not None:
+                lut = composite_image.lut_from_color(channel_rgbs[0])
+                lut.min, lut.max = imp.luts[0].min, imp.luts[0].max
+                imp.luts = [lut]
+                imp._color_model = Lut(lut.palette.copy(), min=lut.min, max=lut.max)
+            elif n_c > 1:
+                if not imp.composite:
+                    imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+                for c in range(n_c):
+                    rgb = channel_rgbs[c] if c < len(channel_rgbs) else None
+                    if rgb is not None:
+                        lut = composite_image.lut_from_color(rgb)
+                        lut.min, lut.max = imp.luts[c].min, imp.luts[c].max
+                        imp.luts[c] = lut
+                imp.custom_luts = True
+        return imp
 
 
 def _validate_ngff_dataset_path(ds_path: Any, base_dir: pathlib.Path | None = None) -> str:
@@ -2017,7 +2672,268 @@ class _UnsupportedPureZarrCodec(ValueError):
     """
 
 
-_PURE_ZARR_COMPRESSORS: frozenset[str] = frozenset({"zlib", "gzip", "bz2", "lzma"})
+_PURE_ZARR_COMPRESSORS: frozenset[str] = frozenset({"zlib", "gzip", "bz2", "lzma", "crc32c", "zstd", "blosc"})
+
+
+def _make_crc32c_table() -> tuple[int, ...]:
+    poly = 0x82F63B78
+    table: list[int] = []
+    for i in range(256):
+        crc = i
+        for _ in range(8):
+            crc = (crc >> 1) ^ poly if (crc & 1) else (crc >> 1)
+        table.append(crc)
+    return tuple(table)
+
+
+_CRC32C_TABLE: tuple[int, ...] = _make_crc32c_table()
+
+
+def _crc32c(data: bytes) -> int:
+    """Compute Castagnoli CRC-32C (polynomial `0x82F63B78`) in pure Python."""
+    crc = 0xFFFFFFFF
+    table = _CRC32C_TABLE
+    for b in data:
+        crc = table[(crc ^ b) & 0xFF] ^ (crc >> 8)
+    return crc ^ 0xFFFFFFFF
+
+
+def _decode_crc32c(raw: bytes) -> bytes:
+    if len(raw) < 4:
+        raise ValueError(f"Zarr crc32c payload truncated ({len(raw)} bytes < 4)")
+    payload = raw[:-4]
+    (expected,) = struct.unpack("<I", raw[-4:])
+    actual = _crc32c(payload)
+    if actual != expected:
+        raise ValueError(
+            f"Zarr crc32c checksum mismatch: expected 0x{expected:08x}, got 0x{actual:08x}"
+        )
+    return payload
+
+
+def _try_import_optional(name: str) -> Any | None:
+    try:
+        return importlib.import_module(name)
+    except ImportError:
+        return None
+
+
+def _has_zstd_runtime() -> bool:
+    return any(
+        _try_import_optional(mod) is not None
+        for mod in ("compression.zstd", "zstandard", "numcodecs.zstd", "imagecodecs", "pyzstd")
+    )
+
+
+def _has_lz4_runtime() -> bool:
+    return any(
+        _try_import_optional(mod) is not None
+        for mod in ("lz4.block", "numcodecs.lz4", "imagecodecs")
+    )
+
+
+def _has_blosc_runtime() -> bool:
+    return any(
+        _try_import_optional(mod) is not None
+        for mod in ("blosc", "blosc2", "numcodecs.blosc", "imagecodecs")
+    )
+
+
+def _decompress_zstd(raw: bytes) -> bytes:
+    cz = _try_import_optional("compression.zstd")
+    if cz is not None and hasattr(cz, "decompress"):
+        return bytes(cz.decompress(raw))
+    zstd_mod = _try_import_optional("zstandard")
+    if zstd_mod is not None:
+        return bytes(zstd_mod.ZstdDecompressor().decompress(raw))
+    nc_zstd = _try_import_optional("numcodecs.zstd")
+    if nc_zstd is not None and hasattr(nc_zstd, "Zstd"):
+        return bytes(nc_zstd.Zstd().decode(raw))
+    ic = _try_import_optional("imagecodecs")
+    if ic is not None and hasattr(ic, "zstd_decode"):
+        return bytes(ic.zstd_decode(raw))
+    pyzstd_mod = _try_import_optional("pyzstd")
+    if pyzstd_mod is not None:
+        return bytes(pyzstd_mod.decompress(raw))
+    raise _UnsupportedPureZarrCodec(
+        "Zarr 'zstd' codec requires `zstandard`, `numcodecs`, or `imagecodecs` (pip install zstandard)"
+    )
+
+
+def _decompress_lz4_block(raw: bytes, expected_len: int) -> bytes:
+    lz4_block = _try_import_optional("lz4.block")
+    if lz4_block is not None:
+        return bytes(lz4_block.decompress(raw, uncompressed_size=expected_len))
+    nc_lz4 = _try_import_optional("numcodecs.lz4")
+    if nc_lz4 is not None:
+        return bytes(nc_lz4.LZ4().decode(struct.pack("<I", expected_len) + raw))
+    ic = _try_import_optional("imagecodecs")
+    if ic is not None and hasattr(ic, "lz4_decode"):
+        return bytes(ic.lz4_decode(raw, out=expected_len))
+    raise _UnsupportedPureZarrCodec(
+        "Blosc 'lz4' payload requires `lz4`, `numcodecs`, or `blosc` (pip install lz4)"
+    )
+
+
+def _blosc_unshuffle(data: bytes, typesize: int) -> bytes:
+    if typesize <= 1:
+        return data
+    n_elems = len(data) // typesize
+    split_bytes = n_elems * typesize
+    arr = np.frombuffer(data[:split_bytes], dtype=np.uint8).reshape(typesize, n_elems)
+    out = np.ascontiguousarray(arr.T).tobytes()
+    if split_bytes < len(data):
+        out += data[split_bytes:]
+    return out
+
+
+def _blosc_bitunshuffle(data: bytes, typesize: int) -> bytes:
+    if typesize <= 1:
+        return data
+    n_elems = len(data) // typesize
+    n_groups8 = n_elems // 8
+    chunks: list[bytes] = []
+    if n_groups8 > 0:
+        group_bytes = 8 * typesize
+        arr = np.frombuffer(data[: n_groups8 * group_bytes], dtype=np.uint8).reshape(
+            n_groups8, typesize * 8, 1
+        )
+        bits = np.unpackbits(arr, axis=2, bitorder="little")  # (G, typesize*8, 8)
+        transposed = np.transpose(bits, (0, 2, 1))  # (G, 8, typesize*8)
+        unpacked = np.packbits(transposed.reshape(n_groups8, 8, typesize, 8), axis=3, bitorder="little")
+        chunks.append(np.ascontiguousarray(unpacked).tobytes())
+    rem_offset = n_groups8 * 8 * typesize
+    rem_elems = n_elems % 8
+    if rem_elems > 0:
+        rem_bytes = rem_elems * typesize
+        chunks.append(_blosc_unshuffle(data[rem_offset : rem_offset + rem_bytes], typesize))
+        rem_offset += rem_bytes
+    if rem_offset < len(data):
+        chunks.append(data[rem_offset:])
+    return b"".join(chunks)
+
+
+def _decode_blosc1_pure(raw: bytes) -> bytes:
+    """Decode a Blosc1 compressed buffer using pure-Python framing + zlib/lz4/zstd."""
+    if len(raw) < 16:
+        raise ValueError(f"Blosc buffer truncated ({len(raw)} bytes < 16)")
+    _version, _versionlz, flags, typesize, nbytes, blocksize, cbytes = struct.unpack_from("<4B3I", raw, 0)
+    if typesize < 1:
+        raise ValueError(f"Invalid Blosc typesize {typesize}")
+    if len(raw) < cbytes or cbytes < 16:
+        raise ValueError(f"Truncated Blosc buffer (got {len(raw)} bytes, header cbytes={cbytes})")
+    if nbytes == 0:
+        return b""
+    if flags & 0x02:  # BLOSC_MEMCPYED
+        if len(raw) < 16 + nbytes:
+            raise ValueError("Truncated Blosc memcpy payload")
+        return raw[16 : 16 + nbytes]
+
+    compcode = (flags >> 5) & 0x07
+    if blocksize == 0:
+        blocksize = nbytes
+    nblocks = (nbytes + blocksize - 1) // blocksize
+    bstarts_end = 16 + 4 * nblocks
+    if len(raw) < bstarts_end:
+        raise ValueError("Truncated Blosc bstarts header")
+    bstarts = struct.unpack_from(f"<{nblocks}i", raw, 16)
+    dont_split = bool(flags & 0x10) or typesize == 1
+
+    def _decomp_stream(comp_bytes: bytes, uncomp_len: int) -> bytes:
+        if compcode == 3:  # zlib
+            out = zlib.decompress(comp_bytes)
+        elif compcode == 4:  # zstd
+            out = _decompress_zstd(comp_bytes)
+        elif compcode == 1:  # lz4
+            out = _decompress_lz4_block(comp_bytes, uncomp_len)
+        elif compcode == 0:
+            raise _UnsupportedPureZarrCodec(
+                "Blosc 'blosclz' payload requires `blosc`, `numcodecs`, or `imagecodecs` (pip install blosc)"
+            )
+        else:
+            raise _UnsupportedPureZarrCodec(
+                f"Blosc compressor code {compcode} requires `blosc`, `numcodecs`, or `imagecodecs`"
+            )
+        if len(out) != uncomp_len:
+            raise ValueError(f"Blosc stream decoded to {len(out)} bytes, expected {uncomp_len}")
+        return out
+
+    out_blocks: list[bytes] = []
+    for j in range(nblocks):
+        b_uncomp = min(blocksize, nbytes - j * blocksize)
+        pos = bstarts[j]
+        if pos < bstarts_end or pos > cbytes:
+            raise ValueError(f"Invalid Blosc block offset {pos}")
+        if dont_split or (b_uncomp % typesize) != 0:
+            nstreams = 1
+            stream_lens = [b_uncomp]
+        else:
+            nstreams = typesize
+            neblock = b_uncomp // typesize
+            stream_lens = [neblock] * nstreams
+
+        stream_parts: list[bytes] = []
+        for s_len in stream_lens:
+            if pos + 4 > cbytes:
+                raise ValueError("Truncated Blosc stream length")
+            (scbytes,) = struct.unpack_from("<i", raw, pos)
+            pos += 4
+            if scbytes == 0:
+                stream_parts.append(b"\x00" * s_len)
+            elif scbytes < 0 or scbytes == s_len:
+                if pos + s_len > cbytes:
+                    raise ValueError("Truncated Blosc raw stream")
+                stream_parts.append(raw[pos : pos + s_len])
+                pos += s_len
+            else:
+                if pos + scbytes > cbytes:
+                    raise ValueError("Truncated Blosc compressed stream")
+                stream_parts.append(_decomp_stream(raw[pos : pos + scbytes], s_len))
+                pos += scbytes
+
+        block_data = b"".join(stream_parts)
+        if flags & 0x04:  # BLOSC_DOBITSHUFFLE
+            block_data = _blosc_bitunshuffle(block_data, typesize)
+        elif flags & 0x01:  # BLOSC_DOSHUFFLE
+            block_data = _blosc_unshuffle(block_data, typesize)
+        out_blocks.append(block_data)
+
+    result = b"".join(out_blocks)
+    if len(result) != nbytes:
+        raise ValueError(f"Blosc buffer decoded to {len(result)} bytes, expected {nbytes}")
+    return result
+
+
+def _decompress_blosc(raw: bytes) -> bytes:
+    blosc_mod = _try_import_optional("blosc")
+    if blosc_mod is not None and hasattr(blosc_mod, "decompress"):
+        return bytes(blosc_mod.decompress(raw))
+    nc_blosc = _try_import_optional("numcodecs.blosc")
+    if nc_blosc is not None and hasattr(nc_blosc, "decompress"):
+        return bytes(nc_blosc.decompress(raw))
+    ic = _try_import_optional("imagecodecs")
+    if ic is not None and hasattr(ic, "blosc_decode"):
+        return bytes(ic.blosc_decode(raw))
+    blosc2_mod = _try_import_optional("blosc2")
+    if blosc2_mod is not None and hasattr(blosc2_mod, "decompress"):
+        return bytes(blosc2_mod.decompress(raw))
+    return _decode_blosc1_pure(raw)
+
+
+def _check_blosc_runtime(cname: str | None) -> None:
+    if _has_blosc_runtime():
+        return
+    cname_norm = str(cname or "blosclz").strip().lower()
+    if cname_norm == "zlib":
+        return
+    if cname_norm == "zstd" and _has_zstd_runtime():
+        return
+    if cname_norm in ("lz4", "lz4hc") and _has_lz4_runtime():
+        return
+    raise _UnsupportedPureZarrCodec(
+        f"Zarr 'blosc' codec with cname={cname_norm!r} requires `blosc`, `numcodecs`, or `imagecodecs` "
+        "(pip install numcodecs)"
+    )
 
 
 def _zarr_chunk_array(
@@ -2056,6 +2972,12 @@ def _preflight_v2_codecs(meta: Mapping[str, Any]) -> str | None:
         )
     if codec_id == "lzma" and (compressor.get("filters") or compressor.get("format") == lzma.FORMAT_RAW):
         raise _UnsupportedPureZarrCodec("Raw-format Zarr v2 lzma chunks are not decoded by the pure-Python reader")
+    if codec_id == "zstd" and not _has_zstd_runtime():
+        raise _UnsupportedPureZarrCodec(
+            "Zarr v2 'zstd' compressor requires `zstandard`, `numcodecs`, or `imagecodecs` (pip install zstandard)"
+        )
+    if codec_id == "blosc":
+        _check_blosc_runtime(compressor.get("cname"))
     return codec_id
 
 
@@ -2071,23 +2993,33 @@ def _decompress_bytes(raw: bytes, codec_id: str | None) -> bytes:
         return bz2.decompress(raw)
     if cid == "lzma":
         return lzma.decompress(raw)
+    if cid == "crc32c":
+        return _decode_crc32c(raw)
+    if cid == "zstd":
+        return _decompress_zstd(raw)
+    if cid == "blosc":
+        return _decompress_blosc(raw)
     raise ValueError(f"Unsupported pure-Python Zarr compression codec: {codec_id!r}")
 
 
 def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
-    meta = json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
+    return _read_pure_zarr_v2_array_from_store(_LocalZarrStore(arr_dir), "")
+
+
+def _read_pure_zarr_v2_array_from_store(store: _ZarrStore, prefix: str) -> np.ndarray:
+    meta = store.read_json(_join_store_path(prefix, ".zarray"))
     if not isinstance(meta, dict):
-        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must be a JSON object, got {type(meta).__name__}")
+        raise ValueError(f"{store.label}: Zarr v2 .zarray must be a JSON object, got {type(meta).__name__}")
     raw_shape = meta.get("shape")
     raw_chunks = meta.get("chunks")
     if not isinstance(raw_shape, list) or not isinstance(raw_chunks, list) or "dtype" not in meta:
-        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must declare list shape, list chunks, and dtype")
+        raise ValueError(f"{store.label}: Zarr v2 .zarray must declare list shape, list chunks, and dtype")
     try:
         shape = tuple(int(d) for d in raw_shape)
         chunk_shape = tuple(int(c) for c in raw_chunks)
         dtype = np.dtype(meta["dtype"])
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{arr_dir}: malformed Zarr v2 .zarray metadata: {exc}") from exc
+        raise ValueError(f"{store.label}: malformed Zarr v2 .zarray metadata: {exc}") from exc
     order = str(meta.get("order", "C"))
     sep = str(meta.get("dimension_separator", "."))
     fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
@@ -2096,26 +3028,26 @@ def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
     if dtype.hasobject or dtype.fields is not None or dtype.kind == "V":
         raise _UnsupportedPureZarrCodec(f"Zarr v2 dtype {meta['dtype']!r} is not decoded by the pure-Python reader")
     if order not in ("C", "F"):
-        raise ValueError(f"{arr_dir}: Zarr v2 order must be 'C' or 'F', got {order!r}")
+        raise ValueError(f"{store.label}: Zarr v2 order must be 'C' or 'F', got {order!r}")
     if len(chunk_shape) != len(shape) or any(c <= 0 for c in chunk_shape):
-        raise ValueError(f"{arr_dir}: Zarr v2 chunks {chunk_shape} do not fit shape {shape}")
+        raise ValueError(f"{store.label}: Zarr v2 chunks {chunk_shape} do not fit shape {shape}")
     codec_id = _preflight_v2_codecs(meta)
 
     out = np.full(shape, fill_val, dtype=dtype)
     if not shape:
-        chunk_file = arr_dir / "0"
-        if chunk_file.is_file():
-            buf = _decompress_bytes(chunk_file.read_bytes(), codec_id)
+        raw_bytes = store.read_bytes(_join_store_path(prefix, "0"))
+        if raw_bytes is not None:
+            buf = _decompress_bytes(raw_bytes, codec_id)
             return _zarr_chunk_array(buf, dtype, (), order=order, where="0").copy()
         return out
 
     counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape, strict=False)]
     for idx in itertools.product(*(range(n) for n in counts)):
         rel = sep.join(str(k) for k in idx)
-        chunk_file = arr_dir.joinpath(*rel.split("/")) if "/" in rel else arr_dir / rel
-        if not chunk_file.is_file():
+        raw = store.read_bytes(_join_store_path(prefix, rel))
+        if raw is None:
             continue
-        raw = _decompress_bytes(chunk_file.read_bytes(), codec_id)
+        raw = _decompress_bytes(raw, codec_id)
         chunk_arr = _zarr_chunk_array(raw, dtype, chunk_shape, order=order, where=rel)
         slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
@@ -2171,42 +3103,139 @@ def _v3_transpose_order(cfg: Mapping[str, Any], ndim: int) -> tuple[int, ...]:
     return tuple(raw)
 
 
-def _plan_v3_codecs(codecs: Any, ndim: int) -> tuple[list[tuple[int, ...]], str, list[str]]:
-    """Validate a v3 codec chain as ``transpose* bytes compressor*`` before any chunk is read.
+_DEFAULT_SHARD_INDEX_CODECS: list[dict[str, Any]] = [
+    {"name": "bytes", "configuration": {"endian": "little"}},
+    {"name": "crc32c"},
+]
 
-    Returns the transpose orders, the ``bytes`` endianness and the compressors, each in
-    encoding order. A codec the pure reader cannot decode (``sharding_indexed``,
-    ``blosc``, ``zstd``, ``crc32c``, ...) raises `_UnsupportedPureZarrCodec` so the store
-    can go to the external `zarr` package; a chain that is malformed raises ValueError.
+
+def _validate_v3_codec_chain(
+    codecs: Any,
+    ndim: int,
+    *,
+    chunk_shape: tuple[int, ...] | None = None,
+) -> tuple[list[tuple[int, ...]], str, Mapping[str, Any], str | None, list[str]]:
+    """Validate a Zarr v3 codec chain before any array allocation.
+
+    Returns `(transposes, array_to_bytes_name, array_to_bytes_cfg, endian, compressors)`.
     """
     if not isinstance(codecs, list) or not codecs:
         raise ValueError(f"Zarr v3 codecs must be a non-empty list, got {codecs!r}")
     entries = [_v3_codec_entry(c) for c in codecs]
     for name, _ in entries:
-        if name not in ("transpose", "bytes") and name not in _PURE_ZARR_COMPRESSORS:
+        if name not in ("transpose", "bytes", "sharding_indexed") and name not in _PURE_ZARR_COMPRESSORS:
             raise _UnsupportedPureZarrCodec(f"Zarr v3 codec {name!r} is not decoded by the pure-Python reader")
 
     transposes: list[tuple[int, ...]] = []
+    a2b_name: str | None = None
+    a2b_cfg: Mapping[str, Any] = {}
     endian: str | None = None
     compressors: list[str] = []
+
     for name, cfg in entries:
         if name == "transpose":
-            if endian is not None:
-                raise ValueError("Zarr v3 array->array codec 'transpose' must precede the 'bytes' codec")
+            if a2b_name is not None:
+                raise ValueError("Zarr v3 array->array codec 'transpose' must precede the array->bytes codec")
             transposes.append(_v3_transpose_order(cfg, ndim))
-        elif name == "bytes":
-            if endian is not None:
+        elif name in ("bytes", "sharding_indexed"):
+            if a2b_name is not None:
                 raise ValueError("Zarr v3 codec chain declares more than one array->bytes codec")
-            endian = str(cfg.get("endian", "little")).lower()
-            if endian not in ("little", "big"):
-                raise ValueError(f"Zarr v3 bytes codec endian must be 'little' or 'big', got {endian!r}")
+            a2b_name = name
+            a2b_cfg = cfg
+            if name == "bytes":
+                endian = str(cfg.get("endian", "little")).lower()
+                if endian not in ("little", "big"):
+                    raise ValueError(f"Zarr v3 bytes codec endian must be 'little' or 'big', got {endian!r}")
+            else:
+                raw_inner_shape = cfg.get("chunk_shape")
+                if (
+                    not isinstance(raw_inner_shape, (list, tuple))
+                    or len(raw_inner_shape) != ndim
+                    or any(isinstance(c, bool) or not isinstance(c, (int, np.integer)) or int(c) <= 0 for c in raw_inner_shape)
+                ):
+                    raise ValueError(
+                        f"Zarr v3 sharding_indexed chunk_shape {raw_inner_shape!r} is invalid for {ndim} dimensions"
+                    )
+                inner_shape = tuple(int(c) for c in raw_inner_shape)
+                if chunk_shape is not None:
+                    encoded_shard = tuple(chunk_shape)
+                    for perm in transposes:
+                        encoded_shard = tuple(encoded_shard[ax] for ax in perm)
+                    for s_dim, i_dim in zip(encoded_shard, inner_shape, strict=True):
+                        if s_dim % i_dim != 0:
+                            raise ValueError(
+                                f"Zarr v3 sharding_indexed inner chunk_shape {inner_shape} does not evenly divide "
+                                f"shard chunk shape {encoded_shard}"
+                            )
+                inner_codecs = cfg.get("codecs")
+                _validate_v3_codec_chain(inner_codecs, ndim, chunk_shape=inner_shape)
+                index_loc = str(cfg.get("index_location", "end")).lower()
+                if index_loc not in ("start", "end"):
+                    raise ValueError(f"Zarr v3 sharding_indexed index_location must be 'start' or 'end', got {index_loc!r}")
+                index_codecs = cfg.get("index_codecs")
+                if index_codecs is None:
+                    index_codecs = _DEFAULT_SHARD_INDEX_CODECS
+                idx_tr, idx_a2b, _, _, idx_comps = _validate_v3_codec_chain(index_codecs, ndim + 1)
+                if idx_a2b != "bytes":
+                    raise ValueError("Zarr v3 sharding_indexed index_codecs must use 'bytes'")
+                if idx_tr:
+                    raise ValueError("Zarr v3 sharding_indexed index_codecs does not support transpose")
+                for icomp in idx_comps:
+                    if icomp != "crc32c" and index_loc == "end":
+                        raise ValueError(
+                            f"Zarr v3 sharding_indexed index_codecs with variable-size {icomp!r} cannot use index_location='end'"
+                        )
         else:
-            if endian is None:
+            if a2b_name is None:
                 raise ValueError(f"Zarr v3 bytes->bytes codec {name!r} must follow the 'bytes' codec")
+            if name == "lzma" and (cfg.get("filters") or cfg.get("format") in ("raw", lzma.FORMAT_RAW)):
+                raise _UnsupportedPureZarrCodec("Raw-format Zarr v3 lzma chunks are not decoded by the pure-Python reader")
+            if name == "zstd" and not _has_zstd_runtime():
+                raise _UnsupportedPureZarrCodec(
+                    "Zarr v3 'zstd' codec requires `zstandard`, `numcodecs`, or `imagecodecs` (pip install zstandard)"
+                )
+            if name == "blosc":
+                _check_blosc_runtime(cfg.get("cname"))
             compressors.append(name)
-    if endian is None:
+
+    if a2b_name is None:
         raise ValueError("Zarr v3 codec chain has no array->bytes codec")
-    return transposes, endian, compressors
+    return transposes, a2b_name, a2b_cfg, endian, compressors
+
+
+def _plan_v3_codecs(codecs: Any, ndim: int) -> tuple[list[tuple[int, ...]], str, list[str]]:
+    """Validate a v3 codec chain before any chunk is read."""
+    transposes, _a2b_name, _a2b_cfg, endian, compressors = _validate_v3_codec_chain(codecs, ndim)
+    return transposes, (endian or "little"), compressors
+
+
+def _decode_shard_index(
+    raw_shard: bytes,
+    grid_shape: tuple[int, ...],
+    index_codecs: list[dict[str, Any]],
+    index_location: str,
+    *,
+    where: str = "",
+) -> tuple[np.ndarray, int]:
+    index_shape = (*grid_shape, 2)
+    _, _, _, _, idx_comps = _validate_v3_codec_chain(index_codecs, len(index_shape))
+    fixed_len = math.prod(index_shape) * 8 + 4 * sum(1 for c in idx_comps if c == "crc32c")
+    if index_location == "end":
+        if len(raw_shard) < fixed_len:
+            raise ValueError(f"Zarr v3 shard {where or '?'} truncated ({len(raw_shard)} < index size {fixed_len})")
+        raw_index = raw_shard[len(raw_shard) - fixed_len :]
+    else:
+        if len(raw_shard) < fixed_len:
+            raise ValueError(f"Zarr v3 shard {where or '?'} truncated ({len(raw_shard)} < index size {fixed_len})")
+        raw_index = raw_shard[:fixed_len]
+    idx_arr = _decode_v3_chunk(
+        raw_index,
+        index_codecs,
+        index_shape,
+        np.dtype(np.uint64),
+        where=f"{where}:index",
+    )
+    return idx_arr, fixed_len
 
 
 def _decode_v3_chunk(
@@ -2216,41 +3245,85 @@ def _decode_v3_chunk(
     base_dtype: np.dtype,
     *,
     where: str = "",
+    fill_value: Any = 0,
 ) -> np.ndarray:
-    """Undo a v3 codec chain: decompress, view at the *encoded* shape, then invert each transpose."""
-    transposes, endian, compressors = _plan_v3_codecs(codecs, len(chunk_shape))
+    """Undo a v3 codec chain (including `sharding_indexed`, `crc32c`, `zstd`, `blosc`)."""
+    transposes, a2b_name, a2b_cfg, endian, compressors = _validate_v3_codec_chain(
+        codecs, len(chunk_shape), chunk_shape=chunk_shape
+    )
     data = raw
     for name in reversed(compressors):
         data = _decompress_bytes(data, name)
 
-    array_dtype = base_dtype
-    if array_dtype.itemsize > 1:
-        array_dtype = array_dtype.newbyteorder("<" if endian == "little" else ">")
-
-    # Encoding applied each transpose to the array before `bytes` serialised it in C order,
-    # so the bytes describe the transposed shape, not `chunk_shape`.
     encoded_shape = tuple(chunk_shape)
     for perm in transposes:
         encoded_shape = tuple(encoded_shape[ax] for ax in perm)
-    arr = _zarr_chunk_array(data, array_dtype, encoded_shape, where=where)
+
+    if a2b_name == "sharding_indexed":
+        inner_shape = tuple(int(c) for c in a2b_cfg["chunk_shape"])
+        inner_codecs = list(a2b_cfg["codecs"])
+        index_codecs = list(a2b_cfg.get("index_codecs") or _DEFAULT_SHARD_INDEX_CODECS)
+        index_location = str(a2b_cfg.get("index_location", "end")).lower()
+        grid_shape = tuple(s // c for s, c in zip(encoded_shape, inner_shape, strict=True))
+        idx_arr, _ = _decode_shard_index(data, grid_shape, index_codecs, index_location, where=where)
+
+        native_dtype = base_dtype.newbyteorder("=")
+        shard_arr = np.full(encoded_shape, fill_value, dtype=native_dtype)
+        missing_sentinel = 0xFFFFFFFFFFFFFFFF
+        shard_len = len(data)
+        for inner_idx in itertools.product(*(range(g) for g in grid_shape)):
+            offset = int(idx_arr[(*inner_idx, 0)])
+            nbytes = int(idx_arr[(*inner_idx, 1)])
+            if offset == missing_sentinel and nbytes == missing_sentinel:
+                continue
+            if offset < 0 or nbytes < 0 or offset + nbytes > shard_len:
+                raise ValueError(
+                    f"Zarr v3 shard {where or '?'} inner chunk {inner_idx} out of bounds "
+                    f"(offset={offset}, nbytes={nbytes}, shard_len={shard_len})"
+                )
+            inner_raw = data[offset : offset + nbytes]
+            inner_arr = _decode_v3_chunk(
+                inner_raw,
+                inner_codecs,
+                inner_shape,
+                base_dtype,
+                where=f"{where}:{inner_idx}",
+                fill_value=fill_value,
+            )
+            sl = tuple(
+                slice(k * c, (k + 1) * c)
+                for k, c in zip(inner_idx, inner_shape, strict=True)
+            )
+            shard_arr[sl] = inner_arr
+        arr = shard_arr
+    else:
+        array_dtype = base_dtype
+        if array_dtype.itemsize > 1:
+            array_dtype = array_dtype.newbyteorder("<" if endian == "little" else ">")
+        arr = _zarr_chunk_array(data, array_dtype, encoded_shape, where=where)
+
     for perm in reversed(transposes):
         arr = np.transpose(arr, np.argsort(perm))
     return arr
 
 
 def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
-    meta = json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
+    return _read_pure_zarr_v3_array_from_store(_LocalZarrStore(arr_dir), "")
+
+
+def _read_pure_zarr_v3_array_from_store(store: _ZarrStore, prefix: str) -> np.ndarray:
+    meta = store.read_json(_join_store_path(prefix, "zarr.json"))
     if not isinstance(meta, dict):
-        raise ValueError(f"{arr_dir}: Zarr v3 zarr.json must be a JSON object, got {type(meta).__name__}")
+        raise ValueError(f"{store.label}: Zarr v3 zarr.json must be a JSON object, got {type(meta).__name__}")
     if meta.get("node_type") != "array":
-        raise ValueError(f"{arr_dir}: expected Zarr v3 array node, got {meta.get('node_type')!r}")
+        raise ValueError(f"{store.label}: expected Zarr v3 array node, got {meta.get('node_type')!r}")
     raw_shape = meta.get("shape")
     if not isinstance(raw_shape, list) or "data_type" not in meta:
-        raise ValueError(f"{arr_dir}: Zarr v3 array zarr.json must declare list shape and data_type")
+        raise ValueError(f"{store.label}: Zarr v3 array zarr.json must declare list shape and data_type")
     try:
         shape = tuple(int(d) for d in raw_shape)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{arr_dir}: malformed Zarr v3 shape {raw_shape!r}") from exc
+        raise ValueError(f"{store.label}: malformed Zarr v3 shape {raw_shape!r}") from exc
     try:
         dtype = _zarr_v3_dtype(meta["data_type"])
     except TypeError as exc:
@@ -2264,7 +3337,7 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         grid = raw_grid
     else:
         raise ValueError(
-            f"{arr_dir}: Zarr v3 chunk_grid must be a JSON object, got {type(raw_grid).__name__}"
+            f"{store.label}: Zarr v3 chunk_grid must be a JSON object, got {type(raw_grid).__name__}"
         )
     if str(grid.get("name", "regular")).lower() != "regular":
         raise _UnsupportedPureZarrCodec(f"Zarr v3 chunk grid {grid.get('name')!r} is not read by the pure-Python reader")
@@ -2272,16 +3345,16 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         raise _UnsupportedPureZarrCodec("Zarr v3 storage transformers are not applied by the pure-Python reader")
     grid_cfg = grid.get("configuration")
     if not isinstance(grid_cfg, dict):
-        raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration must be a JSON object")
+        raise ValueError(f"{store.label}: Zarr v3 chunk_grid.configuration must be a JSON object")
     raw_chunk_shape = grid_cfg.get("chunk_shape")
     if not isinstance(raw_chunk_shape, list) or any(isinstance(c, bool) for c in raw_chunk_shape):
-        raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration.chunk_shape must be a JSON array")
+        raise ValueError(f"{store.label}: Zarr v3 chunk_grid.configuration.chunk_shape must be a JSON array")
     try:
         chunk_shape = tuple(int(c) for c in raw_chunk_shape)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{arr_dir}: malformed Zarr v3 chunk_shape {raw_chunk_shape!r}") from exc
+        raise ValueError(f"{store.label}: malformed Zarr v3 chunk_shape {raw_chunk_shape!r}") from exc
     if len(chunk_shape) != len(shape) or any(c <= 0 for c in chunk_shape):
-        raise ValueError(f"{arr_dir}: Zarr v3 chunk shape {chunk_shape} does not fit shape {shape}")
+        raise ValueError(f"{store.label}: Zarr v3 chunk shape {chunk_shape} does not fit shape {shape}")
     raw_encoding = meta.get("chunk_key_encoding")
     if raw_encoding is None:
         encoding: dict[str, Any] = {"name": "default", "configuration": {"separator": "/"}}
@@ -2289,7 +3362,7 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         encoding = raw_encoding
     else:
         raise ValueError(
-            f"{arr_dir}: Zarr v3 chunk_key_encoding must be a JSON object, got {type(raw_encoding).__name__}"
+            f"{store.label}: Zarr v3 chunk_key_encoding must be a JSON object, got {type(raw_encoding).__name__}"
         )
     enc_name = str(encoding.get("name", "default")).lower()
     if enc_name not in ("default", "v2"):
@@ -2301,22 +3374,22 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         enc_cfg = raw_enc_cfg
     else:
         raise ValueError(
-            f"{arr_dir}: Zarr v3 chunk_key_encoding.configuration must be a JSON object, "
+            f"{store.label}: Zarr v3 chunk_key_encoding.configuration must be a JSON object, "
             f"got {type(raw_enc_cfg).__name__}"
         )
     sep = str(enc_cfg.get("separator", "/" if enc_name == "default" else "."))
     fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
     codecs = meta.get("codecs") or [{"name": "bytes", "configuration": {"endian": "little"}}]
-    _plan_v3_codecs(codecs, len(shape))  # refuse the chain before `out` is allocated
+    _validate_v3_codec_chain(codecs, len(shape), chunk_shape=chunk_shape)  # refuse before `out` is allocated
 
     native_dtype = dtype.newbyteorder("=")
     out = np.full(shape, fill_val, dtype=native_dtype)
 
     if not shape:
         rel = "c" if enc_name == "default" else "0"
-        chunk_file = arr_dir / rel
-        if chunk_file.is_file():
-            arr = _decode_v3_chunk(chunk_file.read_bytes(), codecs, (), dtype, where=rel)
+        raw_chunk = store.read_bytes(_join_store_path(prefix, rel))
+        if raw_chunk is not None:
+            arr = _decode_v3_chunk(raw_chunk, codecs, (), dtype, where=rel, fill_value=fill_val)
             return np.asarray(arr, dtype=native_dtype).copy()
         return out
 
@@ -2327,15 +3400,117 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
             rel = sep.join(parts)
         else:
             rel = sep.join(str(k) for k in idx)
-        chunk_file = arr_dir.joinpath(*rel.split("/")) if "/" in rel else arr_dir / rel
-        if not chunk_file.is_file():
+        raw_chunk = store.read_bytes(_join_store_path(prefix, rel))
+        if raw_chunk is None:
             continue
-        chunk_arr = _decode_v3_chunk(chunk_file.read_bytes(), codecs, chunk_shape, dtype, where=rel)
+        chunk_arr = _decode_v3_chunk(
+            raw_chunk, codecs, chunk_shape, dtype, where=rel, fill_value=fill_val
+        )
         slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
         out[slices] = chunk_arr[sub_slices]
 
     return np.ascontiguousarray(out, dtype=native_dtype)
+
+
+def _join_store_path(prefix: str, rel: str) -> str:
+    p = prefix.strip("/")
+    r = rel.strip("/")
+    if not p:
+        return r
+    if not r:
+        return p
+    return f"{p}/{r}"
+
+
+class _ZarrStore:
+    """Minimal read-only Zarr store interface shared by local directories and HTTP URLs."""
+
+    label: str
+    root_path: pathlib.Path | None
+    is_remote: bool
+
+    def read_bytes(self, rel_path: str) -> bytes | None:
+        raise NotImplementedError
+
+    def read_json(self, rel_path: str) -> Any | None:
+        raw = self.read_bytes(rel_path)
+        if raw is None:
+            return None
+        return json.loads(raw.decode("utf-8"))
+
+    def list_level_prefixes(self, prefix: str, zarr_format: int) -> list[str]:
+        return []
+
+
+class _LocalZarrStore(_ZarrStore):
+    def __init__(self, root: pathlib.Path) -> None:
+        self.root_path = pathlib.Path(root)
+        self.label = str(self.root_path)
+        self.is_remote = False
+
+    def _resolve(self, rel_path: str) -> pathlib.Path:
+        if not rel_path:
+            return self.root_path
+        return self.root_path.joinpath(*rel_path.split("/"))
+
+    def read_bytes(self, rel_path: str) -> bytes | None:
+        target = self._resolve(rel_path)
+        if not target.is_file():
+            return None
+        return target.read_bytes()
+
+    def list_level_prefixes(self, prefix: str, zarr_format: int) -> list[str]:
+        base = self._resolve(prefix)
+        if not base.is_dir():
+            return []
+        return [
+            _join_store_path(prefix, child.name)
+            for child in _discover_zarr_level_dirs(base, zarr_format)
+        ]
+
+
+class _HttpZarrStore(_ZarrStore):
+    def __init__(self, base_url: str, *, timeout: float = 30.0) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.label = base_url
+        self.root_path = None
+        self.is_remote = True
+        self._timeout = timeout
+
+    def _url_for(self, rel_path: str) -> str:
+        rel = rel_path.lstrip("/")
+        if not rel:
+            return self.base_url
+        parsed = urllib.parse.urlparse(self.base_url)
+        joined_path = f"{parsed.path.rstrip('/')}/{rel}"
+        return urllib.parse.urlunparse(parsed._replace(path=joined_path))
+
+    def read_bytes(self, rel_path: str) -> bytes | None:
+        url = self._url_for(rel_path)
+        req = urllib.request.Request(url, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise
+
+    def list_level_prefixes(self, prefix: str, zarr_format: int) -> list[str]:
+        marker = ".zarray" if zarr_format == 2 else "zarr.json"
+        found: list[str] = []
+        for idx in range(16):
+            cand = _join_store_path(prefix, str(idx))
+            doc = self.read_json(_join_store_path(cand, marker))
+            if doc is None:
+                if idx > 0:
+                    break
+                continue
+            if zarr_format == 3 and isinstance(doc, dict) and doc.get("node_type") != "array":
+                continue
+            found.append(cand)
+        return found
 
 
 def _discover_zarr_level_dirs(root: pathlib.Path, zarr_format: int) -> list[pathlib.Path]:
@@ -2436,23 +3611,39 @@ def _apply_omero_display(imp: ImagePlus, omero_meta: dict[str, Any] | None) -> I
     return imp
 
 
+def _zarr_store_name(path_or_url: pathlib.Path | str) -> str:
+    if isinstance(path_or_url, pathlib.Path):
+        return path_or_url.name
+    parsed = urllib.parse.urlparse(str(path_or_url))
+    tail = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+    return tail or str(path_or_url)
+
+
 def _zarr_image_plus(
-    path: pathlib.Path,
+    path: pathlib.Path | str,
     arr: Any,
     meta: _NgffMeta,
     omero_meta: dict[str, Any] | None = None,
 ) -> ImagePlus:
     """Build the ImagePlus for an opened Zarr array with its NGFF calibration, per axis."""
     _, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _, axis_units = meta
+    is_remote = isinstance(path, str) and _is_remote_url(path)
+    title = _zarr_store_name(path)
     imp = array_to_image_plus(
-        path.name,
+        title,
         arr,
-        path=path,
+        path=None if is_remote else pathlib.Path(path),
         axes=axes_names,
         pixel_sizes=pixel_sizes,
         unit=unit,
         channel_names=channel_names,
     )
+    if is_remote:
+        imp.file_info = FileInfo(
+            directory=str(path),
+            file_name=title,
+            file_format=opener.FORMAT_UNKNOWN,
+        )
     if axis_units is not None:
         cal = imp.calibration
         y_unit, z_unit = (_normalize_unit(u) for u in axis_units[1:])
@@ -2467,96 +3658,498 @@ def _zarr_image_plus(
     return _apply_omero_display(imp, omero_meta)
 
 
-def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
-    """Open a Zarr v2/v3 store without the `zarr` package, or None if it is not one we can locate."""
-    if path.is_dir() and (path / "zarr.json").is_file():
-        root_meta = json.loads((path / "zarr.json").read_text(encoding="utf-8"))
-        if not isinstance(root_meta, dict):
+def _open_pure_zarr_from_store(
+    store: _ZarrStore,
+    store_name: str,
+    path_ref: pathlib.Path | str,
+    level_int: int,
+    *,
+    prefix: str = "",
+) -> ImagePlus | None:
+    """Open a Zarr v2/v3 group or array from `_ZarrStore`, or return None if unreadable."""
+    zarr_json = store.read_json(_join_store_path(prefix, "zarr.json"))
+    if zarr_json is not None:
+        if not isinstance(zarr_json, dict):
             raise ValueError(
-                f"{path.name}: Zarr v3 zarr.json must be a JSON object, got {type(root_meta).__name__}"
+                f"{store_name}: Zarr v3 zarr.json must be a JSON object, got {type(zarr_json).__name__}"
             )
-        raw_attrs = root_meta.get("attributes")
+        raw_attrs = zarr_json.get("attributes")
         if raw_attrs is None:
             attrs: dict[str, Any] = {}
         elif isinstance(raw_attrs, dict):
             attrs = raw_attrs
         else:
             raise ValueError(
-                f"{path.name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
+                f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
         omero_meta = _extract_ngff_omero_metadata(attrs)
-        if root_meta.get("node_type") == "array":
+        if zarr_json.get("node_type") == "array":
             if level_int != 0:
-                raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
+                raise ValueError(f"Requested level {level_int} on single Zarr array {store_name}")
             meta = _extract_ngff_metadata(attrs, level=0)
-            return _zarr_image_plus(path, _read_pure_zarr_v3_array(path), meta, omero_meta=omero_meta)
+            arr = _read_pure_zarr_v3_array_from_store(store, prefix)
+            return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
+
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
         if ds_path is not None:
-            safe_ds = _validate_ngff_dataset_path(ds_path, path)
-            arr_dir = path.joinpath(*safe_ds.split("/"))
+            safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
+            arr_prefix = _join_store_path(prefix, safe_ds)
         else:
-            children = _discover_zarr_level_dirs(path, 3)
+            children = store.list_level_prefixes(prefix, 3)
             if not children:
-                raise ValueError(f"{path.name}: Zarr v3 group contains no arrays")
+                raise ValueError(f"{store_name}: Zarr v3 group contains no arrays")
             if level_int >= len(children):
                 raise ValueError(
                     f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
                 )
-            arr_dir = children[level_int]
-        return _zarr_image_plus(path, _read_pure_zarr_v3_array(arr_dir), meta, omero_meta=omero_meta)
+            arr_prefix = children[level_int]
+        arr = _read_pure_zarr_v3_array_from_store(store, arr_prefix)
+        return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
 
-    if path.is_dir() and ((path / ".zgroup").is_file() or (path / ".zarray").is_file()):
-        attrs = (
-            json.loads((path / ".zattrs").read_text(encoding="utf-8"))
-            if (path / ".zattrs").is_file()
-            else {}
-        )
+    zgroup_doc = store.read_json(_join_store_path(prefix, ".zgroup"))
+    zarray_doc = store.read_json(_join_store_path(prefix, ".zarray"))
+    if zgroup_doc is not None or zarray_doc is not None:
+        raw_attrs_v2 = store.read_json(_join_store_path(prefix, ".zattrs"))
+        attrs = raw_attrs_v2 if raw_attrs_v2 is not None else {}
         if not isinstance(attrs, dict):
             raise ValueError(
-                f"{path.name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
+                f"{store_name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
             )
         omero_meta = _extract_ngff_omero_metadata(attrs)
-        if (path / ".zarray").is_file():
+        if zarray_doc is not None:
             if level_int != 0:
-                raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
+                raise ValueError(f"Requested level {level_int} on single Zarr array {store_name}")
             meta = _extract_ngff_metadata(attrs, level=0)
-            return _zarr_image_plus(path, _read_pure_zarr_v2_array(path), meta, omero_meta=omero_meta)
+            arr = _read_pure_zarr_v2_array_from_store(store, prefix)
+            return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
 
         meta = _extract_ngff_metadata(attrs, level=level_int)
         ds_path = meta[0]
         if ds_path is not None:
-            safe_ds = _validate_ngff_dataset_path(ds_path, path)
-            ds_dir = path.joinpath(*safe_ds.split("/"))
-            if (ds_dir / ".zarray").is_file():
-                return _zarr_image_plus(path, _read_pure_zarr_v2_array(ds_dir), meta, omero_meta=omero_meta)
+            safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
+            ds_prefix = _join_store_path(prefix, safe_ds)
+            if store.read_json(_join_store_path(ds_prefix, ".zarray")) is not None:
+                arr = _read_pure_zarr_v2_array_from_store(store, ds_prefix)
+                return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
         if ds_path is None:
-            children = _discover_zarr_level_dirs(path, 2)
+            children = store.list_level_prefixes(prefix, 2)
             if children:
                 if level_int >= len(children):
                     raise ValueError(
                         f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
                     )
-                return _zarr_image_plus(path, _read_pure_zarr_v2_array(children[level_int]), meta, omero_meta=omero_meta)
+                arr = _read_pure_zarr_v2_array_from_store(store, children[level_int])
+                return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
     return None
 
 
-def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
-    """Open an OME-NGFF v0.4 / v0.5 `.ome.zarr` / `.zarr` store cleanly (pure-Python or via `zarr`).
+def _open_pure_zarr(path: pathlib.Path, level_int: int) -> ImagePlus | None:
+    """Open a local Zarr v2/v3 store without the `zarr` package, or None if not found."""
+    if not path.is_dir():
+        return None
+    return _open_pure_zarr_from_store(_LocalZarrStore(path), path.name, path, level_int)
 
-    The pure-Python reader goes first. A store it cannot decode (a codec, filter or
-    layout it refuses before allocating anything) goes to the `zarr` package when it is
-    installed; when it is not, that refusal is re-raised with the install hint.
+
+def _extract_zarr_group_attrs_from_store(store: _ZarrStore, prefix: str = "") -> tuple[int | None, dict[str, Any]]:
+    zarr_json = store.read_json(_join_store_path(prefix, "zarr.json"))
+    if isinstance(zarr_json, dict):
+        attrs = zarr_json.get("attributes")
+        return 3, dict(attrs) if isinstance(attrs, dict) else {}
+    zgroup = store.read_json(_join_store_path(prefix, ".zgroup"))
+    zarray = store.read_json(_join_store_path(prefix, ".zarray"))
+    if zgroup is not None or zarray is not None:
+        zattrs = store.read_json(_join_store_path(prefix, ".zattrs"))
+        return 2, dict(zattrs) if isinstance(zattrs, dict) else {}
+    return None, {}
+
+
+def _extract_plate_dict(attrs: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    plate = attrs.get("plate")
+    if isinstance(plate, Mapping):
+        return plate
+    ome = attrs.get("ome")
+    if isinstance(ome, Mapping) and isinstance(ome.get("plate"), Mapping):
+        return ome["plate"]
+    return None
+
+
+def _extract_well_dict(attrs: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    well = attrs.get("well")
+    if isinstance(well, Mapping):
+        return well
+    ome = attrs.get("ome")
+    if isinstance(ome, Mapping) and isinstance(ome.get("well"), Mapping):
+        return ome["well"]
+    return None
+
+
+def _open_external_zarr_root(path_or_url: str | pathlib.Path) -> Any:
+    try:
+        zarr = importlib.import_module("zarr")
+    except ImportError as exc:
+        raise _missing_format_error(".ome.zarr / .zarr", "zarr", "zarr") from exc
+
+    raw = str(path_or_url)
+    if _is_remote_url(raw):
+        try:
+            fsspec = importlib.import_module("fsspec")
+        except ImportError as exc:
+            raise ImportError(
+                f"Opening remote Zarr URL {raw!r} requires `fsspec` (and `s3fs`/`gcsfs` for cloud buckets). "
+                'Install with `pip install "fijera[formats]" fsspec`.'
+            ) from exc
+        if hasattr(zarr, "storage") and hasattr(zarr.storage, "FsspecStore"):
+            try:
+                store = zarr.storage.FsspecStore.from_url(raw)
+                return zarr.open_group(store=store, mode="r")
+            except Exception:
+                pass
+        mapper = fsspec.get_mapper(raw)
+        return zarr.open(mapper, mode="r")
+    return zarr.open(raw, mode="r")
+
+
+def _open_zarr_subpath(
+    path_or_url: str | os.PathLike[str],
+    subpath: str,
+    level_int: int,
+) -> ImagePlus:
+    """Open a sub-group (such as an HCS plate field `<row>/<col>/<field>`) at `level_int`."""
+    raw_str = os.fspath(path_or_url)
+    is_remote = _is_remote_url(raw_str)
+    parsed = urllib.parse.urlparse(raw_str) if is_remote else None
+    scheme = parsed.scheme.lower() if parsed is not None else ""
+
+    if not is_remote:
+        base_path = pathlib.Path(raw_str)
+        safe_sub = _validate_ngff_dataset_path(subpath, base_path)
+        target = base_path.joinpath(*safe_sub.split("/"))
+        return open_zarr(target, level=level_int)
+
+    safe_sub = _validate_ngff_dataset_path(subpath, None)
+    if scheme in ("http", "https"):
+        store = _HttpZarrStore(raw_str)
+        name = f"{_zarr_store_name(raw_str)}/{safe_sub}"
+        unsupported: _UnsupportedPureZarrCodec | None = None
+        try:
+            imp = _open_pure_zarr_from_store(
+                store, name, f"{raw_str.rstrip('/')}/{safe_sub}", level_int, prefix=safe_sub
+            )
+        except _UnsupportedPureZarrCodec as exc:
+            unsupported = exc
+        else:
+            if imp is not None:
+                return imp
+        if unsupported is not None:
+            try:
+                root = _open_external_zarr_root(raw_str)
+            except ImportError:
+                raise _UnsupportedPureZarrCodec(
+                    f"{name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
+                ) from unsupported
+        else:
+            root = _open_external_zarr_root(raw_str)
+        grp = root[safe_sub]
+    else:
+        root = _open_external_zarr_root(raw_str)
+        grp = root[safe_sub]
+
+    attrs = dict(getattr(grp, "attrs", {}) or {})
+    meta = _extract_ngff_metadata(attrs, level=level_int)
+    omero_meta = _extract_ngff_omero_metadata(attrs)
+    ds_path = meta[0]
+    if ds_path is not None:
+        safe_ds = _validate_ngff_dataset_path(ds_path, None)
+        arr = np.asarray(grp[safe_ds])
+    else:
+        arr = np.asarray(grp[str(level_int)])
+    return _zarr_image_plus(f"{raw_str.rstrip('/')}/{safe_sub}", arr, meta, omero_meta=omero_meta)
+
+
+def _zarr_plate_entries(
+    path_or_url: str | os.PathLike[str],
+) -> list[dict[str, Any]]:
+    """Return ordered HCS plate field entries `[{"row", "column", "well_path", "field", "field_path", "rel_path"}, ...]`."""
+    raw_str = os.fspath(path_or_url)
+    is_remote = _is_remote_url(raw_str)
+    parsed = urllib.parse.urlparse(raw_str) if is_remote else None
+    scheme = parsed.scheme.lower() if parsed is not None else ""
+
+    store: _ZarrStore | None = None
+    ext_root: Any = None
+    if not is_remote:
+        p = pathlib.Path(raw_str)
+        if p.is_dir():
+            store = _LocalZarrStore(p)
+    elif scheme in ("http", "https"):
+        store = _HttpZarrStore(raw_str)
+
+    if store is not None:
+        _, attrs = _extract_zarr_group_attrs_from_store(store, "")
+        plate = _extract_plate_dict(attrs)
+        if plate is None:
+            return []
+        rows_list = plate.get("rows") or []
+        cols_list = plate.get("columns") or []
+        wells_list = plate.get("wells") or []
+        entries: list[dict[str, Any]] = []
+        for w_entry in wells_list:
+            if not isinstance(w_entry, Mapping):
+                continue
+            well_path = _validate_ngff_dataset_path(w_entry.get("path", ""), store.root_path)
+            r_idx = w_entry.get("rowIndex")
+            c_idx = w_entry.get("columnIndex")
+            r_name = (
+                str(rows_list[r_idx]["name"])
+                if isinstance(r_idx, int) and 0 <= r_idx < len(rows_list) and isinstance(rows_list[r_idx], Mapping)
+                else well_path.split("/")[0]
+            )
+            c_name = (
+                str(cols_list[c_idx]["name"])
+                if isinstance(c_idx, int) and 0 <= c_idx < len(cols_list) and isinstance(cols_list[c_idx], Mapping)
+                else (well_path.split("/")[1] if "/" in well_path else "1")
+            )
+            _, w_attrs = _extract_zarr_group_attrs_from_store(store, well_path)
+            well_meta = _extract_well_dict(w_attrs)
+            images = well_meta.get("images") if isinstance(well_meta, Mapping) else None
+            if not isinstance(images, list) or not images:
+                images = [{"path": "0"}]
+            for f_idx, img_entry in enumerate(images):
+                if not isinstance(img_entry, Mapping):
+                    continue
+                f_path = _validate_ngff_dataset_path(
+                    str(img_entry.get("path", f_idx)),
+                    store.root_path.joinpath(*well_path.split("/")) if store.root_path else None,
+                )
+                entries.append(
+                    {
+                        "row": r_name,
+                        "column": c_name,
+                        "well_path": well_path,
+                        "field_index": f_idx,
+                        "field_path": f_path,
+                        "rel_path": f"{well_path}/{f_path}",
+                    }
+                )
+        return entries
+
+    ext_root = _open_external_zarr_root(raw_str)
+    attrs = dict(getattr(ext_root, "attrs", {}) or {})
+    plate = _extract_plate_dict(attrs)
+    if plate is None:
+        return []
+    rows_list = plate.get("rows") or []
+    cols_list = plate.get("columns") or []
+    entries = []
+    for w_entry in plate.get("wells") or []:
+        if not isinstance(w_entry, Mapping):
+            continue
+        well_path = _validate_ngff_dataset_path(w_entry.get("path", ""), None)
+        r_idx = w_entry.get("rowIndex")
+        c_idx = w_entry.get("columnIndex")
+        r_name = (
+            str(rows_list[r_idx]["name"])
+            if isinstance(r_idx, int) and 0 <= r_idx < len(rows_list) and isinstance(rows_list[r_idx], Mapping)
+            else well_path.split("/")[0]
+        )
+        c_name = (
+            str(cols_list[c_idx]["name"])
+            if isinstance(c_idx, int) and 0 <= c_idx < len(cols_list) and isinstance(cols_list[c_idx], Mapping)
+            else (well_path.split("/")[1] if "/" in well_path else "1")
+        )
+        well_grp = ext_root[well_path]
+        w_attrs = dict(getattr(well_grp, "attrs", {}) or {})
+        well_meta = _extract_well_dict(w_attrs)
+        images = well_meta.get("images") if isinstance(well_meta, Mapping) else None
+        if not isinstance(images, list) or not images:
+            images = [{"path": "0"}]
+        for f_idx, img_entry in enumerate(images):
+            if not isinstance(img_entry, Mapping):
+                continue
+            f_path = _validate_ngff_dataset_path(str(img_entry.get("path", f_idx)), None)
+            entries.append(
+                {
+                    "row": r_name,
+                    "column": c_name,
+                    "well_path": well_path,
+                    "field_index": f_idx,
+                    "field_path": f_path,
+                    "rel_path": f"{well_path}/{f_path}",
+                }
+            )
+    return entries
+
+
+def open_ome_zarr_plate(
+    path: str | os.PathLike[str],
+    *,
+    row: str | None = None,
+    column: str | None = None,
+    field: int | str = 0,
+    level: int = 0,
+) -> dict[str, ImagePlus] | ImagePlus:
+    """Open an OME-NGFF v0.4 or v0.5 HCS plate store (all wells/fields or a single `(row, column, field)`)."""
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+    if (row is None) != (column is None):
+        raise ValueError("Pass both `row` and `column`, or neither to load all wells.")
+
+    entries = _zarr_plate_entries(path)
+    if not entries:
+        raise ValueError(f"{path}: not an OME-NGFF HCS plate (missing 'plate' metadata)")
+
+    if row is not None and column is not None:
+        r_str = str(row)
+        c_str = str(column)
+        well_entries = [
+            e
+            for e in entries
+            if (e["row"] == r_str and e["column"] == c_str) or e["well_path"] == f"{r_str}/{c_str}"
+        ]
+        if not well_entries:
+            raise ValueError(f"Well {r_str}/{c_str} not found in OME-Zarr plate {path}")
+        if isinstance(field, bool):
+            raise ValueError(f"field must be an integer index or field path string, got {field!r}")
+        chosen: dict[str, Any] | None = None
+        if isinstance(field, (int, np.integer)):
+            f_idx = int(field)
+            if f_idx < 0 or f_idx >= len(well_entries):
+                raise ValueError(
+                    f"Field index {f_idx} out of range for well {r_str}/{c_str} (0..{len(well_entries) - 1})"
+                )
+            chosen = well_entries[f_idx]
+        else:
+            f_str = str(field)
+            for e in well_entries:
+                if e["field_path"] == f_str:
+                    chosen = e
+                    break
+            if chosen is None:
+                raise ValueError(f"Field {f_str!r} not found in well {r_str}/{c_str}")
+        imp = _open_zarr_subpath(path, chosen["rel_path"], level_int)
+        imp.set_prop("OME.PlateWell", chosen["rel_path"])
+        return imp
+
+    out: dict[str, ImagePlus] = {}
+    for e in entries:
+        imp = _open_zarr_subpath(path, e["rel_path"], level_int)
+        imp.set_prop("OME.PlateWell", e["rel_path"])
+        out[e["rel_path"]] = imp
+    return out
+
+
+def open_zarr(
+    path: str | os.PathLike[str],
+    level: int = 0,
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
+    """Open an OME-NGFF v0.4 / v0.5 `.ome.zarr` / `.zarr` store cleanly (local or remote URL).
+
+    The pure-Python reader goes first (for local directories and `http://`/`https://`
+    URLs). A store it cannot decode (or `s3://`/`gs://` URLs) goes to the `zarr` package
+    when installed; otherwise `_UnsupportedPureZarrCodec` or `ImportError` is raised with
+    an install hint.
     """
+    selected = _resolve_scene_arg(scene, position)
+    if isinstance(level, (bool, np.bool_)) or not isinstance(level, (int, np.integer)):
+        raise ValueError(f"level must be >= 0; got {level!r}")
     level_int = int(level)
     if level_int < 0:
         raise ValueError(f"level must be >= 0; got {level!r}")
 
-    path = pathlib.Path(path)
+    raw_str = os.fspath(path)
+    is_remote = _is_remote_url(raw_str)
+    parsed = urllib.parse.urlparse(raw_str) if is_remote else None
+    scheme = parsed.scheme.lower() if parsed is not None else ""
 
-    unsupported: _UnsupportedPureZarrCodec | None = None
+    if selected is not None:
+        plate_entries = _zarr_plate_entries(path)
+        if plate_entries:
+            scenes = [
+                {
+                    "index": idx,
+                    "id": e["rel_path"],
+                    "name": e["rel_path"],
+                }
+                for idx, e in enumerate(plate_entries)
+            ]
+            idx = _select_scene_index(scenes, selected)
+            imp = _open_zarr_subpath(path, plate_entries[idx]["rel_path"], level_int)
+            imp.set_prop("OME.PlateWell", plate_entries[idx]["rel_path"])
+            return imp
+        scenes = list_scenes(path)
+        _select_scene_index(scenes, selected)
+
+    if is_remote:
+        store_name = _zarr_store_name(raw_str)
+        unsupported: _UnsupportedPureZarrCodec | None = None
+        if scheme in ("http", "https"):
+            http_store = _HttpZarrStore(raw_str)
+            _, attrs_check = _extract_zarr_group_attrs_from_store(http_store, "")
+            if _extract_plate_dict(attrs_check) is not None:
+                raise ValueError(
+                    f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
+                )
+            try:
+                imp = _open_pure_zarr_from_store(http_store, store_name, raw_str, level_int)
+            except _UnsupportedPureZarrCodec as exc:
+                unsupported = exc
+            else:
+                if imp is not None:
+                    return imp
+
+        try:
+            root = _open_external_zarr_root(raw_str)
+        except ImportError:
+            if unsupported is not None:
+                raise _UnsupportedPureZarrCodec(
+                    f"{store_name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
+                ) from unsupported
+            raise
+        attrs = dict(getattr(root, "attrs", {}) or {})
+        if _extract_plate_dict(attrs) is not None:
+            raise ValueError(
+                f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
+            )
+        meta = _extract_ngff_metadata(attrs, level=level_int)
+        omero_meta = _extract_ngff_omero_metadata(attrs)
+        ds_path = meta[0]
+        if ds_path is not None:
+            safe_ds = _validate_ngff_dataset_path(ds_path, None)
+            arr = np.asarray(root[safe_ds])
+        elif hasattr(root, "shape") and hasattr(root, "dtype"):
+            if level_int != 0:
+                raise ValueError(f"Requested level {level_int} on single Zarr array {store_name}")
+            arr = np.asarray(root)
+        elif hasattr(root, "keys"):
+            keys = sorted(list(root.keys()))
+            if not keys:
+                raise ValueError(f"{store_name}: Zarr group contains no arrays")
+            if level_int >= len(keys):
+                raise ValueError(
+                    f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(keys) - 1})"
+                )
+            selected_key = str(level_int) if str(level_int) in keys else keys[level_int]
+            arr = np.asarray(root[selected_key])
+        else:
+            arr = np.asarray(root)
+        return _zarr_image_plus(raw_str, arr, meta, omero_meta=omero_meta)
+
+    local_path = pathlib.Path(raw_str)
+    if local_path.is_dir():
+        _, local_attrs = _extract_zarr_group_attrs_from_store(_LocalZarrStore(local_path), "")
+        if _extract_plate_dict(local_attrs) is not None:
+            raise ValueError(
+                f"{local_path.name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
+            )
+
+    unsupported = None
     try:
-        imp = _open_pure_zarr(path, level_int)
+        imp = _open_pure_zarr(local_path, level_int)
     except _UnsupportedPureZarrCodec as exc:
         unsupported = exc
     else:
@@ -2568,27 +4161,31 @@ def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
     except ImportError as exc:
         if unsupported is not None:
             raise _UnsupportedPureZarrCodec(
-                f"{path.name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
+                f"{local_path.name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
             ) from unsupported
         raise _missing_format_error(".ome.zarr / .zarr", "zarr", "zarr") from exc
 
-    root = zarr.open(str(path), mode="r")
+    root = zarr.open(str(local_path), mode="r")
     attrs = dict(getattr(root, "attrs", {}) or {})
+    if _extract_plate_dict(attrs) is not None:
+        raise ValueError(
+            f"{local_path.name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
+        )
     meta = _extract_ngff_metadata(attrs, level=level_int)
     omero_meta = _extract_ngff_omero_metadata(attrs)
     ds_path = meta[0]
 
     if ds_path is not None:
-        safe_ds = _validate_ngff_dataset_path(ds_path, path)
+        safe_ds = _validate_ngff_dataset_path(ds_path, local_path)
         arr = np.asarray(root[safe_ds])
     elif hasattr(root, "shape") and hasattr(root, "dtype"):
         if level_int != 0:
-            raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
+            raise ValueError(f"Requested level {level_int} on single Zarr array {local_path.name}")
         arr = np.asarray(root)
     elif hasattr(root, "keys"):
         keys = sorted(list(root.keys()))
         if not keys:
-            raise ValueError(f"{path.name}: Zarr group contains no arrays")
+            raise ValueError(f"{local_path.name}: Zarr group contains no arrays")
         if level_int >= len(keys):
             raise ValueError(
                 f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(keys) - 1})"
@@ -2598,17 +4195,30 @@ def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
     else:
         arr = np.asarray(root)
 
-    return _zarr_image_plus(path, arr, meta, omero_meta=omero_meta)
+    return _zarr_image_plus(local_path, arr, meta, omero_meta=omero_meta)
 
 
 # --------------------------------------------------------------------------
 # HandleExtraFileTypes dispatcher & idempotent registration
 # --------------------------------------------------------------------------
-def open_extra(path: str | os.PathLike[str]) -> ImagePlus | None:
+def open_extra(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus | None:
     """Dispatch non-IJ1 scientific & microscope image formats; return `None` if unclaimed."""
+    selected = _resolve_scene_arg(scene, position)
+    if is_ome_zarr_url(path):
+        return open_zarr(path, scene=selected)
+
     p = pathlib.Path(path)
     lower = p.name.lower()
 
+    if lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")):
+        if selected is not None:
+            return open_ome_tiff_series(p, scene=selected)
+        return None
     if lower.endswith((".npy", ".npz")):
         return open_numpy(p)
     if lower.endswith((".nii.gz", ".nii")):
@@ -2620,13 +4230,13 @@ def open_extra(path: str | os.PathLike[str]) -> ImagePlus | None:
     if lower.endswith((".bmp", ".dib", ".webp")):
         return open_pillow(p)
     if lower.endswith(".nd2"):
-        return open_nd2(p)
+        return open_nd2(p, scene=selected)
     if lower.endswith(".czi"):
-        return open_czi(p)
+        return open_czi(p, scene=selected)
     if lower.endswith(".lif"):
-        return open_lif(p)
+        return open_lif(p, scene=selected)
     if lower.endswith((".ome.zarr", ".zarr")):
-        return open_zarr(p)
+        return open_zarr(p, scene=selected)
     return None
 
 
@@ -2683,130 +4293,135 @@ def _dims_from_shape_axes(shape: list[int] | None, axes: str | None) -> dict[str
     return dims
 
 
-def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
-    is_v3 = (p / "zarr.json").is_file()
+def _inspect_zarr_store_metadata(
+    store: _ZarrStore,
+    store_name: str,
+    path_str: str,
+    *,
+    prefix: str = "",
+) -> dict[str, Any]:
+    zarr_json = store.read_json(_join_store_path(prefix, "zarr.json"))
+    is_v3 = zarr_json is not None
     if is_v3:
-        root_meta = json.loads((p / "zarr.json").read_text(encoding="utf-8"))
-        if not isinstance(root_meta, dict):
+        if not isinstance(zarr_json, dict):
             raise ValueError(
-                f"{p.name}: Zarr v3 zarr.json must be a JSON object, got {type(root_meta).__name__}"
+                f"{store_name}: Zarr v3 zarr.json must be a JSON object, got {type(zarr_json).__name__}"
             )
-        node_type = root_meta.get("node_type")
-        raw_attrs = root_meta.get("attributes")
+        node_type = zarr_json.get("node_type")
+        raw_attrs = zarr_json.get("attributes")
         if raw_attrs is None:
             attrs: dict[str, Any] = {}
         elif isinstance(raw_attrs, dict):
             attrs = raw_attrs
         else:
             raise ValueError(
-                f"{p.name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
+                f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
         ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
             _extract_ngff_metadata(attrs, level=0)
         )
         if node_type == "array":
-            arr_meta: Any = root_meta
+            arr_meta: Any = zarr_json
             n_levels = 1
         else:
-            safe_ds_dir: pathlib.Path | None = None
+            arr_prefix: str | None = None
             if ds_path is not None:
-                safe_ds = _validate_ngff_dataset_path(ds_path, p)
-                candidate = p.joinpath(*safe_ds.split("/"))
-                if (candidate / "zarr.json").is_file():
-                    safe_ds_dir = candidate
-            if safe_ds_dir is not None:
-                arr_dir = safe_ds_dir
-            else:
-                children = _discover_zarr_level_dirs(p, 3)
+                safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
+                cand = _join_store_path(prefix, safe_ds)
+                if store.read_json(_join_store_path(cand, "zarr.json")) is not None:
+                    arr_prefix = cand
+            if arr_prefix is None:
+                children = store.list_level_prefixes(prefix, 3)
                 if children:
-                    arr_dir = children[0]
+                    arr_prefix = children[0]
                     n_levels = max(n_levels, len(children))
-                else:
-                    arr_dir = None
             arr_meta = (
-                json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
-                if arr_dir is not None and (arr_dir / "zarr.json").is_file()
+                store.read_json(_join_store_path(arr_prefix, "zarr.json"))
+                if arr_prefix is not None
                 else None
             )
         if arr_meta is not None:
             if not isinstance(arr_meta, dict):
                 raise ValueError(
-                    f"{p.name}: Zarr v3 array metadata must be a JSON object, got {type(arr_meta).__name__}"
+                    f"{store_name}: Zarr v3 array metadata must be a JSON object, got {type(arr_meta).__name__}"
                 )
             raw_shape = arr_meta.get("shape")
             if not isinstance(raw_shape, list) or "data_type" not in arr_meta:
                 raise ValueError(
-                    f"{p.name}: Zarr v3 array metadata must declare list shape and data_type"
+                    f"{store_name}: Zarr v3 array metadata must declare list shape and data_type"
                 )
             try:
                 shape = [int(d) for d in raw_shape]
                 dtype = str(_zarr_v3_dtype(arr_meta["data_type"]).name)
             except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"{p.name}: malformed Zarr v3 array metadata: {exc}") from exc
+                raise ValueError(f"{store_name}: malformed Zarr v3 array metadata: {exc}") from exc
         else:
             shape = None
             dtype = None
         zarr_format = 3
-        has_ome = isinstance(attrs.get("ome"), dict) or bool(attrs.get("multiscales")) or "omero" in attrs
+        has_ome = (
+            isinstance(attrs.get("ome"), dict)
+            or bool(attrs.get("multiscales"))
+            or "omero" in attrs
+            or _extract_plate_dict(attrs) is not None
+        )
         if ome_ver is None and has_ome:
             ome_ver = "0.5"
     else:
-        attrs = (
-            json.loads((p / ".zattrs").read_text(encoding="utf-8"))
-            if (p / ".zattrs").is_file()
-            else {}
-        )
+        raw_attrs_v2 = store.read_json(_join_store_path(prefix, ".zattrs"))
+        attrs = raw_attrs_v2 if raw_attrs_v2 is not None else {}
         if not isinstance(attrs, dict):
             raise ValueError(
-                f"{p.name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
+                f"{store_name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
             )
         ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
             _extract_ngff_metadata(attrs, level=0)
         )
-        if (p / ".zarray").is_file():
-            arr_meta = json.loads((p / ".zarray").read_text(encoding="utf-8"))
+        root_zarray = store.read_json(_join_store_path(prefix, ".zarray"))
+        if root_zarray is not None:
+            arr_meta = root_zarray
             n_levels = 1
         else:
-            safe_ds_dir = None
+            arr_prefix = None
             if ds_path is not None:
-                safe_ds = _validate_ngff_dataset_path(ds_path, p)
-                candidate = p.joinpath(*safe_ds.split("/"))
-                if (candidate / ".zarray").is_file():
-                    safe_ds_dir = candidate
-            if safe_ds_dir is not None:
-                arr_dir = safe_ds_dir
-            else:
-                children = _discover_zarr_level_dirs(p, 2)
+                safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
+                cand = _join_store_path(prefix, safe_ds)
+                if store.read_json(_join_store_path(cand, ".zarray")) is not None:
+                    arr_prefix = cand
+            if arr_prefix is None:
+                children = store.list_level_prefixes(prefix, 2)
                 if children:
-                    arr_dir = children[0]
+                    arr_prefix = children[0]
                     n_levels = max(n_levels, len(children))
-                else:
-                    arr_dir = None
             arr_meta = (
-                json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
-                if arr_dir is not None and (arr_dir / ".zarray").is_file()
+                store.read_json(_join_store_path(arr_prefix, ".zarray"))
+                if arr_prefix is not None
                 else None
             )
         if arr_meta is not None:
             if not isinstance(arr_meta, dict):
                 raise ValueError(
-                    f"{p.name}: Zarr v2 .zarray must be a JSON object, got {type(arr_meta).__name__}"
+                    f"{store_name}: Zarr v2 .zarray must be a JSON object, got {type(arr_meta).__name__}"
                 )
             raw_shape = arr_meta.get("shape")
             if not isinstance(raw_shape, list) or "dtype" not in arr_meta:
                 raise ValueError(
-                    f"{p.name}: Zarr v2 .zarray must declare list shape and dtype"
+                    f"{store_name}: Zarr v2 .zarray must declare list shape and dtype"
                 )
             try:
                 shape = [int(d) for d in raw_shape]
                 dtype = str(np.dtype(arr_meta["dtype"]).name)
             except (KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"{p.name}: malformed Zarr v2 .zarray metadata: {exc}") from exc
+                raise ValueError(f"{store_name}: malformed Zarr v2 .zarray metadata: {exc}") from exc
         else:
             shape = None
             dtype = None
         zarr_format = 2
-        has_ome = bool(attrs.get("multiscales")) or "omero" in attrs
+        has_ome = (
+            bool(attrs.get("multiscales"))
+            or "omero" in attrs
+            or _extract_plate_dict(attrs) is not None
+        )
         if ome_ver is None and has_ome:
             ome_ver = "0.4"
 
@@ -2818,10 +4433,11 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
         if channel_names is not None
         else None
     )
-    fmt = "OME-ZARR" if (has_ome or p.name.lower().endswith(".ome.zarr")) else "ZARR"
+    fmt = "OME-ZARR" if (has_ome or store_name.lower().endswith(".ome.zarr")) else "ZARR"
+    size_bytes = _path_size_bytes(store.root_path) if store.root_path is not None else None
     result: dict[str, Any] = {
-        "path": str(p),
-        "name": p.name,
+        "path": path_str,
+        "name": store_name,
         "format": fmt,
         "shape": shape,
         "dtype": dtype,
@@ -2834,7 +4450,7 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
         "pyramid_levels": int(n_levels),
         "ome_zarr_version": ome_ver,
         "zarr_format": zarr_format,
-        "size_bytes": _path_size_bytes(p),
+        "size_bytes": size_bytes,
     }
     omero_meta = _extract_ngff_omero_metadata(attrs)
     if omero_meta and omero_meta.get("channels"):
@@ -2853,12 +4469,138 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
     return result
 
 
+def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
+    store = _LocalZarrStore(p)
+    _, attrs = _extract_zarr_group_attrs_from_store(store, "")
+    plate = _extract_plate_dict(attrs)
+    if plate is not None:
+        scenes = _zarr_plate_scenes_from_store(store, p.name)
+        base = _inspect_zarr_store_metadata(store, p.name, str(p), prefix="")
+        if scenes:
+            first = scenes[0]
+            first_meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix=first["id"])
+            for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
+                base[k] = first_meta[k]
+        base["series_count"] = len(scenes)
+        base["scenes"] = scenes
+        return base
+    return _inspect_zarr_store_metadata(store, p.name, str(p), prefix="")
+
+
+def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
+    parsed = urllib.parse.urlparse(url)
+    scheme = parsed.scheme.lower()
+    store_name = _zarr_store_name(url)
+    if scheme in ("http", "https"):
+        store = _HttpZarrStore(url)
+        _, attrs = _extract_zarr_group_attrs_from_store(store, "")
+        plate = _extract_plate_dict(attrs)
+        if plate is not None:
+            scenes = _zarr_plate_scenes_from_store(store, store_name)
+            base = _inspect_zarr_store_metadata(store, store_name, url, prefix="")
+            if scenes:
+                first_meta = _inspect_zarr_store_metadata(store, store_name, url, prefix=scenes[0]["id"])
+                for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
+                    base[k] = first_meta[k]
+            base["series_count"] = len(scenes)
+            base["scenes"] = scenes
+            return base
+        return _inspect_zarr_store_metadata(store, store_name, url, prefix="")
+
+    root = _open_external_zarr_root(url)
+    attrs = dict(getattr(root, "attrs", {}) or {})
+    ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+        _extract_ngff_metadata(attrs, level=0)
+    )
+    arr_node = root[ds_path] if ds_path is not None else (root["0"] if hasattr(root, "__getitem__") and "0" in root else root)
+    raw_shape = getattr(arr_node, "shape", None)
+    raw_dtype = getattr(arr_node, "dtype", None)
+    shape = [int(d) for d in raw_shape] if raw_shape is not None else None
+    dtype = str(np.dtype(raw_dtype).name) if raw_dtype is not None else None
+    axes_str = "".join(axes_list) if axes_list else None
+    dims = _dims_from_shape_axes(shape, axes_str)
+    px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
+    channels = (
+        [str(c) if c is not None else f"Channel {i + 1}" for i, c in enumerate(channel_names)]
+        if channel_names is not None
+        else None
+    )
+    return {
+        "path": url,
+        "name": store_name,
+        "format": "OME-ZARR" if (ome_ver or store_name.lower().endswith(".ome.zarr")) else "ZARR",
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes_str,
+        "dims": dims,
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": time_inc},
+        "unit": unit,
+        "time_unit": time_unit,
+        "channels": channels,
+        "pyramid_levels": int(n_levels),
+        "ome_zarr_version": ome_ver,
+        "zarr_format": 3 if isinstance(attrs.get("ome"), dict) else 2,
+        "size_bytes": None,
+    }
+
+
+def _zarr_plate_scenes_from_store(store: _ZarrStore, store_name: str) -> list[dict[str, Any]]:
+    _, attrs = _extract_zarr_group_attrs_from_store(store, "")
+    plate = _extract_plate_dict(attrs)
+    if plate is None:
+        return []
+    rows_list = plate.get("rows") or []
+    cols_list = plate.get("columns") or []
+    scenes: list[dict[str, Any]] = []
+    idx = 0
+    for w_entry in plate.get("wells") or []:
+        if not isinstance(w_entry, Mapping):
+            continue
+        well_path = _validate_ngff_dataset_path(w_entry.get("path", ""), store.root_path)
+        r_idx = w_entry.get("rowIndex")
+        c_idx = w_entry.get("columnIndex")
+        r_name = (
+            str(rows_list[r_idx]["name"])
+            if isinstance(r_idx, int) and 0 <= r_idx < len(rows_list) and isinstance(rows_list[r_idx], Mapping)
+            else well_path.split("/")[0]
+        )
+        c_name = (
+            str(cols_list[c_idx]["name"])
+            if isinstance(c_idx, int) and 0 <= c_idx < len(cols_list) and isinstance(cols_list[c_idx], Mapping)
+            else (well_path.split("/")[1] if "/" in well_path else "1")
+        )
+        _, w_attrs = _extract_zarr_group_attrs_from_store(store, well_path)
+        well_meta = _extract_well_dict(w_attrs)
+        images = well_meta.get("images") if isinstance(well_meta, Mapping) else None
+        if not isinstance(images, list) or not images:
+            images = [{"path": "0"}]
+        for img_entry in images:
+            if not isinstance(img_entry, Mapping):
+                continue
+            f_path = _validate_ngff_dataset_path(str(img_entry.get("path", "0")), None)
+            rel_path = f"{well_path}/{f_path}"
+            field_meta = _inspect_zarr_store_metadata(store, store_name, rel_path, prefix=rel_path)
+            scenes.append(
+                {
+                    "index": idx,
+                    "id": rel_path,
+                    "name": f"{r_name}/{c_name}/{f_path}",
+                    "shape": field_meta["shape"],
+                    "axes": field_meta["axes"],
+                    "dims": field_meta["dims"],
+                }
+            )
+            idx += 1
+    return scenes
+
+
 def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
     import tifffile
 
     with tifffile.TiffFile(str(p)) as tif:
         is_ome = bool(tif.is_ome)
         is_imagej = bool(tif.is_imagej)
+        scenes, _ome_images = _tiff_scenes_from_tif(tif)
         series0 = tif.series[0] if tif.series else None
         if series0 is not None:
             shape = [int(d) for d in series0.shape]
@@ -2986,6 +4728,8 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             "ome_zarr_version": None,
             "zarr_format": None,
             "size_bytes": _path_size_bytes(p),
+            "series_count": max(1, len(scenes)),
+            "scenes": scenes,
         }
         if channel_colors is not None:
             result["channel_colors"] = channel_colors
@@ -3376,13 +5120,305 @@ def _inspect_nrrd_metadata(p: pathlib.Path) -> dict[str, Any]:
     }
 
 
+def _inspect_nd2_metadata(p: pathlib.Path) -> dict[str, Any]:
+    """Inspect Nikon `.nd2` metadata header-only without decoding full pixel cubes."""
+    try:
+        nd2 = importlib.import_module("nd2")
+    except ImportError as exc:
+        raise _missing_format_error(".nd2", "nd2", "nd2") from exc
+
+    nd2_file_cls = getattr(nd2, "ND2File", None)
+    if nd2_file_cls is None:
+        raise _missing_format_error(".nd2", "nd2", "nd2")
+
+    with nd2_file_cls(str(p)) as f:
+        scenes, _has_p = _nd2_scenes_from_file(f)
+        first = scenes[0]
+        shape = first["shape"]
+        axes_str = first["axes"]
+        dims = dict(first["dims"])
+        raw_dtype = getattr(f, "dtype", None)
+        dtype = str(np.dtype(raw_dtype).name) if raw_dtype is not None else None
+
+        px: float | None = None
+        py: float | None = None
+        pz: float | None = None
+        voxel_fn = getattr(f, "voxel_size", None)
+        if callable(voxel_fn):
+            vs = voxel_fn()
+            if vs is not None:
+                px = _parse_positive_float(getattr(vs, "x", None))
+                py = _parse_positive_float(getattr(vs, "y", None))
+                pz = _parse_positive_float(getattr(vs, "z", None))
+
+        channels: list[str] | None = None
+        meta = getattr(f, "metadata", None)
+        ch_objs = getattr(meta, "channels", None) if meta is not None else None
+        if ch_objs:
+            channels = [
+                str(getattr(getattr(ch, "channel", ch), "name", None) or f"Channel {i + 1}")
+                for i, ch in enumerate(ch_objs)
+            ]
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "ND2",
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes_str,
+        "dims": dims,
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+        "unit": "µm" if any(v is not None for v in (px, py, pz)) else None,
+        "time_unit": None,
+        "channels": channels,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+        "series_count": max(1, len(scenes)),
+        "scenes": scenes,
+    }
+
+
+def _inspect_czi_metadata(p: pathlib.Path) -> dict[str, Any]:
+    """Inspect Zeiss `.czi` metadata header-only without decoding full pixel cubes."""
+    pyczi = None
+    czifile = None
+    try:
+        pyczi = importlib.import_module("pylibCZIrw.czi")
+    except ImportError:
+        try:
+            czifile = importlib.import_module("czifile")
+        except ImportError as exc:
+            raise _missing_format_error(".czi", "czifile (or pylibCZIrw)", "czifile") from exc
+
+    scenes: list[dict[str, Any]] = []
+    meta_xml: str | None = None
+    dtype: str | None = None
+
+    if pyczi is not None:
+        with pyczi.open_czi(str(p)) as doc:
+            raw_meta = getattr(doc, "raw_metadata", None)
+            if isinstance(raw_meta, str):
+                meta_xml = raw_meta
+            scene_names, ch_names, xml_dtype = _czi_xml_details(meta_xml)
+            scenes, _ = _czi_scenes_from_pylibczi(doc, scene_names)
+            get_pt = getattr(doc, "get_pixel_type", None)
+            if callable(get_pt):
+                try:
+                    pt_val = str(get_pt(0)).lower()
+                    dtype = {
+                        "gray8": "uint8",
+                        "gray16": "uint16",
+                        "gray32float": "float32",
+                        "bgr24": "uint8",
+                        "bgr48": "uint16",
+                    }.get(pt_val, pt_val)
+                except Exception:
+                    pass
+            if dtype is None:
+                dtype = xml_dtype
+    else:
+        assert czifile is not None
+        with czifile.CziFile(str(p)) as cf:
+            meta_fn = getattr(cf, "metadata", None)
+            raw_meta = meta_fn() if callable(meta_fn) else None
+            if isinstance(raw_meta, str):
+                meta_xml = raw_meta
+            scene_names, ch_names, xml_dtype = _czi_xml_details(meta_xml)
+            scenes, _ = _czi_scenes_from_czifile(cf, scene_names)
+            raw_dtype = getattr(cf, "dtype", None)
+            dtype = str(np.dtype(raw_dtype).name) if raw_dtype is not None else xml_dtype
+
+    first = scenes[0] if scenes else {"shape": None, "axes": None, "dims": _dims_from_shape_axes(None, None)}
+    pixel_sizes = _czi_pixel_sizes_from_xml(meta_xml)
+    px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
+    channels = (
+        [str(c) if c is not None else f"Channel {i + 1}" for i, c in enumerate(ch_names)]
+        if ch_names
+        else None
+    )
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "CZI",
+        "shape": first["shape"],
+        "dtype": dtype,
+        "axes": first["axes"],
+        "dims": dict(first["dims"]),
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+        "unit": "µm" if pixel_sizes is not None else None,
+        "time_unit": None,
+        "channels": channels,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+        "series_count": max(1, len(scenes)),
+        "scenes": scenes,
+    }
+
+
+def _inspect_lif_metadata(p: pathlib.Path) -> dict[str, Any]:
+    """Inspect Leica `.lif` metadata header-only without calling `get_frame`."""
+    try:
+        readlif_reader = importlib.import_module("readlif.reader")
+    except ImportError:
+        try:
+            readlif_reader = importlib.import_module("readlif")
+        except ImportError as exc:
+            raise _missing_format_error(".lif", "readlif", "readlif") from exc
+
+    lif_cls = getattr(readlif_reader, "LifFile", None)
+    if lif_cls is None:
+        raise _missing_format_error(".lif", "readlif", "readlif")
+
+    lif = lif_cls(str(p))
+    scenes = _lif_scenes_from_file(lif)
+    img0 = lif.get_image(0) if hasattr(lif, "get_image") else None
+    first = scenes[0]
+
+    px: float | None = None
+    py: float | None = None
+    pz: float | None = None
+    scale = getattr(img0, "scale", None) if img0 is not None else None
+    if scale is not None and len(scale) >= 2:
+        px = (1.0 / float(scale[0])) if scale[0] and float(scale[0]) > 0 else None
+        py = (1.0 / float(scale[1])) if scale[1] and float(scale[1]) > 0 else None
+        pz = (1.0 / float(scale[2])) if len(scale) >= 3 and scale[2] and float(scale[2]) > 0 else None
+
+    bit_depth = getattr(img0, "bit_depth", None) if img0 is not None else None
+    dtype: str | None = None
+    if isinstance(bit_depth, (tuple, list)) and bit_depth:
+        bd0 = int(bit_depth[0])
+        dtype = "uint8" if bd0 <= 8 else ("uint16" if bd0 <= 16 else "float32")
+    elif isinstance(bit_depth, (int, np.integer)):
+        bd0 = int(bit_depth)
+        dtype = "uint8" if bd0 <= 8 else ("uint16" if bd0 <= 16 else "float32")
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "LIF",
+        "shape": first["shape"],
+        "dtype": dtype,
+        "axes": first["axes"],
+        "dims": dict(first["dims"]),
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+        "unit": "µm" if any(v is not None for v in (px, py, pz)) else None,
+        "time_unit": None,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+        "series_count": max(1, len(scenes)),
+        "scenes": scenes,
+    }
+
+
+def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """List scenes/series/wells across OME-TIFF, `.nd2`, `.czi`, `.lif`, and OME-Zarr (including HCS plates).
+
+    Each returned descriptor has keys:
+    `{"index": int, "id": str, "name": str, "shape": list[int] | None, "axes": str | None, "dims": dict[str, int]}`.
+    """
+    if is_ome_zarr_url(path):
+        url = os.fspath(path)
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme.lower() in ("http", "https"):
+            store = _HttpZarrStore(url)
+            store_name = _zarr_store_name(url)
+            plate_scenes = _zarr_plate_scenes_from_store(store, store_name)
+            if plate_scenes:
+                return plate_scenes
+        else:
+            entries = _zarr_plate_entries(url)
+            if entries:
+                return [
+                    {
+                        "index": i,
+                        "id": e["rel_path"],
+                        "name": e["rel_path"],
+                        "shape": None,
+                        "axes": None,
+                        "dims": _dims_from_shape_axes(None, None),
+                    }
+                    for i, e in enumerate(entries)
+                ]
+        meta = inspect_metadata(url)
+        return [
+            {
+                "index": 0,
+                "id": "0",
+                "name": str(meta.get("name") or "0"),
+                "shape": meta.get("shape"),
+                "axes": meta.get("axes"),
+                "dims": dict(meta.get("dims") or _dims_from_shape_axes(None, None)),
+            }
+        ]
+
+    p = pathlib.Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"Path does not exist: {p}")
+
+    lower = p.name.lower()
+    if p.is_dir() and (
+        (p / "zarr.json").is_file()
+        or (p / ".zgroup").is_file()
+        or (p / ".zarray").is_file()
+        or lower.endswith((".ome.zarr", ".zarr"))
+    ):
+        store = _LocalZarrStore(p)
+        plate_scenes = _zarr_plate_scenes_from_store(store, p.name)
+        if plate_scenes:
+            return plate_scenes
+        meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix="")
+        return [
+            {
+                "index": 0,
+                "id": "0",
+                "name": str(meta.get("name") or p.name),
+                "shape": meta.get("shape"),
+                "axes": meta.get("axes"),
+                "dims": dict(meta.get("dims") or _dims_from_shape_axes(None, None)),
+            }
+        ]
+
+    if lower.endswith(".nd2"):
+        return _inspect_nd2_metadata(p)["scenes"]
+    if lower.endswith(".czi"):
+        return _inspect_czi_metadata(p)["scenes"]
+    if lower.endswith(".lif"):
+        return _inspect_lif_metadata(p)["scenes"]
+    if lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff")):
+        return _inspect_tiff_metadata(p)["scenes"]
+
+    meta = inspect_metadata(p)
+    return [
+        {
+            "index": 0,
+            "id": "0",
+            "name": str(meta.get("name") or p.name),
+            "shape": meta.get("shape"),
+            "axes": meta.get("axes"),
+            "dims": dict(meta.get("dims") or _dims_from_shape_axes(None, None)),
+        }
+    ]
+
+
 def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
 
-    Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5), PNG, JPEG, GIF, BMP, WebP, AVI,
-    DICOM, FITS, NPY/NPZ, NIfTI-1 (.nii/.nii.gz), MRC/CCP4 (.mrc/.map), and NRRD (.nrrd),
-    returning a clean JSON-serializable metadata dictionary.
+    Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5, local and remote URLs), `.nd2`, `.czi`,
+    `.lif`, PNG, JPEG, GIF, BMP, WebP, AVI, DICOM, FITS, NPY/NPZ, NIfTI-1 (.nii/.nii.gz),
+    MRC/CCP4 (.mrc/.map), and NRRD (.nrrd), returning a clean JSON-serializable metadata dictionary.
     """
+    if is_ome_zarr_url(path):
+        return _inspect_remote_zarr_metadata(os.fspath(path))
+
     p = pathlib.Path(path)
     if not p.exists():
         raise FileNotFoundError(f"Path does not exist: {p}")
@@ -3395,6 +5431,13 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
         or lower.endswith((".ome.zarr", ".zarr"))
     ):
         return _inspect_zarr_metadata(p)
+
+    if lower.endswith(".nd2"):
+        return _inspect_nd2_metadata(p)
+    if lower.endswith(".czi"):
+        return _inspect_czi_metadata(p)
+    if lower.endswith(".lif"):
+        return _inspect_lif_metadata(p)
 
     if lower.endswith((".npy", ".npz")):
         return _inspect_numpy_metadata(p)
