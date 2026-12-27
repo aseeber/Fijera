@@ -12,6 +12,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import zipfile
@@ -820,11 +821,23 @@ def test_workflow_exists_is_lf_valid_yaml_and_pins_zulu_8_and_canaries():
             assert "benchmarks/ij_conformance.py" in on[trig]["paths"]
         job = parsed["jobs"]["ij-conformance"]
         assert job["runs-on"] == "ubuntu-latest"
-        java = next(s for s in job["steps"] if str(s["uses"] if "uses" in s else "").startswith(
-            "actions/setup-java@v4"))
+        java = next(
+            s
+            for s in job["steps"]
+            if re.fullmatch(r"actions/setup-java@[0-9a-f]{40}", str(s.get("uses", "")))
+        )
         assert java["with"]["distribution"] == "zulu" and str(java["with"]["java-version"]) == "8"
-    for needle in ("actions/checkout@v4", "actions/setup-python@v5", "actions/setup-java@v4",
-                   "distribution: 'zulu'", "java-version: '8'", "actions/upload-artifact@v4",
+    for action, tag in (
+        ("actions/checkout", "v4"),
+        ("actions/setup-python", "v5"),
+        ("actions/setup-java", "v4"),
+        ("actions/upload-artifact", "v4"),
+    ):
+        assert re.search(
+            rf"uses:\s+{re.escape(action)}@[0-9a-f]{{40}}\s+#\s*{re.escape(tag)}\b",
+            text,
+        ), (action, tag)
+    for needle in ("distribution: 'zulu'", "java-version: '8'",
                    "--fetch-jars .ij-jars", "--core-only --canaries", "--core-subset",
                    "--full --workers 4", "--contract-out ij-conformance-report.json",
                    "validate_result_report", "pip install -e .", "full_sweep"):

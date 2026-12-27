@@ -40,9 +40,12 @@ CLEAN = ("preinit-ok hgd=null-label-skip-ok,text-areas-ok,dir-field-ok,file-fiel
          "cmd=channel-arranger-ok,avi-reader-ok rw=headless-tables-ok rw=results-window-sync-ok")
 
 
+BATCH_FLAG = "if (job.fix_batch_processor !== false) {"
+
+
 def _calibrator_block() -> str:
     js = ijc._DRIVER_JS
-    return js[js.index(FLAG):js.index('print("===PATCH ')]
+    return js[js.index(FLAG):js.index(BATCH_FLAG)]
 
 
 # ----------------------------------------------------------------------------- offline
@@ -51,7 +54,7 @@ def test_calibrator_block_sits_after_the_results_window_block():
     js = ijc._DRIVER_JS
     assert js.count(FLAG) == 1
     assert js.index("if (job.fix_command_dialogs !== false) {") < js.index(FLAG)
-    assert js.index("if (job.fix_results_window !== false) {") < js.index(FLAG) < js.index('print("===PATCH ')
+    assert js.index("if (job.fix_results_window !== false) {") < js.index(FLAG) < js.index(BATCH_FLAG) < js.index('print("===PATCH ')
     # Every reference to the class lives behind the flag: with the flag off, nothing patches it.
     block = _calibrator_block()
     assert js.count("ij.plugin.filter.Calibrator") == block.count("ij.plugin.filter.Calibrator") == 3

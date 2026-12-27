@@ -533,18 +533,27 @@ def test_the_right_edge_avi_arm_runs_the_reader(tmp_path, stem, suffix, monkeypa
 
 
 def test_an_uppercase_tiff_at_the_right_edge_falls_through_to_the_plain_open(
-        tmp_path):
+        tmp_path, monkeypatch):
     """`.TIFF` is not in `:184`'s list, so it takes the else and opens normally.
 
-    The one case where reproducing ij1's asymmetry is observable, and it fails as a
-    read rather than as a refusal — which is what says the fall-through happened.
+    The one case where reproducing ij1's asymmetry is observable: `open_file` falls
+    through to `opener.open_image`, which reports the unsupported format via `IJ.error`
+    and returns `None` rather than refusing as a virtual stack.
     """
+    from pyfiji.ij1 import window_manager
+
     p = tmp_path / "a.TIFF"
     p.write_bytes(b"\x00" * 8)
+    monkeypatch.setattr(window_manager.WindowManager, "_images", [])
+    window_manager.WindowManager.set_current_image(None)
+    IJ.get_error_message()
+    IJ.logs.clear()
     h = dnd.DragAndDrop()
     h.open_as_virtual_stack = True
-    with pytest.raises(NotTranscribed, match="getFileType"):
-        h.open_file(p)
+    assert h.open_file(p) is None
+    assert window_manager.WindowManager.current_image is None
+    err = IJ.get_error_message()
+    assert err is not None and "Format not supported" in err and "a.TIFF" in err
 
 
 def test_the_recorder_bracket_is_absent_and_says_so(tmp_path, monkeypatch):

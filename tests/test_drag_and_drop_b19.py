@@ -534,15 +534,17 @@ def test_error_resilience_missing_path_empty_mime_and_unsupported_binary(
     assert WindowManager.current_image is not None
     assert WindowManager.current_image.title == "valid.tif"
 
-    # 4. Unsupported binary -> reports via IJ.log + IJ.show_status cleanly
+    # 4. Unsupported binary -> reports via IJ.error / IJ.log + IJ.show_status cleanly
     binary = tmp_path / "unknown.bin"
     binary.write_bytes(b"\x00\xff\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a")
+    IJ.get_error_message()
     IJ.logs.clear()
     IJ.statuses.clear()
     mime_bin = QMimeData()
     mime_bin.setUrls([QUrl.fromLocalFile(str(binary))])
     _drop_mime(win, mime_bin, surface="statusbar")
-    assert any("not transcribed" in entry for entry in IJ.logs)
+    assert any("Format not supported" in entry for entry in IJ.logs)
+    assert IJ.get_error_message() is not None
     assert any("unknown.bin" in s for s in IJ.statuses)
 
     # 5. Corrupt TIFF -> reports via IJ.error + IJ.show_status without unhandled exception
