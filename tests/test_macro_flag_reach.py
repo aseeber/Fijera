@@ -159,75 +159,101 @@ def test_every_findings_clause_fires_on_planted_mutants(tmp_path):
     }
     assert mfr.findings(report=baseline, pins=baseline_pins) == []
 
-    # 1. file_count
-    bad_files = mfr.findings(
-        ij_root=ij_root,
-        files=files - {"ij/plugin/DirectRunner.java"},
-        sites=sites,
-        rows=rows,
-        tree=tree,
-        pins=baseline_pins,
-    )
-    assert any(item.startswith("file_count:") for item in bad_files)
+    def tags(items: list[str]) -> set[str]:
+        return {item.split(":", 1)[0] for item in items}
 
-    # 2. site_count
-    bad_sites = mfr.findings(
-        ij_root=ij_root,
-        files=files,
-        sites=sites + 1,
-        rows=rows,
-        tree=tree,
-        pins=baseline_pins,
-    )
-    assert any(item.startswith("site_count:") for item in bad_sites)
+    # 1. file_count (single-clause isolation)
+    assert tags(
+        mfr.findings(report={**baseline, "files": int(baseline["files"]) - 1}, pins=baseline_pins)
+    ) == {"file_count"}
 
-    # 3. corpus_count + 4. unreachable (unreachable row in CollabRunner arg='other')
+    # 2. site_count (single-clause isolation via real scan input)
+    assert tags(
+        mfr.findings(
+            ij_root=ij_root,
+            files=files,
+            sites=sites + 1,
+            rows=rows,
+            tree=tree,
+            pins=baseline_pins,
+        )
+    ) == {"site_count"}
+
+    # 3. corpus_count (single-clause isolation)
+    assert tags(
+        mfr.findings(
+            report={**baseline, "corpus_rows": int(baseline["corpus_rows"]) + 1},
+            pins=baseline_pins,
+        )
+    ) == {"corpus_count"}
+
+    # 4. unreachable (single-clause isolation via real walk on unreachable arg='other')
     rows_unreach = [
-        *rows,
+        rows[0],
         {"label": "Unreach", "klass": "ij.plugin.CollabRunner", "arg": "other"},
     ]
-    bad_unreach = mfr.findings(
-        ij_root=ij_root,
-        files=files,
-        sites=sites,
-        rows=rows_unreach,
-        tree=tree,
-        pins=baseline_pins,
-    )
-    assert any(item.startswith("corpus_count:") for item in bad_unreach)
-    assert any(item.startswith("unreachable:") for item in bad_unreach)
+    unreach_pins = {
+        **baseline_pins,
+        "depth_hist": {0: 1},
+        "own_class_split": (1, 0),
+        "watched_keys": {**baseline_pins["watched_keys"], "ImageWindow": 0},
+    }
+    assert tags(
+        mfr.findings(
+            ij_root=ij_root,
+            files=files,
+            sites=sites,
+            rows=rows_unreach,
+            tree=tree,
+            pins=unreach_pins,
+        )
+    ) == {"unreachable"}
 
-    # 5. depth_hist + 6. own_class_split + 7. watched_keys (both rows own-class -> shifts split & depth)
-    rows_shifted = [
-        {"label": "Direct", "klass": "ij.plugin.DirectRunner", "arg": "go"},
-        {"label": "Direct2", "klass": "ij.plugin.DirectRunner", "arg": "go"},
-    ]
-    bad_shifted = mfr.findings(
-        ij_root=ij_root,
-        files=files,
-        sites=sites,
-        rows=rows_shifted,
-        tree=tree,
-        pins=baseline_pins,
-    )
-    assert any(item.startswith("depth_hist:") for item in bad_shifted)
-    assert any(item.startswith("own_class_split:") for item in bad_shifted)
-    assert any(item.startswith("watched_keys:") for item in bad_shifted)
+    # 5. depth_hist (single-clause isolation)
+    assert tags(
+        mfr.findings(report={**baseline, "depth_hist": {0: 2}}, pins=baseline_pins)
+    ) == {"depth_hist"}
 
-    # 8. nbgd_187_overlap (a #187 row hitting NonBlockingGenericDialog.showDialog)
+    # 6. own_class_split (single-clause isolation)
+    assert tags(
+        mfr.findings(report={**baseline, "own_class_split": (2, 0)}, pins=baseline_pins)
+    ) == {"own_class_split"}
+
+    # 7. watched_keys (single-clause isolation)
+    assert tags(
+        mfr.findings(
+            report={
+                **baseline,
+                "watched_keys": {**baseline["watched_keys"], "GUI": 1},
+            },
+            pins=baseline_pins,
+        )
+    ) == {"watched_keys"}
+
+    # 8. nbgd_187_overlap (single-clause isolation via real walk on #187 row)
     rows_187_hit = [
         {"label": "Plot Lanes", "klass": "ij.plugin.DialogRunner", "arg": ""},
-        {"label": "Collab", "klass": "ij.plugin.CollabRunner", "arg": "close"},
+        rows[1],
     ]
-    bad_overlap = mfr.findings(
-        ij_root=ij_root,
-        files=files,
-        sites=sites,
-        rows=rows_187_hit,
-        tree=tree,
-        pins=baseline_pins,
-    )
-    assert any(item.startswith("nbgd_187_overlap:") for item in bad_overlap)
+    overlap_pins = {
+        **baseline_pins,
+        "depth_hist": {1: 2},
+        "own_class_split": (0, 2),
+        "watched_keys": {
+            **baseline_pins["watched_keys"],
+            "NonBlockingGenericDialog": 1,
+        },
+    }
+    assert tags(
+        mfr.findings(
+            ij_root=ij_root,
+            files=files,
+            sites=sites,
+            rows=rows_187_hit,
+            tree=tree,
+            pins=overlap_pins,
+        )
+    ) == {"nbgd_187_overlap"}
 
 
 def test_declines_when_ij1_tree_absent(tmp_path, capsys):
@@ -235,6 +261,39 @@ def test_declines_when_ij1_tree_absent(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert out.startswith("DECLINED tree:")
+
+
+def test_check_sweep_accepts_declines_without_errors():
+    import check_sweep as cs
+
+    spec = cs.declines().get("macro_flag_reach")
+    assert spec == {"tree": "no ij1 source tree at build/ij1src -- unpack build/ij1src/ij154p.tar.gz"}
+
+    simulated_rows = [
+        {
+            "tool": path.stem,
+            "outcome": "green",
+            "exit": 0,
+            "seconds": 0.1,
+            "tail": "",
+            "declined": ("tree",) if path.stem == "macro_flag_reach" else (),
+        }
+        for path in cs.population()
+    ]
+    sweep_bad = [
+        item for item in cs.findings(simulated_rows) if "macro_flag_reach" in item
+    ]
+    assert sweep_bad == []
+
+
+def test_cli_check_negative_on_finding(monkeypatch, capsys):
+    if not (mfr.IJ_ROOT / "ij").is_dir():
+        pytest.skip("build/ij1src/ImageJ-1.54p/ij not unpacked")
+    monkeypatch.setitem(mfr.PINS, "files", -1)
+    assert mfr.main(["--check"]) == 1
+    out = capsys.readouterr().out
+    assert "1 finding(s)" in out
+    assert "file_count:" in out
 
 
 def test_cli_check_and_json_and_text(capsys):

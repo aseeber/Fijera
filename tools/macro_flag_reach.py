@@ -23,7 +23,7 @@ import menu_census as mc
 
 IJ_ROOT = mc.IJ_SRC
 
-DECLINES: tuple[str, ...] = (
+DECLINES = (
     "tree: no ij1 source tree at build/ij1src -- unpack build/ij1src/ij154p.tar.gz",
 )
 
@@ -294,7 +294,7 @@ def findings(
 
 def check(*, ij_root: pathlib.Path = IJ_ROOT) -> int:
     if not (ij_root / "ij").is_dir():
-        print(f"DECLINED {DECLINES[0]}")
+        print("DECLINED tree: no ij1 source tree at build/ij1src -- unpack build/ij1src/ij154p.tar.gz")
         return 0
     bad = findings(ij_root=ij_root)
     if bad:
@@ -335,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return check()
     if not (IJ_ROOT / "ij").is_dir():
-        print(f"DECLINED {DECLINES[0]}")
+        print("DECLINED tree: no ij1 source tree at build/ij1src -- unpack build/ij1src/ij154p.tar.gz")
         return 0
     data = analyze()
     if args.json:

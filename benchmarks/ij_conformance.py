@@ -31,7 +31,8 @@ null labels (GenericDialog.java:659), text areas and image choices read the macr
 for nonblocking construction (``fix_hgd_nonblocking``) and register directory and file strings
 (``fix_hgd_dir_field``/``fix_hgd_file_field``). ``ChannelArranger`` and ``AVI_Reader`` skip
 their AWT field wiring when the headless dialog has no field (``fix_command_dialogs``,
-``cmd=...``); ``CommandLine``. ``BatchProcessor`` skips its AWT panels, buttons, Choice listener, and
+``cmd=...``); ``Calibrator`` skips its Open/Save button panel (``fix_calibrator_panel``,
+``cal=...``). ``BatchProcessor`` skips its AWT panels, buttons, Choice listener, and
 null text-area/directory reads in headless macro mode (``fix_batch_processor``, ``bp=...``).
 ``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``

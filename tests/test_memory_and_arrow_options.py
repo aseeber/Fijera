@@ -147,12 +147,15 @@ def test_memory_and_threads_cancel_leaves_prefs_unchanged():
     assert memory.get_memory_setting() == prev_mem
 
 
-def test_memory_helpers_export_non_negative_byte_counts():
+def test_memory_helpers_export_non_negative_byte_counts(monkeypatch):
     m = Memory()
     assert isinstance(memory.max_memory(), int) and memory.max_memory() >= 0
     assert isinstance(memory.current_memory(), int) and memory.current_memory() >= 0
+    assert isinstance(m.max_memory(), int) and m.max_memory() >= 0
+    assert isinstance(m.current_memory(), int) and m.current_memory() >= 0
     assert m.max_memory() == memory.max_memory()
-    assert m.current_memory() == memory.current_memory()
+    monkeypatch.setattr(memory, "current_memory", lambda: 123_456_789)
+    assert m.current_memory() == memory.current_memory() == 123_456_789
     assert m.get_memory_setting() == memory.get_memory_setting() == 0
 
 
