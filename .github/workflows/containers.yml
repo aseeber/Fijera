@@ -1,0 +1,80 @@
+name: Containers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and smoke-test container without pushing to registry"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-headless:
+    name: Build & Smoke-Test Headless Container
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_CONTAINER_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build headless Docker image
+        run: |
+          docker build \
+            -f packaging/docker/Dockerfile \
+            --target headless \
+            -t fijera:headless \
+            .
+
+      - name: Smoke-test headless Docker image (zero Qt)
+        run: |
+          docker run --rm fijera:headless --version
+          docker run --rm fijera:headless --no-prefs --info --json
+          out="$(docker run --rm fijera:headless --no-prefs --batch --eval 'print(40+2);' 2>/dev/null)"
+          echo "${out}"
+          case "${out}" in
+            *42*) ;;
+            *) echo "expected 42 from container --batch --eval, got: ${out}"; exit 1 ;;
+          esac
+          docker run --rm --entrypoint python fijera:headless -c \
+            "import importlib.util; assert importlib.util.find_spec('PySide6') is None; import fijera.api; print('zero-qt ok')"
+
+  publish-headless:
+    name: Publish Headless Container (GHCR)
+    needs: build-headless
+    if: ${{ vars.ENABLE_CONTAINER_PUBLISH == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build and push headless container to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_ACTOR: ${{ github.actor }}
+          IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/fijera
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          image_lower="$(printf '%s' "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')"
+          docker build \
+            -f packaging/docker/Dockerfile \
+            --target headless \
+            -t "${image_lower}:${TAG_NAME}-headless" \
+            -t "${image_lower}:headless" \
+            .
+          printf '%s\n' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_ACTOR}" --password-stdin
+          docker push "${image_lower}:${TAG_NAME}-headless"
+          docker push "${image_lower}:headless"

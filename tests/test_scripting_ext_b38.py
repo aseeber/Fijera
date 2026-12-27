@@ -402,7 +402,7 @@ print("finished: " + getTitle());
     py_code = macro_to_python(macro_code)
     tree = ast.parse(py_code)
     assert tree is not None
-    assert "from pyfiji import api" in py_code
+    assert "from fijera import api" in py_code
     assert 'api.run("Measure")' in py_code or "api.run('Measure')" in py_code
     assert "api.results_to_dicts()" in py_code
     assert "# setBatchMode(" in py_code

@@ -1,0 +1,11 @@
+input_dir: "data/raw"
+output_dir: "results"
+pattern: "*.ome.tif,*.tif"
+output_format: "ome-zarr"
+zarr_format: 3
+pyramid_levels: 3
+workers: 4
+container: "docker://ghcr.io/aseeber/fijera:headless"
+samples:
+  - "fov_01"
+  - "fov_02"

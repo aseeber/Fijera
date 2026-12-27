@@ -31,6 +31,7 @@ from ij._wrap import ImageStatistics as _WrappedStatistics, _Wrapper, coerce_col
 from pyfiji.ij1 import (
     auto_thresholder as _ij1_at,
     blitter as _ij1_blitter,
+    byte_processor as _ij1_bp,
     color_processor as _ij1_cp,
     flood_filler as _ij1_ff,
     image_plus as _ij1_imp,
@@ -176,6 +177,9 @@ class ImageProcessor(_Wrapper):
 
     def getHeight(self) -> int:
         return self._inner.height
+
+    def getPixelCount(self) -> int:
+        return int(self._inner.width * self._inner.height)
 
     def getBitDepth(self) -> int:
         """`getBitDepth()`, and 24 for RGB — ``Plane.bit_depth``."""
@@ -462,6 +466,16 @@ class ImageProcessor(_Wrapper):
         """`dilate()` — `filter(isInvertedLut() ? MAX : MIN)`, ByteProcessor.java:812-815."""
         self._filter(_ij1_iproc.MAX if self._invertedLut() else _ij1_iproc.MIN)
 
+    def outline(self) -> None:
+        """`outline()` — 8-bit binary outline."""
+        if self._inner.image_type in (_ij1_imp.GRAY8, _ij1_imp.COLOR_256):
+            _ij1_bp.outline(self._inner.pixels)
+
+    def skeletonize(self) -> None:
+        """`skeletonize()` — 8-bit binary skeletonize."""
+        if self._inner.image_type in (_ij1_imp.GRAY8, _ij1_imp.COLOR_256):
+            _ij1_bp.skeletonize(self._inner.pixels)
+
     def autoThreshold(self) -> None:
         """`autoThreshold()`, ImageProcessor.java:2574-2582 — `threshold(ijIsoData(hist))`."""
         hist = _ij1_stats.get_histogram(self._inner, rect=self._roi).tolist()
@@ -666,6 +680,10 @@ class ImageProcessor(_Wrapper):
     def getStatistics(self):
         """`getStatistics()` — `ImageStatistics.getStatistics(this, ALL_STATS, null)`."""
         return ImageStatistics.getStatistics(self, _ij1_measurements.ALL_STATS, None)
+
+    def getStats(self):
+        """Alias for ``getStatistics()``."""
+        return self.getStatistics()
 
     def getHistogram(self) -> np.ndarray:
         """`getHistogram()` — 256 bins for 8-bit/RGB, 65536 for 16-bit."""

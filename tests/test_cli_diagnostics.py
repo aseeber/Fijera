@@ -406,20 +406,21 @@ def test_doctor_scans_only_code_and_reports_dynamic_calls(newline):
 
     assert report["source"] == "scanner.ijm"
     assert report["ok"] is False
-    assert report["counts"] == {"supported": 2, "dynamic": 4}
+    assert report["counts"] == {"supported": 3, "dynamic": 3}
     assert [(f["line"], f["kind"], f["status"], f["target"]) for f in report["findings"]] == [
         (8, "run", "supported", "Gaussian Blur..."),
         (10, "open", "supported", r'http://host/quoted\"name.tif'),
         (11, "run", "dynamic", None),
         (12, "open", "dynamic", None),
         (13, "open", "dynamic", None),
-        (14, "run", "dynamic", "Gaussian Blur..."),
+        (14, "run", "supported", "Gaussian Blur..."),
     ]
     rows = _by_line(report)
     assert rows[8]["options"] == "sigma=2"
     assert rows[10]["extension"] == ".tif"
     assert rows[12]["extension"] is None
     assert rows[14]["options"] is None
+    assert rows[14]["dynamic_options"] is True
     assert "DYNAMIC   open(...)" in doctor.format_doctor_text(report)
 
 
@@ -565,7 +566,7 @@ def test_doctor_subprocess_preserves_cold_registry_without_qt_imports(tmp_path):
     assert scanner_report["ok"] is False
     expected_counts = {
         "bioformats_plugin": 2, "fiji_jar_plugin": 1, "unrecognized": 1,
-        "supported": 3, "dynamic": 4,
+        "supported": 4, "dynamic": 3,
     }
     expected_counts[czi["status"]] = expected_counts.get(czi["status"], 0) + 1
     assert report["counts"] == expected_counts

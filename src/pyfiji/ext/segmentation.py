@@ -23,11 +23,13 @@ from __future__ import annotations
 
 import csv
 import heapq
+import importlib
 import itertools
 import math
 import os
 import pathlib
 import re
+import sys
 from collections import deque
 from collections.abc import Sequence
 from typing import Any
@@ -61,6 +63,21 @@ _NEIGHBORS_8: tuple[tuple[int, int], ...] = (
     (1, 0),
     (1, 1),
 )
+
+
+def _scipy_ndimage() -> Any | None:
+    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
+    if "scipy" in sys.modules and sys.modules["scipy"] is None:
+        return None
+    cached = sys.modules.get("scipy.ndimage")
+    if cached is not None:
+        return cached
+    if "scipy.ndimage" in sys.modules:
+        return None
+    try:
+        return importlib.import_module("scipy.ndimage")
+    except Exception:
+        return None
 
 
 def _unpack_rgb_luminance(arr: np.ndarray) -> np.ndarray:
@@ -137,11 +154,19 @@ def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
         return arr.astype(np.float64, copy=True)
 
     radius = max(1, int(math.ceil(4.0 * sigma)))
+    h, w = arr.shape
+    if h > radius and w > radius and bool(np.isfinite(arr).all()):
+        ndimage = _scipy_ndimage()
+        if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
+            return np.asarray(
+                ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", truncate=4.0),
+                dtype=np.float64,
+            )
+
     coords = np.arange(-radius, radius + 1, dtype=np.float64)
     kernel = np.exp(-0.5 * (coords / sigma) ** 2)
     kernel /= float(np.sum(kernel))
 
-    h, w = arr.shape
     pad_y = min(radius, max(0, h - 1))
     pad_x = min(radius, max(0, w - 1))
 
@@ -314,6 +339,9 @@ def _edt_2d(fg: np.ndarray) -> np.ndarray:
         return np.zeros(fg.shape, dtype=np.float64)
     if np.all(fg):
         return np.full(fg.shape, np.inf, dtype=np.float64)
+    ndimage = _scipy_ndimage()
+    if ndimage is not None and hasattr(ndimage, "distance_transform_edt"):
+        return np.asarray(ndimage.distance_transform_edt(fg), dtype=np.float64)
     sq_dist, _, _ = _voronoi_edt_2d(~fg)
     return np.sqrt(np.maximum(sq_dist, 0.0))
 

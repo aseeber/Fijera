@@ -1746,12 +1746,31 @@ def _execute_step_handler(
     raise ValueError(f"Unknown pipeline step operation: {op!r}")
 
 
+def _collect_pipeline_images(obj: Any, seen: set[int], out: list[ImagePlus], *, _depth: int = 0) -> None:
+    if obj is None or _depth > 3:
+        return
+    if isinstance(obj, ImagePlus):
+        if id(obj) not in seen:
+            seen.add(id(obj))
+            out.append(obj)
+        return
+    if isinstance(obj, Mapping):
+        for v in obj.values():
+            _collect_pipeline_images(v, seen, out, _depth=_depth + 1)
+        return
+    if isinstance(obj, (list, tuple)):
+        for item in obj:
+            _collect_pipeline_images(item, seen, out, _depth=_depth + 1)
+
+
 def run_pipeline(
     spec: str | os.PathLike[str] | Mapping[str, Any],
     *,
     variables: Mapping[str, Any] | None = None,
     dry_run: bool = False,
     report_path: str | os.PathLike[str] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+    quarep_report_path: str | os.PathLike[str] | None = None,
     release_intermediates: bool = False,
 ) -> PipelineResult:
     """Validate and execute a declarative pipeline headlessly.
@@ -1895,6 +1914,17 @@ def run_pipeline(
             for up in deps[sid]:
                 pending[up].add(sid)
 
+    provenance_images: list[ImagePlus] = []
+    seen_prov_imp_ids: set[int] = set()
+    method_steps: list[dict[str, Any]] = []
+
+    from pyfiji.ext.reproducibility import (
+        _record_provenance_step,
+        export_report as _export_quarep_report,
+        suppress_provenance_steps as _suppress_provenance_steps,
+        write_methods_bundle as _write_methods_bundle,
+    )
+
     try:
         for sid in exec_order:
             step = steps_by_id[sid]
@@ -1920,7 +1950,10 @@ def run_pipeline(
                     input_checksums[str(p)] = sha
 
             try:
-                step_val = _execute_step_handler(step, res_inputs, res_params, res_output, ctx)
+                with _suppress_provenance_steps():
+                    step_val = _execute_step_handler(
+                        step, res_inputs, res_params, res_output, ctx
+                    )
             except Exception as exc:
                 step_ms = round((time.perf_counter() - step_start) * 1000.0, 3)
                 step_records.append({
@@ -1982,6 +2015,32 @@ def run_pipeline(
                 "output_summary": _summarize_value_json(step_val),
             })
 
+            step_images: list[ImagePlus] = []
+            step_seen: set[int] = set()
+            _collect_pipeline_images(res_inputs, step_seen, step_images)
+            _collect_pipeline_images(step_val, step_seen, step_images)
+            for imp_item in step_images:
+                if id(imp_item) not in seen_prov_imp_ids:
+                    seen_prov_imp_ids.add(id(imp_item))
+                    provenance_images.append(imp_item)
+
+            summarized_params = _summarize_value_json(res_params)
+            param_dict = summarized_params if isinstance(summarized_params, Mapping) else {}
+            method_steps.append({
+                "name": step.op,
+                "step_id": step.id,
+                "params": dict(param_dict),
+            })
+            _record_provenance_step(
+                step.op,
+                params={"step_id": step.id, **param_dict},
+                inputs=res_inputs,
+                outputs=step_val,
+                elapsed_ms=step_ms,
+                images=step_images,
+                metadata={"pipeline": pipeline_name, "artifact": artifact_str},
+            )
+
             if release_intermediates:
                 for up in deps[step.id]:
                     pending[up].discard(step.id)
@@ -2010,6 +2069,24 @@ def run_pipeline(
     )
     if report_path is not None:
         _write_report(result, report_path)
+    if methods_path is not None:
+        _write_methods_bundle(
+            methods_path,
+            images=provenance_images,
+            steps=method_steps,
+            extra={"pipeline_name": pipeline_name, "elapsed_ms": total_ms},
+        )
+    if quarep_report_path is not None:
+        _export_quarep_report(
+            quarep_report_path,
+            images=provenance_images,
+            extra={
+                "pipeline_name": pipeline_name,
+                "steps": step_records,
+                "artifacts": artifacts,
+                "provenance": provenance,
+            },
+        )
     return result
 
 

@@ -4172,7 +4172,8 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-10 (W6): `MODULES` 384 -> 385 (+1: `ext/doctor` in W6-5); `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` flat at 87 and 9.
 # Batch 2026-12-18 (w107-2, Wave 107): `MODULES` 385 -> 386 (+1: `ui/theme`, the Light/Dark/System theme engine from Wave 106); `REFUSING_DEFS` flat at 75; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1165/1800/10.
 # Batch 2026-12-18 (w109-2, Wave 109): `MODULES` 386 -> 387 (+1: `ui/crash_log`, the desktop crash logger from Wave 108); `REFUSING_DEFS` flat at 75; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1165/1800/10.
-MODULES = 387               # .py files under src/pyfiji that parse
+# Batch 2026-12-27 (batch/tiers-1-3): `MODULES` 387 -> 393 (+6 cleanroom Layer-B modules: `ext/display`, `ext/annotations`, `ext/single_cell`, `ext/assay_qc`, `ext/optics`, `ext/plugin_scaffold`); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census 1217/1749/10 (`ext/scripting` `Shim*` removal restored 52 methods `refuses -> built`).
+MODULES = 393               # .py files under src/pyfiji that parse (387 -> 393 in batch/tiers-1-3)
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).

@@ -1909,10 +1909,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1799 -> 1801 (batch 2026-12-13, travel-05-06 Waves 5-6): +2 (`TiffEncoder._metadata_bytes` + `_get_metadata_size` via `str.encode` by-name resolution in Brief 6.3; `1164/1801/10` over `2975` methods).
     # 1801 -> 1800 (batch 2026-12-17, next-82-85 Waves 82-85): -1 (`ContrastEnhancer._reset_masked` flips `refuses -> built` after `plugin_filter_runner._reset_outside_mask` retired its `NotTranscribed` branch in `w82-5`; `1165/1800/10` over `2975` methods).
     # 1800 -> 1801 (batch 2026-12-19, batch/daytime-finish Wave 117 w117-1): +1 (`StackWindow.apply_theme` added to `transcribed_methods` over `2976` methods; `0` removed, `0` changed; `1165/1801/10`).
+    # 1801 -> 1749 (batch/tiers-1-3): -52 (`M1C` deleted `ext/scripting.py` duplicate `Shim*` classes whose `by-name` collisions had widened B38 by 52 methods `1213/1744 -> 1161/1796`, restoring those 52 methods `refuses -> built`; `1217/1749/10` over `2976` methods).
     # The call-graph population grew 2967 -> 2973 because waves 1-3 transcribed new
     # methods — `Roi.set_group`, `Plot.make_high_resolution`/`set_scale` among them — and
     # every one of the six arrived keyed on an ij1 `(class, method)` this census can see.
-    assert census["refuses"] == 1801, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 1749, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2533,7 +2534,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1161 -> 1165 (batch 2026-12-09, W1-W3): +4 built (`port_barrier` census `1165/1798/10` over `2973`).
     # 1165 -> 1164 (batch 2026-12-13, travel-05-06 Waves 5-6): -1 built (`TiffEncoder._get_metadata_size` via `str.encode` by-name resolution in Brief 6.3; `1164/1801/10` over `2975`).
     # 1164 -> 1165 (batch 2026-12-17, next-82-85 Waves 82-85): +1 built (`ContrastEnhancer._reset_masked` flips `refuses -> built` after `plugin_filter_runner._reset_outside_mask` retired its `NotTranscribed` branch in `w82-5`; `1165/1800/10` over `2975`).
-    assert census["built"] == 1165, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 1165 -> 1217 (batch/tiers-1-3): +52 built (`M1C` deleted `ext/scripting.py` duplicate `Shim*` classes whose `by-name` collisions had widened B38 by 52 methods `1213/1744 -> 1161/1796`, restoring those 52 methods `refuses -> built`; `1217/1749/10` over `2976` methods).
+    assert census["built"] == 1217, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

@@ -6,6 +6,7 @@ Exposes ``ResultsTable``, ``Measurements``, and ``Calibration`` delegating direc
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from ij._wrap import _Wrapper, unwrap, wrap_results_table
@@ -98,20 +99,34 @@ class ResultsTable(_Wrapper):
     MAX_THRESHOLD = _ij1_rt.MAX_THRESHOLD
     LAST_HEADING = _ij1_rt.LAST_HEADING
 
-    def __init__(self, n_rows: int | None = None) -> None:
-        super().__init__(_ij1_rt.ResultsTable(n_rows))
+    def __init__(self, n_rows: int | _ij1_rt.ResultsTable | None = None) -> None:
+        if isinstance(n_rows, _ij1_rt.ResultsTable):
+            super().__init__(n_rows)
+        else:
+            super().__init__(_ij1_rt.ResultsTable(n_rows))
+
+    def __repr__(self) -> str:
+        return f"ij.ResultsTable(rows={self._inner.size()}, cols={len(self._inner.get_headings())})"
 
     @staticmethod
-    def getResultsTable() -> ResultsTable:
+    def getResultsTable(window_title: str | None = None) -> ResultsTable:
+        if window_title is not None:
+            from pyfiji.ij1.window_manager import WindowManager
+
+            win = WindowManager.get_window(window_title)
+            if win is not None and hasattr(win, "get_results_table"):
+                rt = win.get_results_table()
+                if rt is not None:
+                    return wrap_results_table(rt)
         return wrap_results_table(_ij1_analyzer.get_results_table())
 
     @staticmethod
-    def open(path: str) -> ResultsTable | None:
-        return wrap_results_table(_ij1_rt.ResultsTable.open(path))
+    def open(path: str | os.PathLike[str]) -> ResultsTable | None:
+        return wrap_results_table(_ij1_rt.ResultsTable.open(os.fspath(path)))
 
     @staticmethod
-    def open2(path: str) -> ResultsTable | None:
-        return wrap_results_table(_ij1_rt.ResultsTable.open2(path))
+    def open2(path: str | os.PathLike[str]) -> ResultsTable | None:
+        return wrap_results_table(_ij1_rt.ResultsTable.open2(os.fspath(path)))
 
     def incrementCounter(self) -> None:
         self._inner.increment_counter()
@@ -141,6 +156,12 @@ class ResultsTable(_Wrapper):
 
     def size(self) -> int:
         return self._inner.size()
+
+    def nResults(self) -> int:
+        return self._inner.size()
+
+    def updateResults(self) -> None:
+        self._inner.update_results()
 
     def getColumnHeadings(self) -> str:
         return self._inner.get_column_headings()
@@ -183,11 +204,11 @@ class ResultsTable(_Wrapper):
     def show(self, window_title: str = "Results") -> None:
         self._inner.show(window_title)
 
-    def save(self, path: str) -> bool:
-        return self._inner.save(path)
+    def save(self, path: str | os.PathLike[str]) -> bool:
+        return self._inner.save(os.fspath(path))
 
-    def saveAs(self, path: str) -> None:
-        self._inner.save_as(path)
+    def saveAs(self, path: str | os.PathLike[str]) -> None:
+        self._inner.save_as(os.fspath(path))
 
     def clone(self) -> ResultsTable:
         return wrap_results_table(self._inner.clone())

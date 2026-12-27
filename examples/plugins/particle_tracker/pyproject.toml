@@ -7,12 +7,12 @@ name = "pyfiji-particle-tracker"
 version = "0.1.0"
 description = "Simple 2D Particle Tracker reference plugin for PyFiji"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"
 dependencies = ["numpy"]
 
-[project.entry-points."pyfiji.plugins"]
-particle_tracker = "plugin:get_plugins"
+[project.entry-points."fijera.plugins"]
+particle_tracker = "fijera_particle_tracker:get_plugins"
 
 [tool.setuptools]
-py-modules = ["plugin"]
+packages = ["fijera_particle_tracker"]

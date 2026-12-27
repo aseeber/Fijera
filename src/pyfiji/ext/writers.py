@@ -492,6 +492,98 @@ def _build_ome_metadata(
     return meta
 
 
+def _stream_ome_tiff(
+    imp: ImagePlus,
+    out_path: pathlib.Path,
+    *,
+    compression: str | None,
+    channel_names: Iterable[str | None] | None,
+) -> None:
+    """Stream `imp.planes` plane-by-plane into an OME-TIFF without materializing a 5D buffer."""
+    planes = imp.planes
+    n_t = max(1, int(imp.n_frames))
+    n_z = max(1, int(imp.n_slices))
+    n_c = max(1, int(imp.n_channels))
+    h = int(imp.height)
+    w = int(imp.width)
+    is_rgb = imp.image_type == COLOR_RGB
+
+    if is_rgb:
+        np_dtype = np.dtype(np.uint8)
+        photometric = "rgb"
+        samples = 3
+        if n_t == 1 and n_z == 1 and n_c == 1:
+            shape: tuple[int, ...] = (h, w, 3)
+            axes = "YXS"
+        elif n_t == 1 and n_c == 1:
+            shape = (n_z, h, w, 3)
+            axes = "ZYXS"
+        elif n_z == 1 and n_c == 1:
+            shape = (n_t, h, w, 3)
+            axes = "TYXS"
+        elif n_c == 1:
+            shape = (n_t, n_z, h, w, 3)
+            axes = "TZYXS"
+        else:
+            shape = (n_t, n_z * n_c, h, w, 3)
+            axes = "TZYXS"
+        storedshape = (n_t * n_z * n_c, 1, 1, h, w, 3)
+    else:
+        photometric = "minisblack"
+        samples = 1
+        if imp.image_type in (GRAY8, COLOR_256):
+            np_dtype = np.dtype(np.uint8)
+        elif imp.image_type == GRAY16:
+            np_dtype = np.dtype(np.uint16)
+        elif imp.image_type == GRAY32:
+            np_dtype = np.dtype(np.float32)
+        else:
+            np_dtype = np.dtype(planes.dtype)
+
+        if n_t == 1 and n_z == 1 and n_c == 1:
+            shape = (h, w)
+            axes = "YX"
+        elif n_t == 1 and n_c == 1:
+            shape = (n_z, h, w)
+            axes = "ZYX"
+        else:
+            shape = (n_t, n_z, n_c, h, w)
+            axes = "TZCYX"
+        storedshape = (n_t * n_z * n_c, 1, 1, h, w, 1)
+
+    est_bytes = n_t * n_z * n_c * h * w * np_dtype.itemsize * samples
+    use_bigtiff = est_bytes >= _BIGTIFF_THRESHOLD_BYTES
+    metadata = _build_ome_metadata(imp, axes, channel_names=channel_names)
+
+    ox = tifffile.OmeXml()
+    ox.addimage(np_dtype, shape, storedshape, **metadata)
+    ome_xml_bytes = ox.tostring(declaration=True).encode("utf-8")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    first_plane = True
+    with tifffile.TiffWriter(str(out_path), bigtiff=use_bigtiff, ome=False) as tw:
+        for t in range(n_t):
+            for z in range(n_z):
+                for c in range(n_c):
+                    raw_plane = np.asarray(planes.plane(t, z, c))
+                    if is_rgb:
+                        if raw_plane.ndim != 2:
+                            raw_plane = raw_plane.reshape(h, w)
+                        plane_out = _unpack_rgb(raw_plane)
+                    elif raw_plane.dtype != np_dtype:
+                        plane_out = np.ascontiguousarray(raw_plane, dtype=np_dtype)
+                    else:
+                        plane_out = np.ascontiguousarray(raw_plane)
+                    tw.write(
+                        plane_out,
+                        photometric=photometric,
+                        compression=compression,
+                        description=ome_xml_bytes if first_plane else None,
+                        metadata=None,
+                    )
+                    first_plane = False
+
+
 def save_ome_tiff(
     imp: ImagePlus,
     path: str | os.PathLike[str],
@@ -534,6 +626,20 @@ def save_ome_tiff(
             raise _missing_codecs_error(comp) from exc
 
     out_path = pathlib.Path(path)
+    if not isinstance(imp.planes, ArrayPlanes):
+        try:
+            _stream_ome_tiff(
+                imp,
+                out_path,
+                compression=comp,
+                channel_names=channel_names,
+            )
+        except (KeyError, ValueError, ImportError) as exc:
+            if comp is not None and "imagecodecs" in str(exc).lower():
+                raise _missing_codecs_error(comp) from exc
+            raise
+        return out_path
+
     data, axes, photometric = _prepare_ome_array(imp)
     metadata = _build_ome_metadata(imp, axes, channel_names=channel_names)
     use_bigtiff = data.nbytes >= _BIGTIFF_THRESHOLD_BYTES

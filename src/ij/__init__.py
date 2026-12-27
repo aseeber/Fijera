@@ -30,6 +30,7 @@ from pyfiji.ij1 import (
     image_processor as _ij1_iproc,
     image_stack as _ij1_stack,
     interpreter as _ij1_interp,
+    macro as _ij1_macro,
     macro_runner as _ij1_macro_runner,
     opener as _ij1_opener,
     prefs as _ij1_prefs,
@@ -139,6 +140,10 @@ class ImageStack(_Wrapper):
 
     def addSlice(self, *args: Any) -> None:
         if len(args) == 1:
+            if isinstance(args[0], np.ndarray):
+                self._adopt_type(args[0])
+                self._inner.add_slice(args[0], None)
+                return
             self._inner.add_slice_processor(unwrap(args[0]), None)
             return
         if len(args) in (2, 3):
@@ -255,6 +260,10 @@ class ImagePlus(_Wrapper):
     COLOR_RGB = _ij1_ip.COLOR_RGB
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) == 0 and not kwargs:
+            arr = np.zeros((1, 1, 1, 1, 1), dtype=np.uint8)
+            super().__init__(_ij1_ip.ImagePlus("Untitled", _ij1_ip.ArrayPlanes(arr), image_type=_ij1_ip.GRAY8))
+            return
         if len(args) == 1 and not kwargs:
             arg = args[0]
             if isinstance(arg, _ij1_ip.ImagePlus):
@@ -263,8 +272,8 @@ class ImagePlus(_Wrapper):
             if isinstance(arg, ImagePlus):
                 super().__init__(arg._inner)
                 return
-            if isinstance(arg, str):
-                super().__init__(_ij1_ip.ImagePlus.from_path_or_url(arg))
+            if isinstance(arg, (str, os.PathLike)):
+                super().__init__(_ij1_ip.ImagePlus.from_path_or_url(os.fspath(arg)))
                 return
         if len(args) == 2 and isinstance(args[1], np.ndarray):
             super().__init__(_ij1_ip.ImagePlus.from_array(args[0], args[1], **kwargs))
@@ -276,6 +285,43 @@ class ImagePlus(_Wrapper):
             "ImagePlus takes (title, np.ndarray), (path_or_url), (pyfiji ImagePlus), "
             "or (title, planes, ...)"
         )
+
+    def __enter__(self) -> ImagePlus:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def __array__(self, dtype: Any = None, copy: bool | None = None) -> np.ndarray:
+        from pyfiji import api
+
+        planes = self._inner.planes
+        is_array_planes = isinstance(planes, _ij1_ip.ArrayPlanes)
+        if not is_array_planes:
+            if copy is False:
+                raise ValueError("Unable to avoid copy for virtual or non-array ImagePlus")
+            arr = api.to_numpy(self._inner, copy=True)
+            if dtype is not None:
+                target_dtype = np.dtype(dtype)
+                if target_dtype != arr.dtype:
+                    return arr.astype(target_dtype)
+            return arr
+
+        arr = api.to_numpy(self._inner, copy=False)
+        is_view = np.shares_memory(arr, planes.array)
+        if dtype is not None:
+            target_dtype = np.dtype(dtype)
+            if target_dtype != arr.dtype:
+                if copy is False:
+                    raise ValueError(
+                        f"Cannot convert ImagePlus array from {arr.dtype} to {target_dtype} with copy=False"
+                    )
+                return np.array(arr, dtype=target_dtype, copy=True)
+        if copy is True:
+            return np.array(arr, copy=True)
+        if copy is False and not is_view:
+            raise ValueError("Unable to avoid copy for non-contiguous ImagePlus planes")
+        return arr
 
     @property
     def planes(self):
@@ -301,6 +347,9 @@ class ImagePlus(_Wrapper):
 
     def getBitDepth(self) -> int:
         return self._inner.bit_depth()
+
+    def getBytesPerPixel(self) -> int:
+        return int(self._inner.bytes_per_pixel())
 
     def getType(self) -> int:
         return self._inner.image_type
@@ -375,14 +424,23 @@ class ImagePlus(_Wrapper):
     def setOverlay(self, overlay: Any) -> None:
         self._inner.set_overlay(unwrap(overlay))
 
+    def getHideOverlay(self) -> bool:
+        return bool(self._inner.get_hide_overlay())
+
+    def setHideOverlay(self, b: bool) -> None:
+        self._inner.set_hide_overlay(bool(b))
+
     def flatten(self) -> ImagePlus:
         return wrap_imp(self._inner.flatten())
 
     def duplicate(self) -> ImagePlus:
         return wrap_imp(self._inner.duplicate())
 
-    def crop(self) -> ImagePlus:
-        return wrap_imp(self._inner.crop())
+    def crop(self, options: str = "") -> ImagePlus:
+        return wrap_imp(self._inner.crop(options) if options else self._inner.crop())
+
+    def getRawStatistics(self):
+        return wrap_statistics(self._inner.get_raw_statistics())
 
     def getCalibration(self):
         return wrap_calibration(self._inner.calibration)
@@ -419,13 +477,23 @@ class ImagePlus(_Wrapper):
         self._inner.reset_display_range()
 
     def show(self, status_message: str = "") -> None:
-        self._inner.show(status_message)
+        if (
+            _ij1_ip.show_listener is not None
+            or _ij1_macro.is_batch_mode()
+            or _ij1_ij_mod.IJ.is_macro()
+        ):
+            self._inner.show(status_message)
+        else:
+            _ij1_wm.WindowManager.set_current_image(self._inner)
 
     def close(self) -> None:
         self._inner.close()
 
     def hide(self) -> None:
         self._inner.hide()
+
+    def flush(self) -> None:
+        self._inner.flush()
 
     def getID(self) -> int:
         return self._inner.id
@@ -436,8 +504,17 @@ class ImagePlus(_Wrapper):
     def setProp(self, key: str, value: Any) -> None:
         self._inner.set_prop(key, value)
 
+    def getProperty(self, key: str) -> Any:
+        return self._inner.get_property(key)
+
+    def setProperty(self, key: str, value: Any) -> None:
+        self._inner.set_property(key, value)
+
     def updateAndDraw(self) -> None:
         self._inner.update_and_draw()
+
+    def repaintWindow(self) -> None:
+        self._inner.repaint_window()
 
     def draw(self) -> None:
         self._inner.draw()
@@ -453,6 +530,9 @@ class ImagePlus(_Wrapper):
 
     def isHyperStack(self) -> bool:
         return self._inner.is_hyperstack()
+
+    def isHyperstack(self) -> bool:
+        return bool(self._inner.is_hyperstack())
 
     def getStack(self) -> ImageStack:
         return wrap_stack(_ij1_stack.stack_of(self._inner))
@@ -595,6 +675,18 @@ class _WindowManager:
     def setCurrentWindow(self, win: Any) -> None:
         _ij1_wm.WindowManager.set_current_window(unwrap(win))
 
+    def setCurrentImage(self, imp: Any) -> None:
+        _ij1_wm.WindowManager.set_current_image(unwrap(imp))
+
+    def getWindow(self, title: str):
+        return _ij1_wm.WindowManager.get_window(title)
+
+    def getActiveWindow(self):
+        return _ij1_wm.WindowManager.get_active_window()
+
+    def makeUniqueName(self, proposed_name: str) -> str:
+        return _ij1_wm.WindowManager.make_unique_name(proposed_name)
+
     def getImage(self, id_or_title: int | str) -> ImagePlus | None:
         if isinstance(id_or_title, str):
             return wrap_imp(_ij1_wm.WindowManager.get_image_by_title(id_or_title))
@@ -728,15 +820,19 @@ def _parse_lut_mode(display_mode: Any) -> int:
 class _IJ:
     """camelCase facade over ``pyfiji.ij1.ij.IJ`` and ``pyfiji.ij1.executer``."""
 
-    def run(self, *args: Any) -> None:
+    CANCELED = _ij1_ij_mod.IJ.CANCELED
+
+    def run(self, *args: Any) -> Any:
         if len(args) == 1:
-            _ij1_executer.run(args[0])
-        elif len(args) == 2:
-            _ij1_executer.run_with_options(args[0], args[1])
-        elif len(args) == 3:
-            _ij1_executer.run_with_options(args[1], args[2], imp=unwrap(args[0]))
-        else:
-            raise TypeError(f"IJ.run takes 1, 2, or 3 arguments, got {len(args)}")
+            return _ij1_executer.run(args[0])
+        if len(args) == 2:
+            return _ij1_executer.run_with_options(args[0], args[1])
+        if len(args) == 3:
+            return _ij1_executer.run_with_options(args[1], args[2], imp=unwrap(args[0]))
+        raise TypeError(f"IJ.run takes 1, 2, or 3 arguments, got {len(args)}")
+
+    def runPlugIn(self, *args: Any) -> Any:
+        return _ij1_ij_mod.IJ.run_plug_in(*[unwrap(a) for a in args])
 
     def doCommand(self, *args: Any) -> Any:
         if len(args) == 1:
@@ -745,24 +841,41 @@ class _IJ:
             return _ij1_executer.do_command(args[1], imp=unwrap(args[0]))
         raise TypeError(f"IJ.doCommand takes 1 or 2 arguments, got {len(args)}")
 
-    def open(self, path: str | None = None) -> ImagePlus | None:
-        return wrap_imp(_ij1_opener.open(path))
+    def open(self, path: str | os.PathLike[str] | None = None, n: int | None = None) -> ImagePlus | None:
+        if path is None:
+            return wrap_imp(_ij1_opener.open(None))
+        p = os.fspath(path)
+        if (
+            _ij1_ip.show_listener is None
+            and not _ij1_macro.is_batch_mode()
+            and not _ij1_ij_mod.IJ.is_macro()
+        ):
+            imp = _ij1_ij_mod.IJ.open_image(p, n) if n is not None else _ij1_ij_mod.IJ.open_image(p)
+            if imp is not None:
+                _ij1_wm.WindowManager.set_current_image(imp)
+            return wrap_imp(imp)
+        return wrap_imp(_ij1_opener.open(p, n) if n is not None else _ij1_opener.open(p))
 
-    def openImage(self, path: str | None = None) -> ImagePlus | None:
+    def openImage(self, path: str | os.PathLike[str] | None = None, n: int | None = None) -> ImagePlus | None:
         if path:
-            return wrap_imp(_ij1_ij_mod.IJ.open_image(path))
+            p = os.fspath(path)
+            imp = _ij1_ij_mod.IJ.open_image(p, n) if n is not None else _ij1_ij_mod.IJ.open_image(p)
+            return wrap_imp(imp)
         return wrap_imp(_ij1_opener.open())
 
-    def openAsString(self, path: str) -> str:
-        return _ij1_ij_mod.IJ.open_as_string(path)
+    def openAsString(self, path: str | os.PathLike[str]) -> str:
+        return _ij1_ij_mod.IJ.open_as_string(os.fspath(path))
+
+    def saveString(self, s: str, path: str | os.PathLike[str] = "") -> str:
+        return _ij1_ij_mod.IJ.save_string(str(s), os.fspath(path) if path else "")
 
     def save(self, *args: Any) -> None:
         if len(args) == 1:
             imp = None
-            path = args[0]
+            path = os.fspath(args[0])
         elif len(args) == 2:
             imp = unwrap(args[0])
-            path = args[1]
+            path = os.fspath(args[1])
         else:
             raise TypeError(f"IJ.save takes 1 or 2 arguments, got {len(args)}")
         imp2 = imp if imp is not None else _ij1_wm.WindowManager.current_image
@@ -784,15 +897,15 @@ class _IJ:
     def saveAs(self, *args: Any) -> None:
         if len(args) == 2:
             fmt, path = args
-            _ij1_ij_mod.IJ.save_as(_ij1_wm.WindowManager.current_image, fmt, path)
+            _ij1_ij_mod.IJ.save_as(_ij1_wm.WindowManager.current_image, fmt, os.fspath(path))
         elif len(args) == 3:
             imp, fmt, path = args
-            _ij1_ij_mod.IJ.save_as(unwrap(imp), fmt, path)
+            _ij1_ij_mod.IJ.save_as(unwrap(imp), fmt, os.fspath(path))
         else:
             raise TypeError(f"IJ.saveAs takes 2 or 3 arguments, got {len(args)}")
 
-    def saveAsTiff(self, imp: Any, path: str) -> bool:
-        return _ij1_ij_mod.IJ.save_as_tiff(unwrap(imp), path)
+    def saveAsTiff(self, imp: Any, path: str | os.PathLike[str]) -> bool:
+        return _ij1_ij_mod.IJ.save_as_tiff(unwrap(imp), os.fspath(path))
 
     def createImage(self, title: str, *args: Any) -> ImagePlus:
         if len(args) == 6 and isinstance(args[0], str):
@@ -825,16 +938,29 @@ class _IJ:
 
     def selectWindow(self, title_or_id: int | str) -> None:
         if isinstance(title_or_id, int) and not isinstance(title_or_id, bool):
+            if _ij1_ip.show_listener is None and not _ij1_macro.is_batch_mode():
+                imp = _ij1_wm.WindowManager.get_image(title_or_id)
+                if imp is not None:
+                    _ij1_wm.WindowManager.set_current_image(imp)
+                    return
             _ij1_ij_mod.IJ.select_window(title_or_id)
         elif isinstance(title_or_id, str):
+            if _ij1_ip.show_listener is None and not _ij1_macro.is_batch_mode():
+                imp = _ij1_wm.WindowManager.get_image_by_title(title_or_id)
+                if imp is not None:
+                    _ij1_wm.WindowManager.set_current_image(imp)
+                    return
             _ij1_ij_mod.IJ.select_window_by_title(title_or_id)
         else:
             raise TypeError(
                 f"IJ.selectWindow expects int ID or str title, got {type(title_or_id).__name__}"
             )
 
-    def log(self, s: str) -> None:
-        _ij1_ij_mod.IJ.log(s)
+    def log(self, s: Any) -> None:
+        _ij1_ij_mod.IJ.log(str(s))
+
+    def getLog(self) -> str | None:
+        return "\n".join(_ij1_ij_mod.IJ.logs) if _ij1_ij_mod.IJ.logs else None
 
     def error(self, *args: Any) -> None:
         if len(args) == 1:
@@ -997,6 +1123,18 @@ class _IJ:
         img = _ij1_ij_mod.IJ.get_image()
         img.set_roi(unwrap(poly), not _ij1_interp.Interpreter.is_batch_mode())
 
+    def makePoint(self, *args: Any) -> None:
+        from ij.gui import PointRoi
+
+        if len(args) == 2 and isinstance(args[0], (int, float)) and isinstance(args[1], (int, float)):
+            pt = PointRoi(float(args[0]), float(args[1]))
+        elif len(args) == 2:
+            pt = PointRoi(args[0], args[1])
+        else:
+            raise TypeError(f"IJ.makePoint takes 2 arguments, got {len(args)}")
+        img = _ij1_ij_mod.IJ.get_image()
+        img.set_roi(unwrap(pt), not _ij1_interp.Interpreter.is_batch_mode())
+
     def doWand(self, *args: Any, **kwargs: Any) -> int:
         """``IJ.doWand(x, y)``, ``doWand(x, y, tol, mode)`` or ``doWand(imp, x, y, tol, mode)``."""
         if args and isinstance(args[0], (ImagePlus, _ij1_ip.ImagePlus)):
@@ -1030,6 +1168,18 @@ class _IJ:
 
     def getFullVersion(self) -> str:
         return _ij1_ij_mod.get_full_version()
+
+    def currentMemory(self) -> int:
+        return _ij1_ij_mod.current_memory()
+
+    def freeMemory(self) -> int:
+        return _ij1_ij_mod.free_memory()
+
+    def maxMemory(self) -> int:
+        return _ij1_ij_mod.max_memory()
+
+    def renameResults(self, *args: Any) -> None:
+        _ij1_ij_mod.IJ.rename_results(*args)
 
     def escapePressed(self) -> bool:
         return _ij1_ij_mod.IJ.escape_pressed()

@@ -551,22 +551,21 @@ def downscale_lines(lines: np.ndarray, cache: np.ndarray, kernel: np.ndarray,
     # ij1 starts at `unscaled0 - reduceBy*3/2` (**integer** division, `:341`) and then
     # advances one input pixel per inner step.
     base = unscaled0 - reduce_by * 3 // 2                           # :341
-    for xout in range(-1, new_length + 1):                          # :344
-        sum0 = np.zeros(lines.shape[0], dtype=np.float32)           # :345
-        sum1 = np.zeros(lines.shape[0], dtype=np.float32)
-        sum2 = np.zeros(lines.shape[0], dtype=np.float32)
-        for x in range(reduce_by):                                  # :346
-            p = base + (xout + 1) * reduce_by + x
-            v = lines[:, min(max(p, 0), length - 1)]                # :347
-            sum0 = sum0 + v * kernel[x + 2 * reduce_by]             # :348
-            sum1 = sum1 + v * kernel[x + reduce_by]                 # :349
-            sum2 = sum2 + v * kernel[x]                             # :350
-        if xout > 0:                                                # :352
-            cache[:, xout - 1] = cache[:, xout - 1] + sum0
-        if 0 <= xout < new_length:                                  # :353
-            cache[:, xout] = cache[:, xout] + sum1
-        if xout + 1 < new_length:                                   # :354
-            cache[:, xout + 1] = sum2
+    xout_count = new_length + 2
+    sum0 = np.zeros((lines.shape[0], xout_count), dtype=np.float32)  # :345
+    sum1 = np.zeros((lines.shape[0], xout_count), dtype=np.float32)
+    sum2 = np.zeros((lines.shape[0], xout_count), dtype=np.float32)
+    p_base = base + np.arange(xout_count) * reduce_by
+    for x in range(reduce_by):                                      # :346
+        p = np.clip(p_base + x, 0, length - 1)
+        v = lines[:, p]                                             # :347
+        sum0 = sum0 + v * kernel[x + 2 * reduce_by]                 # :348
+        sum1 = sum1 + v * kernel[x + reduce_by]                     # :349
+        sum2 = sum2 + v * kernel[x]                                 # :350
+    if new_length > 0:
+        cache[:, :] = sum2[:, :new_length]                          # :354
+        cache[:, :] = cache + sum1[:, 1:new_length + 1]             # :353
+        cache[:, :] = cache + sum0[:, 2:new_length + 2]             # :352
 
 
 def upscale_lines(cache: np.ndarray, lines: np.ndarray, kernel: np.ndarray,

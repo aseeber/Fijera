@@ -3109,6 +3109,12 @@ class Roi:
                 rm.run_command("update")                          # :1670
         set_previous_roi(previous)                                # :1672
 
+    def __repr__(self) -> str:
+        """Concise Python representation."""
+        kind = self.type_as_string()
+        name_part = f" {self.name!r}" if self.name else ""
+        return f"<Roi {kind}{name_part} ({self.x}, {self.y}, {self.width}, {self.height})>"
+
 
 def of_doubles(x, y, width, height, corner_diameter=0):
     """`Roi(double, double, double, double, int)`, Roi.java:183-188 — and its int parent.

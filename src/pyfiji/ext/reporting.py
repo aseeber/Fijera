@@ -8,10 +8,12 @@ or matplotlib dependencies:
   * `save_png_rgb`: pure-Python PNG encoder (signature, IHDR, zlib scanlines with filter
     byte `0`, IEEE CRC32 chunks, and IEND).
   * `build_histogram_svg`: standalone XML SVG intensity histogram with min/max/mean labels.
+  * `build_plate_heatmap_svg`: standalone XML SVG multiwell plate heatmap (`96`/`384`/custom).
   * `build_bids_sidecar`: BIDS-Microscopy JSON metadata sidecar from `ImagePlus` or
     `inspect_metadata()` dicts.
   * `export_qc_report`: self-contained HTML QC report with embedded base64 PNG montage,
-    inline SVG histograms, escaped stats table, and optional sibling `.bids.json` sidecar.
+    inline SVG histograms, optional plate heatmap SVG, escaped stats table, and optional
+    sibling `.bids.json` sidecar.
   * `render_composite_rgb`: pure-NumPy LUT-aware additive composite `(H, W, 3)` `uint8`
     renderer supporting `ImagePlus`, `CompositeImage`, `COLOR_RGB`, and multi-D arrays.
   * `build_channel_montage`: publication-ready `[Ch_0, ..., Merge]` channel montage builder
@@ -27,6 +29,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import struct
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
@@ -49,6 +52,7 @@ __all__ = [
     "build_bids_sidecar",
     "build_channel_montage",
     "build_histogram_svg",
+    "build_plate_heatmap_svg",
     "build_qc_montage",
     "export_qc_report",
     "make_qc_preview",
@@ -804,6 +808,195 @@ def _load_preview_from_path(path_str: str) -> np.ndarray | None:
                 pass
 
 
+_PLATE_WELL_RE = re.compile(r"^\s*([A-Za-z]+)(\d+)\s*$")
+_VIRIDIS_STOPS: tuple[tuple[int, int, int], ...] = (
+    (68, 1, 84),
+    (59, 82, 139),
+    (33, 145, 140),
+    (94, 201, 98),
+    (253, 231, 37),
+)
+
+
+def _row_letters_to_index(letters: str) -> int:
+    idx = 0
+    for ch in letters.upper():
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return idx - 1
+
+
+def _index_to_row_letters(idx: int) -> str:
+    n = idx + 1
+    out = ""
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        out = chr(ord("A") + rem) + out
+    return out
+
+
+def _parse_plate_well_key(well: str) -> tuple[int, int]:
+    m = _PLATE_WELL_RE.match(str(well))
+    if not m:
+        raise ValueError(f"Invalid plate well key: {well!r}")
+    r_idx = _row_letters_to_index(m.group(1))
+    c_num = int(m.group(2))
+    if c_num < 1:
+        raise ValueError(f"Well column must be >= 1: {well!r}")
+    return r_idx, c_num - 1
+
+
+def _interpolate_viridis_hex(t: float) -> str:
+    tc = max(0.0, min(1.0, float(t)))
+    n_seg = len(_VIRIDIS_STOPS) - 1
+    pos = tc * n_seg
+    i0 = min(n_seg - 1, int(math.floor(pos)))
+    frac = pos - i0
+    r0, g0, b0 = _VIRIDIS_STOPS[i0]
+    r1, g1, b1 = _VIRIDIS_STOPS[i0 + 1]
+    r = int(round(r0 + frac * (r1 - r0)))
+    g = int(round(g0 + frac * (g1 - g0)))
+    b = int(round(b0 + frac * (b1 - b0)))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def build_plate_heatmap_svg(
+    well_values: Mapping[str, float],
+    *,
+    rows: int = 8,
+    cols: int = 12,
+    title: str = "Plate Heatmap",
+    width: int = 480,
+    height: int = 320,
+) -> str:
+    """Render a multiwell plate heatmap as a standalone valid XML SVG string."""
+    n_rows = _validate_int_arg(rows, "rows")
+    n_cols = _validate_int_arg(cols, "cols")
+    svg_w = _validate_int_arg(width, "width")
+    svg_h = _validate_int_arg(height, "height")
+    if n_rows < 1 or n_cols < 1:
+        raise ValueError(f"rows and cols must be >= 1; got {(rows, cols)!r}")
+    if svg_w < 100 or svg_h < 80:
+        raise ValueError(f"width must be >= 100 and height >= 80; got {(width, height)!r}")
+    if not isinstance(well_values, Mapping):
+        raise TypeError(f"well_values must be a mapping; got {type(well_values).__name__}")
+
+    parsed: dict[tuple[int, int], float] = {}
+    finite_vals: list[float] = []
+    for k, raw_v in well_values.items():
+        r_idx, c_idx = _parse_plate_well_key(str(k))
+        if r_idx < 0 or r_idx >= n_rows or c_idx < 0 or c_idx >= n_cols:
+            raise ValueError(
+                f"Well {k!r} exceeds plate dimensions ({n_rows}x{n_cols})"
+            )
+        fval = float(raw_v) if raw_v is not None else math.nan
+        parsed[(r_idx, c_idx)] = fval
+        if math.isfinite(fval):
+            finite_vals.append(fval)
+
+    pad_left = 34.0
+    pad_right = 16.0
+    pad_top = 40.0 if title else 24.0
+    pad_bottom = 36.0
+    grid_w = max(20.0, float(svg_w) - pad_left - pad_right)
+    grid_h = max(20.0, float(svg_h) - pad_top - pad_bottom)
+    cell_w = grid_w / float(n_cols)
+    cell_h = grid_h / float(n_rows)
+    gap = min(2.0, 0.12 * min(cell_w, cell_h))
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w}" height="{svg_h}" '
+        f'viewBox="0 0 {svg_w} {svg_h}" role="img">',
+        f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" rx="6" fill="#181b20" stroke="#2c323c" />',
+    ]
+
+    if title:
+        esc_title = html.escape(str(title), quote=True)
+        parts.append(
+            f'<text x="{pad_left:.1f}" y="19" fill="#e6edf3" '
+            f'font-family="monospace, sans-serif" font-size="12" font-weight="600">{esc_title}</text>'
+        )
+
+    for c_idx in range(n_cols):
+        cx = pad_left + (c_idx + 0.5) * cell_w
+        parts.append(
+            f'<text x="{cx:.1f}" y="{pad_top - 6:.1f}" text-anchor="middle" '
+            f'fill="#9da7b3" font-family="monospace, sans-serif" font-size="9">{c_idx + 1}</text>'
+        )
+
+    for r_idx in range(n_rows):
+        cy = pad_top + (r_idx + 0.5) * cell_h + 3.0
+        r_lbl = html.escape(_index_to_row_letters(r_idx), quote=True)
+        parts.append(
+            f'<text x="{pad_left - 8:.1f}" y="{cy:.1f}" text-anchor="end" '
+            f'fill="#9da7b3" font-family="monospace, sans-serif" font-size="9">{r_lbl}</text>'
+        )
+
+    has_range = len(finite_vals) > 0
+    vmin = min(finite_vals) if has_range else 0.0
+    vmax = max(finite_vals) if has_range else 1.0
+    span = vmax - vmin
+
+    for r_idx in range(n_rows):
+        r_lbl = _index_to_row_letters(r_idx)
+        for c_idx in range(n_cols):
+            val = parsed.get((r_idx, c_idx))
+            well_name = f"{r_lbl}{c_idx + 1:02d}"
+            if val is not None and math.isfinite(val):
+                t = 0.5 if span <= 0.0 else (val - vmin) / span
+                fill_hex = _interpolate_viridis_hex(t)
+                stroke_hex = "#3b424d"
+                tip = f"{well_name}: {_format_stat(val)}"
+            else:
+                fill_hex = "#262b33"
+                stroke_hex = "#30363d"
+                tip = f"{well_name}: empty"
+
+            x0 = pad_left + c_idx * cell_w + 0.5 * gap
+            y0 = pad_top + r_idx * cell_h + 0.5 * gap
+            rw = max(1.0, cell_w - gap)
+            rh = max(1.0, cell_h - gap)
+            rad = min(4.0, 0.2 * min(rw, rh))
+            esc_tip = html.escape(tip, quote=True)
+            parts.append(
+                f'<rect class="plate-well" data-well="{html.escape(well_name, quote=True)}" '
+                f'x="{x0:.2f}" y="{y0:.2f}" width="{rw:.2f}" height="{rh:.2f}" rx="{rad:.2f}" '
+                f'fill="{fill_hex}" stroke="{stroke_hex}" stroke-width="0.75">'
+                f"<title>{esc_tip}</title></rect>"
+            )
+
+    # Bottom colorbar legend.
+    leg_y = pad_top + grid_h + 12.0
+    leg_w = min(140.0, grid_w * 0.45)
+    leg_x = pad_left + grid_w - leg_w
+    if has_range:
+        n_swatches = 16
+        sw = leg_w / float(n_swatches)
+        for s_idx in range(n_swatches):
+            col_hex = _interpolate_viridis_hex(float(s_idx) / float(n_swatches - 1))
+            parts.append(
+                f'<rect x="{leg_x + s_idx * sw:.2f}" y="{leg_y:.1f}" '
+                f'width="{sw + 0.5:.2f}" height="8" fill="{col_hex}" />'
+            )
+        min_lbl = html.escape(_format_stat(vmin), quote=True)
+        max_lbl = html.escape(_format_stat(vmax), quote=True)
+        parts.append(
+            f'<text x="{leg_x - 4:.1f}" y="{leg_y + 8:.1f}" text-anchor="end" '
+            f'fill="#9da7b3" font-family="monospace, sans-serif" font-size="9">{min_lbl}</text>'
+        )
+        parts.append(
+            f'<text x="{leg_x + leg_w:.1f}" y="{leg_y + 18:.1f}" text-anchor="end" '
+            f'fill="#9da7b3" font-family="monospace, sans-serif" font-size="9">max={max_lbl}</text>'
+        )
+    else:
+        parts.append(
+            f'<text x="{pad_left:.1f}" y="{leg_y + 10:.1f}" fill="#8b949e" '
+            'font-family="monospace, sans-serif" font-size="10">No finite well values</text>'
+        )
+
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
 def export_qc_report(
     images_or_summary: (
         ImagePlus
@@ -819,6 +1012,7 @@ def export_qc_report(
     include_bids_json: bool = False,
     images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None,
     metadata: Mapping[str, Any] | None = None,
+    plate_values: Mapping[str, float] | None = None,
 ) -> pathlib.Path:
     """Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar).
 
@@ -987,6 +1181,26 @@ def export_qc_report(
             f"<table><tbody>{''.join(meta_rows)}</tbody></table></section>"
         )
 
+    plate_html = ""
+    if plate_values is not None:
+        max_r_idx = 7
+        max_c_idx = 11
+        for wk in plate_values:
+            r_idx, c_idx = _parse_plate_well_key(str(wk))
+            max_r_idx = max(max_r_idx, r_idx)
+            max_c_idx = max(max_c_idx, c_idx)
+        p_rows = 16 if (max_r_idx >= 8 or max_c_idx >= 12) else 8
+        p_cols = 24 if (max_r_idx >= 8 or max_c_idx >= 12) else 12
+        p_rows = max(p_rows, max_r_idx + 1)
+        p_cols = max(p_cols, max_c_idx + 1)
+        plate_svg = build_plate_heatmap_svg(plate_values, rows=p_rows, cols=p_cols)
+        plate_html = (
+            '<section class="card">'
+            "<h2>Plate Heatmap</h2>"
+            f'<div class="plate-wrap">{plate_svg}</div>'
+            "</section>"
+        )
+
     esc_title = html.escape(str(title), quote=True)
     doc = (
         "<!DOCTYPE html>\n"
@@ -1018,6 +1232,7 @@ def export_qc_report(
         f'<div class="subtitle">Generated by PyFiji {html.escape(str(_PYFIJI_VERSION), quote=True)} &middot; {html.escape(timestamp, quote=True)}</div>\n'
         f"{batch_html}\n"
         f"{meta_html}\n"
+        f"{plate_html}\n"
         f"{montage_html}\n"
         f"{histograms_html}\n"
         f"{stats_html}\n"

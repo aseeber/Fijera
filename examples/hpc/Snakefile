@@ -1,0 +1,70 @@
+"""Snakemake workflow for headless Fijera inspection and parallel folder processing."""
+
+from pathlib import Path
+
+configfile: "config.yaml"
+
+INPUT_DIR = config.get("input_dir", "data/raw")
+OUTPUT_DIR = config.get("output_dir", "results")
+PATTERN = config.get("pattern", "*.ome.tif,*.tif")
+OUTPUT_FORMAT = config.get("output_format", "ome-zarr")
+ZARR_FORMAT = int(config.get("zarr_format", 3))
+PYRAMID_LEVELS = int(config.get("pyramid_levels", 3))
+WORKERS = int(config.get("workers", 4))
+SAMPLES = list(config.get("samples", ["fov_01", "fov_02"]))
+CONTAINER = config.get("container", "docker://ghcr.io/aseeber/fijera:headless")
+
+container: CONTAINER
+
+
+rule all:
+    input:
+        f"{OUTPUT_DIR}/results.csv",
+        f"{OUTPUT_DIR}/qc_report.html",
+        f"{OUTPUT_DIR}/batch_report.json",
+        expand(f"{OUTPUT_DIR}/inspect/{{sample}}.json", sample=SAMPLES),
+
+
+rule inspect_sample:
+    input:
+        lambda wc: str(Path(INPUT_DIR) / f"{wc.sample}.ome.tif"),
+    output:
+        f"{OUTPUT_DIR}/inspect/{{sample}}.json",
+    shell:
+        """
+        mkdir -p "$(dirname {output})"
+        fijera --no-prefs --inspect "{input}" --json > "{output}"
+        """
+
+
+rule batch_folder:
+    input:
+        expand(f"{OUTPUT_DIR}/inspect/{{sample}}.json", sample=SAMPLES),
+    output:
+        csv=f"{OUTPUT_DIR}/results.csv",
+        qc=f"{OUTPUT_DIR}/qc_report.html",
+        report=f"{OUTPUT_DIR}/batch_report.json",
+    params:
+        input_dir=INPUT_DIR,
+        output_dir=OUTPUT_DIR,
+        pattern=PATTERN,
+        output_format=OUTPUT_FORMAT,
+        zarr_format=ZARR_FORMAT,
+        pyramid_levels=PYRAMID_LEVELS,
+    threads: WORKERS
+    shell:
+        """
+        mkdir -p "{params.output_dir}"
+        fijera --no-prefs \
+            --batch-folder "{params.input_dir}" \
+            --pattern "{params.pattern}" \
+            --out-dir "{params.output_dir}" \
+            --workers {threads} \
+            --output-format "{params.output_format}" \
+            --zarr-format {params.zarr_format} \
+            --pyramid-levels {params.pyramid_levels} \
+            --results-csv "{output.csv}" \
+            --qc-report "{output.qc}" \
+            --report "{output.report}" \
+            --resume
+        """

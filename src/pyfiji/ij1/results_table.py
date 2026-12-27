@@ -2341,6 +2341,11 @@ class ResultsTable:
             for i in range(self.size()):                     # :1660-1661
                 self._row_labels[i] = rt2._row_labels[ces[i].index]
 
+    def __repr__(self) -> str:
+        """Concise Python representation."""
+        title = self.title or "Results"
+        return f"<ResultsTable {title!r} rows={self.counter} cols={len(self.get_headings())}>"
+
 
 class _ComparableEntry:
     """`ResultsTable.ComparableEntry`, `:1665-1683` — the comparator `sort` sorts with.

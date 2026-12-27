@@ -7,6 +7,7 @@ and ``pyfiji.ij1.directory_chooser``.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from ij._wrap import _Wrapper, unwrap, wrap_imp
@@ -49,19 +50,38 @@ class Opener:
     def setSilentMode(self, mode: bool) -> None:
         self._silent_mode = bool(mode)
 
-    def open(self, path: str | None = None):
-        return wrap_imp(_ij1_opener.open(path))
+    def open(self, path: str | os.PathLike[str] | None = None):
+        return wrap_imp(_ij1_opener.open(os.fspath(path) if path is not None else None))
 
-    def openImage(self, path: str | None = None):
+    def openImage(self, path: str | os.PathLike[str] | None = None, n: int | None = None):
         if path is None or path == "":
             return wrap_imp(_ij1_opener.open(None))
-        return wrap_imp(_ij1_opener.open_image(path, silent_mode=self._silent_mode))
+        p = os.fspath(path)
+        imp = (
+            _ij1_opener.open_image(p, n, silent_mode=self._silent_mode)
+            if n is not None
+            else _ij1_opener.open_image(p, silent_mode=self._silent_mode)
+        )
+        return wrap_imp(imp)
+
+    def openTiff(self, path: str | os.PathLike[str], name: str | None = None):
+        p = os.fspath(path)
+        imp = _ij1_opener.open_tiff(p, name) if name is not None else _ij1_opener.open_tiff(p)
+        return wrap_imp(imp)
+
+    def openZip(self, path: str | os.PathLike[str]):
+        return wrap_imp(_ij1_opener.open_zip(os.fspath(path)))
+
+    def openTable(self, path: str | os.PathLike[str]):
+        from ij._wrap import wrap_results_table
+
+        return wrap_results_table(_ij1_opener.open_table(os.fspath(path)))
 
     def openURL(self, url: str):
         return wrap_imp(_ij1_opener.open_url(url))
 
-    def getFileType(self, path: str) -> int:
-        return _ij1_opener.get_file_type(path)
+    def getFileType(self, path: str | os.PathLike[str]) -> int:
+        return _ij1_opener.get_file_type(os.fspath(path))
 
 
 class FileSaver(_Wrapper):
@@ -73,44 +93,44 @@ class FileSaver(_Wrapper):
     def save(self) -> bool:
         return self._inner.save()
 
-    def saveAsTiff(self, path: str | None = None) -> bool:
-        return self._inner.save_as_tiff(path)
+    def saveAsTiff(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_tiff(os.fspath(path) if path is not None else None)
 
-    def saveAsTiffStack(self, path: str) -> bool:
-        return self._inner.save_as_tiff_stack(path)
+    def saveAsTiffStack(self, path: str | os.PathLike[str]) -> bool:
+        return self._inner.save_as_tiff_stack(os.fspath(path))
 
-    def saveAsPng(self, path: str | None = None) -> bool:
-        return self._inner.save_as_png(path)
+    def saveAsPng(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_png(os.fspath(path) if path is not None else None)
 
-    def saveAsJpeg(self, path: str | None = None) -> bool:
-        return self._inner.save_as_jpeg(path)
+    def saveAsJpeg(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_jpeg(os.fspath(path) if path is not None else None)
 
-    def saveAsGif(self, path: str | None = None) -> bool:
-        return self._inner.save_as_gif(path)
+    def saveAsGif(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_gif(os.fspath(path) if path is not None else None)
 
-    def saveAsBmp(self, path: str | None = None) -> bool:
-        return self._inner.save_as_bmp(path)
+    def saveAsBmp(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_bmp(os.fspath(path) if path is not None else None)
 
-    def saveAsText(self, path: str | None = None) -> bool:
-        return self._inner.save_as_text(path)
+    def saveAsText(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_text(os.fspath(path) if path is not None else None)
 
-    def saveAsRaw(self, path: str | None = None) -> bool:
-        return self._inner.save_as_raw(path)
+    def saveAsRaw(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_raw(os.fspath(path) if path is not None else None)
 
-    def saveAsRawStack(self, path: str) -> bool:
-        return self._inner.save_as_raw_stack(path)
+    def saveAsRawStack(self, path: str | os.PathLike[str]) -> bool:
+        return self._inner.save_as_raw_stack(os.fspath(path))
 
-    def saveAsZip(self, path: str | None = None) -> bool:
-        return self._inner.save_as_zip(path)
+    def saveAsZip(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_zip(os.fspath(path) if path is not None else None)
 
-    def saveAsFits(self, path: str | None = None) -> bool:
-        return self._inner.save_as_fits(path)
+    def saveAsFits(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_fits(os.fspath(path) if path is not None else None)
 
-    def saveAsPgm(self, path: str | None = None) -> bool:
-        return self._inner.save_as_pgm(path)
+    def saveAsPgm(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_pgm(os.fspath(path) if path is not None else None)
 
-    def saveAsLut(self, path: str | None = None) -> bool:
-        return self._inner.save_as_lut(path)
+    def saveAsLut(self, path: str | os.PathLike[str] | None = None) -> bool:
+        return self._inner.save_as_lut(os.fspath(path) if path is not None else None)
 
     def getDescriptionString(self) -> str:
         return self._inner.get_description_string()

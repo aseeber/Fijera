@@ -2211,14 +2211,13 @@ def run_with_options(label, options, imp=None):
     `IJ.saveAs`'s thirteen re-entering arms are the callers that make it visible, and they
     are each the *last* thing their own row does.
 
-    **`convert(command)` at `:322` is not transcribed and no row needs it.** It is a
-    thirty-entry rename table (`IJ.java:343-405`) mapping retired macro spellings onto
-    current labels. `IJ.saveAs` reaches this function with one of thirteen labels it
-    composed itself, and none of the thirteen is a key of that table —
+    **`IJ.convert(label)` at `:322` maps retired macro spellings onto current labels**
+    (`ij1/ij.py`, 53-entry `COMMAND_TABLE`, `IJ.java:343-405`). `IJ.saveAs` reaches this
+    function with one of thirteen labels it composed itself, and none of the thirteen is a
+    key of that table —
     `test_the_rename_table_is_identity_on_every_label_the_dispatcher_composes` re-greps the
-    pinned tree for the keys rather than taking this sentence's word for it. A caller
-    passing a retired spelling gets the unknown-label path, which is also what a 1.53
-    macro would have got.
+    pinned tree for the keys and values to verify `IJ.convert` leaves all thirteen
+    unchanged.
 
     **`testAbort()` at `:329` is not a throw here, and the macro's half of it lives in
     `Functions.do_run`.** It is `if (Macro.abort) abort()`, and `IJ.abort` (`:2477-2480`)
@@ -2245,7 +2244,7 @@ def run_with_options(label, options, imp=None):
     if _previous_thread is None or thread is not _previous_thread:    # :317
         if not thread.name.startswith("Run$_"):         # :319
             thread.name = "Run$_" + thread.name         # :320
-    # `:322` — `convert(command)`. See the docstring.
+    label = IJ.convert(label)                           # :322
     _previous_thread = thread                           # :323
     IJ.set_macro_running(True)                          # :324
     try:

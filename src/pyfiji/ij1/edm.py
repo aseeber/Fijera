@@ -604,33 +604,149 @@ class EDM:
         progress_addendum = 0.5 / n_progress_updates if n_progress_updates > 0 else 0.0
 
         f_pixels[values != background_value] = FLOAT_MAX       # :281-282
-        b_flat = values.reshape(-1)
-        f_flat = f_pixels.reshape(-1)
+        if width == 0 or height == 0:
+            return float_processor.process(f_pixels, image_processor.SQRT, 0).reshape(
+                height, width)
 
-        # `:284`'s two buffers, *"low short contains x, high short y"*. Python lists rather
-        # than a numpy array because `edmLine` reads and writes single elements in a
-        # sequential loop, which is what the algorithm is.
-        point_bufs = [[NO_POINT] * width, [NO_POINT] * width]  # :284-290
-        y_dist = INT_MAX                                       # :285
-        for y in range(height):                                # :292-298
-            if edges_are_background:                           # :293
-                y_dist = y + 1
-            _edm_line(b_flat, f_flat, point_bufs, width, y * width, y,
-                      background_value, y_dist)                # :294
-            if y % PROGRESS_INTERVAL == 0:                     # :295
-                if _thread_interrupted():                      # :296
-                    return None
-                self._add_progress(progress_addendum)          # :297
-        point_bufs = [[NO_POINT] * width, [NO_POINT] * width]  # :300-303
-        for y in range(height - 1, -1, -1):                    # :304-310
-            if edges_are_background:                           # :305
-                y_dist = height - y
-            _edm_line(b_flat, f_flat, point_bufs, width, y * width, y,
-                      background_value, y_dist)                # :306
-            if y % PROGRESS_INTERVAL == 0:                      # :307
-                if _thread_interrupted():                       # :308
-                    return None
-                self._add_progress(progress_addendum)           # :309
+        bg_mask = values == background_value
+        xs_arr = np.arange(width, dtype=np.int64)
+        edge_lr = (xs_arr + 1) * (xs_arr + 1)
+        edge_rl = (width - xs_arr) * (width - xs_arr)
+
+        for y_iter, is_down in ((range(height), True), (range(height - 1, -1, -1), False)):
+            p_lr = np.full(width, NO_POINT, dtype=np.int64)    # :284-290 / :300-303
+            p_rl = np.full(width, NO_POINT, dtype=np.int64)
+            p_diag_arr = np.empty(width, dtype=np.int64)
+            for y in y_iter:                                   # :292-298 / :304-310
+                y_dist = (y + 1 if is_down else height - y) if edges_are_background else INT_MAX
+                bg_row_m = bg_mask[y]
+                fg_idx = np.flatnonzero(~bg_row_m)
+                packed_y = y << 16
+                if not fg_idx.size:
+                    pts = xs_arr | packed_y
+                    p_lr[:] = pts
+                    p_rl[:] = pts
+                else:
+                    y_d2 = y_dist * y_dist if edges_are_background else INT_MAX
+                    bg_row_l = bg_row_m.tolist()
+                    f_row = f_pixels[y]
+
+                    # L->R pass (:319-340)
+                    p0_arr = p_lr
+                    p_diag_arr[0] = NO_POINT
+                    p_diag_arr[1:] = p0_arr[:-1]
+                    best_d2 = (np.minimum(edge_lr, y_d2) if edges_are_background
+                               else np.full(width, INT_MAX, dtype=np.int64))
+                    best_pt = p0_arr.copy()
+                    m0 = p0_arr != NO_POINT
+                    if m0.any():
+                        idx0 = np.flatnonzero(m0)
+                        pt0 = p0_arr[idx0]
+                        dx0 = idx0 - (pt0 & 0xffff)
+                        dy0 = y - ((pt0 >> 16) & 0xffff)
+                        d0 = dx0 * dx0 + dy0 * dy0
+                        win0 = d0 < best_d2[idx0]
+                        best_d2[idx0[win0]] = d0[win0]
+                    md = (p_diag_arr != p0_arr) & (p_diag_arr != NO_POINT)
+                    if md.any():
+                        idxd = np.flatnonzero(md)
+                        ptd = p_diag_arr[idxd]
+                        dxd = idxd - (ptd & 0xffff)
+                        dyd = y - ((ptd >> 16) & 0xffff)
+                        dd = dxd * dxd + dyd * dyd
+                        wind = dd < best_d2[idxd]
+                        win_idx = idxd[wind]
+                        best_pt[win_idx] = ptd[wind]
+                        best_d2[win_idx] = dd[wind]
+                    best_pt_l = best_pt.tolist()
+                    best_d2_l = best_d2.tolist()
+                    p_diag_l = p_diag_arr.tolist()
+                    out_d2_l = [0] * width
+                    p_prev = NO_POINT
+                    for x in range(width):
+                        if bg_row_l[x]:
+                            pt = x | packed_y
+                            best_pt_l[x] = pt
+                            p_prev = pt
+                        else:
+                            bd = best_d2_l[x]
+                            pt = best_pt_l[x]
+                            if p_prev != p_diag_l[x] and p_prev != NO_POINT:
+                                dx1 = x - (p_prev & 0xffff)
+                                dy1 = y - ((p_prev >> 16) & 0xffff)
+                                d1 = dx1 * dx1 + dy1 * dy1
+                                if d1 < bd:
+                                    pt = p_prev
+                                    bd = d1
+                            best_pt_l[x] = pt
+                            out_d2_l[x] = bd
+                            p_prev = pt
+                    p_lr[:] = best_pt_l
+                    cand_f = np.asarray(out_d2_l, dtype=np.float32)[fg_idx]
+                    upd = f_row[fg_idx] > cand_f
+                    if upd.any():
+                        f_row[fg_idx[upd]] = cand_f[upd]
+
+                    # R->L pass (:342-356)
+                    p0_arr = p_rl
+                    p_diag_arr[width - 1] = NO_POINT
+                    p_diag_arr[:-1] = p0_arr[1:]
+                    best_d2 = (np.minimum(edge_rl, y_d2) if edges_are_background
+                               else np.full(width, INT_MAX, dtype=np.int64))
+                    best_pt = p0_arr.copy()
+                    m0 = p0_arr != NO_POINT
+                    if m0.any():
+                        idx0 = np.flatnonzero(m0)
+                        pt0 = p0_arr[idx0]
+                        dx0 = idx0 - (pt0 & 0xffff)
+                        dy0 = y - ((pt0 >> 16) & 0xffff)
+                        d0 = dx0 * dx0 + dy0 * dy0
+                        win0 = d0 < best_d2[idx0]
+                        best_d2[idx0[win0]] = d0[win0]
+                    md = (p_diag_arr != p0_arr) & (p_diag_arr != NO_POINT)
+                    if md.any():
+                        idxd = np.flatnonzero(md)
+                        ptd = p_diag_arr[idxd]
+                        dxd = idxd - (ptd & 0xffff)
+                        dyd = y - ((ptd >> 16) & 0xffff)
+                        dd = dxd * dxd + dyd * dyd
+                        wind = dd < best_d2[idxd]
+                        win_idx = idxd[wind]
+                        best_pt[win_idx] = ptd[wind]
+                        best_d2[win_idx] = dd[wind]
+                    best_pt_l = best_pt.tolist()
+                    best_d2_l = best_d2.tolist()
+                    p_diag_l = p_diag_arr.tolist()
+                    out_d2_l = [0] * width
+                    p_prev = NO_POINT
+                    for x in range(width - 1, -1, -1):
+                        if bg_row_l[x]:
+                            pt = x | packed_y
+                            best_pt_l[x] = pt
+                            p_prev = pt
+                        else:
+                            bd = best_d2_l[x]
+                            pt = best_pt_l[x]
+                            if p_prev != p_diag_l[x] and p_prev != NO_POINT:
+                                dx1 = x - (p_prev & 0xffff)
+                                dy1 = y - ((p_prev >> 16) & 0xffff)
+                                d1 = dx1 * dx1 + dy1 * dy1
+                                if d1 < bd:
+                                    pt = p_prev
+                                    bd = d1
+                            best_pt_l[x] = pt
+                            out_d2_l[x] = bd
+                            p_prev = pt
+                    p_rl[:] = best_pt_l
+                    cand_f = np.asarray(out_d2_l, dtype=np.float32)[fg_idx]
+                    upd = f_row[fg_idx] > cand_f
+                    if upd.any():
+                        f_row[fg_idx[upd]] = cand_f[upd]
+
+                if y % PROGRESS_INTERVAL == 0:                 # :295 / :307
+                    if _thread_interrupted():                  # :296 / :308
+                        return None
+                    self._add_progress(progress_addendum)      # :297 / :309
 
         # `fp.sqrt()` (`:313`) is `process(SQRT, 0)`, whose float arm widens to `double`,
         # calls `Math.sqrt` and narrows once — `float_processor.process` is that, and the

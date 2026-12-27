@@ -116,7 +116,7 @@ def test_api_and_ext_exports_and_zero_qt_subprocess() -> None:
     import fijera.api as fijera_api
     import fijera.ext as fijera_ext
 
-    assert len(api.__all__) == 169
+    assert len(api.__all__) == 215  # 169 -> 215 in batch/tiers-1-3
     for name in _NEW_EXPORTS:
         assert name in api.__all__
         assert name in ext.__all__
@@ -236,6 +236,8 @@ def test_open_image_level_and_save_ome_zarr_validation(tmp_path: pathlib.Path) -
     with pytest.raises(ValueError, match="Zarr"):
         api.open_image(tif_path, level=1)
     with pytest.raises(ValueError, match="URL"):
+        api.open_image("https://example.invalid/stack.tif", level=1)
+    with pytest.raises((OSError, ValueError)):
         api.open_image("https://example.invalid/stack.ome.zarr", level=1)
 
 

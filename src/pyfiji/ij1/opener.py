@@ -1142,7 +1142,8 @@ def get_file_type(path) -> int:
     """
     path = pathlib.Path(path)
     try:
-        buf = path.read_bytes()[:132]
+        with path.open("rb") as fh:
+            buf = fh.read(132)
     except OSError:
         return UNKNOWN                                    # :1315-1317
     return get_file_type_bytes(buf, path.name)
@@ -1190,10 +1191,11 @@ def get_file_type_bytes(buf: bytes, name: str = "") -> int:
     if name.endswith(".lsm"):                             # :1332-1333
         return UNKNOWN
     # Opener.java:1340-1345. ij1's two comments here are swapped; these are "II"
-    # little-endian and "MM" big-endian respectively.
-    if b0 == 73 and b1 == 73 and b2 == 42 and b3 == 0:
+    # little-endian and "MM" big-endian respectively. BigTIFF uses magic 43
+    # (`II+\0` / `MM\0+`) in place of classic TIFF's 42.
+    if b0 == 73 and b1 == 73 and b2 in (42, 43) and b3 == 0:
         return TIFF
-    if b0 == 77 and b1 == 77 and b2 == 0 and b3 == 42:
+    if b0 == 77 and b1 == 77 and b2 == 0 and b3 in (42, 43):
         return TIFF
     if b0 == 255 and b1 == 216 and b2 == 255:             # :1348-1349
         return JPEG
