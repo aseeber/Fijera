@@ -24,7 +24,7 @@ for what they are best at, running existing Fiji code with zero rewriting.
 ## 1. ImageJ `.ijm` Macros
 
 Fijera transcribes the ImageJ 1.x macro interpreter (`ij.macro`), so recorded macros run
-unchanged. [`benchmarks/macro_corpus.py`](../benchmarks/macro_corpus.py) runs an in-repo
+unchanged. [`benchmarks/macro_corpus.py`](https://github.com/aseeber/Fijera/blob/main/benchmarks/macro_corpus.py) runs an in-repo
 regression corpus of realistic bioimaging macros at **240/240 passing**, display-free and
 offline. (All 240 were authored in this repository; 14 of them are additionally parity-checked
 against unmodified headless `ij-1.54p.jar` — see [`validation.md`](validation.md).)
@@ -75,7 +75,7 @@ Inside a macro, `getArgument()` returns the string passed after the script path.
 
 `src/ij/` is a compatibility surface: Java-style **camelCase** facades over the canonical
 `pyfiji.ij1` transcription, so Fiji Jython scripts port across with their import lines intact.
-[`benchmarks/python_script_corpus.py`](../benchmarks/python_script_corpus.py) runs **50/50**
+[`benchmarks/python_script_corpus.py`](https://github.com/aseeber/Fijera/blob/main/benchmarks/python_script_corpus.py) runs **50/50**
 self-contained Fiji-style scripts, each asserting exact pixel, metric, and table values.
 
 ### The complete `ij.*` surface

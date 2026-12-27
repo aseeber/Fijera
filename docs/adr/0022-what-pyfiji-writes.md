@@ -330,3 +330,34 @@ Section 1's filename is the other reversible choice, and what would overturn it 
 opposite of what motivated it: if a ticket ever wants ij1 itself to read PyFiji's file — a
 migration, or a Fiji started from the same folder on purpose — the distinct name is in the
 way and `PYFIJI_PREFS_NAME` is the one constant to move.
+
+## Addendum (#684, 2026-12-27): moving the home directory to `~/Fijera/Fijera_Prefs.txt` with one-way read-only fallback
+
+With the project renamed to **Fijera**, user-visible home-directory files move from
+`~/PyFiji/` to `~/Fijera/`:
+
+- **Preferences:** `~/Fijera/Fijera_Prefs.txt` (`prefs.FIJERA_PREFS_FOLDER_NAME = "Fijera"`,
+  `prefs.FIJERA_PREFS_NAME = "Fijera_Prefs.txt"`, with `PYFIJI_PREFS_FOLDER_NAME` and
+  `PYFIJI_PREFS_NAME` retained as aliases pointing to the active Fijera names so existing
+  callers stay compatible, and `SAVE_COMMENTS = "Fijera Preferences"`).
+- **Crash logs:** `pyfiji.ui.crash_log.default_crash_log_path()` resolves directly through
+  `prefs.pyfiji_prefs_dir()`, so `crash.log`, `crash-native.log`, and `crash-previous.log`
+  move into `~/Fijera/` automatically (with `FIJERA_CRASH_LOG` continuing to override).
+
+**One-way read-only migration from legacy `~/PyFiji/PyFiji_Prefs.txt`.** On `prefs.load()`,
+`IJ_Prefs.txt` is still loaded first (and stays strictly read-only). Next, if
+`~/Fijera/Fijera_Prefs.txt` exists, it layers on top and loading stops. Only when
+`~/Fijera/Fijera_Prefs.txt` does **not** yet exist — and only when the test directory
+override (`prefs.set_pyfiji_prefs_dir(...)`) is **not** active — `prefs.load()` checks for
+legacy `~/PyFiji/PyFiji_Prefs.txt` and layers it read-only without modifying or deleting
+the legacy folder. On the next quit, `prefs.save()` creates `~/Fijera/` as needed and writes
+exclusively to `~/Fijera/Fijera_Prefs.txt` (still refusing any destination named
+`IJ_Prefs.txt`). Every launch after that reads only `~/Fijera/Fijera_Prefs.txt` over
+`IJ_Prefs.txt`, so stale keys in an abandoned `~/PyFiji/` folder cannot shadow newer
+`IJ_Prefs.txt` values indefinitely.
+
+**Rejected alternatives:**
+- *Clean break with no fallback:* would silently drop saved themes and plugin prefs for users
+  upgrading from pre-rename builds.
+- *Permanent three-layer read (`IJ_Prefs.txt` < `PyFiji_Prefs.txt` < `Fijera_Prefs.txt`):*
+  would let removed or stale legacy keys resurface even after `Fijera_Prefs.txt` exists.

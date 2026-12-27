@@ -742,13 +742,22 @@ def prefs_dir() -> str:
 #: ADR 0022 section 1. A plain name rather than `%APPDATA%`/XDG, because ij1's own third
 #: rung is `user.home` + a folder and the point of the ruling is that the two files differ
 #: in *owner* and not in shape.
-PYFIJI_PREFS_FOLDER_NAME = "PyFiji"
+FIJERA_PREFS_FOLDER_NAME = "Fijera"
 
 #: The file. **Not `IJ_Prefs.txt`**, and the reason is `prefs_path`'s first rung: ij1 and
 #: this port both look for `IJ_Prefs.txt` in the current directory before anywhere else, so
-#: a PyFiji launched from its own preferences folder would read its own file as Fiji's. One
+#: a Fijera launched from its own preferences folder would read its own file as Fiji's. One
 #: character of distinctness buys that back, and the format is identical either way.
-PYFIJI_PREFS_NAME = "PyFiji_Prefs.txt"
+FIJERA_PREFS_NAME = "Fijera_Prefs.txt"
+
+#: Legacy pre-rename home folder and filename, consulted read-only during one-way
+#: migration when `~/Fijera/Fijera_Prefs.txt` does not yet exist (ADR 0022 #684 addendum).
+LEGACY_PYFIJI_PREFS_FOLDER_NAME = "PyFiji"
+LEGACY_PYFIJI_PREFS_NAME = "PyFiji_Prefs.txt"
+
+#: Backward-compatible aliases pointing to the active Fijera folder and filename.
+PYFIJI_PREFS_FOLDER_NAME = FIJERA_PREFS_FOLDER_NAME
+PYFIJI_PREFS_NAME = FIJERA_PREFS_NAME
 
 #: Where the suite points the file. **`reset` does not clear it**, which is the whole of its
 #: safety: `prefs.reset()` is called from several hundred tests and a reset that restored the
@@ -781,13 +790,13 @@ def pyfiji_prefs_dir() -> str:
     if _pyfiji_prefs_dir_override is not None:
         return _pyfiji_prefs_dir_override
     home = system_properties.get_property("user.home")
-    return home + _path_sep() + PYFIJI_PREFS_FOLDER_NAME
+    return home + _path_sep() + FIJERA_PREFS_FOLDER_NAME
 
 
 def pyfiji_prefs_path() -> Path:
     """The file itself. Never `None` — `pyfiji_prefs_dir` always answers, as ij1's
     `getPrefsDir` does, and whether it *exists* is `load`'s question rather than this one's."""
-    return Path(pyfiji_prefs_dir()) / PYFIJI_PREFS_NAME
+    return Path(pyfiji_prefs_dir()) / FIJERA_PREFS_NAME
 
 
 _file: dict[str, str] = {}
@@ -997,14 +1006,30 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
     if p is not None:
         _file.update(parse_properties(p.read_text(encoding="latin-1")))
     _loaded_path = p
-    # ADR 0022 section 2 — PyFiji's own file, read **after** ij1's so its keys win. A
-    # missing file is not an error here for `loadPrefs`' own reason (`Prefs.java:479-487`
-    # returns false and nothing complains); on a first launch there is never one.
+    # ADR 0022 section 2 & #684 addendum — Fijera's own file, read **after** ij1's so its
+    # keys win. If `~/Fijera/Fijera_Prefs.txt` does not yet exist and the test directory
+    # redirect is inactive, fall back read-only to legacy `~/PyFiji/PyFiji_Prefs.txt` without
+    # modifying or deleting it; the next save writes `~/Fijera/Fijera_Prefs.txt`, after which
+    # the legacy file is ignored. A missing file is not an error here for `loadPrefs`' own
+    # reason (`Prefs.java:479-487` returns false and nothing complains).
     own = pyfiji_prefs_path()
-    _own_loaded_path = None
+    candidate: Path | None = None
     if _path_exists(own):
-        _file.update(parse_properties(own.read_text(encoding="latin-1")))
-        _own_loaded_path = own
+        candidate = own
+    elif _pyfiji_prefs_dir_override is None:
+        from pyfiji.ij1 import system_properties
+
+        legacy_home = system_properties.get_property("user.home")
+        legacy = (
+            Path(legacy_home + _path_sep() + LEGACY_PYFIJI_PREFS_FOLDER_NAME)
+            / LEGACY_PYFIJI_PREFS_NAME
+        )
+        if _path_exists(legacy):
+            candidate = legacy
+    _own_loaded_path = None
+    if candidate is not None:
+        _file.update(parse_properties(candidate.read_text(encoding="latin-1")))
+        _own_loaded_path = candidate
     # The `gui.scale` guard runs whether or not ij1's file was found, because since ADR 0022
     # **either** file can carry the key: the early return that used to sit here was written
     # when `p is None` meant nothing had been read at all. With neither file present `get`
@@ -1959,8 +1984,8 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     if p.name == PREFS_NAME:
         raise ValueError(
             f"{p} is named {PREFS_NAME}, which is the file Fiji reads. ADR 0011 section 1 "
-            "keeps it read-only and ADR 0022 did not reopen that: PyFiji writes "
-            f"{PYFIJI_PREFS_NAME} under {PYFIJI_PREFS_FOLDER_NAME} and nothing else.")
+            "keeps it read-only and ADR 0022 did not reopen that: Fijera writes "
+            f"{FIJERA_PREFS_NAME} under {FIJERA_PREFS_FOLDER_NAME} and nothing else.")
     p.parent.mkdir(parents=True, exist_ok=True)                     # :523-526
     # `:527-532` — the `resetPreferences` arm, which deletes the file instead of writing
     # it. `Edit > Options > Reset... ` is `options.NOT_TRANSCRIBED["reset"]` and nothing in
@@ -1978,7 +2003,7 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
 #: comparing the two sees one word differ; `imagej.version()` is the same rename one class
 #: over, and the reason is the same (ADR 0022 section 1: the format is ij1's and the owner
 #: is not).
-SAVE_COMMENTS = "PyFiji Preferences"
+SAVE_COMMENTS = "Fijera Preferences"
 
 
 def _java_double(value: float) -> str:

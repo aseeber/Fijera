@@ -294,7 +294,7 @@ def test_live_switching_updates_windows(app, main):
 
 def test_set_theme_persists_through_prefs_round_trip(main, tmp_path):
     main.set_theme("dark", persist=True)
-    path = tmp_path / "PyFiji_Prefs.txt"
+    path = tmp_path / "Fijera_Prefs.txt"
     prefs.save(path)
     assert ".fijera.theme=dark" in path.read_text(encoding="utf-8")
     prefs.reset()

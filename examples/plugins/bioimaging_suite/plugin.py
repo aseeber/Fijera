@@ -1,7 +1,7 @@
-"""NOT A TRANSCRIPTION — cleanroom Layer-B Bioimaging GUI Plugin Pack for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Layer-B Bioimaging GUI Plugin Pack for Fijera.
 
 Optional MITNC-1.0-licensed plugin suite exposing eight pure-NumPy Layer-B bioimaging
-workflows under `Plugins>PyFiji Bioimaging`:
+workflows under `Plugins>Fijera Bioimaging`:
 
   1. `DeconvolutionPlugin` — 2D/3D Richardson-Lucy (with optional TV regularization
      and damping) and FFT Wiener deconvolution with Gaussian or Airy PSFs
@@ -47,7 +47,7 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.window_manager import WindowManager
 
-MENU_PATH = "Plugins>PyFiji Bioimaging"
+MENU_PATH = "Plugins>Fijera Bioimaging"
 
 DECONVOLUTION_LABEL = "Deconvolution (RL-TV / Wiener)..."
 COLOC_COSTES_LABEL = "Colocalization & Costes..."

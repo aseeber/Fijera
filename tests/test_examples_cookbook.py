@@ -268,3 +268,25 @@ def test_cli_subprocess_zero_qt(tmp_path: pathlib.Path) -> None:
     assert "Pearson r=" in proc.stdout
     _assert_nonempty_file(str(out_dir / "coloc_qc_report.html"))
     _assert_nonempty_file(str(out_dir / "coloc_summary.json"))
+
+
+def test_cookbook_showcase_figure_generator_zero_qt(tmp_path: pathlib.Path) -> None:
+    """`examples/generate_cookbook_showcase.py` builds a valid showcase PNG with zero Qt."""
+    from PIL import Image
+
+    script = REPO_ROOT / "examples" / "generate_cookbook_showcase.py"
+    assert script.is_file(), f"Missing showcase generator: {script}"
+    raw = script.read_bytes()
+    assert b"\r\n" not in raw, "generate_cookbook_showcase.py must use LF line endings"
+
+    spec = importlib.util.spec_from_file_location("_cookbook_showcase_gen", script)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    out_png = tmp_path / "cookbook-showcase.png"
+    res = mod.main(out_path=out_png)
+    assert pathlib.Path(res["out_path"]) == out_png
+    assert out_png.is_file() and 0 < out_png.stat().st_size < 500_000
+    with Image.open(out_png) as img:
+        assert img.width >= 960 and img.height >= 260

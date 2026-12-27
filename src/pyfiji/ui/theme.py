@@ -510,7 +510,21 @@ def saved_theme_mode(*, load_from_disk: bool = False) -> str | None:
         return mode
     path = prefs.pyfiji_prefs_path()
     if not path.is_file():
-        return None
+        if prefs._pyfiji_prefs_dir_override is not None:
+            return None
+        from pyfiji.ij1 import system_properties
+
+        legacy = (
+            Path(
+                system_properties.get_property("user.home")
+                + prefs._path_sep()
+                + prefs.LEGACY_PYFIJI_PREFS_FOLDER_NAME
+            )
+            / prefs.LEGACY_PYFIJI_PREFS_NAME
+        )
+        if not legacy.is_file():
+            return None
+        path = legacy
     return normalize_theme_mode(_scan_prefs_file(path, key), strict=False)
 
 

@@ -9,7 +9,7 @@
 
 **ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
-![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
+![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-fijera.png)
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
@@ -73,7 +73,7 @@ pip install "fijera[all]"          # everything above
 `pip install fijera` is the one to use on a server, in CI or in a container: it installs the
 `.ijm` macro engine, the `ij.*` compatibility layer and `fijera.api` with no Qt dependency at
 all. Add `[gui]` for the desktop app. Use `fijera --info` for environment, extras, and
-codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them. Uncaught desktop-app errors are logged to `~/PyFiji/crash.log` (`FIJERA_CRASH_LOG` moves it, and `fijera --info` reports the path), so attach that file to a bug report. In an interactive desktop run, `IJ.log(...)` output goes to a `Log` window, and `IJ.error(...)` messages appear in a dialog.
+codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them. Uncaught desktop-app errors are logged to `~/Fijera/crash.log` (`FIJERA_CRASH_LOG` moves it, and `fijera --info` reports the path), so attach that file to a bug report. In an interactive desktop run, `IJ.log(...)` output goes to a `Log` window, and `IJ.error(...)` messages appear in a dialog.
 
 ```bash
 fijera --info
@@ -85,7 +85,7 @@ executing the macro. It flags dynamic calls, unsupported commands and formats, a
 optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first, then
 `czifile`, which is included in `fijera[formats]`.
 
-The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `PyFiji_Prefs.txt` applies when neither the flag nor the variable is set.
+The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `~/Fijera/Fijera_Prefs.txt` (with one-way read-only fallback from legacy `~/PyFiji/PyFiji_Prefs.txt` on first run) applies when neither the flag nor the variable is set.
 
 Until `v0.6.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
@@ -147,7 +147,7 @@ Startup options:
 
 - `--open FILE` — open an image on startup (TIFF, OME-TIFF, PNG/JPEG/GIF/PGM, `.npy`/`.npz`, or `[formats]` files)
 - `--demo` — open a synthetic 2048x2048 16-bit image with a sample ROI
-- `--no-prefs` — ignore `IJ_Prefs.txt` / `PyFiji_Prefs.txt` and run on ij1's defaults
+- `--no-prefs` — ignore `IJ_Prefs.txt` / `Fijera_Prefs.txt` and run on ij1's defaults
 - `--ijpath DIR` — point Fijera at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")` (from a checkout, try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
 
 Run ImageJ macros, Python scripts, or commands from the command line:
@@ -241,14 +241,16 @@ def register_pyfiji_plugin():
 
 Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the Fijera GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
 
-- [`examples/plugins/bioimaging_suite/`](examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows under `Plugins > PyFiji Bioimaging`: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
+- [`examples/plugins/bioimaging_suite/`](examples/plugins/bioimaging_suite/README.md) — **Fijera Bioimaging Suite** (8 Layer-B `GenericDialog` workflows under `Plugins > Fijera Bioimaging`: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/seg_demo/`](examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & overlay output, `ResultsTable` measurements)
 - [`examples/plugins/batch_quant/`](examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification across TIFF, OME-TIFF, `.npy`, and Pillow formats with CSV export)
 - [`examples/plugins/coloc_quant/`](examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, and cytofluorogram)
 - [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, frame-to-frame linking, MSD, and `POLYLINE` overlays)
 - [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` GUI & macro commands)
 
-Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (7 scripts covering multi-channel OME-Zarr v0.5 figures, batch folder ROI quantification, Costes colocalization QC, declarative QUAREP-LiMi pipelines, 2D/3D cell segmentation & morphology, flatfield stitching, and time-lapse LAP tracking/MSD — see [`docs/cookbook.md`](docs/cookbook.md)).
+Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (7 scripts covering multi-channel OME-Zarr v0.5 figures, batch folder ROI quantification, Costes colocalization QC, declarative QUAREP-LiMi pipelines, 2D/3D cell segmentation & morphology, flatfield stitching, and time-lapse LAP tracking/MSD — see [`docs/cookbook.md`](docs/cookbook.md)):
+
+![Four-panel Fijera Layer-B cookbook showcase generated headlessly from examples/workflows/: 5D OME-Zarr channel montage, colocalization composite and cytofluorogram, flatfield-corrected stitched mosaic, and LAP particle tracking trajectories](docs/images/cookbook-showcase.png)
 
 ## How It Works
 
@@ -314,7 +316,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
 
-To run CI's whole fast tier, the 391 fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 20,000 tests (roughly 15 minutes on Windows); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
+To run CI's whole fast tier — the fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — use `python -m pytest -q --tier1`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 20,000 tests (roughly 15 minutes on Windows); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 

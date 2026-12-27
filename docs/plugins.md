@@ -12,13 +12,13 @@ Fijera runs third-party Python plugins out of the same `plugins/` folder ImageJ 
         helper.py
 ```
 
-Drop it in, start PyFiji, and the rows the declaration names are on the menu bar. Nothing
+Drop it in, start Fijera, and the rows the declaration names are on the menu bar. Nothing
 is compiled, nothing is registered anywhere else, and there is no plugin API to learn
 beyond this page.
 
 This document is the contract. It is stable in the sense the rest of this page explains,
 and the decision behind every rule here is
-[ADR 0020](adr/0020-python-plugin-contract.md).
+[ADR 0020](https://github.com/aseeber/Fijera/blob/main/docs/adr/0020-python-plugin-contract.md).
 
 ---
 
@@ -62,13 +62,13 @@ already exists.
 ### Provenance
 
 Put your licence, author and version in `#` comments at the top, the way most ImageJ
-plugins do. PyFiji never parses them — there is no key for any of it, deliberately — but
+plugins do. Fijera never parses them — there is no key for any of it, deliberately — but
 that is where a reader looks, and 86 of one install's 94 `plugins.config` files already do
 it.
 
 ### What you need
 
-Say what your plugin needs in a `# Requires:` comment. There is no key for it and PyFiji
+Say what your plugin needs in a `# Requires:` comment. There is no key for it and Fijera
 does not read it — the audience is the person installing your plugin:
 
 ```
@@ -79,18 +79,18 @@ That is a convention rather than an invention: **19 of one install's 94 `plugins
 files already carry a `Requires:` line**, and two of them name other plugins rather than a
 host version — `panorama_` asks for `mpicbg.jar 0.5b panorama`, `Volume_Calculator` for
 `Fiji, AnalyzeSkeleton, Skeletonize3D, ImageViewer`. Name whatever you need, in one list:
-another plugin, a Python package, a version. PyFiji draws no line between them because it
+another plugin, a Python package, a version. Fijera draws no line between them because it
 reads none of them.
 
-**A version number here is not a promise PyFiji makes back.** Seventeen of those nineteen
-lines name ImageJ and a version, and PyFiji does not read that number, does not gate the
-load on it, and does not undertake to match it. There is no PyFiji version for you to name
+**A version number here is not a promise Fijera makes back.** Seventeen of those nineteen
+lines name ImageJ and a version, and Fijera does not read that number, does not gate the
+load on it, and does not undertake to match it. There is no Fijera version for you to name
 either — what a piece of ported code was written against belongs in that code's own
 docstring, which is where this repository keeps it.
 
 **Nothing you name changes what happens.** Your rows go on the bar whether or not what you
 need is installed, and the failure arrives on the click, in the words of whatever was
-missing — see [§4](#4-when-something-is-wrong). PyFiji declining to show a plugin on the
+missing — see [§4](#4-when-something-is-wrong). Fijera declining to show a plugin on the
 strength of a claim in a file would mean refusing something Fiji would have run, and
 declining to *read* the claim is what keeps that impossible rather than merely unwise.
 
@@ -113,10 +113,10 @@ class Analyse:
 
 * **Import your own modules relatively** — `from . import helper`, `from .util import x`.
   Your directory is a Python package, so this works and needs no `__init__.py`.
-* **Your module names cannot collide with anything.** PyFiji imports your directory under
-  a private name of its own, so a module you call `utils` is yours alone — not PyFiji's,
+* **Your module names cannot collide with anything.** Fijera imports your directory under
+  a private name of its own, so a module you call `utils` is yours alone — not Fijera's,
   not another plugin's.
-* **Your modules are imported when a row is clicked**, not at startup. PyFiji reads
+* **Your modules are imported when a row is clicked**, not at startup. Fijera reads
   `pyfiji.config` as bytes and never executes anything to build the menu bar, which is why
   a startup with twenty plugins installed costs nothing and why a mistake in your code is
   reported when someone clicks rather than at launch.
@@ -124,13 +124,13 @@ class Analyse:
 ### The one rule about the directory's name
 
 **No dot in it.** `MyPlugin`, `my plugin` and `smFRET` are all fine; `MyPlugin-1.0.0` is
-not, because Python reads the dot as a package boundary. PyFiji says so in the log and
+not, because Python reads the dot as a package boundary. Fijera says so in the log and
 shows no rows for that directory, so the symptom is not mysterious — but it is easier to
 just not use one. (Put the version in a `#` comment instead.)
 
 ### A filter instead of a command
 
-If your class declares `setup(self, arg, imp)` as well as `run(self, ip)`, PyFiji runs it
+If your class declares `setup(self, arg, imp)` as well as `run(self, ip)`, Fijera runs it
 through ImageJ's `PlugInFilterRunner` rather than calling `run` directly — the same
 distinction ImageJ draws between `PlugIn` and `PlugInFilter`. You do not declare which; the
 methods decide.
@@ -148,15 +148,15 @@ from pyfiji.ij1.image_plus import ImagePlus
 ```
 
 **A name that transcribes an ImageJ name is one you can rely on.** `add_numeric_field`
-*is* `addNumericField`; PyFiji cannot rename it, because every name in `pyfiji.ij1` cites
+*is* `addNumericField`; Fijera cannot rename it, because every name in `pyfiji.ij1` cites
 the ImageJ source it came from and a renamed method would break its own citation. So the
 surface only ever grows, and it grows toward an API that has been fixed for twenty years.
 
-That promise is against **ImageJ 1.54p**, not against PyFiji's version number — PyFiji's
+That promise is against **ImageJ 1.54p**, not against Fijera's version number — Fijera's
 version counts how much of ImageJ is built, so it would tell you nothing about
-compatibility. A handful of names in those modules are PyFiji's own inventions and are
+compatibility. A handful of names in those modules are Fijera's own inventions and are
 *not* promised; they are listed in
-[ADR 0020's #102 addendum](adr/0020-python-plugin-contract.md).
+[ADR 0020's #102 addendum](https://github.com/aseeber/Fijera/blob/main/docs/adr/0020-python-plugin-contract.md).
 
 ### Your dialog is yours
 
@@ -192,7 +192,7 @@ a stale status line, a part-drawn progress bar and a locked image.
 ### Running without a display
 
 There is no headless mode and no key to declare one, but there **is** a display-free run,
-and it is ImageJ's own mechanism rather than a PyFiji feature:
+and it is ImageJ's own mechanism rather than a Fijera feature:
 
 ```python
 from pyfiji.ij1 import executer, macro
@@ -217,13 +217,13 @@ thread that has no options set. A click has a display anyway.
 | --- | --- |
 | declared a class that is not there | the row appears; clicking it says `Plugin or class not found: "rows.Whatever"` |
 | your module raises while importing | the row appears; clicking it logs your traceback |
-| you import something that is not installed | the row appears; clicking it logs `ModuleNotFoundError: No module named 'h5py'` — the name you asked for, not PyFiji's |
+| you import something that is not installed | the row appears; clicking it logs `ModuleNotFoundError: No module named 'h5py'` — the name you asked for, not Fijera's |
 | declared a label some other row already has | your row is not added, and the log says which label collided |
 | put `pyfiji.config` in `plugins/` itself | ignored, with a log line — one declaration per plugin, inside the plugin |
-| put it two directories deep | not found; PyFiji looks exactly one level under `plugins/` |
+| put it two directories deep | not found; Fijera looks exactly one level under `plugins/` |
 | dot in the directory name | no rows, with a log line saying why |
 
-The first three only surface on the click, and that is a consequence of PyFiji never
+The first three only surface on the click, and that is a consequence of Fijera never
 executing your code to build a menu. The last four are reported at startup, because they
 produce no row and there would be nothing to click.
 
@@ -279,16 +279,16 @@ class CountBlobs:
 ```
 
 Three rows, one class, two modules, no registration and no build step. The `Requires:` line
-says `numpy` because `scoring` imports it; PyFiji does not read that line, and if `numpy`
+says `numpy` because `scoring` imports it; Fijera does not read that line, and if `numpy`
 were absent the rows would still appear and the click would say so in `numpy`'s words.
 
 ---
 
 ## 6. `pip`-installable plugins (`entry_points`) and `pyfiji.api`
 
-Alongside `<imagej dir>/plugins/` directories, PyFiji discovers installed Python packages
+Alongside `<imagej dir>/plugins/` directories, Fijera discovers installed Python packages
 that declare entry points in the **`pyfiji.plugins`** group
-([ADR 0023](adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
+([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
 and its menu rows appear on the bar and in `IJ.run` / macros automatically.
 
 ### Declaring an entry point in `pyproject.toml`
@@ -341,8 +341,8 @@ An entry point in `pyfiji.plugins` may supply any of three payload shapes:
 ### The public Python API (`pyfiji.api`)
 
 Plugins and scripts that want a stable, Pythonic interface over ImageJ objects can import
-`pyfiji.api` ([ADR 0023](adr/0023-layer-b-extensions.md),
-[#102](https://github.com/aseeber/PyFiji/issues/102)):
+`pyfiji.api` ([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md),
+[#102](https://github.com/aseeber/Fijera/issues/102)):
 
 | Function | Purpose |
 | --- | --- |
@@ -362,4 +362,4 @@ Plugins and scripts that want a stable, Pythonic interface over ImageJ objects c
 | `list_samples()` / `sample_image(name, *, show=False)` | Deterministic, zero-network synthetic bioimaging datasets (`blobs`, `nuclei`, `cells_2ch`, `zstack_beads`, `timelapse_spots`). |
 | `session_info()` / `export_report(path, *, images=None, extra=None)` | QUAREP-LiMi-aligned session, dependency, citation, and image metadata JSON reporting. |
 
-For full examples and CLI usage, see [the Python API guide](python-api.md). Reference `entry_points` + `pyfiji.config` plugins live under [`examples/plugins/`](../examples/plugins/), including `ome_io` (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`) and [`examples/plugins/bioimaging_suite/`](../examples/plugins/bioimaging_suite/README.md) (`Plugins > PyFiji Bioimaging`, exposing 8 optional Layer-B workflows — RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D grid stitching & registration, trainable pixel classifier, and declarative pipeline runner — via `GenericDialog` and macro options while keeping bare installs at `invented == 0`).
+For full examples and CLI usage, see [the Python API guide](python-api.md). Reference `entry_points` + `pyfiji.config` plugins live under [`examples/plugins/`](https://github.com/aseeber/Fijera/tree/main/examples/plugins), including `ome_io` (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`) and [`examples/plugins/bioimaging_suite/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/bioimaging_suite/README.md) (`Plugins > Fijera Bioimaging`, exposing 8 optional Layer-B workflows — RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D grid stitching & registration, trainable pixel classifier, and declarative pipeline runner — via `GenericDialog` and macro options while keeping bare installs at `invented == 0`).

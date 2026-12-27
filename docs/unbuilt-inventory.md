@@ -83,7 +83,7 @@ Fiji boundaries:
   scripts run on the `ij.*` compatibility surface documented in
   [`scripting.md`](scripting.md), without a JVM.
 - **Undeclared `plugins/*.py` Jython files (ADR 0020)**:
-  Under [ADR 0020](adr/0020-python-plugin-contract.md) and [docs/plugins.md](plugins.md),
+  Under [ADR 0020](https://github.com/aseeber/Fijera/blob/main/docs/adr/0020-python-plugin-contract.md) and [docs/plugins.md](plugins.md),
   Fijera plugins must live in a subdirectory under `plugins/` with a `pyfiji.config`
   manifest. Bare or undeclared `.py` files under `plugins/` are treated as Fiji Jython
   scripts and are deliberately not imported or executed; they continue to refuse by name.
@@ -179,7 +179,7 @@ python tools/silent_arms.py              # live census of named absences in docs
 
 Waves 5–10 brought the count from 87 to 83 refusing definitions and from 9 to 8
 whole-body refusals. Several supported paths shared a single refusal helper.
-[Wave decisions](map/decisions.md)
+[Wave decisions](https://github.com/aseeber/Fijera/blob/main/docs/map/decisions.md)
 
 - Wave 6 added TIFF metadata support for astral Unicode characters using UTF-16
   surrogate pairs, retiring the refusal in `tiff_encoder._metadata_bytes`.

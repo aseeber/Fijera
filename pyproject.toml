@@ -20,7 +20,7 @@ keywords = [
     "Python",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -132,6 +132,8 @@ packaging = [
 # Optional vendor microscope format readers (Layer B: `pyfiji.ext.readers`):
 # Nikon (.nd2), Zeiss (.czi), Leica (.lif), and OME-NGFF (.ome.zarr / .zarr).
 formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
+# Documentation site tooling (`mkdocs build --strict` / `mkdocs serve`).
+docs = ["mkdocs-material>=9.5"]
 # Everything a desktop user wants: `gui` + `codecs` + `formats`, spelled out.
 all = [
     "PySide6-Essentials>=6.5,!=6.12.0; sys_platform == 'linux' and python_version < '3.11'",
@@ -145,6 +147,7 @@ all = [
 
 [project.urls]
 Homepage = "https://github.com/aseeber/Fijera"
+Documentation = "https://aseeber.github.io/Fijera/"
 Repository = "https://github.com/aseeber/Fijera"
 Issues = "https://github.com/aseeber/Fijera/issues"
 Changelog = "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md"

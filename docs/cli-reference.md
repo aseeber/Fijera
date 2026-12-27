@@ -43,7 +43,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | --- | --- |
 | `--open FILE` | Open an image file on startup (validated before showing the main window). |
 | `--demo` | Open a synthetic `2048x2048` 16-bit image with a sample ROI. |
-| `--no-prefs` | Ignore `~/.imagej/IJ_Prefs.txt` and `~/PyFiji/PyFiji_Prefs.txt` and run on ImageJ 1.x defaults. |
+| `--no-prefs` | Ignore `~/.imagej/IJ_Prefs.txt` and `~/Fijera/Fijera_Prefs.txt` (and legacy `~/PyFiji/PyFiji_Prefs.txt` fallback) and run on ImageJ 1.x defaults. |
 | `--theme {light,dark,system}` | Select UI color theme (`light`, `dark`, or `system`). Overrides `FIJERA_THEME` and saved `.fijera.theme` preference. |
 | `--ijpath DIR` | Point Fijera at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")`. |
 
@@ -96,7 +96,7 @@ All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--vir
 | Variable | Purpose |
 | --- | --- |
 | `FIJERA_THEME` | Default UI theme mode (`light`, `dark`, or `system`) when `--theme` is not supplied. |
-| `FIJERA_CRASH_LOG` | Override the default desktop crash log path (`~/PyFiji/crash.log`). |
+| `FIJERA_CRASH_LOG` | Override the default desktop crash log path (`~/Fijera/crash.log`). |
 | `PYFIJI_OUTPUT_DIR` | Set automatically by `--batch-folder --out-dir DIR` for macro scripts. |
 | `PYFIJI_LIVE_FIJI` | Test-suite opt-in (`1`) for live-Fiji retake tests in `tests/test_launch_provenance.py`. |
 

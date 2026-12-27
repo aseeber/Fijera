@@ -3,7 +3,7 @@
 This page is the normative specification of the machine-readable interface between
 [`fijera`](https://github.com/aseeber/Fijera), `ij-conformance`, `fijera-bench`, and
 `fijera-bench-heldout`. The architectural reasoning behind it is in
-[ADR 0024](adr/0024-bench-core-and-contracts.md).
+[ADR 0024](https://github.com/aseeber/Fijera/blob/main/docs/adr/0024-bench-core-and-contracts.md).
 
 Every contract below is versioned together under a single constant:
 
@@ -297,7 +297,7 @@ may have been produced without doing the work. The hyphenated spelling is delibe
 
 The eval taxonomy is **not** `workflows/run.py`'s workflow taxonomy: it omits `needs-network` and
 `ungraded` (an eval task is always executed) and adds `env_error`. See
-[ADR 0024](adr/0024-bench-core-and-contracts.md) §5 — do not "unify" them.
+[ADR 0024](https://github.com/aseeber/Fijera/blob/main/docs/adr/0024-bench-core-and-contracts.md) §5 — do not "unify" them.
 
 ### Per-template `results` array
 
@@ -407,7 +407,7 @@ Unknown *extra* top-level or row keys are **not** in this list: they are tolerat
 
 ## ImageJ conformance outputs
 
-[`ij_conformance.py`](../benchmarks/ij_conformance.py) can write a raw report with
+[`ij_conformance.py`](https://github.com/aseeber/Fijera/blob/main/benchmarks/ij_conformance.py) can write a raw report with
 `--out` and a v1.0 result report with `--contract-out` from the same sweep.
 
 ### Raw report (`--out`)
@@ -491,7 +491,7 @@ zero passes and carry no ImageJ verdict. At Wave 19 the comparable population wa
 
 ### Diagnostic annotations
 
-[`ij_conformance_diagnostics.py`](../benchmarks/ij_conformance_diagnostics.py) reads
+[`ij_conformance_diagnostics.py`](https://github.com/aseeber/Fijera/blob/main/benchmarks/ij_conformance_diagnostics.py) reads
 the raw report and prints grouped findings. With `--json-out`, it copies the report
 and adds a top-level `diagnostics` object. The original rows, classifications,
 canaries and denominators are preserved.
@@ -509,7 +509,7 @@ canaries and denominators are preserved.
 
 ## Reproducibility manifest
 
-[`reproduce_validation.py`](../benchmarks/reproduce_validation.py) validates seven
+[`reproduce_validation.py`](https://github.com/aseeber/Fijera/blob/main/benchmarks/reproduce_validation.py) validates seven
 saved public JSON reports offline. It checks row identities and aggregates, applies
 `validate_result_report` to the contract reports, and checks that raw conformance
 IDs and mapped outcomes agree with the conformance contract. The manifest describes
@@ -530,4 +530,4 @@ when comparison rows were supplied. Scripts and API record `display_free`. The A
 summary also has `suite`, `total` and `skips`. The conformance summaries include
 `canaries`, and the contract summary carries the pin quintuple. `ci_audit` records
 audit-level pins, `ok`, gate totals and nested results for the public reference,
-stressors and cheater controls. See the [reproduction commands](../benchmarks/README.md#build-the-reproducibility-manifest).
+stressors and cheater controls. See the [reproduction commands](https://github.com/aseeber/Fijera/blob/main/benchmarks/README.md#build-the-reproducibility-manifest).

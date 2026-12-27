@@ -238,7 +238,7 @@ jobs:
             archive="fijera-${tag}-windows-x64.zip"
             powershell -NoProfile -Command "Compress-Archive -Path 'dist/fijera' -DestinationPath 'release-artifacts/${archive}' -Force"
           elif [ "${RUNNER_OS}" = "macOS" ]; then
-            archive="fijera-${tag}-macos.zip"
+            archive="fijera-${tag}-macos-arm64.zip"
             (cd dist && zip -ry "../release-artifacts/${archive}" fijera)
           else
             archive="fijera-${tag}-linux-x64.tar.gz"
@@ -274,6 +274,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Download built distributions and one-folder archives
         uses: actions/download-artifact@v4
@@ -294,11 +296,29 @@ jobs:
             cat SHA256SUMS.txt
           )
 
+      - name: Attest build provenance for release archives (public repos)
+        if: ${{ github.event.repository.visibility == 'public' }}
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-upload/*.zip
+            release-upload/*.tar.gz
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: release-upload/*
           generate_release_notes: true
+          body: |
+            ### Standalone Desktop Archives & Verification
+
+            - **Windows (x64):** `fijera-${{ github.ref_name }}-windows-x64.zip`
+            - **macOS (Apple Silicon / arm64):** `fijera-${{ github.ref_name }}-macos-arm64.zip`
+            - **Linux (x64):** `fijera-${{ github.ref_name }}-linux-x64.tar.gz`
+
+            > **Unsigned binaries:** Standalone desktop archives are not code-signed, so Windows SmartScreen and macOS Gatekeeper may warn on first launch. Installing via `pip install fijera` (or `pip install "fijera[gui]"`) avoids OS Gatekeeper/SmartScreen prompts.
+
+            Verify downloads against `SHA256SUMS.txt` (`sha256sum -c SHA256SUMS.txt` on Linux/macOS or `Get-FileHash` on Windows). On public releases, build provenance can also be verified with `gh attestation verify <archive> --owner aseeber`.
 
   publish-pypi:
     name: Publish to PyPI (Trusted Publishing)

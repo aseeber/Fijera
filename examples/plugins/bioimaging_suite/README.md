@@ -1,6 +1,6 @@
-# PyFiji Bioimaging GUI Plugin Suite (`bioimaging_suite`)
+# Fijera Bioimaging GUI Plugin Suite (`bioimaging_suite`)
 
-Optional, cleanroom MITNC-1.0-licensed Layer-B GUI plugin pack exposing PyFiji's pure-NumPy bioimaging algorithms under **`Plugins ▸ PyFiji Bioimaging`**.
+Optional, cleanroom MITNC-1.0-licensed Layer-B GUI plugin pack exposing Fijera's pure-NumPy bioimaging algorithms under **`Plugins ▸ Fijera Bioimaging`**.
 
 All eight commands use standard ImageJ `GenericDialog` dialogs with underscore-joined macro keys and `macro.get_options()` injection, so they work identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run`, and `--batch` headlessly with **zero `PySide6` imports**.
 
@@ -21,7 +21,7 @@ All eight commands use standard ImageJ `GenericDialog` dialogs with underscore-j
 
 ### 1. Drop-in `<imagej>/plugins/` directory (`pyfiji.config`)
 
-Copy `examples/plugins/bioimaging_suite` into `<imagej>/plugins/bioimaging_suite`. On startup, `pyfiji.plugins.install(menus)` parses `pyfiji.config` and installs all 8 commands under **`Plugins ▸ PyFiji Bioimaging`**.
+Copy `examples/plugins/bioimaging_suite` into `<imagej>/plugins/bioimaging_suite`. On startup, `pyfiji.plugins.install(menus)` parses `pyfiji.config` and installs all 8 commands under **`Plugins ▸ Fijera Bioimaging`**.
 
 ### 2. `pip`-installable package (`entry_points`)
 
@@ -33,7 +33,7 @@ pip install -e examples/plugins/bioimaging_suite
 
 `pyproject.toml` declares `[project.entry-points."pyfiji.plugins"]` pointing to `plugin:get_plugins`, and `plugin.py` also exports `register_pyfiji_plugin(menus)` for hook-style registration via `pyfiji.ext.entry_points`.
 
-> Because this pack is optional (ADR 0023), a bare PyFiji install adds zero invented menu rows (`invented == 0`).
+> Because this pack is optional (ADR 0023), a bare Fijera install adds zero invented menu rows (`invented == 0`).
 
 ## Headless / Macro Usage Examples
 

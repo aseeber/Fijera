@@ -29,6 +29,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   ij-conformance:
     name: ij-conformance (ubuntu-latest, Zulu 8, Python 3.12)
