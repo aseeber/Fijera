@@ -7,12 +7,12 @@ name = "pyfiji-coloc-quant"
 version = "0.1.0"
 description = "Dual-Channel Colocalization Quantifier reference plugin for PyFiji"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"
 dependencies = ["numpy"]
 
-[project.entry-points."pyfiji.plugins"]
-coloc_quant = "plugin:get_plugins"
+[project.entry-points."fijera.plugins"]
+coloc_quant = "fijera_coloc_quant:get_plugins"
 
 [tool.setuptools]
-py-modules = ["plugin"]
+packages = ["fijera_coloc_quant"]

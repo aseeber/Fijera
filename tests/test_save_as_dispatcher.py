@@ -13,7 +13,7 @@ WHAT THIS FILE GRADES
 2. **`IJ.updateExtension`'s three guards**, each with the case that distinguishes it from the
    other two. The digit guard is the one worth having and it has its own test.
 3. **The rename table is identity on every label the dispatcher composes**, re-grepped from
-   the tree. That is the oracle under `run_with_options`' one untranscribed statement.
+   the tree. That verifies `IJ.convert` leaves all thirteen re-entering labels unchanged.
 4. **The two statements that are provably inert here**, `Roi.endPaste` and `testAbort`, each
    against the grep that says so rather than against a sentence claiming it.
 5. **The re-filing**: why two of the four `File ▸ Save As` refusals stopped naming a writer.
@@ -206,19 +206,18 @@ def test_the_length_guard_is_ij1s_own_number_and_not_a_remembered_one():
 # --------------------------------------------- 3. the rename table the re-entry does not use
 @needs_tree
 def test_the_rename_table_is_identity_on_every_label_the_dispatcher_composes():
-    """`executer.run_with_options` does not transcribe `IJ.convert`, and this is why no row
-    needs it.
+    """`executer.run_with_options` calls `IJ.convert`, and this checks that it leaves every
+    label `IJ.saveAs` composes unchanged.
 
     `IJ.convert` maps retired macro spellings onto current labels. The labels `IJ.saveAs`
     composes are extracted from its own body and checked against the table's **keys**: a
-    label that is not a key is passed through unchanged, so the missing statement cannot
-    change any of them.
+    label that is not a key is passed through unchanged, so `IJ.convert` is identity on
+    every one of them.
 
-    The check that decides it is on the **keys**: a label that is not a key is passed through
-    unchanged. The values are checked too and the answer there is the same, which is worth
-    one assertion rather than a sentence — the two sets being disjoint in *both* directions
-    is a stronger reading than the one the docstring needs, and it is the one that would
-    break first if ij1 ever renamed one of these rows.
+    The values are checked too and the answer there is the same, which is worth one
+    assertion rather than a sentence — the two sets being disjoint in *both* directions is
+    a stronger reading than identity alone, and it is the one that would break first if ij1
+    ever renamed one of these rows.
 
     The near miss is `Results...`: the table maps `"Measurements..."` to `"Results... "`
     **with a trailing space**, and the dispatcher composes it without one. Two different
@@ -234,8 +233,8 @@ def test_the_rename_table_is_identity_on_every_label_the_dispatcher_composes():
     keys = set(re.findall(r'commandTable\.put\("([^"]+)", *"[^"]*"\)', table))
     assert keys, "the rename table was found"
     assert composed & keys == set(), (
-        "a label the dispatcher composes is a key of the rename table, so the untranscribed "
-        "convert() would change it and run_with_options' docstring is wrong")
+        "a label the dispatcher composes is a key of the rename table, so IJ.convert "
+        "would rewrite it on re-entry")
     values = set(re.findall(r'commandTable\.put\("[^"]*", *"([^"]+)"\)', table))
     assert composed & values == set(), "disjoint in the other direction too"
     # The near miss, asserted so that a future reader does not repair the line above by

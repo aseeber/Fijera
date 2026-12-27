@@ -7,7 +7,7 @@ name = "pyfiji-seg-demo"
 version = "0.1.0"
 description = "Nuclei / Cell Segmentation reference plugin for PyFiji"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"
 dependencies = ["numpy"]
 
@@ -15,8 +15,8 @@ dependencies = ["numpy"]
 cellpose = ["cellpose"]
 skimage = ["scikit-image"]
 
-[project.entry-points."pyfiji.plugins"]
-seg_demo = "plugin:get_plugins"
+[project.entry-points."fijera.plugins"]
+seg_demo = "fijera_seg_demo:get_plugins"
 
 [tool.setuptools]
-py-modules = ["plugin"]
+packages = ["fijera_seg_demo"]

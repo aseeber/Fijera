@@ -7,12 +7,12 @@ name = "pyfiji-batch-quant"
 version = "0.1.0"
 description = "Batch Multi-Channel Folder Quantifier reference plugin for PyFiji"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"
 dependencies = ["numpy"]
 
-[project.entry-points."pyfiji.plugins"]
-batch_quant = "plugin:get_plugins"
+[project.entry-points."fijera.plugins"]
+batch_quant = "fijera_batch_quant:get_plugins"
 
 [tool.setuptools]
-py-modules = ["plugin"]
+packages = ["fijera_batch_quant"]

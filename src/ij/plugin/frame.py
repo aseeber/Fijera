@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 from ij._wrap import _Wrapper, unwrap, wrap_roi, wrap_roi_manager
-from pyfiji.ij1 import roi_manager as _ij1_rm
+from pyfiji.ij1 import roi_manager as _ij1_rm, window_manager as _ij1_wm
 
 
 class _StaticOrInstance:
@@ -25,7 +25,13 @@ class RoiManager(_Wrapper):
     getName = _StaticOrInstance()
 
     def __init__(self, show: bool = False) -> None:
-        super().__init__(_ij1_rm.RoiManager(show=show))
+        if isinstance(show, _ij1_rm.RoiManager):
+            super().__init__(show)
+        else:
+            super().__init__(_ij1_rm.RoiManager(show=show))
+
+    def __repr__(self) -> str:
+        return f"ij.RoiManager(count={self._inner.get_count()})"
 
     @staticmethod
     def getInstance() -> RoiManager | None:
@@ -147,8 +153,9 @@ class RoiManager(_Wrapper):
     def save(self, path: str) -> bool:
         return self._inner.save(path)
 
-    def measure(self, imp: Any) -> Any:
-        return self._inner.measure(unwrap(imp))
+    def measure(self, imp: Any = None) -> Any:
+        target = _ij1_wm.WindowManager.current_image if imp is None else unwrap(imp)
+        return self._inner.measure(target)
 
     def close(self) -> None:
         self._inner.close()

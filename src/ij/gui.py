@@ -16,6 +16,9 @@ from ij._wrap import _Wrapper, coerce_color, unwrap, wrap_imp, wrap_roi
 from pyfiji.ij1 import (
     arrow as _ij1_arrow,
     generic_dialog as _ij1_gd,
+    ij as _ij1_ij_mod,
+    image_plus as _ij1_ip,
+    macro as _ij1_macro,
     non_blocking_generic_dialog as _ij1_nbgd,
     overlay as _ij1_overlay,
     plot as _ij1_plot,
@@ -25,14 +28,21 @@ from pyfiji.ij1 import (
     shape_roi as _ij1_shape,
     text_roi as _ij1_text,
     wand as _ij1_wand,
+    window_manager as _ij1_wm,
 )
 
 
 class GenericDialog(_Wrapper):
     """camelCase facade over ``pyfiji.ij1.generic_dialog.GenericDialog``."""
 
-    def __init__(self, title: str, measure: Any = None) -> None:
-        super().__init__(_ij1_gd.GenericDialog(title, measure=measure))
+    def __init__(self, title: str | _ij1_gd.GenericDialog = "", measure: Any = None) -> None:
+        if isinstance(title, _ij1_gd.GenericDialog):
+            super().__init__(title)
+        else:
+            super().__init__(_ij1_gd.GenericDialog(title, measure=measure))
+
+    def __repr__(self) -> str:
+        return f"ij.GenericDialog({self._inner.get_title()!r}, canceled={bool(self._inner.was_canceled)})"
 
     def addNumericField(
         self,
@@ -210,6 +220,18 @@ class Roi(_Wrapper):
     def getFloatBounds(self) -> tuple[float, float, float, float]:
         return self._inner.float_bounds()
 
+    def getXBase(self) -> float:
+        return float(self._inner.float_bounds()[0])
+
+    def getYBase(self) -> float:
+        return float(self._inner.float_bounds()[1])
+
+    def getFloatWidth(self) -> float:
+        return float(self._inner.float_bounds()[2])
+
+    def getFloatHeight(self) -> float:
+        return float(self._inner.float_bounds()[3])
+
     def getType(self) -> int:
         return self._inner.type
 
@@ -218,6 +240,9 @@ class Roi(_Wrapper):
 
     def isArea(self) -> bool:
         return self._inner.is_area()
+
+    def isLine(self) -> bool:
+        return bool(self._inner.is_line())
 
     def getLength(self, cal: Any = None) -> float:
         return self._inner.get_length(unwrap(cal))
@@ -282,6 +307,9 @@ class Roi(_Wrapper):
     def setPosition(self, *args: int) -> None:
         self._inner.set_position(*args)
 
+    def getPosition(self) -> int:
+        return int(self._inner.get_position())
+
     def getCPosition(self) -> int:
         return self._inner.c_position()
 
@@ -293,6 +321,15 @@ class Roi(_Wrapper):
 
     def equals(self, other: Any) -> bool:
         return self._inner.equals(unwrap(other))
+
+    def __repr__(self) -> str:
+        name = self._inner.name
+        if name:
+            return (
+                f"ij.{type(self).__name__}({self._inner.type_as_string()!r}, "
+                f"bounds={self._inner.bounds_rect()!r}, name={name!r})"
+            )
+        return f"ij.{type(self).__name__}({self._inner.type_as_string()!r}, bounds={self._inner.bounds_rect()!r})"
 
 
 class OvalRoi(Roi):
@@ -588,16 +625,22 @@ class Plot(_Wrapper):
 
     def __init__(
         self,
-        title: str,
-        xLabel: str,
-        yLabel: str,
+        title: str | _ij1_plot.Plot = "Plot",
+        xLabel: str = "",
+        yLabel: str = "",
         xValues: Any = None,
         yValues: Any = None,
         flags: Any = None,
     ) -> None:
+        if isinstance(title, _ij1_plot.Plot):
+            super().__init__(title)
+            return
         super().__init__(
             _ij1_plot.Plot(title, xLabel, yLabel, x_values=xValues, y_values=yValues, flags=flags)
         )
+
+    def __repr__(self) -> str:
+        return f"ij.Plot({self._inner.title!r})"
 
     def add(self, type_str: str, xValues: Any, yValues: Any = None) -> None:
         self._inner.add(type_str, xValues, yValues)
@@ -619,6 +662,12 @@ class Plot(_Wrapper):
 
     def addLegend(self, labels: Any, options: str = "auto") -> None:
         self._inner.add_legend(labels, options)
+
+    def setLegend(self, labels: Any, options: str = "") -> None:
+        self._inner.set_legend(labels, options)
+
+    def draw(self) -> None:
+        self._inner.draw()
 
     def addText(self, label: str, x: float, y: float) -> None:
         self._inner.add_text(label, x, y)
@@ -653,7 +702,15 @@ class Plot(_Wrapper):
         return wrap_imp(self._inner.get_image_plus())
 
     def show(self):
-        return self._inner.show()
+        if (
+            _ij1_ip.show_listener is not None
+            or _ij1_macro.is_batch_mode()
+            or _ij1_ij_mod.IJ.is_macro()
+        ):
+            return self._inner.show()
+        imp = self._inner.get_image_plus()
+        _ij1_wm.WindowManager.set_current_image(imp)
+        return None
 
     def makeHighResolution(
         self, title: str, scale: float, antialiasedText: bool = True, showIt: bool = False
@@ -749,15 +806,13 @@ class WaitForUserDialog(_Wrapper):
 
 
 class Overlay(_Wrapper):
-    """camelCase facade over ``list[pyfiji.ij1.roi.Roi]`` and ``pyfiji.ij1.overlay``."""
+    """camelCase facade over ``pyfiji.ij1.overlay.Overlay``."""
 
     def __init__(self, roi: Roi | _ij1_roi.Roi | None = None) -> None:
-        items: list[_ij1_roi.Roi] = []
-        if roi is not None:
-            r = unwrap(roi)
-            if r is not None:
-                items.append(r)
-        super().__init__(items)
+        super().__init__(_ij1_overlay.Overlay(unwrap(roi)))
+
+    def __repr__(self) -> str:
+        return f"ij.Overlay(size={len(self._inner)})"
 
     def add(self, roi: Any, name: str | None = None) -> None:
         r = unwrap(roi)
@@ -767,6 +822,42 @@ class Overlay(_Wrapper):
             _ij1_overlay.add_named(self._inner, r, name)
         else:
             self._inner.append(r)
+
+    def addElement(self, roi: Any) -> None:
+        r = unwrap(roi)
+        if r is not None:
+            self._inner.append(r)
+
+    def contains(self, roi: Any) -> bool:
+        r = unwrap(roi)
+        return any(item is r or item == r for item in self._inner)
+
+    def setStrokeColor(self, color: Any) -> None:
+        c = coerce_color(color)
+        for item in self._inner:
+            item.stroke_color = c
+
+    def setStrokeWidth(self, width: float) -> None:
+        w = float(width)
+        for item in self._inner:
+            item.set_stroke_width(w)
+
+    def setFillColor(self, color: Any) -> None:
+        c = coerce_color(color)
+        for item in self._inner:
+            item.set_fill_color(c)
+
+    def drawLabels(self, b: bool) -> None:
+        if hasattr(self._inner, "draw_labels"):
+            self._inner.draw_labels(bool(b))
+
+    def drawNames(self, b: bool) -> None:
+        if hasattr(self._inner, "draw_names"):
+            self._inner.draw_names(bool(b))
+
+    def drawBackgrounds(self, b: bool) -> None:
+        if hasattr(self._inner, "draw_backgrounds"):
+            self._inner.draw_backgrounds(bool(b))
 
     def size(self) -> int:
         return len(self._inner)

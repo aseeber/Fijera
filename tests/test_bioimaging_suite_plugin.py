@@ -188,13 +188,14 @@ def test_pyproject_metadata_and_lf_only_line_endings():
     pyproject_text = (SUITE_DIR / "pyproject.toml").read_text(encoding="utf-8")
     assert 'name = "pyfiji-bioimaging-suite"' in pyproject_text
     assert 'license = "LicenseRef-MITNC-1.0"' in pyproject_text
-    assert '[project.entry-points."pyfiji.plugins"]' in pyproject_text
-    assert 'bioimaging_suite = "plugin:get_plugins"' in pyproject_text
+    assert '[project.entry-points."fijera.plugins"]' in pyproject_text
+    assert 'bioimaging_suite = "fijera_bioimaging_suite:get_plugins"' in pyproject_text
 
     plugin_text = (SUITE_DIR / "plugin.py").read_text(encoding="utf-8")
     assert plugin_text.startswith('"""NOT A TRANSCRIPTION — ')
 
     files_to_check = [
+        SUITE_DIR / "fijera_bioimaging_suite" / "__init__.py",
         SUITE_DIR / "plugin.py",
         SUITE_DIR / "pyfiji.config",
         SUITE_DIR / "pyproject.toml",

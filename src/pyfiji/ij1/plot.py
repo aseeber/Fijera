@@ -3534,6 +3534,11 @@ class Plot:
             self.set_image_plus(None)
         return plot_window.open_window(self)                  # :1660
 
+    def __repr__(self) -> str:
+        """Concise Python representation."""
+        n_curves = sum(1 for po in self.all_plot_objects if po.type == PlotObject.XY_DATA)
+        return f"<Plot {self.title!r} objects={len(self.all_plot_objects)} curves={n_curves}>"
+
 
 class PlotVirtualStack(VirtualStack):
     """`ij.gui.PlotVirtualStack` (`PlotVirtualStack.java:8-84`) — virtual stack of plots."""

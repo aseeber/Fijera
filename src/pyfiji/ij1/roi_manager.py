@@ -3548,6 +3548,10 @@ class RoiManager:
         else:
             imp.draw()                                            # :2682
 
+    def __repr__(self) -> str:
+        """Concise Python representation."""
+        return f"<RoiManager count={len(self.rois)}>"
+
 
 def _pad_zeros(n: int, digits: int) -> str:
     """`IJ.pad(int, int)` — zero-pad `n` on the left to at least `digits` characters."""

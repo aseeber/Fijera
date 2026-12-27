@@ -1028,6 +1028,64 @@ VK_ESCAPE = 27
 VK_SPACE = 32
 VK_META = 157
 
+#: `IJ.commandTable`, `IJ.java:76`, `:344-399` — 53 retired macro command spellings mapped
+#: onto their current menu labels so legacy macros continue to work.
+COMMAND_TABLE: dict[str, str] = {
+    "New...": "Image...",                                        # :346
+    "Threshold": "Make Binary",                                  # :347
+    "Display...": "Appearance...",                               # :348
+    "Start Animation": "Start Animation [\\]",                   # :349
+    "Convert Images to Stack": "Images to Stack",                # :350
+    "Convert Stack to Images": "Stack to Images",                # :351
+    "Convert Stack to RGB": "Stack to RGB",                      # :352
+    "Convert to Composite": "Make Composite",                    # :353
+    "RGB Split": "Split Channels",                               # :354
+    "RGB Merge...": "Merge Channels...",                         # :355
+    "Channels...": "Channels Tool...",                           # :356
+    "New... ": "Table...",                                       # :357
+    "Arbitrarily...": "Rotate... ",                              # :358
+    "Measurements...": "Results... ",                            # :359
+    "List Commands...": "Find Commands...",                      # :360
+    "Capture Screen ": "Capture Screen",                         # :361
+    "Add to Manager ": "Add to Manager",                         # :362
+    "In": "In [+]",                                              # :363
+    "Out": "Out [-]",                                            # :364
+    "Enhance Contrast": "Enhance Contrast...",                   # :365
+    "XY Coodinates... ": "XY Coordinates... ",                   # :366
+    "Statistics...": "Statistics",                               # :367
+    "Channels Tool... ": "Channels Tool...",                     # :368
+    "Profile Plot Options...": "Plots...",                       # :369
+    "AuPbSn 40 (56K)": "AuPbSn 40",                              # :370
+    "Bat Cochlea Volume (19K)": "Bat Cochlea Volume",            # :371
+    "Bat Cochlea Renderings (449K)": "Bat Cochlea Renderings",   # :372
+    "Blobs (25K)": "Blobs",                                      # :373
+    "Boats (356K)": "Boats",                                     # :374
+    "Cardio (768K, RGB DICOM)": "Cardio (RGB DICOM)",            # :375
+    "Cell Colony (31K)": "Cell Colony",                          # :376
+    "Clown (14K)": "Clown",                                      # :377
+    "Confocal Series (2.2MB)": "Confocal Series",                # :378
+    "CT (420K, 16-bit DICOM)": "CT (16-bit DICOM)",              # :379
+    "Dot Blot (7K)": "Dot Blot",                                 # :380
+    "Embryos (42K)": "Embryos",                                  # :381
+    "Fluorescent Cells (400K)": "Fluorescent Cells",             # :382
+    "Fly Brain (1MB)": "Fly Brain",                              # :383
+    "Gel (105K)": "Gel",                                         # :384
+    "HeLa Cells (1.3M, 48-bit RGB)": "HeLa Cells (48-bit RGB)",  # :385
+    "Leaf (36K)": "Leaf",                                        # :386
+    "Line Graph (21K)": "Line Graph",                            # :387
+    "Mitosis (26MB, 5D stack)": "Mitosis (5D stack)",            # :388
+    "MRI Stack (528K)": "MRI Stack",                             # :389
+    "M51 Galaxy (177K, 16-bits)": "M51 Galaxy (16-bits)",        # :390
+    "Neuron (1.6M, 5 channels)": "Neuron (5 channels)",          # :391
+    "Nile Bend (1.9M)": "Nile Bend",                             # :392
+    "Organ of Corti (2.8M, 4D stack)": "Organ of Corti (4D stack)",  # :393
+    "Particles (75K)": "Particles",                              # :394
+    "T1 Head (2.4M, 16-bits)": "T1 Head (16-bits)",              # :395
+    "T1 Head Renderings (736K)": "T1 Head Renderings",           # :396
+    "TEM Filter (112K)": "TEM Filter",                           # :397
+    "Tree Rings (48K)": "Tree Rings",                            # :398
+}
+
 
 class Ij:
     """The bits of `ij.IJ` a command reaches for.
@@ -1422,6 +1480,19 @@ class Ij:
             raise TypeError(
                 f"IJ.run() takes 1 to 3 positional arguments, got {len(args)}")
         return executer.run_with_options(command, options, imp)
+
+    # -- IJ.convert, IJ.java:341-405 ---------------------------------------
+    def convert(self, command: str) -> str:
+        """`IJ.convert(String)`, `IJ.java:341-405` — convert renamed commands.
+
+        Maps retired macro command names via `COMMAND_TABLE` (`IJ.java:344-399`) so
+        macros using old names continue to work, returning `command` unchanged when
+        it is not in the table (`IJ.java:400-404`).
+        """
+        command2 = COMMAND_TABLE.get(command)                    # :400
+        if command2 is not None:                                 # :401
+            return command2                                      # :402
+        return command                                           # :404
 
     # -- IJ.runMacro, IJ.java:153-166 --------------------------------------
     def run_macro(self, macro, arg=""):

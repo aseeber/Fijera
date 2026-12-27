@@ -35,6 +35,7 @@ import collections
 import copy
 import decimal
 import math
+import sys
 import threading
 
 import numpy as np
@@ -6176,6 +6177,82 @@ class ImagePlus:
         w, h, nC, nZ, nT = self.dimensions()
         return (f"<ImagePlus {self.title!r} {w}x{h} "
                 f"c={nC} z={nZ} t={nT} {self.bit_depth()}-bit>")
+
+    def __enter__(self) -> ImagePlus:
+        """Python context-manager protocol; returns `self`."""
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        """Python context-manager protocol; closes the image on exit."""
+        self.close()
+
+    def __array__(self, dtype=None, copy=None) -> np.ndarray:
+        """NumPy array interface protocol (compatible with NumPy 1.24+ and 2.0+).
+
+        Returns a 2-D `(H, W)` array for single planes, `(N, H, W)` for stacks, and
+        appends a trailing size-3 `uint8` RGB axis for `COLOR_RGB` images.
+        """
+        planes = self.planes
+        if isinstance(planes, ArrayPlanes):
+            arr5d = planes.array
+            nT, nZ, nC, h, w = arr5d.shape
+            if nT == 1 and nZ == 1 and nC == 1:
+                view = arr5d[0, 0, 0]
+            elif nT == 1 and nC == 1:
+                view = arr5d[0, :, 0]
+            elif nZ == 1 and nC == 1:
+                view = arr5d[:, 0, 0]
+            elif nT == 1 and nZ == 1:
+                view = arr5d[0, 0, :]
+            else:
+                try:
+                    view = arr5d.view()
+                    view.shape = (nT * nZ * nC, h, w)
+                except AttributeError as exc:
+                    if copy is False:
+                        raise ValueError(
+                            "Unable to create a zero-copy NumPy view of non-contiguous stack"
+                        ) from exc
+                    view = arr5d.reshape(nT * nZ * nC, h, w)
+        else:
+            if copy is False:
+                raise ValueError(
+                    "Unable to create a zero-copy NumPy view of a virtual/non-array ImagePlus"
+                )
+            nT, nZ, nC, h, w = planes.shape
+            arr5d = np.empty((nT, nZ, nC, h, w), dtype=planes.dtype)
+            for t in range(nT):
+                for z in range(nZ):
+                    for c in range(nC):
+                        arr5d[t, z, c] = planes.plane(t, z, c)
+            if nT == 1 and nZ == 1 and nC == 1:
+                view = arr5d[0, 0, 0]
+            elif nT == 1 and nC == 1:
+                view = arr5d[0, :, 0]
+            elif nZ == 1 and nC == 1:
+                view = arr5d[:, 0, 0]
+            elif nT == 1 and nZ == 1:
+                view = arr5d[0, 0, :]
+            else:
+                view = arr5d.reshape(nT * nZ * nC, h, w)
+
+        if self.image_type == COLOR_RGB:
+            pixels = np.asarray(view, dtype=np.uint32)
+            bytes_view = pixels[..., None].view(np.uint8)
+            view = bytes_view[..., 2::-1] if sys.byteorder == "little" else bytes_view[..., 1:4]
+
+        target_dtype = np.dtype(dtype) if dtype is not None else None
+        if copy is True:
+            return np.array(view, dtype=target_dtype, copy=True)
+        if copy is False:
+            if target_dtype is not None and target_dtype != view.dtype:
+                raise ValueError(
+                    f"Unable to convert ImagePlus dtype {view.dtype} to {target_dtype} with copy=False"
+                )
+            return view
+        if target_dtype is not None and target_dtype != view.dtype:
+            return view.astype(target_dtype)
+        return view
 
 
 def add_image_listener(listener):
