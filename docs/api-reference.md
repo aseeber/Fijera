@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **169** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **215** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -10,21 +10,22 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 
 ## Domain Index
 
-- [Session, I/O & Metadata](#session-io-metadata) (10)
-- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (9)
-- [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (13)
-- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (12)
-- [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (6)
-- [Colocalization](#colocalization) (4)
-- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (5)
-- [Spot Detection & Tracking](#spot-detection-tracking) (3)
+- [Session, I/O & Metadata](#session-io-metadata) (13)
+- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (10)
+- [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (21)
+- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (15)
+- [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
+- [Colocalization](#colocalization) (6)
+- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (11)
+- [Spot Detection & Tracking](#spot-detection-tracking) (12)
 - [3D Morphology, Filtering & Object Analysis](#3d-morphology-filtering-object-analysis) (14)
 - [3D Volumes, Resampling & Projections](#3d-volumes-resampling-projections) (7)
 - [Spectral Unmixing, FRET & Kinetics](#spectral-unmixing-fret-kinetics) (5)
-- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (6)
+- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (7)
 - [Optical Flow, PIV & Elastic Registration](#optical-flow-piv-elastic-registration) (7)
 - [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (5)
-- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (5)
+- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (10)
+- [High-Content Assay QC & Dose-Response](#high-content-assay-qc-dose-response) (6)
 - [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (6)
 - [Kymographs, Profiling & Fiber Orientation](#kymographs-profiling-fiber-orientation) (6)
 - [Denoising & Extended Depth of Field](#denoising-extended-depth-of-field) (5)
@@ -49,10 +50,18 @@ Return the currently active `ImagePlus` (respecting per-thread temp images), or 
 ### `open_image`
 
 ```python
-api.open_image(path: str | os.PathLike, *, virtual: bool = False, level: int = 0) -> ImagePlus
+api.open_image(path: str | os.PathLike[str], *, virtual: bool = False, level: int = 0, scene: int | str | None = None, position: int | str | None = None) -> ImagePlus
 ```
 
-Open an image file or OME-Zarr store from disk and return its `ImagePlus`.
+Open an image file, OME-Zarr store, or remote `.ome.zarr` URL and return its `ImagePlus`.
+
+### `list_scenes`
+
+```python
+api.list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]
+```
+
+Inspect multi-scene / multi-series container files without eagerly reading pixel planes.
 
 ### `inspect_metadata`
 
@@ -61,6 +70,22 @@ api.inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]
 ```
 
 Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
+
+### `open_ome_zarr_plate`
+
+```python
+api.open_ome_zarr_plate(path: str | os.PathLike[str], *, row: str | None = None, column: str | None = None, field: int | str = 0, level: int = 0) -> dict[str, ImagePlus] | ImagePlus
+```
+
+Open an OME-Zarr HCS plate (single well when `row` & `column` given, else mapping).
+
+### `save_ome_zarr_plate`
+
+```python
+api.save_ome_zarr_plate(wells: Mapping[tuple[str, str] | str, Sequence[ImagePlus] | Mapping[str | int, ImagePlus] | ImagePlus], path: str | os.PathLike[str], *, plate_name: str = 'plate', zarr_format: int = 2, pyramid_levels: int = 1, overwrite: bool = True) -> pathlib.Path
+```
+
+Write a mapping of plate wells (`'B03'` or `('B', '3')`) as an OME-Zarr HCS plate.
 
 ### `save_ome_tiff`
 
@@ -105,10 +130,10 @@ Save an `ImagePlus` or NumPy array as an NRRD (`NRRD0004`, `.nrrd`) file.
 ### `batch_process`
 
 ```python
-api.batch_process(input_dir: str | os.PathLike[str], *, macro_path: str | os.PathLike[str] | None = None, eval_code: str | None = None, script_path: str | os.PathLike[str] | None = None, run_command: str | None = None, macro_arg: str | None = None, pattern: str = '*.tif*', recursive: bool = False, out_dir: str | os.PathLike[str] | None = None, output_format: str | None = None, pyramid_levels: int = 1, zarr_format: int = 2, downsample_mode: str = 'mean', virtual: bool = False, continue_on_error: bool = True, write_summary: bool = False, report_path: str | os.PathLike[str] | None = None, qc_report_path: str | os.PathLike[str] | None = None, dry_run: bool = False, resume: bool = False, collect_results: bool = False, results_csv_path: str | os.PathLike[str] | None = None) -> dict[str, Any]
+api.batch_process(input_dir: str | os.PathLike[str], *, macro_path: str | os.PathLike[str] | None = None, eval_code: str | None = None, script_path: str | os.PathLike[str] | None = None, run_command: str | None = None, macro_arg: str | None = None, pattern: str = '*.tif*', recursive: bool = False, out_dir: str | os.PathLike[str] | None = None, output_format: str | None = None, pyramid_levels: int = 1, zarr_format: int = 2, downsample_mode: str = 'mean', virtual: bool = False, continue_on_error: bool = True, write_summary: bool = False, report_path: str | os.PathLike[str] | None = None, qc_report_path: str | os.PathLike[str] | None = None, dry_run: bool = False, resume: bool = False, collect_results: bool = False, results_csv_path: str | os.PathLike[str] | None = None, workers: int | str = 1, max_tasks_per_child: int | None = None, limit: int | None = None, pipeline_path: str | os.PathLike[str] | None = None, pipeline_vars: Mapping[str, Any] | None = None, fn: Callable[..., Any] | None = None, params: Mapping[str, Any] | None = None, methods_path: str | os.PathLike[str] | None = None, quarep_report_path: str | os.PathLike[str] | None = None, progress: bool | Callable[[int, int, pathlib.Path, str], None] = False, quiet: bool = False) -> dict[str, Any]
 ```
 
-Run a macro, `--eval` snippet, `.py` script, or command headlessly across `input_dir`.
+Run a macro, `--eval` snippet, `.py` script, pipeline, or callable headlessly across `input_dir`.
 
 ### `run`
 
@@ -129,6 +154,14 @@ api.to_numpy(imp: ImagePlus, *, copy: bool = False, hyperstack: bool = False, sl
 ```
 
 Return a NumPy view (or copy) of `imp`'s pixel buffer.
+
+### `to_dask`
+
+```python
+api.to_dask(imp: ImagePlus, *, chunks: str | tuple[int, ...] = 'auto', hyperstack: bool = True) -> Any
+```
+
+Wrap `imp` as a `dask.array.Array` (lazy per-plane reads for virtual stacks).
 
 ### `from_numpy`
 
@@ -241,23 +274,23 @@ Apply `Roi`s or a 2D integer label mask onto `imp.overlay` non-destructively.
 ### `to_napari_layer`
 
 ```python
-api.to_napari_layer(imp: ImagePlus, *, hyperstack: bool = False) -> tuple[np.ndarray, dict[str, Any], str]
+api.to_napari_layer(obj: Any, *, layer_type: str | None = None, hyperstack: bool = False, lazy: bool = False, **kwargs: Any) -> tuple[Any, dict[str, Any], str]
 ```
 
-Return a Napari-compatible `(data, kwargs, "image")` layer-data tuple for `imp`.
+Return a Napari-compatible `(data, kwargs, layer_type)` tuple.
 
 ### `from_napari_layer`
 
 ```python
-api.from_napari_layer(data: np.ndarray, metadata: Mapping[str, Any] | None = None, *, title: str | None = None) -> ImagePlus
+api.from_napari_layer(data: Any, metadata: Mapping[str, Any] | None = None, *, layer_type: str = 'image', title: str | None = None) -> Any
 ```
 
-Reconstruct a calibrated `ImagePlus` from Napari layer `data` and `metadata`/`kwargs`.
+Reconstruct PyFiji objects from a Napari `(data, metadata, layer_type)` payload.
 
 ### `to_xarray`
 
 ```python
-api.to_xarray(imp: ImagePlus, *, hyperstack: bool = True)
+api.to_xarray(imp: ImagePlus, *, hyperstack: bool = True, lazy: bool = False)
 ```
 
 Convert `imp` to an `xarray.DataArray` with calibrated coordinates and metadata.
@@ -269,6 +302,70 @@ api.from_xarray(da: Any, *, title: str | None = None) -> ImagePlus
 ```
 
 Reconstruct a calibrated `ImagePlus` from an `xarray.DataArray`.
+
+### `load_rois`
+
+```python
+api.load_rois(path: str | os.PathLike[str]) -> list[Roi]
+```
+
+Load an ImageJ `.roi` file or `.zip` ROI archive into a list of `Roi` objects.
+
+### `save_rois`
+
+```python
+api.save_rois(rois: Roi | Iterable[Roi | None], path: str | os.PathLike[str]) -> pathlib.Path
+```
+
+Save one `Roi` to `.roi` or multiple `Roi`s to a `.zip` ROI archive.
+
+### `rois_to_geojson`
+
+```python
+api.rois_to_geojson(rois: Any, *, properties: Sequence[Mapping[str, Any]] | None = None, object_type: str = 'annotation', classification: str | Mapping[str, Any] | None = None) -> dict[str, Any]
+```
+
+Convert `Roi`s, `Overlay`, or `RoiManager` into a QuPath-compatible GeoJSON FeatureCollection.
+
+### `geojson_to_rois`
+
+```python
+api.geojson_to_rois(geojson_or_path: Mapping[str, Any] | str | os.PathLike[str]) -> list[Roi]
+```
+
+Parse a GeoJSON FeatureCollection (dict, string, or `.geojson` path) into `Roi` objects.
+
+### `labels_to_geojson`
+
+```python
+api.labels_to_geojson(labels: np.ndarray | ImagePlus, *, properties: Mapping[int, Mapping[str, Any]] | None = None, object_type: str = 'cell', classification: str | Mapping[str, Any] | None = None, simplify_tolerance: float = 0.0) -> dict[str, Any]
+```
+
+Vectorize a 2D integer label image into a QuPath-compatible GeoJSON FeatureCollection.
+
+### `load_cellpose_seg`
+
+```python
+api.load_cellpose_seg(path: str | os.PathLike[str]) -> dict[str, Any]
+```
+
+Load a Cellpose `*_seg.npy` segmentation payload (masks, flows, outlines, ROIs).
+
+### `open_ome_zarr_labels`
+
+```python
+api.open_ome_zarr_labels(zarr_path: str | os.PathLike[str], *, name: str | None = None, level: int = 0) -> tuple[np.ndarray, dict[str, Any]]
+```
+
+Read an OME-Zarr label group `<zarr_path>/labels/<name>` returning `(labels, metadata)`.
+
+### `save_ome_zarr_labels`
+
+```python
+api.save_ome_zarr_labels(labels: np.ndarray | ImagePlus, zarr_path: str | os.PathLike[str], *, name: str = 'labels', colors: Mapping[int, tuple[int, ...] | Sequence[int] | str] | None = None, properties: Sequence[Mapping[str, Any]] | Mapping[int, Mapping[str, Any]] | None = None, zarr_format: int | None = None, pyramid_levels: int = 1, overwrite: bool = True) -> pathlib.Path
+```
+
+Write an integer segmentation mask under `<zarr_path>/labels/<name>` in OME-Zarr NGFF layout.
 
 ### `results_to_dicts`
 
@@ -349,10 +446,34 @@ Build a `(H, W, 3)` `uint8` RGB contact sheet from `ImagePlus` or NumPy arrays.
 ### `export_qc_report`
 
 ```python
-api.export_qc_report(images_or_summary: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any], output_path: str | os.PathLike[str], *, title: str = 'PyFiji QC Report', include_montage: bool = True, include_histograms: bool = True, include_bids_json: bool = False, images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None, metadata: Mapping[str, Any] | None = None) -> pathlib.Path
+api.export_qc_report(images_or_summary: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any], output_path: str | os.PathLike[str], *, title: str = 'PyFiji QC Report', include_montage: bool = True, include_histograms: bool = True, include_bids_json: bool = False, images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None, metadata: Mapping[str, Any] | None = None, plate_values: Mapping[str, float] | None = None) -> pathlib.Path
 ```
 
 Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar).
+
+### `build_plate_heatmap_svg`
+
+```python
+api.build_plate_heatmap_svg(well_values: Mapping[str, float], *, rows: int = 8, cols: int = 12, title: str = 'Plate Heatmap', width: int = 480, height: int = 320) -> str
+```
+
+Render an inline SVG well-plate heatmap (96/384 wells) from a mapping of well IDs to floats.
+
+### `show_notebook`
+
+```python
+api.show_notebook(imp: Any, *, interactive: bool = False, max_width: int = 512) -> Any
+```
+
+Display `imp` (or an array/table/ROI/pipeline) in a notebook or return a rich HTML/widget wrapper.
+
+### `record_provenance`
+
+```python
+api.record_provenance(title: str = 'Fijera Analysis', *, steps: Iterable[str | Mapping[str, Any]] | None = None, report_path: str | os.PathLike[str] | None = None, methods_path: str | os.PathLike[str] | None = None) -> Any
+```
+
+Return a provenance context manager that records `api.*` calls and emits reproducibility bundles.
 
 ### `session_info`
 
@@ -446,10 +567,26 @@ api.validate_pipeline(spec: str | os.PathLike[str] | Mapping[str, Any], *, varia
 
 Validate a pipeline spec and return a list of problem descriptions (empty if valid).
 
+### `run_macro`
+
+```python
+api.run_macro(code_or_path: str | os.PathLike[str], arg: str = '', *, strict: bool = True) -> dict[str, Any]
+```
+
+Execute an ImageJ `.ijm` macro string or file headlessly and return a structured result.
+
+### `debug_macro`
+
+```python
+api.debug_macro(code_or_path: str | os.PathLike[str], arg: str = '', *, mode: str | int = 'trace', breakpoints: Iterable[int] | None = None, watch: Iterable[str] | None = None, commands: Iterable[Any] | None = None, step_callback: Callable[..., Any] | None = None, max_steps: int | None = None) -> dict[str, Any]
+```
+
+Run a headless `MacroDebugger` session over macro code or a `.ijm` file.
+
 ### `run_pipeline`
 
 ```python
-api.run_pipeline(spec: str | os.PathLike[str] | Mapping[str, Any], *, variables: Mapping[str, Any] | None = None, dry_run: bool = False, report_path: str | os.PathLike[str] | None = None, release_intermediates: bool = False)
+api.run_pipeline(spec: str | os.PathLike[str] | Mapping[str, Any], *, variables: Mapping[str, Any] | None = None, dry_run: bool = False, report_path: str | os.PathLike[str] | None = None, methods_path: str | os.PathLike[str] | None = None, quarep_report_path: str | os.PathLike[str] | None = None, release_intermediates: bool = False)
 ```
 
 Validate and execute a declarative pipeline headlessly.
@@ -489,6 +626,22 @@ api.costes_threshold(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, m
 ```
 
 Estimate Costes (2004) automatic thresholds `(t1, t2, slope, intercept)`.
+
+### `colocalize_by_label`
+
+```python
+api.colocalize_by_label(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, labels: ImagePlus | np.ndarray, *, threshold1: float = 0.0, threshold2: float = 0.0) -> list[dict[str, Any]]
+```
+
+Compute per-object Pearson and Manders colocalization metrics inside labeled instances.
+
+### `object_colocalize`
+
+```python
+api.object_colocalize(labels_a: ImagePlus | np.ndarray, labels_b: ImagePlus | np.ndarray, *, max_distance: float = 5.0, n_permutations: int = 0, seed: int = 0, bounds: tuple[float, ...] | None = None) -> dict[str, Any]
+```
+
+Compute object-based nearest-neighbor & overlap colocalization with optional Monte Carlo CSR p-value.
 
 ## Deconvolution & Shading Correction
 
@@ -534,6 +687,54 @@ api.shading_correction(image: np.ndarray | ImagePlus, *, flatfield: np.ndarray |
 
 Correct uneven illumination by darkfield subtraction and flatfield division.
 
+### `OpticalQCResult`
+
+```python
+api.OpticalQCResult(fwhm_xy: tuple[float, float], fwhm_z: float | None, asymmetry: float, tilt_deg: float, abbe_lateral_expected: float, abbe_axial_expected: float | None, abbe_ratio_xy: float, abbe_ratio_z: float | None, n_beads: int, psf: np.ndarray, unit: str) -> None
+```
+
+Empirical PSF quality-control summary from sub-diffraction bead measurements.
+
+### `estimate_psf_from_beads`
+
+```python
+api.estimate_psf_from_beads(image: ImagePlus | np.ndarray, *, wavelength_nm: float = 520.0, na: float = 1.4, ri: float = 1.515, bead_diameter_um: float = 0.1, patch_radius: tuple[int, ...] | int = 7, threshold: float | None = None, pixel_size_um: float | None = None, z_step_um: float | None = None) -> OpticalQCResult
+```
+
+Measure lateral/axial PSF FWHM, empirical PSF stack, and diffraction ratio from sub-resolution beads.
+
+### `calibrate_chromatic_shift`
+
+```python
+api.calibrate_chromatic_shift(reference_ch: ImagePlus | np.ndarray, moving_ch: ImagePlus | np.ndarray, *, model: str = 'affine', threshold: float | None = None, max_pair_distance: float = 10.0) -> dict[str, Any]
+```
+
+Estimate chromatic shift (`translation` or `affine`) between multi-color bead channels.
+
+### `apply_chromatic_correction`
+
+```python
+api.apply_chromatic_correction(data: ImagePlus | np.ndarray | Sequence[Any], transform: Mapping[str, Any], *, channels: Sequence[int] | None = None) -> Any
+```
+
+Apply a calibrated chromatic-shift transform to an image, `ImagePlus`, or `(y, x)` point list.
+
+### `deconvolve_hyperstack`
+
+```python
+api.deconvolve_hyperstack(imp: ImagePlus, psfs: np.ndarray | Sequence[np.ndarray] | Mapping[int, np.ndarray], *, method: str = 'rl', iterations: int = 15, balance: float = 0.01, **kwargs: Any) -> ImagePlus
+```
+
+Deconvolve each channel/timepoint 3D Z-volume of a `(T, Z, C, Y, X)` `ImagePlus`.
+
+### `correct_z_attenuation`
+
+```python
+api.correct_z_attenuation(imp: ImagePlus | np.ndarray, *, method: str = 'exponential', reference_slice: int = 0) -> ImagePlus | np.ndarray
+```
+
+Correct depth-dependent intensity attenuation across Z slices.
+
 ## Spot Detection & Tracking
 
 LoG/DoG spot detection and optimal Linear Assignment Problem (LAP) tracking.
@@ -541,7 +742,7 @@ LoG/DoG spot detection and optimal Linear Assignment Problem (LAP) tracking.
 ### `detect_spots`
 
 ```python
-api.detect_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', subpixel: bool = True, min_separation: float | None = None, is_3d: bool = False)
+api.detect_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', subpixel: bool = True, min_separation: float | None = None, is_3d: bool = False, channel: int | None = None, use_calibration: bool = True, voxel_size: tuple[float, float, float] | None = None)
 ```
 
 Detect bright 2D/3D spots across an image, volume, or time-lapse stack.
@@ -549,7 +750,7 @@ Detect bright 2D/3D spots across an image, volume, or time-lapse stack.
 ### `link_tracks`
 
 ```python
-api.link_tracks(spots: list[Any], *, max_distance: float = 10.0, max_gap_frames: int = 0, max_gap_distance: float | None = None, min_track_length: int = 1)
+api.link_tracks(spots: list[Any], *, max_distance: float = 10.0, max_gap_frames: int = 0, max_gap_distance: float | None = None, min_track_length: int = 1, allow_splits: bool = False, allow_merges: bool = False, max_split_distance: float | None = None, max_merge_distance: float | None = None, spacing: tuple[float, float, float] | None = None)
 ```
 
 Link detected `Spot`s across frames into optimal `Track` trajectories.
@@ -557,10 +758,82 @@ Link detected `Spot`s across frames into optimal `Track` trajectories.
 ### `track_spots`
 
 ```python
-api.track_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', max_distance: float = 10.0, max_gap_frames: int = 0, min_track_length: int = 2, subpixel: bool = True, is_3d: bool = False)
+api.track_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', max_distance: float = 10.0, max_gap_frames: int = 0, min_track_length: int = 2, subpixel: bool = True, is_3d: bool = False, channel: int | None = None, use_calibration: bool = True, voxel_size: tuple[float, float, float] | None = None)
 ```
 
 Detect spots in `image` and link them into tracks in one call.
+
+### `compute_msd`
+
+```python
+api.compute_msd(track: Any, max_lag: int | None = None, dt: float = 1.0, pixel_size: float = 1.0) -> tuple[np.ndarray, np.ndarray]
+```
+
+Compute time-averaged Mean Squared Displacement `(lags, msd)` for a `Track`.
+
+### `fit_msd`
+
+```python
+api.fit_msd(lags: np.ndarray | Sequence[float], msd: np.ndarray | Sequence[float], *, dim: int = 2, max_lag_fraction: float = 0.5) -> dict[str, Any]
+```
+
+Fit anomalous diffusion `MSD(t) = 2 * dim * D_alpha * t^alpha` and return fit parameters.
+
+### `classify_track_motion`
+
+```python
+api.classify_track_motion(track: Any, *, dt: float = 1.0, pixel_size: float = 1.0, dim: int = 2) -> dict[str, Any]
+```
+
+Classify a `Track` into `'confined'`, `'diffusive'`, or `'directed'` motion from MSD & confinement.
+
+### `export_trackmate_xml`
+
+```python
+api.export_trackmate_xml(tracks: list[Any], path: str | os.PathLike[str], *, pixel_size: float = 1.0, dt: float = 1.0, space_units: str = 'pixel', time_units: str = 'frame') -> pathlib.Path
+```
+
+Write tracked particles to a TrackMate-compatible XML file.
+
+### `import_trackmate_xml`
+
+```python
+api.import_trackmate_xml(path: str | os.PathLike[str]) -> tuple[list[Any], dict[str, Any]]
+```
+
+Parse a TrackMate XML file back into `(tracks, metadata)`.
+
+### `export_tracks_csv`
+
+```python
+api.export_tracks_csv(tracks: list[Any], path: str | os.PathLike[str]) -> pathlib.Path
+```
+
+Export tracked spots and track IDs to a flat CSV file.
+
+### `tracks_to_results_table`
+
+```python
+api.tracks_to_results_table(tracks: list[Any], rt: ResultsTable | None = None) -> ResultsTable
+```
+
+Populate a `ResultsTable` with per-spot coordinates and summary track statistics.
+
+### `tracks_to_rois`
+
+```python
+api.tracks_to_rois(tracks: Sequence[Any], *, color_by: str = 'track') -> list[Roi]
+```
+
+Convert `Track` trajectories into polyline `Roi` overlays.
+
+### `render_tracks_rgb`
+
+```python
+api.render_tracks_rgb(imp: ImagePlus | np.ndarray, tracks: Sequence[Any], *, frame_t: int | None = None, tail_length: int | None = None) -> np.ndarray
+```
+
+Render `tracks` overlaid onto `imp` as an `(H, W, 3)` `uint8` RGB preview.
 
 ## 3D Morphology, Filtering & Object Analysis
 
@@ -834,6 +1107,14 @@ api.register_rigid_stack(stack: Any, *, reference_index: int = 0, angle_range: t
 
 Rigidly align a `(T, Y, X)` NumPy stack or multi-slice `ImagePlus` onto `reference_index`.
 
+### `register_volume_timelapse`
+
+```python
+api.register_volume_timelapse(imp: ImagePlus, *, reference: str = 'first', channel: int = 1, upsample_factor: int = 10) -> tuple[ImagePlus, list[tuple[float, float, float]]]
+```
+
+Rigidly register a 3D+T `ImagePlus` volume timelapse across time using 3D phase correlation.
+
 ## Optical Flow, PIV & Elastic Registration
 
 Dense Lucas-Kanade/Horn-Schunck flow, PIV cross-correlation, kinematics, and elastic stack alignment.
@@ -981,6 +1262,98 @@ api.ripley_k(points: np.ndarray, radii: Sequence[float] | np.ndarray, *, bounds:
 ```
 
 Compute border-corrected Ripley's `K(r)` and Besag's `L(r) - r`.
+
+### `ripley_k_cross`
+
+```python
+api.ripley_k_cross(points_a: np.ndarray, points_b: np.ndarray, radii: Sequence[float] | np.ndarray, *, bounds: tuple[float, float, float, float]) -> tuple[np.ndarray, np.ndarray]
+```
+
+Compute bivariate Ripley cross-K `(K_AB(r), L_AB(r) - r)` between two 2D point patterns.
+
+### `relate_objects`
+
+```python
+api.relate_objects(parent_labels: ImagePlus | np.ndarray, child_labels: ImagePlus | np.ndarray, *, min_overlap: float = 0.5) -> dict[str, Any]
+```
+
+Relate child objects (e.g., nuclei) to parent objects (e.g., cells) by overlap.
+
+### `assign_spots_to_cells`
+
+```python
+api.assign_spots_to_cells(spots: Sequence[Any] | np.ndarray, cell_labels: ImagePlus | np.ndarray, *, nuclei_labels: ImagePlus | np.ndarray | None = None, max_distance: float = 0.0) -> list[dict[str, Any]]
+```
+
+Assign spot coordinates / `Spot` objects to segmented cells (and optional nuclear vs cytoplasmic compartments).
+
+### `measure_objects`
+
+```python
+api.measure_objects(image: ImagePlus | np.ndarray, labels: ImagePlus | np.ndarray, *, channels: Sequence[int] | None = None, channel_names: Sequence[str] | None = None, background_method: str | None = None, background_radius: float = 50.0, radial_shells: int = 0, measure_neighbors: bool = True, spacing: tuple[float, ...] | None = None, as_dataframe: bool = False, as_anndata: bool = False) -> list[dict[str, Any]] | Any
+```
+
+Measure per-object morphology, multi-channel intensity, radial shells, and spatial neighbors.
+
+### `to_anndata`
+
+```python
+api.to_anndata(rows: Sequence[Mapping[str, Any]], *, feature_cols: Sequence[str] | None = None, obs_cols: Sequence[str] | None = None) -> Any
+```
+
+Convert single-cell measurement rows to an `anndata.AnnData` (optional dependency).
+
+## High-Content Assay QC & Dose-Response
+
+Plate metadata parsing, hierarchical replicate aggregation, Z'/SSMD quality control, and 4PL curve fitting.
+
+### `parse_plate_metadata`
+
+```python
+api.parse_plate_metadata(paths_or_names: Sequence[str | os.PathLike[str]], *, pattern: str | None = None, well_map: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]
+```
+
+Extract well, plate, field, channel, and experimental metadata from filenames or paths.
+
+### `summarize_replicates`
+
+```python
+api.summarize_replicates(rows: Sequence[Mapping[str, Any]], *, value_col: str, replicate_col: str = 'replicate', condition_col: str = 'condition') -> dict[str, Any]
+```
+
+Aggregate technical replicates into biological replicate summaries and ICC.
+
+### `z_prime_factor`
+
+```python
+api.z_prime_factor(positive_controls: Sequence[float] | np.ndarray, negative_controls: Sequence[float] | np.ndarray, *, robust: bool = False) -> float
+```
+
+Compute assay Z'-factor (or robust MAD-based Z'-factor when `robust=True`).
+
+### `ssmd`
+
+```python
+api.ssmd(positive_controls: Sequence[float] | np.ndarray, negative_controls: Sequence[float] | np.ndarray, *, robust: bool = False) -> float
+```
+
+Compute Strictly Standardized Mean Difference (SSMD) between positive and negative controls.
+
+### `compare_conditions`
+
+```python
+api.compare_conditions(rows: Sequence[Mapping[str, Any]], *, value_col: str, condition_col: str = 'condition', control: str | None = None, replicate_col: str | None = None, method: str = 'welch', correction: str = 'bh') -> list[dict[str, Any]]
+```
+
+Run statistical condition comparisons (Welch t, Mann-Whitney U, or permutation) with multiple-testing correction.
+
+### `fit_dose_response_4pl`
+
+```python
+api.fit_dose_response_4pl(doses: Sequence[float] | np.ndarray, responses: Sequence[float] | np.ndarray) -> dict[str, Any]
+```
+
+Fit a 4-parameter logistic (4PL) dose-response curve returning `bottom`, `top`, `ec50`, `hill`, and `r2`.
 
 ## Single-Molecule Localization Microscopy (SMLM)
 

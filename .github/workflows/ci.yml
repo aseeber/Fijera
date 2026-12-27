@@ -520,7 +520,23 @@ jobs:
             tests/test_sample_images_smoke.py \
             tests/test_ij_path.py \
             tests/test_smfret_port_run.py \
-            tests/test_redaction.py
+            tests/test_redaction.py \
+            tests/test_ij_convert.py \
+            tests/test_streaming_io.py \
+            tests/test_scripting_unified.py \
+            tests/test_plugins_coinstall.py \
+            tests/test_display_jupyter.py \
+            tests/test_multiscene_ngff05.py \
+            tests/test_batch_parallel_provenance.py \
+            tests/test_doctor_debugger.py \
+            tests/test_annotations_interop.py \
+            tests/test_single_cell_assay_qc.py \
+            tests/test_optics_tracking.py \
+            tests/test_kernel_speedups_parity.py \
+            tests/test_layerb_scipy_accel.py \
+            tests/test_containers_hpc.py \
+            tests/test_plugin_scaffold.py \
+            tests/test_cli_tiers1_3.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

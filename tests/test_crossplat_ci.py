@@ -386,6 +386,23 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_ij_path.py",
     "tests/test_smfret_port_run.py",
     "tests/test_redaction.py",
+    # Stage 28 (batch/tiers-1-3): 16 pure-offline zero-Qt Tier 1-3 suites (404 -> 420).
+    "tests/test_ij_convert.py",
+    "tests/test_streaming_io.py",
+    "tests/test_scripting_unified.py",
+    "tests/test_plugins_coinstall.py",
+    "tests/test_display_jupyter.py",
+    "tests/test_multiscene_ngff05.py",
+    "tests/test_batch_parallel_provenance.py",
+    "tests/test_doctor_debugger.py",
+    "tests/test_annotations_interop.py",
+    "tests/test_single_cell_assay_qc.py",
+    "tests/test_optics_tracking.py",
+    "tests/test_kernel_speedups_parity.py",
+    "tests/test_layerb_scipy_accel.py",
+    "tests/test_containers_hpc.py",
+    "tests/test_plugin_scaffold.py",
+    "tests/test_cli_tiers1_3.py",
 )
 
 
@@ -580,7 +597,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 25 (Waves 116-119) admitted 5 fast cross-platform 0-skip suites (386 -> 391).
     # Stage 26 (Waves 120-123) admitted 9 fast cross-platform 0-skip suites (391 -> 400).
     # Stage 27 (v0.7.0 closeout, R4 Phase 3) admitted 4 fast cross-platform 0-skip suites (400 -> 404).
-    assert len(files) >= 404, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 28 (batch/tiers-1-3) admitted 16 pure-offline zero-Qt Tier 1-3 suites (404 -> 420).
+    assert len(files) >= 420, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

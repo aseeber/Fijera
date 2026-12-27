@@ -1921,6 +1921,7 @@ def run_pipeline(
     from pyfiji.ext.reproducibility import (
         _record_provenance_step,
         export_report as _export_quarep_report,
+        suppress_provenance_steps as _suppress_provenance_steps,
         write_methods_bundle as _write_methods_bundle,
     )
 
@@ -1949,7 +1950,10 @@ def run_pipeline(
                     input_checksums[str(p)] = sha
 
             try:
-                step_val = _execute_step_handler(step, res_inputs, res_params, res_output, ctx)
+                with _suppress_provenance_steps():
+                    step_val = _execute_step_handler(
+                        step, res_inputs, res_params, res_output, ctx
+                    )
             except Exception as exc:
                 step_ms = round((time.perf_counter() - step_start) * 1000.0, 3)
                 step_records.append({

@@ -45,7 +45,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3")
+VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3", "scale")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1578,6 +1578,207 @@ def run_all_benchmarks(*, suite: str = "default", include_scaling: bool = False)
     return payload
 
 
+def _bench_scale_2d(size: int) -> ApiBenchRow:
+    """Benchmark 2D `(size, size)` Layer-A kernels (blur, rolling ball, median, EDM, particles)."""
+    from pyfiji import api
+    from pyfiji.ij1.background_subtracter import BackgroundSubtracter
+    from pyfiji.ij1.edm import EDM
+    from pyfiji.ij1.gaussian_blur import GaussianBlur
+    from pyfiji.ij1.particle_analyzer import ParticleAnalyzer
+    from pyfiji.ij1.rank_filters import RankFilters
+    from pyfiji.ij1.results_table import ResultsTable
+
+    rng = np.random.default_rng(100 + size)
+    yy, xx = np.mgrid[0:size, 0:size]
+    base_f32 = (20.0 + 180.0 * (((yy // 32 + xx // 32) % 2) == 0)).astype(np.float32)
+    base_f32 += rng.normal(0.0, 5.0, size=(size, size)).astype(np.float32)
+    base_f32 = np.clip(base_f32, 0.0, 255.0).astype(np.float32)
+
+    step = 64 if size <= 1024 else 128
+    bin_u8 = np.where(
+        (yy % step > step // 4)
+        & (yy % step < (3 * step) // 4)
+        & (xx % step > step // 4)
+        & (xx % step < (3 * step) // 4),
+        255,
+        0,
+    ).astype(np.uint8)
+    imp_f32 = api.from_numpy(base_f32.copy(), title=f"scale_{size}_f32")
+    imp_u8 = api.from_numpy(bin_u8.copy(), title=f"scale_{size}_u8")
+
+    rf_radius = 2 if size <= 1024 else 1
+    t0 = time.perf_counter()
+
+    gb = GaussianBlur()
+    gb.blur_gaussian(imp_f32.duplicate().processor(), 1.5)
+
+    bg = BackgroundSubtracter()
+    bg.setup("rolling=25", imp_f32)
+    bg.run(imp_f32.duplicate().processor())
+
+    rf = RankFilters()
+    rf.setup(f"median radius={rf_radius}", imp_u8)
+    rf.run(imp_u8.duplicate().processor())
+
+    EDM().to_edm(imp_u8.duplicate().processor())
+
+    rt = ResultsTable()
+    ParticleAnalyzer(rt=rt, min_size=16.0).analyze(imp_u8)
+
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+
+    # Measure peak memory separately from the timed pass so tracemalloc hooks do not
+    # distort pure-Python RankFilters/EDM pixel-loop wall time at 2048x2048.
+    tracemalloc.start()
+    gb.blur_gaussian(imp_f32.duplicate().processor(), 1.5)
+    bg.run(imp_f32.duplicate().processor())
+    ParticleAnalyzer(rt=ResultsTable(), min_size=16.0).analyze(imp_u8)
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    mpix = (size * size) / 1e6
+    mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
+    return ApiBenchRow(
+        name=f"scale_2d_{size}x{size}",
+        operation="2D Layer-A kernels (blur/rolling-ball/median/EDM/particles)",
+        wall_ms=wall_ms,
+        throughput=f"{mp_per_s:.2f} MP/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"{size}x{size} px, particles={rt.size()}",
+    )
+
+
+def _bench_scale_3d_volume() -> ApiBenchRow:
+    """Benchmark 3D `64x512x512` gaussian_filter_3d, label_objects_3d, and distance_transform_3d."""
+    from pyfiji import api
+    from pyfiji.ext.morphology3d import gaussian_filter_3d
+
+    shape = (64, 512, 512)
+    rng = np.random.default_rng(303)
+    vol_f32 = rng.uniform(0.0, 10.0, size=shape).astype(np.float32)
+    mask_u8 = np.zeros(shape, dtype=np.uint8)
+    for zc in (16, 32, 48):
+        for yc in (128, 256, 384):
+            for xc in (128, 256, 384):
+                mask_u8[zc - 4 : zc + 5, yc - 8 : yc + 9, xc - 8 : xc + 9] = 255
+    vol_f32 += mask_u8.astype(np.float32) * 0.5
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+
+    filtered = gaussian_filter_3d(vol_f32, sigma=(1.0, 1.5, 1.5))
+    _labels, n_obj = api.label_objects_3d(mask_u8, connectivity=6)
+    edt = api.distance_transform_3d(mask_u8, spacing=(2.0, 1.0, 1.0))
+
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    mvox = (shape[0] * shape[1] * shape[2]) / 1e6
+    mvox_s = mvox / max(wall_ms / 1000.0, 1e-9)
+    return ApiBenchRow(
+        name="scale_3d_64x512x512",
+        operation="3D blur + CCL + anisotropic EDT",
+        wall_ms=wall_ms,
+        throughput=f"{mvox_s:.2f} MVox/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"64x512x512, objects={n_obj}, edt_max={float(edt.max()):.1f}, filtered_shape={tuple(filtered.shape)}",
+    )
+
+
+def _bench_scale_virtual_streaming() -> ApiBenchRow:
+    """Benchmark TiffVirtualStack + ZarrVirtualStack lazy access and streaming OME-TIFF export."""
+    from pyfiji import api
+    from pyfiji.ext.virtual_stack import ZarrVirtualStack, open_virtual_tiff
+
+    vol = np.arange(32 * 512 * 512, dtype=np.uint16).reshape(32, 512, 512)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = pathlib.Path(tmp)
+        tiff_in = tmp_path / "stack_32x512.tif"
+        zarr_in = tmp_path / "stack_32x512.ome.zarr"
+        ome_out = tmp_path / "streamed_out.ome.tiff"
+
+        tifffile.imwrite(tiff_in, vol)
+        api.save_ome_zarr(api.from_numpy(vol, title="zsrc"), zarr_in)
+
+        tracemalloc.start()
+        t0 = time.perf_counter()
+
+        imp_v_tiff = open_virtual_tiff(tiff_in)
+        imp_v_tiff.set_slice(16)
+        _ = imp_v_tiff.processor()
+        zv = ZarrVirtualStack(zarr_in, level=0)
+        _ = zv.get_pixels(16)
+        api.save_ome_tiff(imp_v_tiff, ome_out)
+
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+        _, peak_bytes = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        imp_v_tiff.close()
+        nbytes_mb = vol.nbytes / (1024.0 * 1024.0)
+        mb_s = nbytes_mb / max(wall_ms / 1000.0, 1e-9)
+        return ApiBenchRow(
+            name="scale_virtual_streaming",
+            operation="TiffVirtualStack + ZarrVirtualStack + streaming save_ome_tiff",
+            wall_ms=wall_ms,
+            throughput=f"{mb_s:.2f} MB/s",
+            peak_kb=peak_bytes / 1024.0,
+            detail=f"32x512x512 uint16 ({nbytes_mb:.1f} MB), out={ome_out.name}",
+        )
+
+
+def _bench_scale_parallel_batch() -> ApiBenchRow:
+    """Benchmark parallel `run_batch_folder(..., workers=2)` across 6 synthetic TIFF files."""
+    from pyfiji.ext.batch import run_batch_folder
+
+    n_files = 6
+    tile = np.arange(512 * 512, dtype=np.uint16).reshape(512, 512)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = pathlib.Path(tmp)
+        in_dir = tmp_path / "in"
+        out_dir = tmp_path / "out"
+        in_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(n_files):
+            tifffile.imwrite(in_dir / f"img_{i:02d}.tif", tile)
+
+        tracemalloc.start()
+        t0 = time.perf_counter()
+
+        summary = run_batch_folder(
+            in_dir,
+            eval_code='run("Gaussian Blur...", "sigma=1");',
+            out_dir=out_dir,
+            output_format="tiff",
+            workers=2,
+            quiet=True,
+        )
+
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+        _, peak_bytes = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+
+        files_s = n_files / max(wall_ms / 1000.0, 1e-9)
+        return ApiBenchRow(
+            name="scale_parallel_batch_w2",
+            operation="run_batch_folder(..., workers=2) across 6x 512x512 TIFFs",
+            wall_ms=wall_ms,
+            throughput=f"{files_s:.2f} files/s",
+            peak_kb=peak_bytes / 1024.0,
+            detail=f"processed={summary.get('succeeded', 0)}/{n_files}, workers=2",
+        )
+
+
+def _run_scale_rows() -> list[ApiBenchRow]:
+    return [
+        _bench_scale_2d(1024),
+        _bench_scale_2d(2048),
+        _bench_scale_3d_volume(),
+        _bench_scale_virtual_streaming(),
+        _bench_scale_parallel_batch(),
+    ]
+
+
 def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
     if suite not in VALID_SUITES:
         raise ValueError(f"Unsupported benchmark suite {suite!r}; expected one of {VALID_SUITES}")
@@ -1613,6 +1814,16 @@ def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
             "suite": "layerb3",
             "total_wall_ms": sum(r.wall_ms for r in b3_rows),
             "benchmarks": [dataclasses.asdict(r) for r in b3_rows],
+        }
+
+    if suite == "scale":
+        scale_rows = _run_scale_rows()
+        display_free = _assert_display_free(qt_before)
+        return {
+            "display_free": display_free,
+            "suite": "scale",
+            "total_wall_ms": sum(r.wall_ms for r in scale_rows),
+            "benchmarks": [dataclasses.asdict(r) for r in scale_rows],
         }
 
     if suite == "bioimaging":
@@ -1744,9 +1955,10 @@ def main(argv: list[str] | None = None) -> int:
         choices=VALID_SUITES,
         default="default",
         help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, all, "
-        "layerb2 (4 extra Layer-B rows: filaments, registration, spectral, profiling), or "
+        "layerb2 (4 extra Layer-B rows: filaments, registration, spectral, profiling), "
         "layerb3 (4 extra Layer-B rows: hyperstack_ops, ome_zarr_display_roundtrip, "
-        "roi_multichannel_quant, line_profile_montage; outside the 22).",
+        "roi_multichannel_quant, line_profile_montage; outside the 22), or "
+        "scale (large 2D 1024/2048, 3D 64x512x512, virtual streaming, parallel workers=2).",
     )
     parser.add_argument(
         "--json",

@@ -16,6 +16,7 @@ aligned with QUAREP-LiMi microscopy reporting recommendations (#665 Phase 3):
 """
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import datetime
 import importlib
@@ -26,7 +27,7 @@ import os
 import pathlib
 import platform as _platform
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
 import numpy as np
@@ -1001,12 +1002,28 @@ _PROVENANCE_STACK: contextvars.ContextVar[tuple[ProvenanceRecorder, ...]] = cont
     "pyfiji_provenance_stack",
     default=(),
 )
+_PROVENANCE_SUPPRESS_DEPTH: contextvars.ContextVar[int] = contextvars.ContextVar(
+    "pyfiji_provenance_suppress_depth",
+    default=0,
+)
 
 
 def active_provenance() -> ProvenanceRecorder | None:
-    """Return the innermost active `ProvenanceRecorder`, or `None` if inactive."""
+    """Return the innermost active `ProvenanceRecorder`, or `None` if inactive/suppressed."""
+    if _PROVENANCE_SUPPRESS_DEPTH.get() > 0:
+        return None
     stack = _PROVENANCE_STACK.get()
     return stack[-1] if stack else None
+
+
+@contextlib.contextmanager
+def suppress_provenance_steps() -> Iterator[None]:
+    """Suppress nested `_record_provenance_step()` calls in the current context."""
+    token = _PROVENANCE_SUPPRESS_DEPTH.set(_PROVENANCE_SUPPRESS_DEPTH.get() + 1)
+    try:
+        yield
+    finally:
+        _PROVENANCE_SUPPRESS_DEPTH.reset(token)
 
 
 def _record_provenance_step(
@@ -1020,6 +1037,8 @@ def _record_provenance_step(
     metadata: Mapping[str, Any] | None = None,
 ) -> bool:
     """Record a step into the active `record_provenance()` context if one is active."""
+    if _PROVENANCE_SUPPRESS_DEPTH.get() > 0:
+        return False
     rec = active_provenance()
     if rec is None:
         return False

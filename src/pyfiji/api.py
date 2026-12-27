@@ -103,11 +103,13 @@ import math
 import os
 import pathlib
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, cast
 
 import numpy as np
 
+from pyfiji.ext.optics import OpticalQCResult
 from pyfiji.ij1 import (
     analyzer,
     color_processor,
@@ -135,7 +137,35 @@ from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
 
+
+def _maybe_record_provenance(
+    name: str,
+    *,
+    params: Mapping[str, Any] | None = None,
+    inputs: Any = None,
+    outputs: Any = None,
+    elapsed_ms: float | None = None,
+    images: Any = None,
+) -> None:
+    """Record a Layer-B step when `record_provenance()` is active on the current context."""
+    repro = sys.modules.get("pyfiji.ext.reproducibility")
+    if repro is None:
+        return
+    rec = repro.active_provenance()
+    if rec is None:
+        return
+    rec.record_step(
+        name,
+        params=params,
+        inputs=inputs,
+        outputs=outputs,
+        elapsed_ms=elapsed_ms,
+        images=images,
+    )
+
+
 __all__ = [
+    "OpticalQCResult",
     "active_image",
     "airy_psf",
     "analyze_morphology_3d",
@@ -144,6 +174,8 @@ __all__ = [
     "anisotropic_diffusion_2d",
     "anisotropy_mil",
     "anscombe_denoise",
+    "apply_chromatic_correction",
+    "assign_spots_to_cells",
     "atrous_decompose_2d",
     "atrous_reconstruct_2d",
     "azimuthal_profile",
@@ -152,22 +184,31 @@ __all__ = [
     "bilateral_filter_2d",
     "build_channel_montage",
     "build_kymograph",
+    "build_plate_heatmap_svg",
     "build_qc_montage",
+    "calibrate_chromatic_shift",
     "classifier_from_json",
     "classifier_to_json",
+    "classify_track_motion",
     "clear_border_3d",
     "closing_3d",
     "colocalize",
+    "colocalize_by_label",
+    "compare_conditions",
     "compose_ortho_view",
     "compute_dff",
     "compute_fret_efficiency",
+    "compute_msd",
     "compute_phasor",
     "correct_bleaching",
     "correct_bleedthrough",
     "correct_smlm_drift",
+    "correct_z_attenuation",
     "correlate_traces",
     "costes_threshold",
+    "debug_macro",
     "deconvolve_calcium_ar1",
+    "deconvolve_hyperstack",
     "deconvolve_rl",
     "deconvolve_wiener",
     "deflicker_stack",
@@ -181,21 +222,26 @@ __all__ = [
     "distance_transform_3d",
     "erode_3d",
     "estimate_kymograph_velocities",
+    "estimate_psf_from_beads",
     "estimate_rigid_transform",
     "estimate_shift",
     "estimate_stain_vectors_macenko",
     "euler_characteristic",
     "export_qc_report",
     "export_report",
+    "export_trackmate_xml",
+    "export_tracks_csv",
     "extended_depth_of_field",
     "extract_ortho_slices",
     "extract_pixel_features_2d",
     "extract_pixel_features_3d",
     "extract_roi_traces",
     "fill_holes_3d",
+    "fit_dose_response_4pl",
     "fit_exponential_decay",
     "fit_frap_recovery",
     "fit_gaussian_emitter_2d",
+    "fit_msd",
     "flow_kinematics",
     "format_citation",
     "fourier_ring_correlation",
@@ -209,15 +255,21 @@ __all__ = [
     "gaussian_filter_3d",
     "gaussian_psf",
     "generate_methods_text",
+    "geojson_to_rois",
     "get_calibration",
     "glcm_features",
+    "import_trackmate_xml",
     "inspect_metadata",
     "label_objects_3d",
+    "labels_to_geojson",
     "labels_to_rois",
     "line_profile",
     "link_tracks",
     "list_samples",
+    "list_scenes",
+    "load_cellpose_seg",
     "load_pipeline",
+    "load_rois",
     "local_thickness_2d",
     "local_thickness_3d",
     "localize_emitters",
@@ -226,6 +278,7 @@ __all__ = [
     "manders_coefficients",
     "mask_to_roi",
     "measure_nuc_cyto_ratio",
+    "measure_objects",
     "measure_rois",
     "median_filter_3d",
     "merge_blinking_emitters",
@@ -233,12 +286,16 @@ __all__ = [
     "non_local_means_2d",
     "normalize_color_reinhard",
     "normalize_stain_macenko",
+    "object_colocalize",
     "open_image",
+    "open_ome_zarr_labels",
+    "open_ome_zarr_plate",
     "opening_3d",
     "optical_density_to_rgb",
     "optical_flow_hs",
     "optical_flow_lk",
     "optical_flow_pyramid",
+    "parse_plate_metadata",
     "pearson_r",
     "piv_flow",
     "predict_object_classes",
@@ -249,22 +306,29 @@ __all__ = [
     "quantify_stain_hscore",
     "radial_profile",
     "reconstruct_stain_rgb",
+    "record_provenance",
     "register_elastic_stack",
     "register_python_extensions",
     "register_rigid_stack",
     "register_stack",
+    "register_volume_timelapse",
+    "relate_objects",
     "render_composite_rgb",
     "render_superres",
+    "render_tracks_rgb",
     "resample_volume_3d",
     "reslice_oblique_3d",
     "results_to_dicts",
     "retrieve_phase_tie",
     "rgb_to_optical_density",
     "ripley_k",
+    "ripley_k_cross",
     "roi_to_mask",
+    "rois_to_geojson",
     "rois_to_labels",
     "run",
     "run_fiji_python",
+    "run_macro",
     "run_pipeline",
     "sample_image",
     "save_mrc",
@@ -272,6 +336,9 @@ __all__ = [
     "save_nrrd",
     "save_ome_tiff",
     "save_ome_zarr",
+    "save_ome_zarr_labels",
+    "save_ome_zarr_plate",
+    "save_rois",
     "segment_cytoplasm",
     "segment_nuclei",
     "segment_tissue_foreground",
@@ -281,12 +348,17 @@ __all__ = [
     "set_channel_display",
     "shading_correction",
     "sholl_analysis",
+    "show_notebook",
     "show_overlay",
     "skeletonize_2d",
     "slice_hyperstack",
     "split_channels",
+    "ssmd",
     "stitch_grid",
     "structure_tensor_orientation",
+    "summarize_replicates",
+    "to_anndata",
+    "to_dask",
     "to_dataframe",
     "to_napari_layer",
     "to_numpy",
@@ -295,6 +367,8 @@ __all__ = [
     "trabecular_metrics",
     "trace_filament",
     "track_spots",
+    "tracks_to_results_table",
+    "tracks_to_rois",
     "train_object_classifier",
     "train_pixel_classifier",
     "tubeness_filter",
@@ -305,6 +379,7 @@ __all__ = [
     "warp_flow_2d",
     "watershed_3d",
     "wavelet_denoise_2d",
+    "z_prime_factor",
 ]
 
 
@@ -703,44 +778,62 @@ def active_image() -> ImagePlus | None:
 
 
 def open_image(
-    path: str | os.PathLike,
+    path: str | os.PathLike[str],
     *,
     virtual: bool = False,
     level: int = 0,
+    scene: int | str | None = None,
+    position: int | str | None = None,
 ) -> ImagePlus:
-    """Open an image file or OME-Zarr store from disk and return its `ImagePlus`.
+    """Open an image file, OME-Zarr store, or remote `.ome.zarr` URL and return its `ImagePlus`.
 
     When `virtual=True`, opens multi-page TIFF / OME-TIFF stacks lazily via
-    `pyfiji.ext.virtual_stack.open_virtual_tiff` without loading the full pixel cube.
+    `pyfiji.ext.virtual_stack.open_virtual_tiff` or OME-Zarr stores lazily via
+    `pyfiji.ext.virtual_stack.open_virtual_zarr` without loading the full pixel cube.
     For OME-Zarr stores (`.ome.zarr`, `.zarr`, or directories containing `zarr.json`,
     `.zgroup`, or `.zarray`), `level >= 0` selects the multi-scale pyramid resolution level.
+    For multi-scene/series formats (`.nd2`, `.czi`, `.lif`, OME-TIFF, HCS OME-Zarr),
+    `scene` (or alias `position`) selects a 0-based index or exact scene name.
     """
+    t0 = time.perf_counter()
     if isinstance(level, (bool, np.bool_)) or not isinstance(level, (int, np.integer)):
         raise ValueError(f"level must be a non-negative integer; got {level!r}")
     level_int = int(level)
     if level_int < 0:
         raise ValueError(f"level must be >= 0; got {level!r}")
 
-    if virtual:
-        if level_int != 0:
-            raise ValueError(
-                f"level={level_int} is not supported when virtual=True"
-            )
-        from pyfiji.ext.virtual_stack import open_virtual_tiff
-
-        return open_virtual_tiff(path)
-
     from pyfiji.ext import readers
 
+    selected = readers._resolve_scene_arg(scene, position)
     path_str = os.fspath(path)
+
+    if readers.is_ome_zarr_url(path_str):
+        imp = readers.open_zarr(path_str, level=level_int, scene=selected)
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": bool(virtual), "level": level_int, "scene": selected},
+            outputs=imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=imp,
+        )
+        return imp
+
     is_url = "://" in path_str or "file:/" in path_str
     if is_url:
         if level_int != 0:
             raise ValueError(
-                f"level={level_int} is only supported for local Zarr stores, not URLs: {path_str!r}"
+                f"level={level_int} is only supported for Zarr stores, not URLs: {path_str!r}"
             )
         readers.install()
-        return opener.open_image(path_str)
+        imp = opener.open_image(path_str)
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": bool(virtual), "level": level_int},
+            outputs=imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=imp,
+        )
+        return imp
 
     p = pathlib.Path(path_str)
     lower = p.name.lower()
@@ -753,18 +846,75 @@ def open_image(
         )
     )
     if is_zarr:
-        return readers.open_zarr(path_str, level=level_int)
+        if virtual:
+            from pyfiji.ext.virtual_stack import open_virtual_zarr
+
+            target_zarr = p
+            if selected is not None:
+                plate_entries = readers._zarr_plate_entries(p)
+                if plate_entries:
+                    scenes = [
+                        {"index": idx, "id": e["rel_path"], "name": e["rel_path"]}
+                        for idx, e in enumerate(plate_entries)
+                    ]
+                    idx = readers._select_scene_index(scenes, selected)
+                    target_zarr = p.joinpath(*plate_entries[idx]["rel_path"].split("/"))
+                else:
+                    readers._select_scene_index(readers.list_scenes(p), selected)
+            imp = open_virtual_zarr(target_zarr, level=level_int)
+        else:
+            imp = readers.open_zarr(path_str, level=level_int, scene=selected)
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": bool(virtual), "level": level_int, "scene": selected},
+            outputs=imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=imp,
+        )
+        return imp
 
     if level_int != 0:
+        if virtual:
+            raise ValueError(
+                f"virtual=True with level={level_int} is only supported for OME-Zarr stores; got {path_str!r}"
+            )
         raise ValueError(
             f"level={level_int} is only supported for OME-Zarr stores; got {path_str!r}"
         )
 
+    if virtual:
+        from pyfiji.ext.virtual_stack import open_virtual_tiff
+
+        imp = open_virtual_tiff(path)
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": True, "level": 0, "scene": selected},
+            outputs=imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=imp,
+        )
+        return imp
+
     readers.install()
-    extra_imp = readers.open_extra(path_str)
+    extra_imp = readers.open_extra(path_str, scene=selected)
     if extra_imp is not None:
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": False, "level": 0, "scene": selected},
+            outputs=extra_imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=extra_imp,
+        )
         return extra_imp
-    return opener.open_image(path_str)
+    imp = opener.open_image(path_str)
+    _maybe_record_provenance(
+        "open_image",
+        params={"path": path_str, "virtual": False, "level": 0, "scene": selected},
+        outputs=imp,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        images=imp,
+    )
+    return imp
 
 
 def save_ome_tiff(
@@ -780,12 +930,22 @@ def save_ome_tiff(
     """
     from pyfiji.ext.writers import save_ome_tiff as _save_ome_tiff
 
-    return _save_ome_tiff(
+    t0 = time.perf_counter()
+    out = _save_ome_tiff(
         imp,
         path,
         compression=compression,
         channel_names=channel_names,
     )
+    _maybe_record_provenance(
+        "save_ome_tiff",
+        params={"path": os.fspath(path), "compression": compression},
+        inputs=imp,
+        outputs=out,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        images=imp,
+    )
+    return out
 
 
 def save_ome_zarr(
@@ -818,8 +978,9 @@ def save_ome_zarr(
                 f"Conflicting levels={levels!r} and pyramid_levels={pyramid_levels!r}"
             )
 
+    t0 = time.perf_counter()
     resolved_pyramid = 1 if pyramid_levels is None else pyramid_levels
-    return _save_ome_zarr(
+    out = _save_ome_zarr(
         imp,
         path,
         levels=levels,
@@ -830,11 +991,167 @@ def save_ome_zarr(
         channel_names=channel_names,
         overwrite=overwrite,
     )
+    _maybe_record_provenance(
+        "save_ome_zarr",
+        params={"path": os.fspath(path), "pyramid_levels": resolved_pyramid, "zarr_format": zarr_format},
+        inputs=imp,
+        outputs=out,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        images=imp,
+    )
+    return out
 
 
 def run(command: str, options: str = "", imp: ImagePlus | None = None):
     """Run a registered PyFiji / ImageJ command synchronously with macro `options`."""
-    return executer.run_with_options(command, options, imp=imp)
+    t0 = time.perf_counter()
+    res = executer.run_with_options(command, options, imp=imp)
+    _maybe_record_provenance(
+        "run",
+        params={"command": command, "options": options},
+        inputs=imp,
+        outputs=res if isinstance(res, ImagePlus) else None,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        images=imp,
+    )
+    return res
+
+
+def run_macro(
+    code_or_path: str | os.PathLike[str],
+    arg: str = "",
+    *,
+    strict: bool = True,
+) -> dict[str, Any]:
+    """Execute an ImageJ `.ijm` macro string or file headlessly and return a structured result.
+
+    Returns ``{"return_value", "logs", "results", "active_image", "error"}``.
+    When ``strict=True`` (default), raises ``RuntimeError`` on any ``MacroError``,
+    ``MacroCanceled``, ``macro.aborted()``, or ``IJ.error(...)`` call.
+    """
+    from pyfiji.ij1 import editor
+    from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
+    from pyfiji.ij1.macro_runner import MACRO_CHARSET, Macro_Runner
+
+    t0 = time.perf_counter()
+    file_path: str | None = None
+    if isinstance(code_or_path, os.PathLike):
+        p = pathlib.Path(code_or_path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Macro file not found: {p}")
+        code = p.read_text(encoding=MACRO_CHARSET, errors="replace")
+        if "#include " in code or "// include " in code:
+            code = editor.do_include(code, base_dir=str(p.parent))
+        file_path = str(p)
+    else:
+        raw_str = str(code_or_path)
+        if "\n" not in raw_str and "\r" not in raw_str:
+            p = pathlib.Path(raw_str)
+            if p.is_file():
+                code = p.read_text(encoding=MACRO_CHARSET, errors="replace")
+                if "#include " in code or "// include " in code:
+                    code = editor.do_include(code, base_dir=str(p.parent))
+                file_path = str(p)
+            elif raw_str.strip().lower().endswith(".ijm"):
+                raise FileNotFoundError(f"Macro file not found: {raw_str}")
+            else:
+                code = raw_str
+        else:
+            code = raw_str
+
+    prev_batch = macro.batch_mode
+    prev_instance = Interpreter.instance
+    prev_file_path = Macro_Runner.file_path
+    prev_last_error = IJ.last_error_message
+    log_start = len(IJ.logs)
+
+    macro.batch_mode = True
+    macro.reset_abort()
+    IJ.last_error_message = None
+    if file_path is not None:
+        Macro_Runner.file_path = file_path
+
+    rtn: str | None = None
+    error_msg: str | None = None
+    caught_exc: BaseException | None = None
+
+    interp = Interpreter()
+    try:
+        rtn = interp.run_with_argument(code, "" if arg is None else str(arg))
+    except MacroError as exc:
+        caught_exc = exc
+        error_msg = exc.detail()
+    except MacroCanceled as exc:
+        caught_exc = exc
+        error_msg = IJ.last_error_message or "Macro canceled"
+    finally:
+        logs = [str(entry) for entry in IJ.logs[log_start:]]
+        last_err = IJ.last_error_message
+        was_aborted = macro.aborted()
+        macro.batch_mode = prev_batch
+        Interpreter.instance = prev_instance
+        Macro_Runner.file_path = prev_file_path
+        IJ.last_error_message = prev_last_error
+        macro.reset_abort()
+
+    if error_msg is None:
+        if last_err:
+            error_msg = str(last_err)
+        elif was_aborted:
+            err_lines = [s for s in logs if s.startswith("<<error>> ")]
+            error_msg = err_lines[-1] if err_lines else "Macro aborted"
+        else:
+            err_lines = [s for s in logs if s.startswith("<<error>> ")]
+            if err_lines:
+                error_msg = err_lines[-1]
+
+    if error_msg is not None and strict:
+        if caught_exc is not None:
+            raise RuntimeError(error_msg) from caught_exc
+        raise RuntimeError(error_msg)
+
+    cur_imp = active_image()
+    payload: dict[str, Any] = {
+        "return_value": rtn,
+        "logs": logs,
+        "results": results_to_dicts(),
+        "active_image": cur_imp,
+        "error": error_msg,
+    }
+    _maybe_record_provenance(
+        "run_macro",
+        params={"path": file_path, "arg": arg, "strict": bool(strict)},
+        outputs=cur_imp,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        images=cur_imp,
+    )
+    return payload
+
+
+def debug_macro(
+    code_or_path: str | os.PathLike[str],
+    arg: str = "",
+    *,
+    mode: str | int = "trace",
+    breakpoints: Iterable[int] | None = None,
+    watch: Iterable[str] | None = None,
+    commands: Iterable[Any] | None = None,
+    step_callback: Callable[..., Any] | None = None,
+    max_steps: int | None = None,
+) -> dict[str, Any]:
+    """Run a headless `MacroDebugger` session over macro code or a `.ijm` file."""
+    from pyfiji.ext.doctor import debug_macro_session
+
+    return debug_macro_session(
+        code_or_path,
+        arg=arg,
+        mode=mode,
+        breakpoints=breakpoints,
+        watch=watch,
+        commands=commands,
+        step_callback=step_callback,
+        max_steps=max_steps,
+    )
 
 
 def _require_image_plus(imp: object) -> ImagePlus:
@@ -1121,200 +1438,57 @@ def rois_to_labels(rois: Iterable[Roi | None], shape: tuple[int, int]) -> np.nda
     return out
 
 
-def to_napari_layer(
+def to_dask(
     imp: ImagePlus,
     *,
-    hyperstack: bool = False,
-) -> tuple[np.ndarray, dict[str, Any], str]:
-    """Return a Napari-compatible `(data, kwargs, "image")` layer-data tuple for `imp`."""
+    chunks: str | tuple[int, ...] = "auto",
+    hyperstack: bool = True,
+) -> Any:
+    """Wrap `imp` as a `dask.array.Array` (lazy per-plane reads for virtual stacks)."""
     _require_image_plus(imp)
-    data = to_numpy(imp, hyperstack=hyperstack)
-    is_rgb = imp.image_type == COLOR_RGB
-    cal_info = get_calibration(imp)
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return annotations_mod._image_to_dask(imp, chunks=chunks, hyperstack=hyperstack)
 
-    pw = float(cal_info["pixel_width"])
-    ph = float(cal_info["pixel_height"])
-    pd = float(cal_info["pixel_depth"])
-    fi = float(cal_info["frame_interval"])
-    t_scale = fi if fi > 0.0 else 1.0
 
-    n_t = int(imp.n_frames)
-    n_z = int(imp.n_slices)
-    n_c = int(imp.n_channels)
-    channel_axis: int | None = None
+def to_napari_layer(
+    obj: Any,
+    *,
+    layer_type: str | None = None,
+    hyperstack: bool = False,
+    lazy: bool = False,
+    **kwargs: Any,
+) -> tuple[Any, dict[str, Any], str]:
+    """Return a Napari-compatible `(data, kwargs, layer_type)` tuple.
 
-    if hyperstack:
-        scale: tuple[float, ...] = (t_scale, pd, 1.0, ph, pw)
-        if not is_rgb and n_c > 1:
-            channel_axis = 2
-    else:
-        spatial_ndim = data.ndim - 1 if is_rgb else data.ndim
-        if spatial_ndim == 2:
-            scale = (ph, pw)
-        elif n_t == 1 and n_c == 1:
-            scale = (pd, ph, pw)
-        elif n_z == 1 and n_c == 1:
-            scale = (t_scale, ph, pw)
-        elif n_t == 1 and n_z == 1:
-            scale = (1.0, ph, pw)
-            if not is_rgb and n_c > 1:
-                channel_axis = 0
-        else:
-            lead = pd if n_z > 1 else (t_scale if n_t > 1 else 1.0)
-            scale = (lead, ph, pw)
-
-    kwargs: dict[str, Any] = {
-        "name": imp.title or "Untitled",
-        "scale": scale,
-        "rgb": is_rgb,
-        "metadata": {
-            "unit": cal_info["unit"],
-            "time_unit": cal_info["time_unit"],
-            "channel_names": list(cal_info["channel_names"]),
-            "axes": cal_info["axes"],
-            "pixel_width": pw,
-            "pixel_height": ph,
-            "pixel_depth": pd,
-            "frame_interval": fi,
-        },
-    }
-
-    dmin, dmax = imp.display_range()
-    if math.isfinite(dmin) and math.isfinite(dmax) and dmin < dmax:
-        kwargs["contrast_limits"] = (float(dmin), float(dmax))
-
-    if channel_axis is not None:
-        kwargs["channel_axis"] = channel_axis
-
-    return (data, kwargs, "image")
+    Supports `"image"` (`ImagePlus`, optionally `lazy=True`), `"labels"`, `"shapes"`
+    (`Roi`, `Overlay`, `RoiManager`), `"points"` (`PointRoi`, `Spot`, `Emitter`, coords),
+    and `"tracks"` (`Track` sequences).
+    """
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return annotations_mod.annotations_to_napari_layer(
+        obj,
+        layer_type=layer_type,
+        hyperstack=hyperstack,
+        lazy=lazy,
+        **kwargs,
+    )
 
 
 def from_napari_layer(
-    data: np.ndarray,
+    data: Any,
     metadata: Mapping[str, Any] | None = None,
     *,
+    layer_type: str = "image",
     title: str | None = None,
-) -> ImagePlus:
-    """Reconstruct a calibrated `ImagePlus` from Napari layer `data` and `metadata`/`kwargs`."""
-    meta = dict(metadata) if metadata is not None else {}
-    inner = meta.get("metadata")
-    inner_meta = dict(inner) if isinstance(inner, Mapping) else {}
-
-    resolved_title = (
-        str(title)
-        if title is not None
-        else str(
-            meta.get("name")
-            or meta.get("title")
-            or inner_meta.get("name")
-            or inner_meta.get("title")
-            or "Untitled"
-        )
+) -> Any:
+    """Reconstruct PyFiji objects from a Napari `(data, metadata, layer_type)` payload."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return annotations_mod.annotations_from_napari_layer(
+        data,
+        metadata,
+        layer_type=layer_type,
+        title=title,
     )
-
-    is_rgb = bool(meta.get("rgb", False))
-    channel_axis = meta.get("channel_axis", None)
-    axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper()
-
-    arr = np.asarray(data)
-    ch_axis: int | None = None
-    if channel_axis is not None:
-        if isinstance(channel_axis, (bool, np.bool_)) or not isinstance(
-            channel_axis, (int, np.integer)
-        ):
-            raise ValueError(f"channel_axis must be an integer or None; got {channel_axis!r}")
-        raw_axis = int(channel_axis)
-        if not (-arr.ndim <= raw_axis < arr.ndim):
-            raise ValueError(
-                f"channel_axis={raw_axis} is out of bounds for array with {arr.ndim} dimensions"
-            )
-        ch_axis = raw_axis + arr.ndim if raw_axis < 0 else raw_axis
-
-    if is_rgb:
-        if arr.ndim == 5 and arr.shape[-1] in (3, 4):
-            # (T, Z, H, W, C_rgb) -> (T, Z, 1, H, W, C_rgb)
-            arr = arr[:, :, None, :, :, :]
-    else:
-        if arr.ndim == 4:
-            if ch_axis == 0:
-                arr = np.moveaxis(arr, 0, 1)[None, ...]
-            elif ch_axis == 1:
-                arr = arr[None, ...]
-            else:
-                arr = arr[:, :, None, :, :]
-        elif arr.ndim == 5 and ch_axis is not None and ch_axis != 2:
-            if ch_axis in (0, 1):
-                arr = np.moveaxis(arr, ch_axis, 2)
-
-    imp = from_numpy(arr, title=resolved_title, rgb=is_rgb)
-
-    if not is_rgb and arr.ndim == 3:
-        if ch_axis == 0:
-            imp.set_dimensions(arr.shape[0], 1, 1)
-        elif axes_hint.startswith("T") and len(axes_hint) == 3:
-            imp.set_dimensions(1, 1, arr.shape[0])
-    elif is_rgb and arr.ndim == 4 and axes_hint.startswith("T") and len(axes_hint) == 4:
-        imp.set_dimensions(1, 1, arr.shape[0])
-
-    pixel_width = meta.get("pixel_width", inner_meta.get("pixel_width"))
-    pixel_height = meta.get("pixel_height", inner_meta.get("pixel_height"))
-    pixel_depth = meta.get("pixel_depth", inner_meta.get("pixel_depth"))
-    frame_interval = meta.get("frame_interval", inner_meta.get("frame_interval"))
-
-    raw_scale = meta.get("scale", inner_meta.get("scale"))
-    if raw_scale is not None:
-        scale_vals = [float(v) for v in raw_scale]
-        if is_rgb and len(scale_vals) == arr.ndim:
-            scale_vals = scale_vals[:-1]
-        if len(scale_vals) >= 2:
-            if pixel_height is None:
-                pixel_height = scale_vals[-2]
-            if pixel_width is None:
-                pixel_width = scale_vals[-1]
-        if len(scale_vals) == 3:
-            if imp.n_frames > 1 and imp.n_slices == 1 and imp.n_channels == 1:
-                if frame_interval is None:
-                    frame_interval = scale_vals[0]
-            elif imp.n_slices > 1 and pixel_depth is None:
-                pixel_depth = scale_vals[0]
-        elif len(scale_vals) == 4:
-            if ch_axis is not None:
-                depth_idx = 0 if ch_axis == 1 else 1
-                if pixel_depth is None:
-                    pixel_depth = scale_vals[depth_idx]
-            else:
-                if frame_interval is None:
-                    frame_interval = scale_vals[0]
-                if pixel_depth is None:
-                    pixel_depth = scale_vals[1]
-        elif len(scale_vals) >= 5:
-            if frame_interval is None:
-                frame_interval = scale_vals[0]
-            if pixel_depth is None:
-                pixel_depth = scale_vals[1]
-
-    unit = meta.get("unit", inner_meta.get("unit"))
-    time_unit = meta.get("time_unit", inner_meta.get("time_unit"))
-    channel_names = meta.get("channel_names", inner_meta.get("channel_names"))
-
-    set_calibration(
-        imp,
-        pixel_width=pixel_width,
-        pixel_height=pixel_height,
-        pixel_depth=pixel_depth,
-        frame_interval=frame_interval,
-        unit=unit,
-        time_unit=time_unit,
-        channel_names=channel_names,
-    )
-
-    contrast_limits = meta.get("contrast_limits")
-    if contrast_limits is not None and len(contrast_limits) == 2:
-        lo, hi = float(contrast_limits[0]), float(contrast_limits[1])
-        if math.isfinite(lo) and math.isfinite(hi) and lo < hi:
-            imp.set_display_range(lo, hi)
-
-    return imp
 
 
 def _import_xarray():
@@ -1328,8 +1502,12 @@ def _import_xarray():
         ) from exc
 
 
-def to_xarray(imp: ImagePlus, *, hyperstack: bool = True):
-    """Convert `imp` to an `xarray.DataArray` with calibrated coordinates and metadata."""
+def to_xarray(imp: ImagePlus, *, hyperstack: bool = True, lazy: bool = False):
+    """Convert `imp` to an `xarray.DataArray` with calibrated coordinates and metadata.
+
+    When `lazy=True`, uses `to_dask(imp, hyperstack=True)` as the backing array so virtual
+    stacks read zero planes eagerly.
+    """
     _require_image_plus(imp)
     xr = _import_xarray()
 
@@ -1346,7 +1524,7 @@ def to_xarray(imp: ImagePlus, *, hyperstack: bool = True):
     t_step = fi if fi > 0.0 else 1.0
 
     is_rgb = imp.image_type == COLOR_RGB
-    data = to_numpy(imp, hyperstack=True)
+    data: Any = to_dask(imp, hyperstack=True) if lazy else to_numpy(imp, hyperstack=True)
     n_t, n_z, _n_c, height, width = imp.n_frames, imp.n_slices, imp.n_channels, imp.height, imp.width
 
     all_dims = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
@@ -1657,14 +1835,26 @@ def batch_process(
     resume: bool = False,
     collect_results: bool = False,
     results_csv_path: str | os.PathLike[str] | None = None,
+    workers: int | str = 1,
+    max_tasks_per_child: int | None = None,
+    limit: int | None = None,
+    pipeline_path: str | os.PathLike[str] | None = None,
+    pipeline_vars: Mapping[str, Any] | None = None,
+    fn: Callable[..., Any] | None = None,
+    params: Mapping[str, Any] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+    quarep_report_path: str | os.PathLike[str] | None = None,
+    progress: bool | Callable[[int, int, pathlib.Path, str], None] = False,
+    quiet: bool = False,
 ) -> dict[str, Any]:
-    """Run a macro, `--eval` snippet, `.py` script, or command headlessly across `input_dir`.
+    """Run a macro, `--eval` snippet, `.py` script, pipeline, or callable headlessly across `input_dir`.
 
     Thin public facade delegating to `pyfiji.ext.batch.run_batch_folder`.
     """
     from pyfiji.ext.batch import run_batch_folder
 
-    return run_batch_folder(
+    t0 = time.perf_counter()
+    res = run_batch_folder(
         input_dir,
         macro_path=macro_path,
         eval_code=eval_code,
@@ -1687,7 +1877,25 @@ def batch_process(
         resume=resume,
         collect_results=collect_results,
         results_csv_path=results_csv_path,
+        workers=workers,
+        max_tasks_per_child=max_tasks_per_child,
+        limit=limit,
+        pipeline_path=pipeline_path,
+        pipeline_vars=pipeline_vars,
+        fn=fn,
+        params=params,
+        methods_path=methods_path,
+        quarep_report_path=quarep_report_path,
+        progress=progress,
+        quiet=quiet,
     )
+    _maybe_record_provenance(
+        "batch_process",
+        params={"pattern": pattern, "recursive": recursive, "workers": workers, "limit": limit},
+        inputs={"input_dir": os.fspath(input_dir)},
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def show_overlay(
@@ -2034,7 +2242,8 @@ def colocalize(
     """
     from pyfiji.ext.colocalization import colocalize as _colocalize
 
-    return _colocalize(
+    t0 = time.perf_counter()
+    res = _colocalize(
         ch1,
         ch2,
         mask=_unwrap_image_array(mask),
@@ -2046,6 +2255,18 @@ def colocalize(
         seed=seed,
         joint_threshold=joint_threshold,
     )
+    _maybe_record_provenance(
+        "colocalize",
+        params={
+            "threshold1": threshold1,
+            "threshold2": threshold2,
+            "costes_randomizations": costes_randomizations,
+            "joint_threshold": joint_threshold,
+        },
+        images=[ch1, ch2],
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def pearson_r(
@@ -2111,6 +2332,9 @@ def detect_spots(
     subpixel: bool = True,
     min_separation: float | None = None,
     is_3d: bool = False,
+    channel: int | None = None,
+    use_calibration: bool = True,
+    voxel_size: tuple[float, float, float] | None = None,
 ):
     """Detect bright 2D/3D spots across an image, volume, or time-lapse stack."""
     from pyfiji.ext.tracking import detect_spots as _detect_spots
@@ -2123,6 +2347,9 @@ def detect_spots(
         subpixel=subpixel,
         min_separation=min_separation,
         is_3d=is_3d,
+        channel=channel,
+        use_calibration=use_calibration,
+        voxel_size=voxel_size,
     )
 
 
@@ -2133,6 +2360,11 @@ def link_tracks(
     max_gap_frames: int = 0,
     max_gap_distance: float | None = None,
     min_track_length: int = 1,
+    allow_splits: bool = False,
+    allow_merges: bool = False,
+    max_split_distance: float | None = None,
+    max_merge_distance: float | None = None,
+    spacing: tuple[float, float, float] | None = None,
 ):
     """Link detected `Spot`s across frames into optimal `Track` trajectories."""
     from pyfiji.ext.tracking import link_tracks as _link_tracks
@@ -2143,6 +2375,11 @@ def link_tracks(
         max_gap_frames=max_gap_frames,
         max_gap_distance=max_gap_distance,
         min_track_length=min_track_length,
+        allow_splits=allow_splits,
+        allow_merges=allow_merges,
+        max_split_distance=max_split_distance,
+        max_merge_distance=max_merge_distance,
+        spacing=spacing,
     )
 
 
@@ -2157,11 +2394,15 @@ def track_spots(
     min_track_length: int = 2,
     subpixel: bool = True,
     is_3d: bool = False,
+    channel: int | None = None,
+    use_calibration: bool = True,
+    voxel_size: tuple[float, float, float] | None = None,
 ):
     """Detect spots in `image` and link them into tracks in one call."""
     from pyfiji.ext.tracking import track_spots as _track_spots
 
-    return _track_spots(
+    t0 = time.perf_counter()
+    res = _track_spots(
         image,
         radius=radius,
         threshold=threshold,
@@ -2171,7 +2412,24 @@ def track_spots(
         min_track_length=min_track_length,
         subpixel=subpixel,
         is_3d=is_3d,
+        channel=channel,
+        use_calibration=use_calibration,
+        voxel_size=voxel_size,
     )
+    _maybe_record_provenance(
+        "track_spots",
+        params={
+            "radius": radius,
+            "threshold": threshold,
+            "method": method,
+            "max_distance": max_distance,
+            "max_gap_frames": max_gap_frames,
+            "channel": channel,
+        },
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def gaussian_psf(
@@ -2219,7 +2477,8 @@ def deconvolve_rl(
     """Deconvolve a 2D/3D array or `ImagePlus` via Richardson-Lucy iteration."""
     from pyfiji.ext.deconvolution import deconvolve_rl as _deconvolve_rl
 
-    return _deconvolve_rl(
+    t0 = time.perf_counter()
+    res = _deconvolve_rl(
         image,
         psf,
         iterations=iterations,
@@ -2228,6 +2487,13 @@ def deconvolve_rl(
         clip_nonneg=clip_nonneg,
         boundary=boundary,
     )
+    _maybe_record_provenance(
+        "deconvolve_rl",
+        params={"iterations": iterations, "damping": damping, "tv_weight": tv_weight, "boundary": boundary},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def deconvolve_wiener(
@@ -2240,7 +2506,15 @@ def deconvolve_wiener(
     """Deconvolve a 2D/3D array or `ImagePlus` via FFT Wiener filtering."""
     from pyfiji.ext.deconvolution import deconvolve_wiener as _deconvolve_wiener
 
-    return _deconvolve_wiener(image, psf, balance=balance, boundary=boundary)
+    t0 = time.perf_counter()
+    res = _deconvolve_wiener(image, psf, balance=balance, boundary=boundary)
+    _maybe_record_provenance(
+        "deconvolve_wiener",
+        params={"balance": balance, "boundary": boundary},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def shading_correction(
@@ -2254,13 +2528,21 @@ def shading_correction(
     """Correct uneven illumination by darkfield subtraction and flatfield division."""
     from pyfiji.ext.deconvolution import shading_correction as _shading_correction
 
-    return _shading_correction(
+    t0 = time.perf_counter()
+    res = _shading_correction(
         image,
         flatfield=flatfield,
         darkfield=darkfield,
         poly_order=poly_order,
         preserve_mean=preserve_mean,
     )
+    _maybe_record_provenance(
+        "shading_correction",
+        params={"poly_order": poly_order, "preserve_mean": preserve_mean},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def save_nifti(
@@ -2272,7 +2554,9 @@ def save_nifti(
     """Save an `ImagePlus` or NumPy array as a NIfTI-1 (`.nii` or `.nii.gz`) file."""
     from pyfiji.ext.writers import save_nifti as _save_nifti
 
-    return _save_nifti(imp_or_arr, path, compress=compress)
+    out = _save_nifti(imp_or_arr, path, compress=compress)
+    _maybe_record_provenance("save_nifti", outputs={"path": str(out)}, images=imp_or_arr)
+    return out
 
 
 def save_mrc(
@@ -2282,7 +2566,9 @@ def save_mrc(
     """Save an `ImagePlus` or 2D/3D NumPy array as an MRC2014 / CCP4 (`.mrc`, `.map`) map."""
     from pyfiji.ext.writers import save_mrc as _save_mrc
 
-    return _save_mrc(imp_or_arr, path)
+    out = _save_mrc(imp_or_arr, path)
+    _maybe_record_provenance("save_mrc", outputs={"path": str(out)}, images=imp_or_arr)
+    return out
 
 
 def save_nrrd(
@@ -2294,7 +2580,9 @@ def save_nrrd(
     """Save an `ImagePlus` or NumPy array as an NRRD (`NRRD0004`, `.nrrd`) file."""
     from pyfiji.ext.writers import save_nrrd as _save_nrrd
 
-    return _save_nrrd(imp_or_arr, path, encoding=encoding)
+    out = _save_nrrd(imp_or_arr, path, encoding=encoding)
+    _maybe_record_provenance("save_nrrd", params={"encoding": encoding}, outputs={"path": str(out)}, images=imp_or_arr)
+    return out
 
 
 def build_qc_montage(
@@ -2334,6 +2622,7 @@ def export_qc_report(
     include_bids_json: bool = False,
     images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None,
     metadata: Mapping[str, Any] | None = None,
+    plate_values: Mapping[str, float] | None = None,
 ) -> pathlib.Path:
     """Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar)."""
     from pyfiji.ext.reporting import export_qc_report as _export_qc_report
@@ -2347,6 +2636,7 @@ def export_qc_report(
         include_bids_json=include_bids_json,
         images=images,
         metadata=metadata,
+        plate_values=plate_values,
     )
 
 
@@ -2360,12 +2650,19 @@ def run_fiji_python(
     """Execute a Fiji-style Python/Jython script with an isolated `ij` module shim."""
     from pyfiji.ext.scripting import run_fiji_python as _run_fiji_python
 
-    return _run_fiji_python(
+    t0 = time.perf_counter()
+    res = _run_fiji_python(
         code,
         arg=arg,
         extra_globals=extra_globals,
         params=params,
     )
+    _maybe_record_provenance(
+        "run_fiji_python",
+        params={"arg": arg, "params": dict(params) if params else {}},
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def macro_to_python(macro_code: str) -> str:
@@ -2612,13 +2909,20 @@ def stitch_grid(
     """Stitch a 2D grid `tile_grid[r][c]` of NumPy arrays or `ImagePlus` tiles."""
     from pyfiji.ext.stitching import stitch_grid as _stitch_grid
 
-    return _stitch_grid(
+    t0 = time.perf_counter()
+    res = _stitch_grid(
         tile_grid,
         overlap=overlap,
         compute_overlap=compute_overlap,
         blend=blend,
         upsample_factor=upsample_factor,
     )
+    _maybe_record_provenance(
+        "stitch_grid",
+        params={"overlap": overlap, "compute_overlap": compute_overlap, "blend": blend},
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def estimate_rigid_transform(
@@ -2673,12 +2977,20 @@ def register_rigid_stack(
     """Rigidly align a `(T, Y, X)` NumPy stack or multi-slice `ImagePlus` onto `reference_index`."""
     from pyfiji.ext.stitching import register_rigid_stack as _register_rigid_stack
 
-    return _register_rigid_stack(
+    t0 = time.perf_counter()
+    res = _register_rigid_stack(
         stack,
         reference_index=reference_index,
         angle_range=angle_range,
         angle_step=angle_step,
     )
+    _maybe_record_provenance(
+        "register_rigid_stack",
+        params={"reference_index": reference_index, "angle_range": angle_range},
+        images=stack,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def frangi_vesselness(
@@ -2764,7 +3076,8 @@ def segment_nuclei(
     """Segment touching 2D nuclei using smoothing, Otsu thresholding, EDT, and watershed."""
     from pyfiji.ext.segmentation import segment_nuclei as _segment_nuclei
 
-    return _segment_nuclei(
+    t0 = time.perf_counter()
+    res = _segment_nuclei(
         image,
         min_distance=min_distance,
         threshold=threshold,
@@ -2772,6 +3085,13 @@ def segment_nuclei(
         min_area=min_area,
         max_area=max_area,
     )
+    _maybe_record_provenance(
+        "segment_nuclei",
+        params={"min_distance": min_distance, "threshold": threshold, "sigma": sigma, "min_area": min_area},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def segment_cytoplasm(
@@ -2785,13 +3105,21 @@ def segment_cytoplasm(
     """Partition cytoplasm around segmented nuclei using Voronoi or watershed expansion."""
     from pyfiji.ext.segmentation import segment_cytoplasm as _segment_cytoplasm
 
-    return _segment_cytoplasm(
+    t0 = time.perf_counter()
+    res = _segment_cytoplasm(
         nuclei_labels,
         cyto_image=cyto_image,
         max_radius=max_radius,
         threshold=threshold,
         method=method,
     )
+    _maybe_record_provenance(
+        "segment_cytoplasm",
+        params={"max_radius": max_radius, "threshold": threshold, "method": method},
+        images=cyto_image if cyto_image is not None else nuclei_labels,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def measure_nuc_cyto_ratio(
@@ -2854,6 +3182,8 @@ def run_pipeline(
     variables: Mapping[str, Any] | None = None,
     dry_run: bool = False,
     report_path: str | os.PathLike[str] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+    quarep_report_path: str | os.PathLike[str] | None = None,
     release_intermediates: bool = False,
 ):
     """Validate and execute a declarative pipeline headlessly."""
@@ -2864,6 +3194,8 @@ def run_pipeline(
         variables=variables,
         dry_run=dry_run,
         report_path=report_path,
+        methods_path=methods_path,
+        quarep_report_path=quarep_report_path,
         release_intermediates=release_intermediates,
     )
 
@@ -3019,7 +3351,8 @@ def register_elastic_stack(
     """Elastically align a `(T, H, W)` stack or multi-slice `ImagePlus`."""
     from pyfiji.ext.optical_flow import register_elastic_stack as _register_elastic_stack
 
-    return _register_elastic_stack(
+    t0 = time.perf_counter()
+    res = _register_elastic_stack(
         stack,
         reference_index=reference_index,
         method=method,
@@ -3028,6 +3361,13 @@ def register_elastic_stack(
         alpha=alpha,
         mode=mode,
     )
+    _maybe_record_provenance(
+        "register_elastic_stack",
+        params={"reference_index": reference_index, "method": method, "levels": levels, "mode": mode},
+        images=stack,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def fit_gaussian_emitter_2d(
@@ -3071,7 +3411,8 @@ def localize_emitters(
     """Detect and fit sub-pixel emitters across a 2D image, 3D stack, or `ImagePlus`."""
     from pyfiji.ext.smlm import localize_emitters as _localize_emitters
 
-    return _localize_emitters(
+    t0 = time.perf_counter()
+    res = _localize_emitters(
         data,
         sigma_psf=sigma_psf,
         threshold=threshold,
@@ -3082,6 +3423,13 @@ def localize_emitters(
         gain=gain,
         offset=offset,
     )
+    _maybe_record_provenance(
+        "localize_emitters",
+        params={"sigma_psf": sigma_psf, "method": method, "fit_radius": fit_radius},
+        images=data,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def merge_blinking_emitters(
@@ -4050,7 +4398,8 @@ def train_pixel_classifier(
     """Train a Random Forest pixel classifier from sparse 2D/3D scribbles or `Roi`s."""
     from pyfiji.ext.classify import train_pixel_classifier as _train_pixel_classifier
 
-    return _train_pixel_classifier(
+    t0 = time.perf_counter()
+    res = _train_pixel_classifier(
         image,
         labels,
         sigmas=sigmas,
@@ -4062,6 +4411,13 @@ def train_pixel_classifier(
         class_names=class_names,
         seed=seed,
     )
+    _maybe_record_provenance(
+        "train_pixel_classifier",
+        params={"sigmas": tuple(sigmas), "n_trees": n_trees, "max_depth": max_depth},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def predict_pixel_probabilities(
@@ -4075,11 +4431,18 @@ def predict_pixel_probabilities(
         predict_pixel_probabilities as _predict_pixel_probabilities,
     )
 
-    return _predict_pixel_probabilities(
+    t0 = time.perf_counter()
+    res = _predict_pixel_probabilities(
         model,
         image,
         batch_rows=batch_rows,
     )
+    _maybe_record_provenance(
+        "predict_pixel_probabilities",
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def predict_pixel_labels(
@@ -4091,11 +4454,19 @@ def predict_pixel_labels(
     """Predict argmax pixel label map (`int32`), masking predictions below `min_confidence` to `0`."""
     from pyfiji.ext.classify import predict_pixel_labels as _predict_pixel_labels
 
-    return _predict_pixel_labels(
+    t0 = time.perf_counter()
+    res = _predict_pixel_labels(
         model,
         image,
         min_confidence=min_confidence,
     )
+    _maybe_record_provenance(
+        "predict_pixel_labels",
+        params={"min_confidence": min_confidence},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
 
 
 def train_object_classifier(
@@ -4558,3 +4929,729 @@ def generate_methods_text(
     from pyfiji.ext.reproducibility import generate_methods_text as _generate_methods_text
 
     return _generate_methods_text(images=images, steps=steps, extra=extra, clock=clock)
+
+
+# ---------------------------------------------------------------------------
+# Tiers 1-3 public API additions (Items 4, 5, 6, 8, 9, 10)
+# ---------------------------------------------------------------------------
+
+
+def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
+    """Inspect multi-scene / multi-series container files without eagerly reading pixel planes."""
+    from pyfiji.ext.readers import list_scenes as _list_scenes
+
+    return _list_scenes(path)
+
+
+def open_ome_zarr_plate(
+    path: str | os.PathLike[str],
+    *,
+    row: str | None = None,
+    column: str | None = None,
+    field: int | str = 0,
+    level: int = 0,
+) -> dict[str, ImagePlus] | ImagePlus:
+    """Open an OME-Zarr HCS plate (single well when `row` & `column` given, else mapping)."""
+    from pyfiji.ext.readers import open_ome_zarr_plate as _open_ome_zarr_plate
+
+    return _open_ome_zarr_plate(path, row=row, column=column, field=field, level=level)
+
+
+def save_ome_zarr_plate(
+    wells: Mapping[
+        tuple[str, str] | str,
+        Sequence[ImagePlus] | Mapping[str | int, ImagePlus] | ImagePlus,
+    ],
+    path: str | os.PathLike[str],
+    *,
+    plate_name: str = "plate",
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    overwrite: bool = True,
+) -> pathlib.Path:
+    """Write a mapping of plate wells (`'B03'` or `('B', '3')`) as an OME-Zarr HCS plate."""
+    from pyfiji.ext.zarr_writer import save_ome_zarr_plate as _save_ome_zarr_plate
+
+    return _save_ome_zarr_plate(
+        wells,
+        path,
+        plate_name=plate_name,
+        zarr_format=zarr_format,
+        pyramid_levels=pyramid_levels,
+        overwrite=overwrite,
+    )
+
+
+def record_provenance(
+    title: str = "Fijera Analysis",
+    *,
+    steps: Iterable[str | Mapping[str, Any]] | None = None,
+    report_path: str | os.PathLike[str] | None = None,
+    methods_path: str | os.PathLike[str] | None = None,
+) -> Any:
+    """Return a provenance context manager that records `api.*` calls and emits reproducibility bundles."""
+    from pyfiji.ext.reproducibility import record_provenance as _record_provenance
+
+    return _record_provenance(
+        title=title,
+        steps=steps,
+        report_path=report_path,
+        methods_path=methods_path,
+    )
+
+
+def show_notebook(
+    imp: Any,
+    *,
+    interactive: bool = False,
+    max_width: int = 512,
+) -> Any:
+    """Display `imp` (or an array/table/ROI/pipeline) in a notebook or return a rich HTML/widget wrapper."""
+    display_mod = importlib.import_module("pyfiji.ext.display")
+    return display_mod.show_notebook(imp, interactive=interactive, max_width=max_width)
+
+
+def load_rois(path: str | os.PathLike[str]) -> list[Roi]:
+    """Load an ImageJ `.roi` file or `.zip` ROI archive into a list of `Roi` objects."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(list[Roi], annotations_mod.load_rois(path))
+
+
+def save_rois(
+    rois: Roi | Iterable[Roi | None],
+    path: str | os.PathLike[str],
+) -> pathlib.Path:
+    """Save one `Roi` to `.roi` or multiple `Roi`s to a `.zip` ROI archive."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(pathlib.Path, annotations_mod.save_rois(rois, path))
+
+
+def rois_to_geojson(
+    rois: Any,
+    *,
+    properties: Sequence[Mapping[str, Any]] | None = None,
+    object_type: str = "annotation",
+    classification: str | Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Convert `Roi`s, `Overlay`, or `RoiManager` into a QuPath-compatible GeoJSON FeatureCollection."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(
+        dict[str, Any],
+        annotations_mod.rois_to_geojson(
+            rois,
+            properties=properties,
+            object_type=object_type,
+            classification=classification,
+        ),
+    )
+
+
+def geojson_to_rois(
+    geojson_or_path: Mapping[str, Any] | str | os.PathLike[str],
+) -> list[Roi]:
+    """Parse a GeoJSON FeatureCollection (dict, string, or `.geojson` path) into `Roi` objects."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(list[Roi], annotations_mod.geojson_to_rois(geojson_or_path))
+
+
+def labels_to_geojson(
+    labels: np.ndarray | ImagePlus,
+    *,
+    properties: Mapping[int, Mapping[str, Any]] | None = None,
+    object_type: str = "cell",
+    classification: str | Mapping[str, Any] | None = None,
+    simplify_tolerance: float = 0.0,
+) -> dict[str, Any]:
+    """Vectorize a 2D integer label image into a QuPath-compatible GeoJSON FeatureCollection."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(
+        dict[str, Any],
+        annotations_mod.labels_to_geojson(
+            labels,
+            properties=properties,
+            object_type=object_type,
+            classification=classification,
+            simplify_tolerance=simplify_tolerance,
+        ),
+    )
+
+
+def save_ome_zarr_labels(
+    labels: np.ndarray | ImagePlus,
+    zarr_path: str | os.PathLike[str],
+    *,
+    name: str = "labels",
+    colors: Mapping[int, tuple[int, ...] | Sequence[int] | str] | None = None,
+    properties: Sequence[Mapping[str, Any]] | Mapping[int, Mapping[str, Any]] | None = None,
+    zarr_format: int | None = None,
+    pyramid_levels: int = 1,
+    overwrite: bool = True,
+) -> pathlib.Path:
+    """Write an integer segmentation mask under `<zarr_path>/labels/<name>` in OME-Zarr NGFF layout."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(
+        pathlib.Path,
+        annotations_mod.save_ome_zarr_labels(
+            labels,
+            zarr_path,
+            name=name,
+            colors=colors,
+            properties=properties,
+            zarr_format=zarr_format,
+            pyramid_levels=pyramid_levels,
+            overwrite=overwrite,
+        ),
+    )
+
+
+def open_ome_zarr_labels(
+    zarr_path: str | os.PathLike[str],
+    *,
+    name: str | None = None,
+    level: int = 0,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Read an OME-Zarr label group `<zarr_path>/labels/<name>` returning `(labels, metadata)`."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(
+        tuple[np.ndarray, dict[str, Any]],
+        annotations_mod.open_ome_zarr_labels(zarr_path, name=name, level=level),
+    )
+
+
+def load_cellpose_seg(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Load a Cellpose `*_seg.npy` segmentation payload (masks, flows, outlines, ROIs)."""
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(dict[str, Any], annotations_mod.load_cellpose_seg(path))
+
+
+def relate_objects(
+    parent_labels: ImagePlus | np.ndarray,
+    child_labels: ImagePlus | np.ndarray,
+    *,
+    min_overlap: float = 0.5,
+) -> dict[str, Any]:
+    """Relate child objects (e.g., nuclei) to parent objects (e.g., cells) by overlap."""
+    from pyfiji.ext.single_cell import relate_objects as _relate_objects
+
+    t0 = time.perf_counter()
+    res = _relate_objects(parent_labels, child_labels, min_overlap=min_overlap)
+    _maybe_record_provenance(
+        "relate_objects",
+        params={"min_overlap": min_overlap},
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def assign_spots_to_cells(
+    spots: Sequence[Any] | np.ndarray,
+    cell_labels: ImagePlus | np.ndarray,
+    *,
+    nuclei_labels: ImagePlus | np.ndarray | None = None,
+    max_distance: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Assign spot coordinates / `Spot` objects to segmented cells (and optional nuclear vs cytoplasmic compartments)."""
+    from pyfiji.ext.single_cell import assign_spots_to_cells as _assign_spots_to_cells
+
+    return _assign_spots_to_cells(
+        spots,
+        cell_labels,
+        nuclei_labels=nuclei_labels,
+        max_distance=max_distance,
+    )
+
+
+def colocalize_by_label(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    labels: ImagePlus | np.ndarray,
+    *,
+    threshold1: float = 0.0,
+    threshold2: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Compute per-object Pearson and Manders colocalization metrics inside labeled instances."""
+    from pyfiji.ext.single_cell import colocalize_by_label as _colocalize_by_label
+
+    return _colocalize_by_label(ch1, ch2, labels, threshold1=threshold1, threshold2=threshold2)
+
+
+def object_colocalize(
+    labels_a: ImagePlus | np.ndarray,
+    labels_b: ImagePlus | np.ndarray,
+    *,
+    max_distance: float = 5.0,
+    n_permutations: int = 0,
+    seed: int = 0,
+    bounds: tuple[float, ...] | None = None,
+) -> dict[str, Any]:
+    """Compute object-based nearest-neighbor & overlap colocalization with optional Monte Carlo CSR p-value."""
+    from pyfiji.ext.single_cell import object_colocalize as _object_colocalize
+
+    return _object_colocalize(
+        labels_a,
+        labels_b,
+        max_distance=max_distance,
+        n_permutations=n_permutations,
+        seed=seed,
+        bounds=bounds,
+    )
+
+
+def ripley_k_cross(
+    points_a: np.ndarray,
+    points_b: np.ndarray,
+    radii: Sequence[float] | np.ndarray,
+    *,
+    bounds: tuple[float, float, float, float],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute bivariate Ripley cross-K `(K_AB(r), L_AB(r) - r)` between two 2D point patterns."""
+    from pyfiji.ext.single_cell import ripley_k_cross as _ripley_k_cross
+
+    return _ripley_k_cross(points_a, points_b, radii, bounds=bounds)
+
+
+def measure_objects(
+    image: ImagePlus | np.ndarray,
+    labels: ImagePlus | np.ndarray,
+    *,
+    channels: Sequence[int] | None = None,
+    channel_names: Sequence[str] | None = None,
+    background_method: str | None = None,
+    background_radius: float = 50.0,
+    radial_shells: int = 0,
+    measure_neighbors: bool = True,
+    spacing: tuple[float, ...] | None = None,
+    as_dataframe: bool = False,
+    as_anndata: bool = False,
+) -> list[dict[str, Any]] | Any:
+    """Measure per-object morphology, multi-channel intensity, radial shells, and spatial neighbors."""
+    from pyfiji.ext.single_cell import measure_objects as _measure_objects
+
+    t0 = time.perf_counter()
+    res = _measure_objects(
+        image,
+        labels,
+        channels=channels,
+        channel_names=channel_names,
+        background_method=background_method,
+        background_radius=background_radius,
+        radial_shells=radial_shells,
+        measure_neighbors=measure_neighbors,
+        spacing=spacing,
+        as_dataframe=as_dataframe,
+        as_anndata=as_anndata,
+    )
+    _maybe_record_provenance(
+        "measure_objects",
+        params={"background_method": background_method, "radial_shells": radial_shells, "measure_neighbors": measure_neighbors},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def to_anndata(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    feature_cols: Sequence[str] | None = None,
+    obs_cols: Sequence[str] | None = None,
+) -> Any:
+    """Convert single-cell measurement rows to an `anndata.AnnData` (optional dependency)."""
+    from pyfiji.ext.single_cell import to_anndata as _to_anndata
+
+    return _to_anndata(rows, feature_cols=feature_cols, obs_cols=obs_cols)
+
+
+def parse_plate_metadata(
+    paths_or_names: Sequence[str | os.PathLike[str]],
+    *,
+    pattern: str | None = None,
+    well_map: Mapping[str, Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Extract well, plate, field, channel, and experimental metadata from filenames or paths."""
+    from pyfiji.ext.assay_qc import parse_plate_metadata as _parse_plate_metadata
+
+    return _parse_plate_metadata(paths_or_names, pattern=pattern, well_map=well_map)
+
+
+def summarize_replicates(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    value_col: str,
+    replicate_col: str = "replicate",
+    condition_col: str = "condition",
+) -> dict[str, Any]:
+    """Aggregate technical replicates into biological replicate summaries and ICC."""
+    from pyfiji.ext.assay_qc import summarize_replicates as _summarize_replicates
+
+    return _summarize_replicates(
+        rows,
+        value_col=value_col,
+        replicate_col=replicate_col,
+        condition_col=condition_col,
+    )
+
+
+def z_prime_factor(
+    positive_controls: Sequence[float] | np.ndarray,
+    negative_controls: Sequence[float] | np.ndarray,
+    *,
+    robust: bool = False,
+) -> float:
+    """Compute assay Z'-factor (or robust MAD-based Z'-factor when `robust=True`)."""
+    from pyfiji.ext.assay_qc import z_prime_factor as _z_prime_factor
+
+    return _z_prime_factor(positive_controls, negative_controls, robust=robust)
+
+
+def ssmd(
+    positive_controls: Sequence[float] | np.ndarray,
+    negative_controls: Sequence[float] | np.ndarray,
+    *,
+    robust: bool = False,
+) -> float:
+    """Compute Strictly Standardized Mean Difference (SSMD) between positive and negative controls."""
+    from pyfiji.ext.assay_qc import ssmd as _ssmd
+
+    return _ssmd(positive_controls, negative_controls, robust=robust)
+
+
+def compare_conditions(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    value_col: str,
+    condition_col: str = "condition",
+    control: str | None = None,
+    replicate_col: str | None = None,
+    method: str = "welch",
+    correction: str = "bh",
+) -> list[dict[str, Any]]:
+    """Run statistical condition comparisons (Welch t, Mann-Whitney U, or permutation) with multiple-testing correction."""
+    from pyfiji.ext.assay_qc import compare_conditions as _compare_conditions
+
+    return _compare_conditions(
+        rows,
+        value_col=value_col,
+        condition_col=condition_col,
+        control=control,
+        replicate_col=replicate_col,
+        method=method,
+        correction=correction,
+    )
+
+
+def fit_dose_response_4pl(
+    doses: Sequence[float] | np.ndarray,
+    responses: Sequence[float] | np.ndarray,
+) -> dict[str, Any]:
+    """Fit a 4-parameter logistic (4PL) dose-response curve returning `bottom`, `top`, `ec50`, `hill`, and `r2`."""
+    from pyfiji.ext.assay_qc import fit_dose_response_4pl as _fit_dose_response_4pl
+
+    return _fit_dose_response_4pl(doses, responses)
+
+
+def build_plate_heatmap_svg(
+    well_values: Mapping[str, float],
+    *,
+    rows: int = 8,
+    cols: int = 12,
+    title: str = "Plate Heatmap",
+    width: int = 480,
+    height: int = 320,
+) -> str:
+    """Render an inline SVG well-plate heatmap (96/384 wells) from a mapping of well IDs to floats."""
+    from pyfiji.ext.reporting import build_plate_heatmap_svg as _build_plate_heatmap_svg
+
+    return _build_plate_heatmap_svg(
+        well_values,
+        rows=rows,
+        cols=cols,
+        title=title,
+        width=width,
+        height=height,
+    )
+
+
+def estimate_psf_from_beads(
+    image: ImagePlus | np.ndarray,
+    *,
+    wavelength_nm: float = 520.0,
+    na: float = 1.4,
+    ri: float = 1.515,
+    bead_diameter_um: float = 0.1,
+    patch_radius: tuple[int, ...] | int = 7,
+    threshold: float | None = None,
+    pixel_size_um: float | None = None,
+    z_step_um: float | None = None,
+) -> OpticalQCResult:
+    """Measure lateral/axial PSF FWHM, empirical PSF stack, and diffraction ratio from sub-resolution beads."""
+    from pyfiji.ext.optics import estimate_psf_from_beads as _estimate_psf_from_beads
+
+    t0 = time.perf_counter()
+    res = _estimate_psf_from_beads(
+        image,
+        wavelength_nm=wavelength_nm,
+        na=na,
+        ri=ri,
+        bead_diameter_um=bead_diameter_um,
+        patch_radius=patch_radius,
+        threshold=threshold,
+        pixel_size_um=pixel_size_um,
+        z_step_um=z_step_um,
+    )
+    _maybe_record_provenance(
+        "estimate_psf_from_beads",
+        params={"wavelength_nm": wavelength_nm, "na": na, "bead_diameter_um": bead_diameter_um},
+        images=image,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def calibrate_chromatic_shift(
+    reference_ch: ImagePlus | np.ndarray,
+    moving_ch: ImagePlus | np.ndarray,
+    *,
+    model: str = "affine",
+    threshold: float | None = None,
+    max_pair_distance: float = 10.0,
+) -> dict[str, Any]:
+    """Estimate chromatic shift (`translation` or `affine`) between multi-color bead channels."""
+    from pyfiji.ext.optics import calibrate_chromatic_shift as _calibrate_chromatic_shift
+
+    t0 = time.perf_counter()
+    res = _calibrate_chromatic_shift(
+        reference_ch,
+        moving_ch,
+        model=model,
+        threshold=threshold,
+        max_pair_distance=max_pair_distance,
+    )
+    _maybe_record_provenance(
+        "calibrate_chromatic_shift",
+        params={"model": model, "max_pair_distance": max_pair_distance},
+        images=[reference_ch, moving_ch],
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def apply_chromatic_correction(
+    data: ImagePlus | np.ndarray | Sequence[Any],
+    transform: Mapping[str, Any],
+    *,
+    channels: Sequence[int] | None = None,
+) -> Any:
+    """Apply a calibrated chromatic-shift transform to an image, `ImagePlus`, or `(y, x)` point list."""
+    from pyfiji.ext.optics import apply_chromatic_correction as _apply_chromatic_correction
+
+    t0 = time.perf_counter()
+    res = _apply_chromatic_correction(data, transform, channels=channels)
+    _maybe_record_provenance(
+        "apply_chromatic_correction",
+        params={"channels": list(channels) if channels is not None else None},
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def register_volume_timelapse(
+    imp: ImagePlus,
+    *,
+    reference: str = "first",
+    channel: int = 1,
+    upsample_factor: int = 10,
+) -> tuple[ImagePlus, list[tuple[float, float, float]]]:
+    """Rigidly register a 3D+T `ImagePlus` volume timelapse across time using 3D phase correlation."""
+    from pyfiji.ext.optics import register_volume_timelapse as _register_volume_timelapse
+
+    t0 = time.perf_counter()
+    res = _register_volume_timelapse(
+        imp,
+        reference=reference,
+        channel=channel,
+        upsample_factor=upsample_factor,
+    )
+    _maybe_record_provenance(
+        "register_volume_timelapse",
+        params={"reference": reference, "channel": channel, "upsample_factor": upsample_factor},
+        images=imp,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def deconvolve_hyperstack(
+    imp: ImagePlus,
+    psfs: np.ndarray | Sequence[np.ndarray] | Mapping[int, np.ndarray],
+    *,
+    method: str = "rl",
+    iterations: int = 15,
+    balance: float = 0.01,
+    **kwargs: Any,
+) -> ImagePlus:
+    """Deconvolve each channel/timepoint 3D Z-volume of a `(T, Z, C, Y, X)` `ImagePlus`."""
+    from pyfiji.ext.optics import deconvolve_hyperstack as _deconvolve_hyperstack
+
+    t0 = time.perf_counter()
+    res = _deconvolve_hyperstack(
+        imp,
+        psfs,
+        method=method,
+        iterations=iterations,
+        balance=balance,
+        **kwargs,
+    )
+    _maybe_record_provenance(
+        "deconvolve_hyperstack",
+        params={"method": method, "iterations": iterations, "balance": balance},
+        images=imp,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def correct_z_attenuation(
+    imp: ImagePlus | np.ndarray,
+    *,
+    method: str = "exponential",
+    reference_slice: int = 0,
+) -> ImagePlus | np.ndarray:
+    """Correct depth-dependent intensity attenuation across Z slices."""
+    from pyfiji.ext.optics import correct_z_attenuation as _correct_z_attenuation
+
+    t0 = time.perf_counter()
+    res = _correct_z_attenuation(imp, method=method, reference_slice=reference_slice)
+    _maybe_record_provenance(
+        "correct_z_attenuation",
+        params={"method": method, "reference_slice": reference_slice},
+        images=imp,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+    return res
+
+
+def compute_msd(
+    track: Any,
+    max_lag: int | None = None,
+    dt: float = 1.0,
+    pixel_size: float = 1.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute time-averaged Mean Squared Displacement `(lags, msd)` for a `Track`."""
+    from pyfiji.ext.tracking import compute_msd as _compute_msd
+
+    return _compute_msd(track, max_lag=max_lag, dt=dt, pixel_size=pixel_size)
+
+
+def export_trackmate_xml(
+    tracks: list[Any],
+    path: str | os.PathLike[str],
+    *,
+    pixel_size: float = 1.0,
+    dt: float = 1.0,
+    space_units: str = "pixel",
+    time_units: str = "frame",
+) -> pathlib.Path:
+    """Write tracked particles to a TrackMate-compatible XML file."""
+    from pyfiji.ext.tracking import export_trackmate_xml as _export_trackmate_xml
+
+    return _export_trackmate_xml(
+        tracks,
+        pathlib.Path(path),
+        pixel_size=pixel_size,
+        dt=dt,
+        space_units=space_units,
+        time_units=time_units,
+    )
+
+
+def export_tracks_csv(
+    tracks: list[Any],
+    path: str | os.PathLike[str],
+) -> pathlib.Path:
+    """Export tracked spots and track IDs to a flat CSV file."""
+    from pyfiji.ext.tracking import export_tracks_csv as _export_tracks_csv
+
+    return _export_tracks_csv(tracks, pathlib.Path(path))
+
+
+def tracks_to_results_table(
+    tracks: list[Any],
+    rt: ResultsTable | None = None,
+) -> ResultsTable:
+    """Populate a `ResultsTable` with per-spot coordinates and summary track statistics."""
+    from pyfiji.ext.tracking import tracks_to_results_table as _tracks_to_results_table
+
+    return _tracks_to_results_table(tracks, rt=rt)
+
+
+def fit_msd(
+    lags: np.ndarray | Sequence[float],
+    msd: np.ndarray | Sequence[float],
+    *,
+    dim: int = 2,
+    max_lag_fraction: float = 0.5,
+) -> dict[str, Any]:
+    """Fit anomalous diffusion `MSD(t) = 2 * dim * D_alpha * t^alpha` and return fit parameters."""
+    from pyfiji.ext.tracking import fit_msd as _fit_msd
+
+    return _fit_msd(lags, msd, dim=dim, max_lag_fraction=max_lag_fraction)
+
+
+def classify_track_motion(
+    track: Any,
+    *,
+    dt: float = 1.0,
+    pixel_size: float = 1.0,
+    dim: int = 2,
+) -> dict[str, Any]:
+    """Classify a `Track` into `'confined'`, `'diffusive'`, or `'directed'` motion from MSD & confinement."""
+    from pyfiji.ext.tracking import classify_track_motion as _classify_track_motion
+
+    return _classify_track_motion(track, dt=dt, pixel_size=pixel_size, dim=dim)
+
+
+def import_trackmate_xml(
+    path: str | os.PathLike[str],
+) -> tuple[list[Any], dict[str, Any]]:
+    """Parse a TrackMate XML file back into `(tracks, metadata)`."""
+    from pyfiji.ext.tracking import import_trackmate_xml as _import_trackmate_xml
+
+    return _import_trackmate_xml(pathlib.Path(path))
+
+
+def tracks_to_rois(
+    tracks: Sequence[Any],
+    *,
+    color_by: str = "track",
+) -> list[Roi]:
+    """Convert `Track` trajectories into polyline `Roi` overlays."""
+    from pyfiji.ext.tracking import tracks_to_rois as _tracks_to_rois
+
+    return _tracks_to_rois(tracks, color_by=color_by)
+
+
+def render_tracks_rgb(
+    imp: ImagePlus | np.ndarray,
+    tracks: Sequence[Any],
+    *,
+    frame_t: int | None = None,
+    tail_length: int | None = None,
+) -> np.ndarray:
+    """Render `tracks` overlaid onto `imp` as an `(H, W, 3)` `uint8` RGB preview."""
+    from pyfiji.ext.tracking import render_tracks_rgb as _render_tracks_rgb
+
+    return _render_tracks_rgb(imp, tracks, frame_t=frame_t, tail_length=tail_length)
+
+
+def _ensure_display_installed() -> None:
+    """Install notebook rich `_repr_*_` hooks cleanly without circular-import errors."""
+    mod = sys.modules.get("pyfiji.ext.display")
+    if mod is None:
+        mod = importlib.import_module("pyfiji.ext.display")
+    install_fn = getattr(mod, "install", None)
+    if callable(install_fn):
+        install_fn()
+
+
+_ensure_display_installed()

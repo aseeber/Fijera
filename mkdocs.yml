@@ -77,6 +77,7 @@ nav:
       - Python API Guide: python-api.md
       - Scripting Guide: scripting.md
       - Plugins: plugins.md
+      - HPC & Containers: hpc-containers.md
   - Validation & Scope:
       - Validation: validation.md
       - Python Support: python-support.md
