@@ -1,5 +1,7 @@
 # Decisions so far -- the map's index
 
+> **Navigation:** This file is the historical per-ticket index from map [#140](https://github.com/aseeber/PyFiji/issues/140). For user-facing release history and recent milestones, see [`CHANGELOG.md`](../../CHANGELOG.md) and [`docs/releases/`](../releases/); for architectural decisions, see [`docs/adr/`](../adr/); and for domain terms and engineering cautions, see [`CONTEXT.md`](../../CONTEXT.md).
+
 One line per closed ticket: the ticket's name wrapping its link, then a one-line gist of the
 answer. It points; it does not restate. **A landing appends its line here, in its own branch,
 so the entry rides through the merge gate with the work** -- nothing edits an issue body for

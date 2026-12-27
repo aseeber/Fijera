@@ -1,11 +1,28 @@
-# PyFiji — domain glossary
+# Fijera (formerly PyFiji) — Domain Glossary & Engineering Cautions
 
-Terms PyFiji itself invented or narrowed. This is a glossary, not a spec: no
+> **Navigation:** This document has two distinct parts:
+> 1. **[Part I — Domain Glossary](#part-i-domain-glossary)** (`ij1` / `ImageJ2` / `Fiji` and Fijera/PyFiji domain vocabulary).
+> 2. **[Part II — 158 Historical Engineering Cautions Archive](#part-ii-158-historical-engineering-cautions-archive)** (standing engineering lessons preserved verbatim for `tools/caution_numbers.py` and `tools/bullet_citations.py`).
+>
+> **Related docs:** Architecture decisions live in [`docs/adr/`](docs/adr/); the historical ticket index lives in [`docs/map/decisions.md`](docs/map/decisions.md); user-facing release notes live in [`CHANGELOG.md`](CHANGELOG.md) and [`docs/releases/`](docs/releases/); and ImageJ1's UI vocabulary is cited to source in [`docs/wayfinder/imagej1-ui-inventory.md`](docs/wayfinder/imagej1-ui-inventory.md). Throughout this file, `PyFiji` / `pyfiji` refers to Fijera (originally developed as PyFiji; `fijera` is the public distribution, CLI, and API alias introduced in `v0.5.0`).
+
+## Contents
+
+- [Part I — Domain Glossary](#part-i-domain-glossary)
+  - [ij1 / ImageJ2 / Fiji](#ij1-imagej2-fiji)
+  - [Fijera (formerly PyFiji) Terms](#fijera-formerly-pyfiji-terms)
+- [Part II — 158 Historical Engineering Cautions Archive](#part-ii-158-historical-engineering-cautions-archive)
+
+---
+
+## Part I — Domain Glossary
+
+Terms Fijera (formerly PyFiji) itself invented or narrowed. This is a glossary, not a spec: no
 implementation detail, no decisions. Decisions live in `docs/adr/`; ImageJ1's own
 vocabulary is defined, cited to source, in
 [`docs/wayfinder/imagej1-ui-inventory.md`](docs/wayfinder/imagej1-ui-inventory.md).
 
-## ij1 / ImageJ2 / Fiji
+### ij1 / ImageJ2 / Fiji
 
 **ij1** — ImageJ 1.x, the Java codebase whose windows the team actually looks at.
 Pinned to **1.54p**, the version the team's install runs, by
@@ -38,7 +55,7 @@ recorded rather than drawn; and *a display-free launch*, which PyFiji has none o
 `ij1/generic_dialog.py` saying *PyFiji has no headless mode* are both true and not about the
 same thing.
 
-## PyFiji's own terms
+### Fijera (formerly PyFiji) Terms
 
 **Fidelity target** — the exact appearance PyFiji must match. Not "looks like
 ImageJ" but a named, single, measurable appearance, fixed by two decisions:
@@ -619,6 +636,12 @@ decimal places on the mean and exactly on the max, and it cost one CSV parse. So
 building a reference, **ask whether the subject already ships one**: instrument logs, sidecar
 indices, embedded checksums and provenance files are written by whatever produced the data,
 which makes them independent in the one way a reference most needs to be.
+
+---
+
+## Part II — 158 Historical Engineering Cautions Archive
+
+> *Archive boundary:* The entries below are the historical engineering cautions preserved verbatim for provenance and automated ordinal/citation checks (`tools/caution_numbers.py --check`, `tools/bullet_citations.py --check`). Do not renumber, delete, or relocate them; new cautions take the next ordinal from `python tools/caution_numbers.py --next`.
 
 **And when two instruments disagree, the one that is not the subject is the one that can be
 wrong ([#108](https://github.com/aseeber/PyFiji/issues/108)).** A drop-down of Fiji's landed 62 px from where the rule said, and the rule was

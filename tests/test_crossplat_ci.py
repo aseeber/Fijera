@@ -374,6 +374,18 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_ui_command_finder_ux.py",
     "tests/test_ui_canvas_dnd_ux.py",
     "tests/test_api_docs_coverage.py",
+    # Stage 27 (v0.7.0 closeout, R4 Phase 3): 4 fast cross-platform 0-skip suites (400 -> 404):
+    # verified < 3.0 s native/offscreen and clean under w58_7_blockio (116 passed, 0 skips):
+    # zero-Qt sample smoke tests, ij_path (--ijpath + ij-fixture), smfret_port_run, and
+    # redaction sweep. Excluded after audit: test_conftest_qt_cleanup (6.5 s native),
+    # test_fijera_bench (15.5 s), test_prose_pins (12.3 s), test_armed_arm_triage (1 skip
+    # without build/ij1src), test_macro_flag_reach (3 skips without build/ij1src),
+    # test_static_writers (errors without build/ij1src), test_packaging (1 skip without
+    # hatchling in .[dev], 9.0 s), test_scale_dialog (Windows Arial width assertion).
+    "tests/test_sample_images_smoke.py",
+    "tests/test_ij_path.py",
+    "tests/test_smfret_port_run.py",
+    "tests/test_redaction.py",
 )
 
 
@@ -567,7 +579,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # 30 at Stage 20 + 4 in Wave 114 + 2 in Wave 115).
     # Stage 25 (Waves 116-119) admitted 5 fast cross-platform 0-skip suites (386 -> 391).
     # Stage 26 (Waves 120-123) admitted 9 fast cross-platform 0-skip suites (391 -> 400).
-    assert len(files) >= 400, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 27 (v0.7.0 closeout, R4 Phase 3) admitted 4 fast cross-platform 0-skip suites (400 -> 404).
+    assert len(files) >= 404, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

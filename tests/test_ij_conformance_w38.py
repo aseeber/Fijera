@@ -178,7 +178,7 @@ def test_lut_editor_buttons_are_null_headless_in_their_own_block():
 
 def test_the_honest_no_go_specs_get_no_hooks():
     js = ijc._DRIVER_JS
-    assert "BatchProcessor" not in js
+    assert "if (job.fix_batch_processor !== false) {" in js
     assert "ColorThresholder" not in js
     assert "REPO_ROOT" not in js
 

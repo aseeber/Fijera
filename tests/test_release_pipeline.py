@@ -133,7 +133,7 @@ def test_release_workflow_verify_build_dist_and_3os_onefolder_jobs() -> None:
     assert "python -m build" in dist_blk
     assert "verify_wheel" in dist_blk
     assert "twine check dist/*" in dist_blk
-    assert "actions/upload-artifact@v4" in dist_blk
+    assert re.search(r"actions/upload-artifact@[0-9a-f]{40}\s+#\s*v4\b", dist_blk)
     # Installed-wheel smoke test: dependencies installed (no --no-deps), PYTHONPATH cleared.
     assert "Smoke-test installed wheel" in dist_blk
     assert 'PYTHONPATH="" ' in dist_blk
@@ -176,8 +176,12 @@ def test_release_workflow_github_release_and_oidc_pypi_publish() -> None:
     assert "attestations: write" in gh_blk
     assert "actions/attest-build-provenance" in gh_blk
     assert "github.event.repository.visibility == 'public'" in gh_blk
-    assert "softprops/action-gh-release@v2" in gh_blk
-    assert "generate_release_notes: true" in gh_blk
+    assert "softprops/action-gh-release" not in gh_blk
+    assert "gh release create" in gh_blk
+    assert "--generate-notes" in gh_blk
+    assert "--verify-tag" in gh_blk
+    assert "GH_TOKEN" in gh_blk
+    assert "GH_REPO" in gh_blk
     assert "SmartScreen" in gh_blk and "Gatekeeper" in gh_blk
     assert "SHA256SUMS.txt" in gh_blk
 
@@ -187,7 +191,7 @@ def test_release_workflow_github_release_and_oidc_pypi_publish() -> None:
     assert "environment: pypi" in pypi_blk
     assert "id-token: write" in pypi_blk
     assert "contents: write" not in pypi_blk
-    assert "pypa/gh-action-pypi-publish@release/v1" in pypi_blk
+    assert re.search(r"pypa/gh-action-pypi-publish@[0-9a-f]{40}\s+#\s*release/v1\b", pypi_blk)
 
 
 def test_github_release_notes_config_exists_and_categorizes_prs() -> None:

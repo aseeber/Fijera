@@ -1,12 +1,12 @@
 # Domain Docs
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+How the engineering skills should consume Fijera's (formerly PyFiji's) domain documentation when exploring the codebase.
 
-This repo is **single-context**: one glossary, one ADR directory, both at the root.
+This repo is **single-context**: one glossary and cautions file (`CONTEXT.md`) plus one ADR directory (`docs/adr/`), both at the root.
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root — the project's glossary.
+- **`CONTEXT.md`** at the repo root — split into two parts: **Part I (Domain Glossary)** at the top (search or read the top section for project terms) and **Part II (158 Historical Engineering Cautions Archive)** below it (preserved verbatim for `tools/caution_numbers.py` and `tools/bullet_citations.py`).
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
@@ -22,7 +22,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 └── src/
 ```
 
-If PyFiji later splits into subsystems with genuinely divergent vocabularies, this becomes a multi-context repo: add `CONTEXT-MAP.md` at the root pointing at one `CONTEXT.md` per context, keep system-wide decisions in `docs/adr/`, and add context-scoped `src/<context>/docs/adr/` directories. Don't do this pre-emptively — the presence of `CONTEXT-MAP.md` is what switches the skills into multi-context mode.
+If Fijera (formerly PyFiji) later splits into subsystems with genuinely divergent vocabularies, this becomes a multi-context repo: add `CONTEXT-MAP.md` at the root pointing at one `CONTEXT.md` per context, keep system-wide decisions in `docs/adr/`, and add context-scoped `src/<context>/docs/adr/` directories. Don't do this pre-emptively — the presence of `CONTEXT-MAP.md` is what switches the skills into multi-context mode.
 
 ## Use the glossary's vocabulary
 
