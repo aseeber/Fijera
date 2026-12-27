@@ -1042,7 +1042,7 @@ DECLINES = (
 #: Growth from 68,644,610 to 71,646,102 (+3,001,492 bytes, +4.4%) approached the 5.0% ceiling.
 #: Attributed: Waves 21–123, `batch/github-polish`–`batch/unattended-r1-r4`, `batch/tiers-1-3`,
 #: and `batch/scale-perf-capabilities` (Layer-A/B speedups, `apply_tiled`, `--suite scale`).
-TRACKED_BYTES = 71_646_485
+TRACKED_BYTES = 71_699_592
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
