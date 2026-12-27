@@ -790,13 +790,13 @@ def pyfiji_prefs_dir() -> str:
     if _pyfiji_prefs_dir_override is not None:
         return _pyfiji_prefs_dir_override
     home = system_properties.get_property("user.home")
-    return home + _path_sep() + PYFIJI_PREFS_FOLDER_NAME
+    return home + _path_sep() + FIJERA_PREFS_FOLDER_NAME
 
 
 def pyfiji_prefs_path() -> Path:
     """The file itself. Never `None` — `pyfiji_prefs_dir` always answers, as ij1's
     `getPrefsDir` does, and whether it *exists* is `load`'s question rather than this one's."""
-    return Path(pyfiji_prefs_dir()) / PYFIJI_PREFS_NAME
+    return Path(pyfiji_prefs_dir()) / FIJERA_PREFS_NAME
 
 
 _file: dict[str, str] = {}
@@ -1013,10 +1013,9 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
     # the legacy file is ignored. A missing file is not an error here for `loadPrefs`' own
     # reason (`Prefs.java:479-487` returns false and nothing complains).
     own = pyfiji_prefs_path()
-    _own_loaded_path = None
+    candidate: Path | None = None
     if _path_exists(own):
-        _file.update(parse_properties(own.read_text(encoding="latin-1")))
-        _own_loaded_path = own
+        candidate = own
     elif _pyfiji_prefs_dir_override is None:
         from pyfiji.ij1 import system_properties
 
@@ -1026,8 +1025,11 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
             / LEGACY_PYFIJI_PREFS_NAME
         )
         if _path_exists(legacy):
-            _file.update(parse_properties(legacy.read_text(encoding="latin-1")))
-            _own_loaded_path = legacy
+            candidate = legacy
+    _own_loaded_path = None
+    if candidate is not None:
+        _file.update(parse_properties(candidate.read_text(encoding="latin-1")))
+        _own_loaded_path = candidate
     # The `gui.scale` guard runs whether or not ij1's file was found, because since ADR 0022
     # **either** file can carry the key: the early return that used to sit here was written
     # when `p is None` meant nothing had been read at all. With neither file present `get`
@@ -1982,8 +1984,8 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     if p.name == PREFS_NAME:
         raise ValueError(
             f"{p} is named {PREFS_NAME}, which is the file Fiji reads. ADR 0011 section 1 "
-            "keeps it read-only and ADR 0022 did not reopen that: PyFiji writes "
-            f"{PYFIJI_PREFS_NAME} under {PYFIJI_PREFS_FOLDER_NAME} and nothing else.")
+            "keeps it read-only and ADR 0022 did not reopen that: Fijera writes "
+            f"{FIJERA_PREFS_NAME} under {FIJERA_PREFS_FOLDER_NAME} and nothing else.")
     p.parent.mkdir(parents=True, exist_ok=True)                     # :523-526
     # `:527-532` — the `resetPreferences` arm, which deletes the file instead of writing
     # it. `Edit > Options > Reset... ` is `options.NOT_TRANSCRIBED["reset"]` and nothing in

@@ -659,7 +659,7 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
     4. When `set_pyfiji_prefs_dir(...)` is active, legacy fallback never reads `$HOME`.
     """
     import os
-    from pyfiji.ui import crash_log
+    from pyfiji.ui import crash_log, theme
 
     fake_home = tmp_path / "fake_home"
     fake_home.mkdir()
@@ -679,6 +679,7 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
         assert Path(prefs.pyfiji_prefs_dir()) == expected_dir
         assert prefs.pyfiji_prefs_path() == expected_file
         assert crash_log.default_crash_log_path(env={}) == expected_dir / "crash.log"
+        assert theme.saved_theme_mode(load_from_disk=True) is None
 
         # 2. Legacy-only upgrade: read-only fallback from ~/PyFiji/PyFiji_Prefs.txt
         legacy_dir = fake_home / "PyFiji"
@@ -686,6 +687,9 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
         legacy_file = legacy_dir / "PyFiji_Prefs.txt"
         legacy_content = ".fijera.theme=dark\n.legacy.only=from-pyfiji\n"
         legacy_file.write_text(legacy_content, encoding="latin-1")
+
+        # `fijera --info` reads theme via `saved_theme_mode(load_from_disk=True)` before prefs.load()
+        assert theme.saved_theme_mode(load_from_disk=True) == "dark"
 
         prefs.load(FIXTURE)
         assert prefs.pyfiji_loaded_path() == legacy_file
@@ -695,6 +699,7 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
 
         # Saving migrates into ~/Fijera/Fijera_Prefs.txt without altering legacy ~/PyFiji/
         prefs.set_string("legacy.only", None)
+        prefs.set_string("fijera.theme", "light")
         saved = prefs.save(when="Sun Dec 27 00:00:00 GMT 2026")
         assert saved == expected_file
         assert expected_file.is_file()
@@ -702,9 +707,10 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
 
         # 3. Post-migration: ~/Fijera/Fijera_Prefs.txt wins and legacy file is ignored
         prefs.reset()
+        assert theme.saved_theme_mode(load_from_disk=True) == "light"
         prefs.load(FIXTURE)
         assert prefs.pyfiji_loaded_path() == expected_file
-        assert prefs.file_value(".fijera.theme") == "dark"
+        assert prefs.file_value(".fijera.theme") == "light"
         assert prefs.file_value(".legacy.only") is None
 
         # 4. Test override isolation: empty override dir never falls back to fake_home/PyFiji
@@ -712,6 +718,7 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
         isolated_dir.mkdir()
         prefs.set_pyfiji_prefs_dir(isolated_dir)
         prefs.reset()
+        assert theme.saved_theme_mode(load_from_disk=True) is None
         prefs.load(FIXTURE)
         assert prefs.pyfiji_loaded_path() is None
         assert prefs.file_value(".legacy.only") is None

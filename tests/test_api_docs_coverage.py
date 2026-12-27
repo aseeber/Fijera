@@ -138,6 +138,12 @@ def test_docs_pages_workflow_enforces_strict_build_and_gates_deploy() -> None:
     assert "pages: write" in text
     assert "id-token: write" in text
 
+    # `configure-pages` requires Pages API permission, so it must live in `deploy`, not `build`.
+    build_blk, deploy_blk = text.split("\n  deploy:\n", 1)
+    assert "actions/configure-pages" not in build_blk
+    assert "actions/configure-pages" in deploy_blk
+    assert "actions/deploy-pages" in deploy_blk
+
     try:
         import yaml  # type: ignore[import-not-found]
     except ImportError:

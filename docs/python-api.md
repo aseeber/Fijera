@@ -814,7 +814,7 @@ Install locally during development with `pip install -e my_ome_plugin` and verif
 
 Browse the cleanroom `MITNC-1.0`-licensed example plugins under [`examples/plugins/`](https://github.com/aseeber/Fijera/tree/main/examples/plugins):
 
-- [`examples/plugins/bioimaging_suite/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
+- [`examples/plugins/bioimaging_suite/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/bioimaging_suite/README.md) — **Fijera Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/ome_io/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)
 - [`examples/plugins/seg_demo/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & `ResultsTable`)
 - [`examples/plugins/batch_quant/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification & CSV export)

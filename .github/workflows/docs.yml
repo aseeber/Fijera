@@ -48,10 +48,6 @@ jobs:
           test -f site/images/toolbar-fiji-vs-fijera.png
           test -f site/images/cookbook-showcase.png
 
-      - name: Configure GitHub Pages
-        if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.ENABLE_DOCS_DEPLOY == 'true' }}
-        uses: actions/configure-pages@v5
-
       - name: Upload GitHub Pages artifact
         if: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && vars.ENABLE_DOCS_DEPLOY == 'true' }}
         uses: actions/upload-pages-artifact@v3
@@ -70,6 +66,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
