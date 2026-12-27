@@ -503,11 +503,11 @@ def _read_line_to_cache(pixels, pixel_line_p: int, xmin_inside: int, width_insid
         shift = 16 - 8 * color_channel
         row = (row >> shift) & 255
     cache[start:start + width_inside] = row.astype(np.float64).tolist()
-    for cp in range(cache_line_p, cache_line_p + pad_left):  # :639-640
-        cache[cp] = cache[cache_line_p + pad_left]
-    for cp in range(start + width_inside,                    # :641-642
-                    start + width_inside + pad_right):
-        cache[cp] = cache[start + width_inside - 1]
+    if pad_left > 0:                                         # :639-640
+        cache[cache_line_p:start] = [cache[start]] * pad_left
+    if pad_right > 0:                                        # :641-642
+        end_in = start + width_inside
+        cache[end_in:end_in + pad_right] = [cache[end_in - 1]] * pad_right
 
 
 def _read_line_to_cache_or_pad(pixels, width: int, height: int, roi_y: int,
@@ -705,6 +705,100 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     kh = k_height(line_radii)                                # :328
     kr = k_radius(line_radii)                                # :329
     k_points = k_n_points(line_radii)                        # :395
+    is_float = image_type == GRAY32                          # :418
+    min_or_max = filter_type in (MIN, MAX)                   # :407
+
+    # Vectorized bit-exact fast paths for MIN/MAX and integer MEDIAN over the padded ROI;
+    # MEAN, VARIANCE, OUTLIERS, and REMOVE_NAN always run the incremental _filter_line
+    # loop so _add_side_sums / _write_line_to_pixels hooks and running-sum rounding stay
+    # exact. Non-float MIN/MAX/MEDIAN still write back via _write_line_to_pixels.
+    if (min_or_max or (not is_float and filter_type == MEDIAN and (k_points & 1))) and (
+            roi_w > 0 and roi_h > 0):
+        is_sym = all(line_radii[2 * i] == -line_radii[2 * i + 1]
+                     and line_radii[2 * i] <= 0 for i in range(kh))
+        if is_sym or (not is_float and filter_type == MEDIAN):
+            src_2d = pixels.reshape(height, width)
+            if roi_x == 0 and roi_y == 0 and roi_w == width and roi_h == height:
+                pad = np.pad(src_2d, kr, mode="edge") if kr > 0 else src_2d.copy()
+            else:
+                ys = np.clip(np.arange(roi_y - kr, roi_y + roi_h + kr), 0, height - 1)
+                xs = np.clip(np.arange(roi_x - kr, roi_x + roi_w + kr), 0, width - 1)
+                pad = src_2d[np.ix_(ys, xs)]
+            if image_type == COLOR_RGB:                      # :632-637
+                shift = 16 - 8 * color_channel
+                pad = ((pad >> shift) & 255).astype(np.uint8)
+            if min_or_max:
+                if is_float:
+                    if not (pad.view(np.uint32) == 0x80000000).any():
+                        neg = sign < 0.0
+                        work_pad = -pad if neg else pad
+                        fmin_sent = np.float32(-3.4028234663852886e38)
+                        cur = np.full_like(work_pad[:, kr:kr + roi_w], fmin_sent)
+                        np.copyto(cur, work_pad[:, kr:kr + roi_w],
+                                  where=(cur < work_pad[:, kr:kr + roi_w]))
+                        h_bands = [cur]
+                        for dx in range(1, kr + 1):
+                            nxt = cur.copy()
+                            left = work_pad[:, kr - dx:kr - dx + roi_w]
+                            np.copyto(nxt, left, where=(nxt < left))
+                            right = work_pad[:, kr + dx:kr + dx + roi_w]
+                            np.copyto(nxt, right, where=(nxt < right))
+                            cur = nxt
+                            h_bands.append(cur)
+                        out_2d = h_bands[line_radii[1]][0:roi_h].copy()
+                        for i in range(1, kh):
+                            cand = h_bands[line_radii[2 * i + 1]][i:i + roi_h]
+                            np.copyto(out_2d, cand, where=(out_2d < cand))
+                        if neg:
+                            out_2d = -out_2d
+                        src_2d[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w] = out_2d
+                        return
+                else:
+                    op = np.maximum if sign > 0.0 else np.minimum
+                    cur = pad[:, kr:kr + roi_w].copy()
+                    h_bands = [cur]
+                    for dx in range(1, kr + 1):
+                        cur = op(cur, pad[:, kr - dx:kr - dx + roi_w])
+                        cur = op(cur, pad[:, kr + dx:kr + dx + roi_w])
+                        h_bands.append(cur)
+                    out_2d = h_bands[line_radii[1]][0:roi_h].copy()
+                    for i in range(1, kh):
+                        op(out_2d, h_bands[line_radii[2 * i + 1]][i:i + roi_h],
+                           out=out_2d)
+                    if roi_w == width:
+                        _write_line_to_pixels(out_2d.reshape(-1), pixels, roi_y * width,
+                                              roi_h * width, color_channel, image_type)
+                    else:
+                        for ry in range(roi_h):
+                            _write_line_to_pixels(out_2d[ry], pixels,
+                                                  roi_x + (roi_y + ry) * width, roi_w,
+                                                  color_channel, image_type)
+                    return
+            else:
+                # Integer MEDIAN via banded np.partition
+                offsets = [(i, dx) for i in range(kh)
+                           for dx in range(kr + line_radii[2 * i],
+                                           kr + line_radii[2 * i + 1] + 1)]
+                band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
+                half = k_points // 2
+                out_2d = np.empty((roi_h, roi_w), dtype=pad.dtype)
+                for y0 in range(0, roi_h, band):
+                    y1 = min(roi_h, y0 + band)
+                    bh = y1 - y0
+                    stack = np.empty((k_points, bh, roi_w), dtype=pad.dtype)
+                    for idx_o, (iy, ix) in enumerate(offsets):
+                        stack[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
+                    out_2d[y0:y1] = np.partition(stack, half, axis=0)[half]
+                if roi_w == width:
+                    _write_line_to_pixels(out_2d.reshape(-1), pixels, roi_y * width,
+                                          roi_h * width, color_channel, image_type)
+                else:
+                    for ry in range(roi_h):
+                        _write_line_to_pixels(out_2d[ry], pixels,
+                                              roi_x + (roi_y + ry) * width, roi_w,
+                                              color_channel, image_type)
+                return
+
     cache_width = roi_w + 2 * kr                             # :330
     cache_height = kh                                        # :331 with numThreads==1
     cache = [0.0] * (cache_width * cache_height)             # :333
@@ -718,7 +812,6 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     xmax_inside = xmax if xmax < width else width            # :404
     width_inside = xmax_inside - xmin_inside                 # :405
 
-    min_or_max = filter_type in (MIN, MAX)                   # :407
     min_or_max_or_outliers = min_or_max or filter_type == OUTLIERS   # :408
     sum_filter = filter_type in (MEAN, VARIANCE)             # :409
     median_filter = filter_type in (MEDIAN, OUTLIERS)        # :410
@@ -729,16 +822,15 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
 
     small_kernel = kr < 2                                    # :415
 
-    is_float = image_type == GRAY32                          # :418
     max_value = math.nan if is_float else _max_value(image_type)   # :419
     values = pixels if is_float else np.zeros(roi_w, dtype=np.float32)  # :420
 
     previous_y = kh // 2 - cache_height                      # :424
+    cache_len = len(cache)
 
     for y in range(roi_y, roi_y + roi_h):                    # :427-432
-        for i in range(len(cache_pointers)):                 # :457-458
-            cache_pointers[i] = ((cache_pointers[i] + cache_width * (y - previous_y))
-                                 % len(cache))
+        step = cache_width * (y - previous_y)
+        cache_pointers = [(p + step) % cache_len for p in cache_pointers]  # :457-458
         previous_y = y                                       # :459
         y_start_reading = max(roi_y - kh // 2, 0) if y == roi_y else y + kh // 2  # :490
         for y_new in range(y_start_reading, y + kh // 2 + 1):            # :491-494

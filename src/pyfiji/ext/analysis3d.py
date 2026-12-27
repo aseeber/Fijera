@@ -13,8 +13,10 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import heapq
+import importlib
 import itertools
 import math
+import sys
 from typing import Any
 
 import numpy as np
@@ -32,6 +34,21 @@ __all__ = [
 ]
 
 _VALID_CONNECTIVITIES = (6, 18, 26)
+
+
+def _scipy_ndimage() -> Any | None:
+    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
+    if "scipy" in sys.modules and sys.modules["scipy"] is None:
+        return None
+    cached = sys.modules.get("scipy.ndimage")
+    if cached is not None:
+        return cached
+    if "scipy.ndimage" in sys.modules:
+        return None
+    try:
+        return importlib.import_module("scipy.ndimage")
+    except Exception:
+        return None
 
 
 def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
@@ -114,6 +131,24 @@ def label_objects_3d(
     if Z == 0 or Y == 0 or X == 0 or not np.any(fg):
         out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 0
+
+    ndimage = _scipy_ndimage()
+    if ndimage is not None and hasattr(ndimage, "label"):
+        if is_2d:
+            if conn == 6:
+                structure = np.array(
+                    [[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool
+                )
+            else:
+                structure = np.ones((3, 3), dtype=bool)
+            labels, n_obj = ndimage.label(fg[0], structure=structure)
+        else:
+            max_l1 = 1 if conn == 6 else (2 if conn == 18 else 3)
+            grid = np.array([-1, 0, 1], dtype=np.int8)
+            zz, yy, xx = np.meshgrid(grid, grid, grid, indexing="ij")
+            structure = (np.abs(zz) + np.abs(yy) + np.abs(xx)) <= max_l1
+            labels, n_obj = ndimage.label(fg, structure=structure)
+        return np.asarray(labels, dtype=np.int32), int(n_obj)
 
     # Extract maximal X-runs `[xs, xe)` per `(z, y)` row in raster order.
     padded = np.pad(fg, ((0, 0), (0, 0), (1, 1)), mode="constant", constant_values=False)
@@ -381,6 +416,13 @@ def distance_transform_3d(
     if np.all(fg):
         return np.full((Y, X) if is_2d else (Z, Y, X), np.inf, dtype=np.float32)
 
+    ndimage = _scipy_ndimage()
+    if ndimage is not None and hasattr(ndimage, "distance_transform_edt"):
+        arr_in = fg[0] if is_2d else fg
+        sampling = (sy, sx) if is_2d else (sz, sy, sx)
+        edt = ndimage.distance_transform_edt(arr_in, sampling=sampling)
+        return np.asarray(edt, dtype=np.float32)
+
     # Exact 1-voxel-padded bounding box of foreground: every nearest background voxel for
     # any foreground voxel lies inside this box (moving closer along any outside axis stays bg).
     z_any = np.any(fg, axis=(1, 2))
@@ -536,6 +578,24 @@ def watershed_3d(
     if Z == 0 or Y == 0 or X == 0 or not np.any(fg):
         out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 0
+
+    ndimage = _scipy_ndimage()
+    if ndimage is not None and hasattr(ndimage, "label"):
+        if is_2d:
+            if conn == 6:
+                structure = np.array(
+                    [[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool
+                )
+            else:
+                structure = np.ones((3, 3), dtype=bool)
+            labels, n_obj = ndimage.label(fg[0], structure=structure)
+        else:
+            max_l1 = 1 if conn == 6 else (2 if conn == 18 else 3)
+            grid = np.array([-1, 0, 1], dtype=np.int8)
+            zz, yy, xx = np.meshgrid(grid, grid, grid, indexing="ij")
+            structure = (np.abs(zz) + np.abs(yy) + np.abs(xx)) <= max_l1
+            labels, n_obj = ndimage.label(fg, structure=structure)
+        return np.asarray(labels, dtype=np.int32), int(n_obj)
 
     if np.all(fg):
         out = np.ones((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)

@@ -836,6 +836,134 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
                         + along_f * (np.array(fill_slope, dtype=np.float32)[segment]
                                      - along_f * coeff2_32))
                 done = stop_line
+    elif (n_total and min(lengths) >= 3 and max_length > BATCH_MAX_LENGTH
+            and pixels.ndim == 1 and coeff2_py != 0.0):
+        # Chunked/banded line batching for > 128 px lines (e.g. 512..2048+): keeps
+        # per-batch memory bounded by `BATCH_MAX_CELLS` via a sliding band of width
+        # `BATCH_MAX_LENGTH` (`128`), falling back to a sparse tail scan only when the
+        # parabolic search bound extends beyond the band.
+        curvature_test = CURVATURE_SLACK * coeff2_32         # :410
+        half = np.float32(0.5)
+        band_w = BATCH_MAX_LENGTH
+        d_arr = np.arange(1, band_w, dtype=np.float32)
+        curve_d = coeff2_32 * d_arr
+        step = max(1, BATCH_MAX_CELLS // (max_length * band_w))
+        columns = np.arange(max_length)
+        with np.errstate(all="ignore"):
+            while done < n_total:
+                stop_line = min(n_total, done + step)
+                n_batch = stop_line - done
+                lens = np.array(lengths[done:stop_line])
+                index = (np.array(starts[done:stop_line])[:, None]
+                         + point_inc * np.minimum(columns[None, :], (lens - 1)[:, None]))
+                gathered = pixels[index].astype(np.float32, copy=False)
+                if not np.isfinite(gathered).all():
+                    break
+                min_value = gathered.min(axis=1)             # :416
+                middle = gathered[:, 1:-1]
+                chain_mask = np.zeros(gathered.shape, dtype=bool)
+                chain_mask[:, 1:-1] = ((((middle + middle) - gathered[:, :-2])
+                                        - gathered[:, 2:] < curvature_test)
+                                       & (columns[None, 1:-1] < (lens - 1)[:, None]))  # :418
+                chain_mask[:, 0] = True                      # :405
+                chain_mask[np.arange(n_batch), lens - 1] = True  # :424
+
+                v2_masked = np.where(chain_mask, gathered, np.float32(np.inf))
+                padded_v2 = np.pad(v2_masked, ((0, 0), (0, band_w - 1)),
+                                   constant_values=np.float32(np.inf))
+                win = np.lib.stride_tricks.sliding_window_view(padded_v2, band_w, axis=1)
+                band_slopes = (win[:, :, 1:] - gathered[:, :, None]) / d_arr + curve_d  # :437
+                best_k = np.argmin(band_slopes, axis=2)
+                best_slope = np.take_along_axis(
+                    band_slopes, best_k[:, :, None], axis=2)[:, :, 0]
+                best_k_l = best_k.tolist()
+                best_slope_l = best_slope.tolist()
+
+                limit_terms = (gathered - min_value[:, None]) / coeff2_32  # :445
+                b_arr = (half * best_slope / coeff2_32).astype(np.float64)
+                disc = b_arr * b_arr + limit_terms
+                root_arr = b_arr + np.sqrt(np.where(disc >= 0.0, disc, np.nan)) + 1.0
+                within_band = (
+                    (best_slope < FLOAT_MAX)
+                    & ((columns[None, :] + band_w >= lens[:, None])
+                       | ((root_arr > 0.0) & (root_arr < 2147483647.0)
+                          & (root_arr <= band_w - 1)))
+                ).tolist()
+                limit_terms_l = limit_terms.tolist()
+
+                fill_line = []
+                fill_i1 = []
+                fill_i2 = []
+                fill_slope = []
+                stuck = False
+                for line in range(n_batch):
+                    ln = lengths[done + line]
+                    bk = best_k_l[line]
+                    bs_row = best_slope_l[line]
+                    wb = within_band[line]
+                    i1 = 0                                   # :427
+                    while i1 < ln - 1:                       # :428
+                        min_slope = bs_row[i1]
+                        i2 = i1 + 1 + bk[i1] if min_slope < FLOAT_MAX else 0
+                        if not wb[i1]:
+                            if min_slope < FLOAT_MAX:
+                                if 0.0 < min_slope < 1e-37 or -1e-37 < min_slope < 0.0:
+                                    b = float(half * np.float32(min_slope) / coeff2_32)
+                                else:
+                                    b = float(np.float32(0.5 * min_slope / coeff2_py))
+                                root = b * b + limit_terms_l[line][i1]
+                                root = b + (math.sqrt(root) if root >= 0.0
+                                            else float("nan")) + 1
+                                if root != root:
+                                    max_search = i1
+                                elif root >= 2147483647.0:
+                                    max_search = ((i1 + 2147483647 + 2 ** 31) % 2 ** 32) - 2 ** 31
+                                elif root <= -2147483648.0:
+                                    max_search = ((i1 - 2147483648 + 2 ** 31) % 2 ** 32) - 2 ** 31
+                                else:
+                                    max_search = i1 + int(root)
+                                search_to = min(ln, max_search) if max_search > 0 else ln
+                            else:
+                                search_to = ln
+                            tail_start = i1 + band_w
+                            if tail_start < search_to:
+                                mask_t = chain_mask[line, tail_start:search_to]
+                                if mask_t.any():
+                                    tj = np.flatnonzero(mask_t) + tail_start
+                                    df = (tj - i1).astype(np.float32)
+                                    sl = ((gathered[line, tj] - gathered[line, i1]) / df
+                                          + coeff2_32 * df)
+                                    rel = int(np.argmin(sl))
+                                    cand = float(sl[rel])
+                                    if cand < min_slope:
+                                        min_slope = cand
+                                        i2 = int(tj[rel])
+                        if i2 <= i1:
+                            stuck = True
+                            break
+                        if i2 - i1 > 1:                      # :452
+                            fill_line.append(line)
+                            fill_i1.append(i1)
+                            fill_i2.append(i2)
+                            fill_slope.append(min_slope)
+                        i1 = i2                              # :454
+                    if stuck:
+                        break
+                if stuck:
+                    break
+                if fill_line:                                # :452-453
+                    first = np.array(fill_i1)
+                    interior = np.array(fill_i2) - first - 1
+                    segment = np.repeat(np.arange(len(first)), interior)
+                    along = (np.arange(int(interior.sum()))
+                             - (np.cumsum(interior) - interior)[segment] + 1)
+                    line_of = np.array(fill_line)[segment]
+                    along_f = along.astype(np.float32)
+                    pixels[index[line_of, first[segment] + along]] = (
+                        gathered[line_of, first[segment]]
+                        + along_f * (np.array(fill_slope, dtype=np.float32)[segment]
+                                     - along_f * coeff2_32))
+                done = stop_line
     for i in range(done, n_total):
         line_slide_parabola(pixels, starts[i], point_inc, lengths[i], coeff2,
                             cache, next_point, None)         # :379

@@ -1157,17 +1157,32 @@ class ParticleAnalyzer:
         # `wand.ALL_POINTS` is the constant and its docstring is the reading.
 
         done = False                                              # :622
+        rx0, rx1 = r[0], r[0] + r[2]
+        level1, level2 = self.level1, self.level2
+        is_float_scan = self.image_type not in (BYTE, SHORT)
         for y in range(r[1], r[1] + r[3]):                        # :623
-            for x in range(r[0], r[0] + r[2]):                    # :625
-                value = _scan_value(work, self.image_type, x, y)  # :626-631
-                if self.level1 <= value <= self.level2 and not done:          # :632
+            if not done:                                          # :625-632
+                cur_x = rx0
+                while cur_x < rx1:
+                    row_slice = work[y, cur_x:rx1]
+                    if is_float_scan:
+                        row_cmp = row_slice.astype(np.float64, copy=False)
+                        mask_row = (row_cmp >= level1) & (row_cmp <= level2)
+                    else:
+                        mask_row = (row_slice >= level1) & (row_slice <= level2)
+                    if not mask_row.any():
+                        break
+                    x = cur_x + int(np.argmax(mask_row))
                     self.analyze_particle(x, y, imp, work, wip, wand, ff,
                                           flood_fill, composite_rois,
                                           exclude_edge_particles, min_x, max_x,
                                           min_y, max_y, add_to_manager, show_overlay,
                                           show_results)           # :633
-                    done = (self.level1 == 0.0 and self.level2 == 255.0       # :634
+                    done = (level1 == 0.0 and level2 == 255.0     # :634
                             and imp.bit_depth() == 8)
+                    if done:
+                        break
+                    cur_x = x + 1
             if show_progress and (y % inc) == 0:                  # :637
                 IJ.show_progress((y - r[1]) / r[3])               # :638
             if self.canceled:                                     # :641

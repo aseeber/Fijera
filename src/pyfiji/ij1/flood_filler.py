@@ -179,8 +179,12 @@ class FloodFiller:
         """`fillLine`, :216-221 — a span, swapped into order first."""
         if x1 > x2:                                            # :217
             x1, x2 = x2, x1
-        for x in range(x1, x2 + 1):                            # :218-219
-            self.draw_pixel(x, y, color)
+        if not 0 <= y < self.height:                           # :218-219
+            return
+        lo = 0 if x1 < 0 else x1
+        hi = self.width - 1 if x2 >= self.width else x2
+        if lo <= hi:
+            self.pixels[y, lo:hi + 1] = np.float32(color) if self.is_float else color
 
     # ------------------------------------------------------------------ the stacks
     def _push(self, x, y):
@@ -263,33 +267,57 @@ class FloodFiller:
             y = self._popy()                                   # :41
             if self.get_pixel(x, y) != seed_color:             # :42
                 continue
-            x1 = x                                             # :43
-            x2 = x
-            while self.get_pixel(x1, y) == seed_color and x1 >= 0:   # :44
-                x1 -= 1
-            x1 += 1                                            # :45
-            while self.get_pixel(x2, y) == seed_color and x2 < width:  # :46
-                x2 += 1
-            x2 -= 1                                            # :47
-            self.fill_line(x1, x2, y, color)                   # :48
-            in_scan_line = False                               # :49
-            for i in range(x1, x2 + 1):                        # :50
-                if (not in_scan_line and y > 0
-                        and self.get_pixel(i, y - 1) == seed_color):   # :51-52
-                    self._push(i, y - 1)
-                    in_scan_line = True
-                elif (in_scan_line and y > 0
-                      and self.get_pixel(i, y - 1) != seed_color):     # :53-54
-                    in_scan_line = False
-            in_scan_line = False                               # :55
-            for i in range(x1, x2 + 1):                        # :56
-                if (not in_scan_line and y < height - 1
-                        and self.get_pixel(i, y + 1) == seed_color):   # :57-58
-                    self._push(i, y + 1)
-                    in_scan_line = True
-                elif (in_scan_line and y < height - 1
-                      and self.get_pixel(i, y + 1) != seed_color):     # :59-60
-                    in_scan_line = False
+            if not self.is_float:
+                row = self.pixels[y]
+                bad_left = np.flatnonzero(row[:x] != seed_color)
+                x1 = int(bad_left[-1]) + 1 if bad_left.size else 0
+                bad_right = np.flatnonzero(row[x + 1:] != seed_color)
+                x2 = (x + int(bad_right[0])) if bad_right.size else (width - 1)
+                self.fill_line(x1, x2, y, color)               # :48
+                if y > 0:                                      # :49-54
+                    sub = self.pixels[y - 1, x1:x2 + 1] == seed_color
+                    if sub.any():
+                        if sub[0]:
+                            self._push(x1, y - 1)
+                        if sub.size > 1:
+                            for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
+                                self._push(x1 + idx, y - 1)
+                if y < height - 1:                             # :55-60
+                    sub = self.pixels[y + 1, x1:x2 + 1] == seed_color
+                    if sub.any():
+                        if sub[0]:
+                            self._push(x1, y + 1)
+                        if sub.size > 1:
+                            for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
+                                self._push(x1 + idx, y + 1)
+            else:
+                x1 = x                                         # :43
+                x2 = x
+                while self.get_pixel(x1, y) == seed_color and x1 >= 0:   # :44
+                    x1 -= 1
+                x1 += 1                                        # :45
+                while self.get_pixel(x2, y) == seed_color and x2 < width:  # :46
+                    x2 += 1
+                x2 -= 1                                        # :47
+                self.fill_line(x1, x2, y, color)               # :48
+                in_scan_line = False                           # :49
+                for i in range(x1, x2 + 1):                    # :50
+                    if (not in_scan_line and y > 0
+                            and self.get_pixel(i, y - 1) == seed_color):   # :51-52
+                        self._push(i, y - 1)
+                        in_scan_line = True
+                    elif (in_scan_line and y > 0
+                          and self.get_pixel(i, y - 1) != seed_color):     # :53-54
+                        in_scan_line = False
+                in_scan_line = False                           # :55
+                for i in range(x1, x2 + 1):                    # :56
+                    if (not in_scan_line and y < height - 1
+                            and self.get_pixel(i, y + 1) == seed_color):   # :57-58
+                        self._push(i, y + 1)
+                        in_scan_line = True
+                    elif (in_scan_line and y < height - 1
+                          and self.get_pixel(i, y + 1) != seed_color):     # :59-60
+                        in_scan_line = False
 
     def fill8(self, x, y, color):
         """`fill8(int,int)`, :68-131 — 8-connected, and **no PyFiji row reaches it**.
@@ -435,45 +463,49 @@ class FloodFiller:
         # `:146`'s `mask.setColor(255)` is the colour `_fill_mask_line` writes.
         self.stack_size = 0                                    # :147
         self._push(x, y)                                       # :148
+        is_float = self.is_float
         while True:                                            # :149
             x = self._popx()                                   # :150
             if x == -1:                                        # :151
                 return
             y = self._popy()                                   # :152
-            if not self._in_particle(x, y, level1, level2):    # :153
+            if not (0 <= x < width and 0 <= y < height):       # :153
                 continue
-            x1 = x                                             # :154
-            x2 = x
-            while self._in_particle(x1, y, level1, level2) and x1 >= 0:    # :155
-                x1 -= 1
-            x1 += 1                                            # :156
-            while self._in_particle(x2, y, level1, level2) and x2 < width:  # :157
-                x2 += 1
-            x2 -= 1                                            # :158
+            row = self.pixels[y]
+            row_cmp = row.astype(np.float64, copy=False) if is_float else row
+            if not (level1 <= float(row_cmp[x]) <= level2):    # :153
+                continue
+            row_in = (row_cmp >= level1) & (row_cmp <= level2)
+            bad_left = np.flatnonzero(~row_in[:x])             # :155-156
+            x1 = int(bad_left[-1]) + 1 if bad_left.size else 0
+            bad_right = np.flatnonzero(~row_in[x + 1:])        # :157-158
+            x2 = (x + int(bad_right[0])) if bad_right.size else (width - 1)
             _fill_mask_line(mask, x1 - bx, x2 - bx, y - by)    # :159
             self.fill_line(x1, x2, y, color)                   # :160
-            in_scan_line = False                               # :161
             if x1 > 0:                                         # :162
                 x1 -= 1
             if x2 < width - 1:
                 x2 += 1
-            for i in range(x1, x2 + 1):                        # :163
-                if (not in_scan_line and y > 0
-                        and self._in_particle(i, y - 1, level1, level2)):     # :164-165
-                    self._push(i, y - 1)
-                    in_scan_line = True
-                elif (in_scan_line and y > 0
-                      and not self._in_particle(i, y - 1, level1, level2)):   # :166-167
-                    in_scan_line = False
-            in_scan_line = False                               # :169
-            for i in range(x1, x2 + 1):                        # :170
-                if (not in_scan_line and y < height - 1
-                        and self._in_particle(i, y + 1, level1, level2)):     # :171-172
-                    self._push(i, y + 1)
-                    in_scan_line = True
-                elif (in_scan_line and y < height - 1
-                      and not self._in_particle(i, y + 1, level1, level2)):   # :173-174
-                    in_scan_line = False
+            if y > 0:                                          # :163-167
+                above = self.pixels[y - 1, x1:x2 + 1]
+                above_cmp = above.astype(np.float64, copy=False) if is_float else above
+                sub = (above_cmp >= level1) & (above_cmp <= level2)
+                if sub.any():
+                    if sub[0]:
+                        self._push(x1, y - 1)
+                    if sub.size > 1:
+                        for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
+                            self._push(x1 + idx, y - 1)
+            if y < height - 1:                                 # :170-174
+                below = self.pixels[y + 1, x1:x2 + 1]
+                below_cmp = below.astype(np.float64, copy=False) if is_float else below
+                sub = (below_cmp >= level1) & (below_cmp <= level2)
+                if sub.any():
+                    if sub[0]:
+                        self._push(x1, y + 1)
+                    if sub.size > 1:
+                        for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
+                            self._push(x1 + idx, y + 1)
 
 
 def _fill_mask_line(mask, x1, x2, y):

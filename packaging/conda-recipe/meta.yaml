@@ -6,7 +6,7 @@ package:
   version: {{ version }}
 
 source:
-  # Preview recipe for conda-forge staged-recipes.
+  # Preview split recipe for conda-forge staged-recipes.
   # Before submitting to conda-forge/staged-recipes:
   #   1. Replace `path: ../..` with the published sdist `url` and `sha256`:
   #      url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
@@ -14,44 +14,63 @@ source:
   path: ../..
 
 build:
-  noarch: python
   number: 0
-  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
-  entry_points:
-    - fijera = fijera.__main__:main
-    - pyfiji = pyfiji.__main__:main
 
-requirements:
-  host:
-    - python >=3.10
-    - pip
-    - hatchling
-  run:
-    - python >=3.10
-    # On PyPI, PySide6-Essentials>=6.5 (plus !=6.12.0 on Linux py3.10) is NOT a core
-    # dependency: it lives in the `[gui]` extra, so `pip install fijera` is display-free
-    # and `pip install "fijera[gui]"` adds the desktop. This conda recipe keeps the
-    # unified conda-forge `pyside6` package in `run` by default, because a conda install
-    # of Fijera is a desktop install.
-    - pyside6 >=6.5
-    - numpy >=1.24
-    - tifffile >=2023.7.10
-    - pillow >=10
-    - simplejpeg >=1.9
+outputs:
+  - name: fijera-headless
+    build:
+      noarch: python
+      script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
+      entry_points:
+        - fijera = fijera.__main__:main
+        - pyfiji = pyfiji.__main__:main
+    requirements:
+      host:
+        - python >=3.10
+        - pip
+        - hatchling
+      run:
+        - python >=3.10
+        - numpy >=1.24
+        - tifffile >=2023.7.10
+        - pillow >=10
+        - simplejpeg >=1.9
+    test:
+      imports:
+        - fijera
+        - fijera.api
+        - pyfiji
+        - pyfiji.api
+        - ij
+      commands:
+        - fijera --version
+        - pyfiji --version
+        - fijera --no-prefs --info --json
+        - python -c "import importlib.util; assert importlib.util.find_spec('PySide6') is None, 'PySide6 leaked into fijera-headless'"
 
-test:
-  imports:
-    - fijera
-    - fijera.api
-    - pyfiji
-    - pyfiji.api
-    - ij
-  commands:
-    - fijera --version
-    - pyfiji --version
-    # Note: `pip check` is omitted in this preview because pyproject.toml lists
-    # `PySide6-Essentials` while conda-forge satisfies Qt via `pyside6`.
-    # Either patch pyproject.toml in the feedstock or keep `pip check` omitted.
+  - name: {{ name|lower }}
+    build:
+      noarch: python
+    requirements:
+      run:
+        - {{ pin_subpackage('fijera-headless', exact=True) }}
+        # On conda-forge, Qt is satisfied by the unified `pyside6` package while
+        # `fijera-headless` provides the display-free CLI and Layer-A/Layer-B core.
+        - pyside6 >=6.5
+    test:
+      imports:
+        - fijera
+        - fijera.api
+        - pyfiji
+        - pyfiji.api
+        - ij
+        - PySide6.QtWidgets
+      commands:
+        - fijera --version
+        - pyfiji --version
+        # Note: `pip check` is omitted in this preview because pyproject.toml lists
+        # `PySide6-Essentials` while conda-forge satisfies Qt via `pyside6`.
+        # Either patch pyproject.toml in the feedstock or keep `pip check` omitted.
 
 about:
   home: https://github.com/aseeber/Fijera

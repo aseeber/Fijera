@@ -16,7 +16,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import importlib
 import math
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -39,6 +41,21 @@ _IMMERKAER_MAD_SCALE = 1.482602218505602 / 6.0
 _ANSCOMBE_MIN_D = 2.0 * math.sqrt(3.0 / 8.0)
 _VALID_ANSCOMBE_METHODS = ("nlm", "bilateral", "gaussian")
 _VALID_EDOF_METHODS = ("laplacian", "sobel", "tenengrad", "variance")
+
+
+def _scipy_ndimage() -> Any | None:
+    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
+    if "scipy" in sys.modules and sys.modules["scipy"] is None:
+        return None
+    cached = sys.modules.get("scipy.ndimage")
+    if cached is not None:
+        return cached
+    if "scipy.ndimage" in sys.modules:
+        return None
+    try:
+        return importlib.import_module("scipy.ndimage")
+    except Exception:
+        return None
 
 
 def _validate_positive_float(value: float, name: str) -> float:
@@ -219,6 +236,13 @@ def _gaussian_smooth_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian smoothing with reflection boundary padding."""
     if sigma <= 0.0:
         return arr.astype(np.float64, copy=True)
+    if min(arr.shape) > 1 and bool(np.isfinite(arr).all()):
+        ndimage = _scipy_ndimage()
+        if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
+            return np.asarray(
+                ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", truncate=3.0),
+                dtype=np.float64,
+            )
     ker = _gaussian_kernel_1d(sigma)
     rad = len(ker) // 2
     h, w = arr.shape
@@ -240,6 +264,13 @@ def _box_mean_2d(arr: np.ndarray, window_size: int) -> np.ndarray:
     """Compute `(window_size, window_size)` local mean via 2D integral image."""
     if window_size <= 1:
         return arr.astype(np.float64, copy=True)
+    if window_size % 2 == 1 and min(arr.shape) > 1 and bool(np.isfinite(arr).all()):
+        ndimage = _scipy_ndimage()
+        if ndimage is not None and hasattr(ndimage, "uniform_filter"):
+            return np.asarray(
+                ndimage.uniform_filter(arr, size=window_size, mode="mirror"),
+                dtype=np.float64,
+            )
     rad = window_size // 2
     pad_after = window_size - 1 - rad
     mode = _reflect_pad_mode(arr.shape)

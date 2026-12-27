@@ -1,0 +1,39 @@
+Bootstrap: docker
+From: python:3.12-slim
+
+%labels
+    Author A. Seeber
+    Application Fijera
+    Variant headless
+    License LicenseRef-MITNC-1.0
+    Source https://github.com/aseeber/Fijera
+
+%environment
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONDONTWRITEBYTECODE=1
+    export PYTHONUNBUFFERED=1
+    export PYTHONNOUSERSITE=1
+
+%setup
+    mkdir -p "${APPTAINER_ROOTFS}/opt/fijera-src"
+    cp -a pyproject.toml LICENSE README.md CHANGELOG.md CITATION.cff "${APPTAINER_ROOTFS}/opt/fijera-src/"
+    cp -a licenses src "${APPTAINER_ROOTFS}/opt/fijera-src/"
+
+%post
+    set -eu
+    export PIP_DISABLE_PIP_VERSION_CHECK=1
+    export PIP_NO_CACHE_DIR=1
+    python -m pip install --upgrade pip
+    python -m pip install "/opt/fijera-src[codecs,formats]"
+    rm -rf /opt/fijera-src /root/.cache/pip
+
+%test
+    set -eu
+    python -c "import importlib.util; assert importlib.util.find_spec('PySide6') is None, 'PySide6 leaked into headless image'"
+    fijera --version
+    fijera --no-prefs --info --json
+    fijera --no-prefs --batch --eval "print(40+2);"
+
+%runscript
+    exec fijera "$@"

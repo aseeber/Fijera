@@ -1009,7 +1009,7 @@ def _convex_hull_area_2d(pts: np.ndarray) -> float:
     n = int(pts.shape[0])
     if n <= 2:
         return float(n)
-    # Andrew's monotone chain on unique sorted (x, y) coordinates.
+    # Monotone chain convex hull on unique sorted (x, y) coordinates.
     order = np.lexsort((pts[:, 0], pts[:, 1]))
     sorted_pts = pts[order].tolist()
 
