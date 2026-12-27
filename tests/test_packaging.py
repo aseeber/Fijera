@@ -59,7 +59,7 @@ def _run_concurrently(argvs: list[list[str]], env: dict[str, str], timeout: int)
 def _make_synthetic_wheel(
     path: pathlib.Path,
     *,
-    version: str = "0.6.0",
+    version: str = "0.7.0",
     omit: set[str] | None = None,
     name: str = "fijera",
     entry_points: str | None = None,
@@ -120,7 +120,7 @@ def test_pyproject_packaging_metadata() -> None:
     data = _load_pyproject()
     project = data["project"]
     assert project["name"] == "fijera"
-    assert project["version"] == "0.6.0"
+    assert project["version"] == "0.7.0"
     assert project["version"] == fijera.__version__ == pyfiji.__version__
     assert project["license"] == "LicenseRef-MITNC-1.0"
     assert project["license-files"] == ["LICENSE"]
@@ -146,12 +146,12 @@ def test_version_bump_across_pyfiji_and_ij() -> None:
     from pyfiji.ij1 import ij as ij1_ij
 
     pyproject_version = _load_pyproject()["project"]["version"]
-    assert pyproject_version == "0.6.0"
-    assert fijera.__version__ == "0.6.0"
-    assert pyfiji.__version__ == "0.6.0"
+    assert pyproject_version == "0.7.0"
+    assert fijera.__version__ == "0.7.0"
+    assert pyfiji.__version__ == "0.7.0"
     assert pyfiji.__version__ == pyproject_version
-    assert ij1_ij.get_version() == "0.6.0/1.54p"
-    assert IJ.getVersion() == "0.6.0/1.54p"
+    assert ij1_ij.get_version() == "0.7.0/1.54p"
+    assert IJ.getVersion() == "0.7.0/1.54p"
 
 
 def test_pyinstaller_spec_and_build_script_check() -> None:
@@ -197,7 +197,7 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
 def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> None:
     build_onefolder = _load_build_onefolder()
 
-    valid_whl = _make_synthetic_wheel(tmp_path / "fijera-0.6.0-py3-none-any.whl")
+    valid_whl = _make_synthetic_wheel(tmp_path / "fijera-0.7.0-py3-none-any.whl")
     assert build_onefolder.verify_wheel(valid_whl) == []
 
     missing_ofl = _make_synthetic_wheel(
@@ -212,32 +212,32 @@ def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> Non
         version="0.1.0",
     )
     ver_errors = build_onefolder.verify_wheel(bad_version)
-    assert any("0.1.0" in err and "0.6.0" in err for err in ver_errors), ver_errors
+    assert any("0.1.0" in err and "0.7.0" in err for err in ver_errors), ver_errors
 
 
 def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
     mod = _load_build_onefolder()
-    assert mod.verify_wheel(_make_synthetic_wheel(tmp_path / "ok.whl"), expected_version="0.6.0") == []
+    assert mod.verify_wheel(_make_synthetic_wheel(tmp_path / "ok.whl"), expected_version="0.7.0") == []
 
     for entry in ("fijera/_alias.py", "pyfiji/__main__.py", "pyfiji/api.py"):
         whl = _make_synthetic_wheel(
             tmp_path / f"no_{entry.replace('/', '_')}.whl", omit={entry}
         )
-        errs = mod.verify_wheel(whl, expected_version="0.6.0")
+        errs = mod.verify_wheel(whl, expected_version="0.7.0")
         assert errs == [f"wheel missing required entry: {entry}"], errs
 
     # fijera.api is alias-forwarded, so the wheel must not need a real fijera/api.py.
     assert "fijera/api.py" not in mod.REQUIRED_WHEEL_ENTRIES
 
     wrong_name = _make_synthetic_wheel(tmp_path / "wrong_name.whl", name="pyfiji")
-    errs = mod.verify_wheel(wrong_name, expected_version="0.6.0")
+    errs = mod.verify_wheel(wrong_name, expected_version="0.7.0")
     assert len(errs) == 1 and "Name='pyfiji'" in errs[0], errs
 
     no_ep = _make_synthetic_wheel(
-        tmp_path / "no_ep.whl", omit={"fijera-0.6.0.dist-info/entry_points.txt"}
+        tmp_path / "no_ep.whl", omit={"fijera-0.7.0.dist-info/entry_points.txt"}
     )
-    errs = mod.verify_wheel(no_ep, expected_version="0.6.0")
-    assert errs == ["wheel missing fijera-0.6.0.dist-info/entry_points.txt"], errs
+    errs = mod.verify_wheel(no_ep, expected_version="0.7.0")
+    assert errs == ["wheel missing fijera-0.7.0.dist-info/entry_points.txt"], errs
 
     for label, text, expect in (
         ("no_section", "[gui_scripts]\nfijera = fijera.__main__:main\n", "no [console_scripts]"),
@@ -249,21 +249,21 @@ def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
         ),
     ):
         whl = _make_synthetic_wheel(tmp_path / f"{label}.whl", entry_points=text)
-        errs = mod.verify_wheel(whl, expected_version="0.6.0")
+        errs = mod.verify_wheel(whl, expected_version="0.7.0")
         assert len(errs) == 1 and expect in errs[0], (label, errs)
 
     no_license = _make_synthetic_wheel(
-        tmp_path / "no_license.whl", omit={"fijera-0.6.0.dist-info/licenses/LICENSE"}
+        tmp_path / "no_license.whl", omit={"fijera-0.7.0.dist-info/licenses/LICENSE"}
     )
-    errs = mod.verify_wheel(no_license, expected_version="0.6.0")
+    errs = mod.verify_wheel(no_license, expected_version="0.7.0")
     assert len(errs) == 1 and "LICENSE" in errs[0], errs
 
     # The older dist-info/LICENSE location is accepted too.
     legacy = tmp_path / "legacy.whl"
-    _make_synthetic_wheel(legacy, omit={"fijera-0.6.0.dist-info/licenses/LICENSE"})
+    _make_synthetic_wheel(legacy, omit={"fijera-0.7.0.dist-info/licenses/LICENSE"})
     with zipfile.ZipFile(legacy, "a") as zf:
-        zf.writestr("fijera-0.6.0.dist-info/LICENSE", "MIT License\n")
-    assert mod.verify_wheel(legacy, expected_version="0.6.0") == []
+        zf.writestr("fijera-0.7.0.dist-info/LICENSE", "MIT License\n")
+    assert mod.verify_wheel(legacy, expected_version="0.7.0") == []
 
 
 def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Path) -> None:
@@ -309,7 +309,7 @@ def test_cli_version_flag_and_batch_eval_headless() -> None:
 
     combos = [
         (mod_name, flag, expected)
-        for mod_name, expected in (("fijera", "Fijera 0.6.0"), ("pyfiji", "PyFiji 0.6.0"))
+        for mod_name, expected in (("fijera", "Fijera 0.7.0"), ("pyfiji", "PyFiji 0.7.0"))
         for flag in ("--version", "-V")
     ]
     no_qt_code = (
@@ -332,7 +332,7 @@ def test_cli_version_flag_and_batch_eval_headless() -> None:
 
     no_qt_probe, batch_eval = results[len(combos)], results[len(combos) + 1]
     assert no_qt_probe.returncode == 0, no_qt_probe.stderr
-    assert no_qt_probe.stdout.strip() == "Fijera 0.6.0"
+    assert no_qt_probe.stdout.strip() == "Fijera 0.7.0"
     assert batch_eval.returncode == 0, batch_eval.stderr
     assert batch_eval.stdout.strip() == "3"
 
@@ -342,7 +342,7 @@ def test_release_check_script(tmp_path: pathlib.Path) -> None:
     assert release_check.is_file()
     env = _worktree_env()
 
-    valid_whl = _make_synthetic_wheel(tmp_path / "fijera-0.6.0-py3-none-any.whl")
+    valid_whl = _make_synthetic_wheel(tmp_path / "fijera-0.7.0-py3-none-any.whl")
     bad_whl = _make_synthetic_wheel(
         tmp_path / "fijera-missing-ofl.whl",
         omit={"pyfiji/licenses/OFL-1.1.txt"},

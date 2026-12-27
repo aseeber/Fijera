@@ -755,8 +755,10 @@ def test_make_qc_preview_4k_uint16_is_fast_and_exact() -> None:
     start = time.perf_counter()
     prev = reporting.make_qc_preview(big, label="4k")
     elapsed = time.perf_counter() - start
-    # Pre-w54-3 this took ~4.6 s; the generous bound only guards against a regression to it.
-    assert elapsed < 2.0, elapsed
+    # Pre-w54-3 this took ~4.6 s; the generous bound only guards against a regression to it,
+    # with extra headroom on shared CI runners.
+    limit_s = 3.5 if os.environ.get("CI") else 2.0
+    assert elapsed < limit_s, elapsed
     assert prev.thumbnail_rgb_u8.shape == (128, 128, 3)
     ref = _ref_stats(big)
     assert {k: prev.stats[k] for k in ref} == ref
