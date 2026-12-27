@@ -850,7 +850,7 @@ def geojson_to_rois(geojson_or_path: Mapping[str, Any] | str | os.PathLike[str])
     gj_type = doc.get("type")
     if gj_type == "FeatureCollection":
         features = doc.get("features")
-        if not isinstance(features, Sequence):
+        if isinstance(features, (str, bytes)) or not isinstance(features, Sequence):
             raise ValueError("GeoJSON FeatureCollection 'features' must be a list")
         rois: list[Roi] = []
         for feat in features:
@@ -939,6 +939,8 @@ def labels_to_geojson(
     `properties.label_id`, `properties.objectType`, `properties.name`, and optional
     `properties.classification`.
     """
+    if isinstance(simplify_tolerance, (bool, np.bool_)):
+        raise ValueError(f"simplify_tolerance cannot be bool; got {simplify_tolerance!r}")
     tol = float(simplify_tolerance)
     if not math.isfinite(tol) or tol < 0.0:
         raise ValueError(f"simplify_tolerance must be finite and >= 0; got {simplify_tolerance!r}")

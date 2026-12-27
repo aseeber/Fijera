@@ -87,7 +87,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8").read()
+    return (IJ1 / relative).read_text(encoding="utf-8")
 
 
 def line_of(text, n):
@@ -599,12 +599,11 @@ def test_calibration_equals_has_five_callers_in_1_54p_and_this_class_is_one():
         path.name for path in IJ1.rglob("*.java")
         if any(pattern.search(line) and "getXUnit" not in line and "getYUnit" not in line
                and "getZUnit" not in line and "DEFAULT_VALUE_UNIT" not in line
-               for line in open(path, encoding="utf-8", errors="replace"))
+               for line in path.read_text(encoding="utf-8", errors="replace").splitlines())
     })
     assert callers == ["Calibrator.java", "FFTMath.java", "ImageProperties.java",
                        "ImagesToStack.java", "ScaleDialog.java"]
-    doc = open(ROOT / "src" / "pyfiji" / "ij1" / "calibration.py",
-                  encoding="utf-8").read()
+    doc = (ROOT / "src" / "pyfiji" / "ij1" / "calibration.py").read_text(encoding="utf-8")
     assert "Five callers in ij1" in doc
     assert "ImagesToStack:283" in doc
 

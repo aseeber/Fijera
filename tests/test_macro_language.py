@@ -550,8 +550,9 @@ def test_the_macro_this_row_runs_is_the_jars_own_bytes_and_not_a_retyping():
     # And the port's own decode gives the characters the author wrote, not ij1's. Named
     # rather than taken off the loop above: `InvertAllLuts` is the one file with a
     # non-ASCII byte in it and the only one this assertion can be made about.
-    text = open(pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt",
-                   encoding=macro_runner.MACRO_CHARSET, newline="").read()
+    with open(pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt",
+              encoding=macro_runner.MACRO_CHARSET, newline="") as _fh:
+        text = _fh.read()
     assert "Nicol\u00e1s" in text
     assert "Nicol\u00c3\u00a1s" in _jar_macro("InvertAllLuts").decode("cp1252")
 

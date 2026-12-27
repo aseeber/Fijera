@@ -537,7 +537,13 @@ jobs:
             tests/test_containers_hpc.py \
             tests/test_plugin_scaffold.py \
             tests/test_cli_tiers1_3.py \
-            tests/test_challenger_tiers1_3.py
+            tests/test_challenger_tiers1_3.py \
+            tests/test_display_degenerate.py \
+            tests/test_annotations_degenerate.py \
+            tests/test_single_cell_degenerate.py \
+            tests/test_assay_qc_degenerate.py \
+            tests/test_optics_degenerate.py \
+            tests/test_plugin_scaffold_degenerate.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

@@ -355,22 +355,23 @@ def nested_inventory(path=INVENTORY):
     roots = [{"kind": "submenu", "label": label, "accel": "", "items": []}
              for label in BAR_LABELS]
     stack = {}
-    for row in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
-        if row["menu"] == "<popup>":
-            continue
-        depth = int(row["depth"])
-        parent = roots[BAR_LABELS.index(row["menu"])] if depth == 1 else stack[depth - 1]
-        # `label` already carries any trailing space -- `Spirals `, `chess `, `New ` --
-        # and `trailing` is the *marker* that says so, kept because a TSV cannot show one.
-        # Appending on the flag doubles it, which reads as a 4 px measurement error.
-        node = {"kind": row["kind"], "label": row["label"], "accel": row["accel_text"],
-                "items": [] if row["kind"] == "submenu" else None}
-        if len(parent["items"]) != int(row["idx"]):
-            raise SystemExit(f"{path} is not in document order at {row['path']} "
-                             f"{row['idx']}: got position {len(parent['items'])}")
-        parent["items"].append(node)
-        if row["kind"] == "submenu":
-            stack[depth] = node
+    with open(path, encoding="utf-8") as _fh:
+        for row in csv.DictReader(_fh, delimiter="\t"):
+            if row["menu"] == "<popup>":
+                continue
+            depth = int(row["depth"])
+            parent = roots[BAR_LABELS.index(row["menu"])] if depth == 1 else stack[depth - 1]
+            # `label` already carries any trailing space -- `Spirals `, `chess `, `New ` --
+            # and `trailing` is the *marker* that says so, kept because a TSV cannot show one.
+            # Appending on the flag doubles it, which reads as a 4 px measurement error.
+            node = {"kind": row["kind"], "label": row["label"], "accel": row["accel_text"],
+                    "items": [] if row["kind"] == "submenu" else None}
+            if len(parent["items"]) != int(row["idx"]):
+                raise SystemExit(f"{path} is not in document order at {row['path']} "
+                                 f"{row['idx']}: got position {len(parent['items'])}")
+            parent["items"].append(node)
+            if row["kind"] == "submenu":
+                stack[depth] = node
     return roots
 
 
@@ -1286,16 +1287,18 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     popups and report on 115.
     """
     popups, unreached = {}, {}
-    for r in csv.DictReader(open(geometry, encoding="utf-8"), delimiter="\t"):
-        (unreached if r["join"].startswith("NOT REACHED") else popups)[
-            r["index_path"]] = r
+    with open(geometry, encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh, delimiter="\t"):
+            (unreached if r["join"].startswith("NOT REACHED") else popups)[
+                r["index_path"]] = r
     for index_path in (tree or ()):
         if index_path not in popups and index_path not in unreached:
             unreached[index_path] = {"index_path": index_path, "path": "?",
                                      "join": ABSENT_FROM_THE_REFERENCE}
     rows = {}
-    for r in csv.DictReader(open(rows_path, encoding="utf-8"), delimiter="\t"):
-        rows.setdefault(r["index_path"], []).append(r)
+    with open(rows_path, encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh, delimiter="\t"):
+            rows.setdefault(r["index_path"], []).append(r)
     return popups, rows, unreached
 
 
@@ -1308,12 +1311,14 @@ def read_parked_reference(geometry=PARKED_GEOMETRY, rows_path=PARKED_ROWS, tree=
     the one that has to reproduce the driven reference.
     """
     by_park = {}
-    for r in csv.DictReader(open(geometry, encoding="utf-8"), delimiter="\t"):
-        popups, _rows, unreached = by_park.setdefault(r["park"], ({}, {}, {}))
-        (unreached if r["join"].startswith("NOT REACHED") else popups)[
-            r["index_path"]] = r
-    for r in csv.DictReader(open(rows_path, encoding="utf-8"), delimiter="\t"):
-        by_park[r["park"]][1].setdefault(r["index_path"], []).append(r)
+    with open(geometry, encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh, delimiter="\t"):
+            popups, _rows, unreached = by_park.setdefault(r["park"], ({}, {}, {}))
+            (unreached if r["join"].startswith("NOT REACHED") else popups)[
+                r["index_path"]] = r
+    with open(rows_path, encoding="utf-8") as _fh:
+        for r in csv.DictReader(_fh, delimiter="\t"):
+            by_park[r["park"]][1].setdefault(r["index_path"], []).append(r)
     for _park, (popups, _rows, unreached) in by_park.items():
         for index_path in (tree or ()):
             if index_path not in popups and index_path not in unreached:

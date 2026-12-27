@@ -84,7 +84,8 @@ LABEL = "Rotate... "
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -260,7 +261,8 @@ def test_the_rgb_bicubic_arm_leaves_into_filter_rgb():
 
 def test_the_label_carries_a_trailing_space_and_the_selection_rotator_does_not():
     """`IJ_Props.txt` keeps two `Rotate...` rows apart with a character nobody can see."""
-    props = open(PROPS, encoding="utf-8", newline="").read()
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read()
     assert 'transform06="Rotate... ",ij.plugin.filter.Rotator' in props
     assert 'selection16="Rotate...",ij.plugin.Selection("rotate")' in props
     assert LABEL in rotator.MENU_ROWS

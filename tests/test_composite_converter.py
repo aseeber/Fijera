@@ -57,7 +57,8 @@ for _row in REFERENCE:
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -241,7 +242,8 @@ def test_the_three_labels_are_written_before_the_dialog_and_the_cancel_returns_b
     assert "imp.setDimensions(3,1,1)" in java_line(49).replace(" ", "")
     assert "gd.showDialog()" in java_line(61)
     assert "gd.wasCanceled()" in java_line(62) and "return" in java_line(62)
-    assert "Undo" not in open(JAVA, encoding="utf-8", newline="").read()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        assert "Undo" not in _fh.read()
 
 
 def test_setcurrentwindow_is_a_no_op_on_every_path_that_can_reach_it():
@@ -262,10 +264,12 @@ def test_setcurrentwindow_is_a_no_op_on_every_path_that_can_reach_it():
     """
     wm_java = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" /
                "ImageJ-1.54p" / "ij" / "WindowManager.java")
-    lines = open(wm_java, encoding="utf-8", newline="").read().splitlines()
+    with open(wm_java, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().splitlines()
     assert "public static void setCurrentWindow(ImageWindow win)" in lines[30]
     assert "if (win==null" in lines[31] and "return;" in lines[32].strip()
-    source = open(pathlib.Path(cc.__file__), encoding="utf-8", newline="").read()
+    with open(pathlib.Path(cc.__file__), encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert "WindowManager.set_current_window(imp2.get_window())" in source
 
     # And the argument really is `None` on the reachable path: `:33` has already raised for
@@ -359,7 +363,8 @@ def test_the_row_refuses_by_name_when_the_image_already_has_a_window():
 def test_the_arm_a_window_makes_unreachable_is_named_once_for_both_of_its_sites():
     """Batch 35 (`B35-1`): `ImageWindow.setNextLocation` is now built, retiring `NEXT_LOCATION_ABSENT`."""
     assert not hasattr(cc, "NEXT_LOCATION_ABSENT")
-    source = open(pathlib.Path(cc.__file__), encoding="utf-8", newline="").read()
+    with open(pathlib.Path(cc.__file__), encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert "NotTranscribed" not in source
 
 
@@ -429,8 +434,9 @@ def test_stack_converters_rgb_hyperstack_arm_is_a_call_now():
     """#388's rule: building a class retires every sentence that named it."""
     from pyfiji.ij1 import stack_converter
 
-    source = open(pathlib.Path(stack_converter.__file__),
-                     encoding="utf-8", newline="").read()
+    with open(pathlib.Path(stack_converter.__file__),
+              encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     body = source[source.index("def convert_to_rgb_hyperstack"):]
     body = body[:body.index("def convert_to_hsb_hyperstack")]
     assert "CompositeConverter().run(\"composite\")" in body

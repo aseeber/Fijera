@@ -478,7 +478,7 @@ def test_no_snapshot_key_of_the_reference_records_any_of_these_statics(entries):
 
 def test_the_precondition_already_resets_one_classs_statics_by_reflection():
     """What makes the reset bounded rather than unbounded: the mechanism is already in `reset()`."""
-    text = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    text = (REPO / "tools" / "command_effects.js").read_text(encoding="utf-8")
     assert "resetWindowCascade" in text
     assert "xbase" in text and "getDeclaredField" in text
 

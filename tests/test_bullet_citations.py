@@ -502,7 +502,7 @@ def test_this_test_module_cannot_be_its_own_hit():
     check `tests/test_prose_pins.py` did not have until the commit that landed it put eleven
     fixtures into the corpus at once."""
     rel = "tests/test_bullet_citations.py"
-    text = open(ROOT / rel, encoding="utf-8").read()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     assert list(bc.CITE.finditer(text)) == []
 
 

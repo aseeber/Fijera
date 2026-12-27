@@ -95,7 +95,8 @@ RUNNING_FIJI_PLOT = ("696", "405")
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -260,7 +261,8 @@ def test_the_row_is_a_built_row_and_the_props_file_keys_it():
     a row whose measured arm runs*. This row has no reachable `NotTranscribed` at all on a
     rectangle, which is what both committed specimens carry.
     """
-    props = open(PROPS, encoding="utf-8", newline="").read()
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read()
     assert 'tools_08="Plot XY Profile",ij.plugin.StackPlotter' in props
     assert set(stack_plotter.MENU_ROWS) == {LABEL}
     assert stack_plotter.MENU_ROWS[LABEL] == ""      # IJ_Props.txt sends no argument
@@ -295,8 +297,8 @@ def test_the_mechanism_this_row_named_for_three_tickets_was_five_lines_of_java()
     citation lived in that tool's *"carry no claim any clause can read"* majority for three
     tickets. [#579](https://github.com/aseeber/PyFiji/issues/579)'s own body repeats it.
     """
-    plot_java = open(IJ1 / "gui" / "Plot.java",
-                        encoding="utf-8", newline="").read().split("\n")
+    with open(IJ1 / "gui" / "Plot.java", encoding="utf-8", newline="") as _fh:
+        plot_java = _fh.read().split("\n")
     first = next(i for i, line in enumerate(plot_java, 1)
                  if line.strip() == "public Dimension getSize() {")
     assert first == 457
@@ -554,7 +556,8 @@ def test_the_plot_size_is_still_what_command_effects_records():
     That is the reading this reference buys: the plot the row builds is the same image
     whether a `PlotWindow` is wrapped around it or the batch table holds it.
     """
-    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    with open(EFFECTS, encoding="utf-8", newline="") as _fh:
+        rows = _fh.read().split("\n")
     line = next(r for r in rows if r.startswith("Plot XY Profile\t"))
     assert "img.w=696" in line and "img.h=405" in line
     reference_rows = sv.read_reference()
@@ -761,9 +764,10 @@ def adr0014_specimen(name):
 
 def effects_terms(column):
     """`command-effects.tsv:203`'s observation column, as a dict."""
-    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    with open(EFFECTS, encoding="utf-8", newline="") as _fh:
+        rows = _fh.read().split("\n")
     line = next(r for r in rows if r.startswith(LABEL + "\t"))
-    header = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")[0]
+    header = rows[0]
     cell = line.split("\t")[header.split("\t").index(column)]
     return {k.strip(): v.strip() for k, v in
             (p.split("=", 1) for p in cell.split(";") if "=" in p)}

@@ -420,7 +420,7 @@ def test_flatten_is_a_fourth_argument_and_not_a_fourth_row():
     has four — a shape a transcription keyed on the fork rather than on the command table would
     have got wrong in the direction ADR 0018 cares about, by inventing a row.
     """
-    source = open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    source = (IJ1 / "plugin" / "ScreenGrabber.java").read_text(encoding="utf-8")
     assert 'arg.equals("image") || arg.equals("flatten")' in source
     assert len(screen_grabber.MENU_ROWS) == 3
     assert sorted(screen_grabber.MENU_ROWS.values()) == ["", "delay", "image"]
@@ -535,7 +535,7 @@ def test_ij1s_own_capturescreen_takes_no_argument_either():
     ij1's is; this is that check, and it is what would fire if a version bump gave
     `captureScreen` an argument of its own.
     """
-    source = open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    source = (IJ1 / "plugin" / "ScreenGrabber.java").read_text(encoding="utf-8")
     assert "public ImagePlus captureScreen() {" in source
 
 
@@ -861,7 +861,7 @@ def test_the_two_overloads_are_the_same_body_in_ij1():
     a later ij1 gave `getScreenBounds(Component)` a body of its own, PyFiji's two seams would
     still agree with each other and would quietly stop agreeing with ij1.
     """
-    source = open(IJ1 / "gui" / "GUI.java", encoding="utf-8").read()
+    source = (IJ1 / "gui" / "GUI.java").read_text(encoding="utf-8")
     assert "return getScreenBounds(component, false);" in source
     assert "return getScreenBounds(component, true);" in source
     assert re.search(r"if \(insets == null\) return shrunk;", source)
@@ -937,7 +937,7 @@ def test_the_field_and_the_method_are_one_name_in_java_and_two_here():
     The pin is on the *pair existing in ij1*, so a version bump that renamed either side turns
     this red rather than leaving the rename unexplained.
     """
-    source = open(IJ1 / "gui" / "ImageCanvas.java", encoding="utf-8").read()
+    source = (IJ1 / "gui" / "ImageCanvas.java").read_text(encoding="utf-8")
     assert re.search(r"boolean\s+hideZoomIndicator\s*;", source), "the field"
     assert "public boolean hideZoomIndicator(boolean hide) {" in source, "the method"
     assert hasattr(image_canvas.ImageCanvas, "hide_zoom_indicator")
@@ -1024,7 +1024,7 @@ def test_both_robot_sites_sit_inside_a_catch_that_swallows_everything():
     The claim the test above rests on is ij1's and not PyFiji's, so it is checked against the
     pinned tree: two empty catches, no more and no fewer.
     """
-    source = open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    source = (IJ1 / "plugin" / "ScreenGrabber.java").read_text(encoding="utf-8")
     assert len(re.findall(r"catch\s*\(\s*Exception\s+e\s*\)\s*\{\s*\}", source)) == 2
 
 
@@ -1045,7 +1045,7 @@ def test_no_test_in_this_tree_installs_the_real_screen_reader():
     dotted = "ui/screen_grabber" + ".install"
     offenders = []
     for path in sorted((ROOT / "tests").glob("*.py")):
-        text = open(path, encoding="utf-8").read()
+        text = path.read_text(encoding="utf-8")
         for number, line in enumerate(text.splitlines(), 1):
             if needle in line or (dotted in line and "install()" in line):
                 offenders.append(f"{path.name}:{number}")
@@ -1421,8 +1421,8 @@ def test_java_awt_robot_names_exactly_one_class_in_the_whole_tree():
     files = 0
     for path in IJ1.rglob("*.java"):
         files += 1
-        for number, line in enumerate(open(path, encoding="utf-8",
-                                              errors="replace").read().splitlines(), 1):
+        for number, line in enumerate(path.read_text(encoding="utf-8",
+                                                     errors="replace").splitlines(), 1):
             stripped = line.lstrip()
             if stripped.startswith("//") or stripped.startswith("*"):
                 continue
@@ -1442,7 +1442,7 @@ def test_the_fully_qualified_name_appears_nowhere_and_that_is_why_name_agreed():
     retirement had the opposite shape, nine files naming `HistogramWindow` and two constructing
     one, which is the comparison `mechanism_reach.DIGEST`'s ledger paragraph keeps.
     """
-    source = open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    source = (IJ1 / "plugin" / "ScreenGrabber.java").read_text(encoding="utf-8")
     assert "import java.awt.*;" in source
     assert "java.awt.Robot" not in source
 
@@ -1456,7 +1456,7 @@ def test_the_static_is_declared_once_and_shadowed_by_a_local():
     and `docs/wayfinder/static-writers.tsv` has no row for it because that table's population is
     statics a row *writes*.
     """
-    source = open(IJ1 / "plugin" / "ScreenGrabber.java", encoding="utf-8").read()
+    source = (IJ1 / "plugin" / "ScreenGrabber.java").read_text(encoding="utf-8")
     lines = source.splitlines()
     assert lines[11].strip() == "private static int delay = 10;"
     assert lines[31].strip() == "int delay = (int)gd.getNextNumber();"

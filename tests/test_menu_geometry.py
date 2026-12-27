@@ -154,8 +154,8 @@ def _reference(tree=None):
 
 def _bar(path=None):
     """A bar reference, split into its three kinds of row plus the gestures it records."""
-    rows = list(csv.DictReader(open(REPO / (path or mt.BAR), encoding="utf-8"),
-                               delimiter="\t"))
+    with open(REPO / (path or mt.BAR), encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     ambient = {r["kind"]: tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
                for r in rows if r["kind"] in ("frame", "client", "monitor")}
     items = [tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
@@ -168,8 +168,8 @@ def _bar(path=None):
 
 def _sweep():
     """`docs/wayfinder/menupopup-dropdown-sweep.tsv`, one dict per case (#108)."""
-    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_SWEEP_TSV, encoding="utf-8"),
-                               delimiter="\t"))
+    with open(REPO / mp.DROPDOWN_SWEEP_TSV, encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     tuples = ("item", "size", "at", "rule", "monitor")
     return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples}}
             for r in rows]
@@ -787,8 +787,8 @@ DRIVEN_MONITOR = (0, 0, 2560, 1440)
 
 def _driven():
     """`docs/wayfinder/menubar-fiji-dropdown-drive.tsv`, one dict per row."""
-    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
-                               delimiter="\t"))
+    with open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     tuples = ("park", "frame", "item", "monitor", "popup", "client", "size", "rule")
     return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples if r[k]}}
             for r in rows]
@@ -1549,7 +1549,8 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
                             "shape": (47, (7, 40))}]}
     path = tmp_path / "bar.tsv"
     mt.write_bar(measured, path=str(path), out=io.StringIO())
-    rows = list(csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"))
+    with open(path, encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     assert len(rows) == 3 + 8 + 1
     assert {r["gesture"] for r in rows} == {"message"}, "every row, not just the rounds"
     assert [r["kind"] for r in rows[:3]] == ["frame", "client", "monitor"]
@@ -1561,7 +1562,8 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
     # so a file written by anything predating #110 reads correctly rather than as `message`.
     del measured["gesture"]
     mt.write_bar(measured, path=str(path), out=io.StringIO())
-    rows = list(csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"))
+    with open(path, encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     assert {r["gesture"] for r in rows} == {"click"} == {mt.CLICKED}
     assert mt.CLICKED != mt.DRIVEN, "two gestures, so two strings"
 
@@ -1984,15 +1986,17 @@ def test_report_origins_names_the_popup_and_fails_when_the_rule_disagrees(tmp_pa
     # describes: a reference written before the `parent not reached` row existed has three.
     # It is a named row rather than a silent omission, and rather than a comparison against a
     # parent rect somebody invented.
-    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
-        header, row("0", "File", (100, 200), (216, 500)),
-        row("0.0", "File > New", (310, 200), (90, 84)),
-        row("0.1", "File > Import", (310, 230), (90, 84)),
-        row("9.0", "Nowhere > Orphan", (10, 10), (90, 84))]) + "\n")
-    open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join(
-        ["\t".join(mt.ROW_COLUMNS)]
-        + ["\t".join(("0", str(i), "item", "0", str(26 * i), "210", "26"))
-           for i in range(2)]) + "\n")
+    with open(geometry, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join([
+            header, row("0", "File", (100, 200), (216, 500)),
+            row("0.0", "File > New", (310, 200), (90, 84)),
+            row("0.1", "File > Import", (310, 230), (90, 84)),
+            row("9.0", "Nowhere > Orphan", (10, 10), (90, 84))]) + "\n")
+    with open(rows_path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join(
+            ["\t".join(mt.ROW_COLUMNS)]
+            + ["\t".join(("0", str(i), "item", "0", str(26 * i), "210", "26"))
+               for i in range(2)]) + "\n")
 
     out = io.StringIO()
     assert mt.report_origins({}, out=out, geometry=str(geometry),
@@ -2638,13 +2642,15 @@ def test_report_parks_refuses_without_a_control_park_and_names_a_size_that_moved
                       mon_r="2560", mon_b="1440", scrolled="no")
         return "\t".join(values[c] for c in ("park", *mt.GEOMETRY_COLUMNS))
 
-    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
-        "\t".join(("park", *mt.GEOMETRY_COLUMNS)),
-        row("10,20", "0", "File", (100, 200), (216, 500)),
-        row("10,20", "0.0", "File > New", (310, 200), (90, 84))]) + "\n")
-    open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join([
-        "\t".join(("park", *mt.ROW_COLUMNS)),
-        "\t".join(("10,20", "0", "0", "item", "0", "0", "210", "26"))]) + "\n")
+    with open(geometry, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join([
+            "\t".join(("park", *mt.GEOMETRY_COLUMNS)),
+            row("10,20", "0", "File", (100, 200), (216, 500)),
+            row("10,20", "0.0", "File > New", (310, 200), (90, 84))]) + "\n")
+    with open(rows_path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join([
+            "\t".join(("park", *mt.ROW_COLUMNS)),
+            "\t".join(("10,20", "0", "0", "item", "0", "0", "210", "26"))]) + "\n")
 
     out = io.StringIO()
     assert mt.report_parks({}, out=out, geometry=str(geometry), rows_path=str(rows_path),
@@ -2757,9 +2763,10 @@ def _parked_file(tmp_path, rounds, name="p"):
         for index_path, path, at, size in popups:
             lines.append(row(park, index_path, path, at, size))
             row_lines.append("\t".join((park, index_path, "0", "item", "0", "0", "213", "26")))
-    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
-    open(rows_path, "w", encoding="utf-8",
-            newline="\n").write("\n".join(row_lines) + "\n")
+    with open(geometry, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join(lines) + "\n")
+    with open(rows_path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write("\n".join(row_lines) + "\n")
     return geometry, rows_path
 
 
@@ -2936,11 +2943,11 @@ def test_write_reference_and_read_parked_reference_round_trip_two_parks(tmp_path
     assert list(by_park["300,400"][2]) == ["1"]
     assert by_park["100,200"][2] == {}
     # And the header is written once, by whichever park went in first.
-    assert open(files[0], encoding="utf-8").read().count("index_path") == 1
-    assert open(files[1], encoding="utf-8").read().count("index_path") == 1
-    assert open(files[2], encoding="utf-8").read().count("gesture") == 1
+    assert pathlib.Path(files[0]).read_text(encoding="utf-8").count("index_path") == 1
+    assert pathlib.Path(files[1]).read_text(encoding="utf-8").count("index_path") == 1
+    assert pathlib.Path(files[2]).read_text(encoding="utf-8").count("gesture") == 1
     bar = [line.split("\t") for line in
-           open(files[2], encoding="utf-8").read().splitlines()[1:]]
+           pathlib.Path(files[2]).read_text(encoding="utf-8").splitlines()[1:]]
     assert {row[0] for row in bar} == {"100,200", "300,400"}
 
 
@@ -2988,8 +2995,8 @@ CLICKED_MONITOR, CLICKED_WORK = (0, 0, 2560, 1440), (0, 0, 2560, 1392)
 
 def _clicked_parks(path=None):
     """`{park: [row]}` from the clicked-park reference, tuple columns parsed."""
-    rows = list(csv.DictReader(open(path or (REPO / mp.CLICKED_PARK_TSV),
-                                      encoding="utf-8"), delimiter="\t"))
+    with open(path or (REPO / mp.CLICKED_PARK_TSV), encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     tuples = ("park", "asked", "frame", "item", "monitor", "work", "popup", "client",
               "size", "rule")
     out = {}
@@ -3513,8 +3520,8 @@ def test_both_reporters_classify_a_branch_the_same_way_and_neither_asks_the_rule
     that. Re-running it over its own rows closes the gap and, incidentally, says the committed
     `branch` column is still what the code computes rather than what it computed once.
     """
-    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
-                               delimiter="\t"))
+    with open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8") as _fh:
+        rows = list(csv.DictReader(_fh, delimiter="\t"))
     tuples = ("park", "frame", "item", "monitor", "popup", "client")
     measured = {"frame": (1552, 1137, 2177, 1253), "sizes": {},
                 "rows": [{**r, "index": int(r["index"]),

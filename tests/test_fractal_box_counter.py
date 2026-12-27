@@ -64,7 +64,8 @@ ENV = fs.read_env()
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -568,8 +569,9 @@ def test_the_row_registers_a_command_and_declares_no_mechanism_gap():
 def test_the_props_row_is_the_label_and_the_class_the_registry_uses():
     """`IJ_Props.txt:359` — the label reaches the menu through the props table, not through
     this module, so a rename there and a rename here cannot drift apart silently."""
-    props = open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
-                    encoding="utf-8", newline="").read().splitlines()
+    with open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
+              encoding="utf-8", newline="") as _fh:
+        props = _fh.read().splitlines()
     assert props[358] == f'tools02="{LABEL}",ij.plugin.filter.FractalBoxCounter'
 
 
@@ -849,8 +851,9 @@ def test_the_state_the_rt_group_normalises_is_the_state_a_fresh_import_gives():
     """
     from pyfiji.ij1 import analyzer, results_table
 
-    source = open(ROOT / "src" / "pyfiji" / "ij1" / "analyzer.py",
-                     encoding="utf-8", newline="").read()
+    with open(ROOT / "src" / "pyfiji" / "ij1" / "analyzer.py",
+              encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert "_system_rt.show_row_numbers(True)" in source, (
         "the survey normalises to this line's effect; if it goes, the normalisation is "
         "asserting a state nothing produces")

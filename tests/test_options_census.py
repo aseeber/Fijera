@@ -40,7 +40,7 @@ HARNESS = REPO / "tools" / "command_effects.js"
 
 
 def source() -> str:
-    return open(INSTRUMENT, encoding="utf-8").read()
+    return INSTRUMENT.read_text(encoding="utf-8")
 
 
 # ------------------------------------------------------------------ tier 1: the ruling holds
@@ -250,7 +250,7 @@ def test_the_free_text_terms_cannot_spell_the_next_keys_marker():
 def test_the_four_new_keys_are_not_yet_in_the_harness():
     """Every term here is a candidate key and none has landed. If one appears in `KEYS` without
     `reset()` growing a restore for it, this test is the thing that says so."""
-    src = open(HARNESS, encoding="utf-8").read()
+    src = HARNESS.read_text(encoding="utf-8")
     keys_block = src[src.index("var KEYS = ["):]
     keys_block = keys_block[:keys_block.index("];")]
     assert keys_block.count('"') // 2 == 42, "KEYS has moved; #202 owns that re-take"

@@ -110,6 +110,39 @@ def test_flush_collects_cyclic_bound_method_garbage(app):
     assert win_ref() is None
 
 
+def test_flush_collects_cyclic_garbage_despite_prior_refs_and_cascading_delete(app):
+    """Regress non-alphabetical CLI order: prior peer/parent refs and 2-hop DeferredDelete."""
+    from PySide6.QtCore import QObject
+
+    from pyfiji.ui import crash_log
+
+    before_marshal = command_thread.marshal()
+    prior_ref = _plant_unreachable_bound_method_cycle()
+    prior = prior_ref()
+    assert prior is not None
+    crash_log.set_parent(prior)
+    del prior
+
+    win_ref = _plant_unreachable_bound_method_cycle()
+    win = win_ref()
+    assert win is not None
+    connected_before = open_dialog._connected_to
+    # Simulate a widget whose deleteLater() is triggered by a prior object's destruction
+    # (completing on the second DeferredDelete pass rather than the first).
+    relay = QObject()
+    relay.destroyed.connect(win.deleteLater)
+    relay.deleteLater()
+    # Keep cyclic reference to win; do NOT clear menus._menu_bar_peer manually.
+    del win, relay
+
+    conftest._flush_leaked_qt_widgets(app, clear_marshal=False)
+
+    assert prior_ref() is None
+    assert win_ref() is None
+    assert command_thread.marshal() is before_marshal
+    assert open_dialog._connected_to is connected_before
+
+
 def test_incremental_cleanup_scales_linearly(app):
     windows = []
     flush_elapsed = 0.0

@@ -699,7 +699,7 @@ def mask_to_roi(mask) -> Roi | None:
 def results_to_dicts(rt: ResultsTable | None = None) -> list[dict[str, float | str | None]]:
     """Convert a `ResultsTable` (or the active system ResultsTable) into a list of dicts."""
     table = analyzer.get_results_table() if rt is None else rt
-    if table is None or table.size() == 0:
+    if table is None or table.size() == 0:  # type: ignore[redundant-expr]  # defensive guard if get_results_table() is patched/None
         return []
 
     n_rows = table.size()
@@ -1082,7 +1082,10 @@ def run_macro(
 
     interp = Interpreter()
     try:
-        rtn = interp.run_with_argument(code, "" if arg is None else str(arg))
+        rtn = interp.run_with_argument(
+            code,
+            "" if arg is None else str(arg),  # type: ignore[redundant-expr]  # runtime guard for untyped callers passing None
+        )
     except MacroError as exc:
         caught_exc = exc
         error_msg = exc.detail()
@@ -1284,7 +1287,7 @@ def set_calibration(
 
     parsed_origin: list[float] | None = None
     if origin is not None:
-        if isinstance(origin, (str, bytes)) or not isinstance(origin, (Sequence, np.ndarray)):
+        if isinstance(origin, (str, bytes)) or not isinstance(origin, (Sequence, np.ndarray)):  # type: ignore[redundant-expr]  # defensive guard for untyped callers passing str/bytes (Sequences)
             raise ValueError(f"origin must be a 2- or 3-tuple of finite numbers; got {origin!r}")
         origin_seq = list(origin)
         if len(origin_seq) not in (2, 3):

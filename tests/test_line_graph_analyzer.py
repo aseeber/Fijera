@@ -53,7 +53,8 @@ ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 # --------------------------------------------------- 1. against the committed reference
@@ -539,7 +540,8 @@ def test_nothing_in_the_class_reports_progress():
 # ------------------------------------------------------------------------ 4. against the menu
 def test_the_row_is_registered_at_the_props_entry_this_module_names():
     """`IJ_Props.txt:360`, and the label the menu bar draws."""
-    line = open(PROPS, encoding="utf-8", newline="").read().splitlines()[359]
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        line = _fh.read().splitlines()[359]
     assert line == 'tools03="Analyze Line Graph",ij.plugin.filter.LineGraphAnalyzer'
     assert lga.MENU_ROWS == {"Analyze Line Graph": ""}
     assert lga.MENU_COMMAND is lga.LineGraphAnalyzer
@@ -590,5 +592,6 @@ def test_a_click_traces_the_whole_graph_and_then_refuses_at_the_plot(monkeypatch
 
 def test_the_refusal_is_authored_once():
     """`B30-1` retired the last `raise NotTranscribed` in `line_graph_analyzer.py`."""
-    source = open(pathlib.Path(lga.__file__), encoding="utf-8", newline="").read()
+    with open(pathlib.Path(lga.__file__), encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert source.count("raise NotTranscribed") == 0

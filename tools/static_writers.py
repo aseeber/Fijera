@@ -661,7 +661,7 @@ def sources() -> dict:
     if "sources" not in _CACHE:
         if not TREE.is_dir():
             raise Refusal(f"no ij1 source tree at {TREE.relative_to(ROOT).as_posix()}; unpack build/ij1src/ij154p.tar.gz")
-        _CACHE["sources"] = {p.stem: open(p, encoding="utf-8", errors="replace").read()
+        _CACHE["sources"] = {p.stem: p.read_text(encoding="utf-8", errors="replace")
                              for p in TREE.rglob("*.java")}
     return _CACHE["sources"]
 
@@ -1014,7 +1014,7 @@ def adr_figures(path: pathlib.Path | None = None) -> dict:
     if not path.exists():
         return {}
     out = {}
-    for line in open(path, encoding="utf-8", errors="replace").read().split("\n"):
+    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
         if not line.startswith("|") or not line.rstrip().endswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -1251,7 +1251,8 @@ def committed(path: pathlib.Path = ASSET) -> list:
 
 def write() -> int:
     entries = build()
-    open(ASSET, "w", encoding="utf-8", newline="\n").write(render(entries))
+    with open(ASSET, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(render(entries))
     print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(entries)} writes)")
     return 0
 
@@ -1270,7 +1271,7 @@ def spelled() -> list:
             out.append((name, phrase, None))
             continue
         out.append((name, phrase,
-                    phrase in open(path, encoding="utf-8", errors="replace").read()))
+                    phrase in path.read_text(encoding="utf-8", errors="replace")))
     return out
 
 

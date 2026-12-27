@@ -71,7 +71,7 @@ needs_tree = pytest.mark.skipif(
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8", errors="replace").read()
+    return (IJ1 / relative).read_text(encoding="utf-8", errors="replace")
 
 
 def lines_of(text, span):
@@ -447,8 +447,7 @@ def test_the_eleven_labels_are_the_props_files_own_spelling():
     table for the same reason: `save07` and `save08` really do carry trailing spaces, and a
     slice by prefix would have taken them.
     """
-    props = open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
-                    encoding="utf-8").read()
+    props = (ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt").read_text(encoding="utf-8")
     for arg, label in writer.LABELS.items():
         assert f'"{label}",ij.plugin.filter.Writer("{arg}")' in props
     assert set(writer.LABELS) == set(writer.ARGUMENTS)

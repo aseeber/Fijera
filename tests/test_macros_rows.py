@@ -92,7 +92,7 @@ INTERPRETER_WORD = "Interpret" + "er"
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8", errors="replace").read().splitlines()
+    return (IJ1 / relative).read_text(encoding="utf-8", errors="replace").splitlines()
 
 
 @pytest.fixture(autouse=True)
@@ -539,7 +539,7 @@ def _modules_naming(word, skip=()):
         if relative in skip:
             continue
         total += 1
-        hits += word in open(path, encoding="utf-8").read()
+        hits += word in path.read_text(encoding="utf-8")
     return hits, total
 
 
@@ -1643,7 +1643,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **383 -> 384 by Batch 2026-12-11 (fijera-bench W1)**: +1 module (`bench_core.py`), 0 new `Recorder` mentions.
     # **384 -> 385 by Wave 6 (2026-12-10, W6-5)**: +1 module (`ext/doctor.py`), 0 `Recorder` mentions.
     # Batch AM (`ui/theme`) + Batch AN (`ui/crash_log`, 0 new `Recorder` mentions): 385 -> 387.
-    assert (recorder_hits, total) == (75, 387)
+    # **387 -> 393 / 75 -> 76 by Batch batch/tiers-1-3 (2026-12-27)**: +6 modules (`ext/*`), +1 `Recorder` mention.
+    assert (recorder_hits, total) == (76, 393)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1867,7 +1868,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **64 -> 63 by Batch 35 (2026-12-05, B35)** -> **65 by v0.5.0**.
     # **65 -> 66 by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
     # **66 -> 67 by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter` for `--batch` `MacroError` diagnostics.
-    assert interpreter_hits == 67
+    # **67 -> 69 by Batch batch/tiers-1-3 (2026-12-27)**: +2 `Interpreter` mentions (`api.py` / `ext/scripting.py`).
+    assert interpreter_hits == 69
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2263,7 +2265,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(62, 58) -> (62, 57) by Batch 35 (2026-12-05, B35)** -> **(62, 59) by v0.5.0**.
     # **(62, 59) -> (62, 60) by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
     # **(62, 60) -> (62, 61) by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter`.
-    assert (before, before_interp) == (62, 61)
+    # **(62, 61) -> (63, 63) by Batch batch/tiers-1-3 (2026-12-27)**: +1 `Recorder`, +2 `Interpreter`.
+    assert (before, before_interp) == (63, 63)
     assert recorder_hits > interpreter_hits
 
 
@@ -2273,7 +2276,7 @@ def test_the_recorder_is_named_as_an_absence_by_the_module_that_owns_the_options
     The sentence it makes is the premise of §2, so a rewrite that dropped either name would
     leave the document's *"names two absences side by side"* true of nothing.
     """
-    doc = " ".join(open(SRC / "ij1" / "macro.py", encoding="utf-8").read().split())
+    doc = " ".join((SRC / "ij1" / "macro.py").read_text(encoding="utf-8").split())
     assert "the interpreter that would write this string and the" in doc
     assert "`" + RECORDER_WORD + "` that would record one. Neither is stubbed." in doc
 
@@ -2306,8 +2309,8 @@ def _open_dialog_sites():
             sites[(class_method.split(".")[0], int(line))] = None
     out = {}
     for (stem, line) in sorted(sites):
-        source = open(index[stem + ".java"], encoding="utf-8",
-                         errors="replace").read().splitlines()
+        source = index[stem + ".java"].read_text(
+            encoding="utf-8", errors="replace").splitlines()
         blob = source[line - 1].split("new OpenDialog", 1)[1].split("(", 1)[1]
         out[(stem, line)] = _top_level_commas(blob) + 1
     return out
@@ -2632,9 +2635,9 @@ def test_the_thread_rename_is_declared_and_not_applied():
     """
     assert macro_runner.THREAD_SUFFIX == "_Macro$"
     assert macro_runner.SCRIPT_THREAD_SUFFIX.endswith(macro_runner.THREAD_SUFFIX)
-    source = open(SRC / "ij1" / "macro_runner.py", encoding="utf-8").read()
+    source = (SRC / "ij1" / "macro_runner.py").read_text(encoding="utf-8")
     assert "setName" not in source
-    ruling = open(SRC / "ij1" / "macro.py", encoding="utf-8").read()
+    ruling = (SRC / "ij1" / "macro.py").read_text(encoding="utf-8")
     assert "no thread-*name* gate" in ruling
 
 
@@ -2654,12 +2657,12 @@ def test_the_two_doors_onto_a_macro_file_decode_it_differently_in_ij1():
     assert "ISO8859_1" not in "\n".join(installer)
     env = {r[0]: r[1] for r in
            (line.rstrip("\n").split("\t")
-            for line in open(ROOT / "docs" / "wayfinder" / "command-effects-env.tsv",
-                                encoding="utf-8"))
+            for line in (ROOT / "docs" / "wayfinder" / "command-effects-env.tsv")
+            .read_text(encoding="utf-8").splitlines())
            if len(r) > 1}
     assert env["java.version"].startswith("1.8")
     for module in ("macro_installer", "menus"):
-        assert "latin-1" in open(SRC / "ij1" / (module + ".py"), encoding="utf-8").read()
+        assert "latin-1" in (SRC / "ij1" / (module + ".py")).read_text(encoding="utf-8")
 
 
 # ===========================================================================

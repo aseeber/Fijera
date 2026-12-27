@@ -104,6 +104,7 @@ def main(out_dir: str | os.PathLike[str] | None = None) -> dict[str, Any]:
         threshold=50.0,
         method="log",
         subpixel=True,
+        use_calibration=False,
     )
     tracks = api.link_tracks(
         spots,

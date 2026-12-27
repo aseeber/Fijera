@@ -78,7 +78,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8").read()
+    return (IJ1 / relative).read_text(encoding="utf-8")
 
 
 def line_of(text, n):
@@ -346,7 +346,7 @@ def test_every_downloads_site_in_the_tree_is_inside_a_prefs_get_argument():
     call = "getDir" + f'("{arm}")'
     sites, wrapped = [], []
     for path in sorted(IJ1.rglob("*.java")):
-        text = open(path, encoding="utf-8", errors="replace").read()
+        text = path.read_text(encoding="utf-8", errors="replace")
         for hit in re.finditer(re.escape(call), text):
             where = (path.relative_to(IJ1).as_posix(), text[:hit.start()].count("\n") + 1)
             sites.append(where)
@@ -481,7 +481,7 @@ def test_no_other_class_in_the_tree_mentions_either_of_these(name):
     others = [p.relative_to(IJ1).as_posix() for p in sorted(IJ1.rglob("*.java"))
               if p.name != name + ".java"
               and re.search(r"\b" + name + r"\b",
-                            open(p, encoding="utf-8", errors="replace").read())]
+                            p.read_text(encoding="utf-8", errors="replace"))]
     assert others == []
 
 
@@ -579,7 +579,7 @@ def test_where_each_instanceof_subject_lives_in_this_port(name):
     """
     defined = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if re.search(r"^class " + name + r"\b",
-                            open(p, encoding="utf-8").read(), re.M)]
+                            p.read_text(encoding="utf-8"), re.M)]
     assert defined == CLASS_HOMES[name]
 
 
@@ -604,7 +604,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     """
     assert WindowManagerState().front_window is None
     writers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-               if "_front_window =" in open(p, encoding="utf-8").read()]
+               if "_front_window =" in p.read_text(encoding="utf-8")]
     assert writers == ["ij1/window_manager.py"]
     # `ui/text_window.changeEvent` reaches it through `WindowManager.set_window`, the public
     # door — and it carries `TextWindow.java:292`'s guard that `PlugInFrame` has not: a window
@@ -613,7 +613,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # `getFrame(title)` answered, `Log` included, and the guard lives on the *activation* path
     # rather than on this one.
     callers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-               if "WindowManager.set_window(" in open(p, encoding="utf-8").read()]
+               if "WindowManager.set_window(" in p.read_text(encoding="utf-8")]
     # **`ui/editor.py` is a fourth caller as of
     # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it reaches the door twice --
     # `create:351` and `display:439`, ij1's own two, both after the window has been given its
@@ -700,7 +700,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
                        "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-                if "set_window(None)" in open(p, encoding="utf-8").read()]
+                if "set_window(None)" in p.read_text(encoding="utf-8")]
     # **`ij1/ij.py` JOINS THE CLEARING LIST WITH
     # [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the first entry
     # here that clears the slot without a window closing. `IJ.selectWindow(int)`'s batch

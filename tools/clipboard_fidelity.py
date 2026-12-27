@@ -317,7 +317,8 @@ def class_count() -> int:
 # ------------------------------------------------------------ ij1's own source, when it is here
 
 def _source(rel: str) -> str:
-    return open(TREE / rel, encoding="utf-8", newline="").read()
+    with open(TREE / rel, encoding="utf-8", newline="") as _fh:
+        return _fh.read()
 
 
 def arms() -> list[str]:
@@ -346,7 +347,8 @@ def set_contents_sites() -> list[tuple[str, int, str, bool]]:
     """
     out = []
     for path in sorted(TREE.rglob("*.java")):
-        text = open(path, encoding="utf-8", newline="", errors="replace").read()
+        with open(path, encoding="utf-8", newline="", errors="replace") as _fh:
+            text = _fh.read()
         if "setContents(" not in text:
             continue
         rel = path.relative_to(TREE).as_posix()
@@ -490,12 +492,16 @@ def render(built: list[dict[str, str]]) -> str:
 
 
 def committed() -> str:
-    return open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
+    if not ASSET.exists():
+        return ""
+    with open(ASSET, encoding="utf-8", newline="") as _fh:
+        return _fh.read()
 
 
 def write() -> str:
     text = render(build())
-    open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
+    with open(ASSET, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(text)
     return text
 
 

@@ -487,8 +487,11 @@ def java(name: str) -> Java | None:
     """The vendored `<Name>.java`, parsed once, or None where the tree has not got it."""
     if name not in _cache:
         hit = _tree_index().get(name)
-        _cache[name] = Java(open(hit, encoding="utf-8", errors="replace").read()) if hit \
-            else None
+        if hit:
+            with open(hit, encoding="utf-8", errors="replace") as _fh:
+                _cache[name] = Java(_fh.read())
+        else:
+            _cache[name] = None
     return _cache[name]
 
 

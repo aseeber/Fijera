@@ -283,7 +283,8 @@ def test_the_guard_is_reached_under_every_candidate_charset(tmp_path):
 
 def write(tmp_path, name, text):
     path = tmp_path / name
-    open(path, "w", encoding="utf-8", newline="").write(text)
+    with open(path, "w", encoding="utf-8", newline="") as _fh:
+        _fh.write(text)
     return path
 
 

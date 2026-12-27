@@ -426,7 +426,7 @@ def keys_in_instrument(source: str | None = None):
     the copy.
     """
     if source is None:
-        source = open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
+        source = (ROOT / "tools" / "command_effects.js").read_text(encoding="utf-8")
     found = []
     for name in ("KEYS", "EXTRA_KEYS"):
         match = re.search(r"^var " + name + r" = (\[.*?\]);", source, re.M | re.S)
@@ -548,9 +548,13 @@ def main(argv=None) -> int:
         return 1
 
     if args.check:
-        committed = open(JOINED, encoding="utf-8", newline="").read()
-        env_committed = (open(JOINED_ENV, encoding="utf-8", newline="").read()
-                         if env_text is not None and JOINED_ENV.exists() else None)
+        with open(JOINED, encoding="utf-8", newline="") as _fh:
+            committed = _fh.read()
+        if env_text is not None and JOINED_ENV.exists():
+            with open(JOINED_ENV, encoding="utf-8", newline="") as _fh:
+                env_committed = _fh.read()
+        else:
+            env_committed = None
         bad = findings(committed, text, env_committed, env_text)
         for line in bad:
             print(f"  FAIL  {line}")
@@ -561,17 +565,21 @@ def main(argv=None) -> int:
         return 0
 
     if args.write:
-        open(JOINED, "w", encoding="utf-8", newline="").write(text)
+        with open(JOINED, "w", encoding="utf-8", newline="") as _fh:
+            _fh.write(text)
         print(f"wrote {JOINED.relative_to(ROOT)}  ({len(text):,} bytes)")
         if env_text is not None:
-            open(JOINED_ENV, "w", encoding="utf-8", newline="").write(env_text)
+            with open(JOINED_ENV, "w", encoding="utf-8", newline="") as _fh:
+                _fh.write(env_text)
             print(f"wrote {JOINED_ENV.relative_to(ROOT)}")
         if args.src:
             for name in (RAW_A.name, RAW_B.name, RAW_ENV_A.name, RAW_ENV_B.name):
                 candidate = src / name
                 if candidate.exists():
-                    open(WAYFINDER / name, "w", encoding="utf-8", newline="").write(
-                        open(candidate, encoding="utf-8", newline="").read())
+                    with open(candidate, encoding="utf-8", newline="") as _src_fh:
+                        raw_bytes = _src_fh.read()
+                    with open(WAYFINDER / name, "w", encoding="utf-8", newline="") as _dst_fh:
+                        _dst_fh.write(raw_bytes)
                     print(f"copied {name} into docs/wayfinder")
     return 0
 

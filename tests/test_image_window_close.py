@@ -52,7 +52,7 @@ IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8").read()
+    return (IJ1 / relative).read_text(encoding="utf-8")
 
 
 def lines(relative):

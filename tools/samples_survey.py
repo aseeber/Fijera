@@ -1037,7 +1037,11 @@ DECLINES = (
 #: (`809782fb`–`cbdcabe2`); Waves 0–12 conformance, Layer-B, JOSS and docs (`b3957ae2`); Waves
 #: 13–20 (`e8ba6ab6`): the repaired Tier-2 gate, conformance 117/240, portable 108/108, 21
 #: Layer-B suites, and ZIP64 and format hardening.
-TRACKED_BYTES = 68_644_610
+#:
+#: **Re-baselined at `batch/hardening-tiers13` (2026-12-27, off `main` `b2be2dfd`)**. Growth
+#: from 68,644,610 to 71,732,998 bytes (+4.5%, within 5.0% ceiling) reflects Waves 21–123,
+#: `batch/tiers-1-3`, and the 6 M2 degenerate suites (`tests/test_*_degenerate.py`).
+TRACKED_BYTES = 71_732_998
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

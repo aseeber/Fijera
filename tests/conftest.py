@@ -217,14 +217,40 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
         except Exception:
             pass
 
+    menus_mod = sys.modules.get("pyfiji.ij1.menus")
+    if menus_mod is not None and hasattr(menus_mod, "set_menu_bar_peer"):
+        try:
+            menus_mod.set_menu_bar_peer(None)
+        except Exception:
+            pass
+
+    crash_mod = sys.modules.get("pyfiji.ui.crash_log")
+    if crash_mod is not None and hasattr(crash_mod, "set_parent"):
+        try:
+            crash_mod.set_parent(None)
+        except Exception:
+            pass
+
+    html_mod = sys.modules.get("pyfiji.ui.html_dialog")
+    if html_mod is not None:
+        active = getattr(html_mod, "_ACTIVE_DIALOGS", None)
+        if isinstance(active, list):
+            for dlg in list(active):
+                try:
+                    if _is_valid(dlg):
+                        dlg.deleteLater()
+                except RuntimeError:
+                    pass
+            active.clear()
+
     clip_mod = sys.modules.get("pyfiji.ij1.clipboard")
     if clip_mod is not None:
         clip_mod.system_clipboard = None
         clip_mod._text_clipboard = None
 
     # 2. Detach QProxyStyle from child QMenus before deleting widgets, break
-    #    MainWindow <-> ImageWindow <-> Canvas reference cycles, and schedule
-    #    clean Qt deletion on unparented valid top-level widgets.
+    #    MainWindow <-> ImageWindow <-> Canvas / Toolbar / DropFilter reference cycles,
+    #    and schedule clean Qt deletion on unparented valid top-level widgets.
     from PySide6.QtWidgets import QMenu
 
     for widget in list(qapp.topLevelWidgets()):
@@ -240,6 +266,19 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
                 widget.image_windows.clear()
             if hasattr(widget, "app"):
                 widget.app = None
+            toolbar = getattr(widget, "toolbar", None)
+            if toolbar is not None and hasattr(toolbar, "app_win"):
+                toolbar.app_win = None
+            drop_filter = getattr(widget, "drop_filter", None)
+            if drop_filter is not None and hasattr(drop_filter, "main_window"):
+                drop_filter.main_window = None
+            for attr in ("_qmenus", "_type_actions", "_retired_menu_styles"):
+                container = getattr(widget, attr, None)
+                if isinstance(container, (dict, list)):
+                    container.clear()
+            for attr in ("_popup", "_popup_parent", "command_finder", "_log_window"):
+                if hasattr(widget, attr):
+                    setattr(widget, attr, None)
             canvas = getattr(widget, "canvas", None)
             if canvas is not None:
                 imp = getattr(canvas, "imp", None)
@@ -262,12 +301,18 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
             pass
     marshals_to_delete.clear()
 
+    # Drain two DeferredDelete turns BEFORE gc.collect() so cascading C++ destructions
+    # (and their Qt signal disconnects) finish before cyclic Python wrappers are swept;
+    # then re-check if any valid top-level widget was still awaiting post-GC deletion.
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qapp.processEvents()
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
     gc.collect()
+    had_valid_before_post_gc = any(_is_valid(w) for w in qapp.topLevelWidgets())
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
-    if clear_marshal or any(_is_valid(w) for w in qapp.topLevelWidgets()):
+    if clear_marshal or had_valid_before_post_gc or any(_is_valid(w) for w in qapp.topLevelWidgets()):
         gc.collect()
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         qapp.processEvents()

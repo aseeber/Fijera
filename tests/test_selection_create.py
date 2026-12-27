@@ -292,8 +292,7 @@ def test_a_mask_that_is_neither_thresholded_nor_binary_gets_ij1s_own_four_line_m
     The message is five lines of Java string concatenation and one `\\n`-joined literal
     here, so the only honest oracle is `Selection.java` itself.
     """
-    source = open(IJ1_SOURCE / "ij" / "plugin" / "Selection.java",
-                     encoding="utf-8").read()
+    source = (IJ1_SOURCE / "ij" / "plugin" / "Selection.java").read_text(encoding="utf-8")
     for line in selection.NOT_A_MASK.split("\n"):
         assert f'"{line}\\n"' in source or f'"{line}");' in source
 

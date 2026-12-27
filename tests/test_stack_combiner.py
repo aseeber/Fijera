@@ -57,7 +57,8 @@ ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -426,8 +427,9 @@ def test_luts_differ_answers_false_for_everything_but_two_composites():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_module_names():
     """`IJ_Props.txt`'s `tools_01`, a bare class name and therefore an empty argument."""
-    props = open(pathlib.Path(image_stack.__file__).with_name("IJ_Props.txt"),
-                    encoding="utf-8", newline="").read().splitlines()
+    with open(pathlib.Path(image_stack.__file__).with_name("IJ_Props.txt"),
+              encoding="utf-8", newline="") as _fh:
+        props = _fh.read().splitlines()
     entry = [line for line in props if line.startswith("tools_01=")]
     assert entry == ['tools_01="Combine...",ij.plugin.StackCombiner']
     assert sc.MENU_ROWS == {"Combine...": ""}

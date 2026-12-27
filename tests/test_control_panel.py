@@ -397,7 +397,7 @@ def test_the_geometry_a_close_writes_goes_into_the_table_and_never_into_ij1s_fil
     destination by name anyway (`tests/test_prefs.py`).
     """
     _load_fixture()
-    before = open(FIXTURE, encoding="utf-8").read()
+    before = FIXTURE.read_text(encoding="utf-8")
     cp = control_panel.ControlPanel()
     panel = _panel(cp, panels)
     assert cp.record_geometry(panel) == ("Control_Panel.@Main", "1212 247 136 402")
@@ -410,7 +410,7 @@ def test_the_geometry_a_close_writes_goes_into_the_table_and_never_into_ij1s_fil
         "entry that records is registerPanel's")
     assert prefs.file_value(".Control_Panel.@Main") == "51 22 136 426", (
         "the table ij1 mutates, which Prefs.savePreferences copies out at quit")
-    assert open(FIXTURE, encoding="utf-8").read() == before, (
+    assert FIXTURE.read_text(encoding="utf-8") == before, (
         "ADR 0011 section 1 is untouched: IJ_Prefs.txt is still read-only")
 
 

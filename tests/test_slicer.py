@@ -59,7 +59,8 @@ DRIVE_KEYS = list(DRIVES)
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -268,7 +269,8 @@ def test_the_preference_this_row_reads_has_no_other_reader_in_the_whole_tree():
     """
     sites = []
     for path in sorted(IJ1.rglob("*.java")):
-        text = open(path, encoding="utf-8", errors="replace", newline="").read()
+        with open(path, encoding="utf-8", errors="replace", newline="") as _fh:
+            text = _fh.read()
         if "avoidResliceInterpolation" in text and path.name != "Prefs.java":
             sites.append(path.name)
     assert sites == ["Slicer.java"]

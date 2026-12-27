@@ -485,13 +485,36 @@ def colocalize_by_label(
     n_obj = int(unique_labels.size)
 
     counts = np.bincount(inv, minlength=n_obj)
-    sum_x = np.bincount(inv, weights=x, minlength=n_obj)
-    sum_y = np.bincount(inv, weights=y, minlength=n_obj)
+    finite_x = np.isfinite(x)
+    finite_y = np.isfinite(y)
+    obj_finite_x = np.bincount(inv, weights=(~finite_x).astype(np.intp), minlength=n_obj) == 0
+    obj_finite_y = np.bincount(inv, weights=(~finite_y).astype(np.intp), minlength=n_obj) == 0
+    obj_both_finite = obj_finite_x & obj_finite_y
 
+    x_fin = np.where(obj_finite_x[inv], x, 0.0)
+    y_fin = np.where(obj_finite_y[inv], y, 0.0)
+    sum_x = np.bincount(inv, weights=x_fin, minlength=n_obj)
+    sum_y = np.bincount(inv, weights=y_fin, minlength=n_obj)
     mean_x = sum_x / counts
     mean_y = sum_y / counts
-    dx = x - mean_x[inv]
-    dy = y - mean_y[inv]
+
+    # Scale per object by max(|value|) before centering/squaring to prevent float64
+    # overflow on huge inputs (e.g. 1e300) and invalid subtract on inf/NaN objects.
+    x_clean = np.where(obj_both_finite[inv], x, 0.0)
+    y_clean = np.where(obj_both_finite[inv], y, 0.0)
+    max_ax = np.zeros(n_obj, dtype=np.float64)
+    max_ay = np.zeros(n_obj, dtype=np.float64)
+    np.maximum.at(max_ax, inv, np.abs(x_clean))
+    np.maximum.at(max_ay, inv, np.abs(y_clean))
+    sx_scale = np.where(max_ax > 0.0, max_ax, 1.0)
+    sy_scale = np.where(max_ay > 0.0, max_ay, 1.0)
+
+    xs = x_clean / sx_scale[inv]
+    ys = y_clean / sy_scale[inv]
+    mean_xs = np.bincount(inv, weights=xs, minlength=n_obj) / counts
+    mean_ys = np.bincount(inv, weights=ys, minlength=n_obj) / counts
+    dx = xs - mean_xs[inv]
+    dy = ys - mean_ys[inv]
 
     sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
     syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
@@ -500,25 +523,25 @@ def colocalize_by_label(
     dx_nz = np.bincount(inv, weights=(dx != 0.0).astype(np.float64), minlength=n_obj)
     dy_nz = np.bincount(inv, weights=(dy != 0.0).astype(np.float64), minlength=n_obj)
 
-    pos1 = x > 0.0
-    pos2 = y > 0.0
-    x_pos = np.where(pos1, x, 0.0)
-    y_pos = np.where(pos2, y, 0.0)
+    pos1 = x_fin > 0.0
+    pos2 = y_fin > 0.0
+    x_pos = np.where(pos1, x_fin / sx_scale[inv], 0.0)
+    y_pos = np.where(pos2, y_fin / sy_scale[inv], 0.0)
 
     denom1 = np.bincount(inv, weights=x_pos, minlength=n_obj)
     denom2 = np.bincount(inv, weights=y_pos, minlength=n_obj)
-    m1_num = np.bincount(inv, weights=np.where(pos1 & pos2, x, 0.0), minlength=n_obj)
-    m2_num = np.bincount(inv, weights=np.where(pos1 & pos2, y, 0.0), minlength=n_obj)
-    tm1_num = np.bincount(inv, weights=np.where(pos1 & (y > t2), x, 0.0), minlength=n_obj)
-    tm2_num = np.bincount(inv, weights=np.where(pos2 & (x > t1), y, 0.0), minlength=n_obj)
+    m1_num = np.bincount(inv, weights=np.where(pos1 & pos2, x_fin / sx_scale[inv], 0.0), minlength=n_obj)
+    m2_num = np.bincount(inv, weights=np.where(pos1 & pos2, y_fin / sy_scale[inv], 0.0), minlength=n_obj)
+    tm1_num = np.bincount(inv, weights=np.where(pos1 & (y_fin > t2), x_fin / sx_scale[inv], 0.0), minlength=n_obj)
+    tm2_num = np.bincount(inv, weights=np.where(pos2 & (x_fin > t1), y_fin / sy_scale[inv], 0.0), minlength=n_obj)
 
     rows: list[dict[str, Any]] = []
     for idx in range(n_obj):
         n_pix = int(counts[idx])
-        sx_val = float(sum_x[idx])
-        sy_val = float(sum_y[idx])
-        mx = float(mean_x[idx])
-        my = float(mean_y[idx])
+        sx_val = float(sum_x[idx]) if obj_finite_x[idx] else float("nan")
+        sy_val = float(sum_y[idx]) if obj_finite_y[idx] else float("nan")
+        mx = float(mean_x[idx]) if obj_finite_x[idx] else float("nan")
+        my = float(mean_y[idx]) if obj_finite_y[idx] else float("nan")
 
         vx = float(sxx[idx])
         vy = float(syy[idx])
@@ -988,11 +1011,13 @@ def _subtract_background_plane(
 ) -> np.ndarray:
     """Subtract background from a 2D `float64` plane cleanly."""
     if method == "percentile":
-        finite = plane[np.isfinite(plane)]
+        fin_mask = np.isfinite(plane)
+        finite = plane[fin_mask]
         if finite.size == 0:
             return plane.copy()
         bg = float(np.percentile(finite, 10.0))
-        return np.maximum(plane - bg, 0.0)
+        safe = np.where(fin_mask, plane, 0.0)
+        return np.where(fin_mask, np.maximum(safe - bg, 0.0), plane)
     if method == "rolling_ball":
         if plane.shape[0] == 0 or plane.shape[1] == 0:
             return plane.copy()
@@ -1369,10 +1394,22 @@ def measure_objects(
             else:
                 ov = s_vals[starts[idx] : ends[idx]]
                 s1 = float(fin_sum[idx])
+                if ov.size <= 1:
+                    std_val = 0.0
+                else:
+                    max_abs = float(np.max(np.abs(ov)))
+                    if max_abs == 0.0:
+                        std_val = 0.0
+                    elif max_abs > 1e150 or max_abs < 1e-150:
+                        ov_s = ov / max_abs
+                        dev_s = ov_s - float(np.mean(ov_s))
+                        std_val = max_abs * math.sqrt(float(np.sum(dev_s * dev_s)) / float(ov.size))
+                    else:
+                        std_val = float(np.std(ov))
                 per_obj.append(
                     (
                         s1 / float(fc),
-                        float(np.std(ov)),
+                        std_val,
                         float(fin_min[idx]),
                         float(fin_max[idx]),
                         float(np.median(ov)),

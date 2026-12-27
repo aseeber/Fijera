@@ -148,7 +148,8 @@ def main(argv=None):
             ap.error("--check needs --ijpath: it compares the committed listing "
                      "against a real install")
         fresh = render(args.ijpath)
-        have = open(target, encoding="utf-8", newline="").read()
+        with open(target, encoding="utf-8", newline="") as _fh:
+            have = _fh.read()
         if fresh == have:
             print(f"the committed listing is {args.ijpath}'s own, "
                   f"{EXPECTED['rows']} rows from {EXPECTED['contributing_jars']} jars")
@@ -170,7 +171,8 @@ def main(argv=None):
         return 1
     if not args.ijpath:
         ap.error("--ijpath is required")
-    open(target, "w", encoding="utf-8", newline="\n").write(render(args.ijpath))
+    with open(target, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(render(args.ijpath))
     print(f"wrote {target}")
     return 0
 

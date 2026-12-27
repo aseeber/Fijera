@@ -280,8 +280,9 @@ def test_the_macro_file_is_the_jars_own_bytes():
     import hashlib
 
     reference = {}
-    for line in open("docs/wayfinder/macro-reference.tsv",
-                        encoding="utf-8", newline="").read().splitlines():
+    with open("docs/wayfinder/macro-reference.tsv", encoding="utf-8", newline="") as _fh:
+        ref_lines = _fh.read().splitlines()
+    for line in ref_lines:
         parts = line.split("\t")
         if len(parts) == 4 and parts[0] == "jar" and parts[1] == "Search":
             reference[parts[2]] = parts[3]
@@ -438,13 +439,15 @@ def test_the_whole_search_runs_over_a_scratch_folder(tmp_path):
     one wrong read-back changes it.
     """
     (tmp_path / "sub").mkdir()
-    open(tmp_path / "a.txt", "w", encoding="utf-8", newline="").write(
-        "alpha\nBETA needle here\ngamma\n")
-    open(tmp_path / "b.ijm", "w", encoding="utf-8", newline="").write("no match\n")
-    open(tmp_path / "sub" / "needle_name.txt", "w", encoding="utf-8",
-            newline="").write("nothing\n")
-    open(tmp_path / "skip.bin", "w", encoding="utf-8", newline="").write("needle\n")
-    open(tmp_path / ".hidden.txt", "w", encoding="utf-8", newline="").write("needle\n")
+    for rel, content in (
+        ("a.txt", "alpha\nBETA needle here\ngamma\n"),
+        ("b.ijm", "no match\n"),
+        ("sub/needle_name.txt", "nothing\n"),
+        ("skip.bin", "needle\n"),
+        (".hidden.txt", "needle\n"),
+    ):
+        with open(tmp_path / rel, "w", encoding="utf-8", newline="") as _fh:
+            _fh.write(content)
 
     root = str(tmp_path) + os.sep
     real = ij_module.get_directory
@@ -543,7 +546,8 @@ def test_get_file_list_makes_four_edits_to_the_folder(tmp_path):
     empty array for everything that is not a readable directory."""
     (tmp_path / "d").mkdir()
     for name in ("z.txt", ".dot", "Thumbs.db", "a.txt"):
-        open(tmp_path / name, "w", encoding="utf-8", newline="").write("x")
+        with open(tmp_path / name, "w", encoding="utf-8", newline="") as _fh:
+            _fh.write("x")
     _rtn, logged = _run('a=getFileList("{}"); for(i=0;i<a.length;i++) print(a[i]);'.format(str(tmp_path).replace("\\", "/")))
     assert sorted(logged) == ["a.txt", "d/", "z.txt"]
     assert _run('a=getFileList("{}"); print(""+a.length);'.format(str(tmp_path / "nope").replace("\\", "/")))[1] == ["0"]
@@ -570,7 +574,8 @@ def test_file_exists_answers_the_strings_one_and_zero(tmp_path):
     predicate comes back as text and the language coerces it where `Search.txt:41` uses
     it as a condition."""
     p = tmp_path / "f.txt"
-    open(p, "w", encoding="utf-8", newline="").write("x")
+    with open(p, "w", encoding="utf-8", newline="") as _fh:
+        _fh.write("x")
     q = str(p).replace("\\", "/")
     assert _run(f'print("["+File.exists("{q}")+"]");')[1] == ["[1]"]
     assert _run(f'print("["+File.exists("{q}.nope")+"]");')[1] == ["[0]"]
@@ -584,7 +589,7 @@ def test_open_as_string_normalises_line_endings_and_adds_a_final_newline(tmp_pat
     wrong and a port that used `splitlines()` alone would get the second.
     """
     p = tmp_path / "f.txt"
-    open(p, "wb").write(b"a\r\nb")
+    p.write_bytes(b"a\r\nb")
     assert IJ.open_as_string(str(p)) == "a\nb\n"
 
 
@@ -695,8 +700,8 @@ def test_the_radio_button_metric_is_the_checkbox_metric_and_that_is_unmeasured()
     for text in ("Macros", "ImageJ folder", "Choose..."):
         assert (gd_module.radio_button_size(text, measure)
                 == gd_module.checkbox_size(text, measure))
-    rows = open("docs/wayfinder/awt-peer-metrics.tsv",
-                   encoding="utf-8", newline="").read()
+    with open("docs/wayfinder/awt-peer-metrics.tsv", encoding="utf-8", newline="") as _fh:
+        rows = _fh.read()
     assert "sweep:CheckboxGrouped" not in rows, (
         "the measurement that would retire radio_button_size's assumption")
 

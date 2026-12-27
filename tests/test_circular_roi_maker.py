@@ -73,7 +73,8 @@ CELL_B = "1:24,8,48,48:b164b938"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -191,7 +192,8 @@ def test_every_cell_of_the_reference_agrees(reference):
 def test_the_row_is_a_command_on_the_built_slider_and_the_props_file_keys_it():
     """`MENU_ROWS` and no `MENU_GAPS` — `executer._register_module`'s invariant, flipped by
     [#545](https://github.com/aseeber/PyFiji/issues/545)."""
-    props = open(PROPS, encoding="utf-8", newline="").read()
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read()
     assert 'fft10="Make Circular Selection...",ij.plugin.CircularRoiMaker' in props
     assert circular_roi_maker.MENU_ROWS == {LABEL: ""}
     assert not hasattr(circular_roi_maker, "MENU_GAPS")
@@ -403,7 +405,8 @@ def test_the_fork_is_get_options_and_not_is_macro():
     is asserted before it.
     """
     assert "Macro.getOptions()!=null" in java(CRM_JAVA, 22, 22)
-    assert "IJ.isMacro" not in open(CRM_JAVA, encoding="utf-8", newline="").read()
+    with open(CRM_JAVA, encoding="utf-8", newline="") as _fh:
+        assert "IJ.isMacro" not in _fh.read()
     imp = sv._image("a")
     window_manager.WindowManager.set_temp_current_image(imp)
     try:
@@ -427,7 +430,8 @@ def test_the_statics_and_the_dead_field_are_what_a_fresh_instance_holds(referenc
     assert (fresh.imp, fresh.cal, fresh.b_abort) == (None, None, False)
     # `bAbort` is declared and never read or written anywhere in the class — the same dead
     # field `SpecifyROI.java:38` declares under the same name.
-    body = open(CRM_JAVA, encoding="utf-8", newline="").read()
+    with open(CRM_JAVA, encoding="utf-8", newline="") as _fh:
+        body = _fh.read()
     assert body.count("bAbort") == 1
     assert "private boolean bAbort" in java(SPECIFY_JAVA, 38, 38)
 
@@ -459,7 +463,8 @@ def test_the_class_arms_nothing_that_could_reverse_the_circle():
     `docs/wayfinder/selection-rows.md` is where that claim was first written down and this
     is the second class it is true of.
     """
-    body = open(CRM_JAVA, encoding="utf-8", newline="").read()
+    with open(CRM_JAVA, encoding="utf-8", newline="") as _fh:
+        body = _fh.read()
     assert "Undo." not in body
     assert "setPreviousRoi" not in body
 
@@ -502,8 +507,9 @@ def test_the_status_string_is_built_from_the_literals_ij1_spells():
     for literal in ('" radius = "', '"Infinity/c"', '" p/c"', '" " + units + "/c"',
                     '"FHT"'):
         assert literal.replace(" ", "") in body.replace(" ", ""), literal
-    mine = open(ROOT / "src" / "pyfiji" / "ij1" / "circular_roi_maker.py",
-                   encoding="utf-8", newline="").read()
+    with open(ROOT / "src" / "pyfiji" / "ij1" / "circular_roi_maker.py",
+              encoding="utf-8", newline="") as _fh:
+        mine = _fh.read()
     for literal in ('" radius = "', '"Infinity/c"', '" p/c"', '"FHT"'):
         assert literal in mine, literal
 

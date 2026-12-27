@@ -50,16 +50,12 @@ LABEL = "Plot Z-axis Profile"
 
 #: The reference, read once. `csv.DictReader` on the committed TSV is the same door
 #: `--compare` uses.
-REFERENCE = list(csv.DictReader(
-    (pathlib.Path(__file__).resolve().parent.parent
-     / "docs" / "wayfinder" / "z-axis-profile-reference.tsv")
-    .open(encoding="utf-8", newline=""), delimiter="\t"))
+_WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+with (_WAYFINDER / "z-axis-profile-reference.tsv").open(encoding="utf-8", newline="") as _f:
+    REFERENCE = list(csv.DictReader(_f, delimiter="\t"))
 
-ENV = dict(
-    (r["key"], r["value"]) for r in csv.DictReader(
-        (pathlib.Path(__file__).resolve().parent.parent
-         / "docs" / "wayfinder" / "z-axis-profile-env.tsv")
-        .open(encoding="utf-8", newline=""), delimiter="\t"))
+with (_WAYFINDER / "z-axis-profile-env.tsv").open(encoding="utf-8", newline="") as _f:
+    ENV = {r["key"]: r["value"] for r in csv.DictReader(_f, delimiter="\t")}
 
 
 # --------------------------------------------------------------------- the row

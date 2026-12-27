@@ -293,6 +293,19 @@ def _finite_1d(values: Sequence[float] | np.ndarray, name: str) -> np.ndarray:
     return fin
 
 
+def _mean_and_std_ddof1(arr: np.ndarray) -> tuple[float, float]:
+    """Scale-safe mean and sample SD avoiding squaring underflow/overflow."""
+    c = float(np.mean(arr))
+    if arr.size < 2:
+        return c, 0.0
+    dev = arr - c
+    scale = float(np.max(np.abs(dev)))
+    if scale == 0.0:
+        return c, 0.0
+    scaled = dev / scale
+    return c, scale * math.sqrt(float(np.sum(scaled * scaled)) / (arr.size - 1))
+
+
 def z_prime_factor(
     positive_controls: Sequence[float] | np.ndarray,
     negative_controls: Sequence[float] | np.ndarray,
@@ -312,10 +325,8 @@ def z_prime_factor(
         s_pos = 1.4826 * float(np.median(np.abs(pos - c_pos)))
         s_neg = 1.4826 * float(np.median(np.abs(neg - c_neg)))
     else:
-        c_pos = float(np.mean(pos))
-        c_neg = float(np.mean(neg))
-        s_pos = float(np.std(pos, ddof=1)) if pos.size >= 2 else 0.0
-        s_neg = float(np.std(neg, ddof=1)) if neg.size >= 2 else 0.0
+        c_pos, s_pos = _mean_and_std_ddof1(pos)
+        c_neg, s_neg = _mean_and_std_ddof1(neg)
 
     sep = abs(c_pos - c_neg)
     if sep == 0.0:
@@ -339,10 +350,8 @@ def ssmd(
         s_pos = 1.4826 * float(np.median(np.abs(pos - c_pos)))
         s_neg = 1.4826 * float(np.median(np.abs(neg - c_neg)))
     else:
-        c_pos = float(np.mean(pos))
-        c_neg = float(np.mean(neg))
-        s_pos = float(np.std(pos, ddof=1)) if pos.size >= 2 else 0.0
-        s_neg = float(np.std(neg, ddof=1)) if neg.size >= 2 else 0.0
+        c_pos, s_pos = _mean_and_std_ddof1(pos)
+        c_neg, s_neg = _mean_and_std_ddof1(neg)
 
     diff = c_pos - c_neg
     denom = math.hypot(s_pos, s_neg)

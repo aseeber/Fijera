@@ -93,7 +93,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8").read()
+    return (IJ1 / relative).read_text(encoding="utf-8")
 
 
 def line_of(text, n):
@@ -296,11 +296,11 @@ def test_the_reference_precondition_opens_two_image_windows():
     are asserted together — a driver that stopped opening the second window would fail here
     before it silently changed which arm every assertion below is about.
     """
-    driver = open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
+    driver = (ROOT / "tools" / "command_effects.js").read_text(encoding="utf-8")
     second = driver.index('new ImagePlus("second"')
     specimen = driver.index('IJ.openImage(W + "/s.tif")')
     assert second < specimen
-    survey = open(ROOT / "tools" / "command_survey.py", encoding="utf-8").read()
+    survey = (ROOT / "tools" / "command_survey.py").read_text(encoding="utf-8")
     assert survey.index('ImagePlus("second"') < survey.index('_reopen(path)')
 
 
@@ -463,7 +463,7 @@ def test_nothing_in_1_54p_writes_the_property_the_row_reads_at_line_35():
     key = stack_maker.MONTAGE_KEYS[1]
     sites = []
     for path in sorted(IJ1.rglob("*.java")):
-        text = open(path, encoding="utf-8", errors="replace").read()
+        text = path.read_text(encoding="utf-8", errors="replace")
         for hit in re.finditer(re.escape('"' + key + '"'), text):
             sites.append((path.relative_to(IJ1).as_posix(),
                           text[:hit.start()].count("\n") + 1))
@@ -535,7 +535,7 @@ def test_dicom_tools_is_still_absent_from_the_port():
     """If somebody builds it this goes red, which is the point: the refusal above would then
     be false and `get_string_property`'s DICOM arm is where to come back to."""
     hits = [p.name for p in sorted(SRC.rglob("*.py"))
-            if "def get_tag" in open(p, encoding="utf-8").read()]
+            if "def get_tag" in p.read_text(encoding="utf-8")]
     # `dicom.py` and `dicom_tools.py` now transcribe `DicomTools.getTag`.
     assert hits == ["dicom.py", "dicom_tools.py"]
 
@@ -581,7 +581,7 @@ def test_stack_maker_is_the_only_caller_of_stack_processor_crop_in_1_54p():
     class this module ports."""
     callers = set()
     for path in sorted(IJ1.rglob("*.java")):
-        text = open(path, encoding="utf-8", errors="replace").read()
+        text = path.read_text(encoding="utf-8", errors="replace")
         for hit in re.finditer(r"(\w+)\s*=\s*new StackProcessor\(", text):
             name = hit.group(1).split()[-1]
             if re.search(re.escape(name) + r"\.crop\(", text):

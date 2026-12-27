@@ -118,7 +118,7 @@ def java(name: str) -> list[str] | None:
     """The vendored `<Name>.java` split into lines, or None where the tree has not got it."""
     if name not in _java:
         hits = sorted(TREE.rglob(name)) if TREE.exists() else []
-        _java[name] = (open(hits[0], encoding="utf-8", errors="replace").read().split("\n")
+        _java[name] = (hits[0].read_text(encoding="utf-8", errors="replace").split("\n")
                        if hits else None)
     return _java[name]
 
@@ -305,7 +305,7 @@ def citations(root: pathlib.Path | None = None) -> list[Cite]:
     """Every bare `# :NNN` under `src/pyfiji`, with its anchor, its literals and its call names."""
     out = []
     for path in sorted((root or SRC).rglob("*.py")):
-        text = open(path, encoding="utf-8").read()
+        text = path.read_text(encoding="utf-8")
         # Fresh `list` and `set` per call: the cache holds tuples, so no caller can taint it.
         out.extend(Cite(path, func, anchor, c, a, b, list(have), set(calls))
                    for func, anchor, c, a, b, have, calls in _file_cites(text))

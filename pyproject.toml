@@ -192,6 +192,12 @@ testpaths = ["tests"]
 log_level = "INFO"
 xfail_strict = true
 addopts = ["-ra", "--strict-config", "--strict-markers"]
+filterwarnings = [
+    "error",
+    # CPython 3.10 on Windows can emit an unraisable GC warning for nt.ScandirIterator
+    # inside pytest_unconfigure under parallel subprocesses.
+    "ignore:Exception ignored in.*nt\\.ScandirIterator:pytest.PytestUnraisableExceptionWarning",
+]
 markers = [
     "fiji_live: tests requiring a live Fiji desktop install at C:\\Utility\\Fiji.app",
     "slow: long-running verification tests (deferred to Tier-2 batch-gate)",
@@ -204,18 +210,12 @@ follow_imports = "silent"
 ignore_missing_imports = true
 strict = false
 warn_unreachable = false
-enable_error_code = ["ignore-without-code", "truthy-bool"]
+enable_error_code = ["ignore-without-code", "truthy-bool", "redundant-expr"]
 
 [tool.repo-review]
 ignore = [
     # Task runners (nox/tox/pixi) are unnecessary alongside scripts/exec/ and pyproject.toml.
     "PY007",
-    # Blanket filterwarnings = ["error"] fails collection/Tier-2 on unowned ResourceWarning
-    # (PytestUnraisableExceptionWarning in tools/static_writers.py:664 & test_save_as_rows.py)
-    # and 8 existing Tier-2 warnings; RuntimeWarning is enforced selectively in CI tests.
-    "PP309",
-    # redundant-expr flags 5 defensive runtime checks in src/pyfiji/api.py (outside M3 scope).
-    "MY105",
     # Reformatting the 499k-line codebase with ruff-format is out of scope.
     "PC110",
     # mypy scope covers only src/fijera and src/pyfiji/api.py (#693 is open good-first-issue).

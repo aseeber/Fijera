@@ -88,7 +88,7 @@ ROWS = {r["label"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8", errors="replace").read()
+    return (IJ1 / relative).read_text(encoding="utf-8", errors="replace")
 
 
 def _span(span):

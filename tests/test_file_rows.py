@@ -71,7 +71,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return open(IJ1 / relative, encoding="utf-8").read()
+    return (IJ1 / relative).read_text(encoding="utf-8")
 
 
 def line_of(text, n):
@@ -88,9 +88,8 @@ def mechanism_of(sentence):
 
 def fork_row(label):
     """One row of `docs/wayfinder/macro-fork.tsv`, which is where this row's arm is pinned."""
-    rows = [line.rstrip("\n").split("\t")
-            for line in open(ROOT / "docs" / "wayfinder" / "macro-fork.tsv",
-                                encoding="utf-8")]
+    with open(ROOT / "docs" / "wayfinder" / "macro-fork.tsv", encoding="utf-8") as _fh:
+        rows = [line.rstrip("\n").split("\t") for line in _fh]
     header = rows[0]
     for row in rows[1:]:
         if row[0].strip() == label:
@@ -271,7 +270,7 @@ def test_cancel_is_the_first_label_the_dismisser_tries():
     """Why the pinned answer is *cancelled* and not *don't save*: the sweep tries labels in a
     declared order and `Cancel` comes first, even though this dialog also offers the button
     the second entry names. Read off the driver, so a reordering there fails here."""
-    driver = open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
+    driver = (ROOT / "tools" / "command_effects.js").read_text(encoding="utf-8")
     order = re.search(r"var CANCEL_ORDER = \[(.*?)\];", driver).group(1)
     labels = [item.strip().strip('"') for item in order.split(",")]
     assert labels[0] == "cancel"
@@ -285,7 +284,7 @@ def test_the_reference_stages_two_files_in_the_working_directory(tmp_path):
     copies *two* files into it, and the port's own precondition now does the same. With one
     file the ring walk wraps onto itself and the row never reaches a dialog at all.
     """
-    driver = open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
+    driver = (ROOT / "tools" / "command_effects.js").read_text(encoding="utf-8")
     assert 'copyFile(SPEC[which].file, W + "/s.tif")' in driver
     assert 'copyFile(PRIS + "/o.tif", W + "/o.tif")' in driver
     directory = tmp_path / "a"
@@ -581,7 +580,7 @@ def test_the_second_skip_asks_the_file_and_the_magics_are_tested_first(tmp_path)
     bytes and one is taken off the suffix, and the image magics precede both — so the pair
     that settles the question is a TIFF called `.txt` and a text file called `.tif`."""
     tiff(tmp_path, "a.tif")
-    open(tmp_path / "m.txt", "w", encoding="utf-8").write("not an image at all\n")
+    (tmp_path / "m.txt").write_text("not an image at all\n", encoding="utf-8")
     assert walk(tmp_path, "a.tif", True) is None
     tiff(tmp_path, "z.notatiff")
     assert walk(tmp_path, "a.tif", True) == "z.notatiff"
@@ -707,11 +706,10 @@ def test_the_comparator_is_javas_and_not_pythons():
 def test_the_walk_does_not_hand_the_sort_an_already_sorted_listing():
     """The reason this module has a listing of its own — see `_listing`'s docstring. The
     module one over sorts, and calling it here would make `:122` inert."""
-    assert "sorted(" in open(
-        ROOT / "src" / "pyfiji" / "ij1" / "folder_opener.py", encoding="utf-8"
-    ).read().split("def _listing")[1].split("\ndef ")[0]
-    source = open(ROOT / "src" / "pyfiji" / "ij1" / "next_image_opener.py",
-                     encoding="utf-8").read()
+    assert "sorted(" in (
+        ROOT / "src" / "pyfiji" / "ij1" / "folder_opener.py"
+    ).read_text(encoding="utf-8").split("def _listing")[1].split("\ndef ")[0]
+    source = (ROOT / "src" / "pyfiji" / "ij1" / "next_image_opener.py").read_text(encoding="utf-8")
     body = source.split("def _listing")[1].split("\nclass ")[0]
     assert "os.listdir(directory)" in body
     assert "folder_opener._listing(" not in source
