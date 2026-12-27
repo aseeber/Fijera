@@ -1,6 +1,8 @@
 # Bioimaging Cookbook
 
-Seven self-contained, display-free Python workflow scripts live under [`examples/workflows/`](https://github.com/aseeber/Fijera/tree/main/examples/workflows) in the repository. Every script synthesizes deterministic offline data, writes its artifacts to `--out-dir`, requires **no Qt window, no JVM, and no external downloads**, and is smoke-tested by `tests/test_examples_cookbook.py`.
+![Four-panel Fijera Layer-B cookbook showcase generated headlessly from examples/workflows/: 5D OME-Zarr channel montage, colocalization composite and cytofluorogram, flatfield-corrected stitched mosaic, and LAP particle tracking trajectories](images/cookbook-showcase.png)
+
+Seven self-contained, display-free Python workflow scripts live under [`examples/workflows/`](https://github.com/aseeber/Fijera/tree/main/examples/workflows) in the repository. Every script synthesizes deterministic offline data, writes its artifacts to `--out-dir`, requires **no Qt window, no JVM, and no external downloads**, and is smoke-tested by `tests/test_examples_cookbook.py`. Regenerate the showcase figure above with `python examples/generate_cookbook_showcase.py`.
 
 Run any script from a git checkout with:
 

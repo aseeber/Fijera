@@ -9,7 +9,7 @@
 
 **ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
-![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
+![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-fijera.png)
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
@@ -248,7 +248,9 @@ Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normal
 - [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, frame-to-frame linking, MSD, and `POLYLINE` overlays)
 - [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` GUI & macro commands)
 
-Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (7 scripts covering multi-channel OME-Zarr v0.5 figures, batch folder ROI quantification, Costes colocalization QC, declarative QUAREP-LiMi pipelines, 2D/3D cell segmentation & morphology, flatfield stitching, and time-lapse LAP tracking/MSD — see [`docs/cookbook.md`](docs/cookbook.md)).
+Runnable display-free Python workflow scripts are also provided under `examples/workflows/` (7 scripts covering multi-channel OME-Zarr v0.5 figures, batch folder ROI quantification, Costes colocalization QC, declarative QUAREP-LiMi pipelines, 2D/3D cell segmentation & morphology, flatfield stitching, and time-lapse LAP tracking/MSD — see [`docs/cookbook.md`](docs/cookbook.md)):
+
+![Four-panel Fijera Layer-B cookbook showcase generated headlessly from examples/workflows/: 5D OME-Zarr channel montage, colocalization composite and cytofluorogram, flatfield-corrected stitched mosaic, and LAP particle tracking trajectories](docs/images/cookbook-showcase.png)
 
 ## How It Works
 

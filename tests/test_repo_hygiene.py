@@ -285,3 +285,39 @@ def test_citation_cff_has_release_metadata_and_pr_template_tracks_api_docs():
     assert "fijera --info" in v060
     assert "fijera --doctor                        #" not in v060
     assert "check an environment with `fijera --doctor`" not in v060
+
+
+def test_fijera_visual_assets_branding_and_dimensions():
+    """Fijera branding visuals exist with valid dimensions, Fijera titles, and live doc links."""
+    from PIL import Image
+
+    logo_svg = _read_lf_text(ROOT / "docs" / "images" / "logo.svg")
+    assert "<title id=\"title\">Fijera</title>" in logo_svg
+    assert "PyFiji" not in logo_svg
+
+    social = ROOT / "docs" / "images" / "social-preview.png"
+    assert social.is_file()
+    assert 0 < social.stat().st_size < 1_000_000
+    with Image.open(social) as img:
+        assert img.size == (1280, 640)
+
+    old_toolbar = ROOT / "docs" / "images" / "toolbar-fiji-vs-pyfiji.png"
+    new_toolbar = ROOT / "docs" / "images" / "toolbar-fiji-vs-fijera.png"
+    assert not old_toolbar.exists()
+    assert new_toolbar.is_file()
+    with Image.open(new_toolbar) as img:
+        assert img.size == (1851, 258)
+
+    showcase = ROOT / "docs" / "images" / "cookbook-showcase.png"
+    assert showcase.is_file()
+    assert 0 < showcase.stat().st_size < 500_000
+    with Image.open(showcase) as img:
+        assert img.width >= 960 and img.height >= 260
+
+    readme = _read_lf_text(ROOT / "README.md")
+    assert "docs/images/toolbar-fiji-vs-fijera.png" in readme
+    assert "toolbar-fiji-vs-pyfiji.png" not in readme
+    assert "docs/images/cookbook-showcase.png" in readme
+
+    cookbook = _read_lf_text(ROOT / "docs" / "cookbook.md")
+    assert "images/cookbook-showcase.png" in cookbook
