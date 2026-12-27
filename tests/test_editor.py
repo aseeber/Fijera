@@ -2895,7 +2895,9 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch 2026-12-17 (next-82-85, Waves 82-85): 81 -> 75 (-6 IJ1-oracle-verified branch refusals in Commands, OverlayCommands, Selection, Clipboard, plugin_filter_runner._reset_outside_mask, RankFilters).
     # Batch 2026-12-18 (batch/overnight-polish, Wave 112): 75 -> 72 (-3 branch refusals in BrowserLauncher.open_url, opener.open_temp_image, ScaleBar.draw_overlay_on_processor).
     # Batch 2026-12-19 (batch/daytime-finish, Wave 116): 72 -> 69 (-3 refusing defs: arrange_grid column-growth, SaveDialog._replace_file_dialog, Recorder.create_macro Java mode).
-    assert port_barrier.REFUSING_DEFS == 69
+    # Batch 2026-12-27 (batch/retire-refusals): 69 -> 64 (-5 refusing defs: DirectoryChooser._get_directory_using_file_dialog, ThresholdToSelection._values COLOR_RGB, ColorProcessor.filter_ fallback, ImageWriter.write default arm, Opener.open_image UNKNOWN/CUSTOM).
+    # Batch 2026-12-27 (batch/unattended-r1-r4): 64 -> 62 (-2 refusing defs: GaussianBlur.run L868 AttributeError per GaussianBlur.java:132-133, opener._file_type L665 OSError per TiffDecoder.java:439-440).
+    assert port_barrier.REFUSING_DEFS == 62
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3223,7 +3225,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **11 -> 9 with Batch 2026-12-09 (W1-W3)**: -2 whole-body refusals retired across waves 0-3.
     # **9 -> 8 with Batch 2026-12-13 (travel-07-08, Waves 7-8)**: -1 whole-body refusal (`avi_reader._refuse` retired in 7.4).
     # **8 -> 7 with Wave 116 (batch/daytime-finish)**: -1 whole-body refusal (`SaveDialog._replace_file_dialog` retired in w116-1).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 7
+    # **7 -> 6 with batch/retire-refusals (2026-12-27)**: -1 whole-body refusal (`DirectoryChooser._get_directory_using_file_dialog`), held at 6 in batch/unattended-r1-r4.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 6
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
