@@ -32,7 +32,6 @@ from pyfiji.ij1 import (
     results_table,
     roi as roi_module,
     roi_decoder,
-    shortfall,
     toolbar,
 )
 from pyfiji.ij1.ij import IJ
@@ -100,28 +99,49 @@ def test_zero_not_transcribed_raises_and_empty_arms_in_b34_modules():
         "src/pyfiji/ij1/montage_maker.py",
         "src/pyfiji/ij1/byte_processor.py",
         "src/pyfiji/ij1/float_processor.py",
+        "src/pyfiji/ij1/color_processor.py",
     ):
         assert _raise_not_transcribed_nodes(rel) == [], rel
     assert byte_processor._UNREAD_ARMS == {}
     assert color_processor._UNREAD_RGB_ARMS == {}
 
 
-def test_color_processor_filter_still_refuses_invalid_types_only():
-    arr = np.full((5, 5), 0xFF102030, dtype=np.uint32)
-    for ftype in (
-        image_processor.FIND_EDGES,
-        image_processor.BLUR_MORE,
-        image_processor.MEDIAN_FILTER,
-        image_processor.MIN,
-        image_processor.MAX,
-    ):
-        out = color_processor.filter_(arr, ftype)
-        assert out.shape == (5, 5)
-        assert out.dtype == np.uint32
-    with pytest.raises(shortfall.NotTranscribed):
-        color_processor.filter_(arr, image_processor.CONVOLVE)
-    with pytest.raises(shortfall.NotTranscribed):
-        color_processor.filter_(arr, 999)
+def test_color_processor_filter_routes_fallthrough_types_to_blur_more():
+    ys, xs = np.mgrid[0:6, 0:6]
+    r = ((xs * 37 + ys * 19 + 11) & 0xFF).astype(np.uint32)
+    g = ((xs * 13 + ys * 43 + 71) & 0xFF).astype(np.uint32)
+    b = ((xs * 59 + ys * 7 + 181) & 0xFF).astype(np.uint32)
+    arr = (np.uint32(0xFF) << 24) | (r << 16) | (g << 8) | b
+    arr[0, 0] = (arr[0, 0] & np.uint32(0x00FFFFFF)) | np.uint32(0x20000000)
+
+    for roi in (None, (1, 1, 3, 3)):
+        expected_blur = color_processor.blur_more(arr, roi=roi)
+        assert not np.array_equal(expected_blur, arr)
+        for ftype in (
+            image_processor.FIND_EDGES,
+            image_processor.BLUR_MORE,
+            image_processor.MEDIAN_FILTER,
+            image_processor.MIN,
+            image_processor.MAX,
+        ):
+            out = color_processor.filter_(arr, ftype, roi=roi)
+            assert out.shape == (6, 6)
+            assert out.dtype == np.uint32
+        for fallback_type in (
+            image_processor.BLUR_MORE,
+            image_processor.CONVOLVE,
+            999,
+            -1,
+            -17,
+        ):
+            got = color_processor.filter_(arr, fallback_type, roi=roi)
+            assert np.array_equal(got, expected_blur), (roi, fallback_type)
+        if roi is not None:
+            # Pixels outside the ROI (including alpha at (0, 0)) remain untouched.
+            assert got[0, 0] == arr[0, 0]
+        else:
+            # blurMore() sets opaque 0xff alpha on every processed pixel (:1249).
+            assert (int(got[0, 0]) >> 24) == 0xFF
 
 
 def test_filler_clear_text_roi_widens_using_last_line_stray_semicolon():

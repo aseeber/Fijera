@@ -986,35 +986,22 @@ def filter_(pixels, filter_type, roi=None):
         else if (type == MAX) filterRGB(RGB_MAX, 0, 0);
         else blurMore();
 
-    **There is no default arm and no `BLUR_MORE` test.** Four named types fall through to
-    `blurMore()`, and so does everything else — `CONVOLVE`, a negative, a number nobody
-    declared. `ShortProcessor.filter3x3` and `FloatProcessor.filter3x3` answer an unknown
-    type by doing *nothing*; `ByteProcessor.filter` answers it by leaving `sum` at its
-    initialiser and writing 0 over the interior; this one answers it by smoothing. Four
-    classes, four behaviours for one wrong argument — which is why every caller of
-    `image_processor.filter_` is a named type and this function refuses rather than
-    imitating the fall-through.
-
-    That refusal is the one place this transcription is **narrower** than ij1 on purpose.
-    `Process ▸ Smooth` reaches `blurMore` through `BLUR_MORE`, which is the reachable half
-    of the `else`; the unreachable half is a branch no menu row and no PyFiji caller can
-    produce, and reproducing it would mean answering `MEDIAN_FILTER` with a mean.
+    **There is no default arm and no `BLUR_MORE` test.** Four named types (`FIND_EDGES`,
+    `MEDIAN_FILTER`, `MIN`, `MAX`) dispatch to `filterRGB(...)`, and every other `type` —
+    `BLUR_MORE`, `CONVOLVE`, a negative, or any undeclared integer — falls through to the
+    final `else blurMore();` (`:1203-1204`). `ShortProcessor.filter3x3` and
+    `FloatProcessor.filter3x3` answer an unknown type by doing *nothing*;
+    `ByteProcessor.filter` leaves `sum` at its initialiser and writes 0 over the interior;
+    this one answers it by smoothing.
     """
-    from pyfiji.ij1 import shortfall
-
     if filter_type == image_processor.FIND_EDGES:                       # :1195-1196
         return filter_rgb(pixels, RGB_FIND_EDGES, 0.0, roi)
-    if filter_type == image_processor.BLUR_MORE:                        # :1203, the else
-        return blur_more(pixels, roi)
     if filter_type in (image_processor.MEDIAN_FILTER, image_processor.MIN,
                        image_processor.MAX):                            # :1197-1202
         rgb = {image_processor.MEDIAN_FILTER: RGB_MEDIAN,
                image_processor.MIN: RGB_MIN, image_processor.MAX: RGB_MAX}[filter_type]
         return filter_rgb(pixels, rgb, 0.0, roi)
-    raise shortfall.NotTranscribed(
-        f"ColorProcessor.filter (:1194-1205) has no default arm — filter type "
-        f"{filter_type} would reach its else and be smoothed, which PyFiji will not do "
-        f"on a caller's behalf")
+    return blur_more(pixels, roi)                                       # :1203-1204
 
 
 def noise(pixels, standard_deviation, roi=None):
