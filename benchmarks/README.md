@@ -414,6 +414,8 @@ adds guarded Javassist patches and records their status in `===PATCH ...===`.
 | `fix_hgd_image` | `addImageChoice` and `getNextImage` resolve images from macro options. |
 | `fix_hgd_nonblocking` | Option-driven `Dialog.createNonBlocking` uses the headless dialog factory. |
 | `fix_hgd_dir_field` | `addDirectoryField` registers directory values as macro-option strings. |
+| `fix_hgd_file_field` | `addFileField` registers file path values as macro-option strings. |
+| `fix_batch_processor` | `BatchProcessor` skips headless AWT panels/buttons/`Choice` listener wiring, guards null field/text-area reads, and saves/restores caller `Interpreter` batch-mode image state around `runBatchMacro` (`bp=batch-processor-ok`). |
 | `fix_results_window` | `Analyzer.displayResults` returns when there is no Results text panel, and `ResultsTable.show("Results")` adopts the system table. |
 | `fix_headless_tables` | The titled-table registry supports showing, measuring, activating, renaming and closing tables, including macro lookup through `Functions.getRT`. |
 
@@ -428,6 +430,28 @@ classifications. Agreement requires identical, nonempty metric key sets, valid
 produce their expected ImageJ errors and abort before printing their sentinel metrics.
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
+
+### Current headless conformance results (post-`v0.6.0`, `local-fiji-548-jars`)
+
+After landing `fix_batch_processor` (`#159`) and `loci.plugins.` Bio-Formats extension
+classification (`#44`, `#58`, `#78`), the local-Fiji 240-macro sweep records **154 exact
+matches** and zero close matches (**154 / 161 comparable = 95.65%**, up from 153 / 160 =
+95.63% at `v0.6.0`, Wave 37 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11
+111 / 117).
+
+| Raw classification | Rows | Contract outcome |
+| --- | ---: | --- |
+| `MATCH_EXACT` | 154 | `pass` |
+| `MATCH_CLOSE` | 0 | `pass` |
+| `DIVERGENCE_BUG` | 7 | `wrong` |
+| `HEADLESS_STILL_BLOCKED` | 1 | `blocked` |
+| `LAYER_B_OR_FIJI_EXT` | 11 | `blocked` |
+| `NOT_ARBITRABLE_FIJERA_EXT` | 59 | `blocked` |
+| `OTHER_ERROR` | 8 | `error` |
+
+The contract records 154 passes, 7 wrong, 71 blocked and 8 errors (`validate_result_report == []`),
+with **5 / 5** canaries/probes (`3/3` fatal canaries + `2/2` probes) and **10 / 10** `CORE_SUBSET`
+passing.
 
 ### Frozen v0.6.0 results (2026-12-18, SHA `ce9bf067`, `v0.6.0`)
 
@@ -535,10 +559,13 @@ exact.
   `setBatchMode(true)` whenever `IJ.getInstance()==null`, loading the ROIs into an
   ephemeral batch-mode `RoiManager` (`Functions.java:3117-3118`) that is discarded on
   return. Left untouched.
-- **#44, #58, #78, unsupported-format `OTHER_ERROR`.** `Opener.java:168`
-  (`IJ.error("Opener", msg)` / `Macro.abort`) fires on the generic unsupported-format or
-  missing-reader-plugin branch for these OME-TIFF specs in headless mode; kept honestly
-  as `OTHER_ERROR`.
+- **#44, #58, #78, Bio-Formats `OME-TIFF...` (`loci.plugins.`).** In Wave 33–34 these
+  were left as `OTHER_ERROR` because `Opener.java:168` (`IJ.error("Opener", msg)` /
+  `Macro.abort`) reported `File not found` on the downstream reload; in `local-fiji-548-jars`
+  the upstream failure is `NullPointerException` in `loci.plugins.out.Exporter.run`
+  (`Exporter.java:332`), so `ij_conformance.py` now classifies `loci.plugins.` Bio-Formats
+  failures on `fiji_compatible=False` specs as `LAYER_B_OR_FIJI_EXT` (matching `--core-only`'s
+  `Unrecognized command: "OME-TIFF..."`).
 - **Newly unblocked `OTHER_ERROR` rows (#65, #140, #94, #160).** Unblocking `RoiManager`
   revealed deeper limits in #65 and #140 (`Functions.copyResults` headless clipboard,
   alongside #70 from Wave 25.6), #94 (`Functions.getResult` after headless plot/measure)
@@ -570,13 +597,23 @@ exact.
 - **Headless `LUT_Editor` null-`Button` guard (#144, Wave 38.1).** `LUT_Editor.java:44`
   calls `new Button` headless; null-guarding `Button` creation, `addActionListener` and
   `Container.add` inside `LUT_Editor.run` runs the unmodified `ColorPanel` and `applyLUT`.
-- **Remaining honest NO-GOs (#88, #143, #159).** #88 requires a full
-  `TextWindow` / `TextPanel` line model for `Functions.java:3697-3699` (`printToWindow`);
-  #143 (`ColorThresholder.java:90` to `PlugInFrame.java:13`) would be a vacuous shell
-  running no thresholding logic; #159 hits the same `Interpreter.java:103-104` nested
-  `IJ.runMacro` batch-mode loss documented for #90. Remaining 2
-  `HEADLESS_STILL_BLOCKED`: #143, #159; remaining 11 `OTHER_ERROR`: #44, #58, #78, #88,
-  #90, #125, #134, #142, #160, #162, #165.
+- **Remaining honest NO-GOs (#88, #143; #159 resolved in post-`v0.6.0`).** #88 requires a full
+  `TextWindow` (`TextWindow.java:53-112`) / `TextPanel` (`TextPanel.java:67-96`) line model
+  for `Functions.java:3697-3750` (`printToWindow`: `WindowManager.getFrame` at `:3697-3699`
+  and `TextPanel` AWT peers `Scrollbar`/`PopupMenu`/`TextCanvas`); #143
+  (`ColorThresholder.java:90` to `PlugInFrame.java:13`) would be a vacuous shell running no
+  thresholding logic. (Wave 38–39 earlier attributed #159 to `Interpreter.java:103-104`, which
+  only applies to `IJ.runMacro` as in #90; `#159` actually blocked at
+  `BatchProcessor.addPanels(BatchProcessor.java:286)` `new Button("Output...")` and used
+  `Interpreter.runBatchMacro` at `BatchProcessor.java:249` / `Interpreter.java:195-204`, whose
+  `Interpreter.finishUp()` at `:2068-2074` cleared static `imageTable`. Both are now bridged
+  by `fix_batch_processor`, making `#159` `MATCH_EXACT`.)
+- **Post-`v0.6.0` remaining non-`MATCH_EXACT` counts (local Fiji 548 jars):**
+  `7 DIVERGENCE_BUG` (`#48`, `#64`, `#74`, `#76`, `#141`, `#150`, `#167`),
+  `1 HEADLESS_STILL_BLOCKED` (`#143`),
+  `11 LAYER_B_OR_FIJI_EXT` (`#44`, `#58`, `#78`, `#152`, `#161`, `#163`, `#164`, `#168`, `#175`, `#176`, `#180`),
+  `59 NOT_ARBITRABLE_FIJERA_EXT`, and
+  `8 OTHER_ERROR` (`#88`, `#90`, `#125`, `#134`, `#142`, `#160`, `#162`, `#165` — keeping `#165` `.mb4` Python `register_extra_reader` as `OTHER_ERROR` per `Opener.java:413` and `ij_conformance_diagnostics.py`).
 
 The same freeze recorded **240 / 240 regression macros**, **50 / 50 display-free
 scripts** (`display_free: true`), **22 / 22 display-free API benchmarks** (plus the opt-in

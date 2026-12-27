@@ -31,8 +31,9 @@ null labels (GenericDialog.java:659), text areas and image choices read the macr
 for nonblocking construction (``fix_hgd_nonblocking``) and register directory and file strings
 (``fix_hgd_dir_field``/``fix_hgd_file_field``). ``ChannelArranger`` and ``AVI_Reader`` skip
 their AWT field wiring when the headless dialog has no field (``fix_command_dialogs``,
-``cmd=...``); ``Calibrator`` skips its Open/Save button panel (``fix_calibrator_panel``,
-``cal=...``). ``Analyzer.displayResults`` returns when there
+``cmd=...``); ``CommandLine``. ``BatchProcessor`` skips its AWT panels, buttons, Choice listener, and
+null text-area/directory reads in headless macro mode (``fix_batch_processor``, ``bp=...``).
+``Analyzer.displayResults`` returns when there
 is no Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
 still adopts the table as the system table (ResultsTable.java:1093). ``fix_headless_tables``
 emulates TextWindows for show, measurement, activation, rename and close, and
@@ -1228,6 +1229,131 @@ if (job.patch) {
             hgdNote += " cal=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
+    // Process>Batch>Virtual Stack... / Macro...: BatchProcessor builds AWT Panels,
+    // Buttons, TextFields, and attaches an ItemListener to choices.elementAt(1)
+    // (BatchProcessor.java:121-143, :266-303), then reads inputDir/outputDir/TextArea1
+    // in run() (:82, :96, :114-117). In headless macro mode (GraphicsEnvironment.isHeadless()
+    // && Macro.getOptions()!=null), skip AWT panel/button construction, null-guard the
+    // Choice cast/listener, and read Prefs/macro field when the AWT fields are null.
+    // Latch _ijcHeadlessMacro in showDialog() because inner runMacro() calls can clear
+    // Macro.getOptions() before run() finishes (:114-117). processVirtualStack() and
+    // runBatchMacro() execute unmodified IJ1 1.54p code.
+    if (job.fix_batch_processor !== false) {
+        try {
+            var CL4 = Java.type("java.lang.ClassLoader");
+            var flc4 = CL4.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc4.setAccessible(true);
+            if (flc4.invoke(loader, "ij.plugin.BatchProcessor") !== null) {
+                hgdNote += " bp=FAILED-already-loaded";
+            } else {
+                var bpPool = new (Java.type("javassist.ClassPool"))(true);
+                bpPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var bp = bpPool.get("ij.plugin.BatchProcessor");
+                var bpField = Java.type("javassist.CtField");
+                bp.addField(bpField.make("private boolean _ijcHeadlessMacro;", bp));
+                bp.addField(bpField.make("private String _ijcLastDirKey = \"batch.output\";", bp));
+                bp.addField(bpField.make("private Object _ijcSavedInterp;", bp));
+                bp.addField(bpField.make("private Object _ijcSavedTable;", bp));
+                bp.addField(bpField.make("private Object _ijcSavedActs;", bp));
+                bp.addField(bpField.make("private boolean _ijcSavedBatch;", bp));
+                bp.addField(bpField.make("private ij.ImagePlus _ijcSavedTemp;", bp));
+                var gdSig = Java.to([bpPool.get("ij.gui.GenericDialog")], "javassist.CtClass[]");
+                bp.getDeclaredMethod("addPanels", gdSig).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) return;");
+                bp.getDeclaredMethod("addButtons", gdSig).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null) return;");
+                var BpEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var BpCall = Java.type("javassist.expr.MethodCall");
+                var BpFieldAccess = Java.type("javassist.expr.FieldAccess");
+                var showDialogMethod = bp.getDeclaredMethod("showDialog");
+                showDialogMethod.insertBefore(
+                    "_ijcHeadlessMacro = java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null;");
+                var showHits = {};
+                showDialogMethod.instrument(new BpEditor({
+                    edit: function (m) {
+                        if (!(m instanceof BpCall)) return;
+                        var key = m.getClassName() + "." + m.getMethodName();
+                        if (key === "java.util.Vector.elementAt") {
+                            m.replace("if (_ijcHeadlessMacro && ($0==null || $1>=$0.size() || !($0.elementAt($1) instanceof java.awt.Choice))) $_ = null; else $_ = $proceed($$);");
+                            showHits[key] = (showHits[key] || 0) + 1;
+                        } else if (key === "java.awt.Choice.addItemListener") {
+                            m.replace("if (!(_ijcHeadlessMacro && $0==null)) $proceed($$);");
+                            showHits[key] = (showHits[key] || 0) + 1;
+                        }
+                    }
+                }));
+                ["java.util.Vector.elementAt", "java.awt.Choice.addItemListener"].forEach(function (k) {
+                    if (!showHits[k]) throw new Error(showDialogMethod.getLongName() + " has no call to " + k);
+                });
+                var runMethod = bp.getDeclaredMethod("run", Java.to([bpPool.get("java.lang.String")], "javassist.CtClass[]"));
+                var runHits = {};
+                runMethod.instrument(new BpEditor({
+                    edit: function (e) {
+                        if (e instanceof BpFieldAccess && e.isReader() && e.getClassName() === "ij.plugin.BatchProcessor") {
+                            var fn = e.getFieldName();
+                            if (fn === "inputDir") {
+                                e.replace("$_ = $proceed($$); _ijcLastDirKey = \"batch.input\";");
+                                runHits[fn] = (runHits[fn] || 0) + 1;
+                            } else if (fn === "outputDir") {
+                                e.replace("$_ = $proceed($$); _ijcLastDirKey = \"batch.output\";");
+                                runHits[fn] = (runHits[fn] || 0) + 1;
+                            }
+                        } else if (e instanceof BpCall) {
+                            var key = e.getClassName() + "." + e.getMethodName();
+                            if (key === "java.awt.TextField.getText") {
+                                e.replace("if (_ijcHeadlessMacro && $0==null) $_ = ij.Prefs.get(_ijcLastDirKey, \"\"); else $_ = $proceed($$);");
+                                runHits[key] = (runHits[key] || 0) + 1;
+                            } else if (key === "java.awt.TextArea.getText") {
+                                e.replace("if (_ijcHeadlessMacro && $0==null) $_ = (this.macro==null ? \"\" : this.macro); else $_ = $proceed($$);");
+                                runHits[key] = (runHits[key] || 0) + 1;
+                            }
+                        }
+                    }
+                }));
+                ["inputDir", "outputDir", "java.awt.TextField.getText", "java.awt.TextArea.getText"].forEach(function (k) {
+                    if (!runHits[k]) throw new Error(runMethod.getLongName() + " has no access/call to " + k);
+                });
+                // Headless open images live in Interpreter.imageTable rather than AWT ImageWindows,
+                // and Interpreter.finishUp() clears static instance/batchMode/imageTable/imageActivations
+                // when runBatchMacro() exits. Save and restore the caller's Interpreter state around
+                // runMacro() in headless macro mode so post-batch commands still see open images.
+                var runMacroMethod = bp.getDeclaredMethod("runMacro",
+                    Java.to([bpPool.get("java.lang.String"), bpPool.get("ij.ImagePlus")], "javassist.CtClass[]"));
+                runMacroMethod.insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && _ijcHeadlessMacro) {" +
+                    "  try {" +
+                    "    java.lang.reflect.Field fInst = ij.macro.Interpreter.class.getDeclaredField(\"instance\"); fInst.setAccessible(true);" +
+                    "    java.lang.reflect.Field fTab = ij.macro.Interpreter.class.getDeclaredField(\"imageTable\"); fTab.setAccessible(true);" +
+                    "    java.lang.reflect.Field fAct = ij.macro.Interpreter.class.getDeclaredField(\"imageActivations\"); fAct.setAccessible(true);" +
+                    "    _ijcSavedInterp = fInst.get(null);" +
+                    "    _ijcSavedTable = fTab.get(null);" +
+                    "    _ijcSavedActs = fAct.get(null);" +
+                    "    _ijcSavedBatch = ij.macro.Interpreter.batchMode;" +
+                    "    _ijcSavedTemp = ij.WindowManager.getTempCurrentImage();" +
+                    "    fTab.set(null, null);" +
+                    "    fAct.set(null, null);" +
+                    "  } catch (Exception ex) { throw new RuntimeException(ex); }" +
+                    "}");
+                runMacroMethod.insertAfter(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && _ijcHeadlessMacro) {" +
+                    "  try {" +
+                    "    java.lang.reflect.Field fInst = ij.macro.Interpreter.class.getDeclaredField(\"instance\"); fInst.setAccessible(true);" +
+                    "    java.lang.reflect.Field fTab = ij.macro.Interpreter.class.getDeclaredField(\"imageTable\"); fTab.setAccessible(true);" +
+                    "    java.lang.reflect.Field fAct = ij.macro.Interpreter.class.getDeclaredField(\"imageActivations\"); fAct.setAccessible(true);" +
+                    "    fInst.set(null, _ijcSavedInterp);" +
+                    "    ij.macro.Interpreter.batchMode = _ijcSavedBatch;" +
+                    "    fTab.set(null, _ijcSavedTable);" +
+                    "    fAct.set(null, _ijcSavedActs);" +
+                    "    ij.WindowManager.setTempCurrentImage(_ijcSavedTemp);" +
+                    "  } catch (Exception ex) { throw new RuntimeException(ex); }" +
+                    "}", true);
+                bp.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " bp=batch-processor-ok";
+            }
+        } catch (e) {
+            hgdNote += " bp=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
 }
 print("===PATCH " + patchNote + " hgd=" + hgdNote + "===");
 
@@ -1876,6 +2002,7 @@ _ABSENT_PAT = re.compile(
     r"ClassNotFoundException|NoClassDefFoundError|Plugin not found|could not be found",
     re.I,
 )
+_FIJI_EXT_TRACE_PAT = re.compile(r"\bloci\.plugins\.")
 
 
 def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
@@ -1930,9 +2057,14 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
     elif _driver_errors(ij_r):
         cls = "OTHER_ERROR"
     elif err or ij_r.get("error_reasons"):
+        stdout_blob = "\n".join(
+            ln for ln in (ij_r.get("stdout_lines") or []) if not _BENIGN_LINE.match(ln)
+        )
         if _AWT_PAT.search(blob):
             cls = "HEADLESS_STILL_BLOCKED"
-        elif _ABSENT_PAT.search(blob):
+        elif _ABSENT_PAT.search(blob) or (
+            not spec.fiji_compatible and _FIJI_EXT_TRACE_PAT.search(f"{blob}\n{stdout_blob}")
+        ):
             cls = "LAYER_B_OR_FIJI_EXT"
         else:
             cls = "OTHER_ERROR"

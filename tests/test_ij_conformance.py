@@ -240,6 +240,10 @@ def test_command_dump_stops_after_patch_and_command_listing():
      _ij({}, err="IJ1_ERROR", reasons=["java.awt.HeadlessException"]), "HEADLESS_STILL_BLOCKED"),
     ('print("METRIC a=1");', {"a": "1"},
      _ij({}, err='IJ1_ERROR: Unrecognized command: "Foo"'), "LAYER_B_OR_FIJI_EXT"),
+    ('print("METRIC a=1");', {"a": "1"},
+     {**_ij({}, err="IJ1_ERROR: stdout: java.lang.NullPointerException"),
+      "stdout_lines": ["java.lang.NullPointerException", "\tat loci.plugins.out.Exporter.run(Exporter.java:332)"]},
+     "LAYER_B_OR_FIJI_EXT"),
     ('print("METRIC a=1");', {"a": "1"}, _ij({}, err="PROBE_TIMEOUT after 90000ms"), "OTHER_ERROR"),
     ('print("METRIC a=1");', {"a": "1"}, _ij({}), "DIVERGENCE_BUG"),
     ('print("METRIC a=1");', {"a": "1"}, _ij({"b": "1"}), "DIVERGENCE_BUG"),
@@ -720,6 +724,39 @@ def test_the_driver_emulates_titled_tables_headless_by_default():
     assert "tables=functions-getRT-ok" in js and "rw=headless-tables-ok" in js
     # An unrun callback is a reported failure, not a silent pass.
     assert '"tables=FAILED-callback-not-run"' in js
+
+
+def test_batch_processor_patch_and_loci_fiji_ext_classification():
+    js = ijc._DRIVER_JS
+    assert "if (job.fix_batch_processor !== false) {" in js
+    bp_section = js[js.index("if (job.fix_batch_processor !== false) {"):]
+    assert "bp=FAILED-already-loaded" in bp_section
+    assert "bp=batch-processor-ok" in bp_section
+    assert "bp=FAILED " in bp_section
+    assert "java.awt.GraphicsEnvironment.isHeadless() && ij.Macro.getOptions()!=null" in bp_section
+    for method_name in ("addPanels", "addButtons", "showDialog", "run", "runMacro"):
+        assert f'"{method_name}"' in bp_section
+
+    # Failed patch marker on bp= must still be flagged as a driver error.
+    bad_bp = _driver_output(patch="===PATCH preinit-ok hgd=null-label-skip-ok bp=FAILED boom===")
+    parsed = ijc.parse_driver_output(bad_bp, "", 0)
+    assert parsed["error_reasons"]
+    assert ijc.compare(_spec(), _py({"a": "1"}), parsed)["classification"] == "OTHER_ERROR"
+
+    # loci.plugins. Bio-Formats frames classify as LAYER_B_OR_FIJI_EXT only on fiji_compatible=False specs.
+    loci_ij = {
+        **_ij({}, err="IJ1_ERROR: stdout: java.lang.NullPointerException"),
+        "stdout_lines": [
+            "NOTICE: Please restart ImageJ",
+            "java.lang.NullPointerException",
+            "\tat loci.plugins.out.Exporter.run(Exporter.java:332)",
+        ],
+    }
+    compat_spec = MacroSpec(id="t_compat", category="test", title="compat",
+                            setup=lambda wd: None, ijm='print("METRIC a=1");',
+                            check=lambda r: (True, ""), fiji_compatible=True)
+    assert ijc.compare(_spec(), _py({"a": "1"}), loci_ij)["classification"] == "LAYER_B_OR_FIJI_EXT"
+    assert ijc.compare(compat_spec, _py({"a": "1"}), loci_ij)["classification"] == "OTHER_ERROR"
 
 
 def test_run_jjs_is_headless_with_a_fake_home_and_tolerant_decoding(tmp_path, monkeypatch):
