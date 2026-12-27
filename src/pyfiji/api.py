@@ -808,7 +808,12 @@ def open_image(
     path_str = os.fspath(path)
 
     if readers.is_ome_zarr_url(path_str):
-        imp = readers.open_zarr(path_str, level=level_int, scene=selected)
+        if virtual:
+            from pyfiji.ext.virtual_stack import open_virtual_zarr
+
+            imp = open_virtual_zarr(path_str, level=level_int)
+        else:
+            imp = readers.open_zarr(path_str, level=level_int, scene=selected)
         _maybe_record_provenance(
             "open_image",
             params={"path": path_str, "virtual": bool(virtual), "level": level_int, "scene": selected},

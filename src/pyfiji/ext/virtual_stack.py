@@ -9,13 +9,12 @@ LRU caches and deterministic resource cleanup.
 from __future__ import annotations
 
 import collections
-import importlib
 import itertools
-import json
 import math
 import os
 import pathlib
 import threading
+import urllib.parse
 from typing import Any
 
 import numpy as np
@@ -401,8 +400,9 @@ class _ZarrStoreState:
     def __init__(
         self,
         *,
-        store_path: pathlib.Path,
-        arr_dir: pathlib.Path | None,
+        store_ref: pathlib.Path | str,
+        zarr_store: readers._ZarrStore | None,
+        arr_prefix: str,
         zarr_format: int,
         shape: tuple[int, ...],
         chunk_shape: tuple[int, ...],
@@ -417,8 +417,9 @@ class _ZarrStoreState:
         zarr_arr: Any | None,
         cache_size: int,
     ) -> None:
-        self.store_path = store_path
-        self.arr_dir = arr_dir
+        self.store_ref = store_ref
+        self.zarr_store = zarr_store
+        self.arr_prefix = arr_prefix
         self.zarr_format = zarr_format
         self.shape = shape
         self.chunk_shape = chunk_shape
@@ -443,6 +444,7 @@ class _ZarrStoreState:
             self.closed = True
             self.cache.clear()
             self.zarr_arr = None
+            self.zarr_store = None
 
     def __del__(self) -> None:
         try:
@@ -527,68 +529,152 @@ def _resolve_zarr_axis_layout(
 
 
 def _inspect_zarr_array_descriptor(
-    store_path: pathlib.Path,
+    path_or_url: str | os.PathLike[str],
     level: int,
-) -> tuple[_ZarrStoreState, readers._NgffMeta, dict[str, Any] | None]:
-    """Inspect Zarr v2/v3 metadata (no chunks read) and return `(state, ngff_meta, omero_meta)`."""
-    has_v3 = (store_path / "zarr.json").is_file()
-    has_v2 = (store_path / ".zgroup").is_file() or (store_path / ".zarray").is_file()
-    if not has_v3 and not has_v2:
-        raise ValueError(f"{store_path.name}: not a Zarr v2 or v3 store")
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> tuple[_ZarrStoreState, readers._NgffMeta, dict[str, Any] | None, str, str, str | None]:
+    """Inspect local or remote Zarr v2/v3 metadata (no chunks read).
 
-    attrs: dict[str, Any] = {}
-    arr_dir: pathlib.Path | None = None
+    Returns `(state, ngff_meta, omero_meta, store_name, directory_str, plate_well)`.
+    """
+    raw_str = os.fspath(path_or_url)
+    is_remote = readers._is_remote_url(raw_str)
+    selected = readers._resolve_scene_arg(scene, position)
 
-    if has_v3:
-        root_meta = json.loads((store_path / "zarr.json").read_text(encoding="utf-8"))
-        if not isinstance(root_meta, dict):
+    if is_remote:
+        parsed = urllib.parse.urlparse(raw_str)
+        scheme = parsed.scheme.lower()
+        store_name = readers._zarr_store_name(raw_str)
+        directory_str = raw_str
+        store_ref: pathlib.Path | str = raw_str
+        zarr_store: readers._ZarrStore | None = (
+            readers._HttpZarrStore(raw_str) if scheme in ("http", "https") else None
+        )
+    else:
+        resolved = pathlib.Path(raw_str).resolve()
+        if not resolved.exists() or not resolved.is_dir():
+            raise FileNotFoundError(f"Zarr store not found: {path_or_url}")
+        store_name = resolved.name
+        directory_str = add_separator(str(resolved.parent))
+        store_ref = resolved
+        zarr_store = readers._LocalZarrStore(resolved)
+
+    prefix = ""
+    plate_well: str | None = None
+    if selected is not None:
+        plate_entries = readers._zarr_plate_entries(store_ref)
+        if plate_entries:
+            scenes = [
+                {"index": idx, "id": e["rel_path"], "name": e["rel_path"]}
+                for idx, e in enumerate(plate_entries)
+            ]
+            idx = readers._select_scene_index(scenes, selected)
+            prefix = plate_entries[idx]["rel_path"]
+            plate_well = prefix
+        else:
+            scenes = readers.list_scenes(store_ref)
+            readers._select_scene_index(scenes, selected)
+    elif zarr_store is not None:
+        _, root_attrs = readers._extract_zarr_group_attrs_from_store(zarr_store, "")
+        if readers._extract_plate_dict(root_attrs) is not None:
             raise ValueError(
-                f"{store_path.name}: Zarr v3 zarr.json must be a JSON object, got {type(root_meta).__name__}"
+                f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
             )
-        raw_attrs = root_meta.get("attributes")
+
+    if zarr_store is None:
+        root = readers._open_external_zarr_root(store_ref)
+        grp = root[prefix] if prefix else root
+        attrs = dict(getattr(grp, "attrs", {}) or {})
+        if plate_well is None and readers._extract_plate_dict(attrs) is not None:
+            raise ValueError(
+                f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
+            )
+        ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
+        omero_meta = readers._extract_ngff_omero_metadata(attrs)
+        zarr_arr = _select_external_zarr_array(grp, store_name, None, ngff_meta[0], level)
+        z_dtype = np.dtype(zarr_arr.dtype)
+        z_native = z_dtype.newbyteorder("=")
+        z_shape = tuple(int(d) for d in zarr_arr.shape)
+        raw_chunks = getattr(zarr_arr, "chunks", None) or z_shape
+        z_chunks = tuple(int(c) for c in raw_chunks)
+        z_fill = readers._decode_zarr_fill_value(getattr(zarr_arr, "fill_value", 0), z_native)
+        return (
+            _ZarrStoreState(
+                store_ref=store_ref,
+                zarr_store=None,
+                arr_prefix=prefix,
+                zarr_format=2,
+                shape=z_shape,
+                chunk_shape=z_chunks,
+                raw_dtype=z_dtype,
+                native_dtype=z_native,
+                fill_value=z_fill,
+                order="C",
+                sep="/",
+                enc_name="default",
+                codec_id=None,
+                v3_codecs=None,
+                zarr_arr=zarr_arr,
+                cache_size=16,
+            ),
+            ngff_meta,
+            omero_meta,
+            store_name,
+            directory_str,
+            plate_well,
+        )
+
+    zarr_json = zarr_store.read_json(readers._join_store_path(prefix, "zarr.json"))
+    if zarr_json is not None:
+        if not isinstance(zarr_json, dict):
+            raise ValueError(
+                f"{store_name}: Zarr v3 zarr.json must be a JSON object, got {type(zarr_json).__name__}"
+            )
+        raw_attrs = zarr_json.get("attributes")
         if raw_attrs is None:
-            attrs = {}
+            attrs: dict[str, Any] = {}
         elif isinstance(raw_attrs, dict):
             attrs = raw_attrs
         else:
             raise ValueError(
-                f"{store_path.name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
+                f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
-        if root_meta.get("node_type") == "array":
+        if zarr_json.get("node_type") == "array":
             if level != 0:
-                raise ValueError(f"Requested level {level} on single Zarr array {store_path.name}")
+                raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
             ngff_meta = readers._extract_ngff_metadata(attrs, level=0)
-            arr_dir = store_path
-            arr_meta = root_meta
+            arr_prefix = prefix
+            arr_meta = zarr_json
         else:
             ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
             ds_path = ngff_meta[0]
             if ds_path is not None:
-                safe_ds = readers._validate_ngff_dataset_path(ds_path, store_path)
-                arr_dir = store_path.joinpath(*safe_ds.split("/"))
+                safe_ds = readers._validate_ngff_dataset_path(ds_path, zarr_store.root_path)
+                arr_prefix = readers._join_store_path(prefix, safe_ds)
             else:
-                children = readers._discover_zarr_level_dirs(store_path, 3)
+                children = zarr_store.list_level_prefixes(prefix, 3)
                 if not children:
-                    raise ValueError(f"{store_path.name}: Zarr v3 group contains no arrays")
+                    raise ValueError(f"{store_name}: Zarr v3 group contains no arrays")
                 if level >= len(children):
                     raise ValueError(
                         f"Requested OME-Zarr pyramid level {level} is out of range (0..{len(children) - 1})"
                     )
-                arr_dir = children[level]
-            arr_meta = json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
+                arr_prefix = children[level]
+            arr_meta = zarr_store.read_json(readers._join_store_path(arr_prefix, "zarr.json"))
             if not isinstance(arr_meta, dict) or arr_meta.get("node_type") != "array":
-                raise ValueError(
-                    f"{arr_dir}: expected Zarr v3 array node, got {arr_meta.get('node_type') if isinstance(arr_meta, dict) else type(arr_meta).__name__!r}"
-                )
+                got = arr_meta.get("node_type") if isinstance(arr_meta, dict) else type(arr_meta).__name__
+                raise ValueError(f"{store_name}/{arr_prefix}: expected Zarr v3 array node, got {got!r}")
 
         omero_meta = readers._extract_ngff_omero_metadata(attrs)
         raw_shape = arr_meta.get("shape")
         if not isinstance(raw_shape, list) or "data_type" not in arr_meta:
-            raise ValueError(f"{arr_dir}: Zarr v3 array zarr.json must declare list shape and data_type")
+            raise ValueError(f"{store_name}: Zarr v3 array zarr.json must declare list shape and data_type")
         try:
             shape = tuple(int(d) for d in raw_shape)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"{arr_dir}: malformed Zarr v3 shape {raw_shape!r}") from exc
+            raise ValueError(f"{store_name}: malformed Zarr v3 shape {raw_shape!r}") from exc
 
         try:
             raw_dtype = readers._zarr_v3_dtype(arr_meta["data_type"])
@@ -600,7 +686,7 @@ def _inspect_zarr_array_descriptor(
                 grid = raw_grid
             else:
                 raise ValueError(
-                    f"{arr_dir}: Zarr v3 chunk_grid must be a JSON object, got {type(raw_grid).__name__}"
+                    f"{store_name}: Zarr v3 chunk_grid must be a JSON object, got {type(raw_grid).__name__}"
                 )
             if str(grid.get("name", "regular")).lower() != "regular":
                 raise readers._UnsupportedPureZarrCodec(
@@ -612,16 +698,16 @@ def _inspect_zarr_array_descriptor(
                 )
             grid_cfg = grid.get("configuration")
             if not isinstance(grid_cfg, dict):
-                raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration must be a JSON object")
+                raise ValueError(f"{store_name}: Zarr v3 chunk_grid.configuration must be a JSON object")
             raw_chunk_shape = grid_cfg.get("chunk_shape")
             if not isinstance(raw_chunk_shape, list) or any(isinstance(c, bool) for c in raw_chunk_shape):
-                raise ValueError(f"{arr_dir}: Zarr v3 chunk_grid.configuration.chunk_shape must be a JSON array")
+                raise ValueError(f"{store_name}: Zarr v3 chunk_grid.configuration.chunk_shape must be a JSON array")
             try:
                 chunk_shape = tuple(int(c) for c in raw_chunk_shape)
             except (TypeError, ValueError) as exc:
-                raise ValueError(f"{arr_dir}: malformed Zarr v3 chunk_shape {raw_chunk_shape!r}") from exc
+                raise ValueError(f"{store_name}: malformed Zarr v3 chunk_shape {raw_chunk_shape!r}") from exc
             if len(chunk_shape) != len(shape) or any(c <= 0 for c in chunk_shape):
-                raise ValueError(f"{arr_dir}: Zarr v3 chunk shape {chunk_shape} does not fit shape {shape}")
+                raise ValueError(f"{store_name}: Zarr v3 chunk shape {chunk_shape} does not fit shape {shape}")
             raw_encoding = arr_meta.get("chunk_key_encoding")
             if raw_encoding is None:
                 encoding: dict[str, Any] = {"name": "default", "configuration": {"separator": "/"}}
@@ -629,7 +715,7 @@ def _inspect_zarr_array_descriptor(
                 encoding = raw_encoding
             else:
                 raise ValueError(
-                    f"{arr_dir}: Zarr v3 chunk_key_encoding must be a JSON object, got {type(raw_encoding).__name__}"
+                    f"{store_name}: Zarr v3 chunk_key_encoding must be a JSON object, got {type(raw_encoding).__name__}"
                 )
             enc_name = str(encoding.get("name", "default")).lower()
             if enc_name not in ("default", "v2"):
@@ -643,12 +729,12 @@ def _inspect_zarr_array_descriptor(
                 enc_cfg = raw_enc_cfg
             else:
                 raise ValueError(
-                    f"{arr_dir}: Zarr v3 chunk_key_encoding.configuration must be a JSON object"
+                    f"{store_name}: Zarr v3 chunk_key_encoding.configuration must be a JSON object"
                 )
             sep = str(enc_cfg.get("separator", "/" if enc_name == "default" else "."))
             fill_val = readers._decode_zarr_fill_value(arr_meta.get("fill_value", 0), raw_dtype)
             codecs = arr_meta.get("codecs") or [{"name": "bytes", "configuration": {"endian": "little"}}]
-            readers._plan_v3_codecs(codecs, len(shape))
+            readers._validate_v3_codec_chain(codecs, len(shape), chunk_shape=chunk_shape)
         except (TypeError, readers._UnsupportedPureZarrCodec) as exc:
             unsupported_exc = (
                 exc
@@ -657,7 +743,9 @@ def _inspect_zarr_array_descriptor(
                     f"Zarr v3 data_type {arr_meta['data_type']!r} is not decoded by the pure-Python reader"
                 )
             )
-            zarr_arr = _open_external_zarr_array(store_path, ngff_meta[0], level, unsupported_exc)
+            zarr_arr = _open_external_zarr_array(
+                store_ref, store_name, zarr_store.root_path, prefix, ngff_meta[0], level, unsupported_exc
+            )
             z_dtype = np.dtype(zarr_arr.dtype)
             z_native = z_dtype.newbyteorder("=")
             z_shape = tuple(int(d) for d in zarr_arr.shape)
@@ -666,8 +754,9 @@ def _inspect_zarr_array_descriptor(
             z_fill = readers._decode_zarr_fill_value(getattr(zarr_arr, "fill_value", 0), z_native)
             return (
                 _ZarrStoreState(
-                    store_path=store_path,
-                    arr_dir=arr_dir,
+                    store_ref=store_ref,
+                    zarr_store=None,
+                    arr_prefix=arr_prefix,
                     zarr_format=3,
                     shape=z_shape,
                     chunk_shape=z_chunks,
@@ -684,12 +773,16 @@ def _inspect_zarr_array_descriptor(
                 ),
                 ngff_meta,
                 omero_meta,
+                store_name,
+                directory_str,
+                plate_well,
             )
 
         return (
             _ZarrStoreState(
-                store_path=store_path,
-                arr_dir=arr_dir,
+                store_ref=store_ref,
+                zarr_store=zarr_store,
+                arr_prefix=arr_prefix,
                 zarr_format=3,
                 shape=shape,
                 chunk_shape=chunk_shape,
@@ -706,61 +799,74 @@ def _inspect_zarr_array_descriptor(
             ),
             ngff_meta,
             omero_meta,
+            store_name,
+            directory_str,
+            plate_well,
         )
 
     # Zarr v2
-    if (store_path / ".zattrs").is_file():
-        attrs = json.loads((store_path / ".zattrs").read_text(encoding="utf-8"))
-        if not isinstance(attrs, dict):
-            raise ValueError(
-                f"{store_path.name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
-            )
+    zgroup_doc = zarr_store.read_json(readers._join_store_path(prefix, ".zgroup"))
+    zarray_doc = zarr_store.read_json(readers._join_store_path(prefix, ".zarray"))
+    if zgroup_doc is None and zarray_doc is None:
+        raise ValueError(f"{store_name}: not a Zarr v2 or v3 store")
+
+    raw_attrs_v2 = zarr_store.read_json(readers._join_store_path(prefix, ".zattrs"))
+    attrs = raw_attrs_v2 if raw_attrs_v2 is not None else {}
+    if not isinstance(attrs, dict):
+        raise ValueError(
+            f"{store_name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
+        )
     omero_meta = readers._extract_ngff_omero_metadata(attrs)
 
-    if (store_path / ".zarray").is_file():
+    if zarray_doc is not None:
         if level != 0:
-            raise ValueError(f"Requested level {level} on single Zarr array {store_path.name}")
+            raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
         ngff_meta = readers._extract_ngff_metadata(attrs, level=0)
-        arr_dir = store_path
+        arr_prefix = prefix
+        meta = zarray_doc
     else:
         ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
         ds_path = ngff_meta[0]
+        arr_prefix = ""
+        meta = None
         if ds_path is not None:
-            safe_ds = readers._validate_ngff_dataset_path(ds_path, store_path)
-            cand = store_path.joinpath(*safe_ds.split("/"))
-            if (cand / ".zarray").is_file():
-                arr_dir = cand
-        if arr_dir is None:
-            children = readers._discover_zarr_level_dirs(store_path, 2)
+            safe_ds = readers._validate_ngff_dataset_path(ds_path, zarr_store.root_path)
+            cand_prefix = readers._join_store_path(prefix, safe_ds)
+            cand_doc = zarr_store.read_json(readers._join_store_path(cand_prefix, ".zarray"))
+            if cand_doc is not None:
+                arr_prefix = cand_prefix
+                meta = cand_doc
+        if meta is None:
+            children = zarr_store.list_level_prefixes(prefix, 2)
             if not children:
-                raise ValueError(f"{store_path.name}: Zarr v2 group contains no arrays")
+                raise ValueError(f"{store_name}: Zarr v2 group contains no arrays")
             if level >= len(children):
                 raise ValueError(
                     f"Requested OME-Zarr pyramid level {level} is out of range (0..{len(children) - 1})"
                 )
-            arr_dir = children[level]
+            arr_prefix = children[level]
+            meta = zarr_store.read_json(readers._join_store_path(arr_prefix, ".zarray"))
 
-    meta = json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
-        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must be a JSON object, got {type(meta).__name__}")
+        raise ValueError(f"{store_name}: Zarr v2 .zarray must be a JSON object, got {type(meta).__name__}")
     raw_shape = meta.get("shape")
     raw_chunks = meta.get("chunks")
     if not isinstance(raw_shape, list) or not isinstance(raw_chunks, list) or "dtype" not in meta:
-        raise ValueError(f"{arr_dir}: Zarr v2 .zarray must declare list shape, list chunks, and dtype")
+        raise ValueError(f"{store_name}: Zarr v2 .zarray must declare list shape, list chunks, and dtype")
     try:
         shape = tuple(int(d) for d in raw_shape)
         chunk_shape = tuple(int(c) for c in raw_chunks)
         raw_dtype = np.dtype(meta["dtype"])
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"{arr_dir}: malformed Zarr v2 .zarray metadata: {exc}") from exc
+        raise ValueError(f"{store_name}: malformed Zarr v2 .zarray metadata: {exc}") from exc
 
     order = str(meta.get("order", "C"))
     sep = str(meta.get("dimension_separator", "."))
     fill_val = readers._decode_zarr_fill_value(meta.get("fill_value", 0), raw_dtype)
     if order not in ("C", "F"):
-        raise ValueError(f"{arr_dir}: Zarr v2 order must be 'C' or 'F', got {order!r}")
+        raise ValueError(f"{store_name}: Zarr v2 order must be 'C' or 'F', got {order!r}")
     if len(chunk_shape) != len(shape) or any(c <= 0 for c in chunk_shape):
-        raise ValueError(f"{arr_dir}: Zarr v2 chunks {chunk_shape} do not fit shape {shape}")
+        raise ValueError(f"{store_name}: Zarr v2 chunks {chunk_shape} do not fit shape {shape}")
 
     try:
         if raw_dtype.hasobject or raw_dtype.fields is not None or raw_dtype.kind == "V":
@@ -769,7 +875,9 @@ def _inspect_zarr_array_descriptor(
             )
         codec_id = readers._preflight_v2_codecs(meta)
     except readers._UnsupportedPureZarrCodec as exc:
-        zarr_arr = _open_external_zarr_array(store_path, ngff_meta[0], level, exc)
+        zarr_arr = _open_external_zarr_array(
+            store_ref, store_name, zarr_store.root_path, prefix, ngff_meta[0], level, exc
+        )
         z_dtype = np.dtype(zarr_arr.dtype)
         z_native = z_dtype.newbyteorder("=")
         z_shape = tuple(int(d) for d in zarr_arr.shape)
@@ -778,8 +886,9 @@ def _inspect_zarr_array_descriptor(
         z_fill = readers._decode_zarr_fill_value(getattr(zarr_arr, "fill_value", 0), z_native)
         return (
             _ZarrStoreState(
-                store_path=store_path,
-                arr_dir=arr_dir,
+                store_ref=store_ref,
+                zarr_store=None,
+                arr_prefix=arr_prefix,
                 zarr_format=2,
                 shape=z_shape,
                 chunk_shape=z_chunks,
@@ -796,12 +905,16 @@ def _inspect_zarr_array_descriptor(
             ),
             ngff_meta,
             omero_meta,
+            store_name,
+            directory_str,
+            plate_well,
         )
 
     return (
         _ZarrStoreState(
-            store_path=store_path,
-            arr_dir=arr_dir,
+            store_ref=store_ref,
+            zarr_store=zarr_store,
+            arr_prefix=arr_prefix,
             zarr_format=2,
             shape=shape,
             chunk_shape=chunk_shape,
@@ -818,42 +931,58 @@ def _inspect_zarr_array_descriptor(
         ),
         ngff_meta,
         omero_meta,
+        store_name,
+        directory_str,
+        plate_well,
     )
 
 
+def _select_external_zarr_array(
+    group_or_arr: Any,
+    store_name: str,
+    root_path: pathlib.Path | None,
+    ds_path: str | None,
+    level: int,
+) -> Any:
+    if ds_path is not None:
+        safe_ds = readers._validate_ngff_dataset_path(ds_path, root_path)
+        return group_or_arr[safe_ds]
+    if hasattr(group_or_arr, "shape") and hasattr(group_or_arr, "dtype"):
+        if level != 0:
+            raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
+        return group_or_arr
+    if hasattr(group_or_arr, "keys"):
+        keys = sorted(list(group_or_arr.keys()))
+        if not keys:
+            raise ValueError(f"{store_name}: Zarr group contains no arrays")
+        if level >= len(keys):
+            raise ValueError(
+                f"Requested OME-Zarr pyramid level {level} is out of range (0..{len(keys) - 1})"
+            )
+        selected_key = str(level) if str(level) in keys else keys[level]
+        return group_or_arr[selected_key]
+    return group_or_arr
+
+
 def _open_external_zarr_array(
-    store_path: pathlib.Path,
+    store_ref: pathlib.Path | str,
+    store_name: str,
+    root_path: pathlib.Path | None,
+    prefix: str,
     ds_path: str | None,
     level: int,
     unsupported: readers._UnsupportedPureZarrCodec,
 ) -> Any:
     """Fall back to external `zarr` lazily (returning a `zarr.Array` handle without reading)."""
     try:
-        zarr = importlib.import_module("zarr")
+        root = readers._open_external_zarr_root(store_ref)
     except ImportError as exc:
         raise readers._UnsupportedPureZarrCodec(
-            f"{store_path.name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
+            f"{store_name}: {unsupported}. Install the `zarr` package (pip install zarr) to open it."
         ) from exc
 
-    root = zarr.open(str(store_path), mode="r")
-    if ds_path is not None:
-        safe_ds = readers._validate_ngff_dataset_path(ds_path, store_path)
-        return root[safe_ds]
-    if hasattr(root, "shape") and hasattr(root, "dtype"):
-        if level != 0:
-            raise ValueError(f"Requested level {level} on single Zarr array {store_path.name}")
-        return root
-    if hasattr(root, "keys"):
-        keys = sorted(list(root.keys()))
-        if not keys:
-            raise ValueError(f"{store_path.name}: Zarr group contains no arrays")
-        if level >= len(keys):
-            raise ValueError(
-                f"Requested OME-Zarr pyramid level {level} is out of range (0..{len(keys) - 1})"
-            )
-        selected_key = str(level) if str(level) in keys else keys[level]
-        return root[selected_key]
-    return root
+    grp = root[prefix] if prefix else root
+    return _select_external_zarr_array(grp, store_name, root_path, ds_path, level)
 
 
 class ZarrVirtualStack(VirtualStack):
@@ -865,16 +994,18 @@ class ZarrVirtualStack(VirtualStack):
         *,
         level: int = 0,
         cache_size: int = 16,
+        scene: int | str | None = None,
+        position: int | str | None = None,
     ) -> None:
         level_int = int(level)
         if level_int < 0:
             raise ValueError(f"level must be >= 0; got {level!r}")
 
-        resolved = pathlib.Path(path).resolve()
-        if not resolved.exists() or not resolved.is_dir():
-            raise FileNotFoundError(f"Zarr store not found: {path}")
-
-        state, ngff_meta, omero_meta = _inspect_zarr_array_descriptor(resolved, level_int)
+        state, ngff_meta, omero_meta, store_name, directory_str, plate_well = (
+            _inspect_zarr_array_descriptor(
+                path, level_int, scene=scene, position=position
+            )
+        )
         state.cache_size = max(0, int(cache_size))
 
         axes_names = ngff_meta[1]
@@ -893,8 +1024,9 @@ class ZarrVirtualStack(VirtualStack):
 
         n_total = n_t * n_z * n_c
         super().__init__(width, height)
-        self.path = str(resolved.parent)
-        self._file_name = resolved.name
+        self.path = directory_str
+        self._file_name = store_name
+        self._plate_well = plate_well
         self.n_slices = n_total
         self.n_images = n_total
         self.image_type = image_type
@@ -1018,33 +1150,38 @@ class ZarrVirtualStack(VirtualStack):
                 )
                 chunk_arr = np.asarray(st.zarr_arr[slices], dtype=st.native_dtype)
             else:
-                assert st.arr_dir is not None
+                assert st.zarr_store is not None
                 if st.zarr_format == 3:
                     if st.enc_name == "default":
                         parts = ["c"] + [str(k) for k in chunk_idx]
                         rel = st.sep.join(parts)
                     else:
                         rel = st.sep.join(str(k) for k in chunk_idx)
-                    chunk_file = st.arr_dir.joinpath(*rel.split("/")) if "/" in rel else st.arr_dir / rel
-                    if not chunk_file.is_file():
+                    raw_chunk = st.zarr_store.read_bytes(
+                        readers._join_store_path(st.arr_prefix, rel)
+                    )
+                    if raw_chunk is None:
                         chunk_arr = np.full(st.chunk_shape, st.fill_value, dtype=st.native_dtype)
                     else:
                         assert st.v3_codecs is not None
                         decoded = readers._decode_v3_chunk(
-                            chunk_file.read_bytes(),
+                            raw_chunk,
                             st.v3_codecs,
                             st.chunk_shape,
                             st.raw_dtype,
                             where=rel,
+                            fill_value=st.fill_value,
                         )
                         chunk_arr = np.asarray(decoded, dtype=st.native_dtype)
                 else:
                     rel = st.sep.join(str(k) for k in chunk_idx)
-                    chunk_file = st.arr_dir.joinpath(*rel.split("/")) if "/" in rel else st.arr_dir / rel
-                    if not chunk_file.is_file():
+                    raw_chunk = st.zarr_store.read_bytes(
+                        readers._join_store_path(st.arr_prefix, rel)
+                    )
+                    if raw_chunk is None:
                         chunk_arr = np.full(st.chunk_shape, st.fill_value, dtype=st.native_dtype)
                     else:
-                        raw = readers._decompress_bytes(chunk_file.read_bytes(), st.codec_id)
+                        raw = readers._decompress_bytes(raw_chunk, st.codec_id)
                         decoded = readers._zarr_chunk_array(
                             raw,
                             st.raw_dtype,
@@ -1154,20 +1291,27 @@ def open_virtual_zarr(
     *,
     level: int = 0,
     cache_size: int = 16,
+    scene: int | str | None = None,
+    position: int | str | None = None,
 ) -> ImagePlus:
-    """Open a Zarr v2/v3 or OME-NGFF store lazily as a `ZarrVirtualStack`-backed `ImagePlus`.
+    """Open a local or remote Zarr v2/v3 or OME-NGFF store lazily as a `ZarrVirtualStack`-backed `ImagePlus`.
 
     Reads only JSON metadata at open time without decoding any chunks; individual
     2-D `(t, z, c)` planes read only intersecting chunks on demand into a bounded LRU
     chunk cache.
     """
-    resolved = pathlib.Path(path).resolve()
-    stack = ZarrVirtualStack(resolved, level=level, cache_size=cache_size)
+    stack = ZarrVirtualStack(
+        path,
+        level=level,
+        cache_size=cache_size,
+        scene=scene,
+        position=position,
+    )
     image_type = stack.image_type_tag
     stack.set_bit_depth(BIT_DEPTH[image_type])
 
     imp: ImagePlus = VirtualImagePlus(
-        resolved.name,
+        stack._file_name,
         stack,
         image_type=image_type,
         luts=[grayscale() for _ in range(max(1, stack._raw_dims[2]))],
@@ -1208,13 +1352,15 @@ def open_virtual_zarr(
         readers._apply_channel_names(imp, channel_names)
 
     imp.file_info = FileInfo(
-        directory=add_separator(str(resolved.parent)),
-        file_name=resolved.name,
+        directory=stack.path,
+        file_name=stack._file_name,
         file_format=opener.FORMAT_UNKNOWN,
         width=stack.width,
         height=stack.height,
         n_images=stack.get_size(),
     )
+    if stack._plate_well is not None:
+        imp.set_prop("OME.PlateWell", stack._plate_well)
 
     if stack._omero_meta is not None:
         imp = readers._apply_omero_display(imp, stack._omero_meta)

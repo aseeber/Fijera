@@ -536,7 +536,8 @@ jobs:
             tests/test_layerb_scipy_accel.py \
             tests/test_containers_hpc.py \
             tests/test_plugin_scaffold.py \
-            tests/test_cli_tiers1_3.py
+            tests/test_cli_tiers1_3.py \
+            tests/test_challenger_tiers1_3.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

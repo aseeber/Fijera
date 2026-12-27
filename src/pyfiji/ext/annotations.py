@@ -1873,7 +1873,9 @@ def _infer_napari_layer_type(obj: Any) -> str:
         if isinstance(first, Track):
             return "tracks"
     raise TypeError(
-        f"Cannot infer Napari layer_type for {type(obj).__name__}; pass layer_type= explicitly"
+        f"Cannot infer Napari layer_type for {type(obj).__name__} "
+        "(expected ImagePlus, Roi, Overlay, RoiManager, Spot/Emitter, Track, or ndarray); "
+        "pass layer_type= explicitly"
     )
 
 

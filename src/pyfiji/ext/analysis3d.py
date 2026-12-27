@@ -579,24 +579,6 @@ def watershed_3d(
         out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 0
 
-    ndimage = _scipy_ndimage()
-    if ndimage is not None and hasattr(ndimage, "label"):
-        if is_2d:
-            if conn == 6:
-                structure = np.array(
-                    [[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool
-                )
-            else:
-                structure = np.ones((3, 3), dtype=bool)
-            labels, n_obj = ndimage.label(fg[0], structure=structure)
-        else:
-            max_l1 = 1 if conn == 6 else (2 if conn == 18 else 3)
-            grid = np.array([-1, 0, 1], dtype=np.int8)
-            zz, yy, xx = np.meshgrid(grid, grid, grid, indexing="ij")
-            structure = (np.abs(zz) + np.abs(yy) + np.abs(xx)) <= max_l1
-            labels, n_obj = ndimage.label(fg, structure=structure)
-        return np.asarray(labels, dtype=np.int32), int(n_obj)
-
     if np.all(fg):
         out = np.ones((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 1

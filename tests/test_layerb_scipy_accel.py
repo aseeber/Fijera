@@ -351,6 +351,7 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         sm_np = denoise._gaussian_smooth_2d(plane, 1.5)
+        sm_tiny_np = denoise._gaussian_smooth_2d(plane, 0.1)
         bm_np = denoise._box_mean_2d(plane, 5)
         ans_np = denoise.anscombe_denoise(plane, method="gaussian", sigma_spatial=1.5)
         fused_np, hmap_np = denoise.extended_depth_of_field(stack, method="laplacian", window_size=5, smooth_height_sigma=1.0)
@@ -360,6 +361,9 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         sm_sp = denoise._gaussian_smooth_2d(plane, 1.5)
+        calls_before_tiny = len(calls)
+        sm_tiny_sp = denoise._gaussian_smooth_2d(plane, 0.1)
+        assert len(calls) == calls_before_tiny  # tiny sigma falls back to pure-NumPy
         bm_sp = denoise._box_mean_2d(plane, 5)
         ans_sp = denoise.anscombe_denoise(plane, method="gaussian", sigma_spatial=1.5)
         fused_sp, hmap_sp = denoise.extended_depth_of_field(stack, method="laplacian", window_size=5, smooth_height_sigma=1.0)
@@ -369,6 +373,7 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
     assert "uniform_filter:mirror" in calls
     assert sm_sp.dtype == np.float64 and sm_sp.shape == plane.shape
     np.testing.assert_allclose(sm_sp, sm_np, atol=1e-12, rtol=1e-12)
+    assert np.array_equal(sm_tiny_sp, sm_tiny_np)
     assert bm_sp.dtype == np.float64 and bm_sp.shape == plane.shape
     np.testing.assert_allclose(bm_sp, bm_np, atol=1e-12, rtol=1e-12)
     assert ans_sp.dtype == np.float64 and ans_sp.shape == plane.shape
@@ -379,6 +384,42 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
     assert imp_hmap_sp.dtype == np.float32
     np.testing.assert_allclose(imp_fused_sp.plane(), imp_fused_np.plane(), atol=1e-5, rtol=1e-5)
     np.testing.assert_allclose(imp_hmap_sp, imp_hmap_np, atol=1e-6, rtol=1e-6)
+
+
+def test_watershed_3d_touching_disks_numpy_and_scipy_parity(monkeypatch: pytest.MonkeyPatch):
+    """`watershed_3d` separates touching 2D disks and 3D spheres identically across both paths."""
+    yy2, xx2 = np.mgrid[0:32, 0:48]
+    disks_2d = (((yy2 - 16) ** 2 + (xx2 - 16) ** 2) <= 9 ** 2) | (
+        ((yy2 - 16) ** 2 + (xx2 - 30) ** 2) <= 9 ** 2
+    )
+
+    zz3, yy3, xx3 = np.mgrid[0:18, 0:20, 0:30]
+    spheres_3d = (((zz3 - 9) ** 2 + (yy3 - 10) ** 2 + (xx3 - 9) ** 2) <= 6 ** 2) | (
+        ((zz3 - 9) ** 2 + (yy3 - 10) ** 2 + (xx3 - 19) ** 2) <= 6 ** 2
+    )
+
+    _block_scipy(monkeypatch)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ws2_np, n2_np = analysis3d.watershed_3d(disks_2d, min_distance=3.0)
+        ws3_np, n3_np = analysis3d.watershed_3d(spheres_3d, min_distance=2.0)
+
+    calls = _install_simulated_scipy(monkeypatch)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        ws2_sp, n2_sp = analysis3d.watershed_3d(disks_2d, min_distance=3.0)
+        ws3_sp, n3_sp = analysis3d.watershed_3d(spheres_3d, min_distance=2.0)
+
+    assert "distance_transform_edt" in calls
+    assert "label" in calls
+    assert n2_np == 2 and n2_sp == 2
+    assert n3_np == 2 and n3_sp == 2
+    assert ws2_sp.dtype == np.int32 and ws2_sp.shape == disks_2d.shape
+    assert ws3_sp.dtype == np.int32 and ws3_sp.shape == spheres_3d.shape
+    assert np.array_equal(ws2_sp, ws2_np)
+    assert np.array_equal(ws3_sp, ws3_np)
+    assert ws2_sp[16, 16] > 0 and ws2_sp[16, 30] > 0 and ws2_sp[16, 16] != ws2_sp[16, 30]
+    assert ws3_sp[9, 10, 9] > 0 and ws3_sp[9, 10, 19] > 0 and ws3_sp[9, 10, 9] != ws3_sp[9, 10, 19]
 
 
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):

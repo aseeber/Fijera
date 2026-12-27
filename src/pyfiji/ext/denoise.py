@@ -236,7 +236,7 @@ def _gaussian_smooth_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian smoothing with reflection boundary padding."""
     if sigma <= 0.0:
         return arr.astype(np.float64, copy=True)
-    if min(arr.shape) > 1 and bool(np.isfinite(arr).all()):
+    if int(3.0 * sigma + 0.5) >= 1 and min(arr.shape) > 1 and bool(np.isfinite(arr).all()):
         ndimage = _scipy_ndimage()
         if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
             return np.asarray(

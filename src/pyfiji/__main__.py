@@ -59,9 +59,11 @@ and blanks it (`:745`) so its own macro-file scan does not then try to open the 
 as a macro, which is a problem `argparse` does not have.
 """
 import argparse
+import contextlib
 import difflib
 import importlib.metadata
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -463,6 +465,19 @@ def _parse_breakpoints_arg(items: list[str] | None) -> list[int]:
     return lines
 
 
+def _json_safe_cli(val: Any) -> Any:
+    """Convert CLI JSON payload values (e.g. `#@output` bindings) into JSON-safe primitives."""
+    if val is None or isinstance(val, (bool, int, float, str)):
+        return val
+    if isinstance(val, pathlib.Path):
+        return str(val)
+    if isinstance(val, (list, tuple)):
+        return [_json_safe_cli(v) for v in val]
+    if isinstance(val, dict):
+        return {str(k): _json_safe_cli(v) for k, v in val.items()}
+    return repr(val)
+
+
 def _run_batch(
     script_args,
     eval_code=None,
@@ -480,13 +495,20 @@ def _run_batch(
     prog: str = "pyfiji",
 ):
     """Run `--batch` headlessly without Qt (`ImageJ.java:734-736, 765-778, 798`)."""
-    from pyfiji import ext
+    from pyfiji import api as pyfiji_api, ext
     from pyfiji.ij1 import analyzer, executer, macro  # importing executer registers COMMANDS
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
+    from pyfiji.ij1.macro_runner import Macro_Runner
     from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.window_manager import WindowManager
 
     ext.install(None)
+    real_stdout = sys.stdout
+
+    def _active_image_title() -> str | None:
+        cur = WindowManager.current_image
+        return str(cur.title) if cur is not None else None
 
     if eval_code == "-":
         eval_code = sys.stdin.read()
@@ -506,15 +528,39 @@ def _run_batch(
             return 1
 
         try:
-            trace_res = debug_macro_session(
-                target,
-                arg=arg_str,
-                mode="trace",
-                breakpoints=breakpoints,
-                watch=watch,
-            )
+            with (
+                contextlib.redirect_stdout(io.StringIO())
+                if json_output
+                else contextlib.nullcontext()
+            ):
+                trace_res = debug_macro_session(
+                    target,
+                    arg=arg_str,
+                    mode="trace",
+                    breakpoints=breakpoints,
+                    watch=watch,
+                )
         except (OSError, ValueError, NotTranscribed) as exc:
-            print(f"{prog}: error: {exc}", file=sys.stderr)
+            err_msg = str(exc)
+            print(f"{prog}: error: {err_msg}", file=sys.stderr)
+            if json_output:
+                print(
+                    json.dumps(
+                        {
+                            "ok": False,
+                            "exit_code": 1,
+                            "return_value": None,
+                            "logs": [],
+                            "results_count": 0,
+                            "results": [],
+                            "active_image": _active_image_title(),
+                            "error": err_msg,
+                            "errors": [{"kind": type(exc).__name__, "message": err_msg}],
+                        },
+                        indent=2,
+                    ),
+                    file=real_stdout,
+                )
             return 1
 
         if trace_json_path is not None:
@@ -522,13 +568,15 @@ def _run_batch(
             tp.parent.mkdir(parents=True, exist_ok=True)
             tp.write_text(json.dumps(trace_res, indent=2) + "\n", encoding="utf-8", newline="\n")
 
-        if results_csv_path is not None:
+        rows: list[dict[str, Any]] = []
+        if results_csv_path is not None or json_output:
             from pyfiji.ext.batch import _harvest_results_table, _write_results_csv
 
             rt = analyzer.get_results_table()
             src_path = pathlib.Path(script_args[0]) if script_args else pathlib.Path("macro.ijm")
             rows = _harvest_results_table(rt, src_path, src_path.parent)
-            _write_results_csv(pathlib.Path(results_csv_path), rows)
+            if results_csv_path is not None:
+                _write_results_csv(pathlib.Path(results_csv_path), rows)
 
         if trace_res.get("error"):
             print(f"{prog}: Macro Error: {trace_res['error']}", file=sys.stderr)
@@ -539,8 +587,22 @@ def _run_batch(
             ):
                 print(f"{prog}: {hint}", file=sys.stderr)
 
+        exit_code = 0 if trace_res.get("ok") else (1 if strict or trace_res.get("error") else 0)
         if json_output:
-            print(json.dumps(trace_res, indent=2))
+            err_list = (
+                [{"kind": "TraceError", "message": str(trace_res["error"])}]
+                if trace_res.get("error")
+                else []
+            )
+            payload = {
+                **trace_res,
+                "exit_code": exit_code,
+                "results_count": len(rows),
+                "results": rows,
+                "active_image": _active_image_title(),
+                "errors": err_list,
+            }
+            print(json.dumps(payload, indent=2), file=real_stdout)
         else:
             if trace_res.get("return_value") is not None and not quiet:
                 print(trace_res["return_value"])
@@ -550,7 +612,7 @@ def _run_batch(
                     f"{len(trace_res.get('lines_visited', []))} lines",
                     file=sys.stderr,
                 )
-        return 0 if trace_res.get("ok") else (1 if strict or trace_res.get("error") else 0)
+        return exit_code
 
     prev_batch_mode = macro.batch_mode
     prev_log_listener = IJ.log_listener
@@ -594,37 +656,64 @@ def _run_batch(
 
     missing_file_err = False
     return_value: Any = None
+    script_outputs: dict[str, Any] = {}
     fatal_error: str | None = None
+    stdout_buf = io.StringIO() if json_output else None
     Interpreter.run_with_argument = _capturing_run_with_argument
     try:
-        if script_args:
-            script_path = pathlib.Path(script_args[0])
-            script_arg = script_args[1] if len(script_args) > 1 else ""
-            ran_custom_python = False
-            if script_path.suffix.lower() == ".py" and script_path.is_file():
-                code_text = script_path.read_text(encoding="utf-8", errors="replace")
-                if script_params or "#@" in code_text:
-                    from pyfiji.ext.scripting import run_fiji_python
+        with (
+            contextlib.redirect_stdout(stdout_buf)
+            if stdout_buf is not None
+            else contextlib.nullcontext()
+        ):
+            if script_args:
+                script_path = pathlib.Path(script_args[0])
+                script_arg = script_args[1] if len(script_args) > 1 else ""
+                ran_custom_python = False
+                if script_path.suffix.lower() == ".py" and script_path.is_file():
+                    code_text = script_path.read_text(encoding="utf-8", errors="replace")
+                    if script_params or "#@" in code_text:
+                        from pyfiji.ext.scripting import (
+                            parse_script_parameters,
+                            run_fiji_python,
+                        )
 
-                    res_py = run_fiji_python(code_text, arg=script_arg, params=script_params)
-                    return_value = res_py.get("return_value")
-                    for line in res_py.get("logs", ()):
-                        text = str(line)
-                        captured_logs.append(text)
-                        if not quiet and not json_output:
-                            print(text)
-                    ran_custom_python = True
-            if not ran_custom_python:
-                return_value = _run_macro_file(script_args, quiet=quiet or json_output)
-                err = IJ.last_error_message
-                if err and err.startswith("Macro or script not found:"):
-                    IJ.get_error_message()
-                    macro.reset_abort()
-                    missing_file_err = True
-        if not missing_file_err and eval_code is not None:
-            return_value = _eval_macro(eval_code, quiet=quiet or json_output)
-        if not missing_file_err and run_cmd is not None:
-            executer.run(run_cmd)                                # ImageJ.java:784-786
+                        _inputs, output_names = parse_script_parameters(code_text)
+                        prev_mr_path = Macro_Runner.file_path
+                        Macro_Runner.file_path = str(script_path)
+                        try:
+                            res_py = run_fiji_python(
+                                code_text,
+                                arg=script_arg,
+                                extra_globals={
+                                    "__file__": str(script_path),
+                                    "api": pyfiji_api,
+                                },
+                                params=script_params,
+                            )
+                        finally:
+                            Macro_Runner.file_path = prev_mr_path
+
+                        if output_names:
+                            script_outputs = {
+                                name: _json_safe_cli(res_py.get(name))
+                                for name in output_names
+                            }
+                            if not quiet and not json_output:
+                                for out_k, out_v in script_outputs.items():
+                                    print(f"{out_k}={out_v}")
+                        ran_custom_python = True
+                if not ran_custom_python:
+                    return_value = _run_macro_file(script_args, quiet=quiet or json_output)
+                    err = IJ.last_error_message
+                    if err and err.startswith("Macro or script not found:"):
+                        IJ.get_error_message()
+                        macro.reset_abort()
+                        missing_file_err = True
+            if not missing_file_err and eval_code is not None:
+                return_value = _eval_macro(eval_code, quiet=quiet or json_output)
+            if not missing_file_err and run_cmd is not None:
+                executer.run(run_cmd)                            # ImageJ.java:784-786
     except (OSError, ValueError, NotTranscribed) as exc:
         fatal_error = str(exc)
         print(f"{prog}: error: {exc}", file=sys.stderr)
@@ -642,10 +731,16 @@ def _run_batch(
                         "exit_code": 1,
                         "return_value": None,
                         "logs": captured_logs,
+                        "results_count": 0,
+                        "results": [],
+                        "outputs": script_outputs,
+                        "active_image": _active_image_title(),
                         "error": fatal_error,
+                        "errors": [{"kind": type(exc).__name__, "message": fatal_error}],
                     },
                     indent=2,
-                )
+                ),
+                file=real_stdout,
             )
         return 1
     finally:
@@ -666,10 +761,16 @@ def _run_batch(
                         "exit_code": 1,
                         "return_value": None,
                         "logs": captured_logs,
+                        "results_count": 0,
+                        "results": [],
+                        "outputs": script_outputs,
+                        "active_image": _active_image_title(),
                         "error": err_msg,
+                        "errors": [{"kind": "FileNotFoundError", "message": err_msg}],
                     },
                     indent=2,
-                )
+                ),
+                file=real_stdout,
             )
         return 1
 
@@ -684,11 +785,19 @@ def _run_batch(
         return_value = None
 
     error_summary: str | None = None
+    structured_errors: list[dict[str, Any]] = []
     if captured_errors:
         details: list[str] = []
         for exc in captured_errors:
             detail = exc.detail()
             details.append(detail)
+            structured_errors.append(
+                {
+                    "kind": type(exc).__name__,
+                    "message": detail,
+                    "line": getattr(exc, "line", None),
+                }
+            )
             print(f"{prog}: Macro Error: {detail}", file=sys.stderr)
             for hint in _format_cli_macro_diagnostics(
                 detail,
@@ -703,24 +812,22 @@ def _run_batch(
         error_summary = last_err_snapshot or (
             captured_cancels[0] if captured_cancels else "Macro aborted"
         )
+        structured_errors.append({"kind": "MacroCanceled", "message": str(error_summary)})
         if not ij_errors:
             print(f"{prog}: [aborted] {error_summary}", file=sys.stderr)
 
-    if results_csv_path is not None:
+    rows: list[dict[str, Any]] = []
+    if results_csv_path is not None or json_output:
         from pyfiji.ext.batch import _harvest_results_table, _write_results_csv
 
         rt = analyzer.get_results_table()
         src_path = pathlib.Path(script_args[0]) if script_args else pathlib.Path("macro.ijm")
         rows = _harvest_results_table(rt, src_path, src_path.parent)
-        _write_results_csv(pathlib.Path(results_csv_path), rows)
+        if results_csv_path is not None:
+            _write_results_csv(pathlib.Path(results_csv_path), rows)
 
     exit_code = 1 if (strict and (bool(captured_errors) or had_abort)) else 0
     if json_output:
-        from pyfiji.ext.batch import _harvest_results_table
-
-        rt = analyzer.get_results_table()
-        src_path = pathlib.Path(script_args[0]) if script_args else pathlib.Path("macro.ijm")
-        rows = _harvest_results_table(rt, src_path, src_path.parent)
         print(
             json.dumps(
                 {
@@ -730,10 +837,14 @@ def _run_batch(
                     "logs": captured_logs,
                     "results_count": len(rows),
                     "results": rows,
+                    "outputs": script_outputs,
+                    "active_image": _active_image_title(),
                     "error": error_summary,
+                    "errors": structured_errors,
                 },
                 indent=2,
-            )
+            ),
+            file=real_stdout,
         )
     return exit_code                                             # ImageJ.java:798
 
@@ -802,27 +913,32 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
         eval_code = sys.stdin.read()
 
     try:
-        summary = run_batch_folder(
-            args.batch_folder,
-            macro_path=macro_path,
-            eval_code=eval_code,
-            run_command=args.run,
-            macro_arg=macro_arg,
-            pattern=_opt("pattern"),
-            recursive=args.recursive,
-            out_dir=args.out_dir,
-            virtual=args.virtual,
-            continue_on_error=not args.fail_fast,
-            dry_run=args.dry_run,
-            resume=args.resume,
-            report_path=args.report,
-            qc_report_path=args.qc_report,
-            output_format=args.output_format,
-            pyramid_levels=_opt("pyramid_levels"),
-            zarr_format=_opt("zarr_format"),
-            downsample_mode=_opt("downsample_mode"),
-            **extra_kwargs,
-        )
+        with (
+            contextlib.redirect_stdout(io.StringIO())
+            if args.json
+            else contextlib.nullcontext()
+        ):
+            summary = run_batch_folder(
+                args.batch_folder,
+                macro_path=macro_path,
+                eval_code=eval_code,
+                run_command=args.run,
+                macro_arg=macro_arg,
+                pattern=_opt("pattern"),
+                recursive=args.recursive,
+                out_dir=args.out_dir,
+                virtual=args.virtual,
+                continue_on_error=not args.fail_fast,
+                dry_run=args.dry_run,
+                resume=args.resume,
+                report_path=args.report,
+                qc_report_path=args.qc_report,
+                output_format=args.output_format,
+                pyramid_levels=_opt("pyramid_levels"),
+                zarr_format=_opt("zarr_format"),
+                downsample_mode=_opt("downsample_mode"),
+                **extra_kwargs,
+            )
     except _EXPECTED_RUN_ERRORS as exc:
         print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1
@@ -842,14 +958,19 @@ def _run_pipeline_cli(args, *, prog: str = "pyfiji"):
 
     try:
         variables = parse_cli_variables(args.set) if args.set else None
-        result = run_pipeline(
-            args.pipeline,
-            variables=variables,
-            dry_run=args.dry_run,
-            report_path=args.report,
-            methods_path=args.methods,
-            quarep_report_path=args.quarep_report,
-        )
+        with (
+            contextlib.redirect_stdout(io.StringIO())
+            if args.json
+            else contextlib.nullcontext()
+        ):
+            result = run_pipeline(
+                args.pipeline,
+                variables=variables,
+                dry_run=args.dry_run,
+                report_path=args.report,
+                methods_path=args.methods,
+                quarep_report_path=args.quarep_report,
+            )
     except _EXPECTED_RUN_ERRORS as exc:
         print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1

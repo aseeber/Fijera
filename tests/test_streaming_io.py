@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import gzip
+import http.server
 import io
 import json
 import pathlib
 import subprocess
 import sys
+import threading
 import tracemalloc
 import types
 import xml.etree.ElementTree as ET
@@ -562,16 +564,16 @@ def test_zarr_virtual_stack_missing_chunks_and_rgb_and_external_fallback(
         assert np.array_equal(api.to_numpy(imp_rgb), rgb)
 
     # Unsupported codec with mocked external zarr fallback (must slice chunks lazily, never np.asarray(root))
-    blosc_store = tmp_path / "blosc.zarr"
-    blosc_store.mkdir()
-    (blosc_store / ".zarray").write_text(
+    zfp_store = tmp_path / "zfp.zarr"
+    zfp_store.mkdir()
+    (zfp_store / ".zarray").write_text(
         json.dumps(
             {
                 "zarr_format": 2,
                 "shape": [2, 6, 8],
                 "chunks": [1, 3, 4],
                 "dtype": "<u2",
-                "compressor": {"id": "blosc"},
+                "compressor": {"id": "zfp"},
                 "filters": None,
                 "fill_value": 0,
                 "order": "C",
@@ -600,11 +602,85 @@ def test_zarr_virtual_stack_missing_chunks_and_rgb_and_external_fallback(
     mock_zarr.open = lambda _path, mode="r": _MockZarrArray()  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "zarr", mock_zarr)
 
-    with open_virtual_zarr(blosc_store, cache_size=4) as imp_ext:
+    with open_virtual_zarr(zfp_store, cache_size=4) as imp_ext:
         assert sliced_requests == []
         p0 = imp_ext.planes.plane(0, 0, 0)
         assert np.array_equal(p0, backing[0])
         assert len(sliced_requests) == 4  # 1 * 2 * 2 chunks only for z=0
+
+
+def test_open_virtual_zarr_over_http_url_lazy_chunks_and_lru(tmp_path: pathlib.Path) -> None:
+    """`open_virtual_zarr` over HTTP reads only metadata on open and fetches intersecting chunks lazily."""
+    vol = np.arange(3 * 8 * 10, dtype=np.uint16).reshape(3, 8, 10)
+    store_root = tmp_path / "srv"
+    _make_v2_zarr(
+        store_root / "sample.ome.zarr",
+        vol,
+        chunks=(1, 4, 5),
+        axes_meta=[
+            {"name": "z", "type": "space", "unit": "micrometer"},
+            {"name": "y", "type": "space", "unit": "micrometer"},
+            {"name": "x", "type": "space", "unit": "micrometer"},
+        ],
+        scale=[2.0, 0.5, 0.5],
+        compressor={"id": "zlib", "level": 3},
+    )
+
+    requested_paths: list[str] = []
+
+    class _Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, directory=str(store_root), **kwargs)
+
+        def do_GET(self) -> None:
+            requested_paths.append(self.path)
+            super().do_GET()
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        url = f"http://127.0.0.1:{port}/sample.ome.zarr"
+        with open_virtual_zarr(url, level=0, cache_size=4) as imp:
+            assert isinstance(imp, VirtualImagePlus)
+            assert isinstance(imp.planes, ZarrVirtualStack)
+            assert imp.is_virtual() is True
+            assert (imp.width, imp.height, imp.n_slices) == (10, 8, 3)
+            assert imp.calibration.pixel_width == pytest.approx(0.5)
+            assert imp.calibration.pixel_depth == pytest.approx(2.0)
+
+            # Only JSON metadata files should be requested at open; zero chunk files fetched.
+            assert requested_paths
+            assert all(
+                p.endswith((".zgroup", ".zarray", ".zattrs", "zarr.json"))
+                for p in requested_paths
+            ), f"Unexpected non-metadata GETs on open: {requested_paths}"
+
+            requested_paths.clear()
+            p1 = imp.planes.plane(0, 1, 0)
+            assert np.array_equal(p1, vol[1])
+            assert sorted(requested_paths) == [
+                "/sample.ome.zarr/0/1.0.0",
+                "/sample.ome.zarr/0/1.0.1",
+                "/sample.ome.zarr/0/1.1.0",
+                "/sample.ome.zarr/0/1.1.1",
+            ]
+            assert imp.planes.cache_misses == 4
+
+            # Second access to plane z=1 hits LRU cache with zero HTTP requests.
+            requested_paths.clear()
+            p1_cached = imp.planes.plane(0, 1, 0)
+            assert np.array_equal(p1_cached, vol[1])
+            assert requested_paths == []
+            assert imp.planes.cache_hits == 4
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
 
 
 def test_virtual_stack_and_writers_import_zero_qt() -> None:
