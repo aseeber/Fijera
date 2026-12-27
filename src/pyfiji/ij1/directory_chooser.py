@@ -98,7 +98,10 @@ doing nothing, met from inside a `try`.
 
 NOT TRANSCRIBED
 ===============
-* `getDirectoryUsingFileDialog` (`:97-115`) — the macOS arm, `MAC_FILE_DIALOG_ABSENT`.
+* `System.setProperty("apple.awt.fileDialogForDirectories", ...)` (`:100`, `:113`) inside
+  `getDirectoryUsingFileDialog` — an Apple AWT peer hint with no Python/Qt counterpart;
+  `ij1/system_properties.py` answers reads and has no setter, and Qt's native folder picker
+  is already `QFileDialog.getExistingDirectory`.
 * `chooser.setDragEnabled(true)` and `new DragAndDropHandler(chooser)` (`:46-47`, `:76-77`)
   — dropping a folder *onto* the chooser. `ij1/drag_and_drop.py` is `ij.plugin.DragAndDrop`,
   the application-window target, and this is a different class of ij1's that this port has no
@@ -108,7 +111,7 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import ij as ij_module, macro, open_dialog, recorder
+from pyfiji.ij1 import ij as ij_module, macro, open_dialog, prefs, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -127,20 +130,6 @@ APPROVE_BUTTON_TEXT = "Select"
 #: so this constant has no reader in `ui/` and is here because the mode is the class's one
 #: idea — `ij1/open_dialog.py` and `ij1/save_dialog.py` differ from it by nothing else.
 DIRECTORIES_ONLY = 1
-
-#: `:97-115`, the arm taken when `IJ.isMacOSX() && !Prefs.useJFileChooser` (`:19-20`).
-#: **Unreachable under [ADR 0001](../../../docs/adr/0001-fidelity-target.md)**, whose target
-#: is Windows, which is why this is a sentence and not a `MENU_GAPS` entry: a name in the
-#: mechanism queue with no row behind it is dead vocabulary (`batch_converter.CONVERSION_ABSENT`'s
-#: rule). It is the same shape `open_dialog.j_open` carries one arm over — there the fork is a
-#: preference and here it is the platform, and both are measured false on this desktop.
-MAC_FILE_DIALOG_ABSENT = (
-    "DirectoryChooser.getDirectoryUsingFileDialog (:97-115), the macOS arm, which picks a "
-    "folder by setting the apple.awt.fileDialogForDirectories system property and then "
-    "opening an ordinary OpenDialog (:100, :105). ij1/system_properties.py answers reads and "
-    "has no setter at all, and the property it would set is one only Apple's AWT peer "
-    "consults -- so there is nothing on this platform for a write to reach. ADR 0001 pins "
-    "the target to Windows, where IJ.isMacOSX() is false and this method has no caller")
 
 #: `:152-167` — `Recorder.recordPath` at `:121-122` is wired in `get_directory`.
 
@@ -221,7 +210,7 @@ class DirectoryChooser:
         self.directory = None                                     # :13
         self.title = title                                        # :18
         # `:19-20` in Java routes macOS to AWT's `apple.awt.fileDialogForDirectories` hack
-        # (`_get_directory_using_file_dialog`, preserved below for provenance). In Qt,
+        # (`_get_directory_using_file_dialog`, transcribed below for provenance). In Qt,
         # `QFileDialog.getExistingDirectory` is already the native folder picker on macOS,
         # Linux, and Windows alike, so all platforms take the macro + `_choose` seam.
         macro_options = macro.get_options()                       # :22
@@ -236,14 +225,64 @@ class DirectoryChooser:
             IJ.show_status("")                                    # :31
 
     def _get_directory_using_file_dialog(self, title):
-        """getDirectoryUsingFileDialog, DirectoryChooser.java:97-115 — `MAC_FILE_DIALOG_ABSENT`.
+        """getDirectoryUsingFileDialog, DirectoryChooser.java:97-115 — the macOS FileDialog arm.
 
-        Unreachable on ADR 0001's platform: the only caller is `:20`, under
-        `IJ.isMacOSX()`. Written as a method rather than inlined into the constructor's dead
-        branch so that the branch reads as ij1's two-arm fork and not as a guard PyFiji
-        invented.
+            boolean saveUseJFC = Prefs.useJFileChooser;
+            Prefs.useJFileChooser = false;
+            System.setProperty("apple.awt.fileDialogForDirectories", "true");
+            String dir = OpenDialog.getDefaultDirectory();
+            ...
+            OpenDialog od = new OpenDialog(title, dir, null);
+            String odDir = od.getDirectory();
+            if (odDir==null)
+                directory = null;
+            else {
+                directory = odDir + od.getFileName() + "/";
+                OpenDialog.setDefaultDirectory(directory);
+            }
+            System.setProperty("apple.awt.fileDialogForDirectories", "false");
+            Prefs.useJFileChooser = saveUseJFC;
+
+        `DirectoryChooser.__init__` routes all platforms through `_choose` because Qt's
+        `QFileDialog.getExistingDirectory` is already the native folder picker on macOS,
+        Linux, and Windows alike; this method transcribes `:97-115` for direct callers and
+        provenance.
+
+        `System.setProperty("apple.awt.fileDialogForDirectories", ...)` (`:100`, `:113`) is
+        an Apple AWT peer hint with no Python/Qt counterpart (`ij1/system_properties.py`
+        has no setter), and `IJ.debugMode` (`:103-104`) has no flag here.
+        `Prefs.useJFileChooser` is restored in a `finally` so an exception from `OpenDialog`
+        cannot leave bit 5 cleared.
         """
-        raise NotTranscribed(f"PyFiji has no {MAC_FILE_DIALOG_ABSENT} yet")
+        save_use_jfc = prefs.bit(prefs.JFILE_CHOOSER_BIT)         # :98
+        prefs.set(                                                # :99
+            prefs.OPTIONS,
+            prefs.get(prefs.OPTIONS) & ~prefs.JFILE_CHOOSER_BIT.mask,
+        )
+        # :100 (`System.setProperty("apple.awt.fileDialogForDirectories", "true")`):
+        # Apple AWT peer hint with no Python/Qt counterpart.
+        try:
+            dir_ = open_dialog.get_default_directory()            # :101
+            # :102-104: `IJ.debugMode` log omitted — `ij1/ij.py` has no `debugMode`.
+            od = open_dialog.OpenDialog.with_default_dir(         # :105
+                title, dir_, None)
+            od_dir = od.get_directory()                           # :106
+            if od_dir is None:                                    # :107
+                self.directory = None                             # :108
+            else:                                                 # :109
+                od_name = od.get_file_name()                      # :110
+                self.directory = (                                # :110
+                    od_dir + ("null" if od_name is None else od_name) + "/"
+                )
+                open_dialog.set_default_directory(self.directory)  # :111
+        finally:
+            # :113 (`System.setProperty("apple.awt.fileDialogForDirectories", "false")`):
+            # Apple AWT peer hint with no Python/Qt counterpart.
+            word = prefs.get(prefs.OPTIONS)                       # :114
+            if save_use_jfc:                                      # :114
+                prefs.set(prefs.OPTIONS, word | prefs.JFILE_CHOOSER_BIT.mask)
+            else:
+                prefs.set(prefs.OPTIONS, word & ~prefs.JFILE_CHOOSER_BIT.mask)
 
     def _choose(self, title):
         """getDirectoryUsingJFileChooser*, DirectoryChooser.java:37-66 **and** :69-94.

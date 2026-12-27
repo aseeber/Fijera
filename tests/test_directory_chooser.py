@@ -61,9 +61,11 @@ def _clean(sample_row_state):
     there too; cleared here as well so a test can read it mid-file.
     """
     saved = directory_chooser.show_listener
+    saved_open = open_dialog.show_listener
     open_dialog.reset()
     yield
     directory_chooser.show_listener = saved
+    open_dialog.show_listener = saved_open
     open_dialog.reset()
     IJ.statuses.clear()
 
@@ -142,24 +144,178 @@ def test_the_status_bar_is_set_and_cleared_around_the_dialog_on_every_path(asked
     assert IJ.statuses == [TITLE, ""]
 
 
-def test_the_mac_arm_is_named_and_unreachable_on_this_platform(asked):
-    """`:19-20` and `:97-115`, `MAC_FILE_DIALOG_ABSENT`.
+def test_the_mac_file_dialog_arm_reads_macro_options_and_updates_default_dir(monkeypatch):
+    """`:97-115` via macro options — 3-arg `OpenDialog(title, dir, null)` (`:105`).
 
-    ADR 0001 pins the target to Windows, so `IJ.isMacOSX()` is false and the else is the only
-    arm a session takes. The method is written out rather than inlined into a dead branch so
-    the branch reads as ij1's two-arm fork; this drives it directly, which is the only way to
-    reach it and the reason it is a method at all.
-
-    **`Prefs.useJFileChooser` is the second term and is measured false too** — #61 measured
-    that at the `OpenDialog` fork — so ij1 on a Mac would take this arm as well. One pin for
-    both halves of `IJ.isMacOSX() && !Prefs.useJFileChooser`.
+    `OpenDialog.with_default_dir` looks up the title key only (no `path=` fallback),
+    decodes the path into `(dir, name)`, and `_get_directory_using_file_dialog` writes
+    `odDir + od.getFileName() + "/"` into both `self.directory` and
+    `OpenDialog.setDefaultDirectory` (`:110-111`). An empty file name (from a trailing
+    slash) concatenates as `""`, never `"null"`.
     """
-    assert IJ.is_mac_osx() is False
-    assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is False
-    chooser = directory_chooser.DirectoryChooser(TITLE)
-    with pytest.raises(NotTranscribed) as caught:
+    calls = []
+
+    def listener(title, path, file_name):
+        calls.append((title, path, file_name))
+        return ("/fallback/", "picked")
+
+    monkeypatch.setattr(open_dialog, "show_listener", listener)
+    chooser = directory_chooser.DirectoryChooser.__new__(
+        directory_chooser.DirectoryChooser)
+    chooser.directory = None
+    chooser.title = TITLE
+
+    macro.set_options("choose=[/Users/alice/projects] ")
+    try:
         chooser._get_directory_using_file_dialog(TITLE)
-    assert directory_chooser.MAC_FILE_DIALOG_ABSENT in str(caught.value)
+    finally:
+        macro.set_options(None)
+    assert calls == [], "matching macro title key skips OpenDialog listener"
+    assert chooser.get_directory() == "/Users/alice/projects/"
+    assert open_dialog.get_default_directory() == "/Users/alice/projects/"
+
+    # Trailing slash decodes to name="" (not None): Java concatenates "" rather than "null".
+    macro.set_options("choose=[/Users/alice/projects/] ")
+    try:
+        chooser._get_directory_using_file_dialog(TITLE)
+    finally:
+        macro.set_options(None)
+    assert calls == []
+    assert chooser.get_directory() == "/Users/alice/projects//"
+    assert open_dialog.get_default_directory() == "/Users/alice/projects//"
+
+    # 3-arg OpenDialog has no `path=` fallback, so `path=` falls through to the listener.
+    open_dialog.reset()
+    macro.set_options("path=/Users/alice/ignored ")
+    try:
+        chooser._get_directory_using_file_dialog(TITLE)
+    finally:
+        macro.set_options(None)
+    assert calls == [(TITLE, None, None)]
+    assert chooser.get_directory() == "/fallback/picked/"
+    assert open_dialog.get_default_directory() == "/fallback/picked/"
+
+
+def test_the_mac_file_dialog_arm_handles_accept_cancel_and_null_file(monkeypatch):
+    """`:101-112` via `open_dialog.show_listener`: accept, cancel, and null file name.
+
+    On accept, `self.directory` is `odDir + od.getFileName() + "/"` and
+    `OpenDialog.setDefaultDirectory` stores it (`:110-111`). On cancel (`odDir is None`),
+    `self.directory` becomes `None` and the stored default directory is untouched (`:107-108`).
+    When `odDir` is non-null and `od.getFileName()` is `None`, Java string concatenation
+    writes `"null"` (`:110`).
+    """
+    calls = []
+    answer: dict = {"value": ("/Users/alice/", "images")}
+
+    def listener(title, path, file_name):
+        calls.append((title, path, file_name))
+        return answer["value"]
+
+    monkeypatch.setattr(open_dialog, "show_listener", listener)
+    chooser = directory_chooser.DirectoryChooser.__new__(
+        directory_chooser.DirectoryChooser)
+    chooser.directory = None
+    chooser.title = TITLE
+
+    # Accept: passes current default directory into 3-arg OpenDialog and updates statics.
+    open_dialog.set_default_directory(str(ROOT))
+    expected_start = open_dialog.get_default_directory()
+    chooser._get_directory_using_file_dialog(TITLE)
+    assert calls == [(TITLE, expected_start, None)]
+    assert chooser.get_directory() == "/Users/alice/images/"
+    assert open_dialog.get_default_directory() == "/Users/alice/images/"
+    assert open_dialog.get_last_directory() == "/Users/alice/"
+    assert open_dialog.get_last_name() == "images"
+
+    # Cancel: clears self.directory to None and leaves default directory untouched.
+    open_dialog.set_default_directory(str(ROOT))
+    before_cancel = open_dialog.get_default_directory()
+    answer["value"] = None
+    chooser._get_directory_using_file_dialog(TITLE)
+    assert chooser.get_directory() is None
+    assert open_dialog.get_default_directory() == before_cancel
+
+    # Non-null dir with None file name: Java `odDir + null + "/"` -> `"null"`.
+    answer["value"] = ("/Users/alice/", None)
+    chooser._get_directory_using_file_dialog(TITLE)
+    assert chooser.get_directory() == "/Users/alice/null/"
+    assert open_dialog.get_default_directory() == "/Users/alice/null/"
+
+
+def test_the_mac_file_dialog_arm_clears_and_restores_jfile_chooser_bit(monkeypatch):
+    """`:98-99` and `:114` — `Prefs.useJFileChooser` is cleared for `OpenDialog` and
+    restored in `finally`, even when the dialog raises.
+
+    Clearing bit 5 is load-bearing: with `JFILE_CHOOSER_BIT` set before the call,
+    `OpenDialog.with_default_dir` would otherwise take `j_open` (`OpenDialog.java:74-75`)
+    instead of `_open`. Both `True` and `False` starting states are restored verbatim
+    without disturbing any other bit in `prefs.OPTIONS`.
+    """
+    saved_options = prefs.get(prefs.OPTIONS)
+    chooser = directory_chooser.DirectoryChooser.__new__(
+        directory_chooser.DirectoryChooser)
+    chooser.directory = None
+    chooser.title = TITLE
+
+    try:
+        # 1. Starting True: cleared during OpenDialog, restored to True on success.
+        with_jfc = saved_options | prefs.JFILE_CHOOSER_BIT.mask
+        prefs.set(prefs.OPTIONS, with_jfc)
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is True
+
+        seen_bits = []
+
+        def accept_listener(title, path, file_name):
+            seen_bits.append(prefs.bit(prefs.JFILE_CHOOSER_BIT))
+            return ("/tmp/", "ok")
+
+        monkeypatch.setattr(open_dialog, "show_listener", accept_listener)
+        chooser._get_directory_using_file_dialog(TITLE)
+        assert seen_bits == [False]
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is True
+        assert prefs.get(prefs.OPTIONS) == with_jfc
+        assert chooser.get_directory() == "/tmp/ok/"
+
+        # 2. Starting True: restored to True even when the listener raises.
+        def explode_listener(title, path, file_name):
+            seen_bits.append(prefs.bit(prefs.JFILE_CHOOSER_BIT))
+            raise RuntimeError("dialog failed")
+
+        monkeypatch.setattr(open_dialog, "show_listener", explode_listener)
+        with pytest.raises(RuntimeError, match="dialog failed"):
+            chooser._get_directory_using_file_dialog(TITLE)
+        assert seen_bits == [False, False]
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is True
+        assert prefs.get(prefs.OPTIONS) == with_jfc
+
+        # 3. Starting True with no listener installed: hits OpenDialog._open (not j_open)
+        #    and still restores bit 5 on NotTranscribed.
+        monkeypatch.setattr(open_dialog, "show_listener", None)
+        with pytest.raises(NotTranscribed) as caught:
+            chooser._get_directory_using_file_dialog(TITLE)
+        assert "jOpen" not in str(caught.value)
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is True
+        assert prefs.get(prefs.OPTIONS) == with_jfc
+
+        # 4. Starting False: restored to False even if the listener flips the bit on.
+        without_jfc = saved_options & ~prefs.JFILE_CHOOSER_BIT.mask
+        prefs.set(prefs.OPTIONS, without_jfc)
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is False
+
+        def flip_listener(title, path, file_name):
+            prefs.set(
+                prefs.OPTIONS,
+                prefs.get(prefs.OPTIONS) | prefs.JFILE_CHOOSER_BIT.mask,
+            )
+            return ("/tmp/", "flipped")
+
+        monkeypatch.setattr(open_dialog, "show_listener", flip_listener)
+        chooser._get_directory_using_file_dialog(TITLE)
+        assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is False
+        assert prefs.get(prefs.OPTIONS) == without_jfc
+    finally:
+        prefs.set(prefs.OPTIONS, saved_options)
 
 
 # ===========================================================================
