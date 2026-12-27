@@ -20,9 +20,10 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import itertools
 import math
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -56,6 +57,7 @@ from pyfiji.ij1.lut import Lut, grayscale
 
 __all__ = [
     "OrthoSlices",
+    "apply_tiled",
     "compose_ortho_view",
     "depth_coded_projection",
     "extract_ortho_slices",
@@ -2397,6 +2399,186 @@ def _reduce_hyperstack_axis(
         return np.expand_dims(out_flat.reshape(out_shape), axis=proj_axis)
 
 
+def _reduce_virtual_hyperstack(
+    imp: ImagePlus,
+    ax_lower: str,
+    meth_lower: str,
+    s_idx: int,
+    e_idx: int,
+) -> tuple[np.ndarray, int]:
+    """Stream `imp.planes.plane(t, z, c)` slice-by-slice in O(1) plane RAM for `project_hyperstack`."""
+    planes = imp.planes
+    n_t, n_z, n_c, h, w = planes.shape
+    plane_dtype = np.dtype(planes.dtype)
+    new_n_t = n_t if ax_lower == "z" else 1
+    new_n_z = 1 if ax_lower == "z" else n_z
+    k_len = e_idx - s_idx
+
+    def _get_plane(t_out: int, z_out: int, c_idx: int, k_idx: int) -> np.ndarray:
+        if ax_lower == "z":
+            return np.asarray(planes.plane(t_out, k_idx, c_idx))
+        return np.asarray(planes.plane(k_idx, z_out, c_idx))
+
+    if imp.image_type == COLOR_RGB:
+        if meth_lower in ("max", "min", "mean"):
+            out_5d = np.empty((new_n_t, new_n_z, 1, h, w), dtype=np.uint32)
+            for t_out in range(new_n_t):
+                for z_out in range(new_n_z):
+                    if meth_lower == "mean":
+                        acc_f = np.zeros((h, w, 3), dtype=np.float64)
+                        for k_idx in range(s_idx, e_idx):
+                            acc_f += _unpack_rgb_view(_get_plane(t_out, z_out, 0, k_idx))
+                        res_u8 = _cast_to_dtype(acc_f / float(k_len), np.dtype(np.uint8))
+                    else:
+                        acc_u8 = _unpack_rgb_view(_get_plane(t_out, z_out, 0, s_idx)).copy()
+                        op = np.maximum if meth_lower == "max" else np.minimum
+                        for k_idx in range(s_idx + 1, e_idx):
+                            op(acc_u8, _unpack_rgb_view(_get_plane(t_out, z_out, 0, k_idx)), out=acc_u8)
+                        res_u8 = acc_u8
+                    out_5d[t_out, z_out, 0] = color_processor.pack_rgb(res_u8)
+            return out_5d, COLOR_RGB
+
+        if meth_lower in ("sum", "std"):
+            out_5d = np.empty((new_n_t, new_n_z, 1, h, w), dtype=np.float32)
+            for t_out in range(new_n_t):
+                for z_out in range(new_n_z):
+                    if meth_lower == "sum":
+                        acc_s = np.zeros((h, w), dtype=np.float64)
+                        for k_idx in range(s_idx, e_idx):
+                            rgb = _unpack_rgb_view(_get_plane(t_out, z_out, 0, k_idx)).astype(np.float64)
+                            acc_s += 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+                        out_5d[t_out, z_out, 0] = acc_s.astype(np.float32)
+                    else:
+                        mean_arr = np.zeros((h, w), dtype=np.float64)
+                        m2_arr = np.zeros((h, w), dtype=np.float64)
+                        for step, k_idx in enumerate(range(s_idx, e_idx), start=1):
+                            rgb = _unpack_rgb_view(_get_plane(t_out, z_out, 0, k_idx)).astype(np.float64)
+                            lum = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+                            delta = lum - mean_arr
+                            mean_arr += delta / float(step)
+                            m2_arr += delta * (lum - mean_arr)
+                        out_5d[t_out, z_out, 0] = np.sqrt(
+                            np.maximum(m2_arr / float(k_len), 0.0)
+                        ).astype(np.float32)
+            return out_5d, GRAY32
+
+        # "median" on COLOR_RGB: materialize only the projected slice stack per (t_out, z_out).
+        out_5d = np.empty((new_n_t, new_n_z, 1, h, w), dtype=np.uint32)
+        for t_out in range(new_n_t):
+            for z_out in range(new_n_z):
+                stack_rgb = np.empty((k_len, h, w, 3), dtype=np.uint8)
+                for idx_k, k_idx in enumerate(range(s_idx, e_idx)):
+                    stack_rgb[idx_k] = _unpack_rgb_view(_get_plane(t_out, z_out, 0, k_idx))
+                ch_res = [
+                    _cast_to_dtype(
+                        _reduce_hyperstack_axis(stack_rgb[..., ch], 0, "median")[0],
+                        np.dtype(np.uint8),
+                    )
+                    for ch in range(3)
+                ]
+                out_5d[t_out, z_out, 0] = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+        return out_5d, COLOR_RGB
+
+    is_int = np.issubdtype(plane_dtype, np.integer)
+    if meth_lower in ("max", "min"):
+        out_dtype = plane_dtype
+        out_type = imp.image_type
+    else:
+        out_dtype = np.dtype(np.float32)
+        out_type = GRAY32
+
+    out_5d = np.empty((new_n_t, new_n_z, n_c, h, w), dtype=out_dtype)
+    with np.errstate(all="ignore"):
+        for t_out in range(new_n_t):
+            for z_out in range(new_n_z):
+                for c_idx in range(n_c):
+                    if meth_lower == "median":
+                        stack_k = np.empty((k_len, h, w), dtype=plane_dtype)
+                        for idx_k, k_idx in enumerate(range(s_idx, e_idx)):
+                            stack_k[idx_k] = _get_plane(t_out, z_out, c_idx, k_idx)
+                        out_5d[t_out, z_out, c_idx] = _reduce_hyperstack_axis(
+                            stack_k, 0, "median"
+                        )[0]
+                    elif meth_lower in ("max", "min"):
+                        if is_int:
+                            acc = _get_plane(t_out, z_out, c_idx, s_idx).copy()
+                            op = np.maximum if meth_lower == "max" else np.minimum
+                            for k_idx in range(s_idx + 1, e_idx):
+                                op(acc, _get_plane(t_out, z_out, c_idx, k_idx), out=acc)
+                            out_5d[t_out, z_out, c_idx] = acc
+                        else:
+                            acc_f = np.full((h, w), np.float32(np.nan), dtype=np.float32)
+                            any_valid = np.zeros((h, w), dtype=bool)
+                            op = np.maximum if meth_lower == "max" else np.minimum
+                            for k_idx in range(s_idx, e_idx):
+                                cur = _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float32, copy=False)
+                                valid = ~np.isnan(cur)
+                                if not np.any(valid):
+                                    continue
+                                first_m = valid & ~any_valid
+                                update_m = valid & any_valid
+                                if np.any(first_m):
+                                    acc_f[first_m] = cur[first_m]
+                                if np.any(update_m):
+                                    acc_f[update_m] = op(acc_f[update_m], cur[update_m])
+                                any_valid |= valid
+                            out_5d[t_out, z_out, c_idx] = acc_f
+                    elif meth_lower == "sum":
+                        sum_acc = np.zeros((h, w), dtype=np.float64)
+                        for k_idx in range(s_idx, e_idx):
+                            cur = _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float64, copy=False)
+                            if is_int:
+                                sum_acc += cur
+                            else:
+                                sum_acc += np.where(np.isnan(cur), 0.0, cur)
+                        out_5d[t_out, z_out, c_idx] = sum_acc.astype(np.float32)
+                    elif meth_lower == "mean":
+                        sum_acc = np.zeros((h, w), dtype=np.float64)
+                        if is_int:
+                            for k_idx in range(s_idx, e_idx):
+                                sum_acc += _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float64, copy=False)
+                            out_5d[t_out, z_out, c_idx] = (sum_acc / float(k_len)).astype(np.float32)
+                        else:
+                            count_arr = np.zeros((h, w), dtype=np.int64)
+                            for k_idx in range(s_idx, e_idx):
+                                cur = _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float64, copy=False)
+                                valid = ~np.isnan(cur)
+                                count_arr += valid
+                                sum_acc += np.where(valid, cur, 0.0)
+                            res = np.where(count_arr > 0, sum_acc / np.maximum(count_arr, 1), np.nan)
+                            out_5d[t_out, z_out, c_idx] = res.astype(np.float32)
+                    else:  # "std" via Welford online accumulation
+                        mean_arr = np.zeros((h, w), dtype=np.float64)
+                        m2_arr = np.zeros((h, w), dtype=np.float64)
+                        if is_int:
+                            for step, k_idx in enumerate(range(s_idx, e_idx), start=1):
+                                cur = _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float64, copy=False)
+                                delta = cur - mean_arr
+                                mean_arr += delta / float(step)
+                                m2_arr += delta * (cur - mean_arr)
+                            out_5d[t_out, z_out, c_idx] = np.sqrt(
+                                np.maximum(m2_arr / float(k_len), 0.0)
+                            ).astype(np.float32)
+                        else:
+                            count_arr = np.zeros((h, w), dtype=np.int64)
+                            for k_idx in range(s_idx, e_idx):
+                                cur = _get_plane(t_out, z_out, c_idx, k_idx).astype(np.float64, copy=False)
+                                valid = ~np.isnan(cur)
+                                if not np.any(valid):
+                                    continue
+                                x_val = np.where(valid, cur, 0.0)
+                                count_arr += valid
+                                inv_c = 1.0 / np.maximum(count_arr, 1)
+                                delta = np.where(valid, x_val - mean_arr, 0.0)
+                                mean_arr += delta * inv_c
+                                delta2 = np.where(valid, x_val - mean_arr, 0.0)
+                                m2_arr += delta * delta2
+                            var_arr = m2_arr / np.maximum(count_arr, 1)
+                            res = np.where(count_arr > 0, np.sqrt(np.maximum(var_arr, 0.0)), np.nan)
+                            out_5d[t_out, z_out, c_idx] = res.astype(np.float32)
+    return out_5d, out_type
+
+
 def project_hyperstack(
     imp: ImagePlus,
     *,
@@ -2423,8 +2605,7 @@ def project_hyperstack(
         ):
             raise ValueError(f"{b_name} must be an integer or None; got {b_val!r}")
 
-    arr5d = _planes_to_5d(imp)
-    n_t, n_z, n_c, _, _ = arr5d.shape
+    n_t, n_z, n_c, _, _ = imp.planes.shape
     ax_len = n_z if ax_lower == "z" else n_t
     proj_axis = 1 if ax_lower == "z" else 0
 
@@ -2436,55 +2617,69 @@ def project_hyperstack(
             f"Empty projection range [{start}:{stop}] for axis '{ax_lower}' of length {ax_len}"
         )
 
-    sub = arr5d[:, s_idx:e_idx, :, :, :] if ax_lower == "z" else arr5d[s_idx:e_idx, :, :, :, :]
+    if imp.image_type == COLOR_RGB and n_c != 1:
+        raise ValueError(
+            f"COLOR_RGB image with n_channels={n_c} != 1 cannot be projected"
+        )
+
     out_title = f"Project_{meth_lower}_{imp.title}" if imp.title else f"Project_{meth_lower}"
 
-    if imp.image_type == COLOR_RGB:
-        if n_c != 1:
-            raise ValueError(
-                f"COLOR_RGB image with n_channels={n_c} != 1 cannot be projected"
-            )
-        rgb_u8 = _unpack_rgb_view(sub[:, :, 0, :, :])  # (T, Z, H, W, 3)
-        if meth_lower in ("max", "min", "mean", "median"):
-            ch_res = [
-                _cast_to_dtype(
-                    _reduce_hyperstack_axis(rgb_u8[..., ch], proj_axis, meth_lower),
-                    np.dtype(np.uint8),
-                )
-                for ch in range(3)
-            ]
-            packed = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
-            out_5d = packed[:, :, np.newaxis, :, :]
-            out_type = COLOR_RGB
+    if imp.planes.is_virtual():
+        out_5d, out_type = _reduce_virtual_hyperstack(imp, ax_lower, meth_lower, s_idx, e_idx)
+        dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
+        _clone_calibration(imp, dst)
+        _copy_non_channel_props(imp, dst)
+        if imp.image_type == COLOR_RGB:
+            ome_parts = _read_ome_channel_names(imp)
+            if ome_parts is not None and out_type == COLOR_RGB:
+                dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
+            return dst
+    else:
+        arr5d = _planes_to_5d(imp)
+        sub = arr5d[:, s_idx:e_idx, :, :, :] if ax_lower == "z" else arr5d[s_idx:e_idx, :, :, :, :]
+
+        if imp.image_type == COLOR_RGB:
+            rgb_u8 = _unpack_rgb_view(sub[:, :, 0, :, :])  # (T, Z, H, W, 3)
+            if meth_lower in ("max", "min", "mean", "median"):
+                ch_res = [
+                    _cast_to_dtype(
+                        _reduce_hyperstack_axis(rgb_u8[..., ch], proj_axis, meth_lower),
+                        np.dtype(np.uint8),
+                    )
+                    for ch in range(3)
+                ]
+                packed = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+                out_5d = packed[:, :, np.newaxis, :, :]
+                out_type = COLOR_RGB
+            else:
+                with np.errstate(all="ignore"):
+                    lum = (
+                        0.299 * rgb_u8[..., 0].astype(np.float64)
+                        + 0.587 * rgb_u8[..., 1].astype(np.float64)
+                        + 0.114 * rgb_u8[..., 2].astype(np.float64)
+                    )
+                out_5d = _reduce_hyperstack_axis(lum, proj_axis, meth_lower)[:, :, np.newaxis, :, :]
+                out_type = GRAY32
+
+            dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
+            _clone_calibration(imp, dst)
+            _copy_non_channel_props(imp, dst)
+            ome_parts = _read_ome_channel_names(imp)
+            if ome_parts is not None and out_type == COLOR_RGB:
+                dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
+            return dst
+
+        out_5d = _reduce_hyperstack_axis(sub, proj_axis, meth_lower)
+        if meth_lower in ("max", "min"):
+            out_5d = out_5d.astype(arr5d.dtype, copy=False)
+            out_type = imp.image_type
         else:
-            with np.errstate(all="ignore"):
-                lum = (
-                    0.299 * rgb_u8[..., 0].astype(np.float64)
-                    + 0.587 * rgb_u8[..., 1].astype(np.float64)
-                    + 0.114 * rgb_u8[..., 2].astype(np.float64)
-                )
-            out_5d = _reduce_hyperstack_axis(lum, proj_axis, meth_lower)[:, :, np.newaxis, :, :]
+            out_5d = out_5d.astype(np.float32, copy=False)
             out_type = GRAY32
 
         dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
         _clone_calibration(imp, dst)
         _copy_non_channel_props(imp, dst)
-        ome_parts = _read_ome_channel_names(imp)
-        if ome_parts is not None and out_type == COLOR_RGB:
-            dst.set_prop("OME.ChannelNames", "\n".join(ome_parts))
-        return dst
-
-    out_5d = _reduce_hyperstack_axis(sub, proj_axis, meth_lower)
-    if meth_lower in ("max", "min"):
-        out_5d = out_5d.astype(arr5d.dtype, copy=False)
-        out_type = imp.image_type
-    else:
-        out_5d = out_5d.astype(np.float32, copy=False)
-        out_type = GRAY32
-
-    dst = ImagePlus(out_title, ArrayPlanes(out_5d), image_type=out_type)
-    _clone_calibration(imp, dst)
-    _copy_non_channel_props(imp, dst)
 
     new_n_t, new_n_z, new_n_c = out_5d.shape[:3]
     preserved_luts = [lut.copy() for lut in imp.luts]
@@ -2527,3 +2722,248 @@ def project_hyperstack(
             ]
 
     return dst
+
+
+def _normalize_tile_spec(
+    value: int | Sequence[int],
+    ndim: int,
+    name: str,
+    *,
+    minimum: int,
+) -> tuple[int, ...]:
+    """Normalize a scalar or `ndim`-tuple integer tiling parameter."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} cannot be a boolean; got {value!r}")
+    if isinstance(value, (int, np.integer)):
+        iv = _validate_int_scalar(value, name, minimum=minimum)
+        return (iv,) * ndim
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ValueError(f"{name} must be an int or {ndim}-element sequence; got {value!r}")
+    if len(value) != ndim:
+        raise ValueError(f"{name} must have {ndim} elements for {ndim}D input; got {value!r}")
+    return tuple(_validate_int_scalar(v, f"{name}[{i}]", minimum=minimum) for i, v in enumerate(value))
+
+
+def _tile_blend_1d_weights(
+    start: int,
+    end: int,
+    pad_s: int,
+    pad_e: int,
+    total_len: int,
+) -> np.ndarray:
+    """Build 1D feathering weights over `[pad_s, pad_e)` for a tile covering `[start, end)`."""
+    length = pad_e - pad_s
+    w = np.ones(length, dtype=np.float64)
+    left_ov = start - pad_s
+    if pad_s > 0 and left_ov > 0:
+        ramp_l = min(length, 2 * left_ov)
+        w[:ramp_l] = np.linspace(0.05, 1.0, ramp_l, dtype=np.float64)
+    right_ov = pad_e - end
+    if pad_e < total_len and right_ov > 0:
+        ramp_r = min(length, 2 * right_ov)
+        w[-ramp_r:] = np.minimum(
+            w[-ramp_r:], np.linspace(1.0, 0.05, ramp_r, dtype=np.float64)
+        )
+    return w
+
+
+def _apply_tiled_array(
+    arr: np.ndarray,
+    fn: Callable[[np.ndarray], np.ndarray],
+    tile_shape: tuple[int, ...],
+    ov_shape: tuple[int, ...],
+    blend_mode: str,
+    out_dtype: np.dtype | None,
+) -> np.ndarray:
+    """Run `fn` across overlapping tiles of a 2D or 3D `np.ndarray`."""
+    shape = arr.shape
+    ndim = arr.ndim
+    axis_ranges = [range(0, shape[d], tile_shape[d]) for d in range(ndim)]
+
+    if blend_mode == "crop":
+        out: np.ndarray | None = None
+        for starts in itertools.product(*axis_ranges):
+            ends = tuple(min(shape[d], starts[d] + tile_shape[d]) for d in range(ndim))
+            pad_starts = tuple(max(0, starts[d] - ov_shape[d]) for d in range(ndim))
+            pad_ends = tuple(min(shape[d], ends[d] + ov_shape[d]) for d in range(ndim))
+            pad_slc = tuple(slice(pad_starts[d], pad_ends[d]) for d in range(ndim))
+            tile_in = np.array(arr[pad_slc], copy=True)
+            tile_out = np.asarray(fn(tile_in))
+            if tile_out.shape != tile_in.shape:
+                raise ValueError(
+                    f"Tile function returned shape {tile_out.shape}; expected {tile_in.shape}"
+                )
+            if out is None:
+                target_dt = out_dtype if out_dtype is not None else tile_out.dtype
+                out = np.empty(shape, dtype=target_dt)
+            inner_slc = tuple(
+                slice(starts[d] - pad_starts[d], ends[d] - pad_starts[d]) for d in range(ndim)
+            )
+            dst_slc = tuple(slice(starts[d], ends[d]) for d in range(ndim))
+            out[dst_slc] = _cast_to_dtype(tile_out[inner_slc], out.dtype)
+        assert out is not None
+        return out
+
+    acc_num = np.zeros(shape, dtype=np.float64)
+    acc_den = np.zeros(shape, dtype=np.float64)
+    inferred_dtype: np.dtype | None = out_dtype
+    with np.errstate(all="ignore"):
+        for starts in itertools.product(*axis_ranges):
+            ends = tuple(min(shape[d], starts[d] + tile_shape[d]) for d in range(ndim))
+            pad_starts = tuple(max(0, starts[d] - ov_shape[d]) for d in range(ndim))
+            pad_ends = tuple(min(shape[d], ends[d] + ov_shape[d]) for d in range(ndim))
+            pad_slc = tuple(slice(pad_starts[d], pad_ends[d]) for d in range(ndim))
+            tile_in = np.array(arr[pad_slc], copy=True)
+            tile_out = np.asarray(fn(tile_in))
+            if tile_out.shape != tile_in.shape:
+                raise ValueError(
+                    f"Tile function returned shape {tile_out.shape}; expected {tile_in.shape}"
+                )
+            if inferred_dtype is None:
+                inferred_dtype = tile_out.dtype
+            w_axes = [
+                _tile_blend_1d_weights(starts[d], ends[d], pad_starts[d], pad_ends[d], shape[d])
+                for d in range(ndim)
+            ]
+            weight = w_axes[0][:, None] * w_axes[1][None, :] if ndim == 2 else (
+                w_axes[0][:, None, None] * w_axes[1][None, :, None] * w_axes[2][None, None, :]
+            )
+            acc_num[pad_slc] += tile_out.astype(np.float64, copy=False) * weight
+            acc_den[pad_slc] += weight
+
+        blended = acc_num / np.maximum(acc_den, 1e-12)
+    assert inferred_dtype is not None
+    return _cast_to_dtype(blended, inferred_dtype)
+
+
+def apply_tiled(
+    image: np.ndarray | ImagePlus,
+    fn: Callable[[np.ndarray], np.ndarray],
+    *,
+    tile_size: int | Sequence[int] = 512,
+    overlap: int | Sequence[int] = 32,
+    blend: str = "crop",
+    dtype: Any = None,
+) -> np.ndarray | ImagePlus:
+    """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
+
+    Parameters
+    ----------
+    image:
+        2D/3D NumPy array or `ImagePlus` (including lazy `TiffVirtualStack` / `ZarrVirtualStack`).
+    fn:
+        Callable mapping a `(th, tw)` or `(tz, ty, tx)` tile array to an array of the same shape.
+    tile_size:
+        Core output tile size as an int or `(ty, tx)` / `(tz, ty, tx)` sequence.
+    overlap:
+        Symmetric halo padding around each tile in pixels/voxels.
+    blend:
+        `"crop"` (default, exact center-crop) or `"linear"` (linear feathering across overlaps).
+    dtype:
+        Optional output NumPy dtype override.
+    """
+    if not callable(fn):
+        raise TypeError(f"fn must be callable; got {type(fn).__name__}")
+    if not isinstance(blend, str) or blend.lower() not in ("crop", "linear"):
+        raise ValueError(f"blend must be 'crop' or 'linear'; got {blend!r}")
+    blend_mode = blend.lower()
+    out_dtype = np.dtype(dtype) if dtype is not None else None
+
+    if not isinstance(image, ImagePlus):
+        arr = np.asarray(image)
+        if arr.ndim not in (2, 3) or 0 in arr.shape:
+            raise ValueError(f"Expected a non-empty 2D or 3D array; got shape {arr.shape}")
+        t_shape = _normalize_tile_spec(tile_size, arr.ndim, "tile_size", minimum=1)
+        o_shape = _normalize_tile_spec(overlap, arr.ndim, "overlap", minimum=0)
+        return _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
+
+    n_t, n_z, n_c, h, w = image.planes.shape
+    if h == 0 or w == 0 or n_z == 0 or n_t == 0 or n_c == 0:
+        raise ValueError(f"ImagePlus has empty dimensions: {image.planes.shape}")
+
+    is_3d_tiling = (
+        not isinstance(tile_size, (int, np.integer, bool, np.bool_))
+        and isinstance(tile_size, Sequence)
+        and not isinstance(tile_size, (str, bytes))
+        and len(tile_size) == 3
+    )
+    is_rgb = image.image_type == COLOR_RGB
+
+    if is_3d_tiling:
+        t_shape_3d = _normalize_tile_spec(tile_size, 3, "tile_size", minimum=1)
+        o_shape_3d = _normalize_tile_spec(overlap, 3, "overlap", minimum=0)
+        out_planes: np.ndarray | None = None
+        for t_i in range(n_t):
+            for c_i in range(n_c):
+                vol = np.stack([image.planes.plane(t_i, z_i, c_i) for z_i in range(n_z)], axis=0)
+                if is_rgb:
+                    rgb_vol = _unpack_rgb_view(vol)
+                    ch_res = [
+                        _apply_tiled_array(
+                            rgb_vol[..., ch],
+                            fn,
+                            t_shape_3d,
+                            o_shape_3d,
+                            blend_mode,
+                            np.dtype(np.uint8) if out_dtype is None else out_dtype,
+                        )
+                        for ch in range(3)
+                    ]
+                    if out_dtype is None or out_dtype == np.dtype(np.uint8):
+                        res_vol = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+                    else:
+                        res_vol = np.mean(np.stack(ch_res, axis=-1), axis=-1).astype(out_dtype)
+                else:
+                    res_vol = _apply_tiled_array(
+                        vol, fn, t_shape_3d, o_shape_3d, blend_mode, out_dtype
+                    )
+                if out_planes is None:
+                    out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=res_vol.dtype)
+                out_planes[t_i, :, c_i] = res_vol
+    else:
+        t_shape_2d = _normalize_tile_spec(tile_size, 2, "tile_size", minimum=1)
+        o_shape_2d = _normalize_tile_spec(overlap, 2, "overlap", minimum=0)
+        out_planes = None
+        for t_i in range(n_t):
+            for z_i in range(n_z):
+                for c_i in range(n_c):
+                    plane_2d = np.asarray(image.planes.plane(t_i, z_i, c_i))
+                    if is_rgb:
+                        rgb_2d = _unpack_rgb_view(plane_2d)
+                        ch_res = [
+                            _apply_tiled_array(
+                                rgb_2d[..., ch],
+                                fn,
+                                t_shape_2d,
+                                o_shape_2d,
+                                blend_mode,
+                                np.dtype(np.uint8) if out_dtype is None else out_dtype,
+                            )
+                            for ch in range(3)
+                        ]
+                        if out_dtype is None or out_dtype == np.dtype(np.uint8):
+                            res_2d = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+                        else:
+                            res_2d = np.mean(np.stack(ch_res, axis=-1), axis=-1).astype(out_dtype)
+                    else:
+                        res_2d = _apply_tiled_array(
+                            plane_2d, fn, t_shape_2d, o_shape_2d, blend_mode, out_dtype
+                        )
+                    if out_planes is None:
+                        out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=res_2d.dtype)
+                    out_planes[t_i, z_i, c_i] = res_2d
+
+    assert out_planes is not None
+    if is_rgb and (out_dtype is None or out_dtype == np.dtype(np.uint8)):
+        out_type = COLOR_RGB
+    else:
+        coerced, out_type = _coerce_pixel_array(out_planes)
+        out_planes = coerced
+
+    return _build_output_image_plus(
+        image,
+        out_planes,
+        "Tiled",
+        image_type=out_type if out_type != image.image_type else None,
+        preserve_slice_labels=True,
+    )

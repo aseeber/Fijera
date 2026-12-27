@@ -1037,7 +1037,12 @@ DECLINES = (
 #: (`809782fb`–`cbdcabe2`); Waves 0–12 conformance, Layer-B, JOSS and docs (`b3957ae2`); Waves
 #: 13–20 (`e8ba6ab6`): the repaired Tier-2 gate, conformance 117/240, portable 108/108, 21
 #: Layer-B suites, and ZIP64 and format hardening.
-TRACKED_BYTES = 68_644_610
+#:
+#: **Re-baselined at `batch/scale-perf-capabilities` (2026-12-27, off `main` `b2be2dfd`)**.
+#: Growth from 68,644,610 to 71,646,102 (+3,001,492 bytes, +4.4%) approached the 5.0% ceiling.
+#: Attributed: Waves 21–123, `batch/github-polish`–`batch/unattended-r1-r4`, `batch/tiers-1-3`,
+#: and `batch/scale-perf-capabilities` (Layer-A/B speedups, `apply_tiled`, `--suite scale`).
+TRACKED_BYTES = 71_646_485
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

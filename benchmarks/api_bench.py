@@ -1617,7 +1617,8 @@ def _bench_scale_2d(size: int) -> ApiBenchRow:
     bg.run(imp_f32.duplicate().processor())
 
     rf = RankFilters()
-    rf.setup(f"median radius={rf_radius}", imp_u8)
+    rf.setup("median", imp_u8)
+    rf.radius = float(rf_radius)
     rf.run(imp_u8.duplicate().processor())
 
     EDM().to_edm(imp_u8.duplicate().processor())
@@ -1769,11 +1770,82 @@ def _bench_scale_parallel_batch() -> ApiBenchRow:
         )
 
 
+def _bench_scale_2d_rank_mean() -> ApiBenchRow:
+    """Benchmark `RankFilters` `MEAN` (`radius=2.0`) on a `2048x2048` `uint8` image."""
+    from pyfiji import api
+    from pyfiji.ij1.rank_filters import RankFilters
+
+    size = 2048
+    rng = np.random.default_rng(2048)
+    u8 = rng.integers(0, 256, size=(size, size), dtype=np.uint8)
+    imp = api.from_numpy(u8, title="scale_mean_2048")
+    rf = RankFilters()
+    rf.setup("mean", imp)
+    rf.radius = 2.0
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    out_plane = rf.run(imp.duplicate().processor())
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    mpix = (size * size) / 1e6
+    mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
+    return ApiBenchRow(
+        name="scale_2d_rank_mean_2048x2048",
+        operation="RankFilters MEAN (radius=2.0, 2048x2048 uint8)",
+        wall_ms=wall_ms,
+        throughput=f"{mp_per_s:.2f} MP/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"2048x2048 uint8, out_shape={tuple(out_plane.pixels.shape)}",
+    )
+
+
+def _bench_scale_3d_watershed() -> ApiBenchRow:
+    """Benchmark `watershed_3d` on sparse `64x512x512` and dense `32x128x128` volumes."""
+    from pyfiji import api
+
+    shape_sp = (64, 512, 512)
+    mask_sp = np.zeros(shape_sp, dtype=bool)
+    for zc in (16, 32, 48):
+        for yc in (128, 256, 384):
+            for xc in (128, 256, 384):
+                mask_sp[zc - 4 : zc + 5, yc - 8 : yc + 9, xc - 8 : xc + 9] = True
+
+    zz, yy, xx = np.ogrid[:32, :128, :128]
+    mask_dn = (
+        ((zz - 16) ** 2 + (yy - 64) ** 2 + (xx - 52) ** 2 <= 24**2)
+        | ((zz - 16) ** 2 + (yy - 64) ** 2 + (xx - 76) ** 2 <= 24**2)
+    )
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    _, n_sp = api.watershed_3d(mask_sp, min_distance=2.0, connectivity=6)
+    _, n_dn = api.watershed_3d(mask_dn, min_distance=3.0, connectivity=6)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    total_vox = (mask_sp.size + mask_dn.size) / 1e6
+    mvox_s = total_vox / max(wall_ms / 1000.0, 1e-9)
+    return ApiBenchRow(
+        name="scale_3d_watershed",
+        operation="watershed_3d (sparse 64x512x512 + dense 32x128x128)",
+        wall_ms=wall_ms,
+        throughput=f"{mvox_s:.2f} MVox/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"sparse_obj={n_sp}, dense_obj={n_dn}",
+    )
+
+
 def _run_scale_rows() -> list[ApiBenchRow]:
     return [
         _bench_scale_2d(1024),
         _bench_scale_2d(2048),
+        _bench_scale_2d_rank_mean(),
         _bench_scale_3d_volume(),
+        _bench_scale_3d_watershed(),
         _bench_scale_virtual_streaming(),
         _bench_scale_parallel_batch(),
     ]

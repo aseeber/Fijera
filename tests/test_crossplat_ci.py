@@ -404,6 +404,7 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_plugin_scaffold.py",
     "tests/test_cli_tiers1_3.py",
     "tests/test_challenger_tiers1_3.py",
+    "tests/test_scale_perf_capabilities.py",
 )
 
 
@@ -599,7 +600,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 26 (Waves 120-123) admitted 9 fast cross-platform 0-skip suites (391 -> 400).
     # Stage 27 (v0.7.0 closeout, R4 Phase 3) admitted 4 fast cross-platform 0-skip suites (400 -> 404).
     # Stage 28 (batch/tiers-1-3) admitted 17 pure-offline zero-Qt Tier 1-3 suites (404 -> 421).
-    assert len(files) >= 421, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 29 (batch/scale-perf-capabilities) admitted 1 zero-Qt scale/streaming suite (421 -> 422).
+    assert len(files) >= 422, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

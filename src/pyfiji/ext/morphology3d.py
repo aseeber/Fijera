@@ -837,15 +837,54 @@ def _convolve_1d_symmetric(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np
     radius = len(kernel) // 2
     if radius == 0:
         return arr
+    weights = [float(w) for w in kernel]
+    if arr.ndim == 3:
+        Z, Y, X = arr.shape
+        out = np.empty_like(arr, dtype=np.float64)
+        if axis in (1, 2):
+            sub_axis = axis - 1
+            pad_spec = [(0, 0), (0, 0)]
+            pad_spec[sub_axis] = (radius, radius)
+            axis_len = arr.shape[axis]
+            acc = np.empty((Y, X), dtype=np.float64)
+            tmp = np.empty((Y, X), dtype=np.float64)
+            slc = [slice(None), slice(None)]
+            for z in range(Z):
+                padded = np.pad(arr[z], pad_spec, mode="symmetric")
+                acc.fill(0.0)
+                for idx, weight in enumerate(weights):
+                    slc[sub_axis] = slice(idx, idx + axis_len)
+                    np.multiply(padded[tuple(slc)], weight, out=tmp)
+                    acc += tmp
+                out[z] = acc
+            return out
+        # axis == 0: process in Y-strips to bound temporary memory in L3 cache.
+        chunk_y = max(1, min(Y, (1 << 18) // max(1, Z * X)))
+        acc = np.empty((Z, chunk_y, X), dtype=np.float64)
+        tmp = np.empty((Z, chunk_y, X), dtype=np.float64)
+        for y0 in range(0, Y, chunk_y):
+            y1 = min(Y, y0 + chunk_y)
+            cy = y1 - y0
+            padded = np.pad(arr[:, y0:y1, :], ((radius, radius), (0, 0), (0, 0)), mode="symmetric")
+            acc_s = acc[:, :cy, :]
+            tmp_s = tmp[:, :cy, :]
+            acc_s.fill(0.0)
+            for idx, weight in enumerate(weights):
+                np.multiply(padded[idx : idx + Z], weight, out=tmp_s)
+                acc_s += tmp_s
+            out[:, y0:y1, :] = acc_s
+        return out
     pad_spec = [(0, 0)] * arr.ndim
     pad_spec[axis] = (radius, radius)
     padded = np.pad(arr, pad_spec, mode="symmetric")
     axis_len = arr.shape[axis]
     out = np.zeros_like(arr, dtype=np.float64)
+    tmp = np.empty_like(arr, dtype=np.float64)
     slc = [slice(None)] * arr.ndim
-    for idx, weight in enumerate(kernel):
+    for idx, weight in enumerate(weights):
         slc[axis] = slice(idx, idx + axis_len)
-        out += float(weight) * padded[tuple(slc)]
+        np.multiply(padded[tuple(slc)], weight, out=tmp)
+        out += tmp
     return out
 
 

@@ -432,10 +432,12 @@ def _scalar_do_filtering_ref(plane: Plane, radius: float, filter_type: int,
     xmax_inside = min(width, xmax)
     width_inside = xmax_inside - xmin_inside
     is_float = plane.image_type == image_plus.GRAY32
+    sum_filter = filter_type in (rf.MEAN, rf.VARIANCE)
+    sums = [0.0, 0.0] if sum_filter else None
+    max_value = float("nan") if is_float else rf._max_value(plane.image_type)
     values = pixels if is_float else np.zeros(roi_w, dtype=np.float32)
     buf1 = [0.0] * k_points if filter_type == rf.MEDIAN else None
     buf2 = [0.0] * k_points if filter_type == rf.MEDIAN else None
-    previous_y = kh // 2 - cache_height
     for ch in range(image_processor.get_n_channels(plane)):
         cache_pointers = rf.make_cache_pointers(line_radii, cache_width)
         previous_y = kh // 2 - cache_height
@@ -453,8 +455,8 @@ def _scalar_do_filtering_ref(plane: Plane, radius: float, filter_type: int,
             cache_line_p = cache_width * (y % cache_height) + kr
             rf._filter_line(
                 values, width, cache, cache_pointers, k_points, cache_line_p,
-                roi, y, None, buf1, buf2, sign, float("nan"), is_float,
-                filter_type, kr < 2, False, filter_type in (rf.MIN, rf.MAX),
+                roi, y, sums, buf1, buf2, sign, max_value, is_float,
+                filter_type, kr < 2, sum_filter, filter_type in (rf.MIN, rf.MAX),
                 filter_type in (rf.MIN, rf.MAX), 50.0,
             )
             if not is_float:
@@ -463,17 +465,21 @@ def _scalar_do_filtering_ref(plane: Plane, radius: float, filter_type: int,
     return plane.like(out2d)
 
 
-@pytest.mark.parametrize("ftype", [rf.MIN, rf.MAX, rf.MEDIAN, rf.OPEN, rf.CLOSE, rf.TOP_HAT])
-@pytest.mark.parametrize("radius", [0.5, 1.6, 2.0, 3.5])
+@pytest.mark.parametrize("ftype", [rf.MEAN, rf.VARIANCE, rf.MIN, rf.MAX, rf.MEDIAN, rf.OPEN, rf.CLOSE, rf.TOP_HAT])
+@pytest.mark.parametrize("radius", [0.5, 1.0, 1.6, 2.0, 3.5])
 @pytest.mark.parametrize("roi", [None, (5, 7, 31, 29)])
 def test_rank_filters_parity_across_types_and_rois(ftype, radius, roi):
     rng = np.random.default_rng(77)
     for dtype, itype, hi in (
         (np.uint8, image_plus.GRAY8, 256),
         (np.uint16, image_plus.GRAY16, 65536),
+        (np.uint32, image_plus.COLOR_RGB, 1 << 24),
         (np.float32, image_plus.GRAY32, 1000),
     ):
-        arr = rng.integers(0, hi, size=(48, 52)).astype(dtype)
+        arr = rng.integers(0, hi, size=(48, 52), dtype=np.int64).astype(dtype)
+        if itype == image_plus.COLOR_RGB:
+            arr |= np.uint32(0xFF000000)
+            arr[0, 0] &= np.uint32(0x00FFFFFF)  # alpha=0 pixel must survive untouched
         if dtype == np.float32:
             arr[0, 0] = np.float32("nan")
             arr[1, 1] = np.float32("-inf")
@@ -481,7 +487,7 @@ def test_rank_filters_parity_across_types_and_rois(ftype, radius, roi):
             arr[10, 10] = np.float32(-0.0)
         plane = Plane(arr, itype)
         got = rf.rank(plane, radius, ftype, roi=roi)
-        if ftype in (rf.MIN, rf.MAX, rf.MEDIAN) and not (
+        if ftype in (rf.MEAN, rf.VARIANCE, rf.MIN, rf.MAX, rf.MEDIAN) and not (
             dtype == np.float32 and ftype == rf.MEDIAN
         ):
             ref = _scalar_do_filtering_ref(plane, radius, ftype, roi=roi)
@@ -491,7 +497,7 @@ def test_rank_filters_parity_across_types_and_rois(ftype, radius, roi):
 
 
 def test_rank_filters_preserves_add_side_sums_and_write_line_hooks(monkeypatch):
-    """MEAN/VARIANCE must still invoke _add_side_sums; non-float paths invoke _write_line_to_pixels."""
+    """Float MEAN/VARIANCE invoke _add_side_sums; non-float paths invoke _write_line_to_pixels."""
     add_calls = 0
     orig_add = rf._add_side_sums
 
@@ -511,15 +517,14 @@ def test_rank_filters_preserves_add_side_sums_and_write_line_hooks(monkeypatch):
     monkeypatch.setattr(rf, "_add_side_sums", spy_add)
     monkeypatch.setattr(rf, "_write_line_to_pixels", spy_write)
 
-    plane8 = Plane(np.arange(16 * 16, dtype=np.uint8).reshape(16, 16), image_plus.GRAY8)
+    plane32 = Plane(np.arange(16 * 16, dtype=np.float32).reshape(16, 16), image_plus.GRAY32)
     for ftype in (rf.MEAN, rf.VARIANCE):
         add_calls = 0
-        write_calls = 0
-        rf.rank(plane8, 2.0, ftype)
-        assert add_calls > 0, f"_add_side_sums bypassed for {ftype}"
-        assert write_calls > 0, f"_write_line_to_pixels bypassed for {ftype}"
+        rf.rank(plane32, 2.0, ftype)
+        assert add_calls > 0, f"_add_side_sums bypassed for float {ftype}"
 
-    for ftype in (rf.MIN, rf.MAX, rf.MEDIAN):
+    plane8 = Plane(np.arange(16 * 16, dtype=np.uint8).reshape(16, 16), image_plus.GRAY8)
+    for ftype in (rf.MEAN, rf.VARIANCE, rf.MIN, rf.MAX, rf.MEDIAN):
         write_calls = 0
         rf.rank(plane8, 2.0, ftype)
         assert write_calls > 0, f"_write_line_to_pixels bypassed for {ftype}"

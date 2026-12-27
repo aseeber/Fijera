@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **215** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **216** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -11,7 +11,7 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 ## Domain Index
 
 - [Session, I/O & Metadata](#session-io-metadata) (13)
-- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (10)
+- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (11)
 - [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (21)
 - [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (15)
 - [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
@@ -202,6 +202,14 @@ api.project_hyperstack(imp: ImagePlus, *, axis: str = 'z', method: str = 'max', 
 ```
 
 Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`.
+
+### `apply_tiled`
+
+```python
+api.apply_tiled(image: np.ndarray | ImagePlus, fn: Callable[[np.ndarray], np.ndarray], *, tile_size: int | Sequence[int] = 512, overlap: int | Sequence[int] = 32, blend: str = 'crop', dtype: Any = None) -> np.ndarray | ImagePlus
+```
+
+Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
 
 ### `get_calibration`
 
