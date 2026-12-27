@@ -59,6 +59,7 @@ from pyfiji.ij1 import (
     image_plus,
     macro,
     particle_analyzer,
+    plugin_filter,
     roi as roi_module,
     selection,
     shape_roi,
@@ -66,7 +67,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Create Selection"
@@ -579,12 +579,157 @@ def test_the_threshold_is_an_argument_because_adr_0007_moved_it_off_the_processo
     assert threshold_to_selection.convert(plane, low, high) is not None
 
 
-def test_a_packed_or_palette_processor_refuses_by_the_setup_flags_name():
-    """`setup:420`'s `DOES_8G|DOES_16|DOES_32` excludes RGB, and `_values` says so."""
-    rgb = Plane(np.zeros((4, 4), dtype=np.uint32), image_plus.COLOR_RGB)
-    with pytest.raises(NotTranscribed) as caught:
-        threshold_to_selection.convert(rgb, 0, 255)
-    assert "COLOR_RGB" in str(caught.value)
+def test_color_processor_converts_using_signed_int32_getf_matching_ij1_oracle():
+    """`ColorProcessor.getf(x, y)` (`ColorProcessor.java:324-326`) widens signed `int[]`
+    pixels directly to `float32` — verified against headless `jjs` (`ij-1.54p.jar`).
+
+    Covers opaque-alpha negative RGB (`0xFF......`), default `NO_THRESHOLD` (`-808080.0`),
+    zero-alpha positive RGB (`0x00......`) contrasted with opaque pixels sharing the same
+    R/G/B bytes, a composite ring with hole + island, and empty-selection cases.
+    """
+    # 1. Opaque-alpha negative RGB: 6x6 bg 0xFF000000 (-16777216), 3x3 block at x=2..4, y=1..3
+    opaque = np.full((6, 6), 0xFF000000, dtype=np.uint32)
+    opaque[1, 2:5] = 0xFF808080  # -8355712
+    opaque[2, 2:5] = 0xFFFF0000  # -65536
+    opaque[3, 2:5] = 0xFFFFFFFF  # -1
+    opaque_plane = Plane(opaque, image_plus.COLOR_RGB)
+
+    roi_block = threshold_to_selection.convert(opaque_plane, -8355712.0, -1.0)
+    assert roi_block is not None
+    assert roi_block.type == roi_module.TRACED_ROI
+    assert (roi_block.x, roi_block.y, roi_block.width, roi_block.height) == (2, 1, 3, 3)
+    assert hashlib.sha256(mask_of(roi_block).tobytes()).hexdigest()[:8] == "71e232cc"
+    assert [list(part) for part in roi_block.float_polygon()] == [[5, 5, 2, 2], [4, 1, 1, 4]]
+
+    roi_sub = threshold_to_selection.convert(opaque_plane, -100000.0, -1.0)
+    assert roi_sub is not None
+    assert roi_sub.type == roi_module.TRACED_ROI
+    assert (roi_sub.x, roi_sub.y, roi_sub.width, roi_sub.height) == (2, 2, 3, 2)
+    assert hashlib.sha256(mask_of(roi_sub).tobytes()).hexdigest()[:8] == "ce8bee52"
+
+    # Positive luminance-like range selects nothing on opaque-alpha pixels (all negative).
+    assert threshold_to_selection.convert(opaque_plane, 0.0, 255.0) is None
+
+    # 2. Default NO_THRESHOLD (-808080.0 == signed int32 0xFFF3AB70) via static run(imp)
+    no_thr = np.full((4, 4), 0xFF000000, dtype=np.uint32)
+    no_thr[1:3, 1:3] = 0xFFF3AB70  # -808080
+    imp_no_thr = image_plus.ImagePlus.from_array("no_thr_rgb", no_thr, image_type=image_plus.COLOR_RGB)
+    roi_no_thr = threshold_to_selection.run(imp_no_thr)
+    assert roi_no_thr is not None
+    assert roi_no_thr.type == roi_module.TRACED_ROI
+    assert (roi_no_thr.x, roi_no_thr.y, roi_no_thr.width, roi_no_thr.height) == (1, 1, 2, 2)
+    assert hashlib.sha256(mask_of(roi_no_thr).tobytes()).hexdigest()[:8] == "ad95131b"
+
+    # 3. Zero-alpha positive RGB vs opaque negative RGB with identical R, G, B bytes
+    mixed = np.array(
+        [
+            [0x00000000, 0x000000FF, 0x0000FF00, 0x00FF0000],
+            [0xFF000000, 0xFF0000FF, 0xFF00FF00, 0xFFFF0000],
+        ],
+        dtype=np.uint32,
+    )
+    mixed_plane = Plane(mixed, image_plus.COLOR_RGB)
+
+    roi_pos_band = threshold_to_selection.convert(mixed_plane, 100.0, 70000.0)
+    assert roi_pos_band is not None
+    assert roi_pos_band.type == roi_module.TRACED_ROI
+    assert (roi_pos_band.x, roi_pos_band.y, roi_pos_band.width, roi_pos_band.height) == (1, 0, 2, 1)
+    assert hashlib.sha256(mask_of(roi_pos_band).tobytes()).hexdigest()[:8] == "ca2fd00f"
+
+    roi_blue_only = threshold_to_selection.convert(mixed_plane, 200.0, 300.0)
+    assert roi_blue_only is not None
+    assert roi_blue_only.type == roi_module.TRACED_ROI
+    assert (roi_blue_only.x, roi_blue_only.y, roi_blue_only.width, roi_blue_only.height) == (1, 0, 1, 1)
+    assert hashlib.sha256(mask_of(roi_blue_only).tobytes()).hexdigest()[:8] == "a8100ae6"
+
+    # 4. Composite ring with hole + island on opaque RGB
+    ring = np.full((5, 5), 0xFF000000, dtype=np.uint32)
+    ring[0, :] = ring[4, :] = ring[:, 0] = ring[:, 4] = 0xFFFF0000
+    ring[2, 2] = 0xFFFFFFFF
+    roi_ring = threshold_to_selection.convert(Plane(ring, image_plus.COLOR_RGB), -100000.0, -1.0)
+    assert roi_ring is not None
+    assert roi_ring.type == roi_module.COMPOSITE
+    assert (roi_ring.x, roi_ring.y, roi_ring.width, roi_ring.height) == (0, 0, 5, 5)
+    assert hashlib.sha256(mask_of(roi_ring).tobytes()).hexdigest()[:8] == "db21938f"
+
+    # 5. Empty selections: inverted bounds and out-of-range zero-alpha plane
+    assert threshold_to_selection.convert(mixed_plane, 100.0, 50.0) is None
+    zeros = Plane(np.zeros((4, 4), dtype=np.uint32), image_plus.COLOR_RGB)
+    assert threshold_to_selection.convert(zeros, 10.0, 20.0) is None
+
+
+def test_color_processor_float32_rounding_boundaries_match_ij1_oracle():
+    """Signed 32-bit ints with magnitude > 2**24 round to nearest even in IEEE-754 `float32`,
+    matching Java `(float)int` (`ColorProcessor.java:324-326`) measured under headless `jjs`.
+    """
+    pos_row = np.array([[16777215, 16777216, 16777217, 16777218, 16777219, 16777220, 16777221]],
+                       dtype=np.int32).view(np.uint32)
+    pos_plane = Plane(pos_row, image_plus.COLOR_RGB)
+    assert threshold_to_selection._values(pos_plane).ravel().tolist() == [
+        16777215.0, 16777216.0, 16777216.0, 16777218.0, 16777220.0, 16777220.0, 16777220.0,
+    ]
+    roi_p1 = threshold_to_selection.convert(pos_plane, 16777216.0, 16777216.0)
+    assert roi_p1 is not None and roi_p1.type == roi_module.TRACED_ROI
+    assert (roi_p1.x, roi_p1.y, roi_p1.width, roi_p1.height) == (1, 0, 2, 1)
+    assert hashlib.sha256(mask_of(roi_p1).tobytes()).hexdigest()[:8] == "ca2fd00f"
+
+    roi_p2 = threshold_to_selection.convert(pos_plane, 16777219.0, 16777219.0)
+    assert roi_p2 is not None and roi_p2.type == roi_module.TRACED_ROI
+    assert (roi_p2.x, roi_p2.y, roi_p2.width, roi_p2.height) == (4, 0, 3, 1)
+    assert hashlib.sha256(mask_of(roi_p2).tobytes()).hexdigest()[:8] == "5ae7e6a4"
+
+    neg_row = np.array([[-16777221, -16777220, -16777219, -16777218, -16777217, -16777216, -16777215]],
+                       dtype=np.int32).view(np.uint32)
+    neg_plane = Plane(neg_row, image_plus.COLOR_RGB)
+    assert threshold_to_selection._values(neg_plane).ravel().tolist() == [
+        -16777220.0, -16777220.0, -16777220.0, -16777218.0, -16777216.0, -16777216.0, -16777215.0,
+    ]
+    roi_n1 = threshold_to_selection.convert(neg_plane, -16777216.0, -16777216.0)
+    assert roi_n1 is not None and roi_n1.type == roi_module.TRACED_ROI
+    assert (roi_n1.x, roi_n1.y, roi_n1.width, roi_n1.height) == (4, 0, 2, 1)
+    assert hashlib.sha256(mask_of(roi_n1).tobytes()).hexdigest()[:8] == "ca2fd00f"
+
+    roi_n2 = threshold_to_selection.convert(neg_plane, -16777219.0, -16777219.0)
+    assert roi_n2 is not None and roi_n2.type == roi_module.TRACED_ROI
+    assert (roi_n2.x, roi_n2.y, roi_n2.width, roi_n2.height) == (0, 0, 3, 1)
+    assert hashlib.sha256(mask_of(roi_n2).tobytes()).hexdigest()[:8] == "5ae7e6a4"
+
+    extremes = np.array([[-2147483648, -2147483584, 0, 2147483520, 2147483584, 2147483647]],
+                        dtype=np.int32).view(np.uint32)
+    ext_plane = Plane(extremes, image_plus.COLOR_RGB)
+    assert threshold_to_selection._values(ext_plane).ravel().tolist() == [
+        -2147483648.0, -2147483648.0, 0.0, 2147483520.0, 2147483648.0, 2147483648.0,
+    ]
+    roi_max = threshold_to_selection.convert(ext_plane, 2147483648.0, 2147483648.0)
+    assert roi_max is not None and roi_max.type == roi_module.TRACED_ROI
+    assert (roi_max.x, roi_max.y, roi_max.width, roi_max.height) == (4, 0, 2, 1)
+    assert hashlib.sha256(mask_of(roi_max).tobytes()).hexdigest()[:8] == "ca2fd00f"
+
+    roi_min = threshold_to_selection.convert(ext_plane, -2147483648.0, -2147483648.0)
+    assert roi_min is not None and roi_min.type == roi_module.TRACED_ROI
+    assert (roi_min.x, roi_min.y, roi_min.width, roi_min.height) == (0, 0, 2, 1)
+    assert hashlib.sha256(mask_of(roi_min).tobytes()).hexdigest()[:8] == "ca2fd00f"
+
+
+def test_setup_flags_and_unthresholded_rgb_selection_rejection_stay_unchanged():
+    """`setup:420` still omits `DOES_RGB` and unthresholded RGB `Create Selection` still
+    errors with `selection.NOT_A_MASK`."""
+    expected_flags = (
+        plugin_filter.DOES_8G
+        | plugin_filter.DOES_16
+        | plugin_filter.DOES_32
+        | plugin_filter.NO_CHANGES
+    )
+    assert threshold_to_selection.SETUP_FLAGS == expected_flags
+    assert not (threshold_to_selection.SETUP_FLAGS & plugin_filter.DOES_RGB)
+
+    rgb_imp = image_plus.ImagePlus.from_array(
+        "rgb", np.full((4, 4), 0xFF000000, dtype=np.uint32), image_type=image_plus.COLOR_RGB
+    )
+    assert threshold_to_selection.ThresholdToSelection().setup("", rgb_imp) == expected_flags
+    selection.Selection().create_selection_from_mask(rgb_imp)
+    assert rgb_imp.roi is None
+    assert IJ.get_error_message() == selection.NOT_A_MASK
 
 
 def test_a_non_even_odd_path_refuses_rather_than_filling_its_holes():
