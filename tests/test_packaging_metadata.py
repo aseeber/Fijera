@@ -78,6 +78,8 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
     assert isinstance(classifiers, list) and classifiers
     assert len(classifiers) == len(set(classifiers)), "duplicate entries in project.classifiers"
     assert "License :: OSI Approved :: MIT License" not in classifiers
+    assert "Development Status :: 3 - Alpha" in classifiers
+    assert "Development Status :: 4 - Beta" not in classifiers
     assert {
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3",

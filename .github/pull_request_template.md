@@ -8,6 +8,7 @@
 - [ ] Every new module opens with a provenance line (CONTRIBUTING.md §3)
 - [ ] Layer A (`pyfiji.ij1`): values are cited to the ImageJ 1.54p source they come from, and anything not yet ported raises `NotTranscribed` instead of guessing
 - [ ] Layer B (`pyfiji.ext`, `pyfiji.api`): nothing is copied or translated from GPL-licensed Fiji plugin code
+- [ ] If public `fijera.api` exports changed, `docs/api-reference.md` is updated (`tests/test_api_docs_coverage.py` passes)
 - [ ] User-visible changes are noted in `CHANGELOG.md`
 
 ## AI assistance

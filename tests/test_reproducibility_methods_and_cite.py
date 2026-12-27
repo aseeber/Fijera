@@ -32,10 +32,9 @@ def test_format_citation_bibtex_from_repo_cff() -> None:
     assert f"author = {{{expected_author}}}" in out
     assert "title = {Fijera}" in out
     assert f"version = {{{pyfiji.__version__}}}" in out
+    assert "year = {2026}" in out
     assert "url = {https://github.com/aseeber/Fijera}" in out
     assert "license = {LicenseRef-MITNC-1.0}" in out
-    # Repo CITATION.cff lacks date-released: year must be omitted, never empty.
-    assert "year" not in out
     assert "{}" not in out
 
 
@@ -45,11 +44,34 @@ def test_format_citation_text_from_repo_cff() -> None:
     expected_author = f"{author['given-names']} {author['family-names']}"
     out = reproducibility.format_citation(style="text")
     assert expected_author in out
+    assert "(2026)" in out
     assert "Fijera" in out
     assert f"version {pyfiji.__version__}" in out
     assert "LicenseRef-MITNC-1.0 License" in out
     assert "https://github.com/aseeber/Fijera" in out
     assert "()" not in out
+
+
+def test_format_citation_omits_year_when_date_released_absent(tmp_path) -> None:
+    cff = tmp_path / "CITATION.cff"
+    cff.write_text(
+        "\n".join(
+            [
+                "cff-version: 1.2.0",
+                'title: "Fijera Undated"',
+                "authors:",
+                '  - family-names: "Seeber"',
+                '    given-names: "A."',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    bib = reproducibility.format_citation(style="bibtex", cff_path=cff)
+    assert "year" not in bib
+    assert "{}" not in bib
+    txt = reproducibility.format_citation(style="text", cff_path=cff)
+    assert "()" not in txt
 
 
 def test_format_citation_custom_cff_with_version_date_doi_and_authors(tmp_path) -> None:

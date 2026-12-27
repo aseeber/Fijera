@@ -269,3 +269,19 @@ def test_community_docs_and_issue_templates_use_lf_and_fijera_brand():
         else:
             parsed = yaml.safe_load(text)
             assert isinstance(parsed, dict), f"{name} did not parse to a YAML mapping"
+
+
+def test_citation_cff_has_release_metadata_and_pr_template_tracks_api_docs():
+    """CITATION.cff carries version/date/docs URL, PR template tracks api-reference.md, and v0.6.0 notes use --info."""
+    cff_text = _read_lf_text(ROOT / "CITATION.cff")
+    assert 'version: "0.6.0"' in cff_text
+    assert re.search(r'^date-released:\s*"?\d{4}-\d{2}-\d{2}"?\s*$', cff_text, re.MULTILINE)
+    assert 'url: "https://aseeber.github.io/Fijera/"' in cff_text
+
+    pr_template = _read_lf_text(ROOT / ".github" / "pull_request_template.md")
+    assert "docs/api-reference.md" in pr_template
+
+    v060 = _read_lf_text(ROOT / "docs" / "releases" / "v0.6.0.md")
+    assert "fijera --info" in v060
+    assert "fijera --doctor                        #" not in v060
+    assert "check an environment with `fijera --doctor`" not in v060

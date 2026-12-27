@@ -118,7 +118,7 @@ def test_directory_config_discovery_and_execution(tmp_path, monkeypatch):
     added = dir_plugins.install(menus)
     assert added == 8
 
-    submenu = menus.find_menu("Plugins > PyFiji Bioimaging")
+    submenu = menus.find_menu("Plugins > Fijera Bioimaging")
     assert submenu is not None
     labels = [item.label for item in submenu.items]
     assert labels == list(EXPECTED_LABELS)
@@ -148,7 +148,7 @@ def test_entry_points_discovery_both_hooks_and_idempotency():
     first_added = entry_points.install(menus, entry_points_provider=ep_get)
     assert first_added == list(EXPECTED_LABELS)
 
-    submenu = menus.find_menu("Plugins > PyFiji Bioimaging")
+    submenu = menus.find_menu("Plugins > Fijera Bioimaging")
     assert submenu is not None
     assert [item.label for item in submenu.items] == list(EXPECTED_LABELS)
 
@@ -174,7 +174,7 @@ def test_entry_points_discovery_both_hooks_and_idempotency():
     hook_first = entry_points.install(menus, entry_points_provider=ep_hook)
     assert hook_first == list(EXPECTED_LABELS)
 
-    hook_submenu = menus.find_menu("Plugins > PyFiji Bioimaging")
+    hook_submenu = menus.find_menu("Plugins > Fijera Bioimaging")
     assert hook_submenu is not None
     assert [item.label for item in hook_submenu.items] == list(EXPECTED_LABELS)
 
@@ -214,7 +214,7 @@ def test_bare_install_adds_zero_rows_and_command_survey_invents_nothing():
     after_cmds = set(menus.get_commands().keys())
     assert installed == []
     assert after_cmds == before_cmds
-    assert menus.find_menu("Plugins > PyFiji Bioimaging") is None
+    assert menus.find_menu("Plugins > Fijera Bioimaging") is None
 
     env = dict(os.environ)
     env["PYTHONPATH"] = f"{ROOT / 'src'}{os.pathsep}{ROOT}"

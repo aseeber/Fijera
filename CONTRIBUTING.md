@@ -126,7 +126,7 @@ $env:PYTHONPATH = "$(Get-Location)\src"
 .venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py
 ```
 
-On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier, the 391 test files listed in `.github/workflows/ci.yml`, without the agent scripts.
+On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier (the fast test files listed in `.github/workflows/ci.yml`), without the agent scripts.
 
 Note: `tests/test_launch_provenance.py` automatically skips live Fiji retake tests unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
 
