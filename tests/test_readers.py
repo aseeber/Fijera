@@ -683,7 +683,7 @@ def test_the_pgm_sniff_takes_all_six_magics_and_all_four_whitespace_bytes(magic,
 
 def test_the_pgm_sniff_rejects_a_magic_number_ij1_does_not_know():
     """`P0` and `P7` (the PAM format) are not in ij1's list, so they are not PGM —
-    `getFileType` falls through and `open_image` refuses by name."""
+    `getFileType` falls through to `UNKNOWN`."""
     for magic in (b"P0", b"P7", b"PX"):
         assert opener.get_file_type_bytes(magic + b"\n2 2\n") == opener.UNKNOWN
 
@@ -761,28 +761,36 @@ def test_a_short_file_is_padded_rather_than_throwing():
     assert opener.get_file_type_bytes(b"") == opener.UNKNOWN
 
 
-def test_an_unreadable_format_is_refused_by_name(tmp_path):
-    """The message names the type it refused *and* the ones it has.
+def test_an_unreadable_format_returns_none(tmp_path, monkeypatch):
+    """`Opener.openImage` returns `None` for `UNKNOWN` (missing or unhandled) and `CUSTOM`.
 
-    The second half moved in #49, which added `ZIP` — so the assertion is against
-    `TRANSCRIBED_TYPES` rather than against a sentence, and a third reader arriving
-    updates one place.
-
-    **The specimen changed in #57 and the reason is the interesting part.** This used to
-    hand `open_image` four JPEG magic bytes and a page of zeros, which reached the
-    "only TIFF, PGM and ZIP are transcribed" arm. #57 built JPEG, so those bytes now
-    reach `awt_image` — and refuse there instead, naming a missing SOF marker rather than
-    a missing reader. A `.bmp` is the right specimen now: `getFileType` recognises it
-    (`Opener.java:1419-1420`) and ij1 has a `BMP_Reader` this repository does not.
+    All eleven `READER_TYPES` are transcribed (`READER_TYPES == TRANSCRIBED_TYPES`), so
+    unrecognised files follow `Opener.java:377-389, 402-405`: missing files skip extra
+    readers and return `None`, existing `UNKNOWN` files with no matching extra reader
+    return `None`, and `default:` (including `CUSTOM`) returns `None`.
     """
-    # `.roi` reading is now built; an unknown format (`.xyz`) still refuses by name.
+    assert opener.TRANSCRIBED_TYPES == opener.READER_TYPES
+
     p = tmp_path / "x.xyz"
     p.write_bytes(b"XXXX" + b"\x00" * 130)
-    with pytest.raises(opener.NotTranscribed) as e:
-        opener.open_image(p)
-    assert "getFileType returned unknown (0)" in str(e.value)
-    for file_type in opener.TRANSCRIBED_TYPES:
-        assert opener.type_name(file_type).upper() in str(e.value).upper()
+    assert opener.get_file_type(p) == opener.UNKNOWN
+    assert opener.open_image(p) is None
+
+    # Missing file skips `_try_extra_readers` (`Opener.java:403-405`).
+    called = []
+    opener.register_extra_reader(lambda path: called.append(path) or None)
+    try:
+        missing = tmp_path / "does_not_exist.xyz"
+        assert opener.open_image(missing) is None
+        assert called == []
+        assert opener.open_image(p) is None
+        assert called == [p]
+    finally:
+        opener.clear_extra_readers()
+
+    # `CUSTOM` falls through `default:` and returns `None` (`Opener.java:388-389`).
+    monkeypatch.setattr(opener, "get_file_type", lambda _path: opener.CUSTOM)
+    assert opener.open_image(p) is None
 
 
 def test_a_jpeg_with_no_sof_marker_refuses_where_the_decoder_is_rather_than_at_the_door(

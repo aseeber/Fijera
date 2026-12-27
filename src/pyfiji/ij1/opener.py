@@ -1468,23 +1468,11 @@ def open_image(path, n=None, silent_mode=False):
         if path.name.endswith(".txt"):
             return open_text_image(_with_separator(str(path.parent)), path.name)
         return None
-    if file_type == TEXT:                        # Opener.java:377-387
+    if file_type in (UNKNOWN, TEXT):             # Opener.java:377-387
+        if not path.exists():                    # Opener.java:403-405
+            return None
         return _try_extra_readers(path)
-    if file_type in (LUT, ROI, TABLE, OJJ, RAW):  # Opener.java:388-389
-        return None
-    # Opener.java:377-387 — HandleExtraFileTypes fallback seam for UNKNOWN.
-    imp = _try_extra_readers(path)
-    if imp is not None:
-        return imp
-    # The list of what *is* built comes out of `TRANSCRIBED_TYPES` rather than being
-    # written here, so a reader arriving updates one place. It was a sentence until #57
-    # added two types and the sentence spelled one of them differently from
-    # `type_name` — `JPEG` against ij1's own `jpg`.
-    have = ", ".join(sorted(type_name(t) for t in TRANSCRIBED_TYPES))
-    raise NotTranscribed(
-        f"{path.name}: getFileType returned {type_name(file_type)} "
-        f"({file_type}); only {have} are transcribed. "
-        "`Opener.openImage` switches over twenty types (Opener.java:333-386)")
+    return None                                  # Opener.java:388-389
 
 
 def is_full_path(path) -> bool:
@@ -1782,7 +1770,8 @@ def open(path=None):
     it opens `TextWindow` when Alt is held (`:126-130`) or file size reaches
     `MAX_EDITOR_SIZE` (`:131-139, 142-143`), and otherwise opens `Editor`
     (`:139-141`). For image types, `open_image` reads and `imp.show()` displays; the
-    switch's remaining cases are formats `open_image` refuses by name.
+    switch handles the remaining non-image cases (`LUT`, `ROI`, `JAVA_OR_TEXT`, `TEXT`,
+    `OJJ`, `TABLE`, `RAW`, and `UNKNOWN`).
     """
     if path is None:
         # ---- Opener.open(), :67-77
@@ -1828,28 +1817,6 @@ def open(path=None):
         file_type = JAVA_OR_TEXT
     else:
         file_type = get_file_type(path)                   # :104-105
-        if file_type == UNKNOWN and not pathlib.Path(path).exists():
-            # ---- `case UNKNOWN`, Opener.java:154-170, for the one shape PyFiji can
-            # reach before `open_image` refuses it: a path with nothing on disk. ij1
-            # reports it as an `IJ.error("Opener", ...)`, never as a missing reader, and
-            # `open_image` would raise `NotTranscribed` for a file that does not exist.
-            #
-            #     File f = new File(path);
-            #     String msg = (f.exists()) ? "Format not supported ..." : "File not found:";
-            #     if (path.length()>64) path = (new File(path)).getName();
-            #     if (path.length()<=64) msg += " \n"+path;
-            #
-            # The `f.exists()` arm stays with `open_image`, whose `NotTranscribed` names
-            # the format gap. `IJ.wait(...)` at `:167` is an OS X thread-deadlock
-            # workaround and is omitted; so is the `openUsingPlugins` note (`:165-166`),
-            # a field this module does not carry; `error = true` (`:169`) is the field
-            # `open()`'s docstring already declines.
-            msg = "File not found:"                       # :156-158
-            display_path = pathlib.Path(path).name if len(path) > 64 else path  # :160-161
-            if len(display_path) <= 64:                   # :162
-                msg += " \n" + display_path               # :163
-            IJ.error("Opener", msg)                       # :168
-            return None
         imp = open_image(path)
     if imp is None and is_url:                            # :107-108
         return None
@@ -1897,6 +1864,20 @@ def open(path=None):
         from pyfiji.ij1 import raw
 
         raw.Raw().run(path)                               # :152
+        return None
+    if file_type == UNKNOWN:                              # :154-170
+        # `IJ.wait(...)` at `:167` is an OS X thread-deadlock workaround and is omitted;
+        # so is the `openUsingPlugins` note (`:165-166`), a field this module does not
+        # carry; `error = true` (`:169`) is the field `open()`'s docstring already declines.
+        p = pathlib.Path(path)                            # :155
+        msg = (                                           # :156-158
+            "Format not supported or reader plugin not found:"
+            if p.exists() else "File not found:"
+        )
+        display_path = p.name if len(path) > 64 else path  # :160-161
+        if len(display_path) <= 64:                       # :162
+            msg += " \n" + display_path                   # :163
+        IJ.error("Opener", msg)                           # :168
         return None
     return None
 

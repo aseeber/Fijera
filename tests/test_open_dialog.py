@@ -428,25 +428,21 @@ def test_a_jpeg_does_open_which_the_ticket_did_not_expect(picks, cached_sample):
     assert imp.title == "clown.jpg"
 
 
-def test_an_unreadable_format_refuses_and_names_what_is_transcribed(picks, tmp_path):
-    """A `.bmp` — a type `getFileType` recognises and `openImage` has no arm for.
-
-    The message lists what *is* transcribed rather than only what is not, which is the
-    difference between *"cannot open this"* and *"here is the door you want"*. Also
-    prevention-asserted.
-    """
-    # `.roi` reading is now built; an unknown format (`.xyz`) still causes `getFileType`
-    # to return `unknown` and `open_image` to refuse while naming what *is* transcribed.
+def test_an_unreadable_format_reports_opener_error_without_opening(picks, tmp_path):
+    """An unknown format (`.xyz`) follows `Opener.java:154-170`: no window, `IJ.error("Opener", ...)`."""
     path = tmp_path / "x.xyz"
     path.write_bytes(b"XXXX" + b"\0" * 200)
     picks["answer"] = str(path)
-    with pytest.raises(NotTranscribed) as excinfo:
-        commands.Commands().run(ARGUMENT)
+    IJ.get_error_message()
+    commands.Commands().run(ARGUMENT)
     assert WindowManager.images == ()
     assert picks["shown"] == []
-    message = str(excinfo.value)
-    assert "getFileType returned unknown" in message
-    assert "tif" in message                     # what it *can* read
+    full = opener.make_full_path(str(path))
+    expected_tail = path.name if len(full) > 64 else full
+    assert IJ.get_error_message() == (
+        f"Format not supported or reader plugin not found: \n{expected_tail}"
+    )
+    assert macro.aborted() is True
 
 
 # ---------------------------------------------------------------------------

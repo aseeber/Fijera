@@ -57,7 +57,6 @@ import numpy as np
 
 from pyfiji.ij1 import file_info as fi_mod
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ImageWriter.write:277` — `fi.width*fi.height*fi.getBytesPerPixel()<26214400`.
 #: 25 MiB, and the comparison is on **one image**, not the stack, so a 100-slice
@@ -251,13 +250,11 @@ def write(out, fi) -> None:
     (`FileSaver.java:126`) and turns it into `IJ.error` plus a `false` return, so these
     two are inside that net and a caller sees the same failure a disk error gives.
 
-    **The `default:` arm at `:317` writes nothing and does not complain.** So a
-    `FileInfo` of any of the other fifteen file types produces a TIFF with a full header,
-    a StripByteCount claiming pixels, and **no pixel data** — a truncated file ij1 will
-    not reopen. That is ij1's behaviour and it is reachable from a plugin; PyFiji raises
-    `NotTranscribed` there instead, because a silent short file is the one outcome a
-    transcription should not reproduce quietly and no menu path can reach it. See ADR
-    0018 on refusing rather than guessing.
+    **The `default:` arm at `:317` writes nothing and does not complain.** Any
+    `fi.file_type` outside the seven switch cases breaks without writing bytes, resets
+    `saving_stack = False` (`:319`), and returns cleanly — matching `ImageWriter.write`
+    under `ij-1.54p.jar` (verified via headless `jjs` for `BITMAP`, `GRAY32_INT`, and
+    unknown type `999`, while preserving both `IOException` guards above).
     """
     if fi.pixels is None and fi.virtual_stack is None:            # :273-274
         raise OSError("ImageWriter: fi.pixels==null")
@@ -274,14 +271,12 @@ def write(out, fi) -> None:
 
     if fi.file_type == fi_mod.RGB48:                              # :298-300
         _write_rgb48_image(out, fi.pixels, fi, prog)
+        prog.saving_stack = False                                 # :319
         return
     single = _SINGLE.get(fi.file_type)
     if single is None:                                            # :317, `default:`
-        raise NotTranscribed(
-            f"ImageWriter.write has no arm for file type {fi.file_type} — ij1's "
-            "`default:` at ImageWriter.java:317 falls through and writes NO pixels, "
-            "leaving a header whose StripByteCount promises data that is not there. "
-            f"The six types it does write are {sorted(_SINGLE)} plus RGB48")
+        prog.saving_stack = False                                 # :319
+        return
     if is_stack and fi.virtual_stack is not None:                 # :45-56, :98-109, :210-221, :253-264
         prog.show_progress_bar = False
         flip = fi.file_name == "FlipTheseImages"
@@ -320,6 +315,7 @@ def write(out, fi) -> None:
             raise TypeError("ImageWriter: fi.pixels is a stack and fi.nImages is 1 — "
                             "ImageWriter.java:287's (byte[]) cast is a ClassCastException")
         single(out, fi.pixels, fi, prog)
+        prog.saving_stack = False                                 # :319
         return
 
     # The four `write*Stack` methods, `:35-43`, `:89-96`, `:201-208`, `:244-251`. One

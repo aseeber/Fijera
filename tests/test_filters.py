@@ -24,6 +24,7 @@ Three tiers, failing differently on purpose, the arrangement `test_shadows.py` r
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import pathlib
 import sys
 
@@ -49,7 +50,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = fs.read_reference()
 ENV = fs.read_env()
@@ -601,20 +601,71 @@ def test_ten_of_the_twelve_filterRGB_operations_refuse_and_the_two_that_do_not_a
         assert out.shape == pixels.shape and out.dtype == pixels.dtype
 
 
-def test_color_processors_filter_refuses_the_fall_through_ij1_would_smooth():
-    """`ColorProcessor.filter` has no default arm — its `else` is `blurMore()` (`:1203`).
+def test_color_processors_filter_falls_through_to_blur_more_like_ij1():
+    """`ColorProcessor.filter` has no default arm — its `else` is `blurMore()` (`:1203-1204`).
 
-    So `filter(CONVOLVE)` on an RGB image is a 3x3 mean in ij1, and on the two `filter3x3`
-    classes it is a `NullPointerException`, and on `ByteProcessor` it writes zeros over the
-    interior. Four classes, four answers to one wrong argument — and PyFiji answers the one
-    reachable half of the `else` (`BLUR_MORE`) and refuses the rest, which is the one place
-    this transcription is deliberately narrower than ij1.
+    Every `type` other than `FIND_EDGES`, `MEDIAN_FILTER`, `MIN`, and `MAX` (including
+    `BLUR_MORE`, `CONVOLVE`, negative ints, and undeclared ints) executes `blurMore()`,
+    matching `ij-1.54p.jar` pixel-for-pixel both with and without an ROI.
     """
-    pixels = fs.build("rgb")
-    assert color_processor.filter_(pixels, image_processor.BLUR_MORE) is not None
-    with pytest.raises(NotTranscribed) as caught:
-        color_processor.filter_(pixels, image_processor.CONVOLVE)
-    assert "no default arm" in str(caught.value)
+    fallthrough = (
+        image_processor.CONVOLVE,
+        999,
+        -1,
+        -42,
+        6,
+        -(1 << 31),
+        (1 << 31) - 1,
+    )
+    for specimen, rois in (
+        ("rgb", (None, (4, 2, 10, 6), (0, 0, 6, 5))),
+        ("alphaRGB", (None, (2, 2, 3, 3))),
+    ):
+        pixels = fs.build(specimen)
+        for roi in rois:
+            expected = color_processor.filter_(pixels, image_processor.BLUR_MORE, roi=roi)
+            assert np.array_equal(expected, color_processor.blur_more(pixels, roi=roi))
+            assert not np.array_equal(expected, pixels)
+            for ftype in fallthrough:
+                got = color_processor.filter_(pixels, ftype, roi=roi)
+                assert np.array_equal(got, expected), (specimen, roi, ftype)
+                plane = Plane(pixels.copy(), image_plus.COLOR_RGB)
+                via_ip = image_processor.filter_(plane, ftype, roi=roi)
+                assert np.array_equal(via_ip.pixels, expected), (specimen, roi, ftype)
+            for named in (
+                image_processor.FIND_EDGES,
+                image_processor.MEDIAN_FILTER,
+                image_processor.MIN,
+                image_processor.MAX,
+            ):
+                named_out = color_processor.filter_(pixels, named, roi=roi)
+                assert not np.array_equal(named_out, expected), (specimen, roi, named)
+
+    # Exact pixel-for-pixel MD5 parity against headless `ij-1.54p.jar` `ColorProcessor.filter`
+    # across full-frame, interior/origin/corner ROIs, and 1-wide / 1-tall shapes.
+    oracle_cases = (
+        (7, 6, None, "bfea23a197e6b86f52b1a4c8f3fbebfc"),
+        (7, 6, (2, 1, 3, 4), "1cddd97d503a57740f21789c66d5aa83"),
+        (7, 6, (0, 0, 3, 3), "da2fa7580cebeb835fadd6004f22b292"),
+        (7, 6, (4, 3, 3, 3), "8a4e9f352b6f035edb58cf0471ffd27b"),
+        (1, 6, None, "61cc17870a77156c563dd739e250f56c"),
+        (6, 1, None, "02a5ad2250673798de4ff58426a7c4f1"),
+    )
+    for w, h, roi, want_md5 in oracle_cases:
+        xs = np.arange(w, dtype=np.uint32)[None, :]
+        ys = np.arange(h, dtype=np.uint32)[:, None]
+        r = (xs * 41 + ys * 23 + 17) & 0xFF
+        g = (xs * 19 + ys * 53 + 91) & 0xFF
+        b = (xs * 71 + ys * 11 + 203) & 0xFF
+        a = np.full((h, w), 0xFF, dtype=np.uint32)
+        a[0, 0] = 0x20
+        if h > 1 and w > 1:
+            a[1, 1] = 0x20
+        src = (a << 24) | (r << 16) | (g << 8) | b
+        for ftype in (image_processor.BLUR_MORE, image_processor.CONVOLVE, 999, -1):
+            out = color_processor.filter_(src, ftype, roi=roi)
+            got_md5 = hashlib.md5(out.astype("<u4").tobytes()).hexdigest()
+            assert got_md5 == want_md5, (w, h, roi, ftype)
 
 
 def test_ij_register_is_called_once_per_slice_and_stores_nothing():

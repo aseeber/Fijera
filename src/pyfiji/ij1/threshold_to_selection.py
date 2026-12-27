@@ -68,9 +68,11 @@ and not a behaviour change**: the predicate reads one pixel, writes nothing, and
 on `float32` is the same comparison element-wise as it is scalar — NaN included, which
 answers false on both sides there and here.
 
-RGB is excluded by `setup`'s `DOES_8G|DOES_16|DOES_32` (`:420`) rather than by this module,
-and `_values` raises by that mask's name instead of guessing what
-`ColorProcessor.getf`'s packed `0xffffff` would mean here.
+`setup` keeps `DOES_8G|DOES_16|DOES_32|NO_CHANGES` (`:420`) for `PlugInFilterRunner` menu
+gating, while `convert`/`run(ImagePlus)` accept any `ImageProcessor` directly and call
+`ip.getf(x, y)` (`:50-53`). For `ColorProcessor`, `getf(x, y)` (`ColorProcessor.java:324-326`)
+widens the signed 32-bit `int` `pixels[y*width+x]` (`ColorProcessor.java:15`) directly to
+IEEE-754 `float32` rather than computing grayscale luminance.
 
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
@@ -81,8 +83,9 @@ NOT TRANSCRIBED, each named rather than dropped
   the runner's own arithmetic over `setup`'s flags: `IJ.setupDialog`'s *Process all 17
   slices?* fork (`NO_CHANGES` is set and the drive supplies macro options, so ij1's own answer
   is to return the flags unchanged), the snapshot `NO_CHANGES` suppresses, and the type
-  rejection `DOES_8G|DOES_16|DOES_32` would do. `_values` below does that last one by hand
-  and says so.
+  rejection `DOES_8G|DOES_16|DOES_32` would do (`SETUP_FLAGS` preserves the flag mask for
+  `PlugInFilterRunner`, and `selection.py` still rejects unthresholded RGB before reaching
+  this class; `_values` below transcribes `ColorProcessor.getf` for direct `convert` calls).
 * **`Outline.toString`** (`:195-209`), a debug dump with its own `nmax` elision.
 * **`IJ.showStatus`/`IJ.showProgress`** are *made*, not refused — `PROGRESS_FRACTION_OUTLINING`
   and the `progressInc` arithmetic are both here — but `Thread.currentThread().isInterrupted()`
@@ -113,7 +116,6 @@ import numpy as np
 
 from pyfiji.ij1 import image_plus, plugin_filter, shape_roi
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:25` — *"fraction of progress bar for the first phase (tracing outlines)"*. The one
 #: constant this class declares, and the only reason the progress bar does not jump to 1.0
@@ -121,10 +123,9 @@ from pyfiji.ij1.shortfall import NotTranscribed
 PROGRESS_FRACTION_OUTLINING = 0.9
 
 #: `setup`'s return, `:420` — `DOES_8G | DOES_16 | DOES_32 | NO_CHANGES`, off
-#: `ij1/plugin_filter.py`'s own constants so the RGB exclusion in `_values` cites a flag word
-#: rather than an opinion. `DOES_8C` is absent, which is what keeps a palette image out, and
-#: `NO_CHANGES` is what tells the runner not to snapshot 17 slices for a method that writes
-#: no pixel.
+#: `ij1/plugin_filter.py`'s own constants for `PlugInFilterRunner` menu gating.
+#: `DOES_RGB` and `DOES_8C` are absent from the flag word, and `NO_CHANGES` is what tells
+#: the runner not to snapshot 17 slices for a method that writes no pixel.
 SETUP_FLAGS = (plugin_filter.DOES_8G | plugin_filter.DOES_16 | plugin_filter.DOES_32
                | plugin_filter.NO_CHANGES)
 
@@ -333,15 +334,15 @@ def _values(plane):
     between a `GRAY8` plane and a `COLOR_256` one at this line is none, and the cast below
     serves both.
 
-    **`COLOR_RGB` still raises**, because `setup:420` excludes it: `DOES_RGB` is not in the
-    flags, so `PlugInFilterRunner` never hands this class a `ColorProcessor` and ij1 has no
-    answer here to transcribe.
+    **`COLOR_RGB` is a `ColorProcessor`**, whose `getf(x, y)` (`ColorProcessor.java:324-326`)
+    returns `pixels[y*width+x]` directly where `pixels` is signed 32-bit `int[]`
+    (`ColorProcessor.java:15`) — not grayscale luminance (`getPixelValue`). Reinterpreting
+    the packed `uint32` pixels as signed `int32` and widening to `float32` matches Java's
+    `(float)int` conversion (opaque `0xFF......` pixels map to `[-16777216.0, -1.0]`, and
+    magnitudes above `2**24` round to nearest even).
     """
     if plane.image_type == image_plus.COLOR_RGB:
-        raise NotTranscribed(
-            "PyFiji has no ThresholdToSelection over a packed processor: "
-            f"setup:420 returns DOES_8G|DOES_16|DOES_32|NO_CHANGES ({SETUP_FLAGS}), which "
-            "excludes COLOR_RGB — ij1 refuses this image before the plugin runs")
+        return np.asarray(plane.pixels, dtype=np.uint32).view(np.int32).astype(np.float32)
     return np.asarray(plane.pixels).astype(np.float32)
 
 

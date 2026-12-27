@@ -23,14 +23,20 @@ import struct
 import sys
 
 import numpy as np
-import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import new_image_survey as ns
 
-from pyfiji.ij1 import float_processor, image_plus, image_stack, new_image, threshold_to_selection
+from pyfiji.ij1 import (
+    float_processor,
+    image_plus,
+    image_stack,
+    new_image,
+    plugin_filter,
+    roi as roi_module,
+    threshold_to_selection,
+)
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = ns.read_rows(ns.REFERENCE)
 
@@ -80,19 +86,39 @@ def test_a_palette_plane_traces_exactly_what_the_same_bytes_trace_as_grey():
             == [list(part) for part in grey.float_polygon()])
 
 
-def test_only_the_packed_processor_still_refuses_and_it_names_the_flags():
-    """`DOES_RGB` is absent from `setup:420`, so `PlugInFilterRunner` never offers RGB.
-
-    The message had to lose its `COLOR_256` half with the arm: a refusal that names a type it
-    no longer refuses is a false statement in the one place a reader trusts.
+def test_packed_rgb_processor_uses_signed_int32_getf_and_keeps_setup_flags():
+    """`ColorProcessor.getf(x, y)` (`ColorProcessor.java:324-326`) widens signed `int[]`
+    pixels directly to `float32`, while `SETUP_FLAGS` (`setup:420`) stays unchanged without
+    `DOES_RGB` for `PlugInFilterRunner` menu gating.
     """
-    rgb = Plane(np.zeros((4, 4), dtype=np.uint32), image_plus.COLOR_RGB)
-    with pytest.raises(NotTranscribed) as caught:
-        threshold_to_selection.convert(rgb, 0, 255)
-    assert "COLOR_RGB" in str(caught.value)
-    assert "COLOR_256" not in str(caught.value)
-    assert "COLOR_256" not in threshold_to_selection._values.__doc__.split(
-        "**`COLOR_RGB` still raises**")[1]
+    assert not (threshold_to_selection.SETUP_FLAGS & plugin_filter.DOES_RGB)
+    assert threshold_to_selection.SETUP_FLAGS == (
+        plugin_filter.DOES_8G
+        | plugin_filter.DOES_16
+        | plugin_filter.DOES_32
+        | plugin_filter.NO_CHANGES
+    )
+
+    # Opaque RGB pixels (0xFF......) widen as negative signed int32 -> float32
+    opaque = np.full((6, 6), 0xFF000000, dtype=np.uint32)
+    opaque[1:4, 2:5] = 0xFFFF0000  # -65536
+    opaque_plane = Plane(opaque, image_plus.COLOR_RGB)
+    roi = threshold_to_selection.convert(opaque_plane, -100000.0, -1.0)
+    assert roi is not None
+    assert roi.type == roi_module.TRACED_ROI
+    assert (roi.x, roi.y, roi.width, roi.height) == (2, 1, 3, 3)
+    assert threshold_to_selection.convert(opaque_plane, 0.0, 255.0) is None
+
+    # Zero-alpha RGB pixels (0x00......) widen as non-negative float32, while >24-bit
+    # magnitudes follow IEEE-754 float32 round-to-nearest-even (16777217 -> 16777216.0f).
+    row = np.array([[0x000000FF, 0x01000000, 0x01000001, 0x01000002]], dtype=np.uint32)
+    row_plane = Plane(row, image_plus.COLOR_RGB)
+    roi_zero_alpha = threshold_to_selection.convert(row_plane, 200.0, 300.0)
+    assert roi_zero_alpha is not None
+    assert (roi_zero_alpha.x, roi_zero_alpha.y, roi_zero_alpha.width, roi_zero_alpha.height) == (0, 0, 1, 1)
+    roi_rounded = threshold_to_selection.convert(row_plane, 16777216.0, 16777216.0)
+    assert roi_rounded is not None
+    assert (roi_rounded.x, roi_rounded.y, roi_rounded.width, roi_rounded.height) == (1, 0, 2, 1)
 
 
 def test_fill_noise_int_is_the_java_stream_times_the_std_truncated():
@@ -186,3 +212,4 @@ def test_neither_module_still_carries_the_retired_refusal():
     assert "createStack's IntProcessor noise arm" not in ni
     tts = (root / "threshold_to_selection.py").read_text(encoding="utf-8")
     assert "packed or palette processor" not in tts
+    assert "NotTranscribed" not in tts

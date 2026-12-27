@@ -465,28 +465,50 @@ def test_the_progress_bar_is_off_under_25_mb_and_the_stack_reports_per_slice():
     assert before_progress is None and before_status >= 0
 
 
-def test_write_refuses_a_file_type_it_has_no_arm_for_where_ij1_writes_nothing():
-    """`ImageWriter.java:317`'s `default:` falls through and writes **no pixels**.
+def test_write_default_arm_writes_no_bytes_for_unsupported_file_types():
+    """`ImageWriter.java:317-320`'s `default:` breaks without writing bytes and returns.
 
-    A header promising data that is not there is the one outcome a transcription should not
-    reproduce quietly, and no menu path reaches it.
+    Verified against `ij-1.54p.jar` under headless `jjs` (`-J-Djava.awt.headless=true`):
+    `FileInfo.BITMAP` (8), `FileInfo.GRAY32_INT` (3), and unknown int `999` each write
+    0 bytes cleanly across single-image, stack, virtual-stack, and `nImages=1` list
+    shapes while leaving the two leading `IOException` (`OSError`) guards intact.
     """
-    fi = _image().get_file_info()
-    fi.file_type = fi_mod.BITMAP
-    with pytest.raises(NotTranscribed, match="no arm for file type 8"):
-        image_writer.write(io.BytesIO(), fi)
+    for ftype in (fi_mod.BITMAP, fi_mod.GRAY32_INT, 999):
+        fi = _image().get_file_info()
+        fi.file_type = ftype
+        buf = io.BytesIO()
+        assert image_writer.write(buf, fi) is None
+        assert buf.getvalue() == b""
+
+    # Stack and `n_images == 1` with a sequence of planes also fall through `default:`
+    # without touching `fi.pixels` or hitting a per-arm cast.
+    fi_stack = _image(n=2).get_file_info()
+    fi_stack.file_type = fi_mod.BITMAP
+    buf_stack = io.BytesIO()
+    assert image_writer.write(buf_stack, fi_stack) is None
+    assert buf_stack.getvalue() == b""
+
+    fi_n1_seq = _image(n=2).get_file_info()
+    fi_n1_seq.n_images = 1
+    fi_n1_seq.file_type = 999
+    buf_n1_seq = io.BytesIO()
+    assert image_writer.write(buf_n1_seq, fi_n1_seq) is None
+    assert buf_n1_seq.getvalue() == b""
 
 
 def test_write_raises_for_a_missing_or_mis_shaped_pixel_array():
     """`:273-276`, both `IOException` guards — `OSError` here, inside `FileSaver`'s net."""
-    fi = _image().get_file_info()
-    fi.pixels = None
-    with pytest.raises(OSError, match=r"fi.pixels==null"):
-        image_writer.write(io.BytesIO(), fi)
-    fi = _image().get_file_info()
-    fi.n_images = 3
-    with pytest.raises(OSError, match="not a stack"):
-        image_writer.write(io.BytesIO(), fi)
+    for ftype in (fi_mod.GRAY8, fi_mod.BITMAP, fi_mod.GRAY32_INT, 999):
+        fi = _image().get_file_info()
+        fi.file_type = ftype
+        fi.pixels = None
+        with pytest.raises(OSError, match=r"fi.pixels==null"):
+            image_writer.write(io.BytesIO(), fi)
+        fi = _image().get_file_info()
+        fi.file_type = ftype
+        fi.n_images = 3
+        with pytest.raises(OSError, match="not a stack"):
+            image_writer.write(io.BytesIO(), fi)
 
 
 def test_write_scale_clamps_the_denominator_rather_than_overflowing():

@@ -46,7 +46,6 @@ from pyfiji.ij1.image_plus import (
     ArrayPlanes,
     ImagePlus,
 )
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -249,6 +248,7 @@ def test_zeroed_modules_have_no_not_transcribed_raises():
         "src/pyfiji/ij1/stack_writer.py",
         "src/pyfiji/ij1/simple_commands.py",
         "src/pyfiji/ij1/profiler.py",
+        "src/pyfiji/ij1/image_writer.py",
     )
     for rel in zeroed:
         assert _raise_not_transcribed_funcs(rel) == [], rel
@@ -607,12 +607,37 @@ def test_import_dialog_and_virtual_stack_and_image_writer(tmp_path):
     np.testing.assert_array_equal(written[0], [[3, 4], [1, 2]])
     np.testing.assert_array_equal(written[1], [[4, 5], [2, 3]])
 
-    fi_bad = fi_mod.FileInfo()
-    fi_bad.width, fi_bad.height, fi_bad.n_images = 2, 2, 1
-    fi_bad.pixels = np.zeros((2, 2), dtype=np.uint8)
-    fi_bad.file_type = 999
-    with pytest.raises(NotTranscribed):
-        image_writer.write(io.BytesIO(), fi_bad)
+    for bad_type in (fi_mod.BITMAP, fi_mod.GRAY32_INT, 999):
+        fi_bad = fi_mod.FileInfo()
+        fi_bad.width, fi_bad.height, fi_bad.n_images = 2, 2, 1
+        fi_bad.pixels = np.zeros((2, 2), dtype=np.uint8)
+        fi_bad.file_type = bad_type
+        buf_bad = io.BytesIO()
+        assert image_writer.write(buf_bad, fi_bad) is None
+        assert buf_bad.getvalue() == b""
+
+    # Virtual stack + unsupported file_type also hits `default:` cleanly (0 bytes)
+    fi_bad_vs = fi_mod.FileInfo()
+    fi_bad_vs.width, fi_bad_vs.height, fi_bad_vs.n_images = 2, 2, 2
+    fi_bad_vs.virtual_stack = vs_w
+    fi_bad_vs.file_type = fi_mod.GRAY32_INT
+    buf_bad_vs = io.BytesIO()
+    assert image_writer.write(buf_bad_vs, fi_bad_vs) is None
+    assert buf_bad_vs.getvalue() == b""
+
+    # Both IOException (OSError) guards still fire ahead of `default:`
+    fi_null = fi_mod.FileInfo()
+    fi_null.width, fi_null.height, fi_null.n_images = 2, 2, 1
+    fi_null.file_type = 999
+    with pytest.raises(OSError, match=r"fi\.pixels==null"):
+        image_writer.write(io.BytesIO(), fi_null)
+
+    fi_not_stack = fi_mod.FileInfo()
+    fi_not_stack.width, fi_not_stack.height, fi_not_stack.n_images = 2, 2, 2
+    fi_not_stack.pixels = np.zeros((2, 2), dtype=np.uint8)
+    fi_not_stack.file_type = 999
+    with pytest.raises(OSError, match="not a stack"):
+        image_writer.write(io.BytesIO(), fi_not_stack)
 
 
 # ---------------------------------------------------------------------------

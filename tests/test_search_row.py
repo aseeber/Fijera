@@ -656,9 +656,11 @@ def test_every_unbuilt_arm_refuses_by_name_rather_than_doing_something_else():
     """All five formerly unbuilt arms are now transcribed; verify each reaches its real handler."""
     from pyfiji.ij1.interpreter import MacroError
 
-    # Dialog.addImage("x") reaches Opener.openImage("x") (unknown file type).
-    with pytest.raises(NotTranscribed, match="getFileType returned unknown"):
-        Interpreter().run('Dialog.create("t"); Dialog.addImage("x");')
+    # Dialog.addImage("x") reaches Opener.openImage("x") -> None, ignored cleanly by GenericDialog.add_image.
+    interp = Interpreter()
+    interp.run('Dialog.create("t"); Dialog.addImage("x");')
+    assert interp.func.gd is not None
+    assert interp.func.gd.image_panels == []
 
     # Dialog.addMessage("m", 14) is built and succeeds cleanly.
     Interpreter().run('Dialog.create("t"); Dialog.addMessage("m", 14);')
