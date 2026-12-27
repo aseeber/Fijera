@@ -4183,8 +4183,9 @@ MODULES = 387               # .py files under src/pyfiji that parse
 # Batch 2026-12-14 (next-17-18, Wave 17): `REFUSING_DEFS` 83 -> 81 (retired `zip_output_stream._refuse_zip64` and `put_next_entry` unsupported-method `NotTranscribed` in Brief 17.4); `MODULES` flat at 385; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1164/1801/10.
 # Batch 2026-12-17 (next-82-85, Waves 82-85): `REFUSING_DEFS` 81 -> 75 (-6: retired branch `NotTranscribed` refusals in `Commands.run`, `OverlayCommands.run`, `Selection.run`, `Clipboard.run`, `plugin_filter_runner._reset_outside_mask`, and `RankFilters.run` matching IJ1 `ij-1.54p.jar` headless oracle); `MODULES` flat at 385; `WHOLE_BODY_REFUSALS` flat at 8; barrier census 1164/1801/10 -> 1165/1800/10 (`ContrastEnhancer._reset_masked` flips `refuses -> built`).
 # Batch 2026-12-18 (batch/overnight-polish, Wave 112): `REFUSING_DEFS` 75 -> 72 (-3: retired `BrowserLauncher.open_url` macOS arm + dead branches in `opener.open_temp_image` and `ScaleBar.draw_overlay_on_processor`); `MODULES` flat at 387; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1165/1800/10.
-REFUSING_DEFS = 69          # defs with a reachable-in-body `raise NotTranscribed` (72 -> 69 in Wave 116: arrange_grid, _replace_file_dialog, Recorder.create_macro Java)
-WHOLE_BODY_REFUSALS = 7     # of those, the ones `claim_audit.refusing_functions` also sees (8 -> 7 in Wave 116: _replace_file_dialog)
+# Batch 2026-12-27 (batch/retire-refusals): `REFUSING_DEFS` 69 -> 64 (-5: retired `DirectoryChooser._get_directory_using_file_dialog`, `ThresholdToSelection._values` COLOR_RGB, `ColorProcessor.filter_` fallback, `ImageWriter.write` default arm, `Opener.open_image` UNKNOWN/CUSTOM) and `WHOLE_BODY_REFUSALS` 7 -> 6 (`DirectoryChooser._get_directory_using_file_dialog`); `MODULES` flat at 387 (`9,186` defs); barrier census unchanged at 1165/1801/10.
+REFUSING_DEFS = 64          # defs with a reachable-in-body `raise NotTranscribed` (69 -> 64 in batch/retire-refusals)
+WHOLE_BODY_REFUSALS = 6     # of those, the ones `claim_audit.refusing_functions` also sees (7 -> 6 in batch/retire-refusals)
 
 
 # --------------------------------------------------------------------------- the graph
