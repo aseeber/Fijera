@@ -170,11 +170,19 @@ Finalized `batch/daytime-finish` Tier-2 `batch-gate` (at `fa9cb1ca`): **`946 s`*
 
 Post-`v0.6.0` / `batch/unattended-r1-r4` (2026-12-27): `batch/retire-refusals` (`69 -> 64`,
 `7 -> 6` whole-body) and `batch/unattended-r1-r4` (`64 -> 62`, retiring `GaussianBlur.run`
-L868 `AttributeError` and `opener._file_type` L665 `OSError`) bring the `port_barrier` census to
-**`387` modules, `9,187` definitions, `62` refusing (`6` whole-body + `56` branch)**, with the
+L868 `AttributeError` and `opener._file_type` L665 `OSError`) brought the `port_barrier` census to
+`387` modules, `9,187` definitions, `62` refusing (`6` whole-body + `56` branch), with the
 barrier census at `1165` built, `1801` refuses, and `10` unresolved over `2,976` methods.
-`tools/check_clauses.py` sweeps **`61` tools** (`800` clauses, `798` firing, `CLAUSE_DEBT = 2`,
+`tools/check_clauses.py` sweeps `61` tools (`800` clauses, `798` firing, `CLAUSE_DEBT = 2`,
 `NO_TEST_FIRST = 0`) after adding `tools/macro_flag_reach.py`.
+
+Post-Tiers-1–3 (`batch/tiers-1-3`, 2026-12-27, `main` @ `b2be2dfd`): adding `6` cleanroom Layer-B
+modules (`ext/display`, `ext/annotations`, `ext/single_cell`, `ext/assay_qc`, `ext/optics`,
+`ext/plugin_scaffold`), `IJ.convert()` (53 retired macro command aliases), `executer.run_with_options`,
+`opener.get_file_type` 132-byte header / BigTIFF magic `43` support, and Layer-A kernel speedups
+brings the live `port_barrier` census to **`393` modules, `9,216` definitions, `62` refusing
+(`6` whole-body + `56` branch)**, with the barrier census at **`1217` built, `1749` refuses,
+and `10` unresolved** over `2,976` transcribed methods.
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method

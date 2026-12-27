@@ -1037,7 +1037,15 @@ DECLINES = (
 #: (`809782fb`–`cbdcabe2`); Waves 0–12 conformance, Layer-B, JOSS and docs (`b3957ae2`); Waves
 #: 13–20 (`e8ba6ab6`): the repaired Tier-2 gate, conformance 117/240, portable 108/108, 21
 #: Layer-B suites, and ZIP64 and format hardening.
-TRACKED_BYTES = 68_644_610
+#:
+#: **Re-baselined at M1 (`batch/post-tiers13-verify-docs`, off `main` `b2be2dfd`, 2026-12-27)**.
+#: Growth from 68,644,610 to 71,679,149 bytes (+3,034,539 bytes, +4.4%) left only 0.6% headroom
+#: under the 5.0% ceiling. Attributed: `batch/v0.7.0-closeout` (MkDocs site, `zizmor`, Stage 27,
+#: `#665`), `batch/unattended-r1-r4` (`64 -> 62` refusals, `#159` conformance, `v0.7.0` release
+#: prep, wayfinder tools), `batch/tiers-1-3` (12 Tier 1–3 capabilities, `33 -> 39` Layer-B
+#: modules, `169 -> 215` exports, Stage 28 `404 -> 421`), and `batch/post-tiers13-verify-docs`
+#: (release-doc sync and Tier-2 pin/cookbook verification).
+TRACKED_BYTES = 71_679_149
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

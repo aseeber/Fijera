@@ -1,5 +1,5 @@
 site_name: Fijera
-site_description: ImageJ 1.x rewritten in pure Python — desktop app, headless .ijm macro engine, ij.* compatibility layer, and 33-module cleanroom bioimaging API.
+site_description: ImageJ 1.x rewritten in pure Python — desktop app, headless .ijm macro engine, ij.* compatibility layer, and 39-module cleanroom bioimaging API.
 site_url: https://aseeber.github.io/Fijera/
 repo_name: aseeber/Fijera
 repo_url: https://github.com/aseeber/Fijera
@@ -84,6 +84,7 @@ nav:
       - Unbuilt Inventory: unbuilt-inventory.md
       - Benchmark Contracts: bench-contracts.md
   - Releases:
+      - v0.7.0: releases/v0.7.0.md
       - v0.6.0: releases/v0.6.0.md
       - v0.5.0: releases/v0.5.0.md
       - v0.4.0: releases/v0.4.0.md

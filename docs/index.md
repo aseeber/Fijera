@@ -4,17 +4,18 @@
 
 Fijera (formerly PyFiji) is an independent desktop application and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the core engine inside Fiji — in pure Python on **PySide6** and **NumPy**, with **no Java, no JVM, no `pyimagej`, no `scyjava`, and no Bio-Formats**.
 
-Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom **33-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **169 public API functions**.
+Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom **39-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **215 public API functions**.
 
-> **Status: Alpha (`v0.6.0`).** Fijera is an independent source-available project (`MITNC-1.0`) and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Where an ImageJ 1.x command, option, or branch is not yet ported, Fijera raises `NotTranscribed` naming what is missing instead of guessing — see the [Unbuilt Inventory](unbuilt-inventory.md).
+> **Status: Alpha (`v0.7.0`+).** Fijera is an independent source-available project (`MITNC-1.0`) and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Where an ImageJ 1.x command, option, or branch is not yet ported, Fijera raises `NotTranscribed` naming what is missing instead of guessing — see the [Unbuilt Inventory](unbuilt-inventory.md).
 
 ## What You Can Do with Fijera
 
-- **Run `.ijm` macros headlessly without a JVM or display** — `fijera --no-prefs --batch macro.ijm`, `--batch-folder`, and `--doctor` static compatibility checks.
-- **Run Fiji-style `from ij import ...` Python scripts** — camelCase compatibility facades sharing zero-copy NumPy buffers with the native API.
-- **Analyze microscopy data in pure Python (`fijera.api`)** — 169 exported functions covering OME-TIFF/OME-Zarr I/O, hyperstacks, colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, grid stitching, cell segmentation, optical flow/PIV, SMLM, denoising/EDOF, calcium time-series, pathology stain unmixing, morphometry, pixel/object classifiers, Fourier/wavelets/phasors/TIE, declarative pipelines, and QUAREP-LiMi Methods & citation generation.
+- **Run `.ijm` macros headlessly without a JVM or display** — `fijera --no-prefs --batch macro.ijm`, process-parallel `--batch-folder --workers N`, `--trace` macro debugging (`api.debug_macro`), and `--doctor` compatibility checks + `--rewrite-bioformats` migration.
+- **Run Fiji-style `from ij import ...` Python scripts** — camelCase compatibility facades sharing zero-copy NumPy buffers with the native API, `#@` script parameters + `--set KEY=VALUE`, `fijera --to-python` transpilation, and `--check-plugins` / `--init-plugin` plugin scaffolding.
+- **Analyze microscopy data in pure Python (`fijera.api`)** — 215 exported functions covering OME-TIFF/OME-Zarr v0.5 (`sharding_indexed`, HCS plates, `list_scenes`, `ZarrVirtualStack`, lazy `to_dask`/`to_xarray`/`to_napari_layer`), `.roi`/QuPath GeoJSON/Cellpose/OME-NGFF label annotations (`ext.annotations`), single-cell spatial neighborhoods & `to_anndata` (`ext.single_cell`), plate/4PL/Z' assay QC (`ext.assay_qc`), bead PSF & chromatic calibration (`ext.optics`), Jaqaman split/merge tracking & TrackMate XML import, colocalization, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, grid stitching, cell segmentation, optical flow/PIV, SMLM, denoising/EDOF, calcium time-series, pathology stain unmixing, morphometry, pixel/object classifiers, Fourier/wavelets/phasors/TIE, declarative pipelines, zero-Qt Jupyter/IPython display (`show_notebook`, `_repr_*_`), and QUAREP-LiMi `record_provenance()` + citation generation.
+- **Deploy anywhere with containers & HPC recipes** — headless/offscreen-Qt Dockerfiles, Apptainer `.def`, split `fijera-headless` conda recipe, and Snakemake/Nextflow/Slurm templates ([HPC & Containers](hpc-containers.md)).
 - **Use a Fiji-style desktop GUI** — optional `pip install "fijera[gui]"` adds `PySide6-Essentials` with Light, Dark, and Follow System themes, a syntax-highlighted script Editor with line gutter and find/replace, a theme-aware Command Finder, calibrated/RGB/stack canvas readouts, drag-and-drop hardening, a `Log` window, queued `IJ.error` dialogs, and crash logging.
-- **Generate reproducible reports & software citations** — `fijera --cite bibtex|text`, `api.format_citation()`, `api.generate_methods_text()`, `api.export_report()`, and HTML QC contact-sheet reports with BIDS sidecars.
+- **Generate reproducible reports & software citations** — `fijera --cite bibtex|text`, `api.format_citation()`, `api.generate_methods_text()`, `api.record_provenance()`, `api.export_report()`, and HTML QC contact-sheet reports with BIDS sidecars.
 
 ## Explore the Documentation
 
@@ -24,21 +25,22 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 | [Migrating from Fiji](migrating-from-fiji.md) | Replacing Bio-Formats calls, running `.ijm` macros and `ij.*` scripts, using `--doctor`, and knowing what differs |
 | [Cookbook](cookbook.md) | Seven runnable, display-free bioimaging workflows under `examples/workflows/` |
 | [CLI Reference](cli-reference.md) | Complete reference for `fijera` command-line flags, exit codes, and environment variables |
-| [API Reference](api-reference.md) | All 169 `fijera.api.__all__` exports grouped by domain with live signatures and summaries |
-| [Python API Guide](python-api.md) | Deep-dive guide to NumPy memory sharing, virtual stacks, OME-Zarr, interop, and plugins |
+| [API Reference](api-reference.md) | All 215 `fijera.api.__all__` exports grouped by domain with live signatures and summaries |
+| [Python API Guide](python-api.md) | Deep-dive guide to NumPy memory sharing, virtual stacks, OME-Zarr, annotations, single-cell/assay QC, optics, interop, and plugins |
 | [Scripting Guide](scripting.md) | Working with `.ijm` macros, `ij.*` scripts, and `fijera.api` together |
 | [Plugins](plugins.md) | Authoring `pip`-installable (`fijera.plugins` entry points) and directory (`pyfiji.config`) plugins |
+| [HPC & Containers](hpc-containers.md) | Running Fijera headless in Docker, Apptainer, split `fijera-headless` Conda, Snakemake, Nextflow, and Slurm |
 | [Validation](validation.md) | Evidence archive, ImageJ 1.54p conformance results, and analytical Layer-B verification |
 | [Unbuilt Inventory](unbuilt-inventory.md) | Honest list of deliberate non-goals and remaining `NotTranscribed` surfaces |
 
-## Frozen `v0.6.0` Validation Snapshot
+## Validation Snapshot (`v0.7.0` / post-Tiers-1–3 `main`)
 
-In the frozen `v0.6.0` validation snapshot (`ce9bf067`):
+In the verified post-Tiers-1–3 snapshot (`main` @ `b2be2dfd`, building on `v0.7.0` `b9c296c2`):
 
-- **248/249** graded core IJ1 workflow steps pass (1 deliberate compression-7 refusal, 1 network-dependent step, 2 ungraded)
+- **248/249** graded core IJ1 workflow steps pass (1 deliberate compression-7 refusal `9.35`, 1 network-dependent step `1.0`, 2 ungraded)
 - **240/240** in-repo `.ijm` regression macros pass (**14/14** selected macros matched against unmodified headless `ij-1.54p.jar`)
 - **50/50** display-free Fiji-style Python scripts pass
-- **153/240** patched headless ImageJ 1.54p conformance specs match exactly (**148/148** portable 3-jar Linux CI specs)
-- **33/33** `pyfiji.ext` Layer-B modules covered by zero-Qt contract, benchmark, and degenerate-input suites
+- **154/240** patched headless ImageJ 1.54p conformance specs match exactly (`154/161` = `95.65%` comparable; **3/3** canaries, **10/10** core subset `100.0%`, **148/148** portable 3-jar Linux CI specs `100.0%`)
+- **39/39** `pyfiji.ext` Layer-B modules (`215` `fijera.api` exports), **421** Tier-1 CI fast test files across Windows, macOS, and Linux, and **21,380/21,380** reconciled tests verified in the post-Tiers-1–3 Tier-2 `batch-gate` (`1,773 s` / `29m33s`)
 
-See [Validation](validation.md) for methodology, caveats, and exact provenance, and the [v0.6.0 Release Notes](releases/v0.6.0.md) for the release summary.
+See [Validation](validation.md) for methodology, caveats, and exact provenance, and the [v0.7.0 Release Notes](releases/v0.7.0.md) for the release summary.
