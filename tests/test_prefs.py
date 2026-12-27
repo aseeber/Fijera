@@ -640,10 +640,84 @@ def test_the_suite_never_writes_preferences_under_the_real_home(tmp_path_factory
     finally:
         prefs.set_pyfiji_prefs_dir(here)
     assert unredirected != here
-    assert unredirected.name == prefs.PYFIJI_PREFS_FOLDER_NAME == "PyFiji"
+    assert unredirected.name == prefs.FIJERA_PREFS_FOLDER_NAME == prefs.PYFIJI_PREFS_FOLDER_NAME == "Fijera"
+    assert prefs.pyfiji_prefs_path().name == prefs.FIJERA_PREFS_NAME == prefs.PYFIJI_PREFS_NAME == "Fijera_Prefs.txt"
     # **`reset` does not clear it**, which is the asymmetry the whole guarantee rests on.
     prefs.reset()
     assert Path(prefs.pyfiji_prefs_dir()).resolve() == here
+
+
+def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, tmp_path):
+    """ADR 0022 addendum: ~/Fijera/Fijera_Prefs.txt with one-way read-only legacy fallback.
+
+    Exercises the public `prefs` + `crash_log` boundary against an isolated fake `$HOME`:
+    1. Fresh home resolves `~/Fijera/Fijera_Prefs.txt` and `~/Fijera/crash.log`.
+    2. When `~/Fijera/Fijera_Prefs.txt` does not exist yet, `load` reads legacy
+       `~/PyFiji/PyFiji_Prefs.txt` read-only on top of `IJ_Prefs.txt` without touching it,
+       and `save` writes exclusively to `~/Fijera/Fijera_Prefs.txt`.
+    3. Once `~/Fijera/Fijera_Prefs.txt` exists, legacy `~/PyFiji/PyFiji_Prefs.txt` is ignored.
+    4. When `set_pyfiji_prefs_dir(...)` is active, legacy fallback never reads `$HOME`.
+    """
+    import os
+    from pyfiji.ui import crash_log
+
+    fake_home = tmp_path / "fake_home"
+    fake_home.mkdir()
+    monkeypatch.setattr(
+        os.path, "expanduser",
+        lambda p: str(fake_home) if p == "~" else p,
+    )
+
+    session_dir = prefs.pyfiji_prefs_dir()
+    try:
+        prefs.set_pyfiji_prefs_dir(None)
+        prefs.reset()
+
+        # 1. Fresh home paths
+        expected_dir = fake_home / "Fijera"
+        expected_file = expected_dir / "Fijera_Prefs.txt"
+        assert Path(prefs.pyfiji_prefs_dir()) == expected_dir
+        assert prefs.pyfiji_prefs_path() == expected_file
+        assert crash_log.default_crash_log_path(env={}) == expected_dir / "crash.log"
+
+        # 2. Legacy-only upgrade: read-only fallback from ~/PyFiji/PyFiji_Prefs.txt
+        legacy_dir = fake_home / "PyFiji"
+        legacy_dir.mkdir()
+        legacy_file = legacy_dir / "PyFiji_Prefs.txt"
+        legacy_content = ".fijera.theme=dark\n.legacy.only=from-pyfiji\n"
+        legacy_file.write_text(legacy_content, encoding="latin-1")
+
+        prefs.load(FIXTURE)
+        assert prefs.pyfiji_loaded_path() == legacy_file
+        assert prefs.file_value(".fijera.theme") == "dark"
+        assert prefs.file_value(".legacy.only") == "from-pyfiji"
+        assert prefs.loaded_path() == FIXTURE
+
+        # Saving migrates into ~/Fijera/Fijera_Prefs.txt without altering legacy ~/PyFiji/
+        prefs.set_string("legacy.only", None)
+        saved = prefs.save(when="Sun Dec 27 00:00:00 GMT 2026")
+        assert saved == expected_file
+        assert expected_file.is_file()
+        assert legacy_file.read_text(encoding="latin-1") == legacy_content
+
+        # 3. Post-migration: ~/Fijera/Fijera_Prefs.txt wins and legacy file is ignored
+        prefs.reset()
+        prefs.load(FIXTURE)
+        assert prefs.pyfiji_loaded_path() == expected_file
+        assert prefs.file_value(".fijera.theme") == "dark"
+        assert prefs.file_value(".legacy.only") is None
+
+        # 4. Test override isolation: empty override dir never falls back to fake_home/PyFiji
+        isolated_dir = tmp_path / "isolated_override"
+        isolated_dir.mkdir()
+        prefs.set_pyfiji_prefs_dir(isolated_dir)
+        prefs.reset()
+        prefs.load(FIXTURE)
+        assert prefs.pyfiji_loaded_path() is None
+        assert prefs.file_value(".legacy.only") is None
+    finally:
+        prefs.set_pyfiji_prefs_dir(session_dir)
+        prefs.reset()
 
 
 # ---------------------------------------------------------------------------

@@ -1089,7 +1089,7 @@ def test_the_receipt_survives_a_quit_and_the_removal_outlives_one_too(tmp_path):
     prefs.set_pyfiji_prefs_dir(tmp_path)
     try:
         first = prefs.save(when="Sat Nov 07 00:00:00 GMT 2026")
-        assert first.name == "PyFiji_Prefs.txt"
+        assert first.name == "Fijera_Prefs.txt"
         written = prefs.parse_properties(first.read_text(encoding="latin-1"))
         plugins = {k: v for k, v in written.items() if k.startswith("plugin")}
         assert plugins == {

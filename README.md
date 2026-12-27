@@ -73,7 +73,7 @@ pip install "fijera[all]"          # everything above
 `pip install fijera` is the one to use on a server, in CI or in a container: it installs the
 `.ijm` macro engine, the `ij.*` compatibility layer and `fijera.api` with no Qt dependency at
 all. Add `[gui]` for the desktop app. Use `fijera --info` for environment, extras, and
-codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them. Uncaught desktop-app errors are logged to `~/PyFiji/crash.log` (`FIJERA_CRASH_LOG` moves it, and `fijera --info` reports the path), so attach that file to a bug report. In an interactive desktop run, `IJ.log(...)` output goes to a `Log` window, and `IJ.error(...)` messages appear in a dialog.
+codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them. Uncaught desktop-app errors are logged to `~/Fijera/crash.log` (`FIJERA_CRASH_LOG` moves it, and `fijera --info` reports the path), so attach that file to a bug report. In an interactive desktop run, `IJ.log(...)` output goes to a `Log` window, and `IJ.error(...)` messages appear in a dialog.
 
 ```bash
 fijera --info
@@ -85,7 +85,7 @@ executing the macro. It flags dynamic calls, unsupported commands and formats, a
 optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first, then
 `czifile`, which is included in `fijera[formats]`.
 
-The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `PyFiji_Prefs.txt` applies when neither the flag nor the variable is set.
+The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `~/Fijera/Fijera_Prefs.txt` (with one-way read-only fallback from legacy `~/PyFiji/PyFiji_Prefs.txt` on first run) applies when neither the flag nor the variable is set.
 
 Until `v0.6.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
@@ -147,7 +147,7 @@ Startup options:
 
 - `--open FILE` — open an image on startup (TIFF, OME-TIFF, PNG/JPEG/GIF/PGM, `.npy`/`.npz`, or `[formats]` files)
 - `--demo` — open a synthetic 2048x2048 16-bit image with a sample ROI
-- `--no-prefs` — ignore `IJ_Prefs.txt` / `PyFiji_Prefs.txt` and run on ij1's defaults
+- `--no-prefs` — ignore `IJ_Prefs.txt` / `Fijera_Prefs.txt` and run on ij1's defaults
 - `--ijpath DIR` — point Fijera at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")` (from a checkout, try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
 
 Run ImageJ macros, Python scripts, or commands from the command line:

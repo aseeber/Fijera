@@ -135,6 +135,9 @@ def test_info_json_reports_crash_log_without_qt_or_prefs():
     assert set(info) >= {
         "path", "exists", "size_bytes", "native_path", "native_exists", "native_size_bytes",
     }
+    if not os.environ.get(crash_log.ENV_VAR):
+        assert Path(info["path"]).parent.name == "Fijera"
+        assert Path(info["path"]).name == "crash.log"
 
 
 # --------------------------------------------------------------------- 2. paths

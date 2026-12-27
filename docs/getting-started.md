@@ -106,7 +106,7 @@ In interactive desktop sessions:
 
 - `IJ.log(...)` output routes to a theme-aware `Log` window.
 - `IJ.error(...)` messages appear in a queued dialog.
-- Uncaught exceptions are written to `~/PyFiji/crash.log` (override with `FIJERA_CRASH_LOG`); native faults go to `crash-native.log` and are surfaced once on next startup in a copyable error dialog.
+- Uncaught exceptions are written to `~/Fijera/crash.log` (override with `FIJERA_CRASH_LOG`); native faults go to `crash-native.log` and are surfaced once on next startup in a copyable error dialog.
 - The built-in **Script Editor** provides syntax highlighting, a line-number gutter, find/replace, and live theme switching.
 - The **Command Finder** provides live theme updates, a clear button, and tooltips.
 

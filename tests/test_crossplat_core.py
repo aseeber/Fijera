@@ -351,8 +351,8 @@ def test_prefs_paths_on_mocked_linux(monkeypatch, tmp_path):
     saved_override = prefs.pyfiji_prefs_dir()
     prefs.set_pyfiji_prefs_dir(None)
     try:
-        assert prefs.pyfiji_prefs_dir() == "/home/alice/PyFiji"
-        assert prefs.pyfiji_prefs_path().as_posix().endswith("/home/alice/PyFiji/PyFiji_Prefs.txt")
+        assert prefs.pyfiji_prefs_dir() == "/home/alice/Fijera"
+        assert prefs.pyfiji_prefs_path().as_posix().endswith("/home/alice/Fijera/Fijera_Prefs.txt")
     finally:
         prefs.set_pyfiji_prefs_dir(saved_override)
 
@@ -385,7 +385,7 @@ def test_prefs_paths_on_mocked_darwin(monkeypatch, tmp_path):
     saved_override = prefs.pyfiji_prefs_dir()
     prefs.set_pyfiji_prefs_dir(None)
     try:
-        assert prefs.pyfiji_prefs_dir() == "/Users/alice/PyFiji"
+        assert prefs.pyfiji_prefs_dir() == "/Users/alice/Fijera"
     finally:
         prefs.set_pyfiji_prefs_dir(saved_override)
 
