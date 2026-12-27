@@ -678,16 +678,16 @@ def test_show_dialog_asks_the_factory_and_gets_the_plain_dialog():
     assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is False
 
 
-def test_a_scaled_sigma_refuses_without_an_imageplus_rather_than_guessing():
-    """`sigmaScaled` divides by `imp.getCalibration().pixelWidth`.
+def test_a_scaled_sigma_raises_attribute_error_without_an_imageplus():
+    """`sigmaScaled` divides by `imp.getCalibration().pixelWidth` (`GaussianBlur.java:132-133`).
 
-    With no `ImagePlus` there is no calibration, and a default of 1.0 would silently be
-    *an answer* — the wrong one for every calibrated image. So it refuses, and `setup` is
-    named as the way to supply one.
+    With no `ImagePlus`, ij1 throws `NullPointerException` on `imp.getCalibration()`,
+    which Python transcribes as `AttributeError` rather than guessing a default scale.
     """
-    with pytest.raises(gb.NotTranscribed) as exc:
+    with pytest.raises(AttributeError) as exc:
         gb.GaussianBlur(sigma=2.0, sigma_scaled=True).run(_plane("plain8"))
     assert "pixelWidth" in str(exc.value) and "setup" in str(exc.value)
+    assert "GaussianBlur.java:132-133" in str(exc.value)
 
 
 def test_the_row_is_registered_and_no_longer_refuses():
