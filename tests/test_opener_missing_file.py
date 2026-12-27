@@ -9,6 +9,7 @@ skips the abort (`IJ.java:845-848`) and the macro runs on.
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -91,8 +92,80 @@ def test_redirected_error_does_not_abort_and_the_macro_runs_on():
     assert any("METRIC after=1" in line for line in IJ.logs)
 
 
-def test_existing_unsupported_file_still_raises_not_transcribed(tmp_path):
+def test_existing_unsupported_file_short_path_reports_format_not_supported():
+    fd, raw_path = tempfile.mkstemp(prefix="pf_u_", suffix=".xyz")
+    os.close(fd)
+    x_xyz = Path(raw_path)
+    try:
+        x_xyz.write_bytes(b"\x00\x01\x02\x03 not an image")
+        full = opener.make_full_path(str(x_xyz))
+        assert opener.open_image(x_xyz) is None
+        assert IJ.last_error_message is None
+        assert macro.aborted() is False
+
+        assert opener.open(str(x_xyz)) is None
+        expected_tail = x_xyz.name if len(full) > 64 else full
+        assert IJ.last_error_message == (
+            f"Format not supported or reader plugin not found: \n{expected_tail}"
+        )
+        assert macro.aborted() is True
+    finally:
+        x_xyz.unlink(missing_ok=True)
+
+
+def test_existing_unsupported_file_long_path_reports_only_the_file_name(tmp_path):
+    x_xyz = tmp_path / ("a" * 70) / "unsupported_long.xyz"
+    x_xyz.parent.mkdir(parents=True)
+    x_xyz.write_bytes(b"\x00\x01\x02\x03 not an image")
+    assert len(str(x_xyz)) > 64
+    assert opener.open_image(x_xyz) is None
+    assert opener.open(str(x_xyz)) is None
+    assert IJ.last_error_message == (
+        "Format not supported or reader plugin not found: \nunsupported_long.xyz"
+    )
+    assert macro.aborted() is True
+
+
+def test_existing_unsupported_file_over_64_char_name_omits_path(tmp_path):
+    x_xyz = tmp_path / ("b" * 65 + ".xyz")
+    x_xyz.write_bytes(b"\x00\x01\x02\x03 not an image")
+    assert len(x_xyz.name) > 64
+    assert opener.open(str(x_xyz)) is None
+    assert IJ.last_error_message == "Format not supported or reader plugin not found:"
+    assert macro.aborted() is True
+
+
+def test_macro_open_existing_unsupported_cancels_without_not_transcribed(tmp_path):
     x_xyz = tmp_path / "x.xyz"
     x_xyz.write_bytes(b"\x00\x01\x02\x03 not an image")
-    with pytest.raises(NotTranscribed, match="getFileType returned unknown"):
-        opener.open(str(x_xyz))
+    posix_path = str(x_xyz).replace("\\", "/")
+    with pytest.raises(MacroCanceled) as info:
+        Interpreter().run(f'open("{posix_path}"); print("METRIC after=1");')
+    assert not isinstance(info.value, MacroError)
+    assert not isinstance(info.value, NotTranscribed)
+    assert IJ.last_error_message.startswith(
+        "Format not supported or reader plugin not found:"
+    )
+    assert not any("METRIC after=1" in line for line in IJ.logs)
+
+
+def test_redirected_error_on_existing_unsupported_runs_on(tmp_path):
+    x_xyz = tmp_path / "x.xyz"
+    x_xyz.write_bytes(b"\x00\x01\x02\x03 not an image")
+    posix_path = str(x_xyz).replace("\\", "/")
+    IJ.redirect_error_messages(True)
+    Interpreter().run(f'open("{posix_path}"); print("METRIC after=1");')
+    assert macro.aborted() is False
+    assert any("Format not supported or reader plugin not found:" in line for line in IJ.logs)
+    assert any("METRIC after=1" in line for line in IJ.logs)
+
+
+def test_missing_file_does_not_call_extra_readers():
+    seen = []
+    opener.register_extra_reader(lambda p: seen.append(p) or None)
+    try:
+        missing = _short_missing()
+        assert opener.open_image(missing) is None
+        assert seen == []
+    finally:
+        opener.clear_extra_readers()

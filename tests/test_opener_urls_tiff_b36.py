@@ -592,8 +592,7 @@ def test_invalid_and_unsupported_ij1_guards_remain_honest(tmp_path):
 
     unk_path = tmp_path / "mystery.bin"
     unk_path.write_bytes(b"\x01\x02\x03\x04")
-    with pytest.raises(NotTranscribed, match="getFileType returned"):
-        opener.open_image(unk_path)
+    assert opener.open_image(unk_path) is None
 
     # int16, int32/uint32 and bool are converted before `_image_type` sees them (W15.2,
     # `tests/test_tiff_numeric_w15.py`); what reaches it unconverted is still refused.
