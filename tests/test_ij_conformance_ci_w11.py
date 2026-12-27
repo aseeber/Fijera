@@ -178,7 +178,8 @@ def test_pinned_jars_canaries_and_existing_sweep(workflow_steps):
 
 def test_workflow_triggers_watch_the_manifest_and_the_validator():
     yaml = pytest.importorskip("yaml")
-    parsed = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    workflow_text = WORKFLOW.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(workflow_text)
     on = parsed["on"] if "on" in parsed else parsed[True]
     for trigger in ("push", "pull_request"):
         paths = on[trigger]["paths"]
@@ -193,7 +194,13 @@ def test_workflow_triggers_watch_the_manifest_and_the_validator():
             assert path in paths, (trigger, path)
 
     steps = parsed["jobs"]["ij-conformance"]["steps"]
-    uploads = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@v4")]
+    uploads = [
+        s
+        for s in steps
+        if re.fullmatch(r"actions/upload-artifact@[0-9a-f]{40}", str(s.get("uses", "")))
+    ]
+    assert uploads, "missing SHA-pinned actions/upload-artifact step"
+    assert re.search(r"uses:\s+actions/upload-artifact@[0-9a-f]{40}\s+#\s*v4\b", workflow_text)
     names = [s["with"]["name"] for s in uploads]
     assert len(set(names)) == len(names), "upload-artifact@v4 fails on a repeated artifact name"
     uploaded = "\n".join(s["with"]["path"] for s in uploads)

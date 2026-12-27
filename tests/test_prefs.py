@@ -659,6 +659,7 @@ def test_fijera_home_migration_one_way_fallback_and_test_isolation(monkeypatch, 
     4. When `set_pyfiji_prefs_dir(...)` is active, legacy fallback never reads `$HOME`.
     """
     import os
+
     from pyfiji.ui import crash_log, theme
 
     fake_home = tmp_path / "fake_home"

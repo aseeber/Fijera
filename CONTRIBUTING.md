@@ -59,7 +59,7 @@ On Windows:
 ### Test Safety Rules
 
 - **Never launch a visible Fiji/ImageJ window or call `.show()` on Qt widgets in tests.** Widgets are constructed and inspected without calling `.show()`.
-- **Never modify `C:\Utility\Fiji.app` or `~/.imagej/IJ_Prefs.txt`.** Tests that touch preferences must isolate `USERPROFILE` / `prefs` or use `tmp_path` / `prefs.reset()`.
+- **Never modify a local Fiji install (e.g., the maintainer's `C:\Utility\Fiji.app`) or `~/.imagej/IJ_Prefs.txt`.** Tests that touch preferences must isolate `USERPROFILE` / `prefs` or use `tmp_path` / `prefs.reset()`.
 
 ---
 
