@@ -91,7 +91,7 @@ print(cal_info["axes"], cal_info["scale"], cal_info["channel_names"])
 
 ### Lazy Virtual Stacks, OME-TIFF & Cloud-Native OME-Zarr I/O (`open_image`, `inspect_metadata`, `save_ome_tiff`, `save_ome_zarr`)
 
-The [calibrated headless quickstart](../README.md#3-calibrated-headless-workflow-fijeraapi)
+The [calibrated headless quickstart](https://github.com/aseeber/Fijera/blob/main/README.md#3-calibrated-headless-workflow-fijeraapi)
 shows a complete OME-TIFF round trip using the base install.
 
 Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale `.ome.zarr` pyramids with `save_ome_zarr`. Fijera includes a built-in pure-Python OME-Zarr reader and writer in the base install (no `fijera[formats]` needed). It writes OME-NGFF v0.4 (`zarr_format=2`, the default) or OME-NGFF v0.5 (`zarr_format=3`, which preserves `dimension_names` and explicit chunking/codecs), and rolls back a staged write on failure. CI also exercises the optional `zarr>=2.16,<3` and `zarr>=3,<4` packages. The `fijera._alias` compatibility imports are order-independent, and `fijera --doctor` reports native OME-Zarr support.
@@ -812,13 +812,13 @@ Install locally during development with `pip install -e my_ome_plugin` and verif
 
 ### Reference Example Plugins in This Repository
 
-Browse the cleanroom `MITNC-1.0`-licensed example plugins under [`examples/plugins/`](../examples/plugins/):
+Browse the cleanroom `MITNC-1.0`-licensed example plugins under [`examples/plugins/`](https://github.com/aseeber/Fijera/tree/main/examples/plugins):
 
-- [`examples/plugins/bioimaging_suite/`](../examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
-- [`examples/plugins/ome_io/`](../examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)
-- [`examples/plugins/seg_demo/`](../examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & `ResultsTable`)
-- [`examples/plugins/batch_quant/`](../examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification & CSV export)
-- [`examples/plugins/coloc_quant/`](../examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, cytofluorogram)
-- [`examples/plugins/particle_tracker/`](../examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, track linking, MSD & `POLYLINE` overlays)
+- [`examples/plugins/bioimaging_suite/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
+- [`examples/plugins/ome_io/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)
+- [`examples/plugins/seg_demo/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & `ResultsTable`)
+- [`examples/plugins/batch_quant/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification & CSV export)
+- [`examples/plugins/coloc_quant/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, cytofluorogram)
+- [`examples/plugins/particle_tracker/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, track linking, MSD & `POLYLINE` overlays)
 
 Seven runnable display-free bioimaging workflow scripts live under `examples/workflows/` — see [`cookbook.md`](cookbook.md) for the full guide (`multichannel_ome_figure_pipeline.py`, `batch_folder_roi_quantification.py`, `colocalization_costes_qc.py`, `declarative_pipeline_quarep_report.py`, `nuclei_cytoplasm_segmentation_3d.py`, `stitching_flatfield_correction.py`, and `timelapse_tracking_msd.py`).

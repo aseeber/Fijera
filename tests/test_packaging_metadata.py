@@ -89,6 +89,9 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
 
     extras = project.get("optional-dependencies", {})
     assert all(isinstance(v, list) and v for v in extras.values()), "empty optional-dependency extra"
+    assert "docs" in extras and any("mkdocs-material" in dep for dep in extras["docs"])
+    urls = project.get("urls", {})
+    assert urls.get("Documentation") == "https://aseeber.github.io/Fijera/"
 
     pytest_cfg = data["tool"]["pytest"]["ini_options"]
     assert pytest_cfg.get("minversion") == "7.0"

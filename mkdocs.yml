@@ -1,20 +1,26 @@
 site_name: Fijera
 site_description: ImageJ 1.x rewritten in pure Python — desktop app, headless .ijm macro engine, ij.* compatibility layer, and 33-module cleanroom bioimaging API.
-site_url: https://github.com/aseeber/Fijera
+site_url: https://aseeber.github.io/Fijera/
 repo_name: aseeber/Fijera
 repo_url: https://github.com/aseeber/Fijera
+edit_uri: edit/main/docs/
 
 theme:
   name: material
+  logo: images/logo.svg
+  favicon: images/logo.svg
   features:
     - navigation.tabs
     - navigation.sections
     - navigation.top
     - navigation.indexes
+    - navigation.footer
     - search.suggest
     - search.highlight
     - content.code.copy
     - content.code.annotate
+    - content.action.edit
+    - content.action.view
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -49,9 +55,7 @@ exclude_docs: |
   *.avi
   *.tif
   *.npy
-  *.png
   *.tsv
-  *.txt
   !robots.txt
 
 validation:

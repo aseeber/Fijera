@@ -64,28 +64,84 @@ def test_api_reference_declares_live_count_and_no_qt_imported() -> None:
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
-def test_new_mkdocs_pages_have_lf_and_valid_internal_links() -> None:
+def test_all_mkdocs_nav_pages_have_lf_and_valid_internal_links() -> None:
+    """Every page declared in mkdocs.yml nav uses LF and has zero broken or excluded relative links."""
     docs_dir = ROOT / "docs"
-    new_pages = (
-        "index.md",
-        "getting-started.md",
-        "migrating-from-fiji.md",
-        "cookbook.md",
-        "cli-reference.md",
-        "api-reference.md",
-    )
-    for name in new_pages:
-        page = docs_dir / name
-        assert page.is_file(), f"missing docs/{name}"
+    mkdocs_path = ROOT / "mkdocs.yml"
+    raw_cfg = mkdocs_path.read_bytes()
+    assert b"\r\n" not in raw_cfg, "mkdocs.yml must use LF line endings"
+    cfg_text = raw_cfg.decode("utf-8")
+
+    assert "site_url: https://aseeber.github.io/Fijera/" in cfg_text
+    assert "edit_uri: edit/main/docs/" in cfg_text
+    assert "logo: images/logo.svg" in cfg_text
+    assert "favicon: images/logo.svg" in cfg_text
+    for feat in ("content.action.edit", "content.action.view", "navigation.footer"):
+        assert feat in cfg_text, f"mkdocs.yml missing Material feature {feat!r}"
+
+    # Ensure bare `*.png` / `*.txt` exclusions no longer strip docs/images/*.png or docs/robots.txt
+    excl_match = re.search(r"^exclude_docs:\s*\|\n((?:  .*\n)+)", cfg_text, re.M)
+    assert excl_match is not None, "mkdocs.yml missing exclude_docs block"
+    excl_lines = [ln.strip() for ln in excl_match.group(1).splitlines() if ln.strip()]
+    assert "*.png" not in excl_lines, "bare *.png excludes docs/images/*.png"
+    assert "*.txt" not in excl_lines, "bare *.txt excludes docs/robots.txt"
+    assert (docs_dir / "robots.txt").is_file()
+    assert (docs_dir / "images" / "cookbook-showcase.png").is_file()
+
+    excluded_dirs = tuple(ln for ln in excl_lines if ln.endswith("/"))
+    nav_pages = re.findall(r":\s+([A-Za-z0-9_./-]+\.md)\s*$", cfg_text, re.M)
+    assert len(nav_pages) >= 18, f"expected full mkdocs nav, got {len(nav_pages)} pages"
+
+    docs_resolved = docs_dir.resolve()
+    for rel in nav_pages:
+        page = docs_dir / rel
+        assert page.is_file(), f"missing docs/{rel}"
         raw = page.read_bytes()
-        assert b"\r\n" not in raw, f"docs/{name} must use LF line endings"
+        assert b"\r\n" not in raw, f"docs/{rel} must use LF line endings"
         text = raw.decode("utf-8")
         for match in _LINK_RE.finditer(text):
             target = match.group(1).split("#", 1)[0].strip()
             if not target or "://" in target or target.startswith("mailto:"):
                 continue
             resolved = (page.parent / target).resolve()
-            assert resolved.is_relative_to(docs_dir.resolve()), (
-                f"docs/{name} link escapes docs/: {target!r}"
+            assert resolved.is_relative_to(docs_resolved), (
+                f"docs/{rel} link escapes docs/: {target!r}"
             )
-            assert resolved.exists(), f"docs/{name} broken link: {target!r} -> {resolved}"
+            rel_to_docs = resolved.relative_to(docs_resolved).as_posix()
+            assert not any(rel_to_docs.startswith(prefix) for prefix in excluded_dirs), (
+                f"docs/{rel} links into exclude_docs directory: {target!r} -> {rel_to_docs}"
+            )
+            assert resolved.exists(), f"docs/{rel} broken link: {target!r} -> {resolved}"
+
+
+def test_docs_pages_workflow_enforces_strict_build_and_gates_deploy() -> None:
+    """`.github/workflows/docs.yml` runs `mkdocs build --strict` and gates Pages deploy."""
+    wf_path = ROOT / ".github" / "workflows" / "docs.yml"
+    assert wf_path.is_file(), f"missing {wf_path}"
+    raw = wf_path.read_bytes()
+    assert b"\r\n" not in raw, ".github/workflows/docs.yml must use LF line endings"
+    text = raw.decode("utf-8")
+    assert "\t" not in text
+
+    top_perms = re.search(r"^permissions:\n((?:  .*\n)+)", text, re.M)
+    assert top_perms is not None
+    assert "contents: read" in top_perms.group(1)
+    assert "write" not in top_perms.group(1)
+
+    assert "mkdocs build --strict" in text
+    assert "site/robots.txt" in text
+    assert "site/images/cookbook-showcase.png" in text
+    assert "actions/configure-pages" in text
+    assert "actions/upload-pages-artifact" in text
+    assert "actions/deploy-pages" in text
+    assert "vars.ENABLE_DOCS_DEPLOY == 'true'" in text
+    assert "pages: write" in text
+    assert "id-token: write" in text
+
+    try:
+        import yaml  # type: ignore[import-not-found]
+    except ImportError:
+        pass
+    else:
+        parsed = yaml.safe_load(text)
+        assert isinstance(parsed, dict) and {"build", "deploy"} <= set(parsed.get("jobs", {}))

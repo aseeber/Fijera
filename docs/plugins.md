@@ -18,7 +18,7 @@ beyond this page.
 
 This document is the contract. It is stable in the sense the rest of this page explains,
 and the decision behind every rule here is
-[ADR 0020](adr/0020-python-plugin-contract.md).
+[ADR 0020](https://github.com/aseeber/Fijera/blob/main/docs/adr/0020-python-plugin-contract.md).
 
 ---
 
@@ -156,7 +156,7 @@ That promise is against **ImageJ 1.54p**, not against Fijera's version number �
 version counts how much of ImageJ is built, so it would tell you nothing about
 compatibility. A handful of names in those modules are Fijera's own inventions and are
 *not* promised; they are listed in
-[ADR 0020's #102 addendum](adr/0020-python-plugin-contract.md).
+[ADR 0020's #102 addendum](https://github.com/aseeber/Fijera/blob/main/docs/adr/0020-python-plugin-contract.md).
 
 ### Your dialog is yours
 
@@ -288,7 +288,7 @@ were absent the rows would still appear and the click would say so in `numpy`'s 
 
 Alongside `<imagej dir>/plugins/` directories, Fijera discovers installed Python packages
 that declare entry points in the **`pyfiji.plugins`** group
-([ADR 0023](adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
+([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
 and its menu rows appear on the bar and in `IJ.run` / macros automatically.
 
 ### Declaring an entry point in `pyproject.toml`
@@ -341,7 +341,7 @@ An entry point in `pyfiji.plugins` may supply any of three payload shapes:
 ### The public Python API (`pyfiji.api`)
 
 Plugins and scripts that want a stable, Pythonic interface over ImageJ objects can import
-`pyfiji.api` ([ADR 0023](adr/0023-layer-b-extensions.md),
+`pyfiji.api` ([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md),
 [#102](https://github.com/aseeber/Fijera/issues/102)):
 
 | Function | Purpose |
@@ -362,4 +362,4 @@ Plugins and scripts that want a stable, Pythonic interface over ImageJ objects c
 | `list_samples()` / `sample_image(name, *, show=False)` | Deterministic, zero-network synthetic bioimaging datasets (`blobs`, `nuclei`, `cells_2ch`, `zstack_beads`, `timelapse_spots`). |
 | `session_info()` / `export_report(path, *, images=None, extra=None)` | QUAREP-LiMi-aligned session, dependency, citation, and image metadata JSON reporting. |
 
-For full examples and CLI usage, see [the Python API guide](python-api.md). Reference `entry_points` + `pyfiji.config` plugins live under [`examples/plugins/`](../examples/plugins/), including `ome_io` (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`) and [`examples/plugins/bioimaging_suite/`](../examples/plugins/bioimaging_suite/README.md) (`Plugins > Fijera Bioimaging`, exposing 8 optional Layer-B workflows — RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D grid stitching & registration, trainable pixel classifier, and declarative pipeline runner — via `GenericDialog` and macro options while keeping bare installs at `invented == 0`).
+For full examples and CLI usage, see [the Python API guide](python-api.md). Reference `entry_points` + `pyfiji.config` plugins live under [`examples/plugins/`](https://github.com/aseeber/Fijera/tree/main/examples/plugins), including `ome_io` (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`) and [`examples/plugins/bioimaging_suite/`](https://github.com/aseeber/Fijera/blob/main/examples/plugins/bioimaging_suite/README.md) (`Plugins > Fijera Bioimaging`, exposing 8 optional Layer-B workflows — RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D grid stitching & registration, trainable pixel classifier, and declarative pipeline runner — via `GenericDialog` and macro options while keeping bare installs at `invented == 0`).
