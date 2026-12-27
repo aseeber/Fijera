@@ -217,6 +217,7 @@ CLAUSE_DEBT = {
     # 0 from Wave 110 (batch/desktop-dx-tier2): 4/4 clauses fire via offline tests in test_launch_forms.py (Batch AO).
     "launch_forms": 0,
     "line_citations": 0,
+    "macro_flag_reach": 0,
     # 12 until [#225](https://github.com/aseeber/PyFiji/issues/225), which added two clauses
     # (`TERMINAL_ELSE`, `SPAN_UNION`) with a fault-planting test each and gave `OVERLAP` the one
     # it had never had. That last is the load-bearing half: the number #225's entire finding is

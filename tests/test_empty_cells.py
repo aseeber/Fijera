@@ -505,3 +505,19 @@ def test_report_names_every_kind_it_counts():
 def test_main_runs_every_pane(argv, capsys):
     assert ec.main(argv) == 0
     assert capsys.readouterr().out.strip()
+
+
+def test_gel_analyzer_downstream_ruling_docs_reflect_dead_dismisser():
+    """#187: clarify dead-dismisser park on the four GelAnalyzer rows without breaking pins."""
+    gel_rows = ("Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks")
+    for label in gel_rows:
+        kind, sub, *_ = ec.RULINGS[label]
+        assert kind == "instrument gap"
+        assert sub == "sampling race"
+    assert ec.OUTCOMES == {"OK": 63, "NO INSTRUMENT": 11, "NOT RUN": 4, "TIMED OUT": 1}
+    assert ec.POPULATION == 79
+    assert "dead" in ec.__doc__ or "parks its sweep thread" in ec.__doc__
+    assert "Window.doDispose" in ec.__doc__
+    src_text = ec.pathlib.Path(ec.__file__).read_text(encoding="utf-8") if hasattr(ec, "pathlib") else __import__("pathlib").Path(ec.__file__).read_text(encoding="utf-8")
+    assert "dead-dismisser park at row 340" in src_text
+
