@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fijera"
-version = "0.6.0"
+version = "0.7.0"
 description = "Fijera — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI and bioimaging suite"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.0"
@@ -179,6 +179,51 @@ exclude = [
     ".scratch",
 ]
 
+[dependency-groups]
+test = ["pytest>=7"]
+dev = [
+    { include-group = "test" },
+    "ruff==0.17.6",
+]
+
 [tool.pytest.ini_options]
 minversion = "7.0"
 testpaths = ["tests"]
+log_level = "INFO"
+xfail_strict = true
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+markers = [
+    "fiji_live: tests requiring a live Fiji desktop install at C:\\Utility\\Fiji.app",
+    "slow: long-running verification tests (deferred to Tier-2 batch-gate)",
+]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src/fijera", "src/pyfiji/api.py"]
+follow_imports = "silent"
+ignore_missing_imports = true
+strict = false
+warn_unreachable = false
+enable_error_code = ["ignore-without-code", "truthy-bool"]
+
+[tool.repo-review]
+ignore = [
+    # Task runners (nox/tox/pixi) are unnecessary alongside scripts/exec/ and pyproject.toml.
+    "PY007",
+    # Blanket filterwarnings = ["error"] fails collection/Tier-2 on unowned ResourceWarning
+    # (PytestUnraisableExceptionWarning in tools/static_writers.py:664 & test_save_as_rows.py)
+    # and 8 existing Tier-2 warnings; RuntimeWarning is enforced selectively in CI tests.
+    "PP309",
+    # redundant-expr flags 5 defensive runtime checks in src/pyfiji/api.py (outside M3 scope).
+    "MY105",
+    # Reformatting the 499k-line codebase with ruff-format is out of scope.
+    "PC110",
+    # mypy scope covers only src/fijera and src/pyfiji/api.py (#693 is open good-first-issue).
+    "PC140",
+    # codespell/typos produce heavy false positives across IJ1 citations and bioimaging tokens.
+    "PC160",
+    # No reStructuredText files in repository.
+    "PC170",
+    # Reformatting 660+ generated wayfinder notes is out of scope.
+    "PC180",
+]

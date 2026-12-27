@@ -865,12 +865,17 @@ class GaussianBlur:
         """
         if self.sigma_scaled:
             if self.imp is None:
-                raise NotTranscribed(
-                    "sigmaScaled divides by imp.getCalibration().pixelWidth and there "
-                    "is no ImagePlus here — call setup(arg, imp) first")
+                # `GaussianBlur.java:132-133`: `sigma / imp.getCalibration().pixelWidth`
+                # throws `NullPointerException` when `imp == null`; Python transcribes
+                # the null-image dereference as `AttributeError` (cf. `new_image.py`).
+                raise AttributeError(
+                    "'NoneType' object has no attribute 'calibration' — ij1 throws "
+                    "NullPointerException at GaussianBlur.java:132-133 when "
+                    "sigmaScaled divides by imp.getCalibration().pixelWidth with no "
+                    "ImagePlus (call setup(arg, imp) first)")
             cal = self.imp.calibration
-            sigma_x = self.sigma / cal.pixel_width                   # :133
-            sigma_y = self.sigma / cal.pixel_height                  # :134
+            sigma_x = self.sigma / cal.pixel_width                   # :132
+            sigma_y = self.sigma / cal.pixel_height                  # :133
         else:
             sigma_x = sigma_y = self.sigma
         accuracy = accuracy_for(plane.image_type)                    # :135-136

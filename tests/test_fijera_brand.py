@@ -106,7 +106,7 @@ def test_fijera_alias_identity_and_live_mutation_roundtrip():
     import pyfiji.api
     from pyfiji.ij1 import macro as pyfiji_macro
 
-    assert fijera.__version__ == pyfiji.__version__ == "0.6.0"
+    assert fijera.__version__ == pyfiji.__version__ == "0.7.0"
     assert fijera.api.open_image is pyfiji.api.open_image
     assert fijera.ext.deconvolution.gaussian_psf is not None
     assert pyfiji.api.__name__ == "pyfiji.api"
@@ -167,14 +167,14 @@ def test_fijera_cli_headless_flags_and_zero_pyside6(argv: list[str], request):
     proc = _pooled_probe(request)
     assert proc.returncode == 0, f"argv={argv!r} stdout={proc.stdout!r} stderr={proc.stderr!r}"
     if argv == ["--version"]:
-        assert proc.stdout.strip() == "Fijera 0.6.0"
+        assert proc.stdout.strip() == "Fijera 0.7.0"
     elif argv == ["--info"]:
-        assert "Fijera 0.6.0" in proc.stdout
+        assert "Fijera 0.7.0" in proc.stdout
         assert "fijera.plugins" in proc.stdout
     elif argv == ["--info", "--json"]:
         data = json.loads(proc.stdout)
-        assert data["fijera_version"] == "0.6.0"
-        assert data["pyfiji_version"] == "0.6.0"
+        assert data["fijera_version"] == "0.7.0"
+        assert data["pyfiji_version"] == "0.7.0"
     elif argv == ["--list-plugins"]:
         assert "fijera.plugins" in proc.stdout
     elif "--eval" in argv:
@@ -232,7 +232,7 @@ def test_fijera_plugins_entry_point_group_discovery_and_bare_invented_zero(monke
 
 def test_fijera_brand_metadata_and_wordmarks_lf():
     checks = (
-        ("packaging/conda-recipe/meta.yaml", ('{% set name = "fijera" %}', '{% set version = "0.6.0" %}', "Fijera")),
+        ("packaging/conda-recipe/meta.yaml", ('{% set name = "fijera" %}', '{% set version = "0.7.0" %}', "Fijera")),
         ("CITATION.cff", ('title: "Fijera"', "Fijera")),
         ("docs/images/logo-wordmark-light.svg", ('<title id="title">Fijera</title>', ">Fijera</text>")),
         ("docs/images/logo-wordmark-dark.svg", ('<title id="title">Fijera</title>', ">Fijera</text>")),

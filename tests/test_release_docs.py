@@ -1,4 +1,4 @@
-"""Release documentation consistency checks for PyFiji v0.2.0 through v0.5.0."""
+"""Release documentation consistency checks for Fijera v0.2.0 through v0.7.0."""
 from __future__ import annotations
 
 import pathlib
@@ -15,8 +15,9 @@ def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
 
+    assert "## [0.7.0] - 2026-12-27" in text
     assert "## [0.6.0] - 2026-12-18" in text
-    assert text.index("## [0.6.0]") < text.index("## [0.5.0]")
+    assert text.index("## [0.7.0]") < text.index("## [0.6.0]") < text.index("## [0.5.0]")
     assert "## [0.5.0] - 2026-12-07" in text
     assert "## [0.4.0] - 2026-11-27" in text
     assert "## [0.3.0] - 2026-11-25" in text
@@ -79,8 +80,8 @@ def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
 
 
 def test_release_notes_and_imagesc_announcement_draft():
-    """docs/releases/v0.2.0.md through v0.5.0.md have release notes, Image.sc draft, and notices."""
-    for version in ("v0.2.0", "v0.3.0", "v0.4.0", "v0.5.0", "v0.6.0"):
+    """docs/releases/v0.2.0.md through v0.7.0.md have release notes, Image.sc draft, and notices."""
+    for version in ("v0.2.0", "v0.3.0", "v0.4.0", "v0.5.0", "v0.6.0", "v0.7.0"):
         notes_path = ROOT / "docs" / "releases" / f"{version}.md"
         assert notes_path.is_file(), f"missing {notes_path}"
         raw = notes_path.read_bytes()
@@ -90,7 +91,7 @@ def test_release_notes_and_imagesc_announcement_draft():
 
         assert f"GitHub Release Notes (`{version}`)" in text
         assert "Image.sc Community Announcement Draft" in text
-        if version in ("v0.5.0", "v0.6.0"):
+        if version in ("v0.5.0", "v0.6.0", "v0.7.0"):
             assert "Fijera" in text
             assert "pip install fijera" in text
             assert 'pip install "fijera[codecs,formats]"' in text
@@ -196,6 +197,30 @@ def test_release_notes_and_imagesc_announcement_draft():
     for overclaim in ("pixel for pixel", "Fiji replacement"):
         assert overclaim.lower() not in v060_text.lower(), (
             f"docs/releases/v0.6.0.md must avoid overclaim {overclaim!r}"
+        )
+
+    v070_text = (ROOT / "docs" / "releases" / "v0.7.0.md").read_text(encoding="utf-8")
+    for expected in (
+        "docs/python-api.md",
+        "docs/api-reference.md",
+        "docs/validation.md",
+        "docs/unbuilt-inventory.md",
+        "Fijera",
+        "fijera-0.7.0-py3-none-any.whl",
+        "MITNC-1.0",
+        "169",
+        "400",
+        "423",
+        "240/240",
+        "154/240",
+        "148/148",
+        "62",
+        "packaging/conda-recipe/meta.yaml",
+    ):
+        assert expected in v070_text, f"docs/releases/v0.7.0.md missing {expected!r}"
+    for overclaim in ("pixel for pixel", "Fiji replacement"):
+        assert overclaim.lower() not in v070_text.lower(), (
+            f"docs/releases/v0.7.0.md must avoid overclaim {overclaim!r}"
         )
 
 
@@ -304,7 +329,8 @@ def test_changelog_v060_precedes_v050_with_wave_markers():
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
     assert text.count("## [Unreleased]") == 1
-    assert text.index("## [Unreleased]") < text.index("## [0.6.0] - 2026-12-18")
+    assert text.index("## [Unreleased]") < text.index("## [0.7.0] - 2026-12-27")
+    assert text.index("## [0.7.0] - 2026-12-27") < text.index("## [0.6.0] - 2026-12-18")
     start = text.index("## [0.6.0] - 2026-12-18")
     end = text.index("## [0.5.0] - 2026-12-07")
     assert start < end

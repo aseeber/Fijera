@@ -19,7 +19,8 @@ py() { bash "$here/py" "$@"; }
 rc=0
 out="$(py -m pytest -q -p no:cacheprovider \
     tests/test_menus.py tests/test_command_registry.py tests/test_text_window.py \
-    tests/test_analyze_rows.py tests/test_recorder.py tests/test_silent_arms.py 2>&1)" || rc=1
+    tests/test_analyze_rows.py tests/test_recorder.py tests/test_silent_arms.py \
+    tests/test_editor.py 2>&1)" || rc=1
 printf '%s\n' "$out" | grep -E '^(FAILED|ERROR) |passed|failed'
 
 for t in port_barrier silent_arms; do

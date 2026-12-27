@@ -62,7 +62,6 @@ import command_survey as cs
 import fiji_rows
 
 from pyfiji.ij1 import composite_image, executer, image_window, opener, url_opener
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: The ten, in the order #50's own table lists them. Held as labels alone: everything else
@@ -893,8 +892,9 @@ def test_the_file_type_upgrades_from_three_tags_in_ij1s_own_order():
     assert opener._file_type(Page(32, fmt=3)) == T["GRAY32_FLOAT"]
     assert opener._file_type(Page(16, fmt=2)) == T["GRAY16_SIGNED"]
     assert opener._file_type(Page(8, fmt=3)) == T["GRAY8"]              # no arm for it
-    # ij1 errors for any other BitsPerSample; this raises rather than defaulting.
-    with pytest.raises(NotTranscribed, match="Unsupported BitsPerSample"):
+    # ij1 throws IOException("Unsupported BitsPerSample: " + value) (`TiffDecoder.java:439-440`);
+    # PyFiji transcribes that as OSError rather than defaulting.
+    with pytest.raises(OSError, match="Unsupported BitsPerSample"):
         opener._file_type(Page(4))
 
     # `refuse_file_type` used to sit here, refusing RGB48 on the header alone. #52 read it

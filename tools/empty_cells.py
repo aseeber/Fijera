@@ -50,9 +50,13 @@ dismisser parks its sweep thread in `Window.doDispose` at corpus row 340 and nev
 every row after it was measured with nothing answering a modal box. `tools/settle_and_sweep.py`
 owns the count and `--downstream` lists the rows; the number is not spelled here, because a figure
 written in two files is a figure that drifts. Nothing there says a ruling below is wrong — the four
-`GelAnalyzer` rows are the ones to watch, since all four are ruled `sampling race` on a box the
-sweep never answered — but a re-take of the reference is owed those cells, and a ruling discharged
-by it is a ruling that was about the instrument.
+`GelAnalyzer` rows are the ones to watch, since all four are still labelled `sampling race` below
+from before [#177](https://github.com/aseeber/PyFiji/issues/177) /
+[#187](https://github.com/aseeber/PyFiji/issues/187) proved their modal `MessageDialog` IS showing
+(`state=0/1/0`, `isShowing() == true`) and went unanswered solely because the dismisser thread died
+at row 340 (`Measure...`'s `JFileChooser`) rather than because of a 120 ms sampling race — so a
+re-take of the reference is owed those cells, and a ruling discharged by it is a ruling that was
+about the instrument.
 
 It cannot assert that a `kind` is **right**. Every run says so. The one cross-check that was
 available — asserting the derivable kinds against `recorded-defaults.tsv`, so a row ruled
@@ -1279,6 +1283,9 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "refutation pass: The kind is right but every Calibrator line number is wrong and the line "
         "that DECIDES is not cited. Actual source: :193...]",
     ),   # filter.Calibrator
+    # #177/#187: labelled `sampling race` in empty-cells.tsv before #177 proved `IJ.showMessage` is
+    # visible (`state=0/1/0`, `isShowing() == true`) and went unanswered only because the dismisser
+    # thread parked at corpus row 340 (`Measure...` -> `JFileChooser` -> `Window.doDispose`).
     "Select Next Lane": (
         "instrument gap",
         "sampling race",
@@ -1297,6 +1304,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "specimen can never carry the previous row's saveID, command_effects.js:1332-1338 reopens the "
         "specimen with IJ.openImage every...]",
     ),   # GelAnalyzer next
+    # #177/#187: unanswered by the dead-dismisser park at row 340, not a sampling race.
     "Plot Lanes": (
         "instrument gap",
         "sampling race",
@@ -1315,6 +1323,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "counterfactual the ruling offers (plotLanes at :361-395 would show a Plots window at :381 "
         "and move nimg/nwin/titles/front, plus...]",
     ),   # GelAnalyzer plot
+    # #177/#187: unanswered by the dead-dismisser park at row 340, not a sampling race.
     "Re-plot Lanes": (
         "instrument gap",
         "sampling race",
@@ -1351,6 +1360,7 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "tools/command_effects.js:1026 where imp is WindowManager.getCurrentImage() (:938) -- the "
         "freshly reopened specimen. `gel` is the PREVIOUS row's ImagePlus (set at...]",
     ),   # GelAnalyzer reset
+    # #177/#187: unanswered by the dead-dismisser park at row 340, not a sampling race.
     "Label Peaks": (
         "instrument gap",
         "sampling race",
@@ -1790,12 +1800,16 @@ POPULATION = 79
 #: exclusion list. A row moving between them is a finding, not a rounding.
 #: **#185 added a fourth bucket, and it is the interesting one.** The re-take left four rows'
 #: cells exactly as empty as they were and moved their *outcome* from `OK` to `TIMED OUT`: the
-#: `GelAnalyzer` family, whose modal `IJ.showMessage` the dismisser cannot see, so the command
-#: thread blocks for the full per-command timeout and returns having changed nothing. `OK` with an
-#: empty cell claims *the command did nothing*; `TIMED OUT` with an empty cell says *the instrument
-#: could not measure it*, which is a better-labelled unknown rather than a regression -- and ADR
-#: 0014 already named these four rows as its blind spot. They keep no tier, because `TIMED OUT` is
-#: not a measured outcome.
+#: `GelAnalyzer` family, whose modal `IJ.showMessage` (`state=0/1/0`, `isShowing() == true`) went
+#: unanswered -- not because the dismisser cannot see `MessageDialog`, as initially suspected, but
+#: because [#177](https://github.com/aseeber/PyFiji/issues/177) and
+#: [#187](https://github.com/aseeber/PyFiji/issues/187) proved the dismisser sweep thread already
+#: parked dead inside `Window.doDispose` at corpus row 340 (`Measure...`'s `JFileChooser`). The
+#: command thread therefore blocks for the full per-command timeout and returns having changed
+#: nothing. `OK` with an empty cell claims *the command did nothing*; `TIMED OUT` with an empty
+#: cell says *the instrument could not measure it*, which is a better-labelled unknown rather than a
+#: regression -- and ADR 0014 already named these four rows as its blind spot. They keep no tier,
+#: because `TIMED OUT` is not a measured outcome.
 #: **CORRECTED BY [#188](https://github.com/aseeber/PyFiji/issues/188), and the arithmetic above is
 #: the correction:** only ONE of the four reads `TIMED OUT` in the committed table. `Plot Lanes`,
 #: `Re-plot Lanes` and `Label Peaks` read `OK`, and #188 recovered why by inverting

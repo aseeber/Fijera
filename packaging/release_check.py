@@ -1,7 +1,7 @@
 """Pre-release verification gate for Fijera (formerly PyFiji).
 
     python packaging/release_check.py
-    python packaging/release_check.py --wheel dist/fijera-0.6.0-py3-none-any.whl
+    python packaging/release_check.py --wheel dist/fijera-0.7.0-py3-none-any.whl
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder

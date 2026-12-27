@@ -662,9 +662,7 @@ def _file_type(page) -> int:
     spp = int(page.samplesperpixel) if page.samplesperpixel else 1
     fmt = int(page.sampleformat) if page.sampleformat else 1
     if bits not in _BITS_TO_TYPE:                                  # :439-440
-        raise NotTranscribed(
-            f"BitsPerSample is {bits}; ij1 errors with \"Unsupported BitsPerSample\" "
-            "for anything but 1, 8, 10, 12, 16 or 32 (TiffDecoder.java:426-440)")
+        raise OSError(f"Unsupported BitsPerSample: {bits}")
     file_type = _BITS_TO_TYPE[bits]
     if spp == 3:                                                   # :456-459
         if file_type == TYPE_GRAY16_UNSIGNED:
@@ -1034,7 +1032,14 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
     with tf_ctx as tf:
         pages = tf.pages
         n = len(pages)
-        header = read_header(tf, pages[0]) if n else TiffHeader()
+        try:
+            header = read_header(tf, pages[0]) if n else TiffHeader()
+        except OSError as e:
+            if slice_index is not None:
+                msg = str(e) or type(e).__name__
+                IJ.error("Open TIFF", msg)                        # :959-963
+                return None
+            raise
         if slice_index is not None:
             if n == 0:
                 return None                                       # :965
@@ -2244,6 +2249,20 @@ def open_temp_image(directory, name, silent_mode=True):
     return None                                            # `openImage` -> null
 
 
+def _open_using_handle_extra_file_types(path: pathlib.Path):
+    """`Opener.openUsingHandleExtraFileTypes`, `Opener.java:402-415`."""
+    if not path.exists():                                          # :403-405
+        return None
+    imp = _try_extra_readers(path)                                 # :408
+    if imp is not None and imp.n_channels > 1 and not imp.composite:  # :409-410
+        from pyfiji.ij1 import composite_image
+
+        imp = composite_image.wrap(imp, composite_image.COLOR)
+    if imp is None:                                                # :412-413
+        IJ.error("Opener", f"Unsupported format or file not found:\n{path}")
+    return imp                                                     # :414
+
+
 def open_tiff(path, n=None, silent_mode=False):
     """Opener.openTiff(String, String) and openTiff(String, int), Opener.java:935-984.
 
@@ -2264,11 +2283,19 @@ def open_tiff(path, n=None, silent_mode=False):
     """
     path = pathlib.Path(path)
     slice_index = None if n is None else int(n)
-    return _open_tiff(
-        path, path.name, silent_mode,
-        FileInfo(directory=str(path.parent) + os.sep, file_name=path.name,
-                 file_format=FORMAT_TIFF),
-        slice_index=slice_index)
+    try:
+        return _open_tiff(
+            path, path.name, silent_mode,
+            FileInfo(directory=str(path.parent) + os.sep, file_name=path.name,
+                     file_format=FORMAT_TIFF),
+            slice_index=slice_index)
+    except OSError:
+        if slice_index is not None:
+            raise
+        # `Opener.openTiff(String, String)` (`Opener.java:940-946`) catches
+        # `IOException` from `TiffDecoder.getTiffInfo()` and falls back to
+        # `openUsingHandleExtraFileTypes`.
+        return _open_using_handle_extra_file_types(path)
 
 
 def open_tiff_stream(stream, name, silent_mode=False):
@@ -2285,9 +2312,13 @@ def open_tiff_stream(stream, name, silent_mode=False):
     measured `File ▸ Open Samples` row comes back from the cache before a socket
     opens (#45). A ticket that builds the cold path owns it.
     """
-    return _open_tiff(stream, name, silent_mode,
-                      FileInfo(directory="", file_name=name, url="",
-                               file_format=FORMAT_TIFF))
+    try:
+        return _open_tiff(stream, name, silent_mode,
+                          FileInfo(directory="", file_name=name, url="",
+                                   file_format=FORMAT_TIFF))
+    except OSError as e:                                           # :1009-1011
+        IJ.error("Open TIFF", str(e) or type(e).__name__)
+        return None
 
 
 def _normalize_planar_page(page_arr: np.ndarray, header: TiffHeader) -> np.ndarray:

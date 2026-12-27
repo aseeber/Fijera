@@ -32,7 +32,10 @@ REQUIRED_PRE_COMMIT_HOOKS = {
         "check-added-large-files",
     },
     "https://github.com/astral-sh/ruff-pre-commit": {
-        "ruff",
+        "ruff-check",
+    },
+    "https://github.com/zizmorcore/zizmor-pre-commit": {
+        "zizmor",
     },
 }
 
@@ -274,17 +277,18 @@ def test_community_docs_and_issue_templates_use_lf_and_fijera_brand():
 def test_citation_cff_has_release_metadata_and_pr_template_tracks_api_docs():
     """CITATION.cff carries version/date/docs URL, PR template tracks api-reference.md, and v0.6.0 notes use --info."""
     cff_text = _read_lf_text(ROOT / "CITATION.cff")
-    assert 'version: "0.6.0"' in cff_text
+    assert 'version: "0.7.0"' in cff_text
     assert re.search(r'^date-released:\s*"?\d{4}-\d{2}-\d{2}"?\s*$', cff_text, re.MULTILINE)
     assert 'url: "https://aseeber.github.io/Fijera/"' in cff_text
 
     pr_template = _read_lf_text(ROOT / ".github" / "pull_request_template.md")
     assert "docs/api-reference.md" in pr_template
 
-    v060 = _read_lf_text(ROOT / "docs" / "releases" / "v0.6.0.md")
-    assert "fijera --info" in v060
-    assert "fijera --doctor                        #" not in v060
-    assert "check an environment with `fijera --doctor`" not in v060
+    for rel in ("docs/releases/v0.6.0.md", "docs/releases/v0.7.0.md"):
+        notes = _read_lf_text(ROOT / rel)
+        assert "fijera --info" in notes
+        assert "fijera --doctor                        #" not in notes
+        assert "check an environment with `fijera --doctor`" not in notes
 
 
 def test_fijera_visual_assets_branding_and_dimensions():

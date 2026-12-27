@@ -280,17 +280,19 @@ def test_perf_regression_generous_budgets():
     r_ts = api_bench._bench_timeseries()
     r_morph = api_bench._bench_morphometry()
 
-    # Generous CI-safe budgets (post-optimization wall times are ~35ms, ~10ms, ~12ms warmed)
-    assert r_roi.wall_ms < 400.0, f"labels_rois_roundtrip too slow: {r_roi.wall_ms:.1f} ms"
-    assert r_ts.wall_ms < 200.0, f"timeseries too slow: {r_ts.wall_ms:.1f} ms"
-    assert r_morph.wall_ms < 250.0, f"morphometry too slow: {r_morph.wall_ms:.1f} ms"
+    # Generous CI-safe budgets (post-optimization wall times are ~35ms, ~10ms, ~12ms warmed;
+    # scaled 2.5x on shared CI runners for noisy-neighbor headroom)
+    ci_scale = 2.5 if os.environ.get("CI") else 1.0
+    assert r_roi.wall_ms < 400.0 * ci_scale, f"labels_rois_roundtrip too slow: {r_roi.wall_ms:.1f} ms"
+    assert r_ts.wall_ms < 200.0 * ci_scale, f"timeseries too slow: {r_ts.wall_ms:.1f} ms"
+    assert r_morph.wall_ms < 250.0 * ci_scale, f"morphometry too slow: {r_morph.wall_ms:.1f} ms"
 
     t0 = time.perf_counter()
     payload = api_bench.run_all_benchmarks(suite="all")
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     assert len(payload["benchmarks"]) == 22
     assert payload["display_free"] is True
-    assert elapsed_ms < 5000.0, f"Full 22-benchmark suite too slow: {elapsed_ms:.1f} ms"
+    assert elapsed_ms < 5000.0 * ci_scale, f"Full 22-benchmark suite too slow: {elapsed_ms:.1f} ms"
 
 
 @pytest.mark.parametrize(

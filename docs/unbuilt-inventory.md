@@ -168,6 +168,14 @@ Finalized `batch/daytime-finish` Tier-2 `batch-gate` (at `fa9cb1ca`): **`946 s`*
 `known_reds_now_passing: []`, `PASS_WITH_KNOWN_REDS`, exit `0`; Tier-1 `--tier1` `391` files:
 `11,787 passed, 136 skipped, 0 failed in 366.22s`).
 
+Post-`v0.6.0` / `batch/unattended-r1-r4` (2026-12-27): `batch/retire-refusals` (`69 -> 64`,
+`7 -> 6` whole-body) and `batch/unattended-r1-r4` (`64 -> 62`, retiring `GaussianBlur.run`
+L868 `AttributeError` and `opener._file_type` L665 `OSError`) bring the `port_barrier` census to
+**`387` modules, `9,187` definitions, `62` refusing (`6` whole-body + `56` branch)**, with the
+barrier census at `1165` built, `1801` refuses, and `10` unresolved over `2,976` methods.
+`tools/check_clauses.py` sweeps **`61` tools** (`800` clauses, `798` firing, `CLAUSE_DEBT = 2`,
+`NO_TEST_FIRST = 0`) after adding `tools/macro_flag_reach.py`.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

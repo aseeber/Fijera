@@ -583,8 +583,46 @@ def test_invalid_and_unsupported_ij1_guards_remain_honest(tmp_path):
         samplesperpixel = 1
         sampleformat = 1
 
-    with pytest.raises(NotTranscribed, match="Unsupported BitsPerSample"):
+    with pytest.raises(OSError, match="Unsupported BitsPerSample: 24"):
         opener._file_type(_BadBitsPage())
+
+    # Construct a minimal uncompressed 4-bit TIFF (`BitsPerSample=4`) and verify
+    # IJ1 parity across `read_tiff_planes`, `open_tiff`, `open_tiff_stream`, and `open_image`.
+    bad_tif = tmp_path / "bad_4bit.tif"
+    # Little-endian TIFF header -> IFD at offset 8 with 6 entries (width=2, length=2,
+    # bits=4, compression=1, photometric=1, stripoffsets=86, rowsperstrip=2, stripbytecounts=2)
+    entries = [
+        (256, 4, 1, 2),   # ImageWidth
+        (257, 4, 1, 2),   # ImageLength
+        (258, 3, 1, 4),   # BitsPerSample = 4 (unsupported in IJ1)
+        (259, 3, 1, 1),   # Compression = NONE
+        (262, 3, 1, 1),   # Photometric = MINISBLACK
+        (273, 4, 1, 86),  # StripOffsets
+    ]
+    ifd = bytearray(struct.pack("<H", len(entries)))
+    for tag, typ, count, val in entries:
+        ifd += struct.pack("<HHII", tag, typ, count, val)
+    ifd += struct.pack("<I", 0)  # next IFD
+    assert 8 + len(ifd) <= 86
+    raw_bad = b"II*\x00" + struct.pack("<I", 8) + bytes(ifd)
+    raw_bad = raw_bad.ljust(86, b"\x00") + b"\x00\x00"
+    bad_tif.write_bytes(raw_bad)
+
+    with pytest.raises(OSError, match="Unsupported BitsPerSample: 4"):
+        opener.read_tiff_planes(bad_tif)
+
+    IJ.get_error_message()
+    assert opener.open_tiff(bad_tif, n=1) is None
+    assert IJ.get_error_message() == "Unsupported BitsPerSample: 4"
+
+    assert opener.open_tiff(bad_tif) is None
+    assert IJ.get_error_message() == f"Unsupported format or file not found:\n{bad_tif}"
+
+    assert opener.open_image(bad_tif) is None
+    assert IJ.get_error_message() == f"Unsupported format or file not found:\n{bad_tif}"
+
+    assert opener.open_tiff_stream(io.BytesIO(raw_bad), "bad_4bit.tif") is None
+    assert IJ.get_error_message() == "Unsupported BitsPerSample: 4"
 
     roi_path = tmp_path / "x.roi"
     roi_path.write_bytes(b"Iout" + b"\x00" * 16)
