@@ -719,3 +719,19 @@ def test_formats_zarr_job_and_bare_tier1_install_purity() -> None:
         for line in job.splitlines():
             if "pip install" in line:
                 assert not re.search(r"\b(zarr|nd2|czifile|readlif)\b", line), line
+
+
+def test_ci_and_conformance_workflows_declare_read_permissions_and_fijera_labels() -> None:
+    """CI and ij-conformance declare top-level `permissions: contents: read`; CI uses Fijera labels."""
+    for rel in (".github/workflows/ci.yml", ".github/workflows/ij-conformance.yml"):
+        wf = REPO_ROOT / rel
+        raw = wf.read_bytes()
+        assert b"\r\n" not in raw, f"{rel} must use LF line endings"
+        text = raw.decode("utf-8")
+        top_perms = re.search(r"^permissions:\n((?:  .*\n)+)", text, re.M)
+        assert top_perms is not None, f"{rel} missing top-level permissions block"
+        assert "contents: read" in top_perms.group(1), f"{rel} missing contents: read"
+        assert "write" not in top_perms.group(1), f"{rel} grants top-level write permission"
+
+    ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
+    assert "Install PyFiji" not in ci_text

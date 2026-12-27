@@ -159,7 +159,7 @@ def test_release_workflow_verify_build_dist_and_3os_onefolder_jobs() -> None:
     assert "--version" in onefolder_blk
     assert '--batch --eval "print(1+2);"' in onefolder_blk
     assert "windows-x64.zip" in onefolder_blk
-    assert "macos.zip" in onefolder_blk
+    assert "macos-arm64.zip" in onefolder_blk
     assert "linux-x64.tar.gz" in onefolder_blk
     assert "SHA256SUMS.txt" in onefolder_blk
 
@@ -172,8 +172,13 @@ def test_release_workflow_github_release_and_oidc_pypi_publish() -> None:
     assert "build-dist" in gh_blk and "build-onefolder" in gh_blk
     assert "startsWith(github.ref, 'refs/tags/v')" in gh_blk
     assert "contents: write" in gh_blk
-    assert "id-token: write" not in gh_blk
+    assert "id-token: write" in gh_blk
+    assert "attestations: write" in gh_blk
+    assert "actions/attest-build-provenance" in gh_blk
+    assert "github.event.repository.visibility == 'public'" in gh_blk
     assert "softprops/action-gh-release@v2" in gh_blk
+    assert "generate_release_notes: true" in gh_blk
+    assert "SmartScreen" in gh_blk and "Gatekeeper" in gh_blk
     assert "SHA256SUMS.txt" in gh_blk
 
     # 5. PyPI OIDC Trusted Publishing job
@@ -183,6 +188,29 @@ def test_release_workflow_github_release_and_oidc_pypi_publish() -> None:
     assert "id-token: write" in pypi_blk
     assert "contents: write" not in pypi_blk
     assert "pypa/gh-action-pypi-publish@release/v1" in pypi_blk
+
+
+def test_github_release_notes_config_exists_and_categorizes_prs() -> None:
+    cfg_path = REPO_ROOT / ".github" / "release.yml"
+    assert cfg_path.is_file(), f"missing {cfg_path}"
+    raw = cfg_path.read_bytes()
+    assert b"\r\n" not in raw, ".github/release.yml must use LF line endings"
+    text = raw.decode("utf-8")
+    assert "\t" not in text
+    assert "changelog:" in text
+    assert "exclude:" in text
+    assert "categories:" in text
+    for title in ("Features", "Bug Fixes", "Documentation", "Dependencies & CI"):
+        assert title in text, f".github/release.yml missing category {title!r}"
+    try:
+        import yaml  # type: ignore[import-not-found]
+    except ImportError:
+        pass
+    else:
+        parsed = yaml.safe_load(text)
+        assert isinstance(parsed, dict) and "changelog" in parsed
+        cats = parsed["changelog"]["categories"]
+        assert isinstance(cats, list) and len(cats) >= 4
 
 
 def test_release_check_workflow_helper_and_cli_gate(tmp_path: pathlib.Path) -> None:
