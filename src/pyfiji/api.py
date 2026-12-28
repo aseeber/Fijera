@@ -175,6 +175,7 @@ __all__ = [
     "anisotropy_mil",
     "anscombe_denoise",
     "apply_chromatic_correction",
+    "apply_tiled",
     "assign_spots_to_cells",
     "atrous_decompose_2d",
     "atrous_reconstruct_2d",
@@ -4768,6 +4769,28 @@ def project_hyperstack(
     from pyfiji.ext.volumes import project_hyperstack as _project_hyperstack
 
     return _project_hyperstack(imp, axis=axis, method=method, start=start, stop=stop)
+
+
+def apply_tiled(
+    image: np.ndarray | ImagePlus,
+    fn: Callable[[np.ndarray], np.ndarray],
+    *,
+    tile_size: int | Sequence[int] = 512,
+    overlap: int | Sequence[int] = 32,
+    blend: str = "crop",
+    dtype: Any = None,
+) -> np.ndarray | ImagePlus:
+    """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`."""
+    from pyfiji.ext.volumes import apply_tiled as _apply_tiled
+
+    return _apply_tiled(
+        image,
+        fn,
+        tile_size=tile_size,
+        overlap=overlap,
+        blend=blend,
+        dtype=dtype,
+    )
 
 
 def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:

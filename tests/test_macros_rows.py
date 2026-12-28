@@ -2265,7 +2265,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(62, 58) -> (62, 57) by Batch 35 (2026-12-05, B35)** -> **(62, 59) by v0.5.0**.
     # **(62, 59) -> (62, 60) by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
     # **(62, 60) -> (62, 61) by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter`.
-    # **(62, 61) -> (63, 63) by Batch batch/tiers-1-3 (2026-12-27)**: +1 `Recorder` mention and +2 `Interpreter` mentions.
+    # **(62, 61) -> (63, 63) by Batch batch/tiers-1-3 (2026-12-27)**: +1 `Recorder` mention (`ext/reproducibility.py`) and +2 `Interpreter` mentions.
     assert (before, before_interp) == (63, 63)
     assert recorder_hits > interpreter_hits
 

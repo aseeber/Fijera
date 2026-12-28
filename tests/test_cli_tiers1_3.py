@@ -538,12 +538,14 @@ def test_scale_benchmark_suite_smoke() -> None:
     payload = api_bench.run_all_benchmarks(suite="scale")
     assert payload["suite"] == "scale"
     assert payload["display_free"] is True
-    assert len(payload["benchmarks"]) == 5
+    assert len(payload["benchmarks"]) == 7
     names = {r["name"] for r in payload["benchmarks"]}
     assert {
         "scale_2d_1024x1024",
         "scale_2d_2048x2048",
+        "scale_2d_rank_mean_2048x2048",
         "scale_3d_64x512x512",
+        "scale_3d_watershed",
         "scale_virtual_streaming",
         "scale_parallel_batch_w2",
-    }.issubset(names)
+    } == names

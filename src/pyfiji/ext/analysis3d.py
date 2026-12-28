@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import heapq
 import importlib
-import itertools
 import math
 import sys
+from collections import deque
 from typing import Any
 
 import numpy as np
@@ -329,18 +329,24 @@ def _fh_1d_line(
     return out
 
 
-def _fh_pass_axis0(arr: np.ndarray, h: float, inf_val: float) -> np.ndarray:
+def _fh_pass_axis0(
+    arr: np.ndarray,
+    h: float,
+    inf_val: float,
+    *,
+    inplace: bool = False,
+) -> np.ndarray:
     """Apply the exact 1D squared Euclidean distance transform along axis 0 of `(N, M)`."""
     n, m = arr.shape
     if n <= 1 or m == 0:
-        return arr
+        return arr if inplace else arr.copy()
 
     # Identify active columns (skipping uniform-zero and all-infinite lines in C).
     active_idx = np.flatnonzero(np.any(arr > 0.0, axis=0) & np.any(arr < inf_val, axis=0))
     if active_idx.size == 0:
-        return arr
+        return arr if inplace else arr.copy()
 
-    out = arr.copy()
+    out = arr if inplace else arr.copy()
     h2 = h * h
 
     # For moderate axis lengths (n <= 192), chunked vectorized C min beats per-line Python FH.
@@ -350,8 +356,23 @@ def _fh_pass_axis0(arr: np.ndarray, h: float, inf_val: float) -> np.ndarray:
         chunk = max(1, 262144 // (n * n))
         for start in range(0, active_idx.size, chunk):
             sub_idx = active_idx[start : start + chunk]
-            sub = arr[:, sub_idx]
+            sub = arr[:, sub_idx].copy() if inplace else arr[:, sub_idx]
             out[:, sub_idx] = np.min(sub[None, :, :] + d2[:, :, None], axis=1)
+        return out
+
+    # For medium axis lengths (192 < n <= 512), p-tiled vectorized C min keeps memory
+    # bounded (~2 MB) and avoids pure-Python _fh_1d_line overhead.
+    if n <= 512:
+        p = np.arange(n, dtype=np.float64)
+        p_block = 32
+        col_chunk = max(1, min(active_idx.size, 262144 // (p_block * n)))
+        for start in range(0, active_idx.size, col_chunk):
+            sub_idx = active_idx[start : start + col_chunk]
+            sub = arr[:, sub_idx].copy() if inplace else arr[:, sub_idx]
+            for p0 in range(0, n, p_block):
+                p1 = min(n, p0 + p_block)
+                d2_blk = h2 * (p[p0:p1, None] - p[None, :]) ** 2
+                out[p0:p1, sub_idx] = np.min(sub[None, :, :] + d2_blk[:, :, None], axis=1)
         return out
 
     two_h2 = 2.0 * h2
@@ -369,6 +390,22 @@ def _fh_pass_axis0(arr: np.ndarray, h: float, inf_val: float) -> np.ndarray:
             out_active[:, k_i] = col
     out[:, active_idx] = out_active
     return out
+
+
+def _padded_fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int, bool]:
+    """Return 1-voxel-padded bounding box `(z0, z1, y0, y1, x0, x1, cropped)` of `fg`."""
+    Z, Y, X = fg.shape
+    z_any = np.any(fg, axis=(1, 2))
+    y_any = np.any(fg, axis=(0, 2))
+    x_any = np.any(fg, axis=(0, 1))
+    z0 = max(0, int(np.argmax(z_any)) - 1)
+    z1 = min(Z, Z - int(np.argmax(z_any[::-1])) + 1)
+    y0 = max(0, int(np.argmax(y_any)) - 1)
+    y1 = min(Y, Y - int(np.argmax(y_any[::-1])) + 1)
+    x0 = max(0, int(np.argmax(x_any)) - 1)
+    x1 = min(X, X - int(np.argmax(x_any[::-1])) + 1)
+    cropped = (z0 > 0) or (z1 < Z) or (y0 > 0) or (y1 < Y) or (x0 > 0) or (x1 < X)
+    return z0, z1, y0, y1, x0, x1, cropped
 
 
 def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> np.ndarray:
@@ -425,38 +462,30 @@ def distance_transform_3d(
 
     # Exact 1-voxel-padded bounding box of foreground: every nearest background voxel for
     # any foreground voxel lies inside this box (moving closer along any outside axis stays bg).
-    z_any = np.any(fg, axis=(1, 2))
-    y_any = np.any(fg, axis=(0, 2))
-    x_any = np.any(fg, axis=(0, 1))
-    z0 = max(0, int(np.argmax(z_any)) - 1)
-    z1 = min(Z, Z - int(np.argmax(z_any[::-1])) + 1)
-    y0 = max(0, int(np.argmax(y_any)) - 1)
-    y1 = min(Y, Y - int(np.argmax(y_any[::-1])) + 1)
-    x0 = max(0, int(np.argmax(x_any)) - 1)
-    x1 = min(X, X - int(np.argmax(x_any[::-1])) + 1)
-
-    cropped = (z0 > 0) or (z1 < Z) or (y0 > 0) or (y1 < Y) or (x0 > 0) or (x1 < X)
+    z0, z1, y0, y1, x0, x1, cropped = _padded_fg_bbox_3d(fg)
     sub_fg = fg[z0:z1, y0:y1, x0:x1] if cropped else fg
     sZ, sY, sX = sub_fg.shape
 
     max_dist_sq = (sZ * sz) ** 2 + (sY * sy) ** 2 + (sX * sx) ** 2
     inf_val = max(1e20, 1e6 * max_dist_sq)
 
-    # Pass 1: X axis (vectorized binary 1D squared EDT)
-    if sX > 1:
-        sq = _binary_1d_sq_edt_last_axis(sub_fg, sx, inf_val)
-    else:
-        sq = np.where(sub_fg, inf_val, 0.0).astype(np.float64)
+    # Passes 1 & 2: X axis + Y axis per active Z-slice to avoid 3D transpose/copy RAM spikes.
+    sq = np.zeros((sZ, sY, sX), dtype=np.float64)
+    for z_i in range(sZ):
+        fg_z = sub_fg[z_i]
+        if not np.any(fg_z):
+            continue
+        if sX > 1:
+            sq_z = _binary_1d_sq_edt_last_axis(fg_z, sx, inf_val)
+        else:
+            sq_z = np.where(fg_z, inf_val, 0.0).astype(np.float64)
+        if sY > 1:
+            _fh_pass_axis0(sq_z, sy, inf_val, inplace=True)
+        sq[z_i] = sq_z
 
-    # Pass 2: Y axis -> transpose `(sY, sZ * sX)`
-    if sY > 1:
-        sq_y = np.transpose(sq, (1, 0, 2)).reshape(sY, sZ * sX)
-        sq_y = _fh_pass_axis0(sq_y, sy, inf_val).reshape(sY, sZ, sX)
-        sq = np.transpose(sq_y, (1, 0, 2))
-
-    # Pass 3: Z axis -> reshape `(sZ, sY * sX)`
+    # Pass 3: Z axis -> reshape `(sZ, sY * sX)` in-place
     if sZ > 1:
-        sq = _fh_pass_axis0(sq.reshape(sZ, sY * sX), sz, inf_val).reshape(sZ, sY, sX)
+        _fh_pass_axis0(sq.reshape(sZ, sY * sX), sz, inf_val, inplace=True)
 
     sub_edt = np.sqrt(np.maximum(sq, 0.0)).astype(np.float32)
     if cropped:
@@ -469,21 +498,50 @@ def distance_transform_3d(
 
 def _local_maxima_mask_3d(edt: np.ndarray, fg: np.ndarray, min_distance: float) -> np.ndarray:
     """Return boolean mask of 26-neighborhood local maxima in `edt` inside `fg`."""
-    Z, Y, X = edt.shape
-    padded = np.pad(edt, 1, mode="constant", constant_values=-np.inf)
-    max_nb = np.full_like(edt, -np.inf)
-    for dz in (-1, 0, 1):
-        z_sl = slice(1 + dz, 1 + dz + Z)
-        for dy in (-1, 0, 1):
-            y_sl = slice(1 + dy, 1 + dy + Y)
-            for dx in (-1, 0, 1):
-                x_sl = slice(1 + dx, 1 + dx + X)
-                max_nb = np.maximum(max_nb, padded[z_sl, y_sl, x_sl])
-
     thresh = float(min_distance) if min_distance > 0.0 else 0.0
-    if min_distance > 0.0:
-        return fg & (edt >= thresh) & (edt >= max_nb)
-    return fg & (edt > 0.0) & (edt >= max_nb)
+    cand = (fg & (edt >= thresh)) if min_distance > 0.0 else (fg & (edt > 0.0))
+    cz, cy, cx = np.nonzero(cand)
+    if cz.size == 0:
+        return np.zeros(edt.shape, dtype=bool)
+
+    bz0, bz1 = int(cz.min()), int(cz.max()) + 1
+    by0, by1 = int(cy.min()), int(cy.max()) + 1
+    bx0, bx1 = int(cx.min()), int(cx.max()) + 1
+    sub_edt = edt[bz0:bz1, by0:by1, bx0:bx1]
+    padded_sub = np.pad(sub_edt, 1, mode="constant", constant_values=-np.inf)
+
+    if cz.size <= 250_000 and cz.size * 4 <= sub_edt.size:
+        lz = cz - bz0 + 1
+        ly = cy - by0 + 1
+        lx = cx - bx0 + 1
+        vals = padded_sub[lz, ly, lx]
+        keep = np.ones(vals.shape, dtype=bool)
+        for dz, dy, dx in _neighbor_offsets_3d(26):
+            nb = padded_sub[lz + dz, ly + dy, lx + dx]
+            keep &= vals >= nb
+            n_keep = int(np.count_nonzero(keep))
+            if n_keep == 0:
+                return np.zeros(edt.shape, dtype=bool)
+            if n_keep * 2 < lz.size:
+                cz, cy, cx = cz[keep], cy[keep], cx[keep]
+                lz, ly, lx = lz[keep], ly[keep], lx[keep]
+                vals = vals[keep]
+                keep = np.ones(vals.shape, dtype=bool)
+        out = np.zeros(edt.shape, dtype=bool)
+        out[cz[keep], cy[keep], cx[keep]] = True
+        return out
+
+    sZ, sY, sX = sub_edt.shape
+    max_nb = np.full(sub_edt.shape, -np.inf, dtype=edt.dtype)
+    for dz, dy, dx in _neighbor_offsets_3d(26):
+        np.maximum(
+            max_nb,
+            padded_sub[1 + dz : 1 + dz + sZ, 1 + dy : 1 + dy + sY, 1 + dx : 1 + dx + sX],
+            out=max_nb,
+        )
+    out = np.zeros(edt.shape, dtype=bool)
+    out[bz0:bz1, by0:by1, bx0:bx1] = cand[bz0:bz1, by0:by1, bx0:bx1] & (sub_edt >= max_nb)
+    return out
 
 
 def _select_separated_seeds(
@@ -583,55 +641,122 @@ def watershed_3d(
         out = np.ones((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 1
 
-    edt = distance_transform_3d(fg, spacing=spacing_3d)
-    cand_mask = _local_maxima_mask_3d(edt, fg, float(min_distance))
+    z0, z1, y0, y1, x0, x1, cropped = _padded_fg_bbox_3d(fg)
+    sub_fg = fg[z0:z1, y0:y1, x0:x1] if cropped else fg
+    sZ, sY, sX = sub_fg.shape
+
+    edt = distance_transform_3d(sub_fg, spacing=spacing_3d)
+    cand_mask = _local_maxima_mask_3d(edt, sub_fg, float(min_distance))
     seeds = _select_separated_seeds(cand_mask, edt, spacing_3d, float(min_distance))
     n_objects = int(seeds.max())
     if n_objects == 0:
         out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 0
 
-    # Pad arrays by 1 voxel on all faces so inner watershed loop needs no bounds checks.
-    pz, py, px = Z + 2, Y + 2, X + 2
+    # Pad cropped bbox by 1 voxel on all faces and index flat memoryviews/bytearrays.
+    pz, py, px = sZ + 2, sY + 2, sX + 2
     sy_p = px
     sz_p = py * px
 
-    fg_pad = np.pad(fg, 1, mode="constant", constant_values=False).ravel().tolist()
-    edt_pad = np.pad(edt, 1, mode="constant", constant_values=0.0).ravel().tolist()
-    lbl_pad = np.pad(seeds, 1, mode="constant", constant_values=0).ravel().tolist()
-    queued = [bool(v) for v in lbl_pad]
+    fg_pad = np.pad(sub_fg, 1, mode="constant", constant_values=False).astype(np.uint8, copy=False).ravel()
+    fg_ba = bytearray(fg_pad.tobytes())
+    lbl_arr = np.pad(seeds, 1, mode="constant", constant_values=0).astype(np.int32, copy=False).ravel()
+    lbl_mv = memoryview(lbl_arr)
+    queued_ba = bytearray((lbl_arr != 0).astype(np.uint8).tobytes())
 
     deltas = tuple(
         dz * sz_p + dy * sy_p + dx for dz, dy, dx in _neighbor_offsets_3d(conn)
     )
 
-    heap: list[tuple[float, int, int, int]] = []
-    counter = itertools.count()
-
     seed_zs, seed_ys, seed_xs = np.nonzero(seeds)
-    for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False):
-        s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
-        s_lbl = lbl_pad[s_idx]
-        for d in deltas:
-            n_idx = s_idx + d
-            if fg_pad[n_idx] and not queued[n_idx]:
-                queued[n_idx] = True
-                heapq.heappush(heap, (-edt_pad[n_idx], next(counter), n_idx, s_lbl))
+    u_vals = np.unique(edt[sub_fg])
+    n_levels = int(u_vals.size)
 
-    heappop = heapq.heappop
-    heappush = heapq.heappush
-    while heap:
-        _, _, idx, lbl = heappop(heap)
-        if lbl_pad[idx] != 0:
-            continue
-        lbl_pad[idx] = lbl
-        for d in deltas:
-            n_idx = idx + d
-            if fg_pad[n_idx] and not queued[n_idx]:
-                queued[n_idx] = True
-                heappush(heap, (-edt_pad[n_idx], next(counter), n_idx, lbl))
+    if 0 < n_levels <= 65_536:
+        rank_sub = ((n_levels - 1) - np.searchsorted(u_vals, edt)).astype(np.int32)
+        rank_arr = np.pad(rank_sub, 1, mode="constant", constant_values=0).ravel()
+        rank_mv = memoryview(rank_arr)
+        buckets: list[deque[int]] = [deque() for _ in range(n_levels)]
+        active_levels: list[int] = []
+        heappop = heapq.heappop
+        heappush = heapq.heappush
 
-    labels_3d = np.asarray(lbl_pad, dtype=np.int32).reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+        for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False):
+            s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+            s_lbl = lbl_mv[s_idx]
+            for d in deltas:
+                n_idx = s_idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = s_lbl
+                    r_nb = rank_mv[n_idx]
+                    q_nb = buckets[r_nb]
+                    if not q_nb:
+                        heappush(active_levels, r_nb)
+                    q_nb.append(n_idx)
+
+        while active_levels:
+            r = heappop(active_levels)
+            q = buckets[r]
+            popleft = q.popleft
+            while q:
+                idx = popleft()
+                lbl = lbl_mv[idx]
+                higher_pushed = False
+                for d in deltas:
+                    n_idx = idx + d
+                    if fg_ba[n_idx] and not queued_ba[n_idx]:
+                        queued_ba[n_idx] = 1
+                        lbl_mv[n_idx] = lbl
+                        r_nb = rank_mv[n_idx]
+                        q_nb = buckets[r_nb]
+                        if not q_nb:
+                            heappush(active_levels, r_nb)
+                            if r_nb < r:
+                                higher_pushed = True
+                        elif r_nb < r:
+                            higher_pushed = True
+                        q_nb.append(n_idx)
+                if higher_pushed:
+                    if q:
+                        heappush(active_levels, r)
+                    break
+    else:
+        edt_pad = np.pad(edt, 1, mode="constant", constant_values=0.0).astype(np.float32, copy=False).ravel()
+        edt_mv = memoryview(edt_pad)
+        heap: list[tuple[float, int, int]] = []
+        seq = 0
+        heappop = heapq.heappop
+        heappush = heapq.heappush
+
+        for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False):
+            s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+            s_lbl = lbl_mv[s_idx]
+            for d in deltas:
+                n_idx = s_idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = s_lbl
+                    seq += 1
+                    heappush(heap, (-edt_mv[n_idx], seq, n_idx))
+
+        while heap:
+            _, _, idx = heappop(heap)
+            lbl = lbl_mv[idx]
+            for d in deltas:
+                n_idx = idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = lbl
+                    seq += 1
+                    heappush(heap, (-edt_mv[n_idx], seq, n_idx))
+
+    sub_labels = lbl_arr.reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+    if cropped:
+        labels_3d = np.zeros((Z, Y, X), dtype=np.int32)
+        labels_3d[z0:z1, y0:y1, x0:x1] = sub_labels
+    else:
+        labels_3d = sub_labels.copy()
     out = labels_3d[0] if is_2d else labels_3d
     return out, n_objects
 

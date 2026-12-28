@@ -708,15 +708,16 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     is_float = image_type == GRAY32                          # :418
     min_or_max = filter_type in (MIN, MAX)                   # :407
 
-    # Vectorized bit-exact fast paths for MIN/MAX and integer MEDIAN over the padded ROI;
-    # MEAN, VARIANCE, OUTLIERS, and REMOVE_NAN always run the incremental _filter_line
-    # loop so _add_side_sums / _write_line_to_pixels hooks and running-sum rounding stay
-    # exact. Non-float MIN/MAX/MEDIAN still write back via _write_line_to_pixels.
-    if (min_or_max or (not is_float and filter_type == MEDIAN and (k_points & 1))) and (
-            roi_w > 0 and roi_h > 0):
+    # Vectorized bit-exact fast paths for MIN/MAX and non-float MEAN/VARIANCE/MEDIAN over
+    # the padded ROI; float (GRAY32) MEAN/VARIANCE plus OUTLIERS/REMOVE_NAN always run
+    # _filter_line so _add_side_sums running-sum float rounding stays exact. All non-float
+    # fast paths write back through _write_line_to_pixels.
+    non_float_sum = (not is_float) and filter_type in (MEAN, VARIANCE)
+    non_float_med = (not is_float) and filter_type == MEDIAN and (k_points & 1)
+    if (min_or_max or non_float_sum or non_float_med) and (roi_w > 0 and roi_h > 0):
         is_sym = all(line_radii[2 * i] == -line_radii[2 * i + 1]
                      and line_radii[2 * i] <= 0 for i in range(kh))
-        if is_sym or (not is_float and filter_type == MEDIAN):
+        if is_sym or non_float_med:
             src_2d = pixels.reshape(height, width)
             if roi_x == 0 and roi_y == 0 and roi_w == width and roi_h == height:
                 pad = np.pad(src_2d, kr, mode="edge") if kr > 0 else src_2d.copy()
@@ -774,21 +775,110 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                                                   roi_x + (roi_y + ry) * width, roi_w,
                                                   color_channel, image_type)
                     return
+            elif non_float_sum:
+                # Bit-exact non-float MEAN & VARIANCE via banded int64 1D horizontal
+                # prefix sums over circular kernel spans (:566-573, :648-663).
+                if k_points == 1:
+                    if filter_type == MEAN:
+                        out_2d = pad.astype(np.float32)
+                    else:
+                        out_2d = np.zeros((roi_h, roi_w), dtype=np.float32)
+                else:
+                    dx_rows: dict[int, list[int]] = {}
+                    for i in range(kh):
+                        dx_rows.setdefault(line_radii[2 * i + 1], []).append(i)
+                    band = max(1, min(roi_h, (1 << 18) // max(1, roi_w)))
+                    out_2d = np.empty((roi_h, roi_w), dtype=np.float32)
+                    pad_w = roi_w + 2 * kr
+                    max_val_f32 = np.float32(_max_value(image_type))
+                    zero_f32 = np.float32(0.0)
+                    is_var = filter_type == VARIANCE
+                    for y0 in range(0, roi_h, band):
+                        y1 = min(roi_h, y0 + band)
+                        bh = y1 - y0
+                        bh_p = bh + 2 * kr
+                        p_strip = pad[y0:y1 + 2 * kr].astype(np.int64, copy=False)
+                        cs1 = np.empty((bh_p, pad_w + 1), dtype=np.int64)
+                        cs1[:, 0] = 0
+                        np.cumsum(p_strip, axis=1, out=cs1[:, 1:])
+                        acc1 = np.zeros((bh, roi_w), dtype=np.int64)
+                        for dx, rows_i in dx_rows.items():
+                            if dx == 0:
+                                rsum = p_strip[:, kr:kr + roi_w]
+                            else:
+                                rsum = (cs1[:, kr + dx + 1:kr + dx + 1 + roi_w]
+                                        - cs1[:, kr - dx:kr - dx + roi_w])
+                            for iy in rows_i:
+                                acc1 += rsum[iy:iy + bh]
+                        if not is_var:
+                            out_2d[y0:y1] = (acc1.astype(np.float64) / k_points).astype(np.float32)
+                        else:
+                            p_sq = p_strip * p_strip
+                            cs2 = np.empty((bh_p, pad_w + 1), dtype=np.int64)
+                            cs2[:, 0] = 0
+                            np.cumsum(p_sq, axis=1, out=cs2[:, 1:])
+                            acc2 = np.zeros((bh, roi_w), dtype=np.int64)
+                            for dx, rows_i in dx_rows.items():
+                                if dx == 0:
+                                    rsum2 = p_sq[:, kr:kr + roi_w]
+                                else:
+                                    rsum2 = (cs2[:, kr + dx + 1:kr + dx + 1 + roi_w]
+                                             - cs2[:, kr - dx:kr - dx + roi_w])
+                                for iy in rows_i:
+                                    acc2 += rsum2[iy:iy + bh]
+                            s0 = acc1.astype(np.float64)
+                            s1 = acc2.astype(np.float64)
+                            val = ((s1 - (s0 * s0) / k_points) / k_points).astype(np.float32)
+                            np.clip(val, zero_f32, max_val_f32, out=val)
+                            out_2d[y0:y1] = val
+                if roi_w == width:
+                    _write_line_to_pixels(out_2d.reshape(-1), pixels, roi_y * width,
+                                          roi_h * width, color_channel, image_type)
+                else:
+                    for ry in range(roi_h):
+                        _write_line_to_pixels(out_2d[ry], pixels,
+                                              roi_x + (roi_y + ry) * width, roi_w,
+                                              color_channel, image_type)
+                return
             else:
-                # Integer MEDIAN via banded np.partition
+                # Integer MEDIAN: exact 6-compare network for k_points == 5 (r=1), else banded np.partition
                 offsets = [(i, dx) for i in range(kh)
                            for dx in range(kr + line_radii[2 * i],
                                            kr + line_radii[2 * i + 1] + 1)]
-                band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
-                half = k_points // 2
                 out_2d = np.empty((roi_h, roi_w), dtype=pad.dtype)
-                for y0 in range(0, roi_h, band):
-                    y1 = min(roi_h, y0 + band)
-                    bh = y1 - y0
-                    stack = np.empty((k_points, bh, roi_w), dtype=pad.dtype)
-                    for idx_o, (iy, ix) in enumerate(offsets):
-                        stack[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
-                    out_2d[y0:y1] = np.partition(stack, half, axis=0)[half]
+                if k_points == 5:
+                    band = max(1, min(roi_h, (1 << 18) // max(1, roi_w)))
+                    (iy0, ix0), (iy1, ix1), (iy2, ix2), (iy3, ix3), (iy4, ix4) = offsets
+                    for y0 in range(0, roi_h, band):
+                        y1 = min(roi_h, y0 + band)
+                        bh = y1 - y0
+                        a = pad[y0 + iy0:y0 + iy0 + bh, ix0:ix0 + roi_w]
+                        b = pad[y0 + iy1:y0 + iy1 + bh, ix1:ix1 + roi_w]
+                        c = pad[y0 + iy2:y0 + iy2 + bh, ix2:ix2 + roi_w]
+                        d = pad[y0 + iy3:y0 + iy3 + bh, ix3:ix3 + roi_w]
+                        e = pad[y0 + iy4:y0 + iy4 + bh, ix4:ix4 + roi_w]
+                        mn1 = np.minimum(a, b)
+                        mx1 = np.maximum(a, b)
+                        mn2 = np.minimum(c, d)
+                        mx2 = np.maximum(c, d)
+                        drop1 = mn1 < mn2
+                        p1_lo = np.where(drop1, mn2, mn1)
+                        p1_hi = np.where(drop1, mx2, mx1)
+                        other = np.where(drop1, mx1, mx2)
+                        p2_lo = np.minimum(other, e)
+                        p2_hi = np.maximum(other, e)
+                        out_2d[y0:y1] = np.minimum(np.maximum(p1_lo, p2_lo),
+                                                   np.minimum(p1_hi, p2_hi))
+                else:
+                    band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
+                    half = k_points // 2
+                    for y0 in range(0, roi_h, band):
+                        y1 = min(roi_h, y0 + band)
+                        bh = y1 - y0
+                        stack = np.empty((k_points, bh, roi_w), dtype=pad.dtype)
+                        for idx_o, (iy, ix) in enumerate(offsets):
+                            stack[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
+                        out_2d[y0:y1] = np.partition(stack, half, axis=0)[half]
                 if roi_w == width:
                     _write_line_to_pixels(out_2d.reshape(-1), pixels, roi_y * width,
                                           roi_h * width, color_channel, image_type)

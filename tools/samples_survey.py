@@ -1038,11 +1038,12 @@ DECLINES = (
 #: 13–20 (`e8ba6ab6`): the repaired Tier-2 gate, conformance 117/240, portable 108/108, 21
 #: Layer-B suites, and ZIP64 and format hardening.
 #:
-#: **Re-baselined at M1+M2 (`batch/post-tiers13-verify-docs` + `batch/hardening-tiers13`, 2026-12-27)**.
-#: Growth from 68,644,610 reflects `batch/v0.7.0-closeout`, `batch/unattended-r1-r4`,
-#: `batch/tiers-1-3` (`33 -> 39` Layer-B modules, `169 -> 215` exports, Stage 28 `404 -> 421`),
-#: `batch/post-tiers13-verify-docs` (release-doc sync), and `batch/hardening-tiers13`
-#: (6 M2 degenerate suites `tests/test_*_degenerate.py`, Stage 29 `421 -> 427`).
+#: **Re-baselined at M1+M2+M3 (`batch/post-tiers13-verify-docs` + `batch/hardening-tiers13` +
+#: `batch/scale-perf-capabilities`, 2026-12-27)**. Growth from 68,644,610 reflects
+#: `batch/v0.7.0-closeout`, `batch/unattended-r1-r4`, `batch/tiers-1-3` (`33 -> 39` Layer-B
+#: modules, `169 -> 215` exports, Stage 28 `404 -> 421`), M1 release-doc sync, M2 hardening
+#: (6 degenerate suites, Stage 29 `421 -> 427`), and M3 scale/perf speedups + `apply_tiled`
+#: (`215 -> 216` exports, Stage 29 `427 -> 428`).
 TRACKED_BYTES = 71_732_998
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what

@@ -69,8 +69,8 @@ def _install_mock_xarray(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 # 1. __all__ & display-free guarantee
 # ---------------------------------------------------------------------------
 def test_api_all_exports_and_display_free_import() -> None:
-    # 169 -> 215 in batch/tiers-1-3 (+46 Tier 1-3 public API exports).
-    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 215
+    # 169 -> 215 in batch/tiers-1-3 (+46 Tier 1-3 public API exports); 215 -> 216 in batch/scale-perf-capabilities (+apply_tiled).
+    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 216
     assert set(api.__all__) == _PUBLIC_SIGNATURES.keys()
     for name, expected in _PUBLIC_SIGNATURES.items():
         assert str(inspect.signature(getattr(api, name))) == expected, name
@@ -522,7 +522,7 @@ def test_to_xarray_and_from_xarray_round_trip_with_mock_xarray(
         api.from_xarray(bad_da)
 
 
-# Public API at batch/tiers-1-3 (215 exports). Keep the baseline independent of the module under test.
+# Public API at batch/scale-perf-capabilities (216 exports). Keep the baseline independent of the module under test.
 # Each value is str(inspect.signature(...)), including defaults and annotations.
 _PUBLIC_SIGNATURES = {
     "OpticalQCResult": "(fwhm_xy: 'tuple[float, float]', fwhm_z: 'float | None', asymmetry: 'float', tilt_deg: 'float', abbe_lateral_expected: 'float', abbe_axial_expected: 'float | None', abbe_ratio_xy: 'float', abbe_ratio_z: 'float | None', n_beads: 'int', psf: 'np.ndarray', unit: 'str') -> None",
@@ -535,6 +535,7 @@ _PUBLIC_SIGNATURES = {
     "anisotropy_mil": "(mask: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, ...] | list[float] | float | None' = None, n_orientations: 'int' = 26) -> 'dict[str, Any]'",
     "anscombe_denoise": "(image: 'np.ndarray | ImagePlus', *, gain: 'float' = 1.0, read_noise: 'float' = 0.0, baseline: 'float' = 0.0, method: 'str' = 'nlm', h: 'float' = 1.0, sigma_spatial: 'float' = 1.5) -> 'np.ndarray | ImagePlus'",
     "apply_chromatic_correction": "(data: 'ImagePlus | np.ndarray | Sequence[Any]', transform: 'Mapping[str, Any]', *, channels: 'Sequence[int] | None' = None) -> 'Any'",
+    "apply_tiled": "(image: 'np.ndarray | ImagePlus', fn: 'Callable[[np.ndarray], np.ndarray]', *, tile_size: 'int | Sequence[int]' = 512, overlap: 'int | Sequence[int]' = 32, blend: 'str' = 'crop', dtype: 'Any' = None) -> 'np.ndarray | ImagePlus'",
     "assign_spots_to_cells": "(spots: 'Sequence[Any] | np.ndarray', cell_labels: 'ImagePlus | np.ndarray', *, nuclei_labels: 'ImagePlus | np.ndarray | None' = None, max_distance: 'float' = 0.0) -> 'list[dict[str, Any]]'",
     "atrous_decompose_2d": "(image: 'np.ndarray | ImagePlus', *, scales: 'int' = 4) -> 'tuple[list[np.ndarray], np.ndarray]'",
     "atrous_reconstruct_2d": "(details: 'Sequence[np.ndarray]', residual: 'np.ndarray') -> 'np.ndarray'",
