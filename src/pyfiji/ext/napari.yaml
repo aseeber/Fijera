@@ -1,0 +1,46 @@
+name: fijera
+display_name: Fijera
+visibility: public
+contributions:
+  commands:
+    - id: fijera.get_reader
+      python_name: pyfiji.ext.napari_npe2:get_reader
+      title: Open microscopy data with Fijera
+    - id: fijera.write_single_image
+      python_name: pyfiji.ext.napari_npe2:write_single_image
+      title: Save image layer with Fijera (OME-TIFF / OME-Zarr)
+    - id: fijera.write_multiple
+      python_name: pyfiji.ext.napari_npe2:write_multiple
+      title: Save multiple layers with Fijera (OME-TIFF / OME-Zarr)
+  readers:
+    - command: fijera.get_reader
+      accepts_directories: true
+      filename_patterns:
+        - "*.ome.zarr"
+        - "*.ome.tif"
+        - "*.ome.tiff"
+        - "*.nd2"
+        - "*.czi"
+        - "*.lif"
+        - "*.lsm"
+        - "*.svs"
+        - "*.qptiff"
+        - "*.ims"
+  writers:
+    - command: fijera.write_single_image
+      layer_types:
+        - image
+      filename_extensions:
+        - ".ome.tif"
+        - ".ome.tiff"
+        - ".ome.zarr"
+      display_name: Fijera OME-TIFF / OME-Zarr
+    - command: fijera.write_multiple
+      layer_types:
+        - "image+"
+        - "labels*"
+      filename_extensions:
+        - ".ome.tif"
+        - ".ome.tiff"
+        - ".ome.zarr"
+      display_name: Fijera Multi-Layer OME-TIFF / OME-Zarr

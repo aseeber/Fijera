@@ -171,6 +171,9 @@ Changelog = "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md"
 fijera = "fijera.__main__:main"
 pyfiji = "pyfiji.__main__:main"
 
+[project.entry-points."napari.manifest"]
+fijera = "pyfiji.ext:napari.yaml"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/fijera", "src/pyfiji", "src/ij"]
 # LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
