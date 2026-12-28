@@ -76,28 +76,92 @@ def _isolated_ext_state(tmp_path):
         WindowManager.reset()
 
 
-def test_one_way_import_rule_ij1_never_imports_ext_or_api():
-    """ADR 0023 §1: `src/pyfiji/ij1/` must never import `pyfiji.ext` or `pyfiji.api`."""
-    forbidden = {"pyfiji.ext", "pyfiji.api"}
-    violations = []
-    for path in sorted(SRC_IJ1.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name in forbidden or alias.name.startswith("pyfiji.ext."):
-                        violations.append(f"{path.name}:{node.lineno} imports {alias.name}")
-            elif isinstance(node, ast.ImportFrom):
-                mod = node.module or ""
-                if mod in forbidden or mod.startswith("pyfiji.ext"):
-                    violations.append(f"{path.name}:{node.lineno} imports from {mod}")
+_LAYER_A_FORBIDDEN_ROOTS = (
+    "PySide6",
+    "pyfiji.ui",
+    "pyfiji.ext",
+    "pyfiji.api",
+    "pyfiji.bench_core",
+)
+_LAYER_A_FORBIDDEN_PYFIJI_SUBS = frozenset({"ui", "ext", "api", "bench_core"})
+
+
+def _matches_forbidden_root(mod: str) -> bool:
+    return any(
+        mod == root or mod.startswith(root + ".")
+        for root in _LAYER_A_FORBIDDEN_ROOTS
+    )
+
+
+def _layer_a_import_violations(tree: ast.AST, label: str) -> list[str]:
+    """Return every Layer-A -> forbidden-layer import violation in `tree`."""
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _matches_forbidden_root(alias.name):
+                    violations.append(f"{label}:{node.lineno} imports {alias.name}")
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            if node.level == 0:
+                if _matches_forbidden_root(mod):
+                    violations.append(f"{label}:{node.lineno} imports from {mod}")
                 elif mod == "pyfiji":
                     for alias in node.names:
-                        if alias.name in ("ext", "api"):
+                        if alias.name in _LAYER_A_FORBIDDEN_PYFIJI_SUBS:
                             violations.append(
-                                f"{path.name}:{node.lineno} imports pyfiji.{alias.name}"
+                                f"{label}:{node.lineno} imports pyfiji.{alias.name}"
                             )
-    assert not violations, f"Layer-A -> Layer-B import violations: {violations}"
+            elif node.level >= 2:
+                # Relative escape out of `pyfiji.ij1` into sibling `pyfiji.{ui,ext,api,bench_core}`
+                top = mod.split(".", 1)[0] if mod else ""
+                if top in _LAYER_A_FORBIDDEN_PYFIJI_SUBS:
+                    violations.append(
+                        f"{label}:{node.lineno} relative-imports from {'.' * node.level}{mod}"
+                    )
+                elif not mod:
+                    for alias in node.names:
+                        if alias.name in _LAYER_A_FORBIDDEN_PYFIJI_SUBS:
+                            violations.append(
+                                f"{label}:{node.lineno} relative-imports {'.' * node.level}{alias.name}"
+                            )
+    return violations
+
+
+def test_one_way_import_rule_ij1_never_imports_ext_or_api():
+    """ADR 0023 §1 / ADR 0024 §1: Layer A (`src/pyfiji/ij1/`) must never import
+    `PySide6`, `pyfiji.ui`, `pyfiji.ext`, `pyfiji.api`, or `pyfiji.bench_core`."""
+    violations: list[str] = []
+    for path in sorted(SRC_IJ1.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        violations.extend(_layer_a_import_violations(tree, path.name))
+    assert not violations, f"Layer-A forbidden import violations: {violations}"
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "import PySide6",
+        "from PySide6.QtCore import QRectF",
+        "import pyfiji.ui.theme",
+        "from pyfiji.ui import painter",
+        "from pyfiji import ui",
+        "import pyfiji.ext.scripting",
+        "from pyfiji import ext",
+        "import pyfiji.api",
+        "from pyfiji import api",
+        "import pyfiji.bench_core",
+        "from pyfiji.bench_core import runner",
+        "from pyfiji import bench_core",
+        "from .. import ui",
+        "from ..ui import theme",
+        "from ..ext import entry_points",
+    ],
+)
+def test_layer_a_import_guard_catches_every_forbidden_shape(snippet):
+    """Positive control: the AST guard flags every forbidden absolute/relative import form."""
+    tree = ast.parse(snippet, filename="<synthetic>")
+    assert _layer_a_import_violations(tree, "<synthetic>"), snippet
 
 
 def test_bare_install_adds_zero_invented_rows():

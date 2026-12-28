@@ -38,6 +38,7 @@ from pyfiji.ij1 import (
     executer,
     fitter,
     frame_commands,
+    function_finder,
     gui,
     histogram_window,
     image_canvas,
@@ -230,7 +231,13 @@ MAX_ERROR_DIALOGS = 20
 
 #: Non-text tool windows forward menu/app shortcuts to `MainWindow`; text-centric
 #: windows keep their own shortcuts (`Ctrl+C`/`Ctrl+V`/`Ctrl+S`/`Ctrl+R`/`Ctrl+F`).
-_SHORTCUT_EXCLUDED_WINDOWS = frozenset({"Editor", "RecorderWindow", "TextWindow", "CommandFinderWindow"})
+_SHORTCUT_EXCLUDED_WINDOWS = frozenset({
+    "Editor",
+    "RecorderWindow",
+    "TextWindow",
+    "CommandFinderWindow",
+    "FunctionFinderWindow",
+})
 _MODIFIER_KEYS = frozenset({
     Qt.Key_Control,
     Qt.Key_Shift,
@@ -507,6 +514,7 @@ class MainWindow(QWidget):
         # this slot either — which is the prediction above holding for a window whose whole
         # subject is that it keeps running after the click returns.
         memory_monitor.show_listener = self._open_memory_monitor
+        memory_monitor.theme_colors_listener = self._memory_monitor_theme_colors
         self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
         # The ninth seam, and the **second window class** under the same mechanism name:
         # `ij.text.TextWindow` ([#483](https://github.com/aseeber/PyFiji/issues/483)), which
@@ -533,6 +541,7 @@ class MainWindow(QWidget):
         # `ij.plugin.NewPlugin`, `Plugins ▸ Macros ▸ Edit...`, and `ij.io.Opener`'s text arm
         # at `Opener.java:139-141`, which is not transcribed.
         editor.show_listener = self._open_editor
+        function_finder.show_listener = self._open_function_finder
         # The eleventh seam, and the **fourth window class** under the same mechanism name:
         # `ij.plugin.frame.PlugInDialog` ([#499](https://github.com/aseeber/PyFiji/issues/499)),
         # which is a `java.awt.Dialog` and therefore the first user of this slot that is not a
@@ -665,6 +674,14 @@ class MainWindow(QWidget):
             self.status_bar.apply_theme(spec)
         if shiboken6.isValid(self.toolbar):
             self.toolbar.update()
+        mm_win = memory_monitor.instance
+        if mm_win is not None and shiboken6.isValid(mm_win):
+            mon = getattr(mm_win, "monitor", None)
+            canvas = getattr(mm_win, "canvas", None)
+            if mon is not None and canvas is not None and shiboken6.isValid(canvas):
+                mon.update_plot()
+                mon.add_text()
+                canvas.update()
 
     def set_theme(self, mode, *, persist=True):
         """Switch the live theme to `mode` (`light`, `dark` or `system`) and say so."""
@@ -1767,6 +1784,11 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(LineWidthAdjusterWindow)
 
+    def _memory_monitor_theme_colors(self):
+        """`memory_monitor.theme_colors_listener` — active plot `(bg, fg)` RGB pair."""
+        spec = theme.current_theme()
+        return spec.hist_plot_bg, spec.hist_plot_fg
+
     def _open_memory_monitor(self):
         """`memory_monitor.show_listener` — `Plugins ▸ Utilities ▸ Monitor Memory...`.
 
@@ -1778,6 +1800,14 @@ class MainWindow(QWidget):
         from pyfiji.ui.memory_monitor import MemoryMonitorWindow
 
         return self._open_plug_in_frame(MemoryMonitorWindow)
+
+    def _open_function_finder(self, finder):
+        """`function_finder.show_listener` — `Editor.show_macro_functions()`."""
+        from pyfiji.ui.function_finder import FunctionFinderWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: FunctionFinderWindow(finder, parent)
+        )
 
     def _open_control_panel(self, node, pcp, is_main_panel, location):
         """`control_panel.show_listener` — `Plugins ▸ Utilities ▸ Control Panel...`.

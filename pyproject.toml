@@ -113,6 +113,7 @@ gui = [
 dev = [
     "pytest>=7",
     "ruff==0.17.6",
+    "mypy>=1.11",
     "PySide6-Essentials>=6.5,!=6.12.0; sys_platform == 'linux' and python_version < '3.11'",
     "PySide6-Essentials>=6.5; sys_platform != 'linux' or python_version >= '3.11'",
 ]
@@ -123,6 +124,20 @@ dev = [
 # extra buys exactly LZW, for 68.1 MB, and without it `opener` refuses an LZW page
 # by name instead of guessing. ADR 0012.
 codecs = ["imagecodecs>=2024.12.30"]
+# Optional accelerated numerical and LZW codec backends (`scipy` Layer-B fast paths + LZW TIFF).
+fast = [
+    "scipy>=1.10",
+    "imagecodecs>=2024.12.30",
+]
+# Optional scientific Python ecosystem interop (Dask, xarray, pandas, AnnData, HDF5/Imaris).
+science = [
+    "scipy>=1.10",
+    "dask[array]>=2023.1",
+    "xarray>=2023.1",
+    "pandas>=2.0",
+    "anndata>=0.10",
+    "h5py>=3.8",
+]
 # One-folder standalone bundle (ADR 0004 forbids one-file bundles so Qt DLLs remain replaceable).
 packaging = [
     "pyinstaller>=6.0",
@@ -184,6 +199,7 @@ test = ["pytest>=7"]
 dev = [
     { include-group = "test" },
     "ruff==0.17.6",
+    "mypy>=1.11",
 ]
 
 [tool.pytest.ini_options]
@@ -205,7 +221,12 @@ markers = [
 
 [tool.mypy]
 python_version = "3.10"
-files = ["src/fijera", "src/pyfiji/api.py"]
+files = [
+    "src/fijera",
+    "src/pyfiji/api.py",
+    "src/pyfiji/bench_core.py",
+    "src/pyfiji/plugins.py",
+]
 follow_imports = "silent"
 ignore_missing_imports = true
 strict = false
@@ -218,7 +239,7 @@ ignore = [
     "PY007",
     # Reformatting the 499k-line codebase with ruff-format is out of scope.
     "PC110",
-    # mypy scope covers only src/fijera and src/pyfiji/api.py (#693 is open good-first-issue).
+    # mypy runs as a blocking CI job over src/fijera, api.py, bench_core.py, plugins.py (#693 covers ext/).
     "PC140",
     # codespell/typos produce heavy false positives across IJ1 citations and bioimaging tokens.
     "PC160",

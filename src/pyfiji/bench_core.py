@@ -67,7 +67,7 @@ import tempfile
 import time
 import tracemalloc
 from collections.abc import Callable, Iterator
-from typing import Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 import tifffile
@@ -279,12 +279,11 @@ def ensure_headless_pyfiji() -> None:
 
         orig_log = IJ.log
 
-        @staticmethod
         def _capturing_log(s):
             _LOG_CAPTURE.append(str(s))
             return orig_log(s)
 
-        IJ.log = _capturing_log
+        cast(Any, IJ).log = staticmethod(_capturing_log)
 
         orig_error = interpreter.Interpreter.error
 
@@ -292,14 +291,14 @@ def ensure_headless_pyfiji() -> None:
             _MACRO_ERRORS.append(str(message))
             return orig_error(self, message)
 
-        interpreter.Interpreter.error = _capturing_error
+        cast(Any, interpreter.Interpreter).error = _capturing_error
         _RUNTIME_INSTALLED = True
 
     if "Auto Threshold" not in executer.COMMANDS or "OME-TIFF..." not in executer.COMMANDS:
         ext.install(None)
 
     if text_window.show_listener is None:
-        text_window.show_listener = lambda title, headings, lines, width, height: (
+        cast(Any, text_window).show_listener = lambda title, headings, lines, width, height: (
             _HeadlessTextWindow(title, headings, lines, width, height)
         )
 
@@ -312,7 +311,7 @@ def ensure_headless_pyfiji() -> None:
                 text = ""
             return _HeadlessTextWindow(p.name, "", text_window.read_lines(text), width, height)
 
-        text_window.file_show_listener = _open_file_window
+        cast(Any, text_window).file_show_listener = _open_file_window
 
     if image_plus.show_listener is None:
         def _show_image(imp):
@@ -337,7 +336,7 @@ def ensure_headless_pyfiji() -> None:
             WindowManager.set_current_image(hw.imp)
             return frame
 
-        histogram_window.show_listener = _show_histogram
+        cast(Any, histogram_window).show_listener = _show_histogram
 
 
 def reset_pyfiji_state() -> None:
@@ -394,7 +393,7 @@ def reset_pyfiji_state() -> None:
     macro.set_options(None)
     macro.reset_abort()
     image_converter.set_do_scaling(True)
-    image_processor.use_bicubic = False
+    cast(Any, image_processor).use_bicubic = False
     color_processor.set_weighting_factors(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
     options.debug_mode = False
     batch_processor.BatchProcessor.save_output_option(True)

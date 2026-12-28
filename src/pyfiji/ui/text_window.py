@@ -61,17 +61,20 @@ and have no counterpart while there is no bar to scale.
 from __future__ import annotations
 
 import shiboken6
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
+    QMenu,
+    QMenuBar,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from pyfiji.ij1 import text_window
+from pyfiji.ij1 import imagej, text_window
 from pyfiji.ij1.text_panel import TextPanel
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import theme
@@ -119,6 +122,229 @@ MENU_CENSUS = {
         ("Options...", "a menu row of its own"),                                        # :202
     ),
 }
+
+
+class _TableCopyFilter(QObject):
+    """Intercept `Ctrl+C` on `TextWindow.table` so Qt copies full selected rows as TSV."""
+
+    def __init__(self, window: TextWindow) -> None:
+        super().__init__(window)
+        self._window = window
+
+    def eventFilter(self, watched, event) -> bool:
+        del watched
+        if event.type() == QEvent.KeyPress and event.matches(QKeySequence.StandardKey.Copy):
+            win = self._window
+            if win is not None and shiboken6.isValid(win):
+                _copy_table_tsv(win)
+                event.accept()
+                return True
+        return False
+
+
+def _format_table_tsv(win: TextWindow) -> tuple[str, int]:
+    """Format selected rows (or all rows when nothing is selected) as TSV text."""
+    table = win.table
+    row_count = table.rowCount()
+    if row_count == 0:
+        return "", 0
+    sel_model = table.selectionModel()
+    if sel_model is not None:
+        selected_rows = sorted({idx.row() for idx in sel_model.selectedIndexes()})
+    else:
+        selected_rows = []
+    if not selected_rows:
+        rows = list(range(row_count))
+        all_selected = True
+    else:
+        rows = selected_rows
+        all_selected = len(rows) == row_count and rows[0] == 0 and rows[-1] == row_count - 1
+
+    panel = win.text_panel
+    col_count = table.columnCount()
+    headings = panel.get_column_headings()
+    lines: list[str] = []
+    if all_selected and headings:
+        lines.append(headings)
+    for r in rows:
+        if panel.rows is not None and 0 <= r < panel.get_line_count():
+            line = panel.get_line(r)
+            if line.endswith("\t"):
+                line = line[:-1]
+            lines.append(line)
+        else:
+            cells = []
+            for c in range(col_count):
+                item = table.item(r, c)
+                cells.append("" if item is None else item.text())
+            lines.append("\t".join(cells))
+    return "\n".join(lines), len(rows)
+
+
+def _copy_table_tsv(win: TextWindow) -> str:
+    """`TextPanel.copySelection` (`:768-809`) — write TSV rows to the Qt clipboard."""
+    from pyfiji.ij1 import recorder
+    from pyfiji.ij1.ij import IJ
+
+    if recorder.recording_enabled() and win.get_title() == text_window.RESULTS_TITLE:
+        recorder.record("String.copyResults")
+    text, line_count = _format_table_tsv(win)
+    board = QGuiApplication.clipboard()
+    if board is not None:
+        board.setText(text)
+    if text:
+        IJ.show_status(f"{line_count} lines copied to clipboard")
+    return text
+
+
+def _results_table_for_window(win: TextWindow):
+    from pyfiji.ij1 import analyzer
+
+    rt = win.get_results_table()
+    if rt is None and win.get_title() == text_window.RESULTS_TITLE:
+        rt = analyzer.get_results_table()
+    return rt
+
+
+def _refresh_results_window(win: TextWindow, rt) -> None:
+    headings = rt.get_column_headings()
+    win.set_column_headings(headings)
+    win.text_panel.set_results_table(rt)
+    for i in range(rt.size()):
+        win.text_panel.append_without_update(rt.get_row_as_string(i))
+    win.update_display()
+    win.scroll_to_top()
+
+
+def _action_save_as(win: TextWindow) -> bool:
+    saved = win.text_panel.save_as("")
+    win.sync_selection_from_model()
+    return saved
+
+
+def _action_select_all(win: TextWindow) -> None:
+    panel = win.text_panel
+    sel_model = win.table.selectionModel()
+    if sel_model is not None and panel.get_line_count() > 0:
+        selected = sorted({idx.row() for idx in sel_model.selectedIndexes()})
+        if len(selected) == panel.get_line_count():
+            panel.set_selection(0, panel.get_line_count() - 1)
+    panel.select_all()
+    win.sync_selection_from_model()
+
+
+def _action_clear_results(win: TextWindow) -> None:
+    from pyfiji.ij1 import analyzer
+
+    if win.get_title() == text_window.RESULTS_TITLE:
+        if not analyzer.reset_counter():
+            return
+    else:
+        rt = win.get_results_table()
+        if rt is not None:
+            rt.reset()
+    win.text_panel.clear()
+    win.update_display()
+
+
+def _action_summarize(win: TextWindow) -> None:
+    from pyfiji.ij1 import analyzer, executer
+    from pyfiji.ij1.ij import IJ
+
+    rt = _results_table_for_window(win)
+    if rt is None or rt.size() < 2:
+        return
+    if win.get_title() == text_window.RESULTS_TITLE:
+        if IJ.get_text_panel() is None:
+            IJ.set_text_panel(win.text_panel)
+        executer.run("Summarize")
+    else:
+        analyzer.Analyzer(None, rt).summarize()
+    if win.text_panel.get_line_count() != rt.size():
+        _refresh_results_window(win, rt)
+
+
+def _action_distribution(win: TextWindow) -> None:
+    from pyfiji.ij1 import distribution, executer
+
+    if win.get_title() == text_window.RESULTS_TITLE:
+        executer.run("Distribution...")
+        return
+    rt = _results_table_for_window(win)
+    if rt is not None and rt.size() > 0:
+        distribution.Distribution().run_table(rt)
+
+
+def _action_set_measurements(_win: TextWindow) -> None:
+    from pyfiji.ij1 import executer
+
+    executer.run("Set Measurements...")
+
+
+def _action_sort(win: TextWindow) -> None:
+    """`TextPanel.sort()`, `TextPanel.java:1207-1228`."""
+    from pyfiji.ij1 import recorder
+    from pyfiji.ij1.generic_dialog import GenericDialog
+
+    rt = _results_table_for_window(win)
+    if rt is None or rt.size() == 0:
+        return
+    headers = list(rt.get_headings())
+    if headers and headers[0] == "Label":
+        headers = headers[1:]
+    if not headers:
+        return
+    gd = GenericDialog("Sort Table")
+    gd.add_choice("Column: ", headers, headers[0])
+    gd.show_dialog()
+    if gd.was_canceled:
+        return
+    column = gd.get_next_choice()
+    rt.sort(column)
+    _refresh_results_window(win, rt)
+    if recorder.recording_enabled():
+        recorder.record("Table.sort", column)
+
+
+def _action_plot(win: TextWindow):
+    """Plot a `ResultsTable` column pair through `GenericDialog` and `Plot.show()`."""
+    from pyfiji.ij1.generic_dialog import GenericDialog
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.plot import Plot
+
+    rt = _results_table_for_window(win)
+    if rt is None or rt.size() == 0:
+        IJ.error("Plot", "The table is empty")
+        return None
+    headers = [h for h in rt.get_headings() if h != "Label"]
+    if not headers:
+        IJ.error("Plot", "No numeric columns to plot")
+        return None
+    gd = GenericDialog("Plot Table")
+    gd.add_choice("X:", ["---", *headers], "---")
+    gd.add_choice("Y:", headers, headers[min(1, len(headers) - 1)])
+    gd.show_dialog()
+    if gd.was_canceled:
+        return None
+    x_choice = gd.get_next_choice()
+    y_choice = gd.get_next_choice()
+    y_idx = rt.get_column_index(y_choice)
+    y_vals = rt.get_column(y_idx) if y_idx >= 0 else None
+    if y_vals is None or len(y_vals) == 0:
+        return None
+    if x_choice == "---":
+        x_vals = [float(i) for i in range(len(y_vals))]
+        x_label = "Row"
+    else:
+        x_idx = rt.get_column_index(x_choice)
+        x_vals = (
+            rt.get_column(x_idx)
+            if x_idx >= 0
+            else [float(i) for i in range(len(y_vals))]
+        )
+        x_label = x_choice
+    plot = Plot(f"Plot of {win.get_title()}", x_label, y_choice, x_vals, y_vals)
+    return plot.show()
 
 
 class TextWindow(QWidget):
@@ -210,6 +436,9 @@ class TextWindow(QWidget):
         #: nothing else. Kept because `MENU_CENSUS`' fourth menu is conditional on it and a
         #: reader needs to see the condition evaluated somewhere.
         self.is_results_table = is_results_table
+        self.menubar = None
+        self._menus: list[QMenu] = []
+        self._menu_actions: dict[str, QAction] = {}
         self._add_menu_bar()                                    # :105
         self._set_font()                                        # :106
         theme.subscribe(self.apply_theme)                       # weakly held; no counterpart
@@ -277,6 +506,9 @@ class TextWindow(QWidget):
         #: than absent, because `_add_menu_bar`'s census reads it and a window without the
         #: field would raise where ij1 answers `false`.
         self.is_results_table = False
+        self.menubar = None
+        self._menus = []
+        self._menu_actions = {}
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.table = self._build_table()                        # :146, add("Center", ...)
@@ -341,21 +573,27 @@ class TextWindow(QWidget):
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
+        self._copy_filter = _TableCopyFilter(self)
+        table.installEventFilter(self._copy_filter)
         self._sync_columns(table)
         self._fill(table)
         return table
 
     def apply_theme(self, spec):
         """`theme.subscribe`'s callback. Light clears the sheet, so it is exactly the
-        unstyled table; Dark dresses the cells, header, corner and selection from the
-        palette so `Log` and `Results` read at AA contrast and flip live."""
+        unstyled table; Dark dresses the cells, header, corner, selection and menu bar
+        from the palette so `Log` and `Results` read at AA contrast and flip live."""
         try:
             if not shiboken6.isValid(self):
                 return
             table = self.table
+            menubar = getattr(self, "menubar", None)
             if spec.name != "dark":
                 if self._themed_dark:
+                    self.setStyleSheet("")
                     table.setStyleSheet("")
+                    if menubar is not None and shiboken6.isValid(menubar):
+                        menubar.setStyleSheet("")
                     self._themed_dark = False
                 return
 
@@ -364,19 +602,38 @@ class TextWindow(QWidget):
 
             base, text = rgb(spec.palette_base), rgb(spec.palette_text)
             head, head_text = rgb(spec.palette_button), rgb(spec.palette_button_text)
+            win_bg, win_fg = rgb(spec.palette_window), rgb(spec.palette_window_text)
+            hl, hl_fg = rgb(spec.palette_highlight), rgb(spec.palette_highlighted_text)
+            mid = rgb(spec.palette_mid)
+            self.setStyleSheet(
+                f"TextWindow {{ background-color: {win_bg}; color: {win_fg}; }}"
+            )
             table.setStyleSheet(
                 f"QTableWidget {{ background-color: {base}; color: {text};"
                 f" alternate-background-color: {rgb(spec.palette_alternate_base)};"
-                f" gridline-color: {rgb(spec.palette_mid)};"
-                f" selection-background-color: {rgb(spec.palette_highlight)};"
-                f" selection-color: {rgb(spec.palette_highlighted_text)}; }}"
+                f" gridline-color: {mid};"
+                f" selection-background-color: {hl};"
+                f" selection-color: {hl_fg}; }}"
                 f"QHeaderView::section {{ background-color: {head}; color: {head_text};"
-                f" border: 1px solid {rgb(spec.palette_mid)}; padding: 2px 4px; }}"
+                f" border: 1px solid {mid}; padding: 2px 4px; }}"
                 f"QTableCornerButton::section {{ background-color: {head};"
-                f" border: 1px solid {rgb(spec.palette_mid)}; }}"
+                f" border: 1px solid {mid}; }}"
             )
+            if menubar is not None and shiboken6.isValid(menubar):
+                menubar.setStyleSheet(
+                    f"QMenuBar {{ background-color: {rgb(spec.menubar_bg)};"
+                    f" color: {rgb(spec.menubar_text)}; }}"
+                    f"QMenuBar::item {{ background-color: {rgb(spec.menubar_bg)};"
+                    f" color: {rgb(spec.menubar_text)}; padding: 2px 8px; }}"
+                    f"QMenuBar::item:selected {{ background-color: {rgb(spec.menubar_highlight_bg)};"
+                    f" color: {rgb(spec.menubar_highlight_text)}; }}"
+                    f"QMenu {{ background-color: {rgb(spec.popup_bg)};"
+                    f" color: {rgb(spec.popup_text)};"
+                    f" border: 1px solid {rgb(spec.popup_border)}; }}"
+                    f"QMenu::item:selected {{ background-color: {rgb(spec.popup_highlight_bg)};"
+                    f" color: {rgb(spec.popup_highlight_text)}; }}"
+                )
             self._themed_dark = True
-            # `_add_menu_bar` builds no Qt menu bar, so there is nothing to dress there.
         except RuntimeError:
             pass
 
@@ -424,14 +681,58 @@ class TextWindow(QWidget):
                 table.setItem(row, column, QTableWidgetItem(value))
 
     def _add_menu_bar(self):
-        """addMenuBar, TextWindow.java:156-207 — **declared, not built.**
+        """`addMenuBar`, `TextWindow.java:156-207` — live menus for every built action.
 
-        `MENU_CENSUS` is the twenty-one items and what each would need; the module docstring
-        says why a bar of twenty-one dead items is the wrong thing to draw. The one statement
-        with an effect outside the bar is `:168`/`:179` — `textPanel.fileMenu = m` and
-        `textPanel.editMenu = m`, which `TextPanel.extendMenus:1181-1188` later adds to — and
-        `ij1/text_panel.set_results_table` records that absence from the other end.
+        `MENU_CENSUS` keeps the full 21-item IJ1 census for reference; this bar exposes
+        only actions backed by working implementations (zero dead items, ADR 0021):
+        `File > Save As...`, `Edit > Copy` / `Select All`, and — when `is_results_table`
+        holds — `Results > Clear Results`, `Summarize`, `Distribution...`,
+        `Set Measurements...`, `Sort...`, and `Plot...`.
         """
+        menubar = QMenuBar(self)
+        menubar.setNativeMenuBar(False)
+        menubar.setFont(ij_font(imagej.UI_FONT_SIZE))
+        menus_list: list[QMenu] = []
+        actions: dict[str, QAction] = {}
+
+        def _make_menu(title: str) -> QMenu:
+            menu = QMenu(title, menubar)
+            menubar.addMenu(menu)
+            menus_list.append(menu)
+            return menu
+
+        def _add(menu, label, handler, shortcut=None):
+            act = QAction(label, self)
+            if shortcut is not None:
+                act.setShortcut(shortcut)
+                act.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            act.triggered.connect(lambda _checked=False, fn=handler: fn(self))
+            menu.addAction(act)
+            actions[label] = act
+            return act
+
+        file_menu = _make_menu("File")
+        _add(file_menu, "Save As...", _action_save_as, QKeySequence.StandardKey.Save)
+
+        edit_menu = _make_menu("Edit")
+        _add(edit_menu, "Copy", _copy_table_tsv, QKeySequence.StandardKey.Copy)
+        _add(edit_menu, "Select All", _action_select_all, QKeySequence.StandardKey.SelectAll)
+
+        if self.is_results_table:
+            results_menu = _make_menu("Results")
+            _add(results_menu, "Clear Results", _action_clear_results)
+            _add(results_menu, "Summarize", _action_summarize)
+            _add(results_menu, "Distribution...", _action_distribution)
+            _add(results_menu, "Set Measurements...", _action_set_measurements)
+            _add(results_menu, "Sort...", _action_sort)
+            _add(results_menu, "Plot...", _action_plot)
+
+        self.menubar = menubar
+        self._menus = menus_list
+        self._menu_actions = actions
+        layout = self.layout()
+        if layout is not None:
+            layout.setMenuBar(menubar)
 
     def _set_font(self):
         """setFont, TextWindow.java:218-224 — one face at one size, and both are defaults.

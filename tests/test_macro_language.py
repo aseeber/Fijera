@@ -456,6 +456,10 @@ JAR_MACROS = {"InvertAllLuts": None, "ShowAllLuts": None,
 #: [#615](https://github.com/aseeber/PyFiji/issues/615).
 INSTALLED_SETS = ("MagicMontageTools",)
 
+#: Helper macros shipped in `ij.jar` and reached via `IJ.runMacroFile("ij.jar:...", ...)`
+#: from non-menu-bar callers (e.g. `RoiManager.addParticles`, `RoiManager.java:1797`).
+HELPER_JAR_MACROS = ("AddParticles",)
+
 
 def _jar_macro(name):
     """One `macros/*.txt` out of `ij-1.54p.jar`, as **bytes**.
@@ -534,7 +538,11 @@ def test_the_macro_this_row_runs_is_the_jars_own_bytes_and_not_a_retyping():
     # package — so the union is what the rule is about, and keeping them as separate
     # constants is what says a file is here because a row reads it rather than because
     # somebody copied it in.
-    runs = {name for name, key in JAR_MACROS.items() if key is None} | set(INSTALLED_SETS)
+    runs = (
+        {name for name, key in JAR_MACROS.items() if key is None}
+        | set(INSTALLED_SETS)
+        | set(HELPER_JAR_MACROS)
+    )
     on_disk = {p.stem for p in pathlib.Path(macro_runner.MACROS_DIR).glob("*.txt")}
     assert on_disk == runs
     # And each of the second door's files is the **jar's** bytes and not `build/ij1src`'s,

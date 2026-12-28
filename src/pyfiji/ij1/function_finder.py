@@ -194,8 +194,9 @@ class FunctionFinder:
         self.filtered_entries: list[FunctionEntry] = list(self.entries)
         self.selected: str | None = None
         self.closed: bool = False
+        self.window = None
         if open_ui and show_listener is not None:
-            show_listener(self)
+            self.window = show_listener(self)
 
     def filter_functions(
         self,
@@ -260,4 +261,13 @@ class FunctionFinder:
 
     def close(self) -> None:
         """`close()`, `FunctionFinder.java:137-139`."""
+        if self.closed:
+            return
         self.closed = True
+        win = self.window
+        self.window = None
+        if win is not None and hasattr(win, "dispose_finder"):
+            try:
+                win.dispose_finder()
+            except RuntimeError:
+                pass

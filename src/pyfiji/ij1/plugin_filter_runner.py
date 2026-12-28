@@ -534,7 +534,7 @@ class PlugInFilterRunner:
                 plane, self.snapshot_pixels = image_processor.snapshot(plane)
         result = self._process_one_image(plane, roi_rect, mask,
                                         self.snapshot_pixels)         # :114
-        if result is not None:
+        if result is not None and (self.flags & plugin_filter.NO_CHANGES) == 0:
             self._write_back(result)
         if (self.flags & plugin_filter.NO_CHANGES) == 0:              # :115-121
             if self.snapshot_pixels is not None:
@@ -604,7 +604,7 @@ class PlugInFilterRunner:
             if roi_rect is None:                                      # :189, once
                 roi_rect, mask = self._prepare_processor(plane)
             result = self._process_one_image(plane, roi_rect, mask, None)  # :199
-            if result is not None:
+            if result is not None and (self.flags & plugin_filter.NO_CHANGES) == 0:
                 self._write_back(result, c, z, t)
             if IJ.escape_pressed():                                   # :200
                 IJ.beep()
@@ -712,9 +712,11 @@ class PlugInFilterRunner:
                 self.ip_changed = True
             if self.do_stack:                                          # :265
                 IJ.show_progress(self.pass_ / self.n_passes)
-            out = self._call(plane, roi_rect, mask, snapshot_pixels)    # :266
+            returned = self._call(plane, roi_rect, mask, snapshot_pixels)  # :266
+            if (self.flags & plugin_filter.NO_CHANGES) == 0:
+                out = returned
             self.pass_ += 1                                            # :267
-        if do_masking:                                                 # :271-275
+        if do_masking and (self.flags & plugin_filter.NO_CHANGES) == 0:  # :271-275
             # `ip.reset(ip.getMask())` — put back every pixel of the bounding rectangle
             # that the mask says is outside the shape. **Reached since #121**, by the
             # reference's own `write masking` row, whose output digest is what compares.

@@ -6,10 +6,14 @@ Both `fijera` (recommended) and `pyfiji` (legacy compatibility alias) expose the
 
 ```bash
 fijera                                                # launch GUI (empty main window)
+fijera img1.tif [img2.nd2 ...]                        # launch GUI and open one or more images
+fijera --with-bioimaging                              # launch GUI with opt-in bioimaging plugin suite
 fijera --version                                      # print version and exit
-fijera --info [--json]                                # environment, codecs, formats, theme, crash log
+fijera --info [--json]                                # environment, codecs, formats, packages, theme, crash log
 fijera --list-plugins [--json]                        # discovered directory & entry-point plugins
+fijera --list-steps [--json]                          # list declarative --pipeline built-in steps
 fijera --inspect PATH [--qc-report QC.html] [--json]  # inspect image / OME-Zarr metadata
+fijera --convert IN -o OUT [--scene S] [--level N] [--output-format FMT] [--json]
 fijera --doctor MACRO [...] [--ijpath DIR] [--strict] [--json]
 fijera --doctor MACRO [...] --rewrite-bioformats [--in-place | -o PATH]
 fijera --to-python MACRO [-o PATH]
@@ -17,20 +21,22 @@ fijera --check-plugins [--ijpath DIR] [--json]
 fijera --init-plugin NAME [--dir DIR]
 fijera --cite [bibtex|text]                           # print software citation (default: bibtex)
 fijera --batch [SCRIPT [ARG]] [--eval CODE|-] [--run CMD] [--set K=V] [--trace] [--strict] [--json]
-fijera --batch-folder DIR [options]                   # headless folder processing
+fijera --batch-folder DIR [options]                   # headless folder processing (--scene / --all-scenes)
 fijera --pipeline PATH [--set KEY=VAL] [--dry-run] [--report PATH] [--methods PATH] [--quarep-report PATH] [--json]
 ```
 
-## Diagnostics & Info (Mutually Exclusive)
+## Diagnostics, Conversion & Info (Mutually Exclusive)
 
-Only one of these flags may be passed at a time, and none can be combined with execution flags (`--batch`, `--batch-folder`, `--pipeline`, `--macro`, `--eval`, `--run`).
+Only one of these flags may be passed at a time, and none can be combined with execution flags (`--batch`, `--batch-folder`, `--pipeline`, `--macro`, `--eval`, `--run`) or positional `FILE` arguments.
 
 | Flag | Description |
 | --- | --- |
 | `-V`, `--version` | Print `<brand> <version>` and exit. |
-| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, supported-extension, and plugin diagnostics. |
+| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, optional scientific package (`scipy`, `dask`, `xarray`, `anndata`, `h5py`), supported-extension, and plugin diagnostics. |
 | `--list-plugins` | List discovered `<ijpath>/plugins/*/pyfiji.config` directory plugins and `fijera.plugins` / `pyfiji.plugins` entry-point plugins without executing them. |
+| `--list-steps` | List all declarative `--pipeline` built-in (and registered) step operations and exit (supports `--json`). |
 | `--inspect PATH` | Inspect metadata (format, shape, axes, dtype, dims, voxel size, channels, pyramid levels, OME-Zarr version, series, compression, endianness) for an image file or OME-Zarr store. Pair with `--qc-report PATH` for an HTML QC report. |
+| `--convert PATH` | Zero-JVM single-file headless format converter. Requires `-o`/`--output PATH` and supports `--scene`, `--level`, `--output-format`/`--out-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`, and `--json`. |
 | `--doctor MACRO [...]` | Statically scan one or more `.ijm` macro files for literal `run(...)` and `open(...)` calls, dynamic calls, unported commands, and missing optional readers. Honors `--ijpath`, `--strict`, and `--rewrite-bioformats` (`--in-place` or `-o`/`--output`). |
 | `--to-python MACRO` | Transpile an `.ijm` macro file to Python (`from fijera import api`), writing to stdout or `-o`/`--output`. |
 | `--check-plugins` | Validate discovered `<ijpath>/plugins/*/pyfiji.config` and `entry_points` plugins against Fijera registries without mutating menus (supports `--ijpath` and `--json`). |
@@ -41,10 +47,11 @@ Only one of these flags may be passed at a time, and none can be combined with e
 
 | Flag | Valid With | Description |
 | --- | --- | --- |
-| `--json` | `--info`, `--list-plugins`, `--inspect`, `--doctor`, `--check-plugins`, `--batch`, `--batch-folder`, `--pipeline` | Emit machine-readable JSON on stdout. |
-| `-q`, `--quiet` | All modes | Suppress non-error prefs/props startup chatter and batch progress output. |
+| `--json` | `--info`, `--list-plugins`, `--list-steps`, `--inspect`, `--convert`, `--doctor`, `--check-plugins`, `--batch`, `--batch-folder`, `--pipeline` | Emit machine-readable JSON on stdout. |
+| `-q`, `--quiet` | All modes | Suppress non-error prefs/props startup chatter, conversion summary lines, and batch progress output. |
 | `--strict` | `--doctor`, `--batch` | Exit with code `1` when `--doctor` finds compatibility issues or when `--batch` encounters a `MacroError`. |
-| `-o`, `--output PATH` | `--to-python`, `--doctor --rewrite-bioformats` | Output file path (cannot be combined with `--in-place`). |
+| `-o`, `--output PATH` | `--convert`, `--to-python`, `--doctor --rewrite-bioformats` | Output file or store path (cannot be combined with `--in-place`). |
+| `--level N` | `--convert` | Select a multiscale pyramid resolution level (`>= 0`) when converting pyramidal formats or OME-Zarr stores. |
 | `--dir DIR` | `--init-plugin` | Parent directory in which to create the scaffolded plugin package. |
 | `--rewrite-bioformats` | `--doctor` | Rewrite `run("Bio-Formats Importer", ...)` calls to `open(...)` (pair with `--in-place` or `-o`/`--output`). |
 | `--in-place` | `--doctor --rewrite-bioformats` | Overwrite the input `.ijm` macro file in place when rewriting Bio-Formats calls. |
@@ -53,7 +60,9 @@ Only one of these flags may be passed at a time, and none can be combined with e
 
 | Flag | Description |
 | --- | --- |
+| `FILE [FILE ...]` | Optional positional image path(s) to validate and open on GUI startup (may be combined with `--open`). |
 | `--open FILE` | Open an image file on startup (validated before showing the main window). |
+| `--with-bioimaging` | Opt in to registering the built-in Layer-B bioimaging GUI plugin suite (`pyfiji.ext.bioimaging_plugins`). Disabled on bare startup so `invented == 0` holds by default. |
 | `--demo` | Open a synthetic `2048x2048` 16-bit image with a sample ROI. |
 | `--no-prefs` | Ignore `~/.imagej/IJ_Prefs.txt` and `~/Fijera/Fijera_Prefs.txt` (and legacy `~/PyFiji/PyFiji_Prefs.txt` fallback) and run on ImageJ 1.x defaults. |
 | `--theme {light,dark,system}` | Select UI color theme (`light`, `dark`, or `system`). Overrides `FIJERA_THEME` and saved `.fijera.theme` preference. |
@@ -82,11 +91,13 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--pattern GLOB` | Comma-separated glob pattern(s) (default: `*.tif*`). |
 | `--recursive` | Recurse into subdirectories. |
 | `--out-dir DIR` | Output directory (sets `PYFIJI_OUTPUT_DIR` for macros). |
-| `--output-format`, `--out-format FMT` | Optional export format: `ome-zarr`, `ome-tiff`, `tiff`, or `png`. |
-| `--pyramid-levels N` | Multiscale pyramid levels for OME-Zarr output (default: `1`). |
-| `--zarr-format {2,3}` | Zarr format version for OME-Zarr output: `2` (OME-NGFF v0.4) or `3` (OME-NGFF v0.5). Default: `2`. |
-| `--downsample-mode {mean,max}` | 2x pyramid downsampling mode for OME-Zarr output (default: `mean`). |
+| `--output-format`, `--out-format FMT` | Optional export format: `ome-zarr`, `ome-tiff`, `tiff`, or `png` (with `--convert`, also `jpeg`, `nifti`, `mrc`, `nrrd`). |
+| `--pyramid-levels N` | Multiscale pyramid levels for OME-Zarr output (default: `1`; valid with `--batch-folder` or `--convert`). |
+| `--zarr-format {2,3}` | Zarr format version for OME-Zarr output: `2` (OME-NGFF v0.4) or `3` (OME-NGFF v0.5). Default: `2` (valid with `--batch-folder` or `--convert`). |
+| `--downsample-mode {mean,max}` | 2x pyramid downsampling mode for OME-Zarr output (default: `mean`; valid with `--batch-folder` or `--convert`). |
 | `--virtual` | Open TIFF/OME-TIFF stacks lazily via `VirtualStack`. |
+| `--scene SCENE` | Select a 0-based scene/series index or exact scene name per file (valid with `--batch-folder` or `--convert`; cannot be combined with `--all-scenes`). |
+| `--all-scenes` | Expand every scene/series in each discovered file via `list_scenes()` and process each independently (writes `_scene<N>` outputs when `--out-dir` is set). |
 | `--fail-fast` | Stop on the first file error instead of continuing. |
 | `--dry-run` | Discover and plan outputs without running or writing files. |
 | `--resume` | Skip input files whose target output already exists. |
@@ -103,7 +114,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--quarep-report PATH` | Write a structured QUAREP-LiMi JSON report to `PATH` (valid with `--batch-folder` or `--pipeline`). |
 | `--json` | Print the batch summary dict as JSON. |
 
-All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--virtual`, `--fail-fast`, `--resume`, `--output-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`, `--workers`, `--limit`, `--max-tasks-per-child`, `--progress`) fail with a CLI usage error if passed without `--batch-folder`.
+All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--virtual`, `--all-scenes`, `--fail-fast`, `--resume`, `--workers`, `--limit`, `--max-tasks-per-child`, `--progress`) fail with a CLI usage error if passed without `--batch-folder`. Shared conversion flags (`--scene`, `--output-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`) require either `--batch-folder` or `--convert`.
 
 ## Declarative Pipelines (`--pipeline`)
 
@@ -123,7 +134,9 @@ All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--vir
 | --- | --- |
 | `FIJERA_THEME` | Default UI theme mode (`light`, `dark`, or `system`) when `--theme` is not supplied. |
 | `FIJERA_CRASH_LOG` | Override the default desktop crash log path (`~/Fijera/crash.log`). |
+| `FIJERA_BIOIMAGING_SUITE` | Opt-in (`1`) to register the built-in Layer-B bioimaging GUI plugin suite (`pyfiji.ext.bioimaging_plugins`). |
 | `PYFIJI_OUTPUT_DIR` | Set automatically by `--batch-folder --out-dir DIR` for macro scripts. |
+| `PYFIJI_SCENE` / `FIJERA_SCENE` | Set automatically by `--batch-folder` when `--scene` or `--all-scenes` selects a scene. |
 | `PYFIJI_LIVE_FIJI` | Test-suite opt-in (`1`) for live-Fiji retake tests in `tests/test_launch_provenance.py`. |
 
 ## Exit Codes

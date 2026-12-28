@@ -421,8 +421,6 @@ def draw(roi, graphics=None, sx=None, sy=None, sw=None, sh=None, mag=1.0,
     if dw > 0 and dh > 0 and src_w > 0 and src_h > 0:
         if hasattr(graphics, "buffer"):
             _composite_onto_raster(graphics, src_argb, sx1, sy1, dw, dh, opacity)
-        elif hasattr(graphics, "qp"):
-            _draw_onto_qt(graphics, src_argb, sx1, sy1, dw, dh, opacity)
         elif hasattr(graphics, "draw_image"):
             graphics.draw_image(src_argb, sx1, sy1, dw, dh, opacity)
         elif hasattr(graphics, "ops"):
@@ -480,21 +478,3 @@ def _composite_onto_raster(painter, src_argb: np.ndarray, sx1: int, sy1: int,
     oa = np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint32)
     out = (out & np.uint32(0x00FFFFFF)) | (oa << 24)
     buf[y0:y1, x0:x1] = np.where(nonzero, out, dst).astype(np.uint32)
-
-
-def _draw_onto_qt(painter, src_argb: np.ndarray, sx1: int, sy1: int,
-                  dw: int, dh: int, opacity: float) -> None:
-    """Draw `src_argb` onto `QtPainter.qp` with `opacity`."""
-    from PySide6.QtCore import QRectF
-    from PySide6.QtGui import QImage
-
-    h, w = src_argb.shape[:2]
-    arr = np.ascontiguousarray(src_argb, dtype=np.uint32)
-    qimg = QImage(arr.data, w, h, w * 4, QImage.Format_ARGB32).copy()
-    qp = painter.qp
-    old_opacity = qp.opacity()
-    qp.setOpacity(old_opacity * opacity)
-    try:
-        qp.drawImage(QRectF(sx1, sy1, dw, dh), qimg)
-    finally:
-        qp.setOpacity(old_opacity)

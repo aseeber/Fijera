@@ -58,7 +58,7 @@ def _make_synthetic_bundle(
     qt_lib_dir = internal / "PySide6" / "Qt" / "lib"
     qt_lib_dir.mkdir(parents=True, exist_ok=True)
 
-    for mod in ("Core", "Gui", "Widgets"):
+    for mod in _load_build_onefolder().REQUIRED_QT_MODULES:
         if mod == omit_qt_module:
             continue
         if platform == "win32":

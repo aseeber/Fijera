@@ -12,6 +12,7 @@ by reading a contract: stroke normalisation (see `_stroke`) and greyscale text
 """
 from contextlib import contextmanager
 
+import numpy as np
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygon, QPolygonF
 
@@ -240,3 +241,33 @@ class QtPainter:
         # Qt's drawText(x, y, s) takes a baseline, same as java.awt drawString.
         # No 0.5 offset: text positioning is the font engine's, not the stroker's.
         self.qp.drawText(x, y, s)
+
+    def draw_round_rect(self, x, y, w, h, arc_w, arc_h):
+        """`Graphics.drawRoundRect`, normalized when antialiasing is on."""
+        self._stroke(
+            lambda: self._outline(lambda: self.qp.drawRoundedRect(
+                QRectF(x + 0.5, y + 0.5, w, h), arc_w / 2.0, arc_h / 2.0)),
+            lambda: self._outline(lambda: self.qp.drawRoundedRect(
+                x, y, w, h, arc_w / 2.0, arc_h / 2.0)),
+        )
+
+    def fill_round_rect(self, x, y, w, h, arc_w, arc_h):
+        """`Graphics.fillRoundRect` with no outline stroke."""
+        old_pen = self.qp.pen()
+        self.qp.setPen(Qt.NoPen)
+        try:
+            self.qp.drawRoundedRect(QRectF(x, y, w, h), arc_w / 2.0, arc_h / 2.0)
+        finally:
+            self.qp.setPen(old_pen)
+
+    def draw_image(self, src_argb, sx1, sy1, dw, dh, opacity=1.0):
+        """Alpha-composite an `0xAARRGGBB` `uint32` array onto `self.qp`."""
+        arr = np.ascontiguousarray(src_argb, dtype=np.uint32)
+        h, w = arr.shape[:2]
+        qimg = QImage(arr.data, w, h, w * 4, QImage.Format_ARGB32).copy()
+        old_opacity = self.qp.opacity()
+        self.qp.setOpacity(old_opacity * opacity)
+        try:
+            self.qp.drawImage(QRectF(sx1, sy1, dw, dh), qimg)
+        finally:
+            self.qp.setOpacity(old_opacity)

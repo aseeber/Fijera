@@ -24,7 +24,6 @@ from ij._wrap import (
 from ij.process import wrap_processor as _ij_wrap_processor
 from pyfiji.ij1 import (
     composite_image as _ij1_composite,
-    executer as _ij1_executer,
     ij as _ij1_ij_mod,
     image_plus as _ij1_ip,
     image_processor as _ij1_iproc,
@@ -904,6 +903,8 @@ class _IJ:
     CANCELED = _ij1_ij_mod.IJ.CANCELED
 
     def run(self, *args: Any) -> Any:
+        from pyfiji.ij1 import executer as _ij1_executer
+
         if len(args) == 1:
             return _ij1_executer.run(args[0])
         if len(args) == 2:
@@ -916,6 +917,8 @@ class _IJ:
         return _ij1_ij_mod.IJ.run_plug_in(*[unwrap(a) for a in args])
 
     def doCommand(self, *args: Any) -> Any:
+        from pyfiji.ij1 import executer as _ij1_executer
+
         if len(args) == 1:
             return _ij1_executer.do_command(args[0])
         if len(args) == 2:

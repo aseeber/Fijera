@@ -60,6 +60,9 @@ _FLOAT_PATTERN = re.compile(
     r"^[+-]?(?:(?:0|[1-9][0-9]*)\.[0-9]*|\.[0-9]+|(?:0|[1-9][0-9]*)(?:[eE][+-]?[0-9]+)|(?:0|[1-9][0-9]*)\.[0-9]*(?:[eE][+-]?[0-9]+))$"
 )
 
+_URL_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
+_OUTPUT_PATH_PARAM_NAMES: tuple[str, ...] = ("path", "output_path", "zarr_path", "out_path")
+
 _SAVE_OPS = frozenset({
     "save",
     "save_ome_tiff",
@@ -67,12 +70,95 @@ _SAVE_OPS = frozenset({
     "export_qc_report",
     "api.save_ome_tiff",
     "api.save_ome_zarr",
+    "api.save_ome_zarr_labels",
+    "api.save_ome_zarr_plate",
+    "api.save_rois",
     "api.save_nifti",
     "api.save_mrc",
     "api.save_nrrd",
     "api.export_report",
     "api.export_qc_report",
+    "api.export_tracks_csv",
+    "api.export_trackmate_xml",
 })
+
+_MULTI_IMAGE_PARAM_NAMES = frozenset({
+    "arrays",
+    "channels",
+    "details",
+    "doses",
+    "emitters",
+    "frames",
+    "images",
+    "lags",
+    "negative_controls",
+    "paths_or_names",
+    "planes",
+    "points",
+    "points_a",
+    "points_b",
+    "positive_controls",
+    "rois",
+    "rows",
+    "spots",
+    "tile_grid",
+    "tiles",
+    "times",
+    "traces",
+    "tracks",
+    "wells",
+})
+
+_SINGLE_IMAGE_PARAM_NAMES = frozenset({
+    "above_focus",
+    "acceptor",
+    "arr",
+    "below_focus",
+    "binary_mask",
+    "ch1",
+    "ch2",
+    "channel_a",
+    "channel_b",
+    "child_labels",
+    "data",
+    "donor",
+    "frame0",
+    "frame1",
+    "image",
+    "image_or_field",
+    "images_or_summary",
+    "imp",
+    "imp_or_arr",
+    "in_focus",
+    "input",
+    "intensity",
+    "kymograph",
+    "labels",
+    "labels_a",
+    "labels_b",
+    "labels_or_mask",
+    "mask",
+    "moving",
+    "nuclei_labels",
+    "obj",
+    "od",
+    "parent_labels",
+    "patch",
+    "reference",
+    "signal_image",
+    "skeleton_mask",
+    "source",
+    "source_a",
+    "source_b",
+    "stack",
+    "stain_concentration",
+    "volume",
+})
+
+
+def _is_url_string(value: Any) -> bool:
+    """Return True for URI/URL strings such as `https://`, `s3://`, `gs://`, or `file://`."""
+    return isinstance(value, str) and bool(_URL_SCHEME_RE.match(value.strip()))
 
 _CUSTOM_STEPS: dict[str, Callable[..., Any]] = {}
 
@@ -665,7 +751,15 @@ def _op_open_image(
     if path is None:
         raise ValueError("'open' step requires 'path'")
     virtual = bool(kw.get("virtual", False))
-    imp = api.open_image(pathlib.Path(path), virtual=virtual)
+    open_target: str | pathlib.Path = path.strip() if _is_url_string(path) else pathlib.Path(path)
+    open_kwargs: dict[str, Any] = {"virtual": virtual}
+    if kw.get("level") is not None:
+        open_kwargs["level"] = kw["level"]
+    if kw.get("scene") is not None:
+        open_kwargs["scene"] = kw["scene"]
+    if kw.get("position") is not None:
+        open_kwargs["position"] = kw["position"]
+    imp = api.open_image(open_target, **open_kwargs)
     if kw.get("title"):
         imp.title = str(kw["title"])
     WindowManager.set_current_image(imp)
@@ -1081,6 +1175,25 @@ def _op_track_spots(
     image = _pick_image(inputs, params)
     if image is None:
         raise ValueError("'track_spots' step requires an input image")
+    extra: dict[str, Any] = {}
+    if kw.get("channel") is not None:
+        extra["channel"] = int(kw["channel"])
+    if "use_calibration" in kw and kw["use_calibration"] is not None:
+        extra["use_calibration"] = bool(kw["use_calibration"])
+    if kw.get("voxel_size") is not None:
+        extra["voxel_size"] = tuple(float(v) for v in kw["voxel_size"])
+    if "allow_splits" in kw and kw["allow_splits"] is not None:
+        extra["allow_splits"] = bool(kw["allow_splits"])
+    if "allow_merges" in kw and kw["allow_merges"] is not None:
+        extra["allow_merges"] = bool(kw["allow_merges"])
+    if kw.get("max_split_distance") is not None:
+        extra["max_split_distance"] = float(kw["max_split_distance"])
+    if kw.get("max_merge_distance") is not None:
+        extra["max_merge_distance"] = float(kw["max_merge_distance"])
+    if kw.get("max_gap_distance") is not None:
+        extra["max_gap_distance"] = float(kw["max_gap_distance"])
+    if kw.get("spacing") is not None:
+        extra["spacing"] = tuple(float(v) for v in kw["spacing"])
     return api.track_spots(
         image,
         radius=float(kw.get("radius", 2.0)),
@@ -1091,6 +1204,7 @@ def _op_track_spots(
         min_track_length=int(kw.get("min_track_length", 2)),
         subpixel=bool(kw.get("subpixel", True)),
         is_3d=bool(kw.get("is_3d", False)),
+        **extra,
     )
 
 
@@ -1179,53 +1293,108 @@ def _resolve_api_callable(op_name: str) -> Callable[..., Any] | None:
     return None
 
 
-def _invoke_callable(fn: Callable[..., Any], inputs: Any, params: Mapping[str, Any], output: str | None) -> Any:
+def _invoke_callable(
+    fn: Callable[..., Any],
+    inputs: Any,
+    params: Mapping[str, Any],
+    output: str | None,
+    *,
+    unwrap_images: bool | None = None,
+) -> Any:
     """Invoke a custom step or `api.<name>` callable cleanly from `inputs`/`params`."""
     sig = inspect.signature(fn)
     param_list = list(sig.parameters.values())
     has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in param_list)
     has_var_pos = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in param_list)
     param_names = {p.name for p in param_list}
+    positional_params = [
+        p
+        for p in param_list
+        if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    ]
+
+    if unwrap_images is None:
+        mod_name = str(getattr(fn, "__module__", ""))
+        should_unwrap = mod_name.startswith(("pyfiji.api", "fijera.api", "pyfiji.ext."))
+    else:
+        should_unwrap = bool(unwrap_images)
+
+    def _maybe_unwrap(val: Any, param_name: str | None = None) -> Any:
+        if not should_unwrap or param_name in _MULTI_IMAGE_PARAM_NAMES:
+            return val
+        return _unwrap_image_value(val)
 
     pos_args: list[Any] = []
     kw_args: dict[str, Any] = {}
 
-    if isinstance(inputs, (list, tuple)):
-        pos_args.extend(inputs)
+    if isinstance(inputs, list):
+        for idx, item in enumerate(inputs):
+            p_name = positional_params[idx].name if idx < len(positional_params) else None
+            pos_args.append(_maybe_unwrap(item, p_name))
+    elif isinstance(inputs, tuple):
+        if should_unwrap and _unwrap_image_value(inputs) is not inputs:
+            # Distinguish a tuple-returning single-image output such as `(aligned_imp, shifts)`,
+            # `(labels, n_objects)`, or `(all_in_focus, height_map)` from an explicit multi-image
+            # positional tuple `(img1, img2)` for 2-image functions like `colocalize(ch1, ch2)`.
+            all_images = len(inputs) >= 2 and all(
+                isinstance(item, (ImagePlus, np.ndarray)) for item in inputs
+            )
+            takes_two_images = (
+                len(positional_params) >= 2
+                and positional_params[1].name in _SINGLE_IMAGE_PARAM_NAMES
+            )
+            if all_images and takes_two_images:
+                for idx, item in enumerate(inputs):
+                    p_name = positional_params[idx].name if idx < len(positional_params) else None
+                    pos_args.append(_maybe_unwrap(item, p_name))
+            else:
+                p_name = positional_params[0].name if positional_params else None
+                pos_args.append(_maybe_unwrap(inputs, p_name))
+        else:
+            for idx, item in enumerate(inputs):
+                p_name = positional_params[idx].name if idx < len(positional_params) else None
+                pos_args.append(_maybe_unwrap(item, p_name))
     elif isinstance(inputs, Mapping):
         if "inputs" in param_names and "params" in param_names and "inputs" not in inputs:
             return fn(inputs=dict(inputs), params=dict(params))
         for k, v in inputs.items():
             if k in param_names or has_var_kw:
-                kw_args[k] = v
+                kw_args[k] = _maybe_unwrap(v, k)
             elif len(inputs) == 1 and param_list and param_list[0].kind in (
                 inspect.Parameter.POSITIONAL_ONLY,
                 inspect.Parameter.POSITIONAL_OR_KEYWORD,
             ):
-                pos_args.append(v)
+                pos_args.append(_maybe_unwrap(v, param_list[0].name))
             else:
-                kw_args[k] = v
+                kw_args[k] = _maybe_unwrap(v, k)
     elif inputs is not None:
-        pos_args.append(inputs)
+        p_name = positional_params[0].name if positional_params else None
+        pos_args.append(_maybe_unwrap(inputs, p_name))
 
     for k, v in params.items():
         if k in param_names or has_var_kw:
-            kw_args[k] = v
+            kw_args[k] = _maybe_unwrap(v, k)
         elif not has_var_kw:
-            kw_args[k] = v
+            kw_args[k] = _maybe_unwrap(v, k)
 
-    if output is not None and "output" in param_names and "output" not in kw_args:
+    bound_pos_names = {p.name for p in positional_params[: len(pos_args)]}
+    if (
+        output is not None
+        and "output" in param_names
+        and "output" not in kw_args
+        and "output" not in bound_pos_names
+    ):
         kw_args["output"] = output
-    if output is not None and "path" in param_names and "path" not in kw_args and len(pos_args) < 2:
-        if fn.__name__.startswith(("save_", "export_")):
-            kw_args["path"] = output
+    fn_name = str(getattr(fn, "__name__", ""))
+    if output is not None and fn_name.startswith(("save_", "export_")):
+        for out_key in _OUTPUT_PATH_PARAM_NAMES:
+            if out_key in param_names:
+                if out_key not in kw_args and out_key not in bound_pos_names:
+                    kw_args[out_key] = output
+                break
 
     if pos_args and not has_var_pos:
-        positional_params = [
-            p for p in param_list
-            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
-        ]
-        # Avoid double-binding if kw_args also contains the first positional param name
+        # Avoid double-binding if kw_args also contains a positionally bound param name
         for p in positional_params[: len(pos_args)]:
             kw_args.pop(p.name, None)
 
@@ -1677,6 +1846,8 @@ def _write_report(result: PipelineResult, report_path: str | os.PathLike[str]) -
 def _collect_existing_file_paths(value: Any) -> list[pathlib.Path]:
     paths: list[pathlib.Path] = []
     if isinstance(value, (str, pathlib.Path)):
+        if _is_url_string(value):
+            return paths
         try:
             p = pathlib.Path(value)
             if p.is_file() or _is_zarr_store(p):
@@ -1722,7 +1893,13 @@ def _build_provenance(
 
 def _planned_artifact_path(step: PipelineStep, resolved_params: Mapping[str, Any], resolved_output: Any) -> str | None:
     if step.op in _SAVE_OPS:
-        raw = resolved_params.get("path") or resolved_params.get("output_path") or resolved_output
+        raw = None
+        for key in _OUTPUT_PATH_PARAM_NAMES:
+            if resolved_params.get(key):
+                raw = resolved_params[key]
+                break
+        if not raw:
+            raw = resolved_output
         if raw:
             return str(pathlib.Path(raw))
     return None
@@ -1737,12 +1914,24 @@ def _execute_step_handler(
 ) -> Any:
     op = step.op
     if op in _CUSTOM_STEPS:
-        return _invoke_callable(_CUSTOM_STEPS[op], resolved_inputs, resolved_params, resolved_output)
+        return _invoke_callable(
+            _CUSTOM_STEPS[op],
+            resolved_inputs,
+            resolved_params,
+            resolved_output,
+            unwrap_images=False,
+        )
     if op in _BUILTIN_STEPS:
         return _BUILTIN_STEPS[op](resolved_inputs, resolved_params, resolved_output, ctx)
     api_fn = _resolve_api_callable(op)
     if api_fn is not None:
-        return _invoke_callable(api_fn, resolved_inputs, resolved_params, resolved_output)
+        return _invoke_callable(
+            api_fn,
+            resolved_inputs,
+            resolved_params,
+            resolved_output,
+            unwrap_images=True,
+        )
     raise ValueError(f"Unknown pipeline step operation: {op!r}")
 
 

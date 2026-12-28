@@ -99,6 +99,8 @@ def _plan_target_output(
     resolved_input: pathlib.Path,
     resolved_out: pathlib.Path | None,
     norm_format: str | None,
+    *,
+    scene_suffix: str | None = None,
 ) -> pathlib.Path | None:
     if resolved_out is None:
         return None
@@ -107,10 +109,16 @@ def _plan_target_output(
     except ValueError:
         rel = pathlib.Path(file_path.name)
     if norm_format is None:
-        target_name = file_path.name
+        if scene_suffix:
+            stem = _strip_image_suffix(file_path.name)
+            ext_part = file_path.name[len(stem) :]
+            target_name = f"{stem}{scene_suffix}{ext_part}"
+        else:
+            target_name = file_path.name
     else:
         stem = _strip_image_suffix(file_path.name)
-        target_name = f"{stem}{_OUTPUT_FORMAT_EXT[norm_format]}"
+        suffix = scene_suffix or ""
+        target_name = f"{stem}{suffix}{_OUTPUT_FORMAT_EXT[norm_format]}"
     parent_rel = rel.parent
     if str(parent_rel) in ("", "."):
         return resolved_out / target_name
@@ -253,23 +261,33 @@ def _validate_batch_plan(
     resolved_input: pathlib.Path,
     resolved_out: pathlib.Path | None,
     norm_format: str | None,
+    *,
+    work_items: list[tuple[pathlib.Path, int | str | None, str | None, str | None]] | None = None,
 ) -> None:
     """Reject colliding or aliased output paths before any output is created."""
     if resolved_out is None:
         return
-    owners: dict[str, pathlib.Path] = {}
-    for file_path in files:
-        target = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+    owners: dict[str, str] = {}
+    items = (
+        work_items
+        if work_items is not None
+        else [(fp, None, None, None) for fp in files]
+    )
+    for file_path, sc, _sc_name, sc_suffix in items:
+        target = _plan_target_output(
+            file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
+        )
         if target is None:
             continue
         if os.path.normcase(str(file_path.resolve())) == os.path.normcase(str(target.resolve())):
             raise ValueError(f"Output path would overwrite its own input: {file_path}")
         key = os.path.normcase(str(target.resolve())).casefold()
+        owner_label = f"{file_path}[scene={sc}]" if sc is not None else str(file_path)
         if key in owners:
             raise ValueError(
-                f"Output path collision: {owners[key]} and {file_path} both map to {target}"
+                f"Output path collision: {owners[key]} and {owner_label} both map to {target}"
             )
-        owners[key] = file_path
+        owners[key] = owner_label
 
 
 def _format_macro_kv(key: str, value: str) -> str:
@@ -535,6 +553,8 @@ def _execute_single_item(
     fn: Callable[..., Any] | None,
     params: dict[str, Any] | None,
     virtual: bool,
+    scene: int | str | None = None,
+    scene_name: str | None = None,
     norm_format: str | None,
     pyr_int: int,
     zarr_fmt_int: int,
@@ -570,6 +590,8 @@ def _execute_single_item(
         "PYFIJI_OUTPUT_DIR": os.environ.get("PYFIJI_OUTPUT_DIR"),
         "FIJERA_INPUT_FILE": os.environ.get("FIJERA_INPUT_FILE"),
         "FIJERA_OUTPUT_DIR": os.environ.get("FIJERA_OUTPUT_DIR"),
+        "PYFIJI_SCENE": os.environ.get("PYFIJI_SCENE"),
+        "FIJERA_SCENE": os.environ.get("FIJERA_SCENE"),
     }
     if env_vars:
         for k in env_vars:
@@ -584,6 +606,9 @@ def _execute_single_item(
     os.environ["PYFIJI_OUTPUT_DIR"] = out_dir_env
     os.environ["FIJERA_INPUT_FILE"] = str(file_path)
     os.environ["FIJERA_OUTPUT_DIR"] = out_dir_env
+    if scene is not None:
+        os.environ["PYFIJI_SCENE"] = str(scene)
+        os.environ["FIJERA_SCENE"] = str(scene)
     if env_vars:
         for k, v in env_vars.items():
             os.environ[str(k)] = str(v)
@@ -593,7 +618,10 @@ def _execute_single_item(
     table_rows: list[dict[str, Any]] = []
 
     try:
-        imp = api.open_image(file_path, virtual=virtual)
+        open_kwargs: dict[str, Any] = {"virtual": virtual}
+        if scene is not None:
+            open_kwargs["scene"] = scene
+        imp = api.open_image(file_path, **open_kwargs)
         WindowManager.set_current_image(imp)
         title = imp.title
         shape = [int(dim) for dim in imp.planes.shape]
@@ -685,6 +713,8 @@ def _execute_single_item(
             vars_for_file["input"] = str(file_path)
             vars_for_file["output"] = str(target_out) if target_out is not None else ""
             vars_for_file["output_dir"] = str(resolved_out) if resolved_out is not None else ""
+            if scene is not None:
+                vars_for_file["scene"] = scene
             pipe_res = run_pipeline(pipeline_spec, variables=vars_for_file)
             _check_ij_abort_or_error()
             for step_rec in reversed(pipe_res.steps):
@@ -764,7 +794,10 @@ def _execute_single_item(
 
             preview_imp = WindowManager.current_image or imp
             if preview_imp is not None:
-                qc_preview = make_qc_preview(preview_imp, label=file_path.name)
+                preview_label = (
+                    f"{file_path.name} [scene={scene}]" if scene is not None else file_path.name
+                )
+                qc_preview = make_qc_preview(preview_imp, label=preview_label)
                 preview_imp = None
 
         if want_image_meta:
@@ -787,6 +820,9 @@ def _execute_single_item(
                     resolved_input,
                 )
             table_rows.extend(fn_rows)
+            if scene is not None:
+                for row in table_rows:
+                    row.setdefault("scene", scene)
         results_rows = max(table_counter, len(fn_rows)) if fn_rows else table_counter
         item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
 
@@ -815,6 +851,10 @@ def _execute_single_item(
         "logs": logs_snapshot,
         "error": error_msg,
     }
+    if scene is not None:
+        entry["scene"] = scene
+    if scene_name is not None:
+        entry["scene_name"] = scene_name
     if script_outputs_summary is not None:
         entry["outputs"] = script_outputs_summary
 
@@ -852,6 +892,8 @@ def _process_batch_item_worker(task: dict[str, Any]) -> dict[str, Any]:
         fn=task["fn"],
         params=task["params"],
         virtual=task["virtual"],
+        scene=task.get("scene"),
+        scene_name=task.get("scene_name"),
         norm_format=task["norm_format"],
         pyr_int=task["pyr_int"],
         zarr_fmt_int=task["zarr_fmt_int"],
@@ -877,6 +919,8 @@ def run_batch_folder(
     recursive: bool = False,
     out_dir: str | os.PathLike[str] | None = None,
     virtual: bool = False,
+    scene: int | str | None = None,
+    all_scenes: bool = False,
     continue_on_error: bool = True,
     write_summary: bool = False,
     dry_run: bool = False,
@@ -919,6 +963,13 @@ def run_batch_folder(
     if zarr_fmt_int not in (2, 3):
         raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
 
+    if isinstance(scene, (bool, np.bool_)):
+        raise ValueError(f"scene must be an integer index or scene name string; got {scene!r}")
+    all_scenes_bool = bool(all_scenes)
+    if scene is not None and all_scenes_bool:
+        raise ValueError("Cannot specify both scene and all_scenes")
+    resolved_scene: int | str | None = int(scene) if isinstance(scene, np.integer) else scene
+
     workers_int = _resolve_workers(workers)
     max_tasks_int = _resolve_positive_int_opt(max_tasks_per_child, "max_tasks_per_child")
     limit_int = _resolve_positive_int_opt(limit, "limit")
@@ -959,9 +1010,36 @@ def run_batch_folder(
     files = discover_files(
         resolved_input, pattern=pattern, recursive=recursive, exclude_dirs=exclude_dirs
     )
-    if limit_int is not None:
-        files = files[:limit_int]
-    _validate_batch_plan(files, resolved_input, resolved_out, norm_format)
+    work_items: list[tuple[pathlib.Path, int | str | None, str | None, str | None]] = []
+    if all_scenes_bool:
+        for file_path in files:
+            try:
+                scenes_info = api.list_scenes(file_path)
+            except Exception:
+                work_items.append((file_path, None, None, None))
+                continue
+            if not scenes_info:
+                work_items.append((file_path, None, None, None))
+                continue
+            for idx_pos, sc in enumerate(scenes_info):
+                sc_idx = sc.get("index", idx_pos)
+                sc_name_raw = sc.get("name")
+                sc_name_str = str(sc_name_raw) if sc_name_raw is not None else None
+                work_items.append((file_path, sc_idx, sc_name_str, f"_scene{sc_idx}"))
+        if limit_int is not None:
+            work_items = work_items[:limit_int]
+    else:
+        if limit_int is not None:
+            files = files[:limit_int]
+        work_items = [(file_path, resolved_scene, None, None) for file_path in files]
+
+    _validate_batch_plan(
+        files,
+        resolved_input,
+        resolved_out,
+        norm_format,
+        work_items=work_items,
+    )
     if resolved_out is not None and not dry_run:
         resolved_out.mkdir(parents=True, exist_ok=True)
 
@@ -1034,19 +1112,47 @@ def run_batch_folder(
     planned = 0
 
     if dry_run:
-        for file_path in files:
-            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+        for file_path, item_scene, item_scene_name, sc_suffix in work_items:
+            target_out = _plan_target_output(
+                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
+            )
             if resume and target_out is not None and _target_is_complete(target_out):
                 item_status = "skipped"
                 skipped += 1
             else:
                 item_status = "planned"
                 planned += 1
-            file_entries.append(
-                {
+            dry_entry: dict[str, Any] = {
+                "path": str(file_path),
+                "output_path": str(target_out) if target_out is not None else None,
+                "status": item_status,
+                "elapsed_ms": 0.0,
+                "title": None,
+                "shape": None,
+                "results_rows": 0,
+                "logs": [],
+                "error": None,
+            }
+            if item_scene is not None:
+                dry_entry["scene"] = item_scene
+            if item_scene_name is not None:
+                dry_entry["scene_name"] = item_scene_name
+            file_entries.append(dry_entry)
+    elif workers_int == 1:
+        ext.install(None)
+        total_files = len(work_items)
+        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(
+            work_items, start=1
+        ):
+            target_out = _plan_target_output(
+                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
+            )
+            if resume and target_out is not None and _target_is_complete(target_out):
+                skipped += 1
+                skip_entry: dict[str, Any] = {
                     "path": str(file_path),
-                    "output_path": str(target_out) if target_out is not None else None,
-                    "status": item_status,
+                    "output_path": str(target_out),
+                    "status": "skipped",
                     "elapsed_ms": 0.0,
                     "title": None,
                     "shape": None,
@@ -1054,27 +1160,11 @@ def run_batch_folder(
                     "logs": [],
                     "error": None,
                 }
-            )
-    elif workers_int == 1:
-        ext.install(None)
-        total_files = len(files)
-        for idx, file_path in enumerate(files, start=1):
-            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
-            if resume and target_out is not None and _target_is_complete(target_out):
-                skipped += 1
-                file_entries.append(
-                    {
-                        "path": str(file_path),
-                        "output_path": str(target_out),
-                        "status": "skipped",
-                        "elapsed_ms": 0.0,
-                        "title": None,
-                        "shape": None,
-                        "results_rows": 0,
-                        "logs": [],
-                        "error": None,
-                    }
-                )
+                if item_scene is not None:
+                    skip_entry["scene"] = item_scene
+                if item_scene_name is not None:
+                    skip_entry["scene_name"] = item_scene_name
+                file_entries.append(skip_entry)
                 _emit_progress(idx, total_files, file_path, "skipped", progress, quiet)
                 continue
 
@@ -1097,6 +1187,8 @@ def run_batch_folder(
                 fn=fn,
                 params=resolved_params,
                 virtual=virtual,
+                scene=item_scene,
+                scene_name=item_scene_name,
                 norm_format=norm_format,
                 pyr_int=pyr_int,
                 zarr_fmt_int=zarr_fmt_int,
@@ -1122,28 +1214,35 @@ def run_batch_folder(
             if entry["status"] == "error" and not continue_on_error:
                 break
     else:
-        total_files = len(files)
+        total_files = len(work_items)
         results_by_idx: dict[int, dict[str, Any]] = {}
         pending_tasks: list[tuple[int, pathlib.Path, dict[str, Any]]] = []
         done_count = 0
 
-        for idx, file_path in enumerate(files):
-            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(work_items):
+            target_out = _plan_target_output(
+                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
+            )
             if resume and target_out is not None and _target_is_complete(target_out):
                 skipped += 1
                 done_count += 1
+                skip_entry = {
+                    "path": str(file_path),
+                    "output_path": str(target_out),
+                    "status": "skipped",
+                    "elapsed_ms": 0.0,
+                    "title": None,
+                    "shape": None,
+                    "results_rows": 0,
+                    "logs": [],
+                    "error": None,
+                }
+                if item_scene is not None:
+                    skip_entry["scene"] = item_scene
+                if item_scene_name is not None:
+                    skip_entry["scene_name"] = item_scene_name
                 results_by_idx[idx] = {
-                    "entry": {
-                        "path": str(file_path),
-                        "output_path": str(target_out),
-                        "status": "skipped",
-                        "elapsed_ms": 0.0,
-                        "title": None,
-                        "shape": None,
-                        "results_rows": 0,
-                        "logs": [],
-                        "error": None,
-                    },
+                    "entry": skip_entry,
                     "rows": [],
                     "qc_preview": None,
                     "image_meta": None,
@@ -1169,6 +1268,8 @@ def run_batch_folder(
                 "fn": fn,
                 "params": resolved_params,
                 "virtual": virtual,
+                "scene": item_scene,
+                "scene_name": item_scene_name,
                 "norm_format": norm_format,
                 "pyr_int": pyr_int,
                 "zarr_fmt_int": zarr_fmt_int,
@@ -1252,7 +1353,7 @@ def run_batch_folder(
         "workers": workers_int,
         "dry_run": bool(dry_run),
         "resume": bool(resume),
-        "total": len(files),
+        "total": len(work_items),
         "succeeded": succeeded,
         "skipped": skipped,
         "planned": planned,
@@ -1262,6 +1363,10 @@ def run_batch_folder(
         "aggregated_results": aggregated_results,
         "results_csv": str(csv_out) if csv_out is not None else None,
     }
+    if resolved_scene is not None:
+        summary["scene"] = resolved_scene
+    if all_scenes_bool:
+        summary["all_scenes"] = True
     if limit_int is not None:
         summary["limit"] = limit_int
 
@@ -1301,7 +1406,7 @@ def run_batch_folder(
             "pattern": pattern,
             "output_format": norm_format,
             "workers": workers_int,
-            "total": len(files),
+            "total": len(work_items),
             "succeeded": succeeded,
             "skipped": skipped,
             "failed": failed,
@@ -1315,7 +1420,7 @@ def run_batch_folder(
                 steps=batch_steps,
                 extra={
                     "input_dir": str(resolved_input),
-                    "total": len(files),
+                    "total": len(work_items),
                     "succeeded": succeeded,
                     "workers": workers_int,
                 },
@@ -1338,7 +1443,7 @@ def run_batch_folder(
             },
             elapsed_ms=total_elapsed_ms,
             metadata={
-                "total": len(files),
+                "total": len(work_items),
                 "succeeded": succeeded,
                 "skipped": skipped,
                 "failed": failed,
@@ -1387,6 +1492,8 @@ def format_batch_text(summary: dict[str, Any]) -> str:
         shape_val = entry.get("shape")
         shape_str = "x".join(str(d) for d in shape_val) if shape_val else "-"
         name = pathlib.Path(entry["path"]).name
+        if entry.get("scene") is not None:
+            name = f"{name} [scene={entry['scene']}]"
         line = f"{status:<7} {rows:>5} {ms:>10.1f}  {shape_str:<18}  {name}"
         if entry.get("error"):
             line += f"  [error: {entry['error']}]"

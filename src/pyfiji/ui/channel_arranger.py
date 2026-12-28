@@ -46,6 +46,16 @@ class ThumbnailsCanvasWidget(QWidget):
         self.model = model
         self.setMouseTracking(True)
         self.setFixedSize(self.model.preferred_width, self.model.preferred_height)
+        theme.subscribe(self.apply_theme)
+
+    def apply_theme(self, _spec=None) -> None:
+        """Repaint thumbnails canvas when the active theme changes."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            self.update()
+        except RuntimeError:
+            pass
 
     def sizeHint(self) -> QSize:
         return QSize(self.model.preferred_width, self.model.preferred_height)
@@ -55,6 +65,8 @@ class ThumbnailsCanvasWidget(QWidget):
         painter = QPainter(self)
         painter.setFont(ij_font(imagej.UI_FONT_SIZE))
         spec = theme.current_theme()
+        if spec.name == "dark":
+            painter.fillRect(self.rect(), QColor(*spec.palette_window))
         m = self.model
         thumbs = dict(m.render_thumbnails())
         new_slots = dict(m.new_row_slots())
@@ -179,7 +191,48 @@ class ArrangeChannelsDialog(QDialog):
         buttons.addWidget(self.ok_button)
         buttons.addWidget(self.cancel_button)
         layout.addLayout(buttons)
+        self._themed_dark = False
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
         self.adjustSize()
+
+    def apply_theme(self, spec=None) -> None:
+        """Update dialog palette/stylesheet and thumbnail canvas on theme switch."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            active = theme.current_theme() if spec is None else spec
+            if active.name != "dark":
+                if self._themed_dark:
+                    self.setStyleSheet("")
+                    self._themed_dark = False
+            else:
+                def _rgb(c):
+                    return f"rgb({c[0]}, {c[1]}, {c[2]})"
+
+                self.setStyleSheet(
+                    f"ArrangeChannelsDialog {{ background-color: {_rgb(active.palette_window)};"
+                    f" color: {_rgb(active.palette_window_text)}; }}"
+                    f"QLabel {{ color: {_rgb(active.palette_window_text)}; }}"
+                    f"QLineEdit {{ background-color: {_rgb(active.palette_base)};"
+                    f" color: {_rgb(active.palette_text)};"
+                    f" border: 1px solid {_rgb(active.palette_mid)}; padding: 2px 4px; }}"
+                    f"QPushButton {{ background-color: {_rgb(active.palette_button)};"
+                    f" color: {_rgb(active.palette_button_text)};"
+                    f" border: 1px solid {_rgb(active.palette_light)}; padding: 3px 10px; }}"
+                )
+                self._themed_dark = True
+            if self.thumbnails_widget is not None and shiboken6.isValid(self.thumbnails_widget):
+                self.thumbnails_widget.update()
+            self.update()
+        except RuntimeError:
+            pass
+
+    def done(self, result: int) -> None:
+        theme.unsubscribe(self.apply_theme)
+        if self.thumbnails_widget is not None and shiboken6.isValid(self.thumbnails_widget):
+            theme.unsubscribe(self.thumbnails_widget.apply_theme)
+        super().done(result)
 
     def _on_text_changed(self, text: str) -> None:               # :140-163
         accepted = self.arranger.filter_order_text(text)

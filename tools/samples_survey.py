@@ -1044,7 +1044,13 @@ DECLINES = (
 #: modules, `169 -> 215` exports, Stage 28 `404 -> 421`), M1 release-doc sync, M2 hardening
 #: (6 degenerate suites, Stage 29 `421 -> 427`), and M3 scale/perf speedups + `apply_tiled`
 #: (`215 -> 216` exports, Stage 29 `427 -> 428`).
-TRACKED_BYTES = 71_819_030
+#:
+#: **Re-baselined at Wave 1 (`batch/wave1-improvements`, 2026-12-28)**. Growth from 71,819,030
+#: reflects `batch/p0-core-p1-ram-transpiler` (`2dafcf20`) plus Wave 1 Tracks 1–4 (`393 -> 395`
+#: modules via `ui/function_finder.py` and `ext/bioimaging_plugins.py`, `216 -> 231` API
+#: exports, pyramidal `.svs`/`.qptiff`/`.lsm`/`.ims`/`.h5` readers, lazy imports, Day-1 CLI,
+#: blocking CI `mypy`, Stage 30 Tier-1 CI `428 -> 432`, and 4 new `test_wave1_*.py` suites).
+TRACKED_BYTES = 72_262_658
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

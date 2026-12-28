@@ -413,6 +413,13 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_optics_degenerate.py",
     "tests/test_plugin_scaffold_degenerate.py",
     "tests/test_scale_perf_capabilities.py",
+    # Stage 30 (batch/wave1-improvements): 4 fast cross-platform 0-skip Wave 1 suites
+    # (desktop fixes offscreen-safe, lazy imports/pipeline/CLI + cross-track integration,
+    # zero-Qt API/formats/bioimaging suite, zero-Qt CI/typing/packaging; 428 -> 432).
+    "tests/test_wave1_desktop.py",
+    "tests/test_wave1_pipeline_cli.py",
+    "tests/test_wave1_api_formats.py",
+    "tests/test_wave1_ci_pack.py",
 )
 
 
@@ -610,7 +617,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 28 (batch/tiers-1-3) admitted 17 pure-offline zero-Qt Tier 1-3 suites (404 -> 421).
     # Stage 29 (batch/hardening-tiers13 + batch/scale-perf-capabilities) admitted 6 pure-offline
     # Layer-B degenerate suites + 1 zero-Qt scale/streaming suite (421 -> 428).
-    assert len(files) >= 428, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 30 (batch/wave1-improvements) admitted 4 fast cross-platform Wave 1 suites (428 -> 432).
+    assert len(files) >= 432, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

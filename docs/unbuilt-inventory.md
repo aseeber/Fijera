@@ -184,6 +184,16 @@ kernel speedups brings the live `port_barrier` census to **`393` modules, `9,225
 `62` refusing (`6` whole-body + `56` branch)**, with the barrier census at **`1217` built,
 `1749` refuses, and `10` unresolved** over `2,976` transcribed methods.
 
+Wave 1 (`batch/wave1-improvements`, 2026-12-28): adding `ui/function_finder.py`
+(`FunctionFinderWindow`) and opt-in `ext/bioimaging_plugins.py` (`11` consolidated Layer-B
+commands under `Plugins>Fijera Bioimaging`, `invented == 0` on bare install), removing the
+remaining `4` Layer-A `PySide6` imports, breaking the eager `executer` import cascade,
+expanding `fijera.api` to `231` exports across `40` Layer-B modules, and adding pyramidal
+`.svs`/`.qptiff`, `.lsm`, and optional `h5py` `.ims`/`.h5` readers brings the live
+`port_barrier` census to **`395` modules, `9,384` definitions, `62` refusing (`6` whole-body
++ `56` branch)**, with the barrier census at **`1217` built, `1752` refuses, and `10`
+unresolved** over `2,979` transcribed methods.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

@@ -67,9 +67,20 @@ BUILTIN_EXTENSIONS: tuple[str, ...] = (
     ".mrc",
     ".map",
     ".nrrd",
+    ".lsm",
+    ".svs",
+    ".qptiff",
 )
 OME_TIFF_EXTENSIONS: tuple[str, ...] = (".ome.tif", ".ome.tiff")
-VENDOR_EXTENSIONS: tuple[str, ...] = (".nd2", ".czi", ".lif", ".ome.zarr", ".zarr")
+VENDOR_EXTENSIONS: tuple[str, ...] = (
+    ".nd2",
+    ".czi",
+    ".lif",
+    ".ome.zarr",
+    ".zarr",
+    ".ims",
+    ".h5",
+)
 
 _OME_UNIT_ALIASES: dict[str, str] = {
     "um": "µm",
@@ -184,11 +195,22 @@ def _with_sep(directory: str) -> str:
     return directory if directory.endswith(os.sep) else directory + os.sep
 
 
-def _missing_format_error(ext: str, package_hint: str, pip_pkg: str) -> ImportError:
+def _missing_format_error(
+    ext: str,
+    package_hint: str,
+    pip_pkg: str,
+    *,
+    extra: str = "formats",
+) -> ImportError:
+    extra_desc = (
+        "all optional microscope format readers"
+        if extra == "formats"
+        else f'the optional "{extra}" extras'
+    )
     return ImportError(
         f"Opening {ext} files requires the optional {package_hint} package, which is "
-        f'not installed. Install all optional microscope format readers with:\n'
-        f'    pip install "fijera[formats]"\n'
+        f"not installed. Install {extra_desc} with:\n"
+        f'    pip install "fijera[{extra}]"\n'
         f"Or install just this backend with:\n"
         f"    pip install {pip_pkg}"
     )
@@ -2221,6 +2243,128 @@ def open_lif(
     return imp
 
 
+_SVS_MPP_RE = re.compile(
+    r"\bMPP\s*=\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)",
+    re.IGNORECASE,
+)
+
+
+def _extract_svs_mpp(description: str | None) -> float | None:
+    if not isinstance(description, str) or not description:
+        return None
+    m = _SVS_MPP_RE.search(description)
+    if m is None:
+        return None
+    return _parse_positive_float(m.group(1))
+
+
+def _extract_qptiff_channel_names(series: Any) -> list[str | None] | None:
+    pages = getattr(series, "pages", None)
+    if not pages:
+        return None
+    names: list[str | None] = []
+    found_qpi = False
+    for pg in pages:
+        if pg is None:
+            continue
+        desc = getattr(pg, "description", None)
+        if not isinstance(desc, str) or "PerkinElmer-QPI" not in desc:
+            names.append(None)
+            continue
+        found_qpi = True
+        try:
+            root = ET.fromstring(desc)
+        except ET.ParseError:
+            names.append(None)
+            continue
+        name_el = next((el for el in root.iter() if _local_tag(el.tag) == "Name" and el.text and el.text.strip()), None)
+        if name_el is None:
+            name_el = next((el for el in root.iter() if _local_tag(el.tag) == "Biomarker" and el.text and el.text.strip()), None)
+        names.append(name_el.text.strip() if name_el is not None and name_el.text else None)
+    if not found_qpi or not any(names):
+        return None
+    return names
+
+
+def _extract_tiff_resolution(page: Any) -> tuple[float | None, float | None, str | None]:
+    tags = getattr(page, "tags", None)
+    if tags is None:
+        return None, None, None
+    px: float | None = None
+    py: float | None = None
+    unit: str | None = None
+    if "XResolution" in tags:
+        val = tags["XResolution"].value
+        if isinstance(val, tuple) and len(val) == 2 and val[0] and val[1]:
+            px = _parse_positive_float(float(val[1]) / float(val[0]))
+    if "YResolution" in tags:
+        val = tags["YResolution"].value
+        if isinstance(val, tuple) and len(val) == 2 and val[0] and val[1]:
+            py = _parse_positive_float(float(val[1]) / float(val[0]))
+    if "ResolutionUnit" in tags:
+        try:
+            res_u = int(tags["ResolutionUnit"].value)
+        except (TypeError, ValueError):
+            res_u = 0
+        if res_u == 2:
+            unit = "inch"
+        elif res_u == 3:
+            unit = "cm"
+    return px, py, unit
+
+
+def _extract_lsm_calibration(
+    lsm_meta: Mapping[str, Any] | None,
+) -> tuple[
+    tuple[float | None, float | None, float | None] | None,
+    str | None,
+    float | None,
+    str | None,
+    list[str | None] | None,
+]:
+    if not isinstance(lsm_meta, Mapping):
+        return None, None, None, None, None
+    px_m = _parse_positive_float(lsm_meta.get("VoxelSizeX"))
+    py_m = _parse_positive_float(lsm_meta.get("VoxelSizeY"))
+    pz_m = _parse_positive_float(lsm_meta.get("VoxelSizeZ"))
+    px = px_m * 1e6 if px_m is not None else None
+    py = py_m * 1e6 if py_m is not None else None
+    pz = pz_m * 1e6 if pz_m is not None else None
+    pixel_sizes = (px, py, pz) if any(v is not None for v in (px, py, pz)) else None
+    unit = "µm" if pixel_sizes is not None else None
+
+    time_inc = _parse_positive_float(lsm_meta.get("TimeIntervall"))
+    time_unit = "s" if time_inc is not None else None
+
+    channel_names: list[str | None] | None = None
+    ch_colors = lsm_meta.get("ChannelColors")
+    if isinstance(ch_colors, Mapping):
+        raw_names = ch_colors.get("ChannelNames")
+        if isinstance(raw_names, (list, tuple)) and raw_names:
+            cleaned = [str(n).strip() if isinstance(n, str) and n.strip() else None for n in raw_names]
+            if any(cleaned):
+                channel_names = cleaned
+    return pixel_sizes, unit, time_inc, time_unit, channel_names
+
+
+def _normalize_tifffile_axes(
+    raw_axes: str | None,
+    shape: tuple[int, ...],
+    dtype: np.dtype,
+) -> str | None:
+    if not raw_axes or len(raw_axes) != len(shape):
+        return None
+    axes_chars = list(raw_axes.upper())
+    for i, ch in enumerate(axes_chars):
+        if ch in ("Q", "I"):
+            axes_chars[i] = "Z" if "Z" not in axes_chars else ("T" if "T" not in axes_chars else "C")
+        elif ch == "R":
+            axes_chars[i] = "C"
+        elif ch == "S" and (shape[i] != 3 or dtype != np.uint8):
+            axes_chars[i] = "C" if "C" not in axes_chars else ("Z" if "Z" not in axes_chars else "T")
+    return "".join(axes_chars)
+
+
 def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Element]]:
     """Extract scene descriptors and matching OME `<Image>` elements from an open `TiffFile`."""
     ome_images: list[ET.Element] = []
@@ -2256,6 +2400,7 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
                         "c": _parse_positive_int(attr.get("SizeC"), dims["c"]),
                         "t": _parse_positive_int(attr.get("SizeT"), dims["t"]),
                     }
+            s_levels = tuple(getattr(s, "levels", (s,)) or (s,))
             scenes.append(
                 {
                     "index": idx,
@@ -2264,6 +2409,7 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
                     "shape": shape,
                     "axes": raw_axes,
                     "dims": dims,
+                    "pyramid_levels": max(1, len(s_levels)),
                 }
             )
     elif getattr(tif, "pages", None):
@@ -2279,6 +2425,7 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
                 "shape": shape,
                 "axes": axes_str,
                 "dims": _dims_from_shape_axes(shape, axes_str),
+                "pyramid_levels": 1,
             }
         )
     return scenes, ome_images
@@ -2291,7 +2438,7 @@ def open_ome_tiff_series(
     position: int | str | None = None,
     level: int = 0,
 ) -> ImagePlus:
-    """Open a specific series/scene and optional pyramid level from an OME-TIFF / TIFF."""
+    """Open a specific series/scene and optional pyramid level from an OME-TIFF, pyramidal TIFF, SVS, or QPTIFF."""
     import tifffile
 
     selected = _resolve_scene_arg(scene, position)
@@ -2299,6 +2446,7 @@ def open_ome_tiff_series(
     if level_int < 0:
         raise ValueError(f"level must be >= 0; got {level!r}")
     p = pathlib.Path(path)
+    lower = p.name.lower()
     with tifffile.TiffFile(str(p)) as tif:
         scenes, ome_images = _tiff_scenes_from_tif(tif)
         if not scenes:
@@ -2312,7 +2460,7 @@ def open_ome_tiff_series(
             if level_int >= len(levels):
                 raise ValueError(
                     f"level={level_int} is out of range for {p.name!r} "
-                    f"(series {idx} has {len(levels)} level(s); pyramidal TIFF or OME-Zarr required)"
+                    f"(series {idx} has {len(levels)} level(s); pyramidal TIFF, SVS, QPTIFF, or OME-Zarr required)"
                 )
             target_series = levels[level_int]
             arr = np.asarray(target_series.asarray())
@@ -2321,20 +2469,12 @@ def open_ome_tiff_series(
             if level_int != 0:
                 raise ValueError(
                     f"level={level_int} is out of range for non-pyramidal TIFF {p.name!r} "
-                    "(pyramidal TIFF or OME-Zarr required)"
+                    "(pyramidal TIFF, SVS, QPTIFF, or OME-Zarr required)"
                 )
             arr = np.asarray(tif.asarray())
             raw_axes = None
 
-        axes_for_imp: str | None = None
-        if raw_axes:
-            axes_chars = list(raw_axes.upper())
-            for i, ch in enumerate(axes_chars):
-                if ch in ("Q", "I"):
-                    axes_chars[i] = "Z" if "Z" not in axes_chars else ("T" if "T" not in axes_chars else "C")
-                elif ch == "R":
-                    axes_chars[i] = "C"
-            axes_for_imp = "".join(axes_chars)
+        axes_for_imp = _normalize_tifffile_axes(raw_axes, arr.shape, arr.dtype)
 
         pixel_sizes = None
         unit = None
@@ -2360,6 +2500,39 @@ def open_ome_tiff_series(
                 if ch_elems:
                     channel_names = [child.attrib.get("Name") for child in ch_elems]
                     channel_rgbs = [_parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems]
+        else:
+            first_page = None
+            if series is not None and getattr(series, "pages", None):
+                first_page = next((pg for pg in series.pages if pg is not None), None)
+            if first_page is None and getattr(tif, "pages", None):
+                first_page = tif.pages[0]
+
+            if bool(getattr(tif, "is_lsm", False)):
+                pixel_sizes, unit, time_inc, time_unit, channel_names = _extract_lsm_calibration(
+                    getattr(tif, "lsm_metadata", None)
+                )
+            if pixel_sizes is None and first_page is not None:
+                desc = getattr(first_page, "description", None)
+                if bool(getattr(tif, "is_svs", False)) or lower.endswith(".svs"):
+                    mpp = _extract_svs_mpp(desc)
+                    if mpp is not None:
+                        pixel_sizes = (mpp, mpp, None)
+                        unit = "µm"
+                if pixel_sizes is None:
+                    rx, ry, runit = _extract_tiff_resolution(first_page)
+                    if rx is not None or ry is not None:
+                        pixel_sizes = (rx, ry, None)
+                        unit = runit
+            if channel_names is None and series is not None and (
+                bool(getattr(tif, "is_qpi", False)) or lower.endswith(".qptiff")
+            ):
+                qpi_names = _extract_qptiff_channel_names(series)
+                if qpi_names:
+                    channel_names = qpi_names
+                    if axes_for_imp and "C" not in axes_for_imp and "Z" in axes_for_imp:
+                        z_pos = axes_for_imp.index("Z")
+                        if arr.shape[z_pos] == len(qpi_names):
+                            axes_for_imp = axes_for_imp[:z_pos] + "C" + axes_for_imp[z_pos + 1 :]
 
         if level_int > 0 and pixel_sizes is not None and series is not None and target_series is not None:
             s0_axes = str(getattr(series, "axes", "") or "").upper()
@@ -2409,6 +2582,511 @@ def open_ome_tiff_series(
                         lut.min, lut.max = imp.luts[c].min, imp.luts[c].max
                         imp.luts[c] = lut
                 imp.custom_luts = True
+        return imp
+
+
+def open_lsm(
+    path: str | os.PathLike[str],
+    *,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
+    """Open a Zeiss `.lsm` confocal microscopy file via `tifffile`."""
+    import tifffile
+
+    selected = _resolve_scene_arg(scene, position)
+    p = pathlib.Path(path)
+    with tifffile.TiffFile(str(p)) as tif:
+        is_lsm = bool(getattr(tif, "is_lsm", False))
+        lsm_meta = getattr(tif, "lsm_metadata", None) if is_lsm else None
+        scenes, _ome_images = _tiff_scenes_from_tif(tif)
+        if not scenes:
+            raise ValueError(f"{p.name}: LSM file contains no readable series or pages")
+
+        # Handle multi-position LSM (`P` axis on series 0) as scenes if present.
+        series0 = tif.series[0] if tif.series else None
+        raw_axes0 = str(series0.axes).upper() if (series0 is not None and getattr(series0, "axes", None)) else ""
+        if series0 is not None and "P" in raw_axes0 and series0.shape[raw_axes0.index("P")] > 1:
+            p_axis = raw_axes0.index("P")
+            n_pos = int(series0.shape[p_axis])
+            pos_scenes = [
+                {"index": i, "id": str(i), "name": f"Position {i}"}
+                for i in range(n_pos)
+            ]
+            pos_idx = 0 if selected is None else _select_scene_index(pos_scenes, selected)
+            full_arr = np.asarray(series0.asarray())
+            arr = np.take(full_arr, pos_idx, axis=p_axis)
+            raw_axes = raw_axes0[:p_axis] + raw_axes0[p_axis + 1 :]
+            scene_name = pos_scenes[pos_idx]["name"]
+        else:
+            idx = 0 if selected is None else _select_scene_index(scenes, selected)
+            if tif.series and idx < len(tif.series):
+                target_series = tif.series[idx]
+                arr = np.asarray(target_series.asarray())
+                raw_axes = str(target_series.axes).upper() if getattr(target_series, "axes", None) else ""
+            else:
+                arr = np.asarray(tif.asarray())
+                raw_axes = ""
+            scene_name = str(scenes[idx].get("name") or f"Series {idx}")
+
+        # Strip any remaining non-canonical position/mosaic singleton or leading axes.
+        for extra_ax in ("P", "M"):
+            if extra_ax in raw_axes:
+                ax_pos = raw_axes.index(extra_ax)
+                arr = np.take(arr, 0, axis=ax_pos)
+                raw_axes = raw_axes[:ax_pos] + raw_axes[ax_pos + 1 :]
+
+        axes_for_imp = _normalize_tifffile_axes(raw_axes or None, arr.shape, arr.dtype)
+        pixel_sizes, unit, time_inc, time_unit, channel_names = _extract_lsm_calibration(lsm_meta)
+        if pixel_sizes is None and getattr(tif, "pages", None):
+            rx, ry, runit = _extract_tiff_resolution(tif.pages[0])
+            if rx is not None or ry is not None:
+                pixel_sizes = (rx, ry, None)
+                unit = runit
+
+        imp = array_to_image_plus(
+            p.name,
+            arr,
+            path=p,
+            axes=axes_for_imp,
+            pixel_sizes=pixel_sizes,
+            unit=unit,
+            channel_names=channel_names,
+            file_format=opener.FORMAT_TIFF,
+        )
+        if time_inc is not None:
+            imp.calibration.frame_interval = time_inc
+            if time_unit:
+                imp.calibration.set_time_unit(time_unit)
+        if scene_name:
+            imp.set_prop("Scene.Name", scene_name)
+        return imp
+
+
+# --------------------------------------------------------------------------
+# Optional lazy h5py reader for Imaris (.ims) & generic HDF5 (.h5)
+# --------------------------------------------------------------------------
+_IMARIS_INDEX_RE = re.compile(r"(\d+)$")
+
+
+def _import_h5py(ext: str) -> Any:
+    try:
+        return importlib.import_module("h5py")
+    except ImportError as exc:
+        raise _missing_format_error(ext, "h5py", "h5py", extra="science") from exc
+
+
+def _decode_h5_attr(val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace").strip("\x00 ")
+    if isinstance(val, str):
+        return val.strip("\x00 ")
+    if isinstance(val, np.ndarray):
+        if val.ndim == 0:
+            return _decode_h5_attr(val.item())
+        if val.dtype.kind in ("S", "U", "O"):
+            parts: list[str] = []
+            for item in val.ravel():
+                if isinstance(item, (bytes, np.bytes_)):
+                    parts.append(bytes(item).decode("utf-8", errors="replace"))
+                else:
+                    parts.append(str(item))
+            return "".join(parts).strip("\x00 ")
+        return str(val)
+    return str(val).strip("\x00 ")
+
+
+def _is_h5_group(obj: Any) -> bool:
+    return hasattr(obj, "keys") and callable(obj.keys) and not (
+        hasattr(obj, "shape") and hasattr(obj, "dtype")
+    )
+
+
+def _is_h5_dataset(obj: Any) -> bool:
+    return hasattr(obj, "shape") and hasattr(obj, "dtype")
+
+
+def _sorted_indexed_children(group: Any, prefix: str) -> list[tuple[int, str]]:
+    out: list[tuple[int, str]] = []
+    for key in group.keys():
+        key_str = str(key)
+        if not key_str.startswith(prefix):
+            continue
+        m = _IMARIS_INDEX_RE.search(key_str)
+        if m is None:
+            continue
+        child = group[key]
+        if _is_h5_group(child):
+            out.append((int(m.group(1)), key_str))
+    out.sort(key=lambda pair: pair[0])
+    return out
+
+
+def _is_imaris_h5(h5file: Any) -> bool:
+    if "DataSet" not in h5file:
+        return False
+    ds_group = h5file["DataSet"]
+    if not _is_h5_group(ds_group):
+        return False
+    return bool(_sorted_indexed_children(ds_group, "ResolutionLevel"))
+
+
+def _imaris_info_calibration(
+    h5file: Any,
+    n_channels: int,
+    base_zyx: tuple[int, int, int],
+) -> tuple[
+    tuple[float | None, float | None, float | None] | None,
+    str | None,
+    list[str | None] | None,
+    list[tuple[int, int, int] | None],
+    tuple[int | None, int | None, int | None],
+]:
+    pixel_sizes: tuple[float | None, float | None, float | None] | None = None
+    unit: str | None = None
+    channel_names: list[str | None] | None = None
+    channel_rgbs: list[tuple[int, int, int] | None] = []
+    declared_zyx: tuple[int | None, int | None, int | None] = (None, None, None)
+
+    if "DataSetInfo" not in h5file or not _is_h5_group(h5file["DataSetInfo"]):
+        return pixel_sizes, unit, channel_names, channel_rgbs, declared_zyx
+
+    info = h5file["DataSetInfo"]
+    if "Image" in info and _is_h5_group(info["Image"]):
+        attrs = getattr(info["Image"], "attrs", {}) or {}
+        dec_x = _parse_positive_int(_decode_h5_attr(attrs.get("X")), 0) or None
+        dec_y = _parse_positive_int(_decode_h5_attr(attrs.get("Y")), 0) or None
+        dec_z = _parse_positive_int(_decode_h5_attr(attrs.get("Z")), 0) or None
+        declared_zyx = (dec_z, dec_y, dec_x)
+
+        eff_z = dec_z if (dec_z is not None and dec_z <= base_zyx[0]) else base_zyx[0]
+        eff_y = dec_y if (dec_y is not None and dec_y <= base_zyx[1]) else base_zyx[1]
+        eff_x = dec_x if (dec_x is not None and dec_x <= base_zyx[2]) else base_zyx[2]
+
+        ext_min_x = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMin0")))
+        ext_max_x = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMax0")))
+        ext_min_y = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMin1")))
+        ext_max_y = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMax1")))
+        ext_min_z = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMin2")))
+        ext_max_z = _parse_finite_float(_decode_h5_attr(attrs.get("ExtMax2")))
+
+        px = (
+            _parse_positive_float((ext_max_x - ext_min_x) / eff_x)
+            if (ext_min_x is not None and ext_max_x is not None and eff_x > 0)
+            else None
+        )
+        py = (
+            _parse_positive_float((ext_max_y - ext_min_y) / eff_y)
+            if (ext_min_y is not None and ext_max_y is not None and eff_y > 0)
+            else None
+        )
+        pz = (
+            _parse_positive_float((ext_max_z - ext_min_z) / eff_z)
+            if (ext_min_z is not None and ext_max_z is not None and eff_z > 0)
+            else None
+        )
+        if any(v is not None for v in (px, py, pz)):
+            pixel_sizes = (px, py, pz)
+            raw_unit = _decode_h5_attr(attrs.get("Unit"))
+            unit = _normalize_unit(raw_unit or "µm")
+
+    ch_names: list[str | None] = []
+    for c_idx in range(n_channels):
+        ch_key = f"Channel {c_idx}"
+        if ch_key in info and _is_h5_group(info[ch_key]):
+            c_attrs = getattr(info[ch_key], "attrs", {}) or {}
+            cname = _decode_h5_attr(c_attrs.get("Name")) or None
+            ch_names.append(cname)
+            color_str = _decode_h5_attr(c_attrs.get("Color"))
+            rgb_val: tuple[int, int, int] | None = None
+            if color_str:
+                parts = color_str.split()
+                if len(parts) >= 3:
+                    rgb_floats = [_parse_finite_float(parts[k]) for k in range(3)]
+                    if all(v is not None for v in rgb_floats):
+                        scale = 255.0 if max(float(v) for v in rgb_floats if v is not None) <= 1.0 else 1.0
+                        rgb_val = (
+                            max(0, min(255, int(round(float(rgb_floats[0]) * scale)))),
+                            max(0, min(255, int(round(float(rgb_floats[1]) * scale)))),
+                            max(0, min(255, int(round(float(rgb_floats[2]) * scale)))),
+                        )
+            channel_rgbs.append(rgb_val)
+        else:
+            ch_names.append(None)
+            channel_rgbs.append(None)
+    if any(ch_names):
+        channel_names = ch_names
+
+    return pixel_sizes, unit, channel_names, channel_rgbs, declared_zyx
+
+
+def _imaris_level_dims(
+    level_group: Any,
+    level_idx: int,
+    declared_zyx: tuple[int | None, int | None, int | None],
+) -> tuple[int, int, tuple[int, int, int], np.dtype, list[str], list[str]]:
+    tps = _sorted_indexed_children(level_group, "TimePoint")
+    if not tps:
+        raise ValueError(f"Imaris ResolutionLevel {level_idx} contains no TimePoint groups")
+    tp_keys = [k for _, k in tps]
+    tp0 = level_group[tp_keys[0]]
+    chs = _sorted_indexed_children(tp0, "Channel")
+    if not chs:
+        raise ValueError(f"Imaris {tp_keys[0]} contains no Channel groups")
+    ch_keys = [k for _, k in chs]
+    ch0 = tp0[ch_keys[0]]
+    if "Data" not in ch0 or not _is_h5_dataset(ch0["Data"]):
+        raise ValueError(f"Imaris {tp_keys[0]}/{ch_keys[0]} missing Data dataset")
+    ds0 = ch0["Data"]
+    raw_shape = tuple(int(d) for d in ds0.shape)
+    if len(raw_shape) == 2:
+        raw_zyx = (1, raw_shape[0], raw_shape[1])
+    elif len(raw_shape) >= 3:
+        raw_zyx = (raw_shape[-3], raw_shape[-2], raw_shape[-1])
+    else:
+        raise ValueError(f"Imaris Data dataset has unsupported shape {raw_shape}")
+
+    ch_attrs = getattr(ch0, "attrs", {}) or {}
+    attr_x = _parse_positive_int(_decode_h5_attr(ch_attrs.get("ImageSizeX")), 0) or None
+    attr_y = _parse_positive_int(_decode_h5_attr(ch_attrs.get("ImageSizeY")), 0) or None
+    attr_z = _parse_positive_int(_decode_h5_attr(ch_attrs.get("ImageSizeZ")), 0) or None
+    if level_idx == 0:
+        crop_z = attr_z or declared_zyx[0]
+        crop_y = attr_y or declared_zyx[1]
+        crop_x = attr_x or declared_zyx[2]
+    else:
+        crop_z, crop_y, crop_x = attr_z, attr_y, attr_x
+
+    eff_z = crop_z if (crop_z is not None and crop_z <= raw_zyx[0]) else raw_zyx[0]
+    eff_y = crop_y if (crop_y is not None and crop_y <= raw_zyx[1]) else raw_zyx[1]
+    eff_x = crop_x if (crop_x is not None and crop_x <= raw_zyx[2]) else raw_zyx[2]
+    return len(tp_keys), len(ch_keys), (eff_z, eff_y, eff_x), np.dtype(ds0.dtype), tp_keys, ch_keys
+
+
+def _h5_discover_datasets(h5file: Any) -> list[tuple[str, Any]]:
+    found_2d_plus: list[tuple[str, Any]] = []
+    found_1d: list[tuple[str, Any]] = []
+
+    def _walk(grp: Any, prefix: str) -> None:
+        for key in sorted(str(k) for k in grp.keys()):
+            obj = grp[key]
+            full = f"{prefix}/{key}" if prefix else key
+            if _is_h5_dataset(obj):
+                dt = np.dtype(obj.dtype)
+                if dt.kind not in ("b", "i", "u", "f"):
+                    continue
+                ndim = len(obj.shape)
+                if ndim >= 2 and all(int(d) > 0 for d in obj.shape):
+                    found_2d_plus.append((full, obj))
+                elif ndim == 1 and int(obj.shape[0]) > 0:
+                    found_1d.append((full, obj))
+            elif _is_h5_group(obj):
+                _walk(obj, full)
+
+    _walk(h5file, "")
+    pool = found_2d_plus if found_2d_plus else found_1d
+    preferred = ("data", "image", "volume", "raw", "exported_data")
+
+    def _rank(item: tuple[str, Any]) -> tuple[int, str]:
+        name_low = item[0].lower()
+        leaf = name_low.rsplit("/", 1)[-1]
+        if leaf in preferred:
+            return (preferred.index(leaf), item[0])
+        return (len(preferred), item[0])
+
+    pool.sort(key=_rank)
+    return pool
+
+
+def _extract_h5_dataset_meta(
+    ds: Any,
+    root: Any,
+) -> tuple[
+    str | None,
+    tuple[float | None, float | None, float | None] | None,
+    str | None,
+    list[str | None] | None,
+]:
+    ds_attrs = getattr(ds, "attrs", {}) or {}
+    root_attrs = getattr(root, "attrs", {}) or {}
+
+    axes_str: str | None = None
+    for key in ("axes", "dimension_order", "dimensionOrder"):
+        raw = ds_attrs.get(key) if key in ds_attrs else root_attrs.get(key)
+        decoded = _decode_h5_attr(raw)
+        if decoded and len(decoded) == len(ds.shape):
+            axes_str = decoded.upper()
+            break
+
+    pixel_sizes: tuple[float | None, float | None, float | None] | None = None
+    unit: str | None = None
+    for key, default_u in (
+        ("element_size_um", "µm"),
+        ("voxel_size", "µm"),
+        ("spacing", "µm"),
+        ("resolution", None),
+    ):
+        raw = ds_attrs.get(key) if key in ds_attrs else root_attrs.get(key)
+        if raw is None:
+            continue
+        try:
+            vals = [float(v) for v in np.asarray(raw, dtype=np.float64).ravel().tolist()]
+        except (TypeError, ValueError):
+            continue
+        if len(vals) == 2:
+            py = _parse_positive_float(vals[0])
+            px = _parse_positive_float(vals[1])
+            if px is not None or py is not None:
+                pixel_sizes = (px, py, None)
+                unit = default_u
+                break
+        elif len(vals) >= 3:
+            pz = _parse_positive_float(vals[0])
+            py = _parse_positive_float(vals[1])
+            px = _parse_positive_float(vals[2])
+            if any(v is not None for v in (px, py, pz)):
+                pixel_sizes = (px, py, pz)
+                unit = default_u
+                break
+
+    for ukey in ("unit", "units", "spatial_unit"):
+        raw_u = ds_attrs.get(ukey) if ukey in ds_attrs else root_attrs.get(ukey)
+        dec_u = _decode_h5_attr(raw_u)
+        if dec_u:
+            unit = _normalize_unit(dec_u)
+            break
+
+    channel_names: list[str | None] | None = None
+    raw_ch = ds_attrs.get("channel_names") if "channel_names" in ds_attrs else root_attrs.get("channel_names")
+    if raw_ch is not None:
+        if isinstance(raw_ch, (list, tuple, np.ndarray)):
+            ch_list = [_decode_h5_attr(v) or None for v in raw_ch]
+            if any(ch_list):
+                channel_names = ch_list
+
+    return axes_str, pixel_sizes, unit, channel_names
+
+
+def open_h5(
+    path: str | os.PathLike[str],
+    *,
+    level: int = 0,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
+    """Open an Imaris (`.ims`) or generic HDF5 (`.h5`) file via optional lazy `h5py`."""
+    p = pathlib.Path(path)
+    lower = p.name.lower()
+    ext = ".ims" if lower.endswith(".ims") else ".h5"
+    if isinstance(level, (bool, np.bool_)) or not isinstance(level, (int, np.integer)):
+        raise ValueError(f"level must be a non-negative integer; got {level!r}")
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+    selected = _resolve_scene_arg(scene, position)
+
+    h5py = _import_h5py(ext)
+    with h5py.File(str(p), "r") as h5f:
+        if _is_imaris_h5(h5f):
+            ds_group = h5f["DataSet"]
+            levels = _sorted_indexed_children(ds_group, "ResolutionLevel")
+            if level_int >= len(levels):
+                raise ValueError(
+                    f"level={level_int} is out of range for Imaris file {p.name!r} "
+                    f"(file has {len(levels)} resolution level(s))"
+                )
+            _, lvl0_key = levels[0]
+            _n_t0, n_c0, raw0_zyx, _dt0, _tp0, _ch0 = _imaris_level_dims(
+                ds_group[lvl0_key], 0, (None, None, None)
+            )
+            pixel_sizes, unit, channel_names, channel_rgbs, declared_zyx = _imaris_info_calibration(
+                h5f, n_c0, raw0_zyx
+            )
+            _, _, base_zyx, _, _, _ = _imaris_level_dims(ds_group[lvl0_key], 0, declared_zyx)
+            scenes = [{"index": 0, "id": "0", "name": p.name}]
+            if selected is not None:
+                _select_scene_index(scenes, selected)
+
+            lvl_num, lvl_key = levels[level_int]
+            lvl_group = ds_group[lvl_key]
+            n_t, n_c, (eff_z, eff_y, eff_x), dtype, tp_keys, ch_keys = _imaris_level_dims(
+                lvl_group, lvl_num, declared_zyx
+            )
+            cube = np.empty((n_t, eff_z, n_c, eff_y, eff_x), dtype=dtype)
+            for t_i, tp_k in enumerate(tp_keys):
+                tp_grp = lvl_group[tp_k]
+                for c_i, ch_k in enumerate(ch_keys):
+                    ds = tp_grp[ch_k]["Data"]
+                    if len(ds.shape) == 2:
+                        cube[t_i, 0, c_i] = np.asarray(ds[:eff_y, :eff_x])
+                    else:
+                        cube[t_i, :, c_i] = np.asarray(ds[:eff_z, :eff_y, :eff_x])
+
+            if level_int > 0 and pixel_sizes is not None:
+                px, py, pz = pixel_sizes
+                if px is not None and eff_x > 0:
+                    px = px * (base_zyx[2] / eff_x)
+                if py is not None and eff_y > 0:
+                    py = py * (base_zyx[1] / eff_y)
+                if pz is not None and eff_z > 0:
+                    pz = pz * (base_zyx[0] / eff_z)
+                pixel_sizes = (px, py, pz)
+
+            imp = array_to_image_plus(
+                p.name,
+                cube,
+                path=p,
+                axes="TZCYX",
+                pixel_sizes=pixel_sizes,
+                unit=unit,
+                channel_names=channel_names,
+            )
+            if imp.image_type != COLOR_RGB and any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
+                n_ch = max(1, int(imp.n_channels))
+                if n_ch == 1 and channel_rgbs[0] is not None:
+                    lut = composite_image.lut_from_color(channel_rgbs[0])
+                    lut.min, lut.max = imp.luts[0].min, imp.luts[0].max
+                    imp.luts = [lut]
+                    imp._color_model = Lut(lut.palette.copy(), min=lut.min, max=lut.max)
+                elif n_ch > 1:
+                    if not imp.composite:
+                        imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+                    for c_i in range(n_ch):
+                        rgb = channel_rgbs[c_i] if c_i < len(channel_rgbs) else None
+                        if rgb is not None:
+                            lut = composite_image.lut_from_color(rgb)
+                            lut.min, lut.max = imp.luts[c_i].min, imp.luts[c_i].max
+                            imp.luts[c_i] = lut
+                    imp.custom_luts = True
+            return imp
+
+        datasets = _h5_discover_datasets(h5f)
+        if not datasets:
+            raise ValueError(f"{p.name}: HDF5 file contains no readable numeric image datasets")
+        if level_int != 0:
+            raise ValueError(
+                f"level={level_int} is only supported for pyramidal Imaris (.ims) HDF5 files; got {p.name!r}"
+            )
+        scenes = [
+            {"index": i, "id": ds_path, "name": ds_path}
+            for i, (ds_path, _ds) in enumerate(datasets)
+        ]
+        idx = 0 if selected is None else _select_scene_index(scenes, selected)
+        ds_path, ds = datasets[idx]
+        arr = np.asarray(ds[...])
+        axes_str, pixel_sizes, unit, channel_names = _extract_h5_dataset_meta(ds, h5f)
+        imp = array_to_image_plus(
+            p.name,
+            arr,
+            path=p,
+            axes=axes_str,
+            pixel_sizes=pixel_sizes,
+            unit=unit,
+            channel_names=channel_names,
+        )
+        imp.set_prop("Scene.Name", ds_path)
         return imp
 
 
@@ -4239,18 +4917,23 @@ def open_extra(
     *,
     scene: int | str | None = None,
     position: int | str | None = None,
+    level: int = 0,
 ) -> ImagePlus | None:
     """Dispatch non-IJ1 scientific & microscope image formats; return `None` if unclaimed."""
     selected = _resolve_scene_arg(scene, position)
     if is_ome_zarr_url(path):
-        return open_zarr(path, scene=selected)
+        return open_zarr(path, level=level, scene=selected)
 
     p = pathlib.Path(path)
     lower = p.name.lower()
 
+    if lower.endswith((".svs", ".qptiff")):
+        return open_ome_tiff_series(p, scene=selected, level=level)
+    if lower.endswith(".lsm"):
+        return open_lsm(p, scene=selected)
     if lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")):
-        if selected is not None:
-            return open_ome_tiff_series(p, scene=selected)
+        if selected is not None or int(level) != 0:
+            return open_ome_tiff_series(p, scene=selected, level=level)
         return None
     if lower.endswith((".npy", ".npz")):
         return open_numpy(p)
@@ -4268,8 +4951,10 @@ def open_extra(
         return open_czi(p, scene=selected)
     if lower.endswith(".lif"):
         return open_lif(p, scene=selected)
+    if lower.endswith((".ims", ".h5")):
+        return open_h5(p, level=level, scene=selected)
     if lower.endswith((".ome.zarr", ".zarr")):
-        return open_zarr(p, scene=selected)
+        return open_zarr(p, level=level, scene=selected)
     return None
 
 
@@ -4630,16 +5315,23 @@ def _zarr_plate_scenes_from_store(store: _ZarrStore, store_name: str) -> list[di
 def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
     import tifffile
 
+    lower = p.name.lower()
     with tifffile.TiffFile(str(p)) as tif:
         is_ome = bool(tif.is_ome)
         is_imagej = bool(tif.is_imagej)
+        is_svs = bool(getattr(tif, "is_svs", False)) or lower.endswith(".svs")
+        is_qpi = bool(getattr(tif, "is_qpi", False)) or lower.endswith(".qptiff")
+        is_lsm = bool(getattr(tif, "is_lsm", False)) or lower.endswith(".lsm")
         scenes, _ome_images = _tiff_scenes_from_tif(tif)
         series0 = tif.series[0] if tif.series else None
+        level_shapes: list[list[int]] = []
         if series0 is not None:
             shape = [int(d) for d in series0.shape]
             dtype = str(np.dtype(series0.dtype).name)
             axes_str = str(series0.axes) if series0.axes else None
-            pyramid_levels = max(1, len(getattr(series0, "levels", (series0,))))
+            series0_levels = tuple(getattr(series0, "levels", (series0,)) or (series0,))
+            pyramid_levels = max(1, len(series0_levels))
+            level_shapes = [[int(d) for d in lvl.shape] for lvl in series0_levels]
         elif tif.pages:
             page0 = tif.pages[0]
             n_pages = len(tif.pages)
@@ -4647,6 +5339,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             dtype = str(np.dtype(page0.dtype).name)
             axes_str = ("Z" + str(page0.axes)) if (n_pages > 1 and page0.axes) else (str(page0.axes) or None)
             pyramid_levels = 1
+            level_shapes = [shape]
         else:
             shape, dtype, axes_str, pyramid_levels = None, None, None, 1
 
@@ -4702,9 +5395,28 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                         ]
             except ET.ParseError:
                 pass
+        elif bool(getattr(tif, "is_lsm", False)):
+            lsm_px_sizes, lsm_unit, lsm_dt, lsm_tunit, lsm_ch = _extract_lsm_calibration(
+                getattr(tif, "lsm_metadata", None)
+            )
+            if lsm_px_sizes is not None:
+                px, py, pz = lsm_px_sizes
+            unit = lsm_unit
+            pt = lsm_dt
+            time_unit = lsm_tunit
+            if lsm_ch:
+                channels = [str(n) if n else f"Channel {i + 1}" for i, n in enumerate(lsm_ch)]
         elif tif.pages:
             page0 = tif.pages[0]
             desc = getattr(page0, "description", None)
+            if is_svs:
+                mpp = _extract_svs_mpp(desc)
+                if mpp is not None:
+                    px, py, unit = mpp, mpp, "µm"
+            if is_qpi and series0 is not None:
+                qpi_names = _extract_qptiff_channel_names(series0)
+                if qpi_names:
+                    channels = [str(n) if n else f"Channel {i + 1}" for i, n in enumerate(qpi_names)]
             ij_props, created_by_ij = opener.imagej_props(desc)
             if is_imagej or created_by_ij:
                 if "channels" in ij_props or "slices" in ij_props or "frames" in ij_props:
@@ -4745,10 +5457,21 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                 elif res_u == 3:
                     unit = "cm"
 
+        if is_svs:
+            fmt_name = "SVS"
+        elif is_qpi:
+            fmt_name = "QPTIFF"
+        elif is_lsm:
+            fmt_name = "LSM"
+        elif is_ome:
+            fmt_name = "OME-TIFF"
+        else:
+            fmt_name = "TIFF"
+
         result: dict[str, Any] = {
             "path": str(p),
             "name": p.name,
-            "format": "OME-TIFF" if is_ome else "TIFF",
+            "format": fmt_name,
             "shape": shape,
             "dtype": dtype,
             "axes": axes_str,
@@ -4758,6 +5481,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             "time_unit": time_unit,
             "channels": channels,
             "pyramid_levels": int(pyramid_levels),
+            "level_shapes": level_shapes,
             "ome_zarr_version": None,
             "zarr_format": None,
             "size_bytes": _path_size_bytes(p),
@@ -4767,6 +5491,130 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
         if channel_colors is not None:
             result["channel_colors"] = channel_colors
         return result
+
+
+def _inspect_h5_metadata(p: pathlib.Path) -> dict[str, Any]:
+    lower = p.name.lower()
+    ext = ".ims" if lower.endswith(".ims") else ".h5"
+    h5py = _import_h5py(ext)
+    with h5py.File(str(p), "r") as h5f:
+        if _is_imaris_h5(h5f):
+            ds_group = h5f["DataSet"]
+            levels = _sorted_indexed_children(ds_group, "ResolutionLevel")
+            _, lvl0_key = levels[0]
+            _n_t0, n_c0, raw0_zyx, _dt0, _tp0, _ch0 = _imaris_level_dims(
+                ds_group[lvl0_key], 0, (None, None, None)
+            )
+            pixel_sizes, unit, channel_names, channel_rgbs, declared_zyx = _imaris_info_calibration(
+                h5f, n_c0, raw0_zyx
+            )
+            n_t, n_c, base_zyx, dtype, _tp_keys, _ch_keys = _imaris_level_dims(
+                ds_group[lvl0_key], 0, declared_zyx
+            )
+            level_shapes: list[list[int]] = []
+            for lvl_num, lvl_key in levels:
+                lt, lc, l_zyx, _ldt, _ltp, _lch = _imaris_level_dims(
+                    ds_group[lvl_key], lvl_num, declared_zyx
+                )
+                level_shapes.append([lt, l_zyx[0], lc, l_zyx[1], l_zyx[2]])
+            shape = [n_t, base_zyx[0], n_c, base_zyx[1], base_zyx[2]]
+            dims = {
+                "x": base_zyx[2],
+                "y": base_zyx[1],
+                "z": base_zyx[0],
+                "c": n_c,
+                "t": n_t,
+            }
+            px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
+            channels = (
+                [str(c) if c else f"Channel {i + 1}" for i, c in enumerate(channel_names)]
+                if channel_names is not None
+                else None
+            )
+            scenes = [
+                {
+                    "index": 0,
+                    "id": "0",
+                    "name": p.name,
+                    "shape": shape,
+                    "axes": "TZCYX",
+                    "dims": dims,
+                    "pyramid_levels": len(levels),
+                }
+            ]
+            result: dict[str, Any] = {
+                "path": str(p),
+                "name": p.name,
+                "format": "IMS",
+                "shape": shape,
+                "dtype": str(dtype.name),
+                "axes": "TZCYX",
+                "dims": dims,
+                "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+                "unit": unit,
+                "time_unit": None,
+                "channels": channels,
+                "pyramid_levels": len(levels),
+                "level_shapes": level_shapes,
+                "ome_zarr_version": None,
+                "zarr_format": None,
+                "size_bytes": _path_size_bytes(p),
+                "series_count": 1,
+                "scenes": scenes,
+            }
+            if any(rgb is not None for rgb in channel_rgbs):
+                result["channel_colors"] = [
+                    f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}" if rgb is not None else None
+                    for rgb in channel_rgbs
+                ]
+            return result
+
+        datasets = _h5_discover_datasets(h5f)
+        if not datasets:
+            raise ValueError(f"{p.name}: HDF5 file contains no readable numeric image datasets")
+        scenes = []
+        for idx, (ds_path, ds) in enumerate(datasets):
+            ds_shape = [int(d) for d in ds.shape]
+            ds_axes, _ps, _u, _ch = _extract_h5_dataset_meta(ds, h5f)
+            scenes.append(
+                {
+                    "index": idx,
+                    "id": ds_path,
+                    "name": ds_path,
+                    "shape": ds_shape,
+                    "axes": ds_axes,
+                    "dims": _dims_from_shape_axes(ds_shape, ds_axes),
+                }
+            )
+        _ds0_path, ds0 = datasets[0]
+        shape0 = [int(d) for d in ds0.shape]
+        axes0, pixel_sizes0, unit0, ch_names0 = _extract_h5_dataset_meta(ds0, h5f)
+        px0, py0, pz0 = pixel_sizes0 if pixel_sizes0 is not None else (None, None, None)
+        channels0 = (
+            [str(c) if c else f"Channel {i + 1}" for i, c in enumerate(ch_names0)]
+            if ch_names0 is not None
+            else None
+        )
+        return {
+            "path": str(p),
+            "name": p.name,
+            "format": "HDF5",
+            "shape": shape0,
+            "dtype": str(np.dtype(ds0.dtype).name),
+            "axes": axes0,
+            "dims": _dims_from_shape_axes(shape0, axes0),
+            "voxel_size": {"x": px0, "y": py0, "z": pz0, "t": None},
+            "unit": unit0,
+            "time_unit": None,
+            "channels": channels0,
+            "pyramid_levels": 1,
+            "level_shapes": [shape0],
+            "ome_zarr_version": None,
+            "zarr_format": None,
+            "size_bytes": _path_size_bytes(p),
+            "series_count": len(scenes),
+            "scenes": scenes,
+        }
 
 
 def _inspect_pillow_metadata(p: pathlib.Path) -> dict[str, Any]:
@@ -5426,7 +6274,9 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
         return _inspect_czi_metadata(p)["scenes"]
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)["scenes"]
-    if lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff")):
+    if lower.endswith((".ims", ".h5")):
+        return _inspect_h5_metadata(p)["scenes"]
+    if lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff", ".svs", ".qptiff", ".lsm")):
         return _inspect_tiff_metadata(p)["scenes"]
 
     meta = inspect_metadata(p)
@@ -5471,6 +6321,8 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
         return _inspect_czi_metadata(p)
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)
+    if lower.endswith((".ims", ".h5")):
+        return _inspect_h5_metadata(p)
 
     if lower.endswith((".npy", ".npz")):
         return _inspect_numpy_metadata(p)
@@ -5483,6 +6335,8 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
 
     if lower.endswith((".bmp", ".dib", ".webp")):
         return _inspect_pillow_metadata(p)
+    if lower.endswith((".svs", ".qptiff", ".lsm")):
+        return _inspect_tiff_metadata(p)
 
     file_type = opener.get_file_type(p)
     if file_type == opener.TIFF or lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff")):
