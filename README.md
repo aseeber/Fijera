@@ -323,7 +323,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
 
-To run CI's whole fast tier — the 440 fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — use `python -m pytest -q --tier1`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 21,500 tests (`21,563/21,563` reconciled tests with `0` warnings in the M2 Tier-2 `batch-gate`, and `21,463/21,463` in M3); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
+To run CI's whole fast tier — the 444 fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — use `python -m pytest -q --tier1 -m "not slow"`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 21,500 tests (`21,563/21,563` reconciled tests with `0` warnings in the M2 Tier-2 `batch-gate`, and `21,463/21,463` in M3); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 

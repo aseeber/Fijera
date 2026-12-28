@@ -108,6 +108,8 @@ def test_pyproject_mypy_and_fast_science_extras() -> None:
     mypy_files = data["tool"]["mypy"]["files"]
     for mod_path in (
         "src/fijera",
+        "src/ij",
+        "src/pyfiji/__main__.py",
         "src/pyfiji/api.py",
         "src/pyfiji/bench_core.py",
         "src/pyfiji/plugins.py",
@@ -137,6 +139,7 @@ def test_ci_workflow_has_blocking_sha_pinned_typecheck_job() -> None:
     assert re.search(r"actions/checkout@[0-9a-f]{40}\s+#\s*v4\b", job)
     assert re.search(r"actions/setup-python@[0-9a-f]{40}\s+#\s*v5\b", job)
     assert "mypy --config-file pyproject.toml" in job
+    assert '"numpy>=1.24"' in job
     # Read-only permissions are inherited from top-level `permissions: contents: read`
     assert "write" not in job
 
@@ -357,14 +360,15 @@ def test_build_onefolder_requires_printsupport_across_platforms(
 
 
 # ---------------------------------------------------------------------------
-# 5. docs/agents/handover.md: synced Wave 3 port_barrier def count (9,859)
+# 5. docs/agents/handover.md: synced v0.7.0-rc port_barrier def count (9,886)
 # ---------------------------------------------------------------------------
 
 
-def test_handover_def_count_synced_to_wave3() -> None:
+def test_handover_def_count_synced_to_v070_rc() -> None:
     raw = HANDOVER_PATH.read_bytes()
     assert b"\r\n" not in raw, "docs/agents/handover.md must use LF line endings"
     text = raw.decode("utf-8")
+    assert "9,886" in text
     assert "9,859" in text
     assert "9,776" in text
     assert "9,384" in text

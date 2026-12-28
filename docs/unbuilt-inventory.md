@@ -219,6 +219,17 @@ opt-in parallel non-Qt Tier-2 `batch-gate` sharding (`BATCH_GATE_WORKERS`) bring
 + `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
 `10` unresolved** over `2,981` transcribed methods.
 
+`v0.7.0-rc` hardening (`batch/v0.7.0-rc`, 2026-12-28): adding YAML block-scalar parsing in
+`ext/pipeline.py` (`+3` defs), lifting `ext/scripting.macro_to_python` strict `spec.check()`
+parity from `130/240` to `240/240` (`+24` defs), fixing `src/ij/` (`outline`/`skeletonize`/
+batch-mode `IJ.open(path, n)`), expanding CI `mypy`+`numpy` checking to `17` source files,
+enforcing `napari.yaml` / `[napari.manifest]` in `verify_wheel()`, adding `AboutBox`
+`330x270` bare-install fallback & `SUBTYPE_TEXT` overlay ROIs (`+0` Layer-A defs), and
+admitting 4 hardening suites to Tier-1 CI Stage 33 (`440 -> 444`) brings the live
+`port_barrier` census to **`397` modules, `9,886` definitions, `62` refusing (`6` whole-body
++ `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
+`10` unresolved** over `2,981` transcribed methods.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

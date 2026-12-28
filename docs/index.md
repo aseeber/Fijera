@@ -38,9 +38,9 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 In the verified post-Tiers-1–3 snapshot (`main` @ `b2be2dfd`, building on `v0.7.0` `b9c296c2`):
 
 - **248/249** graded core IJ1 workflow steps pass (1 deliberate compression-7 refusal `9.35`, 1 network-dependent step `1.0`, 2 ungraded)
-- **240/240** in-repo `.ijm` regression macros pass (**14/14** selected macros matched against unmodified headless `ij-1.54p.jar`)
+- **240/240** in-repo `.ijm` regression macros pass (**14/14** selected macros matched against unmodified headless `ij-1.54p.jar`, and **240/240** pass strict `spec.check()` parity after `macro_to_python` transpilation)
 - **50/50** display-free Fiji-style Python scripts pass
 - **154/240** patched headless ImageJ 1.54p conformance specs match exactly (`154/161` = `95.65%` comparable; **3/3** canaries, **10/10** core subset `100.0%`, **148/148** portable 3-jar Linux CI specs `100.0%`)
-- **42/42** `pyfiji.ext` Layer-B modules (`241` `fijera.api` exports, `51` display-free modules probed by `packaging/release_check.py`, zero-Qt degenerate/contract coverage on all `42/42`), **440** Tier-1 CI fast test files across Windows, macOS, and Linux, and **21,563/21,563** reconciled tests (`0` warnings) verified in the post-Tiers-1–3 Tier-2 `batch-gate`
+- **42/42** `pyfiji.ext` Layer-B modules (`241` `fijera.api` exports, `51` display-free modules probed by `packaging/release_check.py`, zero-Qt degenerate/contract coverage on all `42/42`), **444** Tier-1 CI fast test files across Windows, macOS, and Linux (`17` `mypy`+`numpy`-checked source files), and **21,563/21,563** reconciled tests (`0` warnings) verified in the post-Tiers-1–3 Tier-2 `batch-gate`
 
 See [Validation](validation.md) for methodology, caveats, and exact provenance, and the [v0.7.0 Release Notes](releases/v0.7.0.md) for the release summary.
