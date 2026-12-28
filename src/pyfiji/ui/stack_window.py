@@ -344,16 +344,32 @@ class StackWindow(ImageWindow):
                 return                                     # :251
             if not self.imp.locked:
                 self.imp.set_position(c, z, t)
-            image_window.show_slice(self.imp, n)
-            self._sync_windows(selector)                   # :145-146
+            if image_window.show_slice(self.imp, n):
+                self._sync_windows(selector)               # :145-146
+            else:
+                cur_c, cur_z, cur_t = self.imp.position
+                cur = (cur_c if selector is self.c_selector
+                       else cur_z if selector is self.z_selector
+                       else cur_t)
+                prev = selector.bar.blockSignals(True)
+                try:
+                    selector.bar.setValue(cur)
+                finally:
+                    selector.bar.blockSignals(prev)
             return
         n = int(value)
         if n == self.imp.current_slice:                    # :251
             return
         # `StackWindow.setSlice`'s locked-image guard, which lives in `ij1/` because
         # `Animator` needs the same one and cannot see a widget.
-        image_window.show_slice(self.imp, n)
-        self._sync_windows(selector)                       # :145-146
+        if image_window.show_slice(self.imp, n):
+            self._sync_windows(selector)                   # :145-146
+        else:
+            prev = selector.bar.blockSignals(True)
+            try:
+                selector.bar.setValue(self.imp.current_slice)
+            finally:
+                selector.bar.blockSignals(prev)
 
     # -- StackWindow.syncWindows, StackWindow.java:149-166 -----------------
     def _sync_windows(self, source):
@@ -461,7 +477,10 @@ class StackWindow(ImageWindow):
         if self.hyper_stack:
             c, z, t = self.imp.position
             sel = None
-            if self.imp.n_slices > 1:
+            if (mods & Qt.AltModifier) and self.imp.n_frames > 1:
+                t = min(max(t + step, 1), self.imp.n_frames)
+                sel = self.t_selector
+            elif self.imp.n_slices > 1:
                 z = min(max(z + step, 1), self.imp.n_slices)
                 sel = self.z_selector
             elif self.imp.n_frames > 1:
@@ -474,31 +493,37 @@ class StackWindow(ImageWindow):
             if n != self.imp.current_slice or list(self.imp.position) != [c, z, t]:
                 if not self.imp.locked:
                     self.imp.set_position(c, z, t)
-                image_window.show_slice(self.imp, n)
-                if sel is not None:
+                if image_window.show_slice(self.imp, n) and sel is not None:
                     self._sync_windows(sel)                # :202
         else:
             n = min(max(self.imp.current_slice + step, 1), self.imp.stack_size())
             if n != self.imp.current_slice:
-                image_window.show_slice(self.imp, n)
-                if self.z_selector is not None:
+                if image_window.show_slice(self.imp, n) and self.z_selector is not None:
                     self._sync_windows(self.z_selector)    # :202
         e.accept()
 
     def _key_pressed(self, e):
         """Step slices on `<`/`,` and `>`/`.` (`Animator.nextSlice`/`previousSlice`)."""
         k = e.text()
-        if k in ("<", ",", ">", ".") and not (
-            e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
-        ):
-            step = -1 if k in ("<", ",") else 1
+        key = e.key()
+        mods = e.modifiers()
+        is_prev = k in ("<", ",") or key in (Qt.Key_Less, Qt.Key_Comma)
+        is_next = k in (">", ".") or key in (Qt.Key_Greater, Qt.Key_Period)
+        if (is_prev or is_next) and not (mods & Qt.MetaModifier):
+            step = -1 if is_prev else 1
+            alt_down = bool(mods & Qt.AltModifier)
+            ctrl_down = bool(mods & Qt.ControlModifier)
             if self.hyper_stack:
                 c, z, t = self.imp.position
                 sel = None
-                if self.imp.n_channels > 1:
+                if (
+                    self.imp.n_channels > 1
+                    and not ((self.imp.n_slices > 1 or self.imp.n_frames > 1)
+                             and (ctrl_down or alt_down))
+                ):
                     c = min(max(c + step, 1), self.imp.n_channels)
                     sel = self.c_selector
-                elif self.imp.n_slices > 1:
+                elif self.imp.n_slices > 1 and not (self.imp.n_frames > 1 and alt_down):
                     z = min(max(z + step, 1), self.imp.n_slices)
                     sel = self.z_selector
                 elif self.imp.n_frames > 1:
@@ -508,14 +533,13 @@ class StackWindow(ImageWindow):
                 if n != self.imp.current_slice or list(self.imp.position) != [c, z, t]:
                     if not self.imp.locked:
                         self.imp.set_position(c, z, t)
-                    image_window.show_slice(self.imp, n)
-                    if sel is not None:
+                    if image_window.show_slice(self.imp, n) and sel is not None:
                         self._sync_windows(sel)
             else:
-                n = min(max(self.imp.current_slice + step, 1), self.imp.stack_size())
+                delta = step * 10 if alt_down else step    # Animator.java:285,314
+                n = min(max(self.imp.current_slice + delta, 1), self.imp.stack_size())
                 if n != self.imp.current_slice:
-                    image_window.show_slice(self.imp, n)
-                    if self.z_selector is not None:
+                    if image_window.show_slice(self.imp, n) and self.z_selector is not None:
                         self._sync_windows(self.z_selector)
             return
         super()._key_pressed(e)

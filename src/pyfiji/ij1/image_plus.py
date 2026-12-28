@@ -2560,30 +2560,41 @@ class ImagePlus:
         if self.image_type == GRAY32:
             if painted and self.lut_update_mode < NO_LUT_UPDATE:
                 if self.lut_update_mode == BLACK_AND_WHITE_LUT:
-                    fg = np.uint8(255 if prefs.black_background() else 0)
+                    # `FloatProcessor.createImage` (:172-179): always 255 in-range, 0 outside.
                     disp = np.where(
                         (plane >= self.min_threshold) & (plane <= self.max_threshold),
-                        fg, np.uint8(255) - fg)
+                        np.uint8(255), np.uint8(0))
                     return DisplayImage(disp, INDEX_COLOR_MODEL)
                 if self.lut_update_mode == RED_LUT:
-                    disp = np.minimum(float_processor.to_display(plane, lo, hi),
-                                      np.uint8(254))
+                    # `FloatProcessor.create8BitImage(true)` (:192-206): maxValue=254, in-range=255.
+                    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                        scale = 255.0 / (hi - lo) if hi != lo else float("inf")
+                        v = plane.astype(np.float64) - float(lo)
+                        np.maximum(v, 0.0, out=v)
+                        ival = float_processor.java_int(v * scale + 0.5)
+                    disp = np.clip(ival, 0, 254).astype(np.uint8)
                     disp[(plane >= self.min_threshold) & (plane <= self.max_threshold)] = 255
                     return DisplayImage(disp, INDEX_COLOR_MODEL)
             return DisplayImage(float_processor.to_display(plane, lo, hi),
                                 INDEX_COLOR_MODEL)
         if self.image_type == GRAY16:
             if painted and self.lut_update_mode < NO_LUT_UPDATE:
+                t1 = java_int_cast(self.min_threshold)
+                t2 = java_int_cast(self.max_threshold)
                 if self.lut_update_mode == BLACK_AND_WHITE_LUT:
-                    fg = np.uint8(255 if prefs.black_background() else 0)
-                    disp = np.where(
-                        (plane >= self.min_threshold) & (plane <= self.max_threshold),
-                        fg, np.uint8(255) - fg)
+                    # `ShortProcessor.createImage` (:105-113): always 255 in-range, 0 outside.
+                    disp = np.where((plane >= t1) & (plane <= t2),
+                                    np.uint8(255), np.uint8(0))
                     return DisplayImage(disp, INDEX_COLOR_MODEL)
                 if self.lut_update_mode == RED_LUT:
-                    disp = np.minimum(short_processor.to_display(plane, lo, hi),
-                                      np.uint8(254))
-                    disp[(plane >= self.min_threshold) & (plane <= self.max_threshold)] = 255
+                    # `ShortProcessor.create8BitImage(true)` (:132-146): scale=255/(max-min+1), cap 254.
+                    min2, max2 = java_int_cast(lo), java_int_cast(hi)
+                    denom = max2 - min2 + 1
+                    scale = 255.0 / denom if denom > 0 else 0.0
+                    v = plane.astype(np.int32) - min2
+                    np.clip(v, 0, None, out=v)
+                    disp = np.clip((v * scale + 0.5).astype(np.int32), 0, 254).astype(np.uint8)
+                    disp[(plane >= t1) & (plane <= t2)] = 255
                     return DisplayImage(disp, INDEX_COLOR_MODEL)
             return DisplayImage(short_processor.to_display(plane, lo, hi),
                                 INDEX_COLOR_MODEL)

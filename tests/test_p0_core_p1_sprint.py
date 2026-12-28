@@ -287,24 +287,32 @@ def test_threshold_rendering_8bit_no_double_map_and_16_32bit_substitution(app):
     assert (win8.canvas._qimg.pixel(0, 0) & 0xFFFFFF) == 0x282828
     assert (win8.canvas._qimg.pixel(3, 0) & 0xFFFFFF) == 0xDCDCDC
 
-    # 16-bit RED_LUT substitution: in-range -> 255 (pure red), out-of-range bright -> <=254 (not red).
-    arr16 = np.array([[0, 500, 1000, 4000]], dtype=np.uint16)
+    # 16-bit RED_LUT substitution: in-range -> 255 (pure red), out-of-range bright -> <=254 (not red),
+    # scaling background with ShortProcessor.java:132-146 (`scale = 255.0 / (max - min + 1)`).
+    arr16 = np.array([[0, 500, 1000, 2000, 4000]], dtype=np.uint16)
     imp16 = ImagePlus.from_array("t16.tif", arr16, image_type=GRAY16)
     imp16.set_display_range(0, 4000)
     imp16.set_threshold(400, 1200, image_processor.RED_LUT)
     win16 = mw.open_image(imp16, show=False)
     disp16, _ = imp16.display_image()
     assert disp16[0, 1] == 255 and disp16[0, 2] == 255
-    assert disp16[0, 3] == 254  # bright pixel outside threshold capped at 254
+    assert disp16[0, 3] == 127  # int(2000 * 255 / 4001 + 0.5) == 127 (not 128 from 256 scale)
+    assert disp16[0, 4] == 254  # bright pixel outside threshold capped at 254
     assert (win16.canvas._qimg.pixel(1, 0) & 0xFFFFFF) == 0xFF0000
-    assert (win16.canvas._qimg.pixel(3, 0) & 0xFFFFFF) == 0xFEFEFE
+    assert (win16.canvas._qimg.pixel(4, 0) & 0xFFFFFF) == 0xFEFEFE
+
+    # 16-bit BLACK_AND_WHITE_LUT is always 255 in-range / 0 outside regardless of blackBackground.
+    prefs.set_black_background(False)
+    imp16.set_threshold(400, 1200, image_processor.BLACK_AND_WHITE_LUT)
+    assert imp16.display_image().pixels.tolist() == [[0, 255, 255, 0, 0]]
+    assert _decode_png_rgb(ext_display.render_image_png(imp16))[0, :, 0].tolist() == [0, 255, 255, 0, 0]
 
     # 16-bit NO_LUT_UPDATE must NOT substitute pixels.
     imp16.set_threshold(400, 1200, image_processor.NO_LUT_UPDATE)
     disp16_no, _ = imp16.display_image()
     assert disp16_no[0, 1] != 255
 
-    # 32-bit RED_LUT & BLACK_AND_WHITE_LUT substitution:
+    # 32-bit RED_LUT & BLACK_AND_WHITE_LUT substitution (both blackBackground=False and True):
     arr32 = np.array([[0.0, 2.5, 5.0, 10.0]], dtype=np.float32)
     imp32 = ImagePlus.from_array("t32.tif", arr32, image_type=GRAY32)
     imp32.set_display_range(0.0, 10.0)
@@ -312,10 +320,12 @@ def test_threshold_rendering_8bit_no_double_map_and_16_32bit_substitution(app):
     disp32, _ = imp32.display_image()
     assert disp32[0, 1] == 255 and disp32[0, 2] == 255 and disp32[0, 3] == 254
 
-    prefs.set_black_background(True)
-    imp32.set_threshold(2.0, 6.0, image_processor.BLACK_AND_WHITE_LUT)
-    disp32_bw, _ = imp32.display_image()
-    assert disp32_bw.tolist() == [[0, 255, 255, 0]]
+    for bb in (False, True):
+        prefs.set_black_background(bb)
+        imp32.set_threshold(2.0, 6.0, image_processor.BLACK_AND_WHITE_LUT)
+        disp32_bw, _ = imp32.display_image()
+        assert disp32_bw.tolist() == [[0, 255, 255, 0]]
+        assert _decode_png_rgb(ext_display.render_image_png(imp32))[0, :, 0].tolist() == [0, 255, 255, 0]
 
 
 def test_canvas_composite_blend_inverted_lut_and_ext_display_virtual_safe(app):
@@ -330,6 +340,14 @@ def test_canvas_composite_blend_inverted_lut_and_ext_display_virtual_safe(app):
     win = mw.open_image(comp, show=False)
     assert win.canvas._qimg.format() == QImage.Format_RGB32
     assert (win.canvas._qimg.pixel(0, 0) & 0xFFFFFF) == 0x64C800
+
+    # Disabling all channels renders black (0, 0, 0) in every projection mode (SUM/MAX/MIN/INVERT).
+    composite_image.set_active_channels(comp, [False, False])
+    for proj in ("SUM", "MAX", "MIN", "INVERT"):
+        comp.set_prop("CompositeProjection", proj)
+        rgb_zero = _decode_png_rgb(ext_display.render_image_png(comp))
+        assert tuple(rgb_zero[0, 0]) == (0, 0, 0)
+    comp.set_prop("CompositeProjection", "Sum")
 
     # Disabling channel 2 renders red only in both Canvas and ext.display.render_image_png.
     composite_image.set_active_channels(comp, [True, False])
@@ -485,13 +503,39 @@ def test_stack_window_wheel_and_angle_bracket_slice_stepping(app):
     assert win.canvas.mag > mag_before
     assert hs.position == (1, 1, 1)
 
-    # `>` / `<` step channels on hyperstack (syncing c_selector).
+    # `>` / `<` step channels on hyperstack; Ctrl+`>` steps Z; Alt+`>` and Alt+wheel step T.
     win.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key_Greater, Qt.ShiftModifier, ">"))
     assert hs.position == (2, 1, 1)
     assert win.c_selector.bar.value() == 2
     win.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key_Less, Qt.ShiftModifier, "<"))
     assert hs.position == (1, 1, 1)
     assert win.c_selector.bar.value() == 1
+    win.keyPressEvent(
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key_Period, Qt.ControlModifier, ".")
+    )
+    assert hs.position == (1, 2, 1)
+    win.keyPressEvent(
+        QKeyEvent(QEvent.Type.KeyPress, Qt.Key_Period, Qt.AltModifier, ".")
+    )
+    assert hs.position == (1, 2, 2)
+    win.wheelEvent(_wheel(120, Qt.AltModifier))
+    assert hs.position == (1, 2, 1)
+
+    # Locked hyperstack must NOT broadcast `_sync_windows` and must snap dragged slider back.
+    synced: list[object] = []
+    orig_sync = win._sync_windows
+    win._sync_windows = lambda sel: synced.append(sel)
+    assert hs.lock() is True
+    try:
+        win.wheelEvent(_wheel(-120))
+        win.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key_Greater, Qt.ShiftModifier, ">"))
+        win.z_selector.bar.setValue(3)
+        assert hs.position == (1, 2, 1)
+        assert win.z_selector.bar.value() == 2
+        assert synced == []
+    finally:
+        win._sync_windows = orig_sync
+        hs.unlock()
 
     # Plain Z-stack wheel & `<`/`>` stepping.
     plain = ImagePlus("plain_z.tif", np.zeros((1, 4, 1, 16, 16), dtype=np.uint8), GRAY8)
@@ -595,16 +639,22 @@ def test_mainwindow_wires_five_dialogs_and_fonts_thread_safely(app, monkeypatch)
     assert ct_win in mw._plug_in_frames
     ct_win.close()
 
-    # 5. PlotWindow `existing_win` branch from worker thread marshals to GUI and sums heights.
+    # 5. PlotWindow `existing_win` branch from worker thread marshals to GUI, sums heights,
+    #    and replaces (rather than duplicates) PlotWindowWidget on repeated show calls.
     monkeypatch.setattr(ui_main_window, "display", lambda _w: None)
     p = plot_mod.Plot("Profile", "X", "Y", [0.0, 1.0, 2.0], [1.0, 4.0, 2.0])
     pw = _run_on_worker_while_pumping_qt(app, lambda: plot_window.open_window(p))
     assert isinstance(pw.ui_window, ui_plot_window.PlotWindowWidget)
     assert pw.ui_window.thread() is gui_thread
     assert not pw.ui_window.isHidden()
+    assert len(pw.imp.win.selectors) == 1
     assert pw.imp.win.slider_height == image_window.slider_height(
         [s.height() for s in pw.imp.win.selectors]
     )
+    panel2 = _run_on_worker_while_pumping_qt(app, lambda: plot_window.show_listener(pw))
+    assert isinstance(panel2, ui_plot_window.PlotWindowWidget)
+    assert len(pw.imp.win.selectors) == 1
+    assert pw.imp.win.selectors[0] is panel2
 
     # 6. `text.get_fonts()` from a worker thread succeeds safely via GUI-cached families.
     fams = _run_on_worker_while_pumping_qt(app, ij1_text.get_fonts)
@@ -687,6 +737,19 @@ def test_src_ij_in_place_filters_constructors_luts_and_fijera_api_unwrap(tmp_pat
     assert isinstance(ret_edm, ImageProcessor)
     assert int(imp_edm.getProcessor().getPixel(4, 4)) == 3
 
+    yy, xx = np.ogrid[:32, :48]
+    circles = np.where(
+        ((yy - 16) ** 2 + (xx - 15) ** 2 <= 10 ** 2)
+        | ((yy - 16) ** 2 + (xx - 31) ** 2 <= 10 ** 2),
+        255,
+        0,
+    ).astype(np.uint8)
+    imp_ws = ij.ImagePlus("ws", circles.copy())
+    ret_ws = EDM().toWatershed(imp_ws.getProcessor())
+    assert isinstance(ret_ws, ImageProcessor)
+    assert int(imp_ws.getProcessor().toNumpy()[:, 23].min()) == 0
+    assert not np.array_equal(imp_ws.getProcessor().toNumpy(), circles)
+
     imp_gb = ij.ImagePlus("gb", src.copy())
     ret_gb = GaussianBlur().blurGaussian(imp_gb.getProcessor(), 1.0)
     assert isinstance(ret_gb, ImageProcessor)
@@ -720,6 +783,13 @@ def test_src_ij_in_place_filters_constructors_luts_and_fijera_api_unwrap(tmp_pat
     wrapped_comp.setChannelLut(red_lut, 2)
     wrapped_comp.setLut(red_lut)
     assert wrapped_comp.getChannelLut(2).palette[200, 0] == 200
+    raw_comp.win = object()
+    try:
+        blue_lut = IjLUT(bytes(256), bytes(256), ramp_bytes)
+        wrapped_comp.setLut(blue_lut)
+        assert tuple(raw_comp._color_model.palette[200]) == (0, 0, 200)
+    finally:
+        raw_comp.win = None
 
     # ChannelSplitter.getChannel returns ij.ImageStack.
     ch_stk = ChannelSplitter.getChannel(wrapped_comp, 2)
@@ -828,9 +898,12 @@ def test_open_image_edge_bugs_multiseries_pyramid_folder_and_remote_zarr(tmp_pat
     assert (p1.height, p1.width) == (8, 8) and int(p1.plane()[0, 0]) == 55
     assert (vp1.height, vp1.width) == (8, 8) and int(vp1.plane()[0, 0]) == 55
 
-    # 3. Folder of TIFFs (eager + virtual).
+    # 3. Folder of TIFFs (eager + virtual), including mixed non-image files and subdirs.
     folder = tmp_path / "tif_series"
     folder.mkdir()
+    (folder / "subdir").mkdir()
+    (folder / "README.txt").write_text("notes", encoding="utf-8")
+    (folder / "meta.json").write_text("{}", encoding="utf-8")
     for i in range(3):
         tifffile.imwrite(folder / f"img_{i:02d}.tif", np.full((6, 6), (i + 1) * 10, dtype=np.uint8))
 
@@ -839,6 +912,7 @@ def test_open_image_edge_bugs_multiseries_pyramid_folder_and_remote_zarr(tmp_pat
     assert f_eager.stack_size() == 3 and int(f_eager.plane(z=3)[0, 0]) == 30
     assert f_virt.stack_size() == 3 and f_virt.planes.is_virtual()
     assert int(f_virt.plane(z=2)[0, 0]) == 20
+    assert int(f_virt.plane(z=3)[0, 0]) == 30
 
     # 4. Remote HTTP `.ome.zarr` plate URL with `virtual=True, scene=...`.
     plate_dir = tmp_path / "plate.ome.zarr"
@@ -897,6 +971,14 @@ def test_macro_to_python_parses_all_240_corpus_macros_and_edge_cases():
     ext_nested = scripting.macro_to_python('print(Ext.getVal("a", 1) + 2);')
     ast.parse(ext_nested)
 
+    # AST fallback must comment out only malformed if/else blocks without wiping valid neighbors.
+    broken_block = scripting.macro_to_python(
+        "a = 1;\nif (x @@@ y) {\n  b = 2;\n} else {\n  c = 3;\n}\nd = 4;\n"
+    )
+    ast.parse(broken_block)
+    assert "\na = 1\n" in broken_block
+    assert "\nd = 4\n" in broken_block
+
 
 # ===========================================================================
 # 4. Shared camera-scale peak-RAM bit-exact float32 path
@@ -940,6 +1022,28 @@ def test_float32_pixel_narrowing_bit_exact_and_low_peak_ram():
     assert int(byte_processor.set_pixels_from_float(np.float32(12.6))) == 13
     assert int(short_processor.set_pixels_from_float(np.float32(1000.6))) == 1001
     assert int(float_processor.java_int(np.float32(-3.9))) == -3
+
+    # RGB 24-bit callers (`image_stack.set_voxels` & `slicer._setf`) must not
+    # raise OverflowError on int32 `java_int` output under Windows + NumPy 2.x NEP 50.
+    from pyfiji.ij1 import image_stack, slicer
+
+    rgb_stk = image_stack.Stack(2, 2, image_type=image_plus.COLOR_RGB)
+    rgb_stk.add_slice(np.zeros((2, 2), dtype=np.uint32))
+    voxels = np.array([-3664896.0, 0.0, 16777215.0, -1.0], dtype=np.float32)
+    rgb_stk.set_voxels(0, 0, 0, 2, 2, 1, voxels)
+    assert rgb_stk.slices[0].ravel().tolist() == [
+        (-3664896) & 0xFFFFFFFF,
+        0,
+        16777215,
+        0xFFFFFFFF,
+    ]
+    rgb_plane = image_processor.Plane(np.zeros((2, 2), dtype=np.uint32), image_plus.COLOR_RGB)
+    assert slicer._setf(rgb_plane, voxels).tolist() == [
+        (-3664896) & 0xFFFFFFFF,
+        0,
+        16777215,
+        0xFFFFFFFF,
+    ]
 
     # Peak RAM check on a 1024x1024 float32 plane (4 MB input): stays well under float64/int64 overhead.
     big = np.linspace(-10.0, 70000.0, 1024 * 1024, dtype=np.float32).reshape(1024, 1024)

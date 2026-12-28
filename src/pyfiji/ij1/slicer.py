@@ -177,7 +177,7 @@ def _setf(plane, values):
     if plane.image_type == image_plus.GRAY16:
         return (java_int(widened) & 0xFFFF).astype(np.uint16)
     if plane.image_type == image_plus.COLOR_RGB:                 # ColorProcessor.java:329
-        return (java_int(values) & 0xFFFFFFFF).astype(np.uint32)
+        return java_int(values).astype(np.uint32)
     return (java_int(widened) & 0xFF).astype(np.uint8)
 
 

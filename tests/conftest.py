@@ -233,6 +233,8 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
 
     html_mod = sys.modules.get("pyfiji.ui.html_dialog")
     if html_mod is not None:
+        if hasattr(html_mod, "_parent"):
+            html_mod._parent = None
         active = getattr(html_mod, "_ACTIVE_DIALOGS", None)
         if isinstance(active, list):
             for dlg in list(active):
@@ -242,6 +244,10 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
                 except RuntimeError:
                     pass
             active.clear()
+    for _ui_mod_name in ("pyfiji.ui.channel_arranger", "pyfiji.ui.lut_editor"):
+        _ui_mod = sys.modules.get(_ui_mod_name)
+        if _ui_mod is not None and hasattr(_ui_mod, "_parent"):
+            _ui_mod._parent = None
 
     clip_mod = sys.modules.get("pyfiji.ij1.clipboard")
     if clip_mod is not None:

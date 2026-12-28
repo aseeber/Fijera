@@ -925,6 +925,7 @@ def open_image(
             )
         readers.install()
         from pyfiji.ij1.folder_opener import FolderOpener
+        from pyfiji.ij1.virtual_stack import VirtualStack
 
         fo = FolderOpener()
         fo.sort_file_names = True
@@ -934,6 +935,31 @@ def open_image(
             raise FileNotFoundError(
                 f"Directory does not contain readable image files: {path_str!r}"
             )
+        if bool(virtual) and isinstance(imp.planes, VirtualStack) and imp.planes.names is not None:
+            extra_exts = readers.supported_extensions()
+            kept_names: list[str] = []
+            kept_labels: list[str | None] = []
+            orig_labels: list[str | None] = list(imp.planes.labels or ())
+            for idx_f, fname in enumerate(imp.planes.names):
+                fpath = p / fname
+                if not fpath.is_file():
+                    continue
+                low_f = fname.lower()
+                if (
+                    opener.get_file_type(str(fpath)) != opener.FORMAT_UNKNOWN
+                    or any(low_f.endswith(ext) for ext in extra_exts)
+                ):
+                    kept_names.append(fname)
+                    kept_labels.append(orig_labels[idx_f] if idx_f < len(orig_labels) else None)
+            if len(kept_names) != len(imp.planes.names):
+                if not kept_names:
+                    raise FileNotFoundError(
+                        f"Directory does not contain readable image files: {path_str!r}"
+                    )
+                imp.planes.names = kept_names
+                imp.planes.labels = kept_labels
+                imp.planes.n_slices = len(kept_names)
+                imp.set_dimensions(1, len(kept_names), 1)
         _maybe_record_provenance(
             "open_image",
             params={"path": path_str, "virtual": bool(virtual), "level": 0, "scene": None},

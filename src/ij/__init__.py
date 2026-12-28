@@ -697,6 +697,8 @@ class CompositeImage(ImagePlus):
         inner_lut = unwrap(lut)
         if channel is None:
             _ij1_composite.set_current_channel_lut(self._inner, inner_lut)
+            if self._inner.win is not None:
+                self._inner.color_model = self._inner.luts[self._inner.position[0] - 1]
         else:
             _ij1_composite.set_channel_lut(self._inner, inner_lut, channel)
 

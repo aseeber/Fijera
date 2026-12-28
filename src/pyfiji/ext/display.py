@@ -33,7 +33,6 @@ from pyfiji.ij1 import (
     composite_image,
     float_processor,
     image_processor,
-    prefs,
     short_processor,
 )
 from pyfiji.ij1.image_plus import (
@@ -43,6 +42,7 @@ from pyfiji.ij1.image_plus import (
     GRAY16,
     GRAY32,
     ImagePlus,
+    java_int_cast,
 )
 from pyfiji.ij1.lut import grayscale as _grayscale_lut
 from pyfiji.ij1.overlay import Overlay
@@ -175,10 +175,10 @@ def _plane_display_indices(
 ) -> np.ndarray:
     """Map one 2-D plane to 8-bit LUT indices without reading any other slice."""
     painted = allow_threshold and imp.base_color_model is not None and imp.is_threshold()
+    lut = imp.luts[c_idx] if c_idx < len(imp.luts) else imp.luts[0]
     if imp.image_type in (GRAY8, COLOR_256):
         if painted:
             return np.asarray(plane, dtype=np.uint8)
-        lut = imp.luts[c_idx]
         if lut.is_set and not (imp.composite and lut.min == 0.0 and lut.max == 0.0):
             lo, hi = float(lut.min), float(lut.max)
             if hi < lo:
@@ -187,7 +187,6 @@ def _plane_display_indices(
             lo, hi = 0.0, 255.0
         return byte_processor.to_display(plane, lo, hi)
 
-    lut = imp.luts[c_idx]
     if lut.is_set and not (imp.composite and lut.min == 0.0 and lut.max == 0.0):
         lo, hi = float(lut.min), float(lut.max)
     elif imp.image_type == GRAY32:
@@ -201,28 +200,34 @@ def _plane_display_indices(
         if imp.image_type == GRAY32:
             if painted and imp.lut_update_mode < image_processor.NO_LUT_UPDATE:
                 if imp.lut_update_mode == image_processor.BLACK_AND_WHITE_LUT:
-                    fg = np.uint8(255 if prefs.black_background() else 0)
                     return np.where(
                         (plane >= imp.min_threshold) & (plane <= imp.max_threshold),
-                        fg, np.uint8(255) - fg,
+                        np.uint8(255), np.uint8(0),
                     )
                 if imp.lut_update_mode == image_processor.RED_LUT:
-                    disp = np.minimum(float_processor.to_display(plane, lo, hi), np.uint8(254))
+                    scale = 255.0 / (hi - lo) if hi != lo else float("inf")
+                    v = plane.astype(np.float64) - float(lo)
+                    np.maximum(v, 0.0, out=v)
+                    ival = float_processor.java_int(v * scale + 0.5)
+                    disp = np.clip(ival, 0, 254).astype(np.uint8)
                     disp[(plane >= imp.min_threshold) & (plane <= imp.max_threshold)] = 255
                     return disp
             return float_processor.to_display(plane, lo, hi)
 
         # GRAY16
         if painted and imp.lut_update_mode < image_processor.NO_LUT_UPDATE:
+            t1 = java_int_cast(imp.min_threshold)
+            t2 = java_int_cast(imp.max_threshold)
             if imp.lut_update_mode == image_processor.BLACK_AND_WHITE_LUT:
-                fg = np.uint8(255 if prefs.black_background() else 0)
-                return np.where(
-                    (plane >= imp.min_threshold) & (plane <= imp.max_threshold),
-                    fg, np.uint8(255) - fg,
-                )
+                return np.where((plane >= t1) & (plane <= t2), np.uint8(255), np.uint8(0))
             if imp.lut_update_mode == image_processor.RED_LUT:
-                disp = np.minimum(short_processor.to_display(plane, lo, hi), np.uint8(254))
-                disp[(plane >= imp.min_threshold) & (plane <= imp.max_threshold)] = 255
+                min2, max2 = java_int_cast(lo), java_int_cast(hi)
+                denom = max2 - min2 + 1
+                scale = 255.0 / denom if denom > 0 else 0.0
+                v = plane.astype(np.int32) - min2
+                np.clip(v, 0, None, out=v)
+                disp = np.clip((v * scale + 0.5).astype(np.int32), 0, 254).astype(np.uint8)
+                disp[(plane >= t1) & (plane <= t2)] = 255
                 return disp
         return short_processor.to_display(plane, lo, hi)
 
@@ -262,8 +267,10 @@ def _render_image_plus_rgb(imp: ImagePlus, z_idx: int, t_idx: int) -> np.ndarray
                 projection = "INVERT"
 
         h, w = int(imp.height), int(imp.width)
+        n_active = sum(1 for c in range(n_c) if active[c])
+        if n_active == 0:
+            return np.zeros((h, w, 3), dtype=np.uint8)
         if projection == "INVERT":
-            n_active = sum(1 for c in range(n_c) if active[c])
             acc = np.zeros((h, w, 3), dtype=np.int32)
             for c in range(n_c):
                 if not active[c]:

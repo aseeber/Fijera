@@ -2010,6 +2010,7 @@ def macro_to_python(macro_code: str) -> str:
     except SyntaxError:
         safe_lines: list[str] = [*list(imports), ""]
         open_blocks: list[tuple[int, bool]] = []
+        prev_block_kind: dict[int, str] = {}
         skip_deeper_than: int | None = None
         for ln in body_lines:
             stripped = ln.strip()
@@ -2026,24 +2027,37 @@ def macro_to_python(macro_code: str) -> str:
                 hdr_ind, has_body = open_blocks.pop()
                 if not has_body:
                     safe_lines.append(f"{' ' * (hdr_ind + 4)}pass")
+            for k in [k for k in prev_block_kind if k > cur_indent]:
+                del prev_block_kind[k]
             expected_indent = (open_blocks[-1][0] + 4) if open_blocks else 0
             if cur_indent > expected_indent:
                 safe_lines.append(f"{' ' * expected_indent}# {stripped}")
                 continue
             is_header = stripped.endswith(":")
-            is_clause = bool(re.match(r"^(?:elif\b|else\s*:|except\b|finally\s*:)", stripped))
+            m_clause = re.match(r"^(elif\b|else\s*:|except\b|finally\s*:)", stripped)
+            clause_kw = m_clause.group(1).split(":")[0].strip() if m_clause else None
             valid = False
             if is_header:
-                probe = (
-                    f"if True:\n    pass\n{stripped}\n    pass\n"
-                    if is_clause
-                    else f"{stripped}\n    pass\n"
-                )
-                try:
-                    ast.parse(probe)
-                    valid = True
-                except SyntaxError:
-                    valid = False
+                prev_kind = prev_block_kind.get(cur_indent)
+                if clause_kw is not None:
+                    if clause_kw == "elif" and prev_kind == "if":
+                        probe = f"if True:\n    pass\n{stripped}\n    pass\n"
+                    elif clause_kw == "else" and prev_kind in ("if", "loop", "except"):
+                        probe = f"if True:\n    pass\n{stripped}\n    pass\n"
+                    elif clause_kw == "except" and prev_kind in ("try", "except"):
+                        probe = f"try:\n    pass\n{stripped}\n    pass\n"
+                    elif clause_kw == "finally" and prev_kind in ("try", "except", "try_else"):
+                        probe = f"try:\n    pass\n{stripped}\n    pass\n"
+                    else:
+                        probe = None
+                else:
+                    probe = f"{stripped}\n    pass\n"
+                if probe is not None:
+                    try:
+                        ast.parse(probe)
+                        valid = True
+                    except SyntaxError:
+                        valid = False
             else:
                 try:
                     ast.parse(stripped)
@@ -2051,15 +2065,31 @@ def macro_to_python(macro_code: str) -> str:
                 except SyntaxError:
                     valid = False
             if valid:
-                if open_blocks and not is_clause:
+                if open_blocks and clause_kw is None:
                     open_blocks[-1] = (open_blocks[-1][0], True)
                 safe_lines.append(ln)
                 if is_header:
                     open_blocks.append((cur_indent, False))
+                    if re.match(r"^(?:if|elif)\b", stripped):
+                        prev_block_kind[cur_indent] = "if"
+                    elif re.match(r"^(?:for|while)\b", stripped):
+                        prev_block_kind[cur_indent] = "loop"
+                    elif re.match(r"^try\s*:", stripped):
+                        prev_block_kind[cur_indent] = "try"
+                    elif re.match(r"^except\b", stripped):
+                        prev_block_kind[cur_indent] = "except"
+                    elif clause_kw == "else" and prev_block_kind.get(cur_indent) == "except":
+                        prev_block_kind[cur_indent] = "try_else"
+                    else:
+                        prev_block_kind.pop(cur_indent, None)
+                else:
+                    prev_block_kind.pop(cur_indent, None)
             else:
                 safe_lines.append(f"{' ' * cur_indent}# {stripped}")
                 if is_header:
                     skip_deeper_than = cur_indent
+                    if clause_kw is None or clause_kw in ("else", "finally"):
+                        prev_block_kind.pop(cur_indent, None)
         while open_blocks:
             hdr_ind, has_body = open_blocks.pop()
             if not has_body:

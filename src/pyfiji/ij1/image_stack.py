@@ -554,8 +554,7 @@ class Stack:
             shift = 16 - 8 * channel if channel in (0, 1, 2) else 0
             mask = np.uint32(0xFFFFFFFF ^ (255 << shift))
         elif bits == 24:                                               # :566-571
-            converted = (float_processor.java_int(block)
-                         & 0xFFFFFFFF).astype(np.uint32)
+            converted = float_processor.java_int(block).astype(np.uint32)
         elif bits != 32:                                               # :537-557
             ceiling = np.float32(255.0 if bits == 8 else 65535.0)
             clamped = np.where(block > ceiling, ceiling,

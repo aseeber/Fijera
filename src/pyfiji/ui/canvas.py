@@ -219,7 +219,7 @@ class Canvas(QWidget):
             if cm is not None and not cm.is_default():
                 pal = cm.palette
                 if cm.is_grayscale():
-                    disp = np.ascontiguousarray(pal[disp, 0])
+                    disp = np.ascontiguousarray(pal[np.clip(disp, 0, len(pal) - 1), 0])
                     self._disp = disp
                     self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
                                         QIMAGE_FORMAT[color_model])

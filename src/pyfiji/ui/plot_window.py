@@ -336,6 +336,13 @@ def _attach_panel(payload) -> None:
         if not shiboken6.isValid(existing_win):
             box["panel"] = None
             return
+        stale = [s for s in existing_win.selectors if isinstance(s, PlotWindowWidget)]
+        for old in stale:
+            existing_win.selectors.remove(old)
+            if shiboken6.isValid(old):
+                old.cleanup()
+                old.hide()
+                old.deleteLater()
         panel = PlotWindowWidget(window, existing_win)
         panel.adjustSize()
         existing_win.selectors.append(panel)
