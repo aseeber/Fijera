@@ -154,6 +154,11 @@ def test_category_markers_pass_strict_markers_and_w_error_in_subprocess(
     sub_tmp = tmp_path / "_tmp"
     sub_tmp.mkdir()
     basetemp = tmp_path / "_bt"
+    # Copy `pyproject.toml` beside `probe` so `-c` and `--rootdir` share the same
+    # drive/directory (on Windows, a cross-drive `-c F:\...\pyproject.toml` with
+    # `probe` on `C:\...\Temp` causes pytest to scan the shared temp directory).
+    local_cfg = tmp_path / "pyproject.toml"
+    shutil.copy2(REPO / "pyproject.toml", local_cfg)
     env = test_helpers.worktree_subprocess_env(
         {"TEMP": str(sub_tmp), "TMP": str(sub_tmp), "TMPDIR": str(sub_tmp)}
     )
@@ -162,13 +167,16 @@ def test_category_markers_pass_strict_markers_and_w_error_in_subprocess(
         "root = pathlib.Path(sys.argv[1]); "
         "sys.path.insert(0, str(root / 'tests')); "
         "raise SystemExit(pytest.main(["
-        "'-q', '-p', 'no:cacheprovider', '-c', str(root / 'pyproject.toml'), "
+        "'-q', '-p', 'no:cacheprovider', '-c', sys.argv[5], "
         "'--rootdir', sys.argv[3], '--basetemp', sys.argv[4], "
         "'--strict-markers', '-W', 'error', '-p', 'conftest', '--noconftest', "
         "sys.argv[2]]))"
     )
     proc = subprocess.run(
-        [sys.executable, "-c", runner, str(REPO), str(probe), str(tmp_path), str(basetemp)],
+        [
+            sys.executable, "-c", runner,
+            str(REPO), str(probe), str(tmp_path), str(basetemp), str(local_cfg),
+        ],
         cwd=str(tmp_path),
         env=env,
         capture_output=True,
@@ -185,7 +193,10 @@ def test_category_markers_pass_strict_markers_and_w_error_in_subprocess(
     )
     basetemp_sel = tmp_path / "_bt_sel"
     proc_sel = subprocess.run(
-        [sys.executable, "-c", runner_select, str(REPO), str(probe), str(tmp_path), str(basetemp_sel)],
+        [
+            sys.executable, "-c", runner_select,
+            str(REPO), str(probe), str(tmp_path), str(basetemp_sel), str(local_cfg),
+        ],
         cwd=str(tmp_path),
         env=env,
         capture_output=True,
