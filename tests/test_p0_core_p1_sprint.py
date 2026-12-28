@@ -791,10 +791,12 @@ def test_src_ij_in_place_filters_constructors_luts_and_fijera_api_unwrap(tmp_pat
     finally:
         raw_comp.win = None
 
-    # ChannelSplitter.getChannel returns ij.ImageStack.
+    # ChannelSplitter.getChannel returns ij.ImageStack, and ImageStack() is idempotent.
     ch_stk = ChannelSplitter.getChannel(wrapped_comp, 2)
     assert isinstance(ch_stk, ij.ImageStack)
     assert ch_stk.getSize() == 1
+    assert isinstance(ij.ImageStack(ch_stk), ij.ImageStack)
+    assert ij.ImageStack(ch_stk).getSize() == 1
 
     # fijera.api unwraps ij._Wrapper._inner cleanly.
     arr_np = fijera.api.to_numpy(imp_from_ip)

@@ -70,6 +70,9 @@ class ImageStack(_Wrapper):
     """camelCase facade over ``pyfiji.ij1.image_stack.Stack``."""
 
     def __init__(self, *args: Any) -> None:
+        if len(args) == 1 and isinstance(args[0], ImageStack):
+            super().__init__(args[0]._inner)
+            return
         if len(args) == 1 and isinstance(args[0], _ij1_stack.Stack):
             super().__init__(args[0])
             return
