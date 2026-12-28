@@ -30,6 +30,7 @@ from pyfiji.ij1 import (
     image_processor as _ij1_iproc,
     image_stack as _ij1_stack,
     interpreter as _ij1_interp,
+    lut as _ij1_lut,
     macro as _ij1_macro,
     macro_runner as _ij1_macro_runner,
     opener as _ij1_opener,
@@ -49,11 +50,20 @@ _DISPLAY_MODES = {
 }
 
 
-def _wrap_processor(plane: Any):
+def _wrap_processor(plane: Any, imp: Any = None, slice_index: int | None = None):
     """Wrap a ``pyfiji.ij1.image_processor.Plane`` in its ``ij.process`` camelCase facade."""
     if plane is None:
         return None
-    return _ij_wrap_processor(plane)
+    proc = _ij_wrap_processor(plane)
+    if imp is not None:
+        proc._imp = imp
+        inner_imp = unwrap(imp)
+        if inner_imp is not None and inner_imp.is_threshold():
+            proc._min_threshold = float(inner_imp.min_threshold)
+            proc._max_threshold = float(inner_imp.max_threshold)
+    if slice_index is not None:
+        proc._slice_index = slice_index
+    return proc
 
 
 class ImageStack(_Wrapper):
@@ -275,15 +285,50 @@ class ImagePlus(_Wrapper):
             if isinstance(arg, (str, os.PathLike)):
                 super().__init__(_ij1_ip.ImagePlus.from_path_or_url(os.fspath(arg)))
                 return
-        if len(args) == 2 and isinstance(args[1], np.ndarray):
-            super().__init__(_ij1_ip.ImagePlus.from_array(args[0], args[1], **kwargs))
-            return
+        if len(args) == 2:
+            title, payload = args
+            inner = unwrap(payload)
+            if isinstance(inner, np.ndarray):
+                super().__init__(_ij1_ip.ImagePlus.from_array(title, inner, **kwargs))
+                return
+            if isinstance(inner, _ij1_iproc.Plane):
+                arr = inner.pixels.reshape(1, 1, 1, inner.height, inner.width)
+                luts = [_ij1_lut.Lut(inner.palette)] if inner.palette is not None else None
+                imp = _ij1_ip.ImagePlus(
+                    title,
+                    _ij1_ip.ArrayPlanes(arr),
+                    image_type=inner.image_type,
+                    luts=luts,
+                    **kwargs,
+                )
+                if inner.dmin is not None and inner.dmax is not None:
+                    imp.set_display_range(inner.dmin, inner.dmax)
+                min_t = getattr(payload, "_min_threshold", _ij1_ip.NO_THRESHOLD)
+                max_t = getattr(payload, "_max_threshold", _ij1_ip.NO_THRESHOLD)
+                if min_t != _ij1_ip.NO_THRESHOLD:
+                    imp.set_threshold(min_t, max_t, _ij1_iproc.NO_LUT_UPDATE)
+                super().__init__(imp)
+                if hasattr(payload, "_imp") and payload._imp is None:
+                    payload._imp = self
+                return
+            if isinstance(inner, _ij1_stack.Stack):
+                super().__init__(_ij1_stack.image_of(title, inner))
+                return
+            if isinstance(inner, _ij1_ip.PlaneSource):
+                image_type = kwargs.pop("image_type", None)
+                if image_type is None and isinstance(inner, _ij1_vstack.VirtualStack):
+                    image_type = inner.image_type_tag
+                imp = _ij1_ip.ImagePlus(title, inner, image_type=image_type, **kwargs)
+                if isinstance(inner, _ij1_vstack.VirtualStack):
+                    imp.set_has_stack()
+                super().__init__(imp)
+                return
         if len(args) >= 2:
             super().__init__(_ij1_ip.ImagePlus(*args, **kwargs))
             return
         raise TypeError(
-            "ImagePlus takes (title, np.ndarray), (path_or_url), (pyfiji ImagePlus), "
-            "or (title, planes, ...)"
+            "ImagePlus takes (title, np.ndarray | ImageProcessor | ImageStack), "
+            "(path_or_url), (pyfiji ImagePlus), or (title, planes, ...)"
         )
 
     def __enter__(self) -> ImagePlus:
@@ -556,10 +601,14 @@ class ImagePlus(_Wrapper):
             self._inner.set_title(title_or_stack)
 
     def getProcessor(self):
-        return _wrap_processor(self._inner.processor())
+        return _wrap_processor(
+            self._inner.processor(), imp=self, slice_index=self._inner.current_slice
+        )
 
     def getChannelProcessor(self):
-        return _wrap_processor(self._inner.processor())
+        return _wrap_processor(
+            self._inner.processor(), imp=self, slice_index=self._inner.current_slice
+        )
 
     def setProcessor(self, title_or_ip: Any, ip: Any = None) -> None:
         if ip is None:
@@ -576,7 +625,21 @@ class ImagePlus(_Wrapper):
         return self._inner.original_file_info
 
     def setLut(self, lut: Any) -> None:
-        self._inner.color_model = lut
+        inner_lut = unwrap(lut)
+        if self._inner.composite:
+            _ij1_composite.set_current_channel_lut(self._inner, inner_lut)
+            if self._inner.win is not None:
+                self._inner.color_model = self._inner.luts[self._inner.position[0] - 1]
+            return
+        existing = self._inner.luts[0]
+        self._inner.color_model = inner_lut
+        if inner_lut is not None:
+            if inner_lut.is_set and not (inner_lut.min == 0.0 and inner_lut.max == 0.0):
+                self._inner.luts[0] = inner_lut.copy()
+            else:
+                self._inner.luts[0] = _ij1_lut.Lut(
+                    inner_lut.palette, existing.min, existing.max
+                )
 
     def getLuts(self):
         return self._inner.get_luts()
@@ -631,13 +694,26 @@ class CompositeImage(ImagePlus):
         return _ij1_composite.get_channel_lut(self._inner, channel)
 
     def setChannelLut(self, lut: Any, channel: int | None = None) -> None:
-        _ij1_composite.set_channel_lut(self._inner, lut, channel)
+        inner_lut = unwrap(lut)
+        if channel is None:
+            _ij1_composite.set_current_channel_lut(self._inner, inner_lut)
+        else:
+            _ij1_composite.set_channel_lut(self._inner, inner_lut, channel)
+
+    def setLut(self, lut: Any) -> None:
+        self.setChannelLut(lut)
 
     def getChannelProcessor(self, c: int | None = None):
         if c is None:
-            return _wrap_processor(self._inner.processor())
+            return _wrap_processor(
+                self._inner.processor(), imp=self, slice_index=self._inner.current_slice
+            )
         _, z, t = self._inner.position
-        return _wrap_processor(self._inner.processor(c=c, z=z, t=t))
+        return _wrap_processor(
+            self._inner.processor(c=c, z=z, t=t),
+            imp=self,
+            slice_index=self._inner.stack_index(c, z, t),
+        )
 
     def getActiveChannels(self) -> list[bool]:
         return _ij1_composite.get_active_channels(self._inner)

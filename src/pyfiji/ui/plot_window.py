@@ -10,10 +10,13 @@ imports `PySide6` (ADR 0002).
 """
 from __future__ import annotations
 
+import threading
+
 import shiboken6
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QAction, QFont, QGuiApplication
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -25,6 +28,14 @@ from PySide6.QtWidgets import (
 from pyfiji.ij1 import plot_window
 from pyfiji.ui import theme
 from pyfiji.ui.image_window import ImageWindow
+
+_bridge = None
+
+
+class _PlotWindowBridge(QObject):
+    """Thread-safe signal bridge attaching `PlotWindowWidget` onto the GUI thread."""
+
+    attach_requested = Signal(object)
 
 
 def _copy_to_clipboard(text: str) -> None:
@@ -318,8 +329,38 @@ class PlotWindow(ImageWindow):
         super()._dispose()
 
 
+def _attach_panel(payload) -> None:
+    """GUI-thread end for attaching `PlotWindowWidget` to an existing `ImageWindow`."""
+    window, existing_win, box = payload
+    try:
+        if not shiboken6.isValid(existing_win):
+            box["panel"] = None
+            return
+        panel = PlotWindowWidget(window, existing_win)
+        panel.adjustSize()
+        existing_win.selectors.append(panel)
+        existing_win.IS_HISTOGRAM_OR_PLOT_WINDOW = True
+        from pyfiji.ij1 import image_window as iw
+
+        existing_win.set_slider_height(
+            iw.slider_height([s.height() for s in existing_win.selectors])
+        )
+        existing_win._place()
+        panel.show()
+        box["panel"] = panel
+    except BaseException as exc:
+        box["error"] = exc
+    finally:
+        box["done"].set()
+
+
 def install(main_window=None):
     """Install `plot_window.show_listener` and `plot_window.copy_text_listener`."""
+    global _bridge
+    if QApplication.instance() is not None and (_bridge is None or not shiboken6.isValid(_bridge)):
+        _bridge = _PlotWindowBridge()
+        _bridge.attach_requested.connect(_attach_panel)
+
     def _show(window: plot_window.PlotWindow):
         if plot_window.copy_text_listener is None:
             plot_window.copy_text_listener = _copy_to_clipboard
@@ -329,15 +370,19 @@ def install(main_window=None):
             and hasattr(existing_win, "selectors")
             and hasattr(existing_win, "set_slider_height")
         ):
-            panel = PlotWindowWidget(window, existing_win)
-            panel.adjustSize()
-            existing_win.selectors.append(panel)
-            existing_win.IS_HISTOGRAM_OR_PLOT_WINDOW = True
-            from pyfiji.ij1 import image_window as iw
-
-            existing_win.set_slider_height(panel.height() + iw.VGAP)
-            existing_win._place()
-            return panel
+            box = {"done": threading.Event(), "panel": None, "error": None}
+            if (
+                _bridge is not None
+                and shiboken6.isValid(_bridge)
+                and QApplication.instance() is not None
+            ):
+                _bridge.attach_requested.emit((window, existing_win, box))
+                box["done"].wait()
+            else:
+                _attach_panel((window, existing_win, box))
+            if box["error"] is not None:
+                raise box["error"]
+            return box["panel"]
         if main_window is not None and hasattr(main_window, "_show_image"):
             return main_window._show_image(
                 window.imp, factory=lambda app, _imp: PlotWindow(app, window)

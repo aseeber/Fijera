@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ij._wrap import _Wrapper, unwrap, wrap_imp
+from ij._wrap import _Wrapper, unwrap, wrap_imp, wrap_stack
 from ij.plugin import filter, frame
 from pyfiji.ij1 import (
     channel_splitter as _ij1_cs,
@@ -144,10 +144,10 @@ class ChannelSplitter(_Wrapper):
     def getChannel(imp: Any, c: int) -> Any:
         """Return channel ``c`` as a stack — ImageJ's ``getChannel`` returns an
         ``ImageStack``, not an ``ImagePlus`` (ChannelSplitter.java:100)."""
-        return _ij1_cs.get_channel(unwrap(imp), c)
+        return wrap_stack(_ij1_cs.get_channel(unwrap(imp), c))
 
     def splitRGB(self, imp: Any) -> Any:
-        return self._inner.split_rgb(unwrap(imp))
+        return [wrap_imp(c) for c in self._inner.split_rgb(unwrap(imp))]
 
 
 class RGBStackMerge(_Wrapper):

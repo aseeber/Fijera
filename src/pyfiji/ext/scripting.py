@@ -491,7 +491,7 @@ def run_fiji_python(
             else:
                 ns[name] = None
 
-        compiled = compile(code, "<fiji-script>", "exec")
+        compiled = compile(code, str(ns.get("__file__", "<fiji-script>")), "exec")
         exec(compiled, ns)
     finally:
         for parent_mod, attr_name, orig_val in saved_parent_attrs:
@@ -514,6 +514,101 @@ def run_fiji_python(
         for k, v in ns.items()
         if k not in skip_names and not k.startswith("__") and not isinstance(v, types.ModuleType)
     }
+
+
+def _ij_script_globals() -> dict[str, Any]:
+    """Return canonical ``ij.*`` bindings for Recorder Python mode and ``.py`` scripts."""
+    import ij
+    from ij import (
+        gui as ij_gui,
+        io as ij_io,
+        measure as ij_measure,
+        plugin as ij_plugin,
+        process as ij_process,
+    )
+    from ij._wrap import wrap_imp
+    from ij.plugin import filter as ij_filter, frame as ij_frame
+
+    bindings: dict[str, Any] = {
+        "IJ": ij.IJ,
+        "WindowManager": ij.WindowManager,
+        "ImagePlus": ij.ImagePlus,
+        "CompositeImage": ij.CompositeImage,
+        "ImageStack": ij.ImageStack,
+        "VirtualStack": ij.VirtualStack,
+        "Prefs": ij.Prefs,
+        "Roi": ij_gui.Roi,
+        "OvalRoi": ij_gui.OvalRoi,
+        "PolygonRoi": ij_gui.PolygonRoi,
+        "Line": ij_gui.Line,
+        "PointRoi": ij_gui.PointRoi,
+        "ShapeRoi": ij_gui.ShapeRoi,
+        "TextRoi": ij_gui.TextRoi,
+        "Arrow": ij_gui.Arrow,
+        "Overlay": ij_gui.Overlay,
+        "GenericDialog": ij_gui.GenericDialog,
+        "Plot": ij_gui.Plot,
+        "ProfilePlot": ij_gui.ProfilePlot,
+        "Wand": ij_gui.Wand,
+        "RoiManager": ij_frame.RoiManager,
+        "ResultsTable": ij_measure.ResultsTable,
+        "Calibration": ij_measure.Calibration,
+        "Measurements": ij_measure.Measurements,
+        "FileSaver": ij_io.FileSaver,
+        "Opener": ij_io.Opener,
+        "OpenDialog": ij_io.OpenDialog,
+        "SaveDialog": ij_io.SaveDialog,
+        "DirectoryChooser": ij_io.DirectoryChooser,
+        "ByteProcessor": ij_process.ByteProcessor,
+        "ShortProcessor": ij_process.ShortProcessor,
+        "FloatProcessor": ij_process.FloatProcessor,
+        "ColorProcessor": ij_process.ColorProcessor,
+        "ImageProcessor": ij_process.ImageProcessor,
+        "LUT": ij_process.LUT,
+        "AutoThresholder": ij_process.AutoThresholder,
+        "Blitter": ij_process.Blitter,
+        "FloodFiller": ij_process.FloodFiller,
+        "ImageStatistics": ij_process.ImageStatistics,
+        "StackStatistics": ij_process.StackStatistics,
+        "Duplicator": ij_plugin.Duplicator,
+        "ZProjector": ij_plugin.ZProjector,
+        "ChannelSplitter": ij_plugin.ChannelSplitter,
+        "RGBStackMerge": ij_plugin.RGBStackMerge,
+        "ImageCalculator": ij_plugin.ImageCalculator,
+        "Concatenator": ij_plugin.Concatenator,
+        "FolderOpener": ij_plugin.FolderOpener,
+        "HyperStackConverter": ij_plugin.HyperStackConverter,
+        "MontageMaker": ij_plugin.MontageMaker,
+        "GaussianBlur": ij_filter.GaussianBlur,
+        "RankFilters": ij_filter.RankFilters,
+        "EDM": ij_filter.EDM,
+        "MaximumFinder": ij_filter.MaximumFinder,
+        "BackgroundSubtracter": ij_filter.BackgroundSubtracter,
+        "Convolver": ij_filter.Convolver,
+        "ParticleAnalyzer": ij_filter.ParticleAnalyzer,
+        "Analyzer": ij_filter.Analyzer,
+    }
+    cur = WindowManager.current_image
+    if cur is not None:
+        bindings["imp"] = wrap_imp(cur)
+    return bindings
+
+
+def _run_macro_runner_python(script: str, arg: str, filename: str) -> str | None:
+    """Layer-B executor backing ``Macro_Runner.run_python`` via ``python_runner_listener``."""
+    extra = _ij_script_globals()
+    extra["__file__"] = filename
+    ns = run_fiji_python(script, arg=arg, extra_globals=extra)
+    result = ns.get("result")
+    return str(result) if result is not None else None
+
+
+def install(menus=None) -> list[str]:
+    """Install the Layer-B Python script runner hook on ``pyfiji.ij1.macro_runner``."""
+    from pyfiji.ij1 import macro_runner
+
+    macro_runner.python_runner_listener = _run_macro_runner_python
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -1209,8 +1304,35 @@ def _translate_expr(expr: str) -> str:
         lambda a: f"str({a[0]}).zfill(int({a[1]}))" if len(a) >= 2 else "''",
     )
 
-    # Ext.<fn>(...) inside expressions
-    masked = re.sub(r"\bExt\.([A-Za-z_]\w*)\([^()]*\)", r"None  # Ext.\1", masked)
+    masked = _rewrite_expr_call(
+        masked,
+        "is",
+        lambda a: (
+            "(IJ.run_macro('return \"\" + is(\"' + str("
+            + a[0]
+            + ").replace('\"', '\\\\\"') + '\");') == '1')"
+            if a
+            else "False"
+        ),
+    )
+
+    # Ext.<fn>(...) inside expressions (never emit `#` inside an expression, which
+    # would comment out closing parentheses of enclosing calls like `parseInt(Ext.foo())`).
+    while True:
+        ext_m = re.search(r"\bExt\.[A-Za-z_]\w*\s*\(", masked)
+        if not ext_m:
+            break
+        depth = 1
+        k = ext_m.end()
+        while k < len(masked) and depth > 0:
+            if masked[k] == "(":
+                depth += 1
+            elif masked[k] == ")":
+                depth -= 1
+            k += 1
+        if depth != 0:
+            break
+        masked = masked[: ext_m.start()] + "None" + masked[k:]
 
     # String + number concatenation helper when `+` joins a `__STR_k__` with a non-string expr
     if "__STR_" in masked and "+" in masked:
@@ -1645,7 +1767,7 @@ def _translate_for_header(header: str) -> tuple[str | None, str, str | None]:
 
     # Recognize `i = 0; i < N; i++` -> `for i in range(0, int(N)):`
     m_init = re.match(r"^(?:var\s+)?([A-Za-z_]\w*)\s*=\s*(.+)$", init_s)
-    m_cond = re.match(r"^([A-Za-z_]\w*)\s*(<|<=)\s*(.+)$", cond_s)
+    m_cond = re.match(r"^([A-Za-z_]\w*)\s*(<=|<)\s*(.+)$", cond_s)
     m_step = re.match(r"^(?:\+\+([A-Za-z_]\w*)|([A-Za-z_]\w*)\+\+|([A-Za-z_]\w*)\s*\+=\s*1)$", step_s)
     if m_init and m_cond and m_step:
         v1 = m_init.group(1)
@@ -1882,18 +2004,71 @@ def macro_to_python(macro_code: str) -> str:
     if not full_code.endswith("\n"):
         full_code += "\n"
 
-    # Guarantee ast.parse succeeds
+    # Guarantee ast.parse succeeds without breaking compound headers or indentation
     try:
         ast.parse(full_code)
     except SyntaxError:
-        safe_lines = [*list(imports), ""]
+        safe_lines: list[str] = [*list(imports), ""]
+        open_blocks: list[tuple[int, bool]] = []
+        skip_deeper_than: int | None = None
         for ln in body_lines:
-            try:
-                ast.parse(ln.lstrip())
+            stripped = ln.strip()
+            if not stripped or stripped.startswith("#"):
                 safe_lines.append(ln)
-            except SyntaxError:
-                safe_lines.append(f"# {ln}")
+                continue
+            cur_indent = len(ln) - len(ln.lstrip(" "))
+            if skip_deeper_than is not None:
+                if cur_indent > skip_deeper_than:
+                    safe_lines.append(f"{' ' * cur_indent}# {stripped}")
+                    continue
+                skip_deeper_than = None
+            while open_blocks and cur_indent <= open_blocks[-1][0]:
+                hdr_ind, has_body = open_blocks.pop()
+                if not has_body:
+                    safe_lines.append(f"{' ' * (hdr_ind + 4)}pass")
+            expected_indent = (open_blocks[-1][0] + 4) if open_blocks else 0
+            if cur_indent > expected_indent:
+                safe_lines.append(f"{' ' * expected_indent}# {stripped}")
+                continue
+            is_header = stripped.endswith(":")
+            is_clause = bool(re.match(r"^(?:elif\b|else\s*:|except\b|finally\s*:)", stripped))
+            valid = False
+            if is_header:
+                probe = (
+                    f"if True:\n    pass\n{stripped}\n    pass\n"
+                    if is_clause
+                    else f"{stripped}\n    pass\n"
+                )
+                try:
+                    ast.parse(probe)
+                    valid = True
+                except SyntaxError:
+                    valid = False
+            else:
+                try:
+                    ast.parse(stripped)
+                    valid = True
+                except SyntaxError:
+                    valid = False
+            if valid:
+                if open_blocks and not is_clause:
+                    open_blocks[-1] = (open_blocks[-1][0], True)
+                safe_lines.append(ln)
+                if is_header:
+                    open_blocks.append((cur_indent, False))
+            else:
+                safe_lines.append(f"{' ' * cur_indent}# {stripped}")
+                if is_header:
+                    skip_deeper_than = cur_indent
+        while open_blocks:
+            hdr_ind, has_body = open_blocks.pop()
+            if not has_body:
+                safe_lines.append(f"{' ' * (hdr_ind + 4)}pass")
         full_code = "\n".join(safe_lines) + "\n"
-        ast.parse(full_code)
+        try:
+            ast.parse(full_code)
+        except SyntaxError:
+            full_code = "\n".join([*list(imports), "", *(f"# {ln}" for ln in body_lines)]) + "\n"
+            ast.parse(full_code)
 
     return full_code

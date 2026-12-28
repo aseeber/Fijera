@@ -54,10 +54,14 @@ def set_pixels_from_float(pixels32):
     and they exist because #86's transcription pass found the first fourteen pairs had no
     16-bit destination against a 32-bit source.
     """
-    value = float_processor.java_float(np.asarray(pixels32)) + np.float32(0.5)   # :1246
-    value = np.where(value < np.float32(0), np.float32(0), value)                # :1247
-    value = np.where(value > np.float32(65535), np.float32(65535), value)        # :1248
-    return (float_processor.java_int(value) & 0xFFFF).astype(np.uint16)          # :1249
+    value = np.add(float_processor.java_float(np.asarray(pixels32)), np.float32(0.5))  # :1246
+    if not isinstance(value, np.ndarray):
+        value = np.array(value, dtype=np.float32)
+    np.clip(value, np.float32(0), np.float32(65535), out=value)                        # :1247-1248
+    nans = np.isnan(value)
+    if nans.any():
+        value[nans] = np.float32(0)
+    return value.astype(np.uint16)                                                     # :1249
 
 
 def copy_bits(dst, src, xloc, yloc, mode):

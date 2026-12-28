@@ -5279,7 +5279,7 @@ class Functions:
 
     def call(self) -> str | None:
         """`Functions.call()`, `Functions.java:4607-4689` — explicit `if/elif` static dispatch."""
-        from pyfiji.ij1 import browser_launcher, imagej, macro, prefs, toolbar
+        from pyfiji.ij1 import browser_launcher, ij, imagej, macro, prefs, toolbar
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter
         from pyfiji.ij1.window_manager import WindowManager
@@ -5330,7 +5330,7 @@ class Functions:
                 IJ.error(args[0], args[1])
                 return None
             if method_name in ("getDirectory", "getDir") and n == 1:
-                return _fmt(IJ.get_directory(args[0]))
+                return _fmt(ij.get_directory(args[0]))
             if method_name == "run" and n == 1:
                 IJ.run(args[0])
                 return None

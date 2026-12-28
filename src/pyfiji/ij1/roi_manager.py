@@ -3358,8 +3358,8 @@ class RoiManager:
                 return                                            # :1341
             indexes = self.get_indexes()                          # :1342
             n = len(indexes)                                      # :1343
-            default_dir = IJ.get_directory("downloads") or ""
-            directory_val = prefs.get(MULTI_CROP_DIR, default_dir + "stack/")  # :1344
+            default_dir = ij_module.get_directory("downloads") or ""
+            directory_val = prefs.get_string(MULTI_CROP_DIR) or (default_dir + "stack/")  # :1344
             formats = ["tif", "png", "jpg"]                       # :1345
             gd = GenericDialog("Multi Crop")                      # :1346
             gd.set_insets(5, 0, 0)                                # :1347
@@ -3373,8 +3373,8 @@ class RoiManager:
             gd.show_dialog()                                      # :1354
             if gd.was_canceled:                                   # :1355
                 return                                            # :1356
-            directory_val = IJ.add_separator(gd.get_next_string())  # :1357-1358
-            prefs.set(MULTI_CROP_DIR, directory_val)              # :1359
+            directory_val = ij_module.add_separator(gd.get_next_string())  # :1357-1358
+            prefs.set_string(MULTI_CROP_DIR, directory_val)       # :1359
             self.multi_crop_format_index = gd.get_next_choice_index()  # :1360
             fmt = formats[self.multi_crop_format_index]           # :1361
             self.multi_crop_show = gd.get_next_boolean()          # :1362

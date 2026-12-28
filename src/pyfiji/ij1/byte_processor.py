@@ -115,12 +115,16 @@ def set_pixels_from_float(pixels32):
     becomes 255 where the conversion would have mapped the window's top to 255. Two ways
     for a float to become a byte, in the same class, four hundred lines apart.
     """
-    value = float_processor.java_float(np.asarray(pixels32)) + np.float32(0.5)   # :1274
-    value = np.where(value < np.float32(0), np.float32(0), value)                # :1275
-    value = np.where(value > np.float32(255), np.float32(255), value)            # :1276
-    # `(byte)` of a float is `(int)` then the low eight bits; every value is now in
-    # 0..255, so `java_int` and a mask agree — and `java_int` is what says NaN is 0.
-    return (float_processor.java_int(value) & 0xFF).astype(np.uint8)             # :1277
+    value = np.add(float_processor.java_float(np.asarray(pixels32)), np.float32(0.5))  # :1274
+    if not isinstance(value, np.ndarray):
+        value = np.array(value, dtype=np.float32)
+    np.clip(value, np.float32(0), np.float32(255), out=value)                          # :1275-1276
+    nans = np.isnan(value)
+    if nans.any():
+        value[nans] = np.float32(0)
+    # Every value is now finite in 0..255 (with NaN zeroed as Java `(int)` does), so a
+    # direct float32 -> uint8 truncation is bit-exact and avoids float64/int64 copies.
+    return value.astype(np.uint8)                                                      # :1277
 
 
 def is_binary(pixels):

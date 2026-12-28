@@ -98,12 +98,14 @@ plugins:
 """
 from __future__ import annotations
 
+import functools
 import importlib
 import math
 import os
 import pathlib
 import sys
 import time
+import types
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, cast
 
@@ -384,8 +386,40 @@ __all__ = [
 ]
 
 
+def _is_ij_wrapper(obj: Any) -> bool:
+    """Return True when ``obj`` is an ``ij.*`` camelCase ``_Wrapper`` facade."""
+    mod = type(obj).__module__
+    return (mod == "ij" or mod.startswith("ij.")) and hasattr(obj, "_inner")
+
+
+def _unwrap_ij(obj: Any) -> Any:
+    """Return the underlying ``pyfiji.ij1`` object for an ``ij.*`` facade, else ``obj``."""
+    return obj._inner if _is_ij_wrapper(obj) else obj
+
+
+def _unwrap_ij_arg(obj: Any) -> Any:
+    """Unwrap ``ij.*`` facades at the public API boundary, including nested containers."""
+    if _is_ij_wrapper(obj):
+        return obj._inner
+    t = type(obj)
+    if t is list:
+        if any(_is_ij_wrapper(x) or type(x) in (list, tuple, dict) for x in obj):
+            return [_unwrap_ij_arg(x) for x in obj]
+        return obj
+    if t is tuple:
+        if any(_is_ij_wrapper(x) or type(x) in (list, tuple, dict) for x in obj):
+            return tuple(_unwrap_ij_arg(x) for x in obj)
+        return obj
+    if t is dict:
+        if any(_is_ij_wrapper(v) or type(v) in (list, tuple, dict) for v in obj.values()):
+            return {k: _unwrap_ij_arg(v) for k, v in obj.items()}
+        return obj
+    return obj
+
+
 def _planes_to_5d(imp: ImagePlus) -> np.ndarray:
     """Return the `(nT, nZ, nC, H, W)` backing array (zero-copy for `ArrayPlanes`)."""
+    imp = _unwrap_ij(imp)
     planes = imp.planes
     if isinstance(planes, ArrayPlanes):
         return planes.array
@@ -617,6 +651,7 @@ def roi_to_mask(roi: Roi | None, shape: tuple[int, int]) -> np.ndarray:
         raise ValueError(f"shape must be a 2-tuple (H, W); got {shape!r}")
     H, W = int(shape[0]), int(shape[1])
     out = np.zeros((H, W), dtype=bool)
+    roi = _unwrap_ij(roi)
     if roi is None or H <= 0 or W <= 0:
         return out
 
@@ -812,7 +847,7 @@ def open_image(
         if virtual:
             from pyfiji.ext.virtual_stack import open_virtual_zarr
 
-            imp = open_virtual_zarr(path_str, level=level_int)
+            imp = open_virtual_zarr(path_str, level=level_int, scene=selected)
         else:
             imp = readers.open_zarr(path_str, level=level_int, scene=selected)
         _maybe_record_provenance(
@@ -879,22 +914,53 @@ def open_image(
         )
         return imp
 
-    if level_int != 0:
+    if p.is_dir():
+        if level_int != 0:
+            raise ValueError(
+                f"level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs; got directory {path_str!r}"
+            )
+        if selected is not None:
+            raise ValueError(
+                f"scene/position selection is not supported for image sequence directories: {path_str!r}"
+            )
+        readers.install()
+        from pyfiji.ij1.folder_opener import FolderOpener
+
+        fo = FolderOpener()
+        fo.sort_file_names = True
+        fo.open_as_virtual_stack = bool(virtual)
+        imp = fo.run(str(p))
+        if imp is None:
+            raise FileNotFoundError(
+                f"Directory does not contain readable image files: {path_str!r}"
+            )
+        _maybe_record_provenance(
+            "open_image",
+            params={"path": path_str, "virtual": bool(virtual), "level": 0, "scene": None},
+            outputs=imp,
+            elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            images=imp,
+        )
+        return imp
+
+    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff"))
+
+    if level_int != 0 and not is_tiff:
         if virtual:
             raise ValueError(
-                f"virtual=True with level={level_int} is only supported for OME-Zarr stores; got {path_str!r}"
+                f"virtual=True with level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs; got {path_str!r}"
             )
         raise ValueError(
-            f"level={level_int} is only supported for OME-Zarr stores; got {path_str!r}"
+            f"level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs; got {path_str!r}"
         )
 
     if virtual:
         from pyfiji.ext.virtual_stack import open_virtual_tiff
 
-        imp = open_virtual_tiff(path)
+        imp = open_virtual_tiff(path, scene=selected, level=level_int)
         _maybe_record_provenance(
             "open_image",
-            params={"path": path_str, "virtual": True, "level": 0, "scene": selected},
+            params={"path": path_str, "virtual": True, "level": level_int, "scene": selected},
             outputs=imp,
             elapsed_ms=(time.perf_counter() - t0) * 1000.0,
             images=imp,
@@ -902,11 +968,15 @@ def open_image(
         return imp
 
     readers.install()
-    extra_imp = readers.open_extra(path_str, scene=selected)
+    extra_imp: ImagePlus | None
+    if is_tiff and (selected is not None or level_int != 0):
+        extra_imp = readers.open_ome_tiff_series(p, scene=selected, level=level_int)
+    else:
+        extra_imp = readers.open_extra(path_str, scene=selected)
     if extra_imp is not None:
         _maybe_record_provenance(
             "open_image",
-            params={"path": path_str, "virtual": False, "level": 0, "scene": selected},
+            params={"path": path_str, "virtual": False, "level": level_int, "scene": selected},
             outputs=extra_imp,
             elapsed_ms=(time.perf_counter() - t0) * 1000.0,
             images=extra_imp,
@@ -1164,6 +1234,7 @@ def debug_macro(
 
 
 def _require_image_plus(imp: object) -> ImagePlus:
+    imp = _unwrap_ij(imp)
     if not isinstance(imp, ImagePlus):
         raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
     return imp
@@ -1950,6 +2021,7 @@ def show_overlay(
     for item in source_rois:
         if item is None:
             continue
+        item = _unwrap_ij(item)
         if not isinstance(item, Roi):
             raise TypeError(f"Expected Roi instances or a 2D integer label array; got {type(item).__name__}")
         cloned = item.clone()
@@ -2005,6 +2077,8 @@ def export_report(
     """Write a deterministic UTF-8 JSON QUAREP-LiMi reproducibility report to `path`."""
     from pyfiji.ext.reproducibility import export_report as _export_report
 
+    if images is not None and not isinstance(images, ImagePlus):
+        images = [_unwrap_ij(item) for item in images]
     return _export_report(path, images=images, extra=extra)
 
 
@@ -4959,6 +5033,8 @@ def generate_methods_text(
     """Generate a deterministic QUAREP-LiMi-aligned Methods paragraph."""
     from pyfiji.ext.reproducibility import generate_methods_text as _generate_methods_text
 
+    if images is not None and not isinstance(images, ImagePlus):
+        images = [_unwrap_ij(item) for item in images]
     return _generate_methods_text(images=images, steps=steps, extra=extra, clock=clock)
 
 
@@ -5054,6 +5130,8 @@ def save_rois(
 ) -> pathlib.Path:
     """Save one `Roi` to `.roi` or multiple `Roi`s to a `.zip` ROI archive."""
     annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    if not isinstance(rois, Roi):
+        rois = [_unwrap_ij(r) for r in rois]
     return cast(pathlib.Path, annotations_mod.save_rois(rois, path))
 
 
@@ -5683,6 +5761,29 @@ def _ensure_display_installed() -> None:
     install_fn = getattr(mod, "install", None)
     if callable(install_fn):
         install_fn()
+
+
+_SKIP_IJ_UNWRAP = frozenset({"run_fiji_python", "register_python_extensions"})
+
+
+def _wrap_api_for_ij(fn: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(fn)
+    def _wrapped(*args: Any, **kwargs: Any) -> Any:
+        u_args = tuple(_unwrap_ij_arg(a) for a in args) if args else args
+        u_kwargs = (
+            {k: _unwrap_ij_arg(v) for k, v in kwargs.items()} if kwargs else kwargs
+        )
+        return fn(*u_args, **u_kwargs)
+
+    return _wrapped
+
+
+for _api_name in __all__:
+    if _api_name in _SKIP_IJ_UNWRAP:
+        continue
+    _api_obj = globals().get(_api_name)
+    if isinstance(_api_obj, types.FunctionType):
+        globals()[_api_name] = _wrap_api_for_ij(_api_obj)
 
 
 _ensure_display_installed()

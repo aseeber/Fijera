@@ -131,7 +131,8 @@ def run_modeless(dlg: Ij1HtmlDialog) -> None:
 def _open(payload) -> None:
     d, box = payload
     try:
-        dlg = Ij1HtmlDialog(d, _parent)
+        parent = _parent if (_parent is not None and shiboken6.isValid(_parent)) else None
+        dlg = Ij1HtmlDialog(d, parent)
         center_on_imagej_screen(dlg)
         if d.modal:
             d.disposer = dlg.accept
@@ -139,29 +140,33 @@ def _open(payload) -> None:
         else:
             d.disposer = dlg.close
             _ACTIVE_DIALOGS.append(dlg)
-            dlg.finished.connect(lambda _code, w=dlg: _ACTIVE_DIALOGS.remove(w) if w in _ACTIVE_DIALOGS else None)
+            dlg.finished.connect(
+                lambda _code, w=dlg: _ACTIVE_DIALOGS.remove(w) if w in _ACTIVE_DIALOGS else None
+            )
             run_modeless(dlg)
-        box["done"].set()
-    except Exception:
+    except BaseException as exc:
         d.dispose()
+        box["error"] = exc
+    finally:
         box["done"].set()
-        raise
 
 
 def _show(d: html_dialog.HTMLDialog) -> None:
-    box = {"done": threading.Event()}
-    if _bridge is not None and QApplication.instance() is not None:
+    box = {"done": threading.Event(), "error": None}
+    if _bridge is not None and shiboken6.isValid(_bridge) and QApplication.instance() is not None:
         _bridge.open_requested.emit((d, box))
         box["done"].wait()
     else:
         _open((d, box))
+    if box["error"] is not None:
+        raise box["error"]
 
 
 def install(main_window=None) -> None:
     """Point `ij1/html_dialog.show_listener` at this Qt module."""
     global _parent, _bridge
     _parent = main_window
-    if _bridge is None:
+    if _bridge is None or not shiboken6.isValid(_bridge):
         _bridge = _HtmlDialogBridge()
         _bridge.open_requested.connect(_open)
     html_dialog.install(_show)

@@ -18,7 +18,7 @@ import pytest
 
 import ij.plugin
 import ij.plugin.filter
-from ij import ImagePlus
+from ij import ImagePlus, ImageStack
 from ij._wrap import unwrap
 from ij.measure import Measurements, ResultsTable
 from ij.plugin import (
@@ -399,7 +399,8 @@ def test_channel_splitter_splits_and_fetches_a_channel() -> None:
     # ImageJ's getChannel returns an ImageStack, not an ImagePlus.
     expected = _ij1_cs.get_channel(imp, 2)
     got = ChannelSplitter.getChannel(imp, 2)
-    assert type(got) is type(expected)
+    assert isinstance(got, ImageStack)
+    assert type(unwrap(got)) is type(expected)
     assert got.size() == expected.size() == 1
 
 
