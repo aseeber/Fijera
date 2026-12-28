@@ -210,9 +210,9 @@ def test_release_notes_and_imagesc_announcement_draft():
         "fijera-0.7.0-py3-none-any.whl",
         "MITNC-1.0",
         "169",
-        "215",
+        "216",
         "400",
-        "421",
+        "428",
         "423",
         "240/240",
         "154/240",
@@ -220,7 +220,7 @@ def test_release_notes_and_imagesc_announcement_draft():
         "62",
         "39-module",
         "393",
-        "9,216",
+        "9,225",
         "1217",
         "packaging/conda-recipe/meta.yaml",
     ):
@@ -299,8 +299,8 @@ def test_readme_links_and_release_highlights():
 
     assert "Fijera" in readme
     assert "39-module" in readme
-    assert "215" in readme
-    assert "421" in readme
+    assert "216" in readme
+    assert "428" in readme
     assert "pip install fijera" in readme
     assert "--version" in readme
     assert "--batch-folder" in readme
@@ -344,17 +344,17 @@ def test_post_tiers13_docs_and_mkdocs_sync() -> None:
     assert "v0.7.0: releases/v0.7.0.md" in mkdocs_text
 
     index_text = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
-    for expected in ("39-module", "215", "421", "hpc-containers.md", "releases/v0.7.0.md"):
+    for expected in ("39-module", "216", "428", "hpc-containers.md", "releases/v0.7.0.md"):
         assert expected in index_text, f"docs/index.md missing {expected!r}"
     assert "33-module" not in index_text
     assert "169 public API" not in index_text
 
     inv_text = (ROOT / "docs" / "unbuilt-inventory.md").read_text(encoding="utf-8")
-    for expected in ("393", "9,216", "1217", "1749"):
+    for expected in ("393", "9,225", "1217", "1749"):
         assert expected in inv_text, f"docs/unbuilt-inventory.md missing {expected!r}"
 
     handover_text = (ROOT / "docs" / "agents" / "handover.md").read_text(encoding="utf-8")
-    for expected in ("215", "421", "393", "9,216", "1217/1749/10"):
+    for expected in ("216", "428", "393", "9,225", "1217/1749/10"):
         assert expected in handover_text, f"docs/agents/handover.md missing {expected!r}"
 
 

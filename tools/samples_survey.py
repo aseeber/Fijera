@@ -1044,7 +1044,7 @@ DECLINES = (
 #: modules, `169 -> 215` exports, Stage 28 `404 -> 421`), M1 release-doc sync, M2 hardening
 #: (6 degenerate suites, Stage 29 `421 -> 427`), and M3 scale/perf speedups + `apply_tiled`
 #: (`215 -> 216` exports, Stage 29 `427 -> 428`).
-TRACKED_BYTES = 71_732_998
+TRACKED_BYTES = 71_819_030
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
