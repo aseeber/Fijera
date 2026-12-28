@@ -1,6 +1,7 @@
 """End-to-end parity tests for Batch 40 Layer-B exports in `pyfiji.api` (B40-7)."""
 from __future__ import annotations
 
+import importlib.util
 import inspect
 import json
 import math
@@ -549,6 +550,13 @@ def test_b40_write_set_lf_endings_and_release_check_modules() -> None:
         check=False,
     )
     assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
-    # Wave 6 (`w6-5`) added pyfiji.ext.doctor (37 -> 38 display-free public modules)
-    assert "38 public modules imported without PySide6" in proc.stdout
+    spec = importlib.util.spec_from_file_location(
+        "_b40_release_check", REPO_ROOT / "packaging" / "release_check.py"
+    )
+    assert spec is not None and spec.loader is not None
+    rc_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc_mod)
+    expected_count = len(rc_mod.PUBLIC_DISPLAY_FREE_MODULES)
+    assert expected_count >= 48
+    assert f"{expected_count} public modules imported without PySide6" in proc.stdout
     assert "Release check PASSED (6/6 checks)." in proc.stdout

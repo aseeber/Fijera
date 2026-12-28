@@ -48,50 +48,39 @@ REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
     "CONTRIBUTING.md",
 )
 
-PUBLIC_DISPLAY_FREE_MODULES = (
+CORE_DISPLAY_FREE_MODULES = (
     "fijera",
     "fijera.api",
     "fijera.ext",
     "fijera.ij1",
     "pyfiji",
     "pyfiji.api",
+    "pyfiji.bench_core",
     "pyfiji.ext",
-    "pyfiji.ext.doctor",
-    "pyfiji.ext.readers",
-    "pyfiji.ext.writers",
-    "pyfiji.ext.auto_threshold",
-    "pyfiji.ext.virtual_stack",
-    "pyfiji.ext.batch",
-    "pyfiji.ext.zarr_writer",
-    "pyfiji.ext.analysis3d",
-    "pyfiji.ext.registration",
-    "pyfiji.ext.colocalization",
-    "pyfiji.ext.tracking",
-    "pyfiji.ext.deconvolution",
-    "pyfiji.ext.reporting",
-    "pyfiji.ext.scripting",
-    "pyfiji.ext.morphology3d",
-    "pyfiji.ext.spectral",
-    "pyfiji.ext.stitching",
-    "pyfiji.ext.filaments",
-    "pyfiji.ext.segmentation",
-    "pyfiji.ext.pipeline",
-    "pyfiji.ext.optical_flow",
-    "pyfiji.ext.smlm",
-    "pyfiji.ext.profiling",
-    "pyfiji.ext.volumes",
-    "pyfiji.ext.denoise",
-    "pyfiji.ext.timeseries",
-    "pyfiji.ext.pathology",
-    "pyfiji.ext.morphometry",
-    "pyfiji.ext.classify",
-    "pyfiji.ext.fourier",
-    "ij",
 )
 
+
+def discover_display_free_modules(src_dir: pathlib.Path = SRC_DIR) -> tuple[str, ...]:
+    """Discover all public display-free modules under ``src_dir``.
+
+    Covers the core public entry points, ``pyfiji.bench_core``, every
+    ``pyfiji.ext.*`` submodule on disk (sorted for determinism, excluding
+    ``__init__.py`` and private underscore files), and ``ij``.
+    """
+    ext_dir = pathlib.Path(src_dir) / "pyfiji" / "ext"
+    ext_modules = tuple(
+        f"pyfiji.ext.{path.stem}"
+        for path in sorted(ext_dir.glob("*.py"))
+        if path.stem != "__init__" and not path.stem.startswith("_")
+    )
+    return (*CORE_DISPLAY_FREE_MODULES, *ext_modules, "ij")
+
+
+PUBLIC_DISPLAY_FREE_MODULES: tuple[str, ...] = discover_display_free_modules()
+
 #: Extra modules an *installed* artifact must import cleanly (run via `check_display_free_imports`
-#: given ``cwd=<temp dir>``). Kept apart from `PUBLIC_DISPLAY_FREE_MODULES`, whose 38-module
-#: contract and the default 6-check run are unchanged.
+#: given ``cwd=<temp dir>``). Kept apart from `PUBLIC_DISPLAY_FREE_MODULES`, which dynamically
+#: discovers every Layer-B ``pyfiji.ext.*`` module alongside the core display-free surface.
 INSTALLED_ARTIFACT_PROBE_MODULES = (
     "fijera",
     "fijera.api",

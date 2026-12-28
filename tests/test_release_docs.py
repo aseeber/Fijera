@@ -354,7 +354,7 @@ def test_post_tiers13_docs_and_mkdocs_sync() -> None:
         assert expected in inv_text, f"docs/unbuilt-inventory.md missing {expected!r}"
 
     handover_text = (ROOT / "docs" / "agents" / "handover.md").read_text(encoding="utf-8")
-    for expected in ("216", "428", "393", "9,225", "1217/1749/10"):
+    for expected in ("216", "428", "393", "9,254", "1217/1749/10"):
         assert expected in handover_text, f"docs/agents/handover.md missing {expected!r}"
 
 

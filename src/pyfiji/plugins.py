@@ -81,6 +81,7 @@ import importlib
 import os
 import sys
 import types
+from typing import Any, cast
 
 from pyfiji.ij1 import executer
 from pyfiji.ij1.ij import IJ
@@ -426,4 +427,4 @@ def _reset_package(plugins_path) -> None:
     module.__package__ = PACKAGE
     module.__path__ = [plugins_path] if plugins_path else []
     sys.modules[PACKAGE] = module
-    sys.modules["pyfiji"]._plugins = module
+    cast(Any, sys.modules["pyfiji"])._plugins = module

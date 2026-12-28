@@ -181,6 +181,7 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
 
     build_onefolder = _load_build_onefolder()
     assert "OFL-1.1.txt" in build_onefolder.REQUIRED_LICENSE_FILES
+    assert "PrintSupport" in build_onefolder.REQUIRED_QT_MODULES
     assert build_onefolder.check_prerequisites(require_pyinstaller=False) == []
 
     proc = subprocess.run(
@@ -274,7 +275,16 @@ def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Pat
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
-    assert len(mod.PUBLIC_DISPLAY_FREE_MODULES) == 38
+    discovered = mod.discover_display_free_modules()
+    assert mod.PUBLIC_DISPLAY_FREE_MODULES == discovered
+    assert len(mod.PUBLIC_DISPLAY_FREE_MODULES) >= 48
+    assert "pyfiji.bench_core" in mod.PUBLIC_DISPLAY_FREE_MODULES
+    ext_on_disk = {
+        f"pyfiji.ext.{p.stem}"
+        for p in (REPO_ROOT / "src" / "pyfiji" / "ext").glob("*.py")
+        if p.stem != "__init__" and not p.stem.startswith("_")
+    }
+    assert ext_on_disk <= set(mod.PUBLIC_DISPLAY_FREE_MODULES)
     summary, errors = mod.run_release_checks()
     assert len(summary) == 6, summary
     assert errors == [], errors

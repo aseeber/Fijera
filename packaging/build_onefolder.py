@@ -26,7 +26,7 @@ PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 LICENSES_DIR = REPO_ROOT / "licenses"
 REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
-REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets")
+REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets", "PrintSupport")
 #: Third-party distributions frozen into the bundle whose licences — BSD-3-Clause,
 #: MIT-CMU, MIT, and the notices of native libraries vendored into their wheels —
 #: require the notice to travel with a binary redistribution. `fijera.spec` copies
