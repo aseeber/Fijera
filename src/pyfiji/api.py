@@ -707,10 +707,10 @@ def roi_to_mask(roi: Roi | None, shape: tuple[int, int]) -> np.ndarray:
         x_b, y_b = float(roi.xs[1]), float(roi.ys[1])
         steps = max(int(math.ceil(max(abs(x_b - x_a), abs(y_b - y_a)))), 1)
         ts = np.linspace(0.0, 1.0, steps + 1)
-        ix = np.rint(x_a + ts * (x_b - x_a)).astype(int)
-        iy = np.rint(y_a + ts * (y_b - y_a)).astype(int)
-        valid = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
-        out[iy[valid], ix[valid]] = True
+        line_ix = np.rint(x_a + ts * (x_b - x_a)).astype(int)
+        line_iy = np.rint(y_a + ts * (y_b - y_a)).astype(int)
+        valid = (line_ix >= 0) & (line_ix < W) & (line_iy >= 0) & (line_iy < H)
+        out[line_iy[valid], line_ix[valid]] = True
         return out
 
     if x0 >= x1 or y0 >= y1:
@@ -757,10 +757,10 @@ def mask_to_roi(mask) -> Roi | None:
     ys, xs = np.nonzero(arr)
     if ys.size == 0:
         return None
-    y0 = int(ys.min())
-    y1 = int(ys.max()) + 1
-    x0 = int(xs.min())
-    x1 = int(xs.max()) + 1
+    y0 = int(np.min(ys))
+    y1 = int(np.max(ys)) + 1
+    x0 = int(np.min(xs))
+    x1 = int(np.max(xs)) + 1
     h, w = arr.shape
     sub = arr if (y0 == 0 and x0 == 0 and y1 == h and x1 == w) else arr[y0:y1, x0:x1]
     return _mask_to_roi_cropped(sub, y0, x0)

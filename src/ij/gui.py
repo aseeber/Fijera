@@ -642,9 +642,12 @@ class Line(Roi):
         by = min(y1f, y2f)
         bw = abs(x2f - x1f)
         bh = abs(y2f - y1f)
-        box = _ij1_roi.int_bounds(bx, by, bw, bh, line_convention=True)
+        ix, iy, iw, ih = _ij1_roi.int_bounds(bx, by, bw, bh, line_convention=True)
         inner = _ij1_roi.Roi(
-            *box,
+            ix,
+            iy,
+            iw,
+            ih,
             type=_ij1_roi.LINE,
             bounds=(x1f, y1f, x2f, y2f),
             sub_pixel=True,

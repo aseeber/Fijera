@@ -176,7 +176,7 @@ class OpenDialog(_Wrapper):
         return self._inner.get_path()
 
     @staticmethod
-    def getDefaultDirectory() -> str:
+    def getDefaultDirectory() -> str | None:
         return _ij1_od.get_default_directory()
 
     @staticmethod

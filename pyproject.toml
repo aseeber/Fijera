@@ -226,6 +226,8 @@ markers = [
 python_version = "3.10"
 files = [
     "src/fijera",
+    "src/ij",
+    "src/pyfiji/__main__.py",
     "src/pyfiji/api.py",
     "src/pyfiji/bench_core.py",
     "src/pyfiji/plugins.py",
@@ -242,7 +244,7 @@ ignore = [
     "PY007",
     # Reformatting the 499k-line codebase with ruff-format is out of scope.
     "PC110",
-    # mypy runs as a blocking CI job over src/fijera, api.py, bench_core.py, plugins.py (#693 covers ext/).
+    # mypy runs as a blocking CI job over src/fijera, src/ij, __main__.py, api.py, bench_core.py, plugins.py (#693 covers ext/).
     "PC140",
     # codespell/typos produce heavy false positives across IJ1 citations and bioimaging tokens.
     "PC160",

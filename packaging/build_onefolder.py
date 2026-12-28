@@ -45,6 +45,10 @@ REQUIRED_CONSOLE_SCRIPTS = {
     "fijera": "fijera.__main__:main",
     "pyfiji": "pyfiji.__main__:main",
 }
+#: `[napari.manifest]` entry points the wheel must declare (`pyproject.toml`).
+REQUIRED_NAPARI_MANIFEST = {
+    "fijera": "pyfiji.ext:napari.yaml",
+}
 # `fijera.api` is alias-forwarded through `fijera/_alias.py`, so it is not a wheel entry.
 REQUIRED_WHEEL_ENTRIES = (
     "fijera/__init__.py",
@@ -53,6 +57,7 @@ REQUIRED_WHEEL_ENTRIES = (
     "pyfiji/__init__.py",
     "pyfiji/__main__.py",
     "pyfiji/api.py",
+    "pyfiji/ext/napari.yaml",
     "ij/__init__.py",
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
 )
@@ -63,6 +68,7 @@ REQUIRED_SRC_PATHS = (
     REPO_ROOT / "src" / "pyfiji" / "__main__.py",
     REPO_ROOT / "src" / "pyfiji" / "__init__.py",
     REPO_ROOT / "src" / "pyfiji" / "api.py",
+    REPO_ROOT / "src" / "pyfiji" / "ext" / "napari.yaml",
     REPO_ROOT / "src" / "ij" / "__init__.py",
 )
 
@@ -318,27 +324,37 @@ def _current_package_version() -> str:
     return pyfiji.__version__
 
 
-def _console_script_errors(text: str, entry_points: str) -> list[str]:
-    """Check ``[console_scripts]`` maps each of ``REQUIRED_CONSOLE_SCRIPTS`` (whitespace-tolerant)."""
+def _entry_point_errors(text: str, entry_points: str) -> list[str]:
+    """Check `[console_scripts]` and `[napari.manifest]` sections in `entry_points.txt`."""
     parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
-    parser.optionxform = str  # script names are case-sensitive
+    parser.optionxform = str  # entry-point names are case-sensitive
     try:
         parser.read_string(text)
     except configparser.Error as exc:
         return [f"{entry_points} is not parseable: {exc}"]
-    if not parser.has_section("console_scripts"):
-        return [f"{entry_points} has no [console_scripts] section"]
-    scripts = parser["console_scripts"]
     errors: list[str] = []
-    for script, target in REQUIRED_CONSOLE_SCRIPTS.items():
-        found = scripts.get(script)
-        if found is None:
-            errors.append(f"{entry_points} [console_scripts] missing {script} = {target}")
-        elif found.strip() != target:
-            errors.append(
-                f"{entry_points} [console_scripts] {script} = {found.strip()!r}, expected {target!r}"
-            )
+    for section, required in (
+        ("console_scripts", REQUIRED_CONSOLE_SCRIPTS),
+        ("napari.manifest", REQUIRED_NAPARI_MANIFEST),
+    ):
+        if not parser.has_section(section):
+            errors.append(f"{entry_points} has no [{section}] section")
+            continue
+        entries = parser[section]
+        for key, target in required.items():
+            found = entries.get(key)
+            if found is None:
+                errors.append(f"{entry_points} [{section}] missing {key} = {target}")
+            elif found.strip() != target:
+                errors.append(
+                    f"{entry_points} [{section}] {key} = {found.strip()!r}, expected {target!r}"
+                )
     return errors
+
+
+def _console_script_errors(text: str, entry_points: str) -> list[str]:
+    """Backwards-compatible alias for `_entry_point_errors`."""
+    return _entry_point_errors(text, entry_points)
 
 
 def verify_wheel(
@@ -398,7 +414,7 @@ def verify_wheel(
                     errors.append(f"wheel missing {entry_points}")
                 else:
                     errors.extend(
-                        _console_script_errors(
+                        _entry_point_errors(
                             zf.read(entry_points).decode("utf-8", errors="replace"), entry_points
                         )
                     )
