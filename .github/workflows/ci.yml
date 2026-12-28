@@ -567,7 +567,11 @@ jobs:
             tests/test_assay_qc_degenerate.py \
             tests/test_optics_degenerate.py \
             tests/test_plugin_scaffold_degenerate.py \
-            tests/test_scale_perf_capabilities.py
+            tests/test_scale_perf_capabilities.py \
+            tests/test_wave1_desktop.py \
+            tests/test_wave1_pipeline_cli.py \
+            tests/test_wave1_api_formats.py \
+            tests/test_wave1_ci_pack.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

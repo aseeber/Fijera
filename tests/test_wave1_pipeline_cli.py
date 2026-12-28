@@ -1107,3 +1107,301 @@ def test_cli_reference_docs_cover_every_cli_flag_and_use_lf() -> None:
     help_flags = sorted(set(re.findall(r"--[a-z][a-z0-9-]*", proc.stdout)) - {"--help"})
     missing = [flag for flag in help_flags if f"`{flag}" not in docs_text]
     assert not missing, f"CLI flags missing from docs/cli-reference.md: {missing}"
+
+
+# ---------------------------------------------------------------------------
+# 5. Cross-track integration (Tracks 2 + 3 + 4)
+# ---------------------------------------------------------------------------
+
+
+def _make_spot_movie(
+    positions_per_frame: list[list[tuple[float, float, float]]],
+    shape_hw: tuple[int, int] = (40, 40),
+    sigma: float = 1.4,
+) -> np.ndarray:
+    h, w = shape_hw
+    yy, xx = np.mgrid[:h, :w].astype(np.float64)
+    frames = np.zeros((len(positions_per_frame), h, w), dtype=np.float32)
+    inv_2s2 = 1.0 / (2.0 * sigma * sigma)
+    for t, spots in enumerate(positions_per_frame):
+        frame = np.zeros((h, w), dtype=np.float64)
+        for sy, sx, amp in spots:
+            frame += amp * np.exp(-((yy - sy) ** 2 + (xx - sx) ** 2) * inv_2s2)
+        frames[t] = frame.astype(np.float32)
+    return frames
+
+
+def test_cross_track_import_fijera_api_lazy_and_fast() -> None:
+    """Tracks 2+3 combined: `import fijera.api` stays fast, zero-Qt, and avoids `executer`."""
+    probe = (
+        "import json, sys, time\n"
+        "t0 = time.perf_counter()\n"
+        "import fijera.api as fapi\n"
+        "dt_ms = (time.perf_counter() - t0) * 1000.0\n"
+        "ij1 = sorted(m for m in sys.modules if m.startswith('pyfiji.ij1'))\n"
+        "qt = sorted(m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.'))\n"
+        "has_executer = 'pyfiji.ij1.executer' in sys.modules\n"
+        "has_plugins = 'pyfiji.plugins' in sys.modules\n"
+        "has_optics_before = 'pyfiji.ext.optics' in sys.modules\n"
+        "has_repro_before = 'pyfiji.ext.reproducibility' in sys.modules\n"
+        "oqc = fapi.OpticalQCResult\n"
+        "prec = fapi.ProvenanceRecorder\n"
+        "print(json.dumps({\n"
+        "    'elapsed_ms': round(dt_ms, 2),\n"
+        "    'ij1_count': len(ij1),\n"
+        "    'has_executer': has_executer,\n"
+        "    'has_plugins': has_plugins,\n"
+        "    'has_optics_before': has_optics_before,\n"
+        "    'has_repro_before': has_repro_before,\n"
+        "    'qt': qt,\n"
+        "    'all_count': len(fapi.__all__),\n"
+        "    'lazy_names': [oqc.__name__, prec.__name__],\n"
+        "}))\n"
+    )
+    env = _worktree_env()
+    # One warmup + one measured warm subprocess.
+    warm_data: dict[str, Any] = {}
+    for _ in range(2):
+        proc = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr or proc.stdout
+        warm_data = json.loads(proc.stdout.strip())
+
+    assert warm_data["has_executer"] is False
+    assert warm_data["has_plugins"] is False
+    assert warm_data["has_optics_before"] is False
+    assert warm_data["has_repro_before"] is False
+    assert warm_data["qt"] == []
+    assert warm_data["ij1_count"] <= 50, f"loaded {warm_data['ij1_count']} ij1 modules"
+    assert warm_data["all_count"] == 231
+    assert warm_data["lazy_names"] == ["OpticalQCResult", "ProvenanceRecorder"]
+    assert 0.0 < warm_data["elapsed_ms"] < 10_000.0
+
+
+def test_cross_track_pipeline_track_spots_jaqaman_end_to_end(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Tracks 2+3 combined: `--pipeline` `track_spots` forwards Jaqaman split/merge kwargs live."""
+    split_tif = _write_tiff(
+        tmp_path / "split_movie.tif",
+        _make_spot_movie(
+            [
+                [(20.0, 20.0, 200.0)],
+                [(20.0, 20.0, 200.0)],
+                [(20.0, 16.0, 200.0), (20.0, 24.0, 200.0)],
+                [(20.0, 15.0, 200.0), (20.0, 25.0, 200.0)],
+                [(20.0, 14.0, 200.0), (20.0, 26.0, 200.0)],
+            ]
+        ),
+    )
+    merge_tif = _write_tiff(
+        tmp_path / "merge_movie.tif",
+        _make_spot_movie(
+            [
+                [(20.0, 14.0, 200.0), (20.0, 26.0, 200.0)],
+                [(20.0, 15.0, 200.0), (20.0, 25.0, 200.0)],
+                [(20.0, 16.0, 200.0), (20.0, 24.0, 200.0)],
+                [(20.0, 20.0, 200.0)],
+                [(20.0, 20.0, 200.0)],
+            ]
+        ),
+    )
+
+    split_csv = tmp_path / "split_tracks.csv"
+    split_xml = tmp_path / "split_tracks.xml"
+    split_yaml = tmp_path / "split_pipeline.yaml"
+    split_yaml.write_text(
+        "\n".join(
+            [
+                "name: jaqaman_split_e2e",
+                "steps:",
+                "  - id: load",
+                "    op: open",
+                "    params:",
+                f"      path: {json.dumps(str(split_tif))}",
+                "  - id: track",
+                "    op: track_spots",
+                '    inputs: {image: "${load}"}',
+                "    params:",
+                "      radius: 2.0",
+                "      threshold: 10.0",
+                "      max_distance: 6.0",
+                "      min_track_length: 2",
+                "      allow_splits: true",
+                "      allow_merges: true",
+                "      max_split_distance: 6.0",
+                "      max_merge_distance: 6.0",
+                "  - id: export_csv",
+                "    op: api.export_tracks_csv",
+                '    inputs: {tracks: "${track}"}',
+                f"    output: {json.dumps(str(split_csv))}",
+                "  - id: export_xml",
+                "    op: api.export_trackmate_xml",
+                '    inputs: {tracks: "${track}"}',
+                f"    output: {json.dumps(str(split_xml))}",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    split_res = pipeline.run_pipeline(split_yaml)
+    split_tracks = split_res.outputs["track"]
+    assert len(split_tracks) == 2
+    assert sum(len(t.splits) for t in split_tracks) == 1
+    assert any(t.child_ids for t in split_tracks)
+    assert any(t.parent_ids for t in split_tracks)
+    assert split_csv.is_file() and split_csv.stat().st_size > 0
+    assert split_xml.is_file() and "<TrackMate" in split_xml.read_text(encoding="utf-8")
+
+    # End-to-end CLI `--pipeline --json` check on the same YAML file.
+    split_csv.unlink()
+    split_xml.unlink()
+    rc = cli.main(["--no-prefs", "--pipeline", str(split_yaml), "--json"], prog="fijera")
+    assert rc == 0
+    cli_payload = json.loads(capsys.readouterr().out)
+    assert cli_payload["name"] == "jaqaman_split_e2e"
+    assert len(cli_payload["steps"]) == 4
+    assert split_csv.is_file() and split_xml.is_file()
+
+    # Merge movie through declarative YAML `track_spots`.
+    merge_yaml = tmp_path / "merge_pipeline.yaml"
+    merge_yaml.write_text(
+        "\n".join(
+            [
+                "name: jaqaman_merge_e2e",
+                "steps:",
+                "  - id: load",
+                "    op: open",
+                "    params:",
+                f"      path: {json.dumps(str(merge_tif))}",
+                "  - id: track",
+                "    op: track_spots",
+                '    inputs: {image: "${load}"}',
+                "    params:",
+                "      radius: 2.0",
+                "      threshold: 10.0",
+                "      max_distance: 6.0",
+                "      min_track_length: 2",
+                "      allow_splits: true",
+                "      allow_merges: true",
+                "      max_split_distance: 6.0",
+                "      max_merge_distance: 6.0",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    merge_res = pipeline.run_pipeline(merge_yaml)
+    merge_tracks = merge_res.outputs["track"]
+    assert len(merge_tracks) == 2
+    assert sum(len(t.merges) for t in merge_tracks) == 1
+
+
+def test_cross_track_bioimaging_suite_real_install_opt_in_and_invented_zero(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Tracks 2+3 combined: opt-in installs real `bioimaging_plugins`; bare stays `invented == 0`."""
+    from pyfiji.ext import bioimaging_plugins
+
+    expected_labels = [label for label, _cls in bioimaging_plugins.PLUGIN_SPECS]
+    assert len(expected_labels) == 11
+
+    saved_commands = dict(executer.COMMANDS)
+    saved_derived = dict(executer.DERIVED_FROM)
+    prefs.reset()
+    prefs.set_home_dir(str(tmp_path))
+    menus.reset_menu_bar()
+    menus.menu_bar()
+
+    try:
+        # 1. Bare `ext.install()` never installs the bioimaging suite (`invented == 0`).
+        before_cmds = dict(menus.get_commands())
+        assert ext.install(menus, entry_points_provider=[]) == []
+        assert menus.get_commands() == before_cmds
+        for label in expected_labels:
+            assert label not in executer.COMMANDS
+            assert label not in menus.get_commands()
+
+        # 2. `FIJERA_BIOIMAGING_SUITE=1` installs all 11 real commands and is idempotent.
+        monkeypatch.setenv("FIJERA_BIOIMAGING_SUITE", "1")
+        added = ext.install(menus, entry_points_provider=[])
+        assert sorted(added) == sorted(expected_labels)
+        for label in expected_labels:
+            assert label in executer.COMMANDS
+            assert label in menus.get_commands()
+        assert ext.install(menus, entry_points_provider=[]) == []
+    finally:
+        executer.COMMANDS.clear()
+        executer.COMMANDS.update(saved_commands)
+        executer.DERIVED_FROM.clear()
+        executer.DERIVED_FROM.update(saved_derived)
+        menus.reset_menu_bar()
+
+    # 3. Clean zero-Qt subprocess: `--with-bioimaging` registers all 11 real commands and cleans up env.
+    monkeypatch.delenv("FIJERA_BIOIMAGING_SUITE", raising=False)
+    probe = (
+        "import json, os, sys\n"
+        "from pyfiji.__main__ import main\n"
+        "from pyfiji.ext import bioimaging_plugins\n"
+        "from pyfiji.ij1 import executer\n"
+        "rc = main(['--no-prefs', '--quiet', '--with-bioimaging', '--batch', '--eval', '1;'], prog='fijera')\n"
+        "labels = [lbl for lbl, _cls in bioimaging_plugins.PLUGIN_SPECS]\n"
+        "present = [lbl for lbl in labels if lbl in executer.COMMANDS]\n"
+        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
+        "print(json.dumps({\n"
+        "    'rc': rc,\n"
+        "    'present_count': len(present),\n"
+        "    'env_left': 'FIJERA_BIOIMAGING_SUITE' in os.environ,\n"
+        "    'qt': qt,\n"
+        "}))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    data = json.loads(proc.stdout.strip())
+    assert data == {"rc": 0, "present_count": 11, "env_left": False, "qt": []}
+
+
+def test_cross_track_release_check_passes_all_49_zero_qt_modules() -> None:
+    """Tracks 3+4 combined: `packaging/release_check.py` passes 6/6 probing all 49 zero-Qt modules."""
+    import importlib.util
+
+    rc_path = REPO_ROOT / "packaging" / "release_check.py"
+    spec = importlib.util.spec_from_file_location("_wave1_cross_release_check", rc_path)
+    assert spec is not None and spec.loader is not None
+    rc_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc_mod)
+
+    discovered = rc_mod.discover_display_free_modules()
+    assert len(discovered) == 49
+    assert "pyfiji.ext.bioimaging_plugins" in discovered
+
+    proc = subprocess.run(
+        [sys.executable, str(rc_path)],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert "49 public modules imported without PySide6" in proc.stdout
+    assert "Release check PASSED (6/6 checks)." in proc.stdout
