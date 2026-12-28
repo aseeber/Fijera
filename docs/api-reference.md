@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **233** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **241** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -11,8 +11,8 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 ## Domain Index
 
 - [Session, I/O & Metadata](#session-io-metadata) (14)
-- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (11)
-- [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (21)
+- [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (12)
+- [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (23)
 - [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (18)
 - [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
 - [Colocalization](#colocalization) (9)
@@ -21,10 +21,10 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 - [3D Morphology, Filtering & Object Analysis](#3d-morphology-filtering-object-analysis) (17)
 - [3D Volumes, Resampling & Projections](#3d-volumes-resampling-projections) (7)
 - [Spectral Unmixing, FRET & Kinetics](#spectral-unmixing-fret-kinetics) (6)
-- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (9)
+- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (11)
 - [Optical Flow, PIV & Elastic Registration](#optical-flow-piv-elastic-registration) (7)
 - [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (5)
-- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (13)
+- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (16)
 - [High-Content Assay QC & Dose-Response](#high-content-assay-qc-dose-response) (6)
 - [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (6)
 - [Kymographs, Profiling & Fiber Orientation](#kymographs-profiling-fiber-orientation) (6)
@@ -138,7 +138,7 @@ Save an `ImagePlus` or NumPy array as `.npy` or `.npz` (optionally compressed).
 ### `batch_process`
 
 ```python
-api.batch_process(input_dir: str | os.PathLike[str], *, macro_path: str | os.PathLike[str] | None = None, eval_code: str | None = None, script_path: str | os.PathLike[str] | None = None, run_command: str | None = None, macro_arg: str | None = None, pattern: str = '*.tif*', recursive: bool = False, out_dir: str | os.PathLike[str] | None = None, output_format: str | None = None, pyramid_levels: int = 1, zarr_format: int = 2, downsample_mode: str = 'mean', virtual: bool = False, continue_on_error: bool = True, write_summary: bool = False, report_path: str | os.PathLike[str] | None = None, qc_report_path: str | os.PathLike[str] | None = None, dry_run: bool = False, resume: bool = False, collect_results: bool = False, results_csv_path: str | os.PathLike[str] | None = None, workers: int | str = 1, max_tasks_per_child: int | None = None, limit: int | None = None, pipeline_path: str | os.PathLike[str] | None = None, pipeline_vars: Mapping[str, Any] | None = None, fn: Callable[..., Any] | None = None, params: Mapping[str, Any] | None = None, methods_path: str | os.PathLike[str] | None = None, quarep_report_path: str | os.PathLike[str] | None = None, progress: bool | Callable[[int, int, pathlib.Path, str], None] = False, quiet: bool = False) -> dict[str, Any]
+api.batch_process(input_dir: str | os.PathLike[str], *, macro_path: str | os.PathLike[str] | None = None, eval_code: str | None = None, script_path: str | os.PathLike[str] | None = None, run_command: str | None = None, macro_arg: str | None = None, pattern: str = '*.tif*', recursive: bool = False, out_dir: str | os.PathLike[str] | None = None, output_format: str | None = None, pyramid_levels: int = 1, zarr_format: int = 2, downsample_mode: str = 'mean', virtual: bool = False, continue_on_error: bool = True, write_summary: bool = False, report_path: str | os.PathLike[str] | None = None, qc_report_path: str | os.PathLike[str] | None = None, dry_run: bool = False, resume: bool = False, collect_results: bool = False, results_csv_path: str | os.PathLike[str] | None = None, workers: int | str = 1, max_tasks_per_child: int | None = None, limit: int | None = None, pipeline_path: str | os.PathLike[str] | None = None, pipeline_vars: Mapping[str, Any] | None = None, fn: Callable[..., Any] | None = None, params: Mapping[str, Any] | None = None, methods_path: str | os.PathLike[str] | None = None, quarep_report_path: str | os.PathLike[str] | None = None, progress: bool | Callable[[int, int, pathlib.Path, str], None] = False, quiet: bool = False, env_vars: Mapping[str, str] | None = None) -> dict[str, Any]
 ```
 
 Run a macro, `--eval` snippet, `.py` script, pipeline, or callable headlessly across `input_dir`.
@@ -170,6 +170,14 @@ api.to_dask(imp: ImagePlus, *, chunks: str | tuple[int, ...] = 'auto', hyperstac
 ```
 
 Wrap `imp` as a `dask.array.Array` (lazy per-plane reads for virtual stacks).
+
+### `from_dask`
+
+```python
+api.from_dask(array: Any, title: str = 'dask', *, axes: str | None = None, calibration: Mapping[str, Any] | None = None) -> ImagePlus
+```
+
+Materialize a Dask array (or duck-typed `.compute()` array) into a calibrated `ImagePlus`.
 
 ### `from_numpy`
 
@@ -245,7 +253,7 @@ Configure LUT color, display window, and/or name for 0-based `channel` on `imp`.
 
 ## ROIs, Labels, Overlays & Ecosystem Interop
 
-Conversion between ImageJ ROIs, label maps, overlays, tables, Napari, xarray, and pandas.
+Conversion between ImageJ ROIs, label maps, overlays, tables, Napari, xarray, SpatialData, and pandas.
 
 ### `roi_to_mask`
 
@@ -318,6 +326,22 @@ api.from_xarray(da: Any, *, title: str | None = None) -> ImagePlus
 ```
 
 Reconstruct a calibrated `ImagePlus` from an `xarray.DataArray`.
+
+### `to_spatialdata`
+
+```python
+api.to_spatialdata(image: ImagePlus | np.ndarray, *, labels: np.ndarray | ImagePlus | None = None, table: Any = None, points: Any = None, shapes: Any = None, name: str = 'image', as_dict: bool = False) -> Any
+```
+
+Convert an image and optional annotations into a SpatialData object or schema dict.
+
+### `from_spatialdata`
+
+```python
+api.from_spatialdata(sdata: Any, *, image_key: str | None = None, labels_key: str | None = None, table_key: str | None = None) -> dict[str, Any]
+```
+
+Extract an `ImagePlus` and optional labels/table from a SpatialData object or dict bundle.
 
 ### `load_rois`
 
@@ -518,7 +542,7 @@ Context-managed provenance recorder for QUAREP-LiMi steps and images.
 ### `session_info`
 
 ```python
-api.session_info() -> dict[str, Any]
+api.session_info(*, clock: Callable[[], datetime.datetime] | None = None) -> dict[str, Any]
 ```
 
 Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata.
@@ -526,7 +550,7 @@ Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata.
 ### `export_report`
 
 ```python
-api.export_report(path: str | os.PathLike[str], *, images: Iterable[ImagePlus] | ImagePlus | None = None, extra: Mapping[str, Any] | None = None) -> pathlib.Path
+api.export_report(path: str | os.PathLike[str], *, images: Iterable[ImagePlus] | ImagePlus | None = None, extra: Mapping[str, Any] | None = None, clock: Callable[[], datetime.datetime] | None = None) -> pathlib.Path
 ```
 
 Write a deterministic UTF-8 JSON QUAREP-LiMi reproducibility report to `path`.
@@ -1171,6 +1195,22 @@ api.stitch_grid(tile_grid: Sequence[Sequence[Any]], *, overlap: float = 0.15, co
 
 Stitch a 2D grid `tile_grid[r][c]` of NumPy arrays or `ImagePlus` tiles.
 
+### `stitch_stage_positions`
+
+```python
+api.stitch_stage_positions(tiles: Sequence[ImagePlus | np.ndarray], positions: Sequence[tuple[float, ...]], *, pixel_size: float | tuple[float, ...] = 1.0, refine: bool = True, max_shift: int | None = None, blend: str = 'linear', fill_value: float = 0.0) -> Any
+```
+
+Stitch 2D or 3D tiles from physical or pixel microscope stage positions.
+
+### `order_tiles_grid`
+
+```python
+api.order_tiles_grid(tiles: Sequence[Any], rows: int, cols: int, *, order: str = 'row_by_row', start: str = 'top_left') -> list[list[Any]]
+```
+
+Arrange a flat sequence of acquired tiles into a 2D `grid[row][col]` layout.
+
 ### `blend_tiles`
 
 ```python
@@ -1206,10 +1246,10 @@ Estimate 2D rigid alignment `(angle_deg, dy, dx, matrix_2x3)` mapping `moving` t
 ### `warp_affine_2d`
 
 ```python
-api.warp_affine_2d(image: np.ndarray, matrix: Any, *, output_shape: tuple[int, int] | None = None, order: int = 1, cval: float = 0.0) -> np.ndarray
+api.warp_affine_2d(image: ImagePlus | np.ndarray, matrix: Any, *, output_shape: tuple[int, int] | None = None, order: int = 1, cval: float = 0.0) -> ImagePlus | np.ndarray
 ```
 
-Warp a 2D `(H, W)` or `(H, W, C)` image by a forward `(y, x)` affine matrix.
+Warp a 2D `(H, W)` or `(H, W, C)` image (or `ImagePlus`) by a forward `(y, x)` affine matrix.
 
 ### `register_stack`
 
@@ -1351,6 +1391,14 @@ api.segment_nuclei(image: ImagePlus | np.ndarray, *, min_distance: int = 5, thre
 
 Segment touching 2D nuclei using smoothing, Otsu thresholding, EDT, and watershed.
 
+### `segment_nuclei_3d`
+
+```python
+api.segment_nuclei_3d(volume: ImagePlus | np.ndarray, *, min_distance: int = 5, threshold: float | None = None, sigma: float | tuple[float, float, float] = 1.0, voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0), min_volume: int = 20, max_volume: int | None = None) -> np.ndarray
+```
+
+Segment touching 3D nuclei using anisotropic smoothing, thresholding, 3D EDT, and watershed.
+
 ### `segment_cytoplasm`
 
 ```python
@@ -1358,6 +1406,14 @@ api.segment_cytoplasm(nuclei_labels: ImagePlus | np.ndarray, cyto_image: ImagePl
 ```
 
 Partition cytoplasm around segmented nuclei using Voronoi or watershed expansion.
+
+### `segment_cytoplasm_3d`
+
+```python
+api.segment_cytoplasm_3d(volume: ImagePlus | np.ndarray, nuclei_labels: np.ndarray, *, threshold: float | None = None, sigma: float | tuple[float, float, float] = 1.0, voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0), max_distance: float | None = None, min_volume: int = 20) -> np.ndarray
+```
+
+Segment 3D cell cytoplasm volumes seeded from 3D nuclear labels.
 
 ### `expand_labels`
 
@@ -1446,6 +1502,14 @@ api.to_anndata(rows: Sequence[Mapping[str, Any]], *, feature_cols: Sequence[str]
 ```
 
 Convert single-cell measurement rows to an `anndata.AnnData` (optional dependency).
+
+### `from_anndata`
+
+```python
+api.from_anndata(adata: Any, *, include_spatial: bool = True) -> list[dict[str, Any]]
+```
+
+Extract single-cell measurement row dictionaries from an `AnnData` object.
 
 ## High-Content Assay QC & Dose-Response
 
