@@ -12,7 +12,9 @@ optional `pandas` and `anndata` are lazy-imported only when requested):
   * `ripley_k_cross`: bivariate border-corrected Ripley's $K_{AB}(r)$ and $L_{AB}(r) - r$.
   * `measure_objects`: unified 2D/3D multi-channel morphology, radial intensity shells,
     neighbor contact adjacency, and optional background subtraction / DataFrame / AnnData export.
-  * `to_anndata`: lazy `anndata.AnnData` exporter separating numeric `X` from `obs`.
+  * `to_anndata` / `from_anndata`: lazy `anndata.AnnData` exporter (populating
+    `obsm["spatial"]` when centroid or coordinate columns exist) and zero-dependency
+    importer from real or duck-typed `AnnData` objects.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ImagePlus
 __all__ = [
     "assign_spots_to_cells",
     "colocalize_by_label",
+    "from_anndata",
     "measure_objects",
     "object_colocalize",
     "relate_objects",
@@ -1162,15 +1165,57 @@ def _compute_radial_edt_inside_labels(lbl: np.ndarray) -> np.ndarray:
     return np.where(lbl > 0, edt.astype(np.float64) + 1.0, 0.0)
 
 
+def _detect_spatial_columns(
+    row_list: Sequence[Mapping[str, Any]],
+    seen_keys: set[str],
+) -> tuple[str, ...] | None:
+    """Detect `(x, y)` or `(x, y, z)` spatial coordinate columns when present and numeric."""
+    def _is_numeric_col(col: str) -> bool:
+        vals = [r.get(col) for r in row_list if r.get(col) is not None]
+        if not vals:
+            return False
+        return all(
+            isinstance(v, (int, float, np.number)) and not isinstance(v, (bool, np.bool_))
+            for v in vals
+        )
+
+    for cand in (("centroid_x", "centroid_y", "centroid_z"), ("x", "y", "z")):
+        cx, cy, cz = cand
+        if cx in seen_keys and cy in seen_keys and _is_numeric_col(cx) and _is_numeric_col(cy):
+            if cz in seen_keys and _is_numeric_col(cz):
+                return (cx, cy, cz)
+            return (cx, cy)
+    return None
+
+
+def _build_spatial_matrix(
+    row_list: Sequence[Mapping[str, Any]],
+    spatial_cols: tuple[str, ...],
+) -> np.ndarray:
+    """Build an `(N, 2|3)` `float64` spatial coordinate array matching `obsm["spatial"]`."""
+    coords = np.full((len(row_list), len(spatial_cols)), np.nan, dtype=np.float64)
+    for i, r in enumerate(row_list):
+        for j, col in enumerate(spatial_cols):
+            val = r.get(col)
+            if val is not None:
+                coords[i, j] = float(val)
+    return coords
+
+
 def to_anndata(
     rows: Sequence[Mapping[str, Any]],
     *,
     feature_cols: Sequence[str] | None = None,
     obs_cols: Sequence[str] | None = None,
+    exclude_spatial_from_x: bool = False,
 ) -> Any:
     """Convert feature rows into an `anndata.AnnData` object (lazy `anndata` import).
 
-    Separates numeric morphology/intensity features (`X`) from metadata columns (`obs`).
+    Separates numeric morphology/intensity features (`X`) from metadata columns (`obs`),
+    and automatically populates `adata.obsm["spatial"]` as an `(N, 2)` or `(N, 3)`
+    `float64` coordinate array whenever `centroid_x`/`centroid_y`(/`centroid_z`) or
+    `x`/`y`(/`z`) columns are present. Set `exclude_spatial_from_x=True` to omit those
+    spatial coordinate columns from `X` when `feature_cols` is not explicitly given.
     """
     try:
         import anndata
@@ -1195,9 +1240,13 @@ def to_anndata(
     seen_keys: set[str] = set()
     for r in row_list:
         for k in r:
-            if k not in seen_keys:
-                seen_keys.add(k)
-                all_keys.append(str(k))
+            sk = str(k)
+            if sk not in seen_keys:
+                seen_keys.add(sk)
+                all_keys.append(sk)
+
+    spatial_cols = _detect_spatial_columns(row_list, seen_keys)
+    spatial_set = set(spatial_cols) if spatial_cols is not None else set()
 
     default_obs_keys = {"label", "roi_id", "name", "unit", "neighbors", "bbox"}
     if obs_cols is not None:
@@ -1223,7 +1272,8 @@ def to_anndata(
     if feature_cols is not None:
         feat_key_list = [str(c) for c in feature_cols]
     else:
-        feat_key_list = [k for k in all_keys if k not in obs_set]
+        excluded = obs_set | (spatial_set if exclude_spatial_from_x else set())
+        feat_key_list = [k for k in all_keys if k not in excluded]
 
     n_obs = len(row_list)
     n_vars = len(feat_key_list)
@@ -1236,7 +1286,7 @@ def to_anndata(
 
     obs_dict: dict[str, list[Any]] = {}
     for col in obs_key_list:
-        col_vals = []
+        col_vals: list[Any] = []
         for r in row_list:
             v = r.get(col)
             if isinstance(v, (list, tuple, set)):
@@ -1245,18 +1295,225 @@ def to_anndata(
                 col_vals.append(v)
         obs_dict[col] = col_vals
 
+    obsm_dict: dict[str, np.ndarray] = {}
+    if spatial_cols is not None:
+        obsm_dict["spatial"] = _build_spatial_matrix(row_list, spatial_cols)
+
     if pd is not None:
         obs_obj: Any = pd.DataFrame(obs_dict)
         if "label" in obs_obj.columns:
             obs_obj.index = [str(v) for v in obs_obj["label"].tolist()]
         var_obj: Any = pd.DataFrame(index=feat_key_list)
-        return anndata.AnnData(X=x_mat, obs=obs_obj, var=var_obj)
+        adata_kwargs: dict[str, Any] = {"X": x_mat, "obs": obs_obj, "var": var_obj}
+    else:
+        adata_kwargs = {
+            "X": x_mat,
+            "obs": obs_dict,
+            "var": {"feature": feat_key_list},
+        }
 
-    return anndata.AnnData(
-        X=x_mat,
-        obs=obs_dict,
-        var={"feature": feat_key_list},
-    )
+    if obsm_dict:
+        try:
+            adata = anndata.AnnData(**adata_kwargs, obsm=obsm_dict)
+        except TypeError:
+            adata = anndata.AnnData(**adata_kwargs)
+            if not hasattr(adata, "obsm") or getattr(adata, "obsm", None) is None:
+                adata.obsm = {}
+            for k, v in obsm_dict.items():
+                adata.obsm[k] = v
+        return adata
+
+    return anndata.AnnData(**adata_kwargs)
+
+
+def _py_scalar(val: Any) -> Any:
+    if isinstance(val, np.generic):
+        return val.item()
+    return val
+
+
+def _extract_anndata_var_names(adata: Any, n_vars: int) -> list[str]:
+    """Extract feature names from `adata.var_names` or `adata.var` without importing `anndata`."""
+    var_names = getattr(adata, "var_names", None)
+    if var_names is not None:
+        names = [str(v) for v in list(var_names)]
+        if len(names) == n_vars:
+            return names
+
+    var_obj = getattr(adata, "var", None)
+    if var_obj is not None:
+        if isinstance(var_obj, Mapping):
+            if "feature" in var_obj:
+                names = [str(v) for v in list(var_obj["feature"])]
+                if len(names) == n_vars:
+                    return names
+            for vals in var_obj.values():
+                if not isinstance(vals, (str, bytes)):
+                    try:
+                        names = [str(v) for v in list(vals)]
+                        if len(names) == n_vars:
+                            return names
+                    except TypeError:
+                        pass
+        else:
+            idx = getattr(var_obj, "index", None)
+            if idx is not None:
+                names = [str(v) for v in list(idx)]
+                if len(names) == n_vars:
+                    return names
+            cols = getattr(var_obj, "columns", None)
+            if cols is not None and "feature" in list(cols):
+                col_obj = var_obj["feature"]
+                vals = col_obj.tolist() if hasattr(col_obj, "tolist") else list(col_obj)
+                names = [str(v) for v in vals]
+                if len(names) == n_vars:
+                    return names
+
+    return [f"feature_{j}" for j in range(n_vars)]
+
+
+def _extract_anndata_obs_columns(adata: Any) -> tuple[dict[str, list[Any]], int | None]:
+    """Extract observation columns from `adata.obs` (DataFrame, dict, or duck-typed table)."""
+    obs = getattr(adata, "obs", None)
+    if obs is None:
+        return {}, None
+
+    out: dict[str, list[Any]] = {}
+    inferred_n: int | None = None
+
+    if isinstance(obs, Mapping):
+        for col, vals in obs.items():
+            col_list = [_py_scalar(v) for v in list(vals)]
+            out[str(col)] = col_list
+            if inferred_n is None:
+                inferred_n = len(col_list)
+        return out, inferred_n
+
+    cols = getattr(obs, "columns", None)
+    if cols is not None:
+        for col in list(cols):
+            col_obj = obs[col]
+            raw_list = col_obj.tolist() if hasattr(col_obj, "tolist") else list(col_obj)
+            col_list = [_py_scalar(v) for v in raw_list]
+            out[str(col)] = col_list
+            if inferred_n is None:
+                inferred_n = len(col_list)
+        if inferred_n is None:
+            idx = getattr(obs, "index", None)
+            if idx is not None:
+                inferred_n = len(list(idx))
+        return out, inferred_n
+
+    to_dict = getattr(obs, "to_dict", None)
+    if callable(to_dict):
+        records = list(to_dict(orient="records"))
+        inferred_n = len(records)
+        for rec in records:
+            for k in rec:
+                out.setdefault(str(k), [])
+        for rec in records:
+            for k in out:
+                out[k].append(_py_scalar(rec.get(k)))
+        return out, inferred_n
+
+    raw_data = getattr(obs, "data", None)
+    if isinstance(raw_data, Mapping):
+        for col, vals in raw_data.items():
+            col_list = [_py_scalar(v) for v in list(vals)]
+            out[str(col)] = col_list
+            if inferred_n is None:
+                inferred_n = len(col_list)
+        return out, inferred_n
+
+    return out, inferred_n
+
+
+def from_anndata(adata: Any, *, include_spatial: bool = True) -> list[dict[str, Any]]:
+    """Extract measurement row dicts from a real or duck-typed `AnnData` object.
+
+    Does not require `anndata` or `pandas` to be installed. Combines observation
+    metadata (`obs`), numeric feature columns (`X` + `var_names` / `var`), and
+    (when `include_spatial=True` and `obsm["spatial"]` is present) spatial coordinates
+    as `centroid_x`, `centroid_y` (and `centroid_z` for 3D coordinates).
+    """
+    if adata is None or not hasattr(adata, "X"):
+        raise TypeError(
+            f"Expected an AnnData-like object with an 'X' attribute; got {type(adata).__name__}"
+        )
+
+    raw_x = adata.X
+    x_arr: np.ndarray | None
+    if raw_x is None:
+        x_arr = None
+    else:
+        toarray = getattr(raw_x, "toarray", None)
+        x_arr = np.asarray(toarray() if callable(toarray) else raw_x)
+        if x_arr.ndim != 2:
+            raise ValueError(f"AnnData.X must be 2-D; got shape {x_arr.shape}")
+
+    obs_cols_map, obs_n = _extract_anndata_obs_columns(adata)
+
+    spatial_arr: np.ndarray | None = None
+    if include_spatial:
+        obsm = getattr(adata, "obsm", None)
+        if obsm is not None:
+            spatial_raw = None
+            if hasattr(obsm, "get"):
+                spatial_raw = obsm.get("spatial")
+            else:
+                try:
+                    spatial_raw = obsm["spatial"]
+                except (KeyError, TypeError):
+                    spatial_raw = None
+            if spatial_raw is not None:
+                spatial_arr = np.asarray(spatial_raw, dtype=np.float64)
+                if spatial_arr.ndim != 2 or spatial_arr.shape[1] < 2:
+                    raise ValueError(
+                        "obsm['spatial'] must be a 2-D array with at least 2 columns; "
+                        f"got shape {spatial_arr.shape}"
+                    )
+
+    if x_arr is not None:
+        n_obs, n_vars = int(x_arr.shape[0]), int(x_arr.shape[1])
+    elif obs_n is not None:
+        n_obs, n_vars = int(obs_n), 0
+    elif spatial_arr is not None:
+        n_obs, n_vars = int(spatial_arr.shape[0]), 0
+    else:
+        n_obs_attr = getattr(adata, "n_obs", 0)
+        n_obs, n_vars = int(n_obs_attr), 0
+
+    if n_obs == 0:
+        return []
+
+    for col_name, col_vals in obs_cols_map.items():
+        if len(col_vals) != n_obs:
+            raise ValueError(
+                f"obs column {col_name!r} has length {len(col_vals)}, expected {n_obs}"
+            )
+    if spatial_arr is not None and spatial_arr.shape[0] != n_obs:
+        raise ValueError(
+            f"obsm['spatial'] has {spatial_arr.shape[0]} rows, expected {n_obs}"
+        )
+
+    var_names = _extract_anndata_var_names(adata, n_vars) if n_vars > 0 else []
+
+    rows: list[dict[str, Any]] = []
+    for i in range(n_obs):
+        row: dict[str, Any] = {}
+        for col_name, col_vals in obs_cols_map.items():
+            row[col_name] = col_vals[i]
+        if x_arr is not None and n_vars > 0:
+            for j, feat_name in enumerate(var_names):
+                row[feat_name] = _py_scalar(x_arr[i, j])
+        if spatial_arr is not None:
+            row["centroid_x"] = float(spatial_arr[i, 0])
+            row["centroid_y"] = float(spatial_arr[i, 1])
+            if spatial_arr.shape[1] >= 3:
+                row["centroid_z"] = float(spatial_arr[i, 2])
+        rows.append(row)
+
+    return rows
 
 
 def measure_objects(

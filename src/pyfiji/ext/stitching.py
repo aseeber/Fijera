@@ -1,15 +1,20 @@
-"""NOT A TRANSCRIPTION — cleanroom Layer-B 2D grid stitching, mosaicing, and rigid/affine registration.
+"""NOT A TRANSCRIPTION — cleanroom Layer-B 2D/3D grid & stage-coordinate stitching, mosaicing, and rigid/affine registration.
 
 Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
-  * `TilePlacement` / `StitchResult`: placement coordinates and mosaic result containers.
+  * `TilePlacement` / `StitchResult`: placement coordinates (2D and 3D) and mosaic result containers.
+  * `order_tiles_grid`: remap microscope acquisition sequences (`row_by_row`, `col_by_col`,
+    `snake_rows`, `snake_cols` from any corner) into canonical 2D `grid[r][c]` layout.
   * `estimate_tile_offset`: two-stage overlap NCC + Hanning-windowed phase correlation
     with subpixel refinement for adjacent tile pairs.
   * `optimize_tile_positions`: global weighted graph-Laplacian least squares with fixed
     anchor reconciliation across loop closures.
   * `blend_tiles`: subpixel-resampled compositing for 2D, `(H, W, C)`, and `(C, H, W)`
     tiles with `"linear"`, `"cosine"`, `"max"`, and `"overwrite"` modes.
-  * `stitch_grid`: end-to-end 2D tile-grid stitching for NumPy arrays and `ImagePlus`
-    tiles with calibration preservation.
+  * `stitch_grid`: end-to-end 2D and 3D Z-stack tile-grid stitching for NumPy arrays
+    and `ImagePlus` tiles with calibration preservation.
+  * `stitch_stage_positions`: arbitrary 2D `(y, x)` or 3D `(z, y, x)` physical stage-
+    coordinate stitching with automatic overlap discovery, phase-correlation refinement,
+    global least-squares optimization, and 2D/3D feathered blending.
   * `warp_affine_2d`, `estimate_rigid_transform`, `register_rigid_stack`: vectorized
     inverse-mapped 2D affine warping, coarse-to-fine rigid registration (angle + shift),
     and multi-frame/multi-channel `ImagePlus` rigid stack alignment.
@@ -17,6 +22,7 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -34,23 +40,28 @@ __all__ = [
     "estimate_rigid_transform",
     "estimate_tile_offset",
     "optimize_tile_positions",
+    "order_tiles_grid",
     "register_rigid_stack",
     "stitch_grid",
+    "stitch_stage_positions",
     "warp_affine_2d",
 ]
 
 _VALID_BLENDS = ("linear", "cosine", "max", "overwrite")
+_VALID_GRID_ORDERS = ("row_by_row", "col_by_col", "snake_rows", "snake_cols")
+_VALID_GRID_STARTS = ("top_left", "top_right", "bottom_left", "bottom_right")
 
 
 @dataclass
 class TilePlacement:
-    """Global 2D placement for a tile at `(row, col)` in mosaic coordinates `(y, x)`."""
+    """Global 2D/3D placement for a tile at `(row, col)` in mosaic coordinates `(z, y, x)`."""
 
     row: int
     col: int
     y: float
     x: float
     confidence: float = 1.0
+    z: float = 0.0
 
 
 @dataclass
@@ -163,48 +174,32 @@ def _parabolic_peak_offset(grid: np.ndarray, py: int, px: int) -> tuple[float, f
     return oy, ox
 
 
-def estimate_tile_offset(
-    tile_a: Any,
-    tile_b: Any,
+def _estimate_tile_offset_2d_core(
+    img_a: np.ndarray,
+    img_b: np.ndarray,
     *,
     expected_shift: tuple[float, float],
-    overlap_fraction: float = 0.2,
+    max_jit_y: int,
+    max_jit_x: int,
     upsample_factor: int = 4,
+    clamp_shift: int | None = None,
 ) -> tuple[float, float, float]:
-    """Estimate sub-pixel offset `(dy, dx, confidence)` from `tile_a` to `tile_b`.
-
-    `tile_b` is located at `(pos_a.y + dy, pos_a.x + dx)` in mosaic coordinates.
-    Extracts the expected overlap region around `expected_shift` with a generous search
-    margin, locates the bounded normalized cross-correlation (NCC) peak within the
-    jitter window, and refines to sub-pixel precision via Hanning-windowed,
-    mean-subtracted phase cross-correlation with local upsampled DFT + parabolic fit.
-    """
-    if len(expected_shift) != 2:
-        raise ValueError(f"expected_shift must be a 2-tuple (dy, dx); got {expected_shift!r}")
-    if int(upsample_factor) < 1:
-        raise ValueError(f"upsample_factor must be >= 1; got {upsample_factor!r}")
-
-    img_a = _to_luminance_2d(tile_a)
-    img_b = _to_luminance_2d(tile_b)
+    """Bounded 2D masked FFT NCC + Hanning-windowed phase correlation refinement."""
     ha, wa = img_a.shape
     hb, wb = img_b.shape
     exp_dy = float(expected_shift[0])
     exp_dx = float(expected_shift[1])
-    if not (math.isfinite(exp_dy) and math.isfinite(exp_dx)):
-        raise ValueError(f"expected_shift must be finite; got {expected_shift!r}")
     if ha == 0 or wa == 0 or hb == 0 or wb == 0:
         return exp_dy, exp_dx, 0.0
     if not (bool(np.all(np.isfinite(img_a))) and bool(np.all(np.isfinite(img_b)))):
         return exp_dy, exp_dx, 0.0
     if float(np.ptp(img_a)) == 0.0 or float(np.ptp(img_b)) == 0.0:
         return exp_dy, exp_dx, 0.0
+    if clamp_shift == 0:
+        return exp_dy, exp_dx, 1.0
 
     s0_y = int(round(exp_dy))
     s0_x = int(round(exp_dx))
-
-    frac = max(0.05, min(0.5, float(overlap_fraction)))
-    max_jit_y = max(12, int(round(max(0.15, 0.5 * frac) * min(ha, hb))))
-    max_jit_x = max(12, int(round(max(0.15, 0.5 * frac) * min(wa, wb))))
 
     ay0 = max(0, s0_y - max_jit_y)
     ay1 = min(ha, s0_y + hb + max_jit_y)
@@ -289,7 +284,12 @@ def estimate_tile_offset(
     ox0 = max(0, dx0)
     ox1 = min(wa, dx0 + wb)
     if oy1 - oy0 < 4 or ox1 - ox0 < 4:
-        return float(dy0), float(dx0), float(max(0.0, min(1.0, best_ncc)))
+        res_dy, res_dx = float(dy0), float(dx0)
+        if clamp_shift is not None:
+            lim = float(clamp_shift)
+            res_dy = float(np.clip(res_dy, exp_dy - lim, exp_dy + lim))
+            res_dx = float(np.clip(res_dx, exp_dx - lim, exp_dx + lim))
+        return res_dy, res_dx, float(max(0.0, min(1.0, best_ncc)))
 
     oa = img_a[oy0:oy1, ox0:ox1]
     ob = img_b[oy0 - dy0 : oy1 - dy0, ox0 - dx0 : ox1 - dx0]
@@ -306,22 +306,71 @@ def estimate_tile_offset(
     mag = np.abs(cp)
     mag_max = float(np.max(mag))
     if mag_max == 0.0:
-        return float(dy0), float(dx0), float(max(0.0, min(1.0, best_ncc)))
+        res_dy, res_dx = float(dy0), float(dx0)
+    else:
+        ncp = cp / (mag + 1e-3 * mag_max)
+        factor = max(2, int(upsample_factor))
+        region = max(5, int(math.ceil(factor * 2.0)) | 1)
+        local = _upsampled_idft_2d(ncp, (0.0, 0.0), float(factor), region)
+        sy, sx = np.unravel_index(int(np.argmax(local)), local.shape)
+        half = region // 2
+        oy_par, ox_par = _parabolic_peak_offset(local, int(sy), int(sx))
+        sub_y = float(np.clip((int(sy) - half + oy_par) / float(factor), -1.0, 1.0))
+        sub_x = float(np.clip((int(sx) - half + ox_par) / float(factor), -1.0, 1.0))
+        res_dy = float(dy0 + sub_y)
+        res_dx = float(dx0 + sub_x)
 
-    ncp = cp / (mag + 1e-3 * mag_max)
-    factor = max(2, int(upsample_factor))
-    region = max(5, int(math.ceil(factor * 2.0)) | 1)
-    local = _upsampled_idft_2d(ncp, (0.0, 0.0), float(factor), region)
-    sy, sx = np.unravel_index(int(np.argmax(local)), local.shape)
-    half = region // 2
-    oy_par, ox_par = _parabolic_peak_offset(local, int(sy), int(sx))
-    sub_y = float(np.clip((int(sy) - half + oy_par) / float(factor), -1.0, 1.0))
-    sub_x = float(np.clip((int(sx) - half + ox_par) / float(factor), -1.0, 1.0))
+    if clamp_shift is not None:
+        lim = float(clamp_shift)
+        res_dy = float(np.clip(res_dy, exp_dy - lim, exp_dy + lim))
+        res_dx = float(np.clip(res_dx, exp_dx - lim, exp_dx + lim))
 
     return (
-        float(dy0 + sub_y),
-        float(dx0 + sub_x),
+        res_dy,
+        res_dx,
         float(max(0.0, min(1.0, best_ncc))),
+    )
+
+
+def estimate_tile_offset(
+    tile_a: Any,
+    tile_b: Any,
+    *,
+    expected_shift: tuple[float, float],
+    overlap_fraction: float = 0.2,
+    upsample_factor: int = 4,
+) -> tuple[float, float, float]:
+    """Estimate sub-pixel offset `(dy, dx, confidence)` from `tile_a` to `tile_b`.
+
+    `tile_b` is located at `(pos_a.y + dy, pos_a.x + dx)` in mosaic coordinates.
+    Extracts the expected overlap region around `expected_shift` with a generous search
+    margin, locates the bounded normalized cross-correlation (NCC) peak within the
+    jitter window, and refines to sub-pixel precision via Hanning-windowed,
+    mean-subtracted phase cross-correlation with local upsampled DFT + parabolic fit.
+    """
+    if len(expected_shift) != 2:
+        raise ValueError(f"expected_shift must be a 2-tuple (dy, dx); got {expected_shift!r}")
+    if int(upsample_factor) < 1:
+        raise ValueError(f"upsample_factor must be >= 1; got {upsample_factor!r}")
+
+    img_a = _to_luminance_2d(tile_a)
+    img_b = _to_luminance_2d(tile_b)
+    exp_dy = float(expected_shift[0])
+    exp_dx = float(expected_shift[1])
+    if not (math.isfinite(exp_dy) and math.isfinite(exp_dx)):
+        raise ValueError(f"expected_shift must be finite; got {expected_shift!r}")
+    ha, wa = img_a.shape
+    hb, wb = img_b.shape
+    frac = max(0.05, min(0.5, float(overlap_fraction)))
+    max_jit_y = max(12, int(round(max(0.15, 0.5 * frac) * min(ha, hb))))
+    max_jit_x = max(12, int(round(max(0.15, 0.5 * frac) * min(wa, wb))))
+    return _estimate_tile_offset_2d_core(
+        img_a,
+        img_b,
+        expected_shift=(exp_dy, exp_dx),
+        max_jit_y=max_jit_y,
+        max_jit_x=max_jit_x,
+        upsample_factor=upsample_factor,
     )
 
 
@@ -726,6 +775,183 @@ def _wrap_stitched_imageplus(blended: np.ndarray, template: ImagePlus) -> ImageP
     return out_imp
 
 
+def _is_zstack_tile(tile: Any) -> bool:
+    """Return True if `tile` represents a 3D `(Z, H, W)` volume or Z-stack `ImagePlus`."""
+    if isinstance(tile, ImagePlus):
+        return int(tile.planes.shape[1]) > 1
+    arr = np.asarray(tile)
+    if arr.ndim != 3:
+        return False
+    d0, d1, d2 = arr.shape
+    if d2 <= 4 and d0 > 4:
+        return False
+    if d0 <= 4 and d2 <= 4 and d0 == d1 and d2 != d0:
+        return False
+    return True
+
+
+def _extract_zstack_volume_luma(tile: Any) -> np.ndarray:
+    """Extract a 3D `(Z, H, W)` `float64` luminance volume from a 3D tile or `ImagePlus`."""
+    if isinstance(tile, ImagePlus):
+        n_z = int(tile.planes.shape[1])
+        n_c = int(tile.planes.shape[2])
+        is_rgb = tile.image_type == COLOR_RGB
+        planes: list[np.ndarray] = []
+        for z in range(n_z):
+            if is_rgb or n_c == 1:
+                planes.append(_plane_luma(tile.planes.plane(0, z, 0), is_rgb=is_rgb))
+            else:
+                acc = np.asarray(tile.planes.plane(0, z, 0), dtype=np.float64)
+                for c in range(1, n_c):
+                    acc = acc + np.asarray(tile.planes.plane(0, z, c), dtype=np.float64)
+                planes.append(acc / float(n_c))
+        if not planes:
+            return np.zeros((0, tile.planes.shape[3], tile.planes.shape[4]), dtype=np.float64)
+        return np.stack(planes, axis=0)
+
+    arr = np.asarray(tile)
+    if arr.ndim != 3:
+        raise ValueError(f"Expected 3D (Z, H, W) volume tile; got shape {arr.shape}")
+    return np.ascontiguousarray(arr, dtype=np.float64)
+
+
+def _zstack_projection_2d(tile: Any) -> np.ndarray:
+    """Compute a translation-equivariant 2D XY projection `(0.5 * max + 0.5 * mean)` of a 3D tile."""
+    vol = _extract_zstack_volume_luma(tile)
+    if vol.shape[0] == 0:
+        return np.zeros((vol.shape[1], vol.shape[2]), dtype=np.float64)
+    if not bool(np.all(np.isfinite(vol))):
+        return np.full((vol.shape[1], vol.shape[2]), np.nan, dtype=np.float64)
+    return 0.5 * np.max(vol, axis=0) + 0.5 * np.mean(vol, axis=0)
+
+
+def _extract_z_plane(tile: Any, z: int) -> np.ndarray:
+    """Extract 2D (or HWC/CHW) slice `z` from a 3D tile or Z-stack `ImagePlus`."""
+    if isinstance(tile, ImagePlus):
+        is_rgb = tile.image_type == COLOR_RGB
+        n_c = int(tile.planes.shape[2])
+        if is_rgb:
+            return _unpack_rgb_plane(tile.planes.plane(0, z, 0))
+        if n_c == 1:
+            return np.asarray(tile.planes.plane(0, z, 0))
+        return np.stack([np.asarray(tile.planes.plane(0, z, c)) for c in range(n_c)], axis=0)
+    arr = np.asarray(tile)
+    return arr[z]
+
+
+def _wrap_stitched_zstack_imageplus(
+    blended_planes: list[np.ndarray],
+    template: ImagePlus,
+) -> ImagePlus:
+    """Wrap per-Z blended planes into a Z-stack `ImagePlus` preserving calibration and LUTs."""
+    n_z = len(blended_planes)
+    if template.image_type == COLOR_RGB:
+        packed_slices = [color_processor.pack_rgb(p) for p in blended_planes]
+        stack_5d = np.stack(packed_slices, axis=0)[None, :, None, :, :]
+        planes = ArrayPlanes(stack_5d)
+    else:
+        first = blended_planes[0]
+        if first.ndim == 2:
+            stack_5d = np.stack(blended_planes, axis=0)[None, :, None, :, :]
+        elif first.ndim == 3:
+            # Each slice is `(C, H, W)` -> `(1, nZ, C, H, W)`
+            stack_5d = np.stack(blended_planes, axis=0)[None, :, :, :, :]
+        else:
+            raise ValueError(f"Unexpected blended Z-plane shape {first.shape}")
+        planes = ArrayPlanes(stack_5d)
+
+    title = f"Stitched_{template.title}" if template.title else "Stitched"
+    out_imp = ImagePlus(title, planes, image_type=template.image_type)
+    _copy_image_metadata(template, out_imp)
+    if out_imp.slice_labels is not None and len(out_imp.slice_labels) != n_z * out_imp.planes.shape[2]:
+        out_imp.slice_labels = None
+    return out_imp
+
+
+def order_tiles_grid(
+    tiles: Sequence[Any],
+    rows: int,
+    cols: int,
+    *,
+    order: str = "row_by_row",
+    start: str = "top_left",
+) -> list[list[Any]]:
+    """Arrange a flat sequence of microscope tiles into a canonical 2D `grid[r][c]` layout.
+
+    Maps acquisition orderings (raster or serpentine/meander, row-major or column-major,
+    starting from any of the four corners) into a `rows x cols` list-of-lists ordered
+    top-to-bottom (`row = 0 .. rows - 1`) and left-to-right (`col = 0 .. cols - 1`)
+    ready to pass directly into :func:`stitch_grid`.
+
+    Parameters
+    ----------
+    tiles:
+        Flat sequence of `rows * cols` tile arrays or `ImagePlus` objects in acquisition order.
+    rows:
+        Number of grid rows (`>= 1`).
+    cols:
+        Number of grid columns (`>= 1`).
+    order:
+        Acquisition pattern: `"row_by_row"`, `"col_by_col"`, `"snake_rows"`, or `"snake_cols"`.
+    start:
+        Starting corner: `"top_left"`, `"top_right"`, `"bottom_left"`, or `"bottom_right"`.
+
+    Returns
+    -------
+    grid:
+        2D list `grid[r][c]` of shape `rows x cols`.
+    """
+    if isinstance(rows, (bool, np.bool_)) or not isinstance(rows, (int, np.integer)):
+        raise ValueError(f"rows must be an integer >= 1; got {rows!r}")
+    if isinstance(cols, (bool, np.bool_)) or not isinstance(cols, (int, np.integer)):
+        raise ValueError(f"cols must be an integer >= 1; got {cols!r}")
+    n_rows = int(rows)
+    n_cols = int(cols)
+    if n_rows < 1 or n_cols < 1:
+        raise ValueError(f"rows and cols must be >= 1; got ({rows!r}, {cols!r})")
+    if order not in _VALID_GRID_ORDERS:
+        raise ValueError(f"order must be one of {_VALID_GRID_ORDERS}; got {order!r}")
+    if start not in _VALID_GRID_STARTS:
+        raise ValueError(f"start must be one of {_VALID_GRID_STARTS}; got {start!r}")
+    if isinstance(tiles, (str, bytes, bytearray)):
+        raise ValueError("tiles must be a sequence of tile objects, not str/bytes")
+
+    tile_list = list(tiles)
+    expected = n_rows * n_cols
+    if len(tile_list) != expected:
+        raise ValueError(
+            f"Expected {expected} tiles for a {n_rows}x{n_cols} grid; got {len(tile_list)}"
+        )
+
+    r_seq = list(range(n_rows)) if start.startswith("top_") else list(range(n_rows - 1, -1, -1))
+    c_seq = list(range(n_cols)) if start.endswith("_left") else list(range(n_cols - 1, -1, -1))
+
+    coords: list[tuple[int, int]] = []
+    if order == "row_by_row":
+        for r in r_seq:
+            for c in c_seq:
+                coords.append((r, c))
+    elif order == "snake_rows":
+        for step_r, r in enumerate(r_seq):
+            cols_row = c_seq if step_r % 2 == 0 else list(reversed(c_seq))
+            for c in cols_row:
+                coords.append((r, c))
+    elif order == "col_by_col":
+        for c in c_seq:
+            for r in r_seq:
+                coords.append((r, c))
+    else:  # "snake_cols"
+        for step_c, c in enumerate(c_seq):
+            rows_col = r_seq if step_c % 2 == 0 else list(reversed(r_seq))
+            for r in rows_col:
+                coords.append((r, c))
+
+    grid: list[list[Any]] = [[None] * n_cols for _ in range(n_rows)]
+    for tile, (r, c) in zip(tile_list, coords, strict=True):
+        grid[r][c] = tile
+    return grid
+
+
 def stitch_grid(
     tile_grid: Sequence[Sequence[Any]],
     *,
@@ -734,12 +960,13 @@ def stitch_grid(
     blend: str = "linear",
     upsample_factor: int = 4,
 ) -> StitchResult:
-    """Stitch a 2D grid `tile_grid[r][c]` of NumPy arrays or `ImagePlus` tiles.
+    """Stitch a 2D grid `tile_grid[r][c]` of 2D or 3D `(Z, H, W)` NumPy arrays or `ImagePlus` tiles.
 
     When `compute_overlap=True`, estimates adjacent horizontal `(r, c) -> (r, c + 1)`
-    and vertical `(r, c) -> (r + 1, c)` offsets, solves global weighted least squares
-    across all loop closures, blends the tiles, and returns a `StitchResult`. When
-    input tiles are `ImagePlus`, returns an `ImagePlus` preserving calibration and LUTs.
+    and vertical `(r, c) -> (r + 1, c)` offsets (using a 2D Z-projection for 3D Z-stacks),
+    solves global weighted least squares across all loop closures, blends every plane
+    consistently, and returns a `StitchResult`. When input tiles are `ImagePlus`, returns
+    an `ImagePlus` preserving calibration and LUTs.
     """
     n_rows = len(tile_grid)
     if n_rows < 1:
@@ -756,8 +983,39 @@ def stitch_grid(
 
     first_tile = tile_grid[0][0]
     is_imp = isinstance(first_tile, ImagePlus)
-    first_luma = _to_luminance_2d(first_tile)
-    tile_h, tile_w = first_luma.shape
+    is_zstack = _is_zstack_tile(first_tile)
+
+    if is_zstack:
+        n_z = (
+            int(first_tile.planes.shape[1])
+            if isinstance(first_tile, ImagePlus)
+            else int(np.asarray(first_tile).shape[0])
+        )
+        proj_grid: list[list[np.ndarray]] = []
+        for r in range(n_rows):
+            proj_row: list[np.ndarray] = []
+            for c in range(n_cols):
+                t_obj = tile_grid[r][c]
+                if isinstance(t_obj, ImagePlus):
+                    tz = int(t_obj.planes.shape[1])
+                else:
+                    t_arr = np.asarray(t_obj)
+                    if t_arr.ndim != 3:
+                        raise ValueError(
+                            f"All tiles in a 3D stitch_grid must be 3D (Z, H, W); "
+                            f"tile ({r}, {c}) has shape {t_arr.shape}"
+                        )
+                    tz = int(t_arr.shape[0])
+                if tz != n_z:
+                    raise ValueError(
+                        f"All 3D tiles must share the same Z depth; tile ({r}, {c}) has Z={tz}, expected {n_z}"
+                    )
+                proj_row.append(_zstack_projection_2d(t_obj))
+            proj_grid.append(proj_row)
+        tile_h, tile_w = proj_grid[0][0].shape
+    else:
+        first_luma = _to_luminance_2d(first_tile)
+        tile_h, tile_w = first_luma.shape
 
     nom_dx = float(tile_w) * (1.0 - float(overlap))
     nom_dy = float(tile_h) * (1.0 - float(overlap))
@@ -766,18 +1024,21 @@ def stitch_grid(
         pairwise: dict[tuple[tuple[int, int], tuple[int, int]], tuple[float, float, float]] = {}
         for r in range(n_rows):
             for c in range(n_cols):
+                src_a = proj_grid[r][c] if is_zstack else tile_grid[r][c]
                 if c + 1 < n_cols:
+                    src_b = proj_grid[r][c + 1] if is_zstack else tile_grid[r][c + 1]
                     pairwise[((r, c), (r, c + 1))] = estimate_tile_offset(
-                        tile_grid[r][c],
-                        tile_grid[r][c + 1],
+                        src_a,
+                        src_b,
                         expected_shift=(0.0, nom_dx),
                         overlap_fraction=max(0.05, float(overlap)),
                         upsample_factor=upsample_factor,
                     )
                 if r + 1 < n_rows:
+                    src_b = proj_grid[r + 1][c] if is_zstack else tile_grid[r + 1][c]
                     pairwise[((r, c), (r + 1, c))] = estimate_tile_offset(
-                        tile_grid[r][c],
-                        tile_grid[r + 1][c],
+                        src_a,
+                        src_b,
                         expected_shift=(nom_dy, 0.0),
                         overlap_fraction=max(0.05, float(overlap)),
                         upsample_factor=upsample_factor,
@@ -799,10 +1060,848 @@ def stitch_grid(
         }
         rms_residual = 0.0
 
+    if is_zstack:
+        if n_z == 0:
+            empty_3d = np.zeros((0, tile_h, tile_w), dtype=np.asarray(first_tile).dtype if not is_imp else np.dtype(first_tile.planes.dtype))
+            result_img_3d: Any = (
+                ImagePlus(
+                    f"Stitched_{first_tile.title}" if first_tile.title else "Stitched",
+                    ArrayPlanes(empty_3d),
+                    image_type=first_tile.image_type,
+                )
+                if is_imp
+                else empty_3d
+            )
+            return StitchResult(image=result_img_3d, placements=placements, rms_residual=rms_residual)
+
+        blended_planes: list[np.ndarray] = []
+        for z in range(n_z):
+            plane_map = {
+                (r, c): _extract_z_plane(tile_grid[r][c], z)
+                for r in range(n_rows)
+                for c in range(n_cols)
+            }
+            blended_planes.append(blend_tiles(plane_map, placements, blend=blend))
+
+        if is_imp:
+            result_img = _wrap_stitched_zstack_imageplus(blended_planes, first_tile)
+        else:
+            result_img = np.stack(blended_planes, axis=0)
+        return StitchResult(image=result_img, placements=placements, rms_residual=rms_residual)
+
     tile_map = {(r, c): tile_grid[r][c] for r in range(n_rows) for c in range(n_cols)}
     blended = blend_tiles(tile_map, placements, blend=blend)
-    result_img: Any = _wrap_stitched_imageplus(blended, first_tile) if is_imp else blended
+    result_img = _wrap_stitched_imageplus(blended, first_tile) if is_imp else blended
     return StitchResult(image=result_img, placements=placements, rms_residual=rms_residual)
+
+
+def _validate_pixel_size(
+    pixel_size: Any,
+    ndim: int,
+) -> tuple[float, ...]:
+    """Validate scalar or `ndim`-tuple positive finite `pixel_size`."""
+    if isinstance(pixel_size, (bool, np.bool_)):
+        raise ValueError(f"pixel_size cannot be bool; got {pixel_size!r}")
+    if isinstance(pixel_size, (int, float, np.number)):
+        val = float(pixel_size)
+        if not math.isfinite(val) or val <= 0.0:
+            raise ValueError(f"pixel_size must be finite and > 0; got {pixel_size!r}")
+        return (val,) * ndim
+    if (
+        isinstance(pixel_size, Sequence)
+        and not isinstance(pixel_size, (str, bytes))
+        and len(pixel_size) == ndim
+    ):
+        out: list[float] = []
+        for entry in pixel_size:
+            if isinstance(entry, (bool, np.bool_)):
+                raise ValueError(f"pixel_size entries cannot be bool; got {pixel_size!r}")
+            val = float(entry)
+            if not math.isfinite(val) or val <= 0.0:
+                raise ValueError(f"pixel_size entries must be finite and > 0; got {pixel_size!r}")
+            out.append(val)
+        return tuple(out)
+    raise ValueError(
+        f"pixel_size must be a positive float or {ndim}-tuple matching position dimensionality; "
+        f"got {pixel_size!r}"
+    )
+
+
+def _upsampled_idft_nd(
+    spectrum: np.ndarray,
+    center: tuple[float, ...],
+    upsample_factor: float,
+    region_sizes: tuple[int, ...],
+) -> np.ndarray:
+    """Evaluate the real part of N-D `ifftn(spectrum)` on a local upsampled grid."""
+    data: np.ndarray = spectrum
+    for axis_len, c_val, region in zip(spectrum.shape, center, region_sizes, strict=True):
+        half = region // 2
+        offsets = np.arange(region, dtype=np.float64) - half
+        freqs = np.fft.fftfreq(axis_len)
+        coords = float(c_val) + offsets / float(upsample_factor)
+        kernel = np.exp(2j * np.pi * np.outer(coords, freqs))
+        data = np.tensordot(data, kernel.T, axes=(0, 0))
+    return np.real(data)
+
+
+def _parabolic_peak_offset_1d(vals: np.ndarray, idx: int) -> float:
+    """1D parabolic sub-grid peak offset in `[-0.5, 0.5]` around `idx`."""
+    n = int(vals.shape[0])
+    if 0 < idx < n - 1:
+        vm1 = float(vals[idx - 1])
+        v0 = float(vals[idx])
+        vp1 = float(vals[idx + 1])
+        denom = 2.0 * (vm1 - 2.0 * v0 + vp1)
+        if abs(denom) > 1e-12:
+            return float(np.clip((vm1 - vp1) / denom, -0.5, 0.5))
+    return 0.0
+
+
+def _estimate_tile_offset_3d(
+    vol_a: np.ndarray,
+    vol_b: np.ndarray,
+    *,
+    expected_shift: tuple[float, float, float],
+    max_shift: int | None = None,
+    upsample_factor: int = 4,
+) -> tuple[float, float, float, float]:
+    """Estimate 3D sub-voxel offset `(dz, dy, dx, confidence)` from `vol_a` to `vol_b`."""
+    da, ha, wa = vol_a.shape
+    db, hb, wb = vol_b.shape
+    exp_dz, exp_dy, exp_dx = (float(expected_shift[0]), float(expected_shift[1]), float(expected_shift[2]))
+    if da == 0 or ha == 0 or wa == 0 or db == 0 or hb == 0 or wb == 0:
+        return exp_dz, exp_dy, exp_dx, 0.0
+    if not (bool(np.all(np.isfinite(vol_a))) and bool(np.all(np.isfinite(vol_b)))):
+        return exp_dz, exp_dy, exp_dx, 0.0
+    if float(np.ptp(vol_a)) == 0.0 or float(np.ptp(vol_b)) == 0.0:
+        return exp_dz, exp_dy, exp_dx, 0.0
+    if max_shift == 0:
+        return exp_dz, exp_dy, exp_dx, 1.0
+
+    s0_z = int(round(exp_dz))
+    s0_y = int(round(exp_dy))
+    s0_x = int(round(exp_dx))
+
+    if max_shift is not None:
+        jit_z = min(max_shift, max(0, min(da, db) - 1)) if (da > 1 and db > 1) else 0
+        jit_y = min(max_shift, max(0, min(ha, hb) - 1))
+        jit_x = min(max_shift, max(0, min(wa, wb) - 1))
+    else:
+        jit_z = max(2, min(8, int(round(0.25 * min(da, db))))) if (da > 1 and db > 1) else 0
+        jit_y = max(6, min(16, int(round(0.2 * min(ha, hb)))))
+        jit_x = max(6, min(16, int(round(0.2 * min(wa, wb)))))
+
+    az0 = max(0, s0_z - jit_z)
+    az1 = min(da, s0_z + db + jit_z)
+    ay0 = max(0, s0_y - jit_y)
+    ay1 = min(ha, s0_y + hb + jit_y)
+    ax0 = max(0, s0_x - jit_x)
+    ax1 = min(wa, s0_x + wb + jit_x)
+
+    bz0 = max(0, -s0_z - jit_z)
+    bz1 = min(db, da - s0_z + jit_z)
+    by0 = max(0, -s0_y - jit_y)
+    by1 = min(hb, ha - s0_y + jit_y)
+    bx0 = max(0, -s0_x - jit_x)
+    bx1 = min(wb, wa - s0_x + jit_x)
+
+    if az1 <= az0 or ay1 <= ay0 or ax1 <= ax0 or bz1 <= bz0 or by1 <= by0 or bx1 <= bx0:
+        return exp_dz, exp_dy, exp_dx, 0.0
+
+    pa = vol_a[az0:az1, ay0:ay1, ax0:ax1]
+    pb = vol_b[bz0:bz1, by0:by1, bx0:bx1]
+    pa = pa - float(np.mean(pa))
+    pb = pb - float(np.mean(pb))
+    if float(np.ptp(pa)) == 0.0 or float(np.ptp(pb)) == 0.0:
+        return exp_dz, exp_dy, exp_dx, 0.0
+    base_dz = az0 - bz0
+    base_dy = ay0 - by0
+    base_dx = ax0 - bx0
+
+    # Stage 1: Exact 3D masked FFT normalized cross-correlation over jitter window.
+    fd = 1 << int(math.ceil(math.log2(max(2, pa.shape[0] + pb.shape[0]))))
+    fh = 1 << int(math.ceil(math.log2(max(2, pa.shape[1] + pb.shape[1]))))
+    fw = 1 << int(math.ceil(math.log2(max(2, pa.shape[2] + pb.shape[2]))))
+    fft_shape = (fd, fh, fw)
+    ma = np.ones_like(pa)
+    mb = np.ones_like(pb)
+
+    fft_axes = (0, 1, 2)
+    fa = np.fft.rfftn(pa, s=fft_shape, axes=fft_axes)
+    fb = np.fft.rfftn(pb, s=fft_shape, axes=fft_axes)
+    fa2 = np.fft.rfftn(pa * pa, s=fft_shape, axes=fft_axes)
+    fb2 = np.fft.rfftn(pb * pb, s=fft_shape, axes=fft_axes)
+    fma = np.fft.rfftn(ma, s=fft_shape, axes=fft_axes)
+    fmb = np.fft.rfftn(mb, s=fft_shape, axes=fft_axes)
+
+    sum_ab = np.fft.irfftn(fa * np.conj(fb), s=fft_shape, axes=fft_axes)
+    sum_a = np.fft.irfftn(fa * np.conj(fmb), s=fft_shape, axes=fft_axes)
+    sum_b = np.fft.irfftn(fma * np.conj(fb), s=fft_shape, axes=fft_axes)
+    sum_a2 = np.fft.irfftn(fa2 * np.conj(fmb), s=fft_shape, axes=fft_axes)
+    sum_b2 = np.fft.irfftn(fma * np.conj(fb2), s=fft_shape, axes=fft_axes)
+    n_ov = np.fft.irfftn(fma * np.conj(fmb), s=fft_shape, axes=fft_axes)
+
+    dz_offs = np.arange(-jit_z, jit_z + 1, dtype=np.intp)
+    dy_offs = np.arange(-jit_y, jit_y + 1, dtype=np.intp)
+    dx_offs = np.arange(-jit_x, jit_x + 1, dtype=np.intp)
+    rz_arr = (s0_z - base_dz + dz_offs) % fd
+    ry_arr = (s0_y - base_dy + dy_offs) % fh
+    cx_arr = (s0_x - base_dx + dx_offs) % fw
+    idx_grid = np.ix_(rz_arr, ry_arr, cx_arr)
+
+    n_vox = n_ov[idx_grid]
+    n_safe = np.maximum(n_vox, 1.0)
+    sab = sum_ab[idx_grid]
+    sa = sum_a[idx_grid]
+    sb = sum_b[idx_grid]
+    sa2 = sum_a2[idx_grid]
+    sb2 = sum_b2[idx_grid]
+
+    num = sab - (sa * sb) / n_safe
+    va = np.maximum(sa2 - (sa * sa) / n_safe, 0.0)
+    vb = np.maximum(sb2 - (sb * sb) / n_safe, 0.0)
+    denom = np.sqrt(va * vb)
+    var_floor = 1e-8 * max(float(np.var(pa)), 1e-12) * max(float(np.var(pb)), 1e-12)
+    min_vox = min(16.0, 0.5 * float(min(pa.size, pb.size)))
+    valid = (n_vox >= min_vox) & (denom > math.sqrt(var_floor) * n_safe)
+    ncc = np.full_like(num, -1.0)
+    np.divide(num, denom, out=ncc, where=valid)
+
+    if not bool(np.any(valid)):
+        return exp_dz, exp_dy, exp_dx, 0.0
+
+    best_idx = np.unravel_index(int(np.argmax(ncc)), ncc.shape)
+    best_ncc = float(ncc[best_idx])
+    if best_ncc < 0.0:
+        return exp_dz, exp_dy, exp_dx, 0.0
+
+    dz0 = s0_z + int(dz_offs[best_idx[0]])
+    dy0 = s0_y + int(dy_offs[best_idx[1]])
+    dx0 = s0_x + int(dx_offs[best_idx[2]])
+
+    # Stage 2: 3D Hanning-windowed phase correlation sub-voxel refinement.
+    oz0, oz1 = max(0, dz0), min(da, dz0 + db)
+    oy0, oy1 = max(0, dy0), min(ha, dy0 + hb)
+    ox0, ox1 = max(0, dx0), min(wa, dx0 + wb)
+    res_dz, res_dy, res_dx = float(dz0), float(dy0), float(dx0)
+    if (oz1 - oz0) >= 2 and (oy1 - oy0) >= 4 and (ox1 - ox0) >= 4:
+        oa = vol_a[oz0:oz1, oy0:oy1, ox0:ox1]
+        ob = vol_b[oz0 - dz0 : oz1 - dz0, oy0 - dy0 : oy1 - dy0, ox0 - dx0 : ox1 - dx0]
+        oa_zm = oa - float(np.mean(oa))
+        ob_zm = ob - float(np.mean(ob))
+        if float(np.max(np.abs(oa_zm))) > 0.0 and float(np.max(np.abs(ob_zm))) > 0.0:
+            wz = np.hanning(oa.shape[0]) if oa.shape[0] >= 4 else np.ones(oa.shape[0], dtype=np.float64)
+            wy = np.hanning(oa.shape[1]) if oa.shape[1] >= 4 else np.ones(oa.shape[1], dtype=np.float64)
+            wx = np.hanning(oa.shape[2]) if oa.shape[2] >= 4 else np.ones(oa.shape[2], dtype=np.float64)
+            win = wz[:, None, None] * wy[None, :, None] * wx[None, None, :]
+            cp = np.fft.fftn(oa_zm * win) * np.conj(np.fft.fftn(ob_zm * win))
+            mag = np.abs(cp)
+            mag_max = float(np.max(mag))
+            if mag_max > 0.0:
+                ncp = cp / (mag + 1e-3 * mag_max)
+                factor = max(2, int(upsample_factor))
+                reg_base = max(5, int(math.ceil(factor * 2.0)) | 1)
+                reg_sizes = (
+                    reg_base if oa.shape[0] >= 2 else 1,
+                    reg_base if oa.shape[1] >= 2 else 1,
+                    reg_base if oa.shape[2] >= 2 else 1,
+                )
+                local = _upsampled_idft_nd(ncp, (0.0, 0.0, 0.0), float(factor), reg_sizes)
+                sz_i, sy_i, sx_i = np.unravel_index(int(np.argmax(local)), local.shape)
+                oz_p = _parabolic_peak_offset_1d(local[:, sy_i, sx_i], int(sz_i))
+                oy_p = _parabolic_peak_offset_1d(local[sz_i, :, sx_i], int(sy_i))
+                ox_p = _parabolic_peak_offset_1d(local[sz_i, sy_i, :], int(sx_i))
+                sub_z = float(np.clip((int(sz_i) - (reg_sizes[0] // 2) + oz_p) / float(factor), -1.0, 1.0)) if reg_sizes[0] > 1 else 0.0
+                sub_y = float(np.clip((int(sy_i) - (reg_sizes[1] // 2) + oy_p) / float(factor), -1.0, 1.0)) if reg_sizes[1] > 1 else 0.0
+                sub_x = float(np.clip((int(sx_i) - (reg_sizes[2] // 2) + ox_p) / float(factor), -1.0, 1.0)) if reg_sizes[2] > 1 else 0.0
+                res_dz = float(dz0 + sub_z)
+                res_dy = float(dy0 + sub_y)
+                res_dx = float(dx0 + sub_x)
+
+    if max_shift is not None:
+        lim = float(max_shift)
+        res_dz = float(np.clip(res_dz, exp_dz - lim, exp_dz + lim))
+        res_dy = float(np.clip(res_dy, exp_dy - lim, exp_dy + lim))
+        res_dx = float(np.clip(res_dx, exp_dx - lim, exp_dx + lim))
+
+    return res_dz, res_dy, res_dx, float(max(0.0, min(1.0, best_ncc)))
+
+
+def _optimize_graph_positions(
+    n_tiles: int,
+    nom_positions: list[tuple[float, ...]],
+    pairwise_offsets: dict[tuple[int, int], tuple[tuple[float, ...], float]],
+    ndim: int,
+) -> tuple[list[tuple[float, ...]], list[float], float]:
+    """Solve per-component weighted least-squares tile positions anchored at stage coordinates."""
+    adj: list[list[int]] = [[] for _ in range(n_tiles)]
+    incident_confs: list[list[float]] = [[] for _ in range(n_tiles)]
+    for (u, v), (_, conf) in pairwise_offsets.items():
+        if u == v:
+            continue
+        c_val = float(max(0.0, conf))
+        adj[u].append(v)
+        adj[v].append(u)
+        incident_confs[u].append(c_val)
+        incident_confs[v].append(c_val)
+
+    visited = [False] * n_tiles
+    solved: list[tuple[float, ...]] = [tuple(p) for p in nom_positions]
+
+    for start_node in range(n_tiles):
+        if visited[start_node]:
+            continue
+        comp: list[int] = []
+        q: deque[int] = deque([start_node])
+        visited[start_node] = True
+        while q:
+            cur = q.popleft()
+            comp.append(cur)
+            for nb in adj[cur]:
+                if not visited[nb]:
+                    visited[nb] = True
+                    q.append(nb)
+        comp.sort()
+        if len(comp) <= 1:
+            continue
+
+        comp_set = set(comp)
+        local_idx = {node: idx for idx, node in enumerate(comp)}
+        m = len(comp)
+        lap = np.zeros((m, m), dtype=np.float64)
+        rhs = np.zeros((m, ndim), dtype=np.float64)
+
+        for (u, v), (meas, conf) in pairwise_offsets.items():
+            if u == v or u not in comp_set or v not in comp_set:
+                continue
+            iu = local_idx[u]
+            iv = local_idx[v]
+            w = max(float(max(0.0, conf)), 1e-6)
+            lap[iu, iu] += w
+            lap[iv, iv] += w
+            lap[iu, iv] -= w
+            lap[iv, iu] -= w
+            for ax in range(ndim):
+                residual_nom = float(meas[ax]) - (nom_positions[v][ax] - nom_positions[u][ax])
+                rhs[iu, ax] -= w * residual_nom
+                rhs[iv, ax] += w * residual_nom
+
+        # Anchor local index 0 (lowest tile index in this component) at delta = 0.
+        free = list(range(1, m))
+        lap_red = lap[np.ix_(free, free)]
+        rhs_red = rhs[free, :]
+        try:
+            cond = float(np.linalg.cond(lap_red))
+        except np.linalg.LinAlgError:
+            cond = float("inf")
+        if math.isfinite(cond) and cond < 1e10:
+            sol = np.linalg.solve(lap_red, rhs_red)
+        else:
+            sol, _, _, _ = np.linalg.lstsq(lap_red, rhs_red, rcond=None)
+
+        for k, loc_i in enumerate(free):
+            node = comp[loc_i]
+            solved[node] = tuple(
+                float(nom_positions[node][ax] + sol[k, ax]) for ax in range(ndim)
+            )
+
+    tile_confs = [
+        float(sum(confs) / len(confs)) if confs else 1.0
+        for confs in incident_confs
+    ]
+
+    if not pairwise_offsets:
+        return solved, tile_confs, 0.0
+
+    sq_sum = 0.0
+    for (u, v), (meas, _) in pairwise_offsets.items():
+        for ax in range(ndim):
+            err = (solved[v][ax] - solved[u][ax]) - float(meas[ax])
+            sq_sum += err * err
+    rms = math.sqrt(sq_sum / float(len(pairwise_offsets)))
+    return solved, tile_confs, float(rms)
+
+
+def _sample_tile_trilinear_zhwc(
+    tile_f: np.ndarray,
+    tz: np.ndarray,
+    ty: np.ndarray,
+    tx: np.ndarray,
+) -> np.ndarray:
+    """Trilinearly sample `(Z, H, W, C)` tile at continuous 1D grid vectors `tz`, `ty`, `tx`."""
+    d, _, _, n_c = tile_f.shape
+    tz_c = np.clip(tz, 0.0, float(d - 1))
+    z0 = np.floor(tz_c).astype(np.intp)
+    z1 = np.minimum(z0 + 1, d - 1)
+    fz = tz_c - z0
+
+    out = np.empty((len(tz), len(ty), len(tx), n_c), dtype=np.float64)
+    for k in range(len(tz)):
+        p0 = _sample_tile_bilinear_hwc(tile_f[z0[k]], ty, tx)
+        fk = float(fz[k])
+        if fk <= 1e-12 or z0[k] == z1[k]:
+            out[k] = p0
+        else:
+            p1 = _sample_tile_bilinear_hwc(tile_f[z1[k]], ty, tx)
+            with np.errstate(invalid="ignore", over="ignore"):
+                out[k] = (1.0 - fk) * p0 + fk * p1
+    return out
+
+
+def _blend_tiles_3d(
+    vols_zhwc: list[np.ndarray],
+    positions_3d: list[tuple[float, float, float]],
+    *,
+    blend: str = "linear",
+    fill_value: float = 0.0,
+) -> np.ndarray:
+    """Composite `(Z, H, W, C)` tiles at continuous 3D `(z, y, x)` positions into a 3D canvas."""
+    if blend not in _VALID_BLENDS:
+        raise ValueError(f"blend must be one of {_VALID_BLENDS}; got {blend!r}")
+    if not vols_zhwc:
+        raise ValueError("Cannot blend an empty collection of 3D tiles")
+
+    out_dtype = np.result_type(*[v.dtype for v in vols_zhwc])
+    n_channels = vols_zhwc[0].shape[3]
+    for v in vols_zhwc:
+        if v.shape[3] != n_channels:
+            raise ValueError("All 3D tiles must have the same number of channels")
+    if not math.isfinite(float(fill_value)) and (
+        np.issubdtype(out_dtype, np.integer) or out_dtype == np.bool_
+    ):
+        raise ValueError(f"fill_value must be finite for dtype {out_dtype}; got {fill_value!r}")
+
+    if all(v.shape[0] == 0 or v.shape[1] == 0 or v.shape[2] == 0 for v in vols_zhwc):
+        d0, h0, w0, _ = vols_zhwc[0].shape
+        return np.zeros((d0, h0, w0, n_channels), dtype=out_dtype)
+
+    min_z = min(p[0] for p in positions_3d)
+    min_y = min(p[1] for p in positions_3d)
+    min_x = min(p[2] for p in positions_3d)
+
+    rel_entries: list[tuple[np.ndarray, float, float, float]] = []
+    max_z = 0
+    max_y = 0
+    max_x = 0
+    for vol, (pz, py, px) in zip(vols_zhwc, positions_3d, strict=True):
+        cz = pz - min_z
+        cy = py - min_y
+        cx = px - min_x
+        d, h, w, _ = vol.shape
+        max_z = max(max_z, int(math.floor(cz + float(d - 1))) + 1)
+        max_y = max(max_y, int(math.floor(cy + float(h - 1))) + 1)
+        max_x = max(max_x, int(math.floor(cx + float(w - 1))) + 1)
+        rel_entries.append((vol, cz, cy, cx))
+
+    canvas_d = max(1, max_z)
+    canvas_h = max(1, max_y)
+    canvas_w = max(1, max_x)
+
+    if blend in ("linear", "cosine"):
+        acc = np.zeros((canvas_d, canvas_h, canvas_w, n_channels), dtype=np.float64)
+        wsum = np.zeros((canvas_d, canvas_h, canvas_w, 1), dtype=np.float64)
+    elif blend == "max":
+        acc = np.full((canvas_d, canvas_h, canvas_w, n_channels), -np.inf, dtype=np.float64)
+        covered = np.zeros((canvas_d, canvas_h, canvas_w), dtype=bool)
+    else:  # "overwrite"
+        acc = np.full((canvas_d, canvas_h, canvas_w, n_channels), float(fill_value), dtype=np.float64)
+
+    eps = 1e-9
+    for vol, cz, cy, cx in rel_entries:
+        d, h, w, _ = vol.shape
+        if d == 0 or h == 0 or w == 0:
+            continue
+        pad_margin = 0.5 if blend in ("linear", "cosine") else 0.0
+        z_start = max(0, int(math.ceil(cz - pad_margin - eps)))
+        z_end = min(canvas_d, int(math.floor(cz + float(d - 1) + pad_margin + eps)) + 1)
+        y_start = max(0, int(math.ceil(cy - pad_margin - eps)))
+        y_end = min(canvas_h, int(math.floor(cy + float(h - 1) + pad_margin + eps)) + 1)
+        x_start = max(0, int(math.ceil(cx - pad_margin - eps)))
+        x_end = min(canvas_w, int(math.floor(cx + float(w - 1) + pad_margin + eps)) + 1)
+
+        if z_end <= z_start or y_end <= y_start or x_end <= x_start:
+            continue
+
+        tz = np.arange(z_start, z_end, dtype=np.float64) - cz
+        ty = np.arange(y_start, y_end, dtype=np.float64) - cy
+        tx = np.arange(x_start, x_end, dtype=np.float64) - cx
+        vol_f = vol.astype(np.float64, copy=False)
+
+        iz_r, iy_r, ix_r = int(round(cz)), int(round(cy)), int(round(cx))
+        is_exact_int = (
+            abs(cz - iz_r) < 1e-9
+            and abs(cy - iy_r) < 1e-9
+            and abs(cx - ix_r) < 1e-9
+            and z_start >= iz_r
+            and y_start >= iy_r
+            and x_start >= ix_r
+            and z_end <= iz_r + d
+            and y_end <= iy_r + h
+            and x_end <= ix_r + w
+        )
+        if is_exact_int:
+            sampled = vol_f[
+                z_start - iz_r : z_end - iz_r,
+                y_start - iy_r : y_end - iy_r,
+                x_start - ix_r : x_end - ix_r,
+                :,
+            ]
+        else:
+            sampled = _sample_tile_trilinear_zhwc(vol_f, tz, ty, tx)
+
+        if blend in ("linear", "cosine"):
+            in_core_z = (tz >= -eps) & (tz <= float(d - 1) + eps)
+            in_core_y = (ty >= -eps) & (ty <= float(h - 1) + eps)
+            in_core_x = (tx >= -eps) & (tx <= float(w - 1) + eps)
+            in_core = in_core_z[:, None, None] & in_core_y[None, :, None] & in_core_x[None, None, :]
+            if blend == "linear":
+                wz = np.maximum(np.minimum(tz + 0.5, (float(d) - 0.5) - tz), 0.0) / max(0.5 * float(d), 1e-6)
+                wy = np.maximum(np.minimum(ty + 0.5, (float(h) - 0.5) - ty), 0.0) / max(0.5 * float(h), 1e-6)
+                wx = np.maximum(np.minimum(tx + 0.5, (float(w) - 0.5) - tx), 0.0) / max(0.5 * float(w), 1e-6)
+            else:
+                uz = np.clip((tz + 0.5) / float(d), 0.0, 1.0)
+                uy = np.clip((ty + 0.5) / float(h), 0.0, 1.0)
+                ux = np.clip((tx + 0.5) / float(w), 0.0, 1.0)
+                wz = np.sin(np.pi * uz) ** 2
+                wy = np.sin(np.pi * uy) ** 2
+                wx = np.sin(np.pi * ux) ** 2
+            weights = wz[:, None, None] * wy[None, :, None] * wx[None, None, :]
+            weights = np.where(in_core, np.maximum(weights, 1e-3), 1e-6)
+            w_b = weights[:, :, :, None]
+            with np.errstate(invalid="ignore", over="ignore"):
+                acc[z_start:z_end, y_start:y_end, x_start:x_end, :] += sampled * w_b
+                wsum[z_start:z_end, y_start:y_end, x_start:x_end, :] += w_b
+        elif blend == "max":
+            acc[z_start:z_end, y_start:y_end, x_start:x_end, :] = np.maximum(
+                acc[z_start:z_end, y_start:y_end, x_start:x_end, :], sampled
+            )
+            covered[z_start:z_end, y_start:y_end, x_start:x_end] = True
+        else:  # "overwrite"
+            acc[z_start:z_end, y_start:y_end, x_start:x_end, :] = sampled
+
+    if blend in ("linear", "cosine"):
+        has_w = wsum > 0.0
+        out = np.full_like(acc, float(fill_value))
+        np.divide(acc, wsum, out=out, where=has_w)
+    elif blend == "max":
+        out = np.where(covered[:, :, :, None], acc, float(fill_value))
+    else:
+        out = acc
+
+    return _cast_like_dtype(out, out_dtype)
+
+
+def _to_zhwc(tile: Any) -> tuple[np.ndarray, str]:
+    """Convert a 3D `(Z, H, W)` array or Z-stack `ImagePlus` into `(Z, H, W, C)` plus layout tag."""
+    if isinstance(tile, ImagePlus):
+        n_z = int(tile.planes.shape[1])
+        n_c = int(tile.planes.shape[2])
+        h, w = int(tile.planes.shape[3]), int(tile.planes.shape[4])
+        is_rgb = tile.image_type == COLOR_RGB
+        if is_rgb:
+            if n_z == 0:
+                return np.zeros((0, h, w, 3), dtype=np.uint8), "ZRGB"
+            slices = [_unpack_rgb_plane(tile.planes.plane(0, z, 0)) for z in range(n_z)]
+            return np.stack(slices, axis=0), "ZRGB"
+        if n_c == 1:
+            if n_z == 0:
+                return np.zeros((0, h, w, 1), dtype=np.dtype(tile.planes.dtype)), "ZHW"
+            slices = [np.asarray(tile.planes.plane(0, z, 0))[:, :, None] for z in range(n_z)]
+            return np.stack(slices, axis=0), "ZHW"
+        if n_z == 0:
+            return np.zeros((0, h, w, n_c), dtype=np.dtype(tile.planes.dtype)), "ZCHW"
+        slices = [
+            np.stack([np.asarray(tile.planes.plane(0, z, c)) for c in range(n_c)], axis=-1)
+            for z in range(n_z)
+        ]
+        return np.stack(slices, axis=0), "ZCHW"
+
+    arr = np.asarray(tile)
+    if arr.ndim != 3:
+        raise ValueError(f"3D stage stitching requires 3D (Z, H, W) tiles or ImagePlus; got shape {arr.shape}")
+    return arr[:, :, :, None], "ZHW"
+
+
+def stitch_stage_positions(
+    tiles: Sequence[ImagePlus | np.ndarray],
+    positions: Sequence[tuple[float, ...]],
+    *,
+    pixel_size: float | tuple[float, ...] = 1.0,
+    refine: bool = True,
+    max_shift: int | None = None,
+    blend: str = "linear",
+    fill_value: float = 0.0,
+) -> StitchResult:
+    """Stitch arbitrary 2D `(y, x)` or 3D `(z, y, x)` tiles from microscope stage coordinates.
+
+    Converts physical stage coordinates into voxel/pixel offsets via `pixel_size`,
+    automatically discovers overlapping tile pairs, optionally refines pairwise offsets
+    with bounded masked FFT NCC + Hanning-windowed phase correlation and global weighted
+    least-squares optimization, and blends the tiles into a unified 2D or 3D mosaic.
+
+    Parameters
+    ----------
+    tiles:
+        Non-empty sequence of 2D/3D NumPy arrays or `ImagePlus` objects.
+    positions:
+        Sequence of physical stage coordinates matching `tiles`: either all 2-tuples
+        `(y, x)` or all 3-tuples `(z, y, x)`.
+    pixel_size:
+        Physical pixel/voxel size used to convert `positions` into pixel coordinates
+        (`coord_px = coord_phys / pixel_size`). Either a positive scalar or a 2-/3-tuple
+        matching `positions` dimensionality.
+    refine:
+        If `True`, estimate and optimize pairwise overlap shifts; if `False`, blend directly
+        at the nominal stage coordinates.
+    max_shift:
+        Optional maximum allowed refinement shift (in pixels/voxels) per axis from the
+        nominal stage coordinate offset (`>= 0`).
+    blend:
+        Blending mode: `"linear"`, `"cosine"`, `"max"`, or `"overwrite"`.
+    fill_value:
+        Canvas fill value for uncovered background regions.
+
+    Returns
+    -------
+    result:
+        :class:`StitchResult` with `image` (`np.ndarray` or `ImagePlus` matching inputs),
+        `placements` keyed by `(0, i)` with `TilePlacement(row=0, col=i, y=..., x=..., confidence=..., z=...)`,
+        and `rms_residual`.
+    """
+    if blend not in _VALID_BLENDS:
+        raise ValueError(f"blend must be one of {_VALID_BLENDS}; got {blend!r}")
+    if isinstance(tiles, (str, bytes, bytearray)):
+        raise ValueError("tiles must be a sequence of arrays or ImagePlus objects")
+    if isinstance(positions, (str, bytes, bytearray)):
+        raise ValueError("positions must be a sequence of coordinate tuples")
+
+    tile_list = list(tiles)
+    pos_list = list(positions)
+    if len(tile_list) == 0:
+        raise ValueError("tiles must be a non-empty sequence")
+    if len(tile_list) != len(pos_list):
+        raise ValueError(
+            f"tiles length ({len(tile_list)}) != positions length ({len(pos_list)})"
+        )
+
+    max_shift_val: int | None
+    if max_shift is not None:
+        if isinstance(max_shift, (bool, np.bool_)) or not isinstance(max_shift, (int, np.integer)):
+            raise ValueError(f"max_shift must be an integer >= 0 or None; got {max_shift!r}")
+        ms = int(max_shift)
+        if ms < 0:
+            raise ValueError(f"max_shift must be >= 0; got {max_shift!r}")
+        max_shift_val = ms
+    else:
+        max_shift_val = None
+
+    # Validate stage coordinate tuples and infer 2D vs 3D dimensionality.
+    first_pos: Any = pos_list[0]
+    if isinstance(first_pos, (str, bytes)) or not isinstance(first_pos, Sequence):
+        raise ValueError(f"Each position must be a 2-tuple or 3-tuple; got {first_pos!r}")
+    ndim_pos = len(first_pos)
+    if ndim_pos not in (2, 3):
+        raise ValueError(f"positions must be 2-tuples (y, x) or 3-tuples (z, y, x); got length {ndim_pos}")
+
+    px_scale = _validate_pixel_size(pixel_size, ndim_pos)
+    nom_positions: list[tuple[float, ...]] = []
+    for idx, pos_raw in enumerate(pos_list):
+        pos: Any = pos_raw
+        if isinstance(pos, (str, bytes)) or not isinstance(pos, Sequence) or len(pos) != ndim_pos:
+            raise ValueError(
+                f"Position at index {idx} has invalid length/type {pos!r}; expected {ndim_pos}-tuple"
+            )
+        coords: list[float] = []
+        for ax, entry in enumerate(pos):
+            if isinstance(entry, (bool, np.bool_)):
+                raise ValueError(f"Position entries cannot be bool; got {pos!r}")
+            val = float(entry)
+            if not math.isfinite(val):
+                raise ValueError(f"Position entries must be finite; got {pos!r}")
+            coords.append(val / px_scale[ax])
+        nom_positions.append(tuple(coords))
+
+    n_tiles = len(tile_list)
+    all_imp = all(isinstance(t, ImagePlus) for t in tile_list)
+    first_tile = tile_list[0]
+
+    if ndim_pos == 3:
+        # 3D (z, y, x) stage stitching.
+        vols_luma = [_extract_zstack_volume_luma(t) for t in tile_list]
+        vols_zhwc_and_layout = [_to_zhwc(t) for t in tile_list]
+        vols_zhwc = [v for v, _ in vols_zhwc_and_layout]
+        shapes_3d = [v.shape for v in vols_luma]
+
+        pairwise_3d: dict[tuple[int, int], tuple[tuple[float, ...], float]] = {}
+        if refine and n_tiles > 1:
+            for i in range(n_tiles):
+                di, hi, wi = shapes_3d[i]
+                zi, yi, xi = nom_positions[i]
+                for j in range(i + 1, n_tiles):
+                    dj, hj, wj = shapes_3d[j]
+                    zj, yj, xj = nom_positions[j]
+                    ov_z = min(zi + di, zj + dj) - max(zi, zj)
+                    ov_y = min(yi + hi, yj + hj) - max(yi, yj)
+                    ov_x = min(xi + wi, xj + wj) - max(xi, xj)
+                    min_ov_z = min(2.0, float(min(di, dj)))
+                    min_ov_y = min(4.0, 0.25 * float(min(hi, hj)))
+                    min_ov_x = min(4.0, 0.25 * float(min(wi, wj)))
+                    if ov_z >= min_ov_z and ov_y >= min_ov_y and ov_x >= min_ov_x:
+                        dz, dy, dx, conf = _estimate_tile_offset_3d(
+                            vols_luma[i],
+                            vols_luma[j],
+                            expected_shift=(zj - zi, yj - yi, xj - xi),
+                            max_shift=max_shift_val,
+                            upsample_factor=4,
+                        )
+                        pairwise_3d[(i, j)] = ((dz, dy, dx), conf)
+
+        solved_3d, confs_3d, rms_3d = _optimize_graph_positions(
+            n_tiles, nom_positions, pairwise_3d, ndim=3
+        )
+        placements_3d: dict[tuple[int, int], TilePlacement] = {
+            (0, i): TilePlacement(
+                row=0,
+                col=i,
+                y=float(solved_3d[i][1]),
+                x=float(solved_3d[i][2]),
+                confidence=float(confs_3d[i]),
+                z=float(solved_3d[i][0]),
+            )
+            for i in range(n_tiles)
+        }
+        pos_3d_tuples = [(p[0], p[1], p[2]) for p in solved_3d]
+        blended_zhwc = _blend_tiles_3d(
+            vols_zhwc, pos_3d_tuples, blend=blend, fill_value=fill_value
+        )
+
+        if all_imp:
+            assert isinstance(first_tile, ImagePlus)
+            if first_tile.image_type == COLOR_RGB:
+                planes_list = [blended_zhwc[z] for z in range(blended_zhwc.shape[0])]
+            elif blended_zhwc.shape[3] == 1:
+                planes_list = [blended_zhwc[z, :, :, 0] for z in range(blended_zhwc.shape[0])]
+            else:
+                planes_list = [
+                    np.moveaxis(blended_zhwc[z], -1, 0) for z in range(blended_zhwc.shape[0])
+                ]
+            res_img_3d: Any = _wrap_stitched_zstack_imageplus(planes_list, first_tile)
+        else:
+            res_img_3d = blended_zhwc[:, :, :, 0]
+        return StitchResult(image=res_img_3d, placements=placements_3d, rms_residual=rms_3d)
+
+    # 2D (y, x) stage stitching (supports both 2D tiles and fixed-Z 3D Z-stack tiles).
+    is_zstack = _is_zstack_tile(first_tile)
+    if is_zstack:
+        n_z = (
+            int(first_tile.planes.shape[1])
+            if isinstance(first_tile, ImagePlus)
+            else int(np.asarray(first_tile).shape[0])
+        )
+        for idx, t_obj in enumerate(tile_list):
+            if isinstance(t_obj, ImagePlus):
+                tz = int(t_obj.planes.shape[1])
+            else:
+                t_arr = np.asarray(t_obj)
+                if t_arr.ndim != 3:
+                    raise ValueError(
+                        f"All tiles must be 3D (Z, H, W) when stitching Z-stacks; "
+                        f"tile {idx} has shape {t_arr.shape}"
+                    )
+                tz = int(t_arr.shape[0])
+            if tz != n_z:
+                raise ValueError(
+                    f"All 3D tiles must share the same Z depth; tile {idx} has Z={tz}, expected {n_z}"
+                )
+        lumas_2d = [_zstack_projection_2d(t) for t in tile_list]
+    else:
+        lumas_2d = [_to_luminance_2d(t) for t in tile_list]
+
+    shapes_2d = [img.shape for img in lumas_2d]
+    pairwise_2d: dict[tuple[int, int], tuple[tuple[float, ...], float]] = {}
+    if refine and n_tiles > 1:
+        for i in range(n_tiles):
+            hi, wi = shapes_2d[i]
+            yi, xi = nom_positions[i]
+            for j in range(i + 1, n_tiles):
+                hj, wj = shapes_2d[j]
+                yj, xj = nom_positions[j]
+                ov_y = min(yi + hi, yj + hj) - max(yi, yj)
+                ov_x = min(xi + wi, xj + wj) - max(xi, xj)
+                min_ov_y = min(4.0, 0.25 * float(min(hi, hj)))
+                min_ov_x = min(4.0, 0.25 * float(min(wi, wj)))
+                if ov_y >= min_ov_y and ov_x >= min_ov_x:
+                    if max_shift_val is not None:
+                        jit_y = max_shift_val
+                        jit_x = max_shift_val
+                    else:
+                        jit_y = max(12, int(round(0.15 * min(hi, hj))))
+                        jit_x = max(12, int(round(0.15 * min(wi, wj))))
+                    dy, dx, conf = _estimate_tile_offset_2d_core(
+                        lumas_2d[i],
+                        lumas_2d[j],
+                        expected_shift=(yj - yi, xj - xi),
+                        max_jit_y=jit_y,
+                        max_jit_x=jit_x,
+                        upsample_factor=4,
+                        clamp_shift=max_shift_val,
+                    )
+                    pairwise_2d[(i, j)] = ((dy, dx), conf)
+
+    solved_2d, confs_2d, rms_2d = _optimize_graph_positions(
+        n_tiles, nom_positions, pairwise_2d, ndim=2
+    )
+    placements_2d: dict[tuple[int, int], TilePlacement] = {
+        (0, i): TilePlacement(
+            row=0,
+            col=i,
+            y=float(solved_2d[i][0]),
+            x=float(solved_2d[i][1]),
+            confidence=float(confs_2d[i]),
+            z=0.0,
+        )
+        for i in range(n_tiles)
+    }
+
+    res_img_2d: Any
+    if is_zstack:
+        if n_z == 0:
+            th, tw = shapes_2d[0]
+            empty_dt = np.dtype(first_tile.planes.dtype) if isinstance(first_tile, ImagePlus) else np.asarray(first_tile).dtype
+            empty_z = np.zeros((0, th, tw), dtype=empty_dt)
+            if all_imp:
+                assert isinstance(first_tile, ImagePlus)
+                res_img_2d = ImagePlus(
+                    f"Stitched_{first_tile.title}" if first_tile.title else "Stitched",
+                    ArrayPlanes(empty_z),
+                    image_type=first_tile.image_type,
+                )
+            else:
+                res_img_2d = empty_z
+            return StitchResult(image=res_img_2d, placements=placements_2d, rms_residual=rms_2d)
+
+        blended_planes_s: list[np.ndarray] = []
+        for z in range(n_z):
+            plane_map = {(0, i): _extract_z_plane(tile_list[i], z) for i in range(n_tiles)}
+            blended_planes_s.append(
+                blend_tiles(plane_map, placements_2d, blend=blend, fill_value=fill_value)
+            )
+        if all_imp:
+            assert isinstance(first_tile, ImagePlus)
+            res_img_2d = _wrap_stitched_zstack_imageplus(blended_planes_s, first_tile)
+        else:
+            res_img_2d = np.stack(blended_planes_s, axis=0)
+        return StitchResult(image=res_img_2d, placements=placements_2d, rms_residual=rms_2d)
+
+    tile_map_2d = {(0, i): tile_list[i] for i in range(n_tiles)}
+    blended_2d = blend_tiles(tile_map_2d, placements_2d, blend=blend, fill_value=fill_value)
+    if all_imp:
+        assert isinstance(first_tile, ImagePlus)
+        res_img_2d = _wrap_stitched_imageplus(blended_2d, first_tile)
+    else:
+        res_img_2d = blended_2d
+    return StitchResult(image=res_img_2d, placements=placements_2d, rms_residual=rms_2d)
 
 
 def _as_3x3_affine(matrix: Any) -> np.ndarray:

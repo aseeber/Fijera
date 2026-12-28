@@ -3,12 +3,12 @@
 Provides display-free session, dependency, citation, and image provenance reporting
 aligned with QUAREP-LiMi microscopy reporting recommendations (#665 Phase 3):
 
-  * `session_info()`: PyFiji version, Python/platform metadata, UTC timestamp, installed
-    core and optional scientific package versions, and `CITATION.cff` metadata.
+  * `session_info(*, clock=None)`: PyFiji version, Python/platform metadata, UTC timestamp,
+    installed core and optional scientific package versions, and `CITATION.cff` metadata.
   * `image_metadata(imp)`: structured image dimensions, bit depth, image type, physical
     and temporal calibration, channel names, overlay count, and LUT count.
-  * `export_report(path, *, images=None, extra=None)`: deterministic UTF-8 JSON export
-    combining session provenance, image metadata, and optional user context.
+  * `export_report(path, *, images=None, extra=None, clock=None)`: deterministic UTF-8 JSON
+    export combining session provenance, image metadata, and optional user context.
   * `format_citation(*, style="bibtex", cff_path=None)`: BibTeX or plain-text software
     citation derived from `CITATION.cff` with version/metadata fallback.
   * `generate_methods_text(*, images=None, steps=None, extra=None, clock=None)`:
@@ -227,6 +227,9 @@ def session_info(
         if ver is not None:
             packages[dist_name] = ver
 
+    if clock is not None and not callable(clock):
+        raise TypeError(f"clock must be callable or None, got {type(clock).__name__}")
+
     now = clock() if clock is not None else datetime.datetime.now(datetime.timezone.utc)
     if now.tzinfo is None:
         now = now.replace(tzinfo=datetime.timezone.utc)
@@ -346,7 +349,10 @@ def export_report(
     extra: Mapping[str, Any] | None = None,
     clock: Callable[[], datetime.datetime] | None = None,
 ) -> pathlib.Path:
-    """Write a deterministic UTF-8 JSON reproducibility report to `path`."""
+    """Write a deterministic UTF-8 JSON reproducibility report to `path`.
+
+    `clock` optionally supplies the UTC timestamp callable forwarded to `session_info`.
+    """
     if images is None:
         image_list: list[ImagePlus] = []
     elif isinstance(images, ImagePlus):

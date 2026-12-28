@@ -738,7 +738,7 @@ def _run_batch(
     script_outputs: dict[str, Any] = {}
     fatal_error: str | None = None
     stdout_buf = io.StringIO() if json_output else None
-    Interpreter.run_with_argument = _capturing_run_with_argument
+    Interpreter.run_with_argument = _capturing_run_with_argument  # type: ignore[method-assign]
     try:
         with (
             contextlib.redirect_stdout(stdout_buf)
@@ -825,7 +825,7 @@ def _run_batch(
     finally:
         was_aborted = macro.aborted()
         last_err_snapshot = IJ.last_error_message
-        Interpreter.run_with_argument = orig_run_with_argument
+        Interpreter.run_with_argument = orig_run_with_argument  # type: ignore[method-assign]
         IJ.log_listener = prev_log_listener
         macro.batch_mode = prev_batch_mode
 
@@ -867,14 +867,14 @@ def _run_batch(
     structured_errors: list[dict[str, Any]] = []
     if captured_errors:
         details: list[str] = []
-        for exc in captured_errors:
-            detail = exc.detail()
+        for macro_exc in captured_errors:
+            detail = macro_exc.detail()
             details.append(detail)
             structured_errors.append(
                 {
-                    "kind": type(exc).__name__,
+                    "kind": type(macro_exc).__name__,
                     "message": detail,
-                    "line": getattr(exc, "line", None),
+                    "line": getattr(macro_exc, "line", None),
                 }
             )
             print(f"{prog}: Macro Error: {detail}", file=sys.stderr)
@@ -895,7 +895,7 @@ def _run_batch(
         if not ij_errors:
             print(f"{prog}: [aborted] {error_summary}", file=sys.stderr)
 
-    rows: list[dict[str, Any]] = []
+    rows = []
     if results_csv_path is not None or json_output:
         from pyfiji.ext.batch import _harvest_results_table, _write_results_csv
 
@@ -936,7 +936,7 @@ _EXPECTED_RUN_ERRORS = (OSError, ValueError, RuntimeError)
 
 #: Defaults for the `--batch-folder` / `--convert` options whose argparse default is `None`,
 #: so that "supplied" can be told from "defaulted" however the flag was abbreviated.
-_BATCH_FOLDER_DEFAULTS = {
+_BATCH_FOLDER_DEFAULTS: dict[str, Any] = {
     "pattern": "*.tif*",
     "pyramid_levels": 1,
     "zarr_format": 2,
@@ -992,18 +992,18 @@ def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
     """Convert a single image file headlessly without a JVM or Qt."""
     t0 = time.perf_counter()
     out_path = pathlib.Path(args.output)
-    pyr_levels = (
-        _BATCH_FOLDER_DEFAULTS["pyramid_levels"]
+    pyr_levels: int = (
+        int(_BATCH_FOLDER_DEFAULTS["pyramid_levels"])
         if args.pyramid_levels is None
         else int(args.pyramid_levels)
     )
-    zarr_fmt = (
-        _BATCH_FOLDER_DEFAULTS["zarr_format"]
+    zarr_fmt: int = (
+        int(_BATCH_FOLDER_DEFAULTS["zarr_format"])
         if args.zarr_format is None
         else int(args.zarr_format)
     )
-    ds_mode = (
-        _BATCH_FOLDER_DEFAULTS["downsample_mode"]
+    ds_mode: str = (
+        str(_BATCH_FOLDER_DEFAULTS["downsample_mode"])
         if args.downsample_mode is None
         else str(args.downsample_mode)
     )

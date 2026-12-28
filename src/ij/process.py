@@ -113,8 +113,10 @@ def _rect_of(roi) -> tuple[int, int, int, int]:
     """Return ``(x, y, w, h)`` for a wrapper, a Layer A ``Roi``, or a 4-sequence."""
     inner = unwrap(roi)
     if isinstance(inner, _ij1_roi.Roi):
-        return tuple(int(v) for v in inner.bounds_rect())
-    return tuple(int(v) for v in inner)
+        x, y, w, h = inner.bounds_rect()
+        return (int(x), int(y), int(w), int(h))
+    x, y, w, h = inner
+    return (int(x), int(y), int(w), int(h))
 
 
 class ImageProcessor(_Wrapper):
@@ -150,7 +152,7 @@ class ImageProcessor(_Wrapper):
         self._imp = imp
         self._slice_index = slice_index
         self._roi: tuple[int, int, int, int] | None = None
-        self._mask = None
+        self._mask: np.ndarray | None = None
         self._min_threshold = _ij1_imp.NO_THRESHOLD
         self._max_threshold = _ij1_imp.NO_THRESHOLD
         self._value: float | None = None
@@ -340,7 +342,8 @@ class ImageProcessor(_Wrapper):
             rect = _rect_of(x)
         else:
             rect = (int(x), int(y), int(w), int(h))
-        self._roi = tuple(int(v) for v in _ij1_iproc.set_roi(self._inner, rect))
+        rx, ry, rw, rh = _ij1_iproc.set_roi(self._inner, rect)
+        self._roi = (int(rx), int(ry), int(rw), int(rh))
         inner = unwrap(x) if y is None else None
         if isinstance(inner, _ij1_roi.Roi):
             self._mask = _ij1_iproc.roi_mask(self._inner, inner)
@@ -592,14 +595,17 @@ class ImageProcessor(_Wrapper):
         self._filter(_ij1_iproc.MAX if self._invertedLut() else _ij1_iproc.MIN)
 
     def outline(self) -> None:
-        """`outline()` — 8-bit binary outline."""
+        """`outline()` — 8-bit binary outline, ByteProcessor.java:830-832."""
         if self._inner.image_type in (_ij1_imp.GRAY8, _ij1_imp.COLOR_256):
-            _ij1_bp.outline(self._inner.pixels)
+            out = _ij1_bp.outline(self._inner.pixels, self._invertedLut(), self._roi)
+            self._apply(self._inner.like(out))
 
-    def skeletonize(self) -> None:
-        """`skeletonize()` — 8-bit binary skeletonize."""
+    def skeletonize(self, foreground: int | None = None) -> None:
+        """`skeletonize()`/`skeletonize(int)` — 8-bit binary skeletonize, ByteProcessor.java:835-844."""
         if self._inner.image_type in (_ij1_imp.GRAY8, _ij1_imp.COLOR_256):
-            _ij1_bp.skeletonize(self._inner.pixels)
+            fg = (255 if self._invertedLut() else 0) if foreground is None else int(foreground)
+            out = _ij1_bp.skeletonize(self._inner.pixels, fg)
+            self._apply(self._inner.like(out))
 
     def autoThreshold(self) -> None:
         """`autoThreshold()`, ImageProcessor.java:2574-2582 — `threshold(ijIsoData(hist))`."""

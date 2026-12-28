@@ -206,6 +206,30 @@ completing interactive Canvas/Toolbar/ColorPicker/Macro Recorder tools (adding
 + `56` branch)**, with the barrier census at **`1218` built, `1753` refuses, and `10`
 unresolved** over `2,981` transcribed methods.
 
+Wave 3 (`batch/wave3-improvements`, 2026-12-28): adding pure Layer-B 3D nuclei/cytoplasm
+segmentation (`segment_nuclei_3d`, `segment_cytoplasm_3d`) and serpentine/3D/stage-position
+stitching (`order_tiles_grid`, 3D `stitch_grid`, `stitch_stage_positions`), chunk-aligned
+Dask (`from_dask`), AnnData `obsm["spatial"]` (`from_anndata`), the cleanroom `SpatialData`
+bridge (`ext/spatialdata_bridge.py`: `to_spatialdata`, `from_spatialdata`), the `npe2`
+Napari reader/writer plugin (`ext/napari_npe2.py`, `ext/napari.yaml`), `api.py` signature
+fixes (`env_vars`, `clock`, calibrated `ImagePlus` `warp_affine_2d`) plus all 8 Wave 3
+exports (`233 -> 241` across `42` Layer-B modules and `51` display-free modules), and
+opt-in parallel non-Qt Tier-2 `batch-gate` sharding (`BATCH_GATE_WORKERS`) brings the live
+`port_barrier` census to **`397` modules, `9,859` definitions, `62` refusing (`6` whole-body
++ `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
+`10` unresolved** over `2,981` transcribed methods.
+
+`v0.7.0-rc` hardening (`batch/v0.7.0-rc`, 2026-12-28): adding YAML block-scalar parsing in
+`ext/pipeline.py` (`+3` defs), lifting `ext/scripting.macro_to_python` strict `spec.check()`
+parity from `130/240` to `240/240` (`+24` defs), fixing `src/ij/` (`outline`/`skeletonize`/
+batch-mode `IJ.open(path, n)`), expanding CI `mypy`+`numpy` checking to `17` source files,
+enforcing `napari.yaml` / `[napari.manifest]` in `verify_wheel()`, adding `AboutBox`
+`330x270` bare-install fallback & `SUBTYPE_TEXT` overlay ROIs (`+0` Layer-A defs), and
+admitting 4 hardening suites to Tier-1 CI Stage 33 (`440 -> 444`) brings the live
+`port_barrier` census to **`397` modules, `9,886` definitions, `62` refusing (`6` whole-body
++ `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
+`10` unresolved** over `2,981` transcribed methods.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

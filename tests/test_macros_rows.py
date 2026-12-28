@@ -1646,7 +1646,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **387 -> 393 / 75 -> 76 by Batch batch/tiers-1-3 (2026-12-27)**: +6 Layer-B modules (`ext/*`), `ext/reproducibility.py` mentions `Recorder`.
     # **76 -> 77 by Batch batch/p0-core-p1-ram-transpiler (2026-12-28)**: `ext/scripting.py` mentions `Recorder` (wiring `macro_runner.python_runner_listener` for Recorder Python mode); denominator flat at 393.
     # **393 -> 395 / 77 -> 78 by Batch batch/wave1-improvements (2026-12-28)**: +2 modules (`ui/function_finder.py`, `ext/bioimaging_plugins.py`), +1 `Recorder` mention (`ProvenanceRecorder` in `src/pyfiji/api.py`).
-    assert (recorder_hits, total) == (78, 395)
+    # **395 -> 397 by Batch batch/wave3-improvements (2026-12-28)**: +2 cleanroom Layer-B modules (`ext/spatialdata_bridge.py`, `ext/napari_npe2.py`), 0 new `Recorder` mentions (`interpreter_hits` flat at 69).
+    assert (recorder_hits, total) == (78, 397)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

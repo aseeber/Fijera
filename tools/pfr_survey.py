@@ -514,54 +514,60 @@ def _reset_maxima_statics():
 
 def build():
     """Every row PyFiji can answer, in the reference's order."""
+    saved_show = image_plus.show_listener
+    WindowManager.reset()
     install_show()
-    out = []
-    for label, bit in TYPE_GATE:
-        for kind in TYPES:
-            out.append(drive("flags", f"gate {label} {kind}", specimen=kind,
-                             flags=bit | NO_CHANGES, note="checkImagePlus:387-408"))
-    for name, flags, kind, roi in ROUTES:
-        out.append(drive("flags", name, specimen=kind, flags=flags, roi=roi))
-    out.append(drive("flags", "no image at all", specimen="g8",
-                     flags=DOES_ALL | NO_CHANGES, no_image=True,
-                     note="IJ.noImage at :382"))
-    same = specimen("g8")
-    same.lock()
-    out.append(drive("flags", "locked same thread", imp=same, specimen="g8",
-                     flags=DOES_ALL | NO_CHANGES,
-                     note="lock() is re-entrant per thread, :197-202"))
-    same.unlock()
-    other = specimen("g8")
-    _lock_on_another_thread(other)
-    out.append(drive("flags", "locked other thread", imp=other, specimen="g8",
-                     flags=DOES_ALL | NO_CHANGES, note="imp.lock() fails at :57-58"))
-    other.unlock()
+    try:
+        out = []
+        for label, bit in TYPE_GATE:
+            for kind in TYPES:
+                out.append(drive("flags", f"gate {label} {kind}", specimen=kind,
+                                 flags=bit | NO_CHANGES, note="checkImagePlus:387-408"))
+        for name, flags, kind, roi in ROUTES:
+            out.append(drive("flags", name, specimen=kind, flags=flags, roi=roi))
+        out.append(drive("flags", "no image at all", specimen="g8",
+                         flags=DOES_ALL | NO_CHANGES, no_image=True,
+                         note="IJ.noImage at :382"))
+        same = specimen("g8")
+        same.lock()
+        out.append(drive("flags", "locked same thread", imp=same, specimen="g8",
+                         flags=DOES_ALL | NO_CHANGES,
+                         note="lock() is re-entrant per thread, :197-202"))
+        same.unlock()
+        other = specimen("g8")
+        _lock_on_another_thread(other)
+        out.append(drive("flags", "locked other thread", imp=other, specimen="g8",
+                         flags=DOES_ALL | NO_CHANGES, note="imp.lock() fails at :57-58"))
+        other.unlock()
 
-    for name, flags, kind, roi in WRITES:
-        out.append(drive("write", name, specimen=kind, flags=flags, roi=roi, writes=True))
-    out.append(drive("write", "write stack clears undo", specimen="st8",
-                     flags=DOES_ALL | plugin_filter.DOES_STACKS, writes=True,
-                     prior_undo=True, note="Undo.reset() at :125-126"))
-    out.append(drive("write", "write stack keeps undo", specimen="st8",
-                     flags=DOES_ALL | plugin_filter.DOES_STACKS
-                     | plugin_filter.NO_UNDO_RESET, writes=True, prior_undo=True,
-                     note="NO_UNDO_RESET skips :126"))
-    out.append(drive("write", "prior undo slot", specimen="g8",
-                     flags=DOES_ALL | plugin_filter.NO_UNDO, writes=True,
-                     prior_undo=True,
-                     note=f"undo held FILTER={undo.FILTER} before; :115-121"))
+        for name, flags, kind, roi in WRITES:
+            out.append(drive("write", name, specimen=kind, flags=flags, roi=roi, writes=True))
+        out.append(drive("write", "write stack clears undo", specimen="st8",
+                         flags=DOES_ALL | plugin_filter.DOES_STACKS, writes=True,
+                         prior_undo=True, note="Undo.reset() at :125-126"))
+        out.append(drive("write", "write stack keeps undo", specimen="st8",
+                         flags=DOES_ALL | plugin_filter.DOES_STACKS
+                         | plugin_filter.NO_UNDO_RESET, writes=True, prior_undo=True,
+                         note="NO_UNDO_RESET skips :126"))
+        out.append(drive("write", "prior undo slot", specimen="g8",
+                         flags=DOES_ALL | plugin_filter.NO_UNDO, writes=True,
+                         prior_undo=True,
+                         note=f"undo held FILTER={undo.FILTER} before; :115-121"))
 
-    for name, flags, answer, kind, roi in EXT:
-        out.append(drive("ext", name, specimen=kind, flags=flags, dialog_answer=answer,
-                         roi=roi))
-    for name, flags, kind, no_image, roi in REFUSALS:
-        out.append(drive("refuse", name, specimen=kind, flags=flags, no_image=no_image,
-                         roi=roi, command="Cmd"))
-    for spec in MAXIMA:
-        out.append(maxima_row(spec))
-    out.append(_maxima_twice())
-    out.extend(_dialog_rows())
-    return out
+        for name, flags, answer, kind, roi in EXT:
+            out.append(drive("ext", name, specimen=kind, flags=flags, dialog_answer=answer,
+                             roi=roi))
+        for name, flags, kind, no_image, roi in REFUSALS:
+            out.append(drive("refuse", name, specimen=kind, flags=flags, no_image=no_image,
+                             roi=roi, command="Cmd"))
+        for spec in MAXIMA:
+            out.append(maxima_row(spec))
+        out.append(_maxima_twice())
+        out.extend(_dialog_rows())
+        return out
+    finally:
+        image_plus.show_listener = saved_show
+        WindowManager.reset()
 
 
 def _lock_on_another_thread(imp):

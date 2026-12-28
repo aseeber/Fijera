@@ -16,6 +16,9 @@ fallbacks when needed):
   * `annotations_to_napari_layer` / `annotations_from_napari_layer`: zero-dependency
     multi-type Napari layer bridge for `"image"`, `"labels"`, `"shapes"`, `"points"`,
     and `"tracks"`.
+  * `from_dask`: materialize a `dask.array.Array` (or duck-typed `.compute()` array)
+    into a calibrated `ImagePlus` with explicit or inferred axis order without requiring
+    `dask` at import time.
 """
 from __future__ import annotations
 
@@ -74,6 +77,7 @@ from pyfiji.ij1.roi import (
 __all__ = [
     "annotations_from_napari_layer",
     "annotations_to_napari_layer",
+    "from_dask",
     "geojson_to_rois",
     "labels_to_geojson",
     "load_cellpose_seg",
@@ -1654,6 +1658,318 @@ def _image_to_numpy(imp: ImagePlus, *, hyperstack: bool = False) -> np.ndarray:
     return view
 
 
+def _partition_dim(dim_size: int, chunk_size: int) -> tuple[int, ...]:
+    """Split `dim_size` into contiguous block sizes of at most `chunk_size`."""
+    if dim_size <= 0:
+        return ()
+    step = min(dim_size, max(1, int(chunk_size)))
+    full, rem = divmod(dim_size, step)
+    if rem:
+        return (step,) * full + (rem,)
+    return (step,) * full
+
+
+def _parse_chunk_entry(entry: Any, dim_size: int, default_size: int) -> tuple[int, ...]:
+    """Normalize a single-axis Dask chunk specification into explicit block sizes."""
+    if entry is None or (isinstance(entry, (int, np.integer)) and not isinstance(entry, (bool, np.bool_)) and int(entry) == -1):
+        return (dim_size,)
+    if isinstance(entry, str):
+        if entry.strip().lower() == "auto":
+            return _partition_dim(dim_size, default_size)
+        raise ValueError(f"Unsupported string chunk specification: {entry!r}")
+    if isinstance(entry, (bool, np.bool_)):
+        raise ValueError(f"Chunk size cannot be boolean; got {entry!r}")
+    if isinstance(entry, (int, np.integer)):
+        iv = int(entry)
+        if iv <= 0:
+            raise ValueError(f"Chunk size must be positive or -1; got {entry!r}")
+        return _partition_dim(dim_size, iv)
+    if isinstance(entry, (tuple, list)):
+        if not entry:
+            raise ValueError("Explicit chunk tuple for an axis cannot be empty")
+        sizes: list[int] = []
+        for item in entry:
+            if isinstance(item, (bool, np.bool_)) or not isinstance(item, (int, np.integer)):
+                raise ValueError(f"Explicit chunk sizes must be positive integers; got {item!r}")
+            iv = int(item)
+            if iv <= 0:
+                raise ValueError(f"Explicit chunk sizes must be > 0; got {item!r}")
+            sizes.append(iv)
+        if sum(sizes) != dim_size:
+            raise ValueError(
+                f"Explicit chunk sizes {tuple(sizes)} sum to {sum(sizes)}, expected {dim_size}"
+            )
+        return tuple(sizes)
+    raise ValueError(f"Unsupported chunk specification: {entry!r}")
+
+
+def _block_ranges(sizes: tuple[int, ...]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    pos = 0
+    for sz in sizes:
+        out.append((pos, pos + sz))
+        pos += sz
+    return out
+
+
+def _default_virtual_axis_chunks(planes: Any) -> dict[str, int]:
+    """Infer default per-axis chunk sizes (`T`, `Z`, `C`, `Y`, `X`) for a `VirtualStack`."""
+    n_t, n_z, n_c, h, w = planes.shape
+    defaults = {"T": 1, "Z": 1, "C": 1, "Y": h, "X": w, "S": 3}
+    if (
+        type(planes).__name__ == "ZarrVirtualStack"
+        and hasattr(planes, "_raw_roles")
+        and hasattr(planes, "chunk_shape")
+        and getattr(planes, "_dims", None) == getattr(planes, "_raw_dims", None)
+    ):
+        for role, c_dim in zip(planes._raw_roles, planes.chunk_shape, strict=False):
+            if role in ("T", "Z", "C"):
+                dim_limit = n_t if role == "T" else (n_z if role == "Z" else n_c)
+                defaults[role] = min(dim_limit, max(1, int(c_dim)))
+    return defaults
+
+
+def _resolve_virtual_dask_chunks(
+    planes: Any,
+    *,
+    is_rgb: bool,
+    chunks: Any,
+    hyperstack: bool,
+) -> tuple[str, dict[str, tuple[int, ...]], bool]:
+    """Resolve caller `chunks=` into `(layout_kind, axis_block_sizes, spatial_rechunk)`.
+
+    `layout_kind` is one of: `"5d"`, `"yx"`, `"zyx"`, `"tyx"`, `"cyx"`, `"flat"`.
+    """
+    n_t, n_z, n_c, h, w = planes.shape
+    defaults = _default_virtual_axis_chunks(planes)
+
+    if hyperstack:
+        layout = "5d"
+        out_axes: tuple[str, ...] = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
+        out_dims: dict[str, int] = {"T": n_t, "Z": n_z, "C": n_c, "Y": h, "X": w, "S": 3}
+    elif n_t == 1 and n_z == 1 and n_c == 1:
+        layout = "yx"
+        out_axes = ("Y", "X", "S") if is_rgb else ("Y", "X")
+        out_dims = {"Y": h, "X": w, "S": 3}
+    elif n_t == 1 and n_c == 1:
+        layout = "zyx"
+        out_axes = ("Z", "Y", "X", "S") if is_rgb else ("Z", "Y", "X")
+        out_dims = {"Z": n_z, "Y": h, "X": w, "S": 3}
+    elif n_z == 1 and n_c == 1:
+        layout = "tyx"
+        out_axes = ("T", "Y", "X", "S") if is_rgb else ("T", "Y", "X")
+        out_dims = {"T": n_t, "Y": h, "X": w, "S": 3}
+    elif n_t == 1 and n_z == 1:
+        layout = "cyx"
+        out_axes = ("C", "Y", "X", "S") if is_rgb else ("C", "Y", "X")
+        out_dims = {"C": n_c, "Y": h, "X": w, "S": 3}
+    else:
+        layout = "flat"
+        n_total = n_t * n_z * n_c
+        out_axes = ("N", "Y", "X", "S") if is_rgb else ("N", "Y", "X")
+        out_dims = {"N": n_total, "Y": h, "X": w, "S": 3}
+        defaults["N"] = max(1, defaults["T"] * defaults["Z"] * defaults["C"])
+
+    full_5d_dims = {"T": n_t, "Z": n_z, "C": n_c, "Y": h, "X": w, "S": 3}
+    blocks: dict[str, tuple[int, ...]] = {
+        ax: _partition_dim(out_dims[ax], defaults.get(ax, out_dims[ax]))
+        for ax in out_axes
+    }
+    if layout != "5d":
+        for ax in ("T", "Z", "C"):
+            blocks.setdefault(ax, _partition_dim(full_5d_dims[ax], defaults[ax]))
+
+    if chunks is None or (isinstance(chunks, str) and chunks.strip().lower() == "auto"):
+        return layout, blocks, False
+
+    if isinstance(chunks, (bool, np.bool_)):
+        raise ValueError(f"chunks cannot be a boolean; got {chunks!r}")
+
+    if isinstance(chunks, (int, np.integer)):
+        iv = int(chunks)
+        if iv <= 0 and iv != -1:
+            raise ValueError(f"chunks integer must be positive or -1; got {chunks!r}")
+        for ax in out_axes:
+            if ax == "S":
+                blocks["S"] = (3,)
+            else:
+                blocks[ax] = _parse_chunk_entry(iv, out_dims[ax], defaults.get(ax, out_dims[ax]))
+    elif isinstance(chunks, Mapping):
+        for raw_k, raw_v in chunks.items():
+            if isinstance(raw_k, int) and not isinstance(raw_k, bool):
+                idx = raw_k + len(out_axes) if raw_k < 0 else raw_k
+                if idx < 0 or idx >= len(out_axes):
+                    raise ValueError(f"Chunk axis index {raw_k} out of range for {out_axes}")
+                ax_key = out_axes[idx]
+            elif isinstance(raw_k, str) and raw_k.upper() in out_dims:
+                ax_key = raw_k.upper()
+            else:
+                raise ValueError(f"Unknown chunk axis key {raw_k!r} for axes {out_axes}")
+            blocks[ax_key] = _parse_chunk_entry(
+                raw_v, out_dims[ax_key], defaults.get(ax_key, out_dims[ax_key])
+            )
+    elif isinstance(chunks, (tuple, list)):
+        seq = list(chunks)
+        k = len(seq)
+        mapped_axes: tuple[str, ...] | None = None
+        if k == len(out_axes):
+            mapped_axes = out_axes
+        elif is_rgb and k == len(out_axes) - 1:
+            mapped_axes = out_axes[:-1]
+        elif layout == "5d":
+            if (k == 3 and not is_rgb) or (k in (3, 4) and is_rgb):
+                lead_ax = "T" if (n_t > 1 and n_z == 1 and n_c == 1) else (
+                    "C" if (n_c > 1 and n_t == 1 and n_z == 1) else "Z"
+                )
+                mapped_axes = (lead_ax, "Y", "X", "S")[:k]
+            elif (k == 4 and not is_rgb) or (k in (4, 5) and is_rgb):
+                if n_t == 1:
+                    mapped_axes = ("Z", "C", "Y", "X", "S")[:k]
+                elif n_c == 1:
+                    mapped_axes = ("T", "Z", "Y", "X", "S")[:k]
+                elif n_z == 1:
+                    mapped_axes = ("T", "C", "Y", "X", "S")[:k]
+            elif k == 2:
+                mapped_axes = ("Y", "X")
+        elif k in (5, 6):
+            cand = ("T", "Z", "C", "Y", "X", "S")[:k]
+            for ax_k, val in zip(cand, seq, strict=True):
+                if ax_k in out_dims:
+                    blocks[ax_k] = _parse_chunk_entry(
+                        val, out_dims[ax_k], defaults.get(ax_k, out_dims[ax_k])
+                    )
+            if layout == "flat":
+                c_t = blocks.get("T", (1,))[0] if "T" in cand else 1
+                c_z = blocks.get("Z", (1,))[0] if "Z" in cand else 1
+                c_c = blocks.get("C", (1,))[0] if "C" in cand else 1
+                blocks["N"] = _partition_dim(out_dims["N"], max(1, c_t * c_z * c_c))
+            mapped_axes = ()
+
+        if mapped_axes is None:
+            raise ValueError(
+                f"chunks tuple of length {k} is incompatible with output axes {out_axes} "
+                f"(shape {tuple(out_dims[a] for a in out_axes)})"
+            )
+        for ax_k, val in zip(mapped_axes, seq, strict=True):
+            blocks[ax_k] = _parse_chunk_entry(
+                val, out_dims[ax_k], defaults.get(ax_k, out_dims[ax_k])
+            )
+    else:
+        raise ValueError(f"Unsupported chunks specification: {chunks!r}")
+
+    spatial_rechunk = len(blocks["Y"]) > 1 or len(blocks["X"]) > 1
+    return layout, blocks, spatial_rechunk
+
+
+def _try_zarr_virtual_to_dask(
+    imp: ImagePlus,
+    da: Any,
+    *,
+    chunks: Any,
+    hyperstack: bool,
+    layout: str,
+    blocks: dict[str, tuple[int, ...]],
+) -> Any | None:
+    """Use `da.from_zarr(...)` when backed by a compatible `ZarrVirtualStack`, else `None`."""
+    planes = imp.planes
+    if type(planes).__name__ != "ZarrVirtualStack" or not hasattr(planes, "_state"):
+        return None
+    st = planes._state
+    if st.closed:
+        raise ValueError(f"ZarrVirtualStack for {planes._file_name!r} is closed")
+
+    from_zarr = getattr(da, "from_zarr", None)
+    if not callable(from_zarr):
+        return None
+
+    # Only use direct from_zarr when stack dims/roles match raw Zarr storage and dtype
+    # does not require ImageJ bool->255 rescaling.
+    if getattr(planes, "_dims", None) != getattr(planes, "_raw_dims", None):
+        return None
+    if st.native_dtype == np.dtype(np.bool_):
+        return None
+
+    is_rgb = imp.image_type == COLOR_RGB
+    plane_dtype = np.dtype(np.uint8) if is_rgb else np.dtype(planes.dtype)
+    roles: tuple[str, ...] = tuple(planes._raw_roles)
+    canonical = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
+    if any(r not in (*canonical, "FIXED") for r in roles):
+        return None
+
+    try:
+        if st.zarr_arr is not None:
+            raw_da = from_zarr(st.zarr_arr)
+        else:
+            store_str = str(st.store_ref)
+            comp = st.arr_prefix or None
+            raw_da = from_zarr(store_str, component=comp) if comp else from_zarr(store_str)
+    except Exception:
+        return None
+
+    if tuple(getattr(raw_da, "shape", ())) != tuple(st.shape):
+        return None
+
+    try:
+        # Squeeze FIXED singleton axes.
+        if "FIXED" in roles:
+            slicer = tuple(0 if r == "FIXED" else slice(None) for r in roles)
+            raw_da = raw_da[slicer]
+            kept_roles = [r for r in roles if r != "FIXED"]
+        else:
+            kept_roles = list(roles)
+
+        # Transpose into canonical order for present axes.
+        target_present = [ax for ax in canonical if ax in kept_roles]
+        perm = [kept_roles.index(ax) for ax in target_present]
+        if perm != list(range(len(perm))):
+            raw_da = raw_da.transpose(perm)
+
+        # Insert missing singleton axes to produce full 5D (or 6D RGB).
+        if len(target_present) < len(canonical):
+            expand_sel = tuple(slice(None) if ax in target_present else None for ax in canonical)
+            raw_da = raw_da[expand_sel]
+
+        if np.dtype(raw_da.dtype) != plane_dtype:
+            raw_da = raw_da.astype(plane_dtype)
+
+        n_t, n_z, n_c, h, w = planes.shape
+        if layout == "5d":
+            out_da = raw_da
+            out_axes: tuple[str, ...] = canonical
+        elif layout == "yx":
+            out_da = raw_da[0, 0, 0]
+            out_axes = ("Y", "X", "S") if is_rgb else ("Y", "X")
+        elif layout == "zyx":
+            out_da = raw_da[0, :, 0]
+            out_axes = ("Z", "Y", "X", "S") if is_rgb else ("Z", "Y", "X")
+        elif layout == "tyx":
+            out_da = raw_da[:, 0, 0]
+            out_axes = ("T", "Y", "X", "S") if is_rgb else ("T", "Y", "X")
+        elif layout == "cyx":
+            out_da = raw_da[0, 0, :]
+            out_axes = ("C", "Y", "X", "S") if is_rgb else ("C", "Y", "X")
+        else:
+            flat_shape = (n_t * n_z * n_c, h, w, 3) if is_rgb else (n_t * n_z * n_c, h, w)
+            out_da = raw_da.reshape(flat_shape)
+            out_axes = ("N", "Y", "X", "S") if is_rgb else ("N", "Y", "X")
+
+        if chunks is not None and not (isinstance(chunks, str) and chunks.strip().lower() == "auto"):
+            rechunk_fn = getattr(out_da, "rechunk", None)
+            if callable(rechunk_fn):
+                target_chunks = tuple(blocks[ax] for ax in out_axes)
+                out_da = rechunk_fn(target_chunks)
+
+        return out_da
+    except Exception:
+        return None
+
+
+def _concat_dask_blocks(da: Any, items: list[Any], axis: int) -> Any:
+    if len(items) == 1:
+        return items[0]
+    return da.concatenate(items, axis=axis)
+
+
 def _image_to_dask(imp: ImagePlus, *, chunks: Any = "auto", hyperstack: bool = True) -> Any:
     try:
         da = importlib.import_module("dask.array")
@@ -1673,49 +1989,335 @@ def _image_to_dask(imp: ImagePlus, *, chunks: Any = "auto", hyperstack: bool = T
     n_t, n_z, n_c, h, w = planes.shape
     is_rgb = imp.image_type == COLOR_RGB
     plane_dtype = np.dtype(np.uint8) if is_rgb else np.dtype(planes.dtype)
-    plane_shape = (h, w, 3) if is_rgb else (h, w)
 
-    def _read_one(t_i: int, z_i: int, c_i: int) -> np.ndarray:
+    # Validate & resolve chunks before attempting Zarr fast path so invalid specs fail fast.
+    layout, blocks, spatial_rechunk = _resolve_virtual_dask_chunks(
+        planes,
+        is_rgb=is_rgb,
+        chunks=chunks,
+        hyperstack=hyperstack,
+    )
+
+    zarr_da = _try_zarr_virtual_to_dask(
+        imp,
+        da,
+        chunks=chunks,
+        hyperstack=hyperstack,
+        layout=layout,
+        blocks=blocks,
+    )
+    if zarr_da is not None:
+        return zarr_da
+
+    has_concat = callable(getattr(da, "concatenate", None))
+
+    def _read_plane_clean(t_i: int, z_i: int, c_i: int) -> np.ndarray:
         raw = np.asarray(planes.plane(t_i, z_i, c_i))
         if is_rgb:
             return np.ascontiguousarray(_unpack_rgb_view(raw))
         return np.ascontiguousarray(raw)
 
-    delayed_read = dask_mod.delayed(_read_one)
-    grid = np.empty((n_t, n_z, n_c), dtype=object)
-    for t in range(n_t):
-        for z in range(n_z):
-            for c in range(n_c):
-                grid[t, z, c] = da.from_delayed(
-                    delayed_read(t, z, c), shape=plane_shape, dtype=plane_dtype
+    # Fallback for minimal test stubs lacking `da.concatenate` when every block is 1 plane.
+    t_sizes = blocks.get("T", (1,) * n_t)
+    z_sizes = blocks.get("Z", (1,) * n_z)
+    c_sizes = blocks.get("C", (1,) * n_c)
+    is_unit_plane_blocks = (
+        layout != "flat"
+        and all(sz == 1 for sz in t_sizes)
+        and all(sz == 1 for sz in z_sizes)
+        and all(sz == 1 for sz in c_sizes)
+    )
+
+    if not has_concat and is_unit_plane_blocks:
+        plane_shape = (h, w, 3) if is_rgb else (h, w)
+        delayed_read = dask_mod.delayed(_read_plane_clean)
+        grid = np.empty((n_t, n_z, n_c), dtype=object)
+        for t in range(n_t):
+            for z in range(n_z):
+                for c in range(n_c):
+                    grid[t, z, c] = da.from_delayed(
+                        delayed_read(t, z, c), shape=plane_shape, dtype=plane_dtype
+                    )
+        t_blocks = [
+            da.stack(
+                [da.stack([grid[t, z, c] for c in range(n_c)], axis=0) for z in range(n_z)],
+                axis=0,
+            )
+            for t in range(n_t)
+        ]
+        dask_5d = da.stack(t_blocks, axis=0)
+        if layout == "5d":
+            return dask_5d
+        if layout == "yx":
+            return dask_5d[0, 0, 0]
+        if layout == "zyx":
+            return dask_5d[0, :, 0]
+        if layout == "tyx":
+            return dask_5d[:, 0, 0]
+        return dask_5d[0, 0, :]
+
+    if layout == "yx":
+        plane_shape = (h, w, 3) if is_rgb else (h, w)
+        delayed_read = dask_mod.delayed(_read_plane_clean)
+        result = da.from_delayed(delayed_read(0, 0, 0), shape=plane_shape, dtype=plane_dtype)
+        out_axes_final: tuple[str, ...] = ("Y", "X", "S") if is_rgb else ("Y", "X")
+    elif layout in ("zyx", "tyx", "cyx"):
+        lead_ax = "Z" if layout == "zyx" else ("T" if layout == "tyx" else "C")
+        lead_ranges = _block_ranges(blocks[lead_ax])
+
+        def _read_1d_block(start: int, stop: int) -> np.ndarray:
+            bn = stop - start
+            bshape = (bn, h, w, 3) if is_rgb else (bn, h, w)
+            out = np.empty(bshape, dtype=plane_dtype)
+            for idx_b, pos in enumerate(range(start, stop)):
+                if layout == "zyx":
+                    out[idx_b] = _read_plane_clean(0, pos, 0)
+                elif layout == "tyx":
+                    out[idx_b] = _read_plane_clean(pos, 0, 0)
+                else:
+                    out[idx_b] = _read_plane_clean(0, 0, pos)
+            return out
+
+        delayed_1d = dask_mod.delayed(_read_1d_block)
+        chunk_arrays = [
+            da.from_delayed(
+                delayed_1d(s0, s1),
+                shape=((s1 - s0, h, w, 3) if is_rgb else (s1 - s0, h, w)),
+                dtype=plane_dtype,
+            )
+            for s0, s1 in lead_ranges
+        ]
+        result = _concat_dask_blocks(da, chunk_arrays, axis=0)
+        out_axes_final = (lead_ax, "Y", "X", "S") if is_rgb else (lead_ax, "Y", "X")
+    elif layout == "flat":
+        n_ranges = _block_ranges(blocks["N"])
+        zc_stride = n_z * n_c
+
+        def _read_flat_block(start: int, stop: int) -> np.ndarray:
+            bn = stop - start
+            bshape = (bn, h, w, 3) if is_rgb else (bn, h, w)
+            out = np.empty(bshape, dtype=plane_dtype)
+            for idx_b, flat_i in enumerate(range(start, stop)):
+                t_i = flat_i // zc_stride
+                rem = flat_i % zc_stride
+                z_i = rem // n_c
+                c_i = rem % n_c
+                out[idx_b] = _read_plane_clean(t_i, z_i, c_i)
+            return out
+
+        delayed_flat = dask_mod.delayed(_read_flat_block)
+        chunk_arrays = [
+            da.from_delayed(
+                delayed_flat(s0, s1),
+                shape=((s1 - s0, h, w, 3) if is_rgb else (s1 - s0, h, w)),
+                dtype=plane_dtype,
+            )
+            for s0, s1 in n_ranges
+        ]
+        result = _concat_dask_blocks(da, chunk_arrays, axis=0)
+        out_axes_final = ("N", "Y", "X", "S") if is_rgb else ("N", "Y", "X")
+    else:
+        # 5D chunk-aligned delayed blocks: (bT, bZ, bC, H, W[, 3])
+        t_ranges = _block_ranges(t_sizes)
+        z_ranges = _block_ranges(z_sizes)
+        c_ranges = _block_ranges(c_sizes)
+
+        def _read_5d_block(
+            t0: int, t1: int, z0: int, z1: int, c0: int, c1: int
+        ) -> np.ndarray:
+            bt, bz, bc = t1 - t0, z1 - z0, c1 - c0
+            bshape = (bt, bz, bc, h, w, 3) if is_rgb else (bt, bz, bc, h, w)
+            out = np.empty(bshape, dtype=plane_dtype)
+            for ti, t_i in enumerate(range(t0, t1)):
+                for zi, z_i in enumerate(range(z0, z1)):
+                    for ci, c_i in enumerate(range(c0, c1)):
+                        out[ti, zi, ci] = _read_plane_clean(t_i, z_i, c_i)
+            return out
+
+        delayed_5d = dask_mod.delayed(_read_5d_block)
+        t_arrays: list[Any] = []
+        for t0, t1 in t_ranges:
+            z_arrays: list[Any] = []
+            for z0, z1 in z_ranges:
+                c_arrays: list[Any] = []
+                for c0, c1 in c_ranges:
+                    bt, bz, bc = t1 - t0, z1 - z0, c1 - c0
+                    bshape = (bt, bz, bc, h, w, 3) if is_rgb else (bt, bz, bc, h, w)
+                    c_arrays.append(
+                        da.from_delayed(
+                            delayed_5d(t0, t1, z0, z1, c0, c1),
+                            shape=bshape,
+                            dtype=plane_dtype,
+                        )
+                    )
+                z_arrays.append(_concat_dask_blocks(da, c_arrays, axis=2))
+            t_arrays.append(_concat_dask_blocks(da, z_arrays, axis=1))
+        result = _concat_dask_blocks(da, t_arrays, axis=0)
+        out_axes_final = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
+
+    if spatial_rechunk:
+        rechunk_fn = getattr(result, "rechunk", None)
+        if callable(rechunk_fn):
+            result = rechunk_fn(tuple(blocks[ax] for ax in out_axes_final))
+
+    return result
+
+
+_FROM_DASK_CAL_KEYS = frozenset({
+    "pixel_width",
+    "pixel_height",
+    "pixel_depth",
+    "frame_interval",
+    "unit",
+    "time_unit",
+    "value_unit",
+    "origin",
+    "x_origin",
+    "y_origin",
+    "z_origin",
+    "channel_names",
+    "axes",
+    "scale",
+})
+
+
+def from_dask(
+    array: Any,
+    title: str = "dask",
+    *,
+    axes: str | None = None,
+    calibration: Mapping[str, Any] | None = None,
+) -> ImagePlus:
+    """Materialize a `dask.array.Array` (or duck-typed `.compute()` array) into a calibrated `ImagePlus`.
+
+    Does not require `dask` to be installed. Preserves explicit or shape-inferred axis
+    order (`YX`, `ZYX`, `CYX`, `CZYX`, `ZCYX`, `TZYX`, `TCZYX`, `TZCYX`, and RGB `...S`)
+    and applies physical calibration metadata when provided.
+    """
+    if array is None:
+        raise ValueError("array must be a Dask array or array-like, got None")
+
+    compute_fn = getattr(array, "compute", None)
+    raw = compute_fn() if callable(compute_fn) else array
+    data = np.asarray(raw)
+
+    if data.ndim < 2 or 0 in data.shape:
+        raise ValueError(f"Expected a non-empty >=2D array; got shape {data.shape}")
+
+    if axes is not None:
+        if not isinstance(axes, str) or not axes.strip():  # type: ignore[redundant-expr]  # defensive runtime guard
+            raise ValueError(f"axes must be a non-empty string; got {axes!r}")
+        resolved_axes = axes.strip().upper()
+        if len(resolved_axes) != data.ndim:
+            raise ValueError(
+                f"Expected one axis label per dimension ({data.ndim}); "
+                f"got axes={axes!r} for shape {data.shape}"
+            )
+        is_rgb = "S" in resolved_axes
+    else:
+        inferred_map = {
+            2: ("YX", False),
+            3: ("ZYX", False),
+            4: ("ZCYX", False),
+            5: ("TZCYX", False),
+        }
+        if data.ndim in inferred_map:
+            resolved_axes, is_rgb = inferred_map[data.ndim]
+        elif data.ndim == 6 and data.shape[-1] in (3, 4):
+            resolved_axes, is_rgb = "TZCYXS", True
+        else:
+            raise ValueError(
+                f"Cannot infer axes for array with ndim={data.ndim}, shape={data.shape}; "
+                "pass axes= explicitly"
+            )
+
+    from pyfiji.ext import volumes
+
+    # Prepare calibration specification (supports Calibration or Mapping including get_calibration() dicts).
+    cal_for_volumes: Any = None
+    extra_origin: tuple[float | None, float | None, float | None] = (None, None, None)
+    value_unit: str | None = None
+    channel_names: Sequence[str | None] | None = None
+
+    if calibration is not None:
+        if isinstance(calibration, Calibration):
+            cal_for_volumes = calibration.copy()
+        elif isinstance(calibration, Mapping):
+            unknown = set(calibration.keys()) - _FROM_DASK_CAL_KEYS
+            if unknown:
+                raise ValueError(f"Unsupported calibration keys: {sorted(unknown)}")
+            cal_dict: dict[str, Any] = {}
+            for key in ("pixel_width", "pixel_height", "pixel_depth", "frame_interval", "unit", "time_unit"):
+                if key in calibration and calibration[key] is not None:
+                    cal_dict[key] = calibration[key]
+
+            # Fall back to `scale` tuple aligned with `resolved_axes` if explicit pixel sizes omitted.
+            raw_scale = calibration.get("scale")
+            if raw_scale is not None and not isinstance(raw_scale, (str, bytes)):
+                scale_vals = [float(v) for v in raw_scale]
+                if len(scale_vals) == len(resolved_axes):
+                    axis_to_scale = dict(zip(resolved_axes, scale_vals, strict=True))
+                    if "pixel_width" not in cal_dict and "X" in axis_to_scale:
+                        cal_dict["pixel_width"] = axis_to_scale["X"]
+                    if "pixel_height" not in cal_dict and "Y" in axis_to_scale:
+                        cal_dict["pixel_height"] = axis_to_scale["Y"]
+                    if "pixel_depth" not in cal_dict and "Z" in axis_to_scale:
+                        cal_dict["pixel_depth"] = axis_to_scale["Z"]
+                    if "frame_interval" not in cal_dict and "T" in axis_to_scale:
+                        cal_dict["frame_interval"] = axis_to_scale["T"]
+
+            if "channel_names" in calibration and calibration["channel_names"] is not None:
+                channel_names = calibration["channel_names"]
+            if "value_unit" in calibration and calibration["value_unit"] is not None:
+                value_unit = str(calibration["value_unit"])
+
+            raw_origin = calibration.get("origin")
+            if raw_origin is not None:
+                orig_seq = list(raw_origin)
+                if len(orig_seq) not in (2, 3):
+                    raise ValueError(f"origin must have length 2 or 3; got {raw_origin!r}")
+                extra_origin = (
+                    float(orig_seq[0]),
+                    float(orig_seq[1]),
+                    float(orig_seq[2]) if len(orig_seq) == 3 else None,
+                )
+            else:
+                xo = calibration.get("x_origin")
+                yo = calibration.get("y_origin")
+                zo = calibration.get("z_origin")
+                extra_origin = (
+                    float(xo) if xo is not None else None,
+                    float(yo) if yo is not None else None,
+                    float(zo) if zo is not None else None,
                 )
 
-    t_blocks = [
-        da.stack(
-            [da.stack([grid[t, z, c] for c in range(n_c)], axis=0) for z in range(n_z)],
-            axis=0,
-        )
-        for t in range(n_t)
-    ]
-    dask_5d = da.stack(t_blocks, axis=0)
+            cal_for_volumes = cal_dict if cal_dict else None
+        else:
+            raise TypeError(
+                "calibration must be a Calibration instance, mapping, or None; "
+                f"got {type(calibration).__name__}"
+            )
 
-    if hyperstack:
-        return dask_5d
-    if n_t == 1 and n_z == 1 and n_c == 1:
-        return dask_5d[0, 0, 0]
-    if n_t == 1 and n_c == 1:
-        return dask_5d[0, :, 0]
-    if n_z == 1 and n_c == 1:
-        return dask_5d[:, 0, 0]
-    if n_t == 1 and n_z == 1:
-        return dask_5d[0, 0, :]
-    flat_slices = [
-        grid[t, z, c]
-        for t in range(n_t)
-        for z in range(n_z)
-        for c in range(n_c)
-    ]
-    return da.stack(flat_slices, axis=0)
+    imp = volumes.numpy_to_image_axes(
+        data,
+        title=str(title),
+        rgb=is_rgb,
+        axes=resolved_axes,
+        calibration=cal_for_volumes,
+        channel_names=channel_names,
+    )
+
+    if value_unit is not None:
+        imp.calibration.set_value_unit(value_unit)
+    ox, oy, oz = extra_origin
+    if ox is not None:
+        imp.calibration.x_origin = ox
+    if oy is not None:
+        imp.calibration.y_origin = oy
+    if oz is not None:
+        imp.calibration.z_origin = oz
+
+    return imp
 
 
 def _calibration_info_for_imp(imp: ImagePlus) -> dict[str, Any]:

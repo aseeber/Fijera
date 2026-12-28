@@ -2,14 +2,14 @@
 
 Implemented in 100% pure NumPy and Python stdlib using only `pyfiji.ij1` types
 (zero `PySide6`, `scipy`, or `skimage`):
-  * `segment_nuclei`: Gaussian smoothing, Otsu auto-thresholding, exact 2D Euclidean
-    distance transform (Felzenszwalb-Huttenlocher 2-pass 1D lower envelope), regional
-    maxima suppression within `min_distance`, heap-seeded watershed over `-edt`, and
-    area filtering with deterministic `1..N` (`int32`) relabeling.
+  * `segment_nuclei` / `segment_nuclei_3d`: 2D and anisotropic 3D nuclear segmentation
+    with Gaussian smoothing, Otsu/manual thresholding, Euclidean distance transform,
+    regional-maxima peak suppression (`min_distance`), seeded watershed, and
+    area/volume filtering with deterministic `1..N` (`int32`) relabeling.
   * `expand_labels`: exact Euclidean multi-source Voronoi label expansion bounded by
     `distance` and optional foreground `mask`.
-  * `segment_cytoplasm`: Voronoi or gradient/intensity-guided watershed cytoplasm
-    partitioning around segmented nuclei (`(cell_labels, cytoplasm_labels)`).
+  * `segment_cytoplasm` / `segment_cytoplasm_3d`: 2D Voronoi/watershed and anisotropic
+    3D distance-watershed cytoplasm partitioning around segmented nuclei.
   * `measure_nuc_cyto_ratio` & `nuc_cyto_to_results_table`: nuclear-to-cytoplasmic
     translocation measurements and ImageJ `ResultsTable` export.
   * `glcm_features`: vectorized `np.bincount` Gray-Level Co-occurrence Matrix texture
@@ -36,6 +36,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext import analysis3d
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
@@ -50,7 +51,9 @@ __all__ = [
     "nuc_cyto_to_results_table",
     "ripley_k",
     "segment_cytoplasm",
+    "segment_cytoplasm_3d",
     "segment_nuclei",
+    "segment_nuclei_3d",
 ]
 
 _NEIGHBORS_8: tuple[tuple[int, int], ...] = (
@@ -89,7 +92,12 @@ def _unpack_rgb_luminance(arr: np.ndarray) -> np.ndarray:
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
-def _to_2d_float_array(image: ImagePlus | np.ndarray, name: str = "image") -> np.ndarray:
+def _to_2d_float_array(
+    image: ImagePlus | np.ndarray,
+    name: str = "image",
+    *,
+    hint_3d: str | None = None,
+) -> np.ndarray:
     """Extract a 2D `float64` array from a NumPy array or `ImagePlus`."""
     if isinstance(image, ImagePlus):
         plane = image.plane()
@@ -106,18 +114,33 @@ def _to_2d_float_array(image: ImagePlus | np.ndarray, name: str = "image") -> np
             arr = raw.astype(np.float64, copy=False)
 
     if arr.ndim != 2:
-        raise ValueError(f"{name} must be a 2-D (H, W) image; got shape {arr.shape}")
+        suffix = (
+            f" (for 3-D volumes, use {hint_3d})"
+            if hint_3d is not None and arr.ndim == 3
+            else ""
+        )
+        raise ValueError(f"{name} must be a 2-D (H, W) image; got shape {arr.shape}{suffix}")
     return np.ascontiguousarray(arr, dtype=np.float64)
 
 
-def _to_label_array(labels: ImagePlus | np.ndarray, name: str = "labels") -> np.ndarray:
+def _to_label_array(
+    labels: ImagePlus | np.ndarray,
+    name: str = "labels",
+    *,
+    hint_3d: str | None = None,
+) -> np.ndarray:
     """Extract a 2D `int32` label array from a NumPy array or `ImagePlus`."""
     if isinstance(labels, ImagePlus):
         raw = np.asarray(labels.plane())
     else:
         raw = np.asarray(labels)
     if raw.ndim != 2:
-        raise ValueError(f"{name} must be a 2-D (H, W) array; got shape {raw.shape}")
+        suffix = (
+            f" (for 3-D volumes, use {hint_3d})"
+            if hint_3d is not None and raw.ndim == 3
+            else ""
+        )
+        raise ValueError(f"{name} must be a 2-D (H, W) array; got shape {raw.shape}{suffix}")
     if np.issubdtype(raw.dtype, np.integer):
         out = raw.astype(np.int32, copy=False)
     elif np.issubdtype(raw.dtype, np.bool_):
@@ -637,7 +660,7 @@ def segment_nuclei(
         `int32` array of shape `(H, W)` with `0` background and deterministic `1..N`
         nuclear labels.
     """
-    arr = _to_2d_float_array(image, "image")
+    arr = _to_2d_float_array(image, "image", hint_3d="segment_nuclei_3d")
     min_dist = float(min_distance)
     sig = float(sigma)
     min_a = int(min_area)
@@ -685,6 +708,792 @@ def segment_nuclei(
             keep[lbl] = True
     filtered = np.where(keep[raw_labels], raw_labels, 0)
     return _relabel_deterministic(filtered)
+
+
+_NEIGHBORS_6_3D: tuple[tuple[int, int, int], ...] = (
+    (-1, 0, 0),
+    (1, 0, 0),
+    (0, -1, 0),
+    (0, 1, 0),
+    (0, 0, -1),
+    (0, 0, 1),
+)
+
+_NEIGHBORS_26_3D: tuple[tuple[int, int, int], ...] = tuple(
+    (dz, dy, dx)
+    for dz in (-1, 0, 1)
+    for dy in (-1, 0, 1)
+    for dx in (-1, 0, 1)
+    if (dz, dy, dx) != (0, 0, 0)
+)
+
+
+def _validate_voxel_size_3d(voxel_size: Any) -> tuple[float, float, float]:
+    """Validate 3-element physical voxel size `(vz, vy, vx)`."""
+    if (
+        isinstance(voxel_size, (str, bytes))
+        or not isinstance(voxel_size, Sequence)
+        or len(voxel_size) != 3
+    ):
+        raise ValueError(f"voxel_size must be a 3-tuple (vz, vy, vx); got {voxel_size!r}")
+    out: list[float] = []
+    for entry in voxel_size:
+        if isinstance(entry, (bool, np.bool_)):
+            raise ValueError(f"voxel_size entries cannot be bool; got {voxel_size!r}")
+        val = float(entry)
+        if not math.isfinite(val) or val <= 0.0:
+            raise ValueError(f"voxel_size entries must be finite and > 0; got {voxel_size!r}")
+        out.append(val)
+    return (out[0], out[1], out[2])
+
+
+def _to_3d_float_array_and_voxel_size(
+    volume: ImagePlus | np.ndarray,
+    voxel_size: tuple[float, float, float],
+    name: str = "volume",
+) -> tuple[np.ndarray, tuple[float, float, float]]:
+    """Extract a 3D `(Z, H, W)` `float64` array and resolve effective `voxel_size`."""
+    vox = _validate_voxel_size_3d(voxel_size)
+    if isinstance(volume, ImagePlus):
+        n_t, n_z, n_c, h, w = volume.planes.shape
+        t_idx = max(0, min(n_t - 1, int(getattr(volume, "frame", 1)) - 1)) if n_t > 0 else 0
+        c_idx = max(0, min(n_c - 1, int(getattr(volume, "channel", 1)) - 1)) if n_c > 0 else 0
+        if n_z == 0 or h == 0 or w == 0 or n_t == 0 or n_c == 0:
+            arr = np.zeros((n_z, h, w), dtype=np.float64)
+        else:
+            is_rgb = volume.image_type == COLOR_RGB
+            planes = [
+                _unpack_rgb_luminance(volume.planes.plane(t_idx, z, c_idx))
+                if is_rgb
+                else np.asarray(volume.planes.plane(t_idx, z, c_idx), dtype=np.float64)
+                for z in range(n_z)
+            ]
+            arr = np.ascontiguousarray(np.stack(planes, axis=0), dtype=np.float64)
+
+        if vox == (1.0, 1.0, 1.0) and volume.calibration is not None and volume.calibration.scaled():
+            cal = volume.calibration
+            vz = (
+                float(cal.pixel_depth)
+                if math.isfinite(cal.pixel_depth) and cal.pixel_depth > 0.0
+                else 1.0
+            )
+            vy = (
+                float(cal.pixel_height)
+                if math.isfinite(cal.pixel_height) and cal.pixel_height > 0.0
+                else 1.0
+            )
+            vx = (
+                float(cal.pixel_width)
+                if math.isfinite(cal.pixel_width) and cal.pixel_width > 0.0
+                else 1.0
+            )
+            vox = (vz, vy, vx)
+        return arr, vox
+
+    raw = np.asarray(volume)
+    if raw.ndim != 3:
+        raise ValueError(f"{name} must be a 3-D (Z, H, W) volume; got shape {raw.shape}")
+    return np.ascontiguousarray(raw, dtype=np.float64), vox
+
+
+def _to_3d_label_array(
+    labels: ImagePlus | np.ndarray,
+    name: str = "nuclei_labels",
+) -> np.ndarray:
+    """Extract a 3D `(Z, H, W)` non-negative `int32` label volume."""
+    if isinstance(labels, ImagePlus):
+        n_t, n_z, n_c, h, w = labels.planes.shape
+        t_idx = max(0, min(n_t - 1, int(getattr(labels, "frame", 1)) - 1)) if n_t > 0 else 0
+        c_idx = max(0, min(n_c - 1, int(getattr(labels, "channel", 1)) - 1)) if n_c > 0 else 0
+        if n_z == 0 or h == 0 or w == 0 or n_t == 0 or n_c == 0:
+            raw = np.zeros((n_z, h, w), dtype=np.int32)
+        else:
+            raw = np.stack(
+                [np.asarray(labels.planes.plane(t_idx, z, c_idx)) for z in range(n_z)],
+                axis=0,
+            )
+    else:
+        raw = np.asarray(labels)
+
+    if raw.ndim != 3:
+        raise ValueError(f"{name} must be a 3-D (Z, H, W) array; got shape {raw.shape}")
+    if np.issubdtype(raw.dtype, np.integer):
+        out = raw.astype(np.int32, copy=False)
+    elif np.issubdtype(raw.dtype, np.bool_):
+        out = raw.astype(np.int32)
+    else:
+        if not np.isfinite(raw).all():
+            raise ValueError(f"{name} must contain only finite values")
+        out = np.rint(raw).astype(np.int32)
+    if np.any(out < 0):
+        raise ValueError(f"{name} must contain non-negative integer labels")
+    return np.ascontiguousarray(out, dtype=np.int32)
+
+
+def _normalize_sigma_3d(
+    sigma: Any,
+    voxel_size: tuple[float, float, float],
+) -> tuple[float, float, float]:
+    """Validate and resolve 3D Gaussian sigma to voxel-unit `(sz, sy, sx)`."""
+    if isinstance(sigma, (bool, np.bool_)):
+        raise ValueError(f"sigma cannot be bool; got {sigma!r}")
+    if isinstance(sigma, (int, float, np.number)):
+        s = float(sigma)
+        if not math.isfinite(s) or s < 0.0:
+            raise ValueError(f"sigma must be finite and >= 0; got {sigma!r}")
+        if s == 0.0:
+            return (0.0, 0.0, 0.0)
+        vz, vy, vx = voxel_size
+        min_v = min(vz, vy, vx)
+        return (s * min_v / vz, s * min_v / vy, s * min_v / vx)
+    if isinstance(sigma, Sequence) and not isinstance(sigma, (str, bytes)) and len(sigma) == 3:
+        vals: list[float] = []
+        for entry in sigma:
+            if isinstance(entry, (bool, np.bool_)):
+                raise ValueError(f"sigma entries cannot be bool; got {sigma!r}")
+            v = float(entry)
+            if not math.isfinite(v) or v < 0.0:
+                raise ValueError(f"sigma entries must be finite and >= 0; got {sigma!r}")
+            vals.append(v)
+        return (vals[0], vals[1], vals[2])
+    raise ValueError(
+        f"sigma must be a non-negative float or 3-tuple (sz, sy, sx); got {sigma!r}"
+    )
+
+
+def _gaussian_blur_3d(
+    arr: np.ndarray,
+    sigmas: tuple[float, float, float],
+) -> np.ndarray:
+    """Separable anisotropic 3D Gaussian blur in pure NumPy (with optional SciPy fast path)."""
+    if arr.size == 0 or all(s <= 0.0 for s in sigmas):
+        return arr.astype(np.float64, copy=True)
+
+    radii = tuple(max(1, int(math.ceil(4.0 * s))) if s > 0.0 else 0 for s in sigmas)
+    can_use_scipy = bool(np.isfinite(arr).all()) and all(
+        r == 0 or arr.shape[ax] > r for ax, r in enumerate(radii)
+    )
+    if can_use_scipy:
+        ndimage = _scipy_ndimage()
+        if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
+            return np.asarray(
+                ndimage.gaussian_filter(arr, sigma=sigmas, mode="mirror", truncate=4.0),
+                dtype=np.float64,
+            )
+
+    cur = arr.astype(np.float64, copy=True)
+    for axis, (sig, radius) in enumerate(zip(sigmas, radii, strict=True)):
+        axis_len = cur.shape[axis]
+        if sig <= 0.0 or axis_len <= 1:
+            continue
+        coords = np.arange(-radius, radius + 1, dtype=np.float64)
+        kernel = np.exp(-0.5 * (coords / sig) ** 2)
+        kernel /= float(np.sum(kernel))
+
+        pad_spec = [(0, 0), (0, 0), (0, 0)]
+        pad_spec[axis] = (radius, radius)
+        pad_mode = "reflect" if axis_len > radius else "edge"
+        padded = np.pad(cur, pad_spec, mode=pad_mode)
+        nxt = np.zeros_like(cur, dtype=np.float64)
+        slc = [slice(None), slice(None), slice(None)]
+        with np.errstate(invalid="ignore", over="ignore"):
+            for k_idx, weight in enumerate(kernel):
+                slc[axis] = slice(k_idx, k_idx + axis_len)
+                nxt += float(weight) * padded[tuple(slc)]
+        cur = nxt
+    return cur
+
+
+def _fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int]:
+    """Return tight `(z0, z1, y0, y1, x0, x1)` bounding box of a non-empty 3D boolean mask."""
+    z_any = np.any(fg, axis=(1, 2))
+    y_any = np.any(fg, axis=(0, 2))
+    x_any = np.any(fg, axis=(0, 1))
+    d, h, w = fg.shape
+    z0 = int(np.argmax(z_any))
+    z1 = d - int(np.argmax(z_any[::-1]))
+    y0 = int(np.argmax(y_any))
+    y1 = h - int(np.argmax(y_any[::-1]))
+    x0 = int(np.argmax(x_any))
+    x1 = w - int(np.argmax(x_any[::-1]))
+    return z0, z1, y0, y1, x0, x1
+
+
+def _regional_maxima_3d(edt: np.ndarray, fg: np.ndarray) -> np.ndarray:
+    """Identify true 26-connected regional maxima inside 3D `fg` without false plateau edges."""
+    if fg.size == 0 or not np.any(fg):
+        return np.zeros(fg.shape, dtype=bool)
+
+    z0, z1, y0, y1, x0, x1 = _fg_bbox_3d(fg)
+    sub_fg = fg[z0:z1, y0:y1, x0:x1]
+    sub_edt = edt[z0:z1, y0:y1, x0:x1]
+    sz, sy, sx = sub_edt.shape
+
+    padded = np.pad(sub_edt, 1, mode="constant", constant_values=-np.inf)
+    max_nb = np.full_like(sub_edt, -np.inf)
+    for dz, dy, dx in _NEIGHBORS_26_3D:
+        np.maximum(
+            max_nb,
+            padded[1 + dz : 1 + dz + sz, 1 + dy : 1 + dy + sy, 1 + dx : 1 + dx + sx],
+            out=max_nb,
+        )
+
+    non_max = sub_fg & (sub_edt < max_nb)
+    if np.any(non_max):
+        eq_plateau = sub_fg & (sub_edt == max_nb)
+        if np.any(eq_plateau):
+            pz, py, px = sz + 2, sy + 2, sx + 2
+            sy_p = px
+            sz_p = py * px
+            deltas = tuple(dz * sz_p + dy * sy_p + dx for dz, dy, dx in _NEIGHBORS_26_3D)
+
+            nm_pad = np.pad(non_max, 1, mode="constant", constant_values=False)
+            eq_pad = np.pad(eq_plateau, 1, mode="constant", constant_values=False)
+            edt_pad = np.pad(sub_edt, 1, mode="constant", constant_values=-np.inf).ravel()
+
+            nm_ba = bytearray(nm_pad.astype(np.uint8, copy=False).ravel().tobytes())
+            eq_ba = bytearray(eq_pad.astype(np.uint8, copy=False).ravel().tobytes())
+            edt_mv = memoryview(edt_pad)
+
+            q: deque[int] = deque()
+            ez, ey, ex = np.nonzero(eq_plateau)
+            for zi, yi, xi in zip(ez.tolist(), ey.tolist(), ex.tolist(), strict=False):
+                idx = (zi + 1) * sz_p + (yi + 1) * sy_p + (xi + 1)
+                val = edt_mv[idx]
+                for d in deltas:
+                    n_idx = idx + d
+                    if nm_ba[n_idx] and edt_mv[n_idx] == val:
+                        nm_ba[idx] = 1
+                        q.append(idx)
+                        break
+
+            while q:
+                c_idx = q.popleft()
+                val = edt_mv[c_idx]
+                for d in deltas:
+                    n_idx = c_idx + d
+                    if eq_ba[n_idx] and not nm_ba[n_idx] and edt_mv[n_idx] == val:
+                        nm_ba[n_idx] = 1
+                        q.append(n_idx)
+
+            non_max = (
+                np.frombuffer(nm_ba, dtype=np.uint8)
+                .reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+                .astype(bool)
+            )
+
+    out = np.zeros(fg.shape, dtype=bool)
+    out[z0:z1, y0:y1, x0:x1] = sub_fg & (sub_edt > 0.0) & (~non_max)
+    return out
+
+
+def _select_separated_peaks_3d(
+    reg_max: np.ndarray,
+    edt: np.ndarray,
+    voxel_size: tuple[float, float, float],
+    min_distance_phys: float,
+) -> np.ndarray:
+    """Group 3D regional-maxima plateaus and suppress peaks dominated or closer than `min_distance_phys`."""
+    peak_labels, n_peaks = analysis3d.label_objects_3d(reg_max, connectivity=26)
+    if n_peaks == 0:
+        return peak_labels
+
+    d, h, w = edt.shape
+    vz, vy, vx = voxel_size
+    zs, ys, xs = np.nonzero(peak_labels)
+    lbls = peak_labels[zs, ys, xs]
+    vals = edt[zs, ys, xs]
+
+    counts = np.bincount(lbls, minlength=n_peaks + 1)
+    sum_z = np.bincount(lbls, weights=zs, minlength=n_peaks + 1)
+    sum_y = np.bincount(lbls, weights=ys, minlength=n_peaks + 1)
+    sum_x = np.bincount(lbls, weights=xs, minlength=n_peaks + 1)
+    max_val = np.zeros(n_peaks + 1, dtype=np.float64)
+    np.maximum.at(max_val, lbls, vals)
+
+    rz = int(math.ceil(min_distance_phys / vz)) if min_distance_phys > 0.0 else 0
+    ry = int(math.ceil(min_distance_phys / vy)) if min_distance_phys > 0.0 else 0
+    rx = int(math.ceil(min_distance_phys / vx)) if min_distance_phys > 0.0 else 0
+    min_d2 = float(min_distance_phys) ** 2 if min_distance_phys > 0.0 else 0.0
+
+    candidates: list[tuple[float, float, float, float, int]] = []
+    for pid in range(1, n_peaks + 1):
+        c = float(counts[pid])
+        if c <= 0.0:
+            continue
+        cz = float(sum_z[pid] / c)
+        cy = float(sum_y[pid] / c)
+        cx = float(sum_x[pid] / c)
+        pval = float(max_val[pid])
+        if min_d2 > 0.0:
+            z0 = max(0, int(math.floor(cz)) - rz)
+            z1 = min(d, int(math.ceil(cz)) + rz + 1)
+            y0 = max(0, int(math.floor(cy)) - ry)
+            y1 = min(h, int(math.ceil(cy)) + ry + 1)
+            x0 = max(0, int(math.floor(cx)) - rx)
+            x1 = min(w, int(math.ceil(cx)) + rx + 1)
+            patch = edt[z0:z1, y0:y1, x0:x1]
+            pz_g, py_g, px_g = np.ogrid[z0:z1, y0:y1, x0:x1]
+            dist2 = (
+                ((pz_g - cz) * vz) ** 2
+                + ((py_g - cy) * vy) ** 2
+                + ((px_g - cx) * vx) ** 2
+            )
+            in_ball = dist2 < min_d2
+            if np.any(patch[in_ball] > pval + 1e-5 * max(1.0, abs(pval))):
+                continue
+        candidates.append((-pval, cz, cy, cx, pid))
+    candidates.sort()
+
+    accepted: list[tuple[float, float, float]] = []
+    remap = np.zeros(n_peaks + 1, dtype=np.int32)
+    next_id = 0
+    for _, cz, cy, cx, pid in candidates:
+        pz_p, py_p, px_p = cz * vz, cy * vy, cx * vx
+        if min_d2 > 0.0:
+            too_close = False
+            for az, ay, ax in accepted:
+                if (pz_p - az) ** 2 + (py_p - ay) ** 2 + (px_p - ax) ** 2 < min_d2:
+                    too_close = True
+                    break
+            if too_close:
+                continue
+        next_id += 1
+        remap[pid] = next_id
+        accepted.append((pz_p, py_p, px_p))
+
+    return remap[peak_labels]
+
+
+def _seeded_watershed_3d(
+    fg: np.ndarray,
+    priority: np.ndarray,
+    seeds: np.ndarray,
+    *,
+    secondary: np.ndarray | None = None,
+) -> np.ndarray:
+    """Seeded 3D watershed inside `fg`, popping lowest `priority` (and optional `secondary`) first."""
+    if fg.size == 0 or not np.any(fg) or not np.any(seeds > 0):
+        return np.zeros(fg.shape, dtype=np.int32)
+
+    z0, z1, y0, y1, x0, x1 = _fg_bbox_3d(fg)
+    sub_fg = fg[z0:z1, y0:y1, x0:x1]
+    sub_prio = priority[z0:z1, y0:y1, x0:x1]
+    sub_seeds = seeds[z0:z1, y0:y1, x0:x1]
+    sub_sec = None if secondary is None else secondary[z0:z1, y0:y1, x0:x1]
+    sz, sy, sx = sub_fg.shape
+
+    pz, py, px = sz + 2, sy + 2, sx + 2
+    sy_p = px
+    sz_p = py * px
+    deltas_6 = tuple(dz * sz_p + dy * sy_p + dx for dz, dy, dx in _NEIGHBORS_6_3D)
+
+    fg_pad = np.pad(sub_fg, 1, mode="constant", constant_values=False).astype(np.uint8, copy=False).ravel()
+    fg_ba = bytearray(fg_pad.tobytes())
+    lbl_arr = np.pad(sub_seeds, 1, mode="constant", constant_values=0).astype(np.int32, copy=False).ravel()
+    lbl_mv = memoryview(lbl_arr)
+    queued_ba = bytearray((lbl_arr != 0).astype(np.uint8).tobytes())
+
+    seed_zs, seed_ys, seed_xs = np.nonzero(sub_seeds > 0)
+    heappush = heapq.heappush
+    heappop = heapq.heappop
+
+    if sub_sec is None:
+        u_vals = np.unique(sub_prio[sub_fg])
+        n_levels = int(u_vals.size)
+        if 0 < n_levels <= 65_536:
+            rank_sub = np.searchsorted(u_vals, sub_prio).astype(np.int32)
+            rank_arr = np.pad(rank_sub, 1, mode="constant", constant_values=0).ravel()
+            rank_mv = memoryview(rank_arr)
+            buckets: list[deque[int]] = [deque() for _ in range(n_levels)]
+            active_levels: list[int] = []
+
+            for sz_i, sy_i, sx_i in zip(
+                seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False
+            ):
+                s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+                s_lbl = lbl_mv[s_idx]
+                for d in deltas_6:
+                    n_idx = s_idx + d
+                    if fg_ba[n_idx] and not queued_ba[n_idx]:
+                        queued_ba[n_idx] = 1
+                        lbl_mv[n_idx] = s_lbl
+                        r_nb = rank_mv[n_idx]
+                        q_nb = buckets[r_nb]
+                        if not q_nb:
+                            heappush(active_levels, r_nb)
+                        q_nb.append(n_idx)
+
+            while active_levels:
+                r = heappop(active_levels)
+                q = buckets[r]
+                popleft = q.popleft
+                while q:
+                    idx = popleft()
+                    lbl = lbl_mv[idx]
+                    higher_pushed = False
+                    for d in deltas_6:
+                        n_idx = idx + d
+                        if fg_ba[n_idx] and not queued_ba[n_idx]:
+                            queued_ba[n_idx] = 1
+                            lbl_mv[n_idx] = lbl
+                            r_nb = rank_mv[n_idx]
+                            q_nb = buckets[r_nb]
+                            if not q_nb:
+                                heappush(active_levels, r_nb)
+                                if r_nb < r:
+                                    higher_pushed = True
+                            elif r_nb < r:
+                                higher_pushed = True
+                            q_nb.append(n_idx)
+                    if higher_pushed:
+                        if q:
+                            heappush(active_levels, r)
+                        break
+        else:
+            prio_pad = np.pad(sub_prio, 1, mode="constant", constant_values=0.0).astype(
+                np.float64, copy=False
+            ).ravel()
+            prio_mv = memoryview(prio_pad)
+            heap_p: list[tuple[float, int, int]] = []
+            seq = 0
+            for sz_i, sy_i, sx_i in zip(
+                seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False
+            ):
+                s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+                s_lbl = lbl_mv[s_idx]
+                for d in deltas_6:
+                    n_idx = s_idx + d
+                    if fg_ba[n_idx] and not queued_ba[n_idx]:
+                        queued_ba[n_idx] = 1
+                        lbl_mv[n_idx] = s_lbl
+                        seq += 1
+                        heappush(heap_p, (prio_mv[n_idx], seq, n_idx))
+
+            while heap_p:
+                _, _, idx = heappop(heap_p)
+                lbl = lbl_mv[idx]
+                for d in deltas_6:
+                    n_idx = idx + d
+                    if fg_ba[n_idx] and not queued_ba[n_idx]:
+                        queued_ba[n_idx] = 1
+                        lbl_mv[n_idx] = lbl
+                        seq += 1
+                        heappush(heap_p, (prio_mv[n_idx], seq, n_idx))
+    else:
+        prio_pad = np.pad(sub_prio, 1, mode="constant", constant_values=0.0).astype(
+            np.float64, copy=False
+        ).ravel()
+        sec_pad = np.pad(sub_sec, 1, mode="constant", constant_values=0.0).astype(
+            np.float64, copy=False
+        ).ravel()
+        prio_mv = memoryview(prio_pad)
+        sec_mv = memoryview(sec_pad)
+        heap_s: list[tuple[float, float, int, int]] = []
+        seq = 0
+        for sz_i, sy_i, sx_i in zip(
+            seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False
+        ):
+            s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+            s_lbl = lbl_mv[s_idx]
+            for d in deltas_6:
+                n_idx = s_idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = s_lbl
+                    seq += 1
+                    heappush(heap_s, (prio_mv[n_idx], sec_mv[n_idx], seq, n_idx))
+
+        while heap_s:
+            _, _, _, idx = heappop(heap_s)
+            lbl = lbl_mv[idx]
+            for d in deltas_6:
+                n_idx = idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = lbl
+                    seq += 1
+                    heappush(heap_s, (prio_mv[n_idx], sec_mv[n_idx], seq, n_idx))
+
+    sub_labels = lbl_arr.reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+
+    # Attach any diagonally (26-) connected foreground voxels left unreached by 6-flood.
+    unreached = sub_fg & (sub_labels == 0)
+    if np.any(unreached):
+        deltas_26 = tuple(dz * sz_p + dy * sy_p + dx for dz, dy, dx in _NEIGHBORS_26_3D)
+        prio_pad2 = np.pad(sub_prio, 1, mode="constant", constant_values=0.0).astype(
+            np.float64, copy=False
+        ).ravel()
+        prio_mv2 = memoryview(prio_pad2)
+        heap_rem: list[tuple[float, int, int]] = []
+        seq2 = 0
+        uz, uy, ux = np.nonzero(unreached)
+        for zi, yi, xi in zip(uz.tolist(), uy.tolist(), ux.tolist(), strict=False):
+            u_idx = (zi + 1) * sz_p + (yi + 1) * sy_p + (xi + 1)
+            best_lbl = 0
+            best_p = math.inf
+            for d in deltas_26:
+                n_idx = u_idx + d
+                nl = lbl_mv[n_idx]
+                if nl > 0:
+                    np_val = prio_mv2[n_idx]
+                    if np_val < best_p or (np_val == best_p and nl < best_lbl):
+                        best_p = np_val
+                        best_lbl = nl
+            if best_lbl > 0:
+                queued_ba[u_idx] = 1
+                lbl_mv[u_idx] = best_lbl
+                seq2 += 1
+                heappush(heap_rem, (prio_mv2[u_idx], seq2, u_idx))
+        while heap_rem:
+            _, _, idx = heappop(heap_rem)
+            lbl = lbl_mv[idx]
+            for d in deltas_26:
+                n_idx = idx + d
+                if fg_ba[n_idx] and not queued_ba[n_idx]:
+                    queued_ba[n_idx] = 1
+                    lbl_mv[n_idx] = lbl
+                    seq2 += 1
+                    heappush(heap_rem, (prio_mv2[n_idx], seq2, n_idx))
+        sub_labels = lbl_arr.reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+
+    out = np.zeros(fg.shape, dtype=np.int32)
+    out[z0:z1, y0:y1, x0:x1] = sub_labels
+    return out
+
+
+def segment_nuclei_3d(
+    volume: ImagePlus | np.ndarray,
+    *,
+    min_distance: int = 5,
+    threshold: float | None = None,
+    sigma: float | tuple[float, float, float] = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    min_volume: int = 20,
+    max_volume: int | None = None,
+) -> np.ndarray:
+    """Segment touching 3D nuclei using anisotropic Gaussian smoothing, Otsu, 3D EDT, and watershed.
+
+    Parameters
+    ----------
+    volume:
+        3D `(Z, H, W)` grayscale `np.ndarray` or Z-stack `ImagePlus`. When an `ImagePlus`
+        with spatial calibration is passed and `voxel_size` is left at its default
+        `(1.0, 1.0, 1.0)`, `(pixel_depth, pixel_height, pixel_width)` is read from its
+        calibration automatically.
+    min_distance:
+        Minimum separation between distinct nuclear peak seeds (in finest-axis voxel units,
+        scaled by `min(voxel_size)` into anisotropic physical space).
+    threshold:
+        Foreground threshold (`smoothed > threshold`). Computed via Otsu when `None`.
+    sigma:
+        Gaussian smoothing sigma: scalar (scaled anisotropically by `min(voxel_size) / voxel_size`)
+        or explicit `(sigma_z, sigma_y, sigma_x)` in voxels (`0` disables smoothing).
+    voxel_size:
+        Physical voxel spacing `(vz, vy, vx)` used for anisotropic smoothing, 3D EDT, and
+        peak separation.
+    min_volume:
+        Minimum component volume in voxels to keep (`>= 0`).
+    max_volume:
+        Optional maximum component volume in voxels (`None` for no upper bound).
+
+    Returns
+    -------
+    labels:
+        `int32` array of shape `(Z, H, W)` with `0` background and deterministic `1..N`
+        nuclear labels in raster `(z, y, x)` order.
+    """
+    arr, vox = _to_3d_float_array_and_voxel_size(volume, voxel_size, "volume")
+    if isinstance(min_distance, (bool, np.bool_)):
+        raise ValueError(f"min_distance cannot be bool; got {min_distance!r}")
+    min_dist = float(min_distance)
+    if not math.isfinite(min_dist) or min_dist < 0.0:
+        raise ValueError(f"min_distance must be finite and >= 0; got {min_distance!r}")
+
+    if threshold is not None:
+        if isinstance(threshold, (bool, np.bool_)):
+            raise ValueError(f"threshold cannot be bool; got {threshold!r}")
+        thresh_val = float(threshold)
+        if not math.isfinite(thresh_val):
+            raise ValueError(f"threshold must be finite; got {threshold!r}")
+    else:
+        thresh_val = None
+
+    sigmas = _normalize_sigma_3d(sigma, vox)
+
+    if isinstance(min_volume, (bool, np.bool_)):
+        raise ValueError(f"min_volume cannot be bool; got {min_volume!r}")
+    min_v = int(min_volume)
+    if min_v < 0:
+        raise ValueError(f"min_volume must be >= 0; got {min_volume!r}")
+
+    max_v: int | None
+    if max_volume is not None:
+        if isinstance(max_volume, (bool, np.bool_)):
+            raise ValueError(f"max_volume cannot be bool; got {max_volume!r}")
+        mv = int(max_volume)
+        if mv < min_v:
+            raise ValueError(f"max_volume ({mv}) must be >= min_volume ({min_v})")
+        max_v = mv
+    else:
+        max_v = None
+
+    if 0 in arr.shape:
+        return np.zeros(arr.shape, dtype=np.int32)
+
+    smoothed = _gaussian_blur_3d(arr, sigmas) if any(s > 0.0 for s in sigmas) else arr
+    thresh = _otsu_threshold(smoothed) if thresh_val is None else thresh_val
+    fg = smoothed > thresh
+    if not np.any(fg):
+        return np.zeros(arr.shape, dtype=np.int32)
+
+    if np.all(fg):
+        vol_vox = int(fg.size)
+        if vol_vox >= min_v and (max_v is None or vol_vox <= max_v):
+            return np.ones(arr.shape, dtype=np.int32)
+        return np.zeros(arr.shape, dtype=np.int32)
+
+    edt = analysis3d.distance_transform_3d(fg, spacing=vox)
+    reg_max = _regional_maxima_3d(edt, fg)
+    min_dist_phys = min_dist * min(vox)
+    seeds = _select_separated_peaks_3d(reg_max, edt, vox, min_dist_phys)
+    if not np.any(seeds):
+        return np.zeros(arr.shape, dtype=np.int32)
+
+    raw_labels = _seeded_watershed_3d(fg, -edt, seeds)
+
+    max_lbl = int(np.max(raw_labels))
+    if max_lbl <= 0:
+        return np.zeros(arr.shape, dtype=np.int32)
+    counts = np.bincount(raw_labels.ravel(), minlength=max_lbl + 1)
+    keep = np.zeros(max_lbl + 1, dtype=bool)
+    for lbl in range(1, max_lbl + 1):
+        c = int(counts[lbl])
+        if c >= min_v and (max_v is None or c <= max_v):
+            keep[lbl] = True
+    filtered = np.where(keep[raw_labels], raw_labels, 0)
+    return _relabel_deterministic(filtered)
+
+
+def segment_cytoplasm_3d(
+    volume: ImagePlus | np.ndarray,
+    nuclei_labels: np.ndarray,
+    *,
+    threshold: float | None = None,
+    sigma: float | tuple[float, float, float] = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    max_distance: float | None = None,
+    min_volume: int = 20,
+) -> np.ndarray:
+    """Segment 3D cell bodies (nucleus + cytoplasm) around 3D nuclear labels.
+
+    Smooths and thresholds `volume` to find cytoplasm foreground, ensures all labeled
+    nuclear voxels remain foreground, and expands each nuclear label outward through
+    cytoplasm foreground using an anisotropic 3D distance-transform seeded watershed.
+
+    Parameters
+    ----------
+    volume:
+        3D `(Z, H, W)` cytoplasmic marker `np.ndarray` or Z-stack `ImagePlus`.
+    nuclei_labels:
+        3D `(Z, H, W)` non-negative integer label array of segmented nuclei (`0` = background).
+    threshold:
+        Cytoplasm foreground threshold (`smoothed > threshold`). Computed via Otsu when `None`.
+    sigma:
+        Gaussian smoothing sigma (scalar scaled anisotropically, or 3-tuple `(sz, sy, sx)`).
+    voxel_size:
+        Physical voxel spacing `(vz, vy, vx)` (read from `ImagePlus.calibration` when left
+        at default `(1.0, 1.0, 1.0)` on a calibrated `ImagePlus`).
+    max_distance:
+        Optional maximum physical Euclidean expansion distance from nuclear borders in
+        `voxel_size` units (`None` or `inf` for unbounded expansion within cytoplasm mask).
+    min_volume:
+        Minimum total cell volume in voxels to keep (`>= 0`).
+
+    Returns
+    -------
+    cell_labels:
+        Deterministic `int32` array of shape `(Z, H, W)` where surviving cells retain their
+        exact nuclear label IDs from `nuclei_labels` (`0` = background).
+    """
+    arr, vox = _to_3d_float_array_and_voxel_size(volume, voxel_size, "volume")
+    nuc = _to_3d_label_array(nuclei_labels, "nuclei_labels")
+    if nuc.shape != arr.shape:
+        raise ValueError(
+            f"nuclei_labels shape {nuc.shape} does not match volume shape {arr.shape}"
+        )
+
+    if threshold is not None:
+        if isinstance(threshold, (bool, np.bool_)):
+            raise ValueError(f"threshold cannot be bool; got {threshold!r}")
+        thresh_val = float(threshold)
+        if not math.isfinite(thresh_val):
+            raise ValueError(f"threshold must be finite; got {threshold!r}")
+    else:
+        thresh_val = None
+
+    sigmas = _normalize_sigma_3d(sigma, vox)
+
+    max_dist: float | None
+    if max_distance is not None:
+        if isinstance(max_distance, (bool, np.bool_)):
+            raise ValueError(f"max_distance cannot be bool; got {max_distance!r}")
+        md = float(max_distance)
+        if math.isnan(md) or md < 0.0:
+            raise ValueError(f"max_distance must be >= 0; got {max_distance!r}")
+        max_dist = md
+    else:
+        max_dist = None
+
+    if isinstance(min_volume, (bool, np.bool_)):
+        raise ValueError(f"min_volume cannot be bool; got {min_volume!r}")
+    min_v = int(min_volume)
+    if min_v < 0:
+        raise ValueError(f"min_volume must be >= 0; got {min_volume!r}")
+
+    if 0 in arr.shape or not np.any(nuc > 0):
+        return np.zeros(arr.shape, dtype=np.int32)
+
+    smoothed = _gaussian_blur_3d(arr, sigmas) if any(s > 0.0 for s in sigmas) else arr
+    thresh = _otsu_threshold(smoothed) if thresh_val is None else thresh_val
+    cyto_fg = smoothed > thresh
+    nuc_fg = nuc > 0
+    fg = cyto_fg | nuc_fg
+
+    if max_dist == 0.0 or not np.any(fg & (~nuc_fg)):
+        raw_labels = nuc.astype(np.int32, copy=True)
+    else:
+        dist_from_nuc = analysis3d.distance_transform_3d(~nuc_fg, spacing=vox)
+        if max_dist is not None and math.isfinite(max_dist):
+            domain = fg & (nuc_fg | (dist_from_nuc <= max_dist))
+        else:
+            domain = fg
+
+        if not np.any(domain & (~nuc_fg)):
+            raw_labels = nuc.astype(np.int32, copy=True)
+        else:
+            sec = np.where(np.isfinite(smoothed), -smoothed, 0.0)
+            raw_labels = _seeded_watershed_3d(domain, dist_from_nuc, nuc, secondary=sec)
+
+    if min_v <= 1:
+        return raw_labels.astype(np.int32, copy=False)
+
+    max_lbl = int(np.max(raw_labels))
+    if max_lbl <= 0:
+        return np.zeros(arr.shape, dtype=np.int32)
+    if max_lbl <= 1_000_000:
+        counts = np.bincount(raw_labels.ravel(), minlength=max_lbl + 1)
+        keep = counts >= min_v
+        keep[0] = False
+        return np.where(keep[raw_labels], raw_labels, 0).astype(np.int32)
+
+    uniq, cnts = np.unique(raw_labels[raw_labels > 0], return_counts=True)
+    drop_ids = uniq[cnts < min_v]
+    if drop_ids.size == 0:
+        return raw_labels.astype(np.int32, copy=False)
+    out = raw_labels.copy()
+    out[np.isin(out, drop_ids)] = 0
+    return out.astype(np.int32, copy=False)
 
 
 def _expand_labels_masked(
@@ -846,7 +1655,7 @@ def segment_cytoplasm(
         Tuple of `(cell_labels, cytoplasm_labels)` as `int32` arrays, where
         `cytoplasm_labels = np.where(nuclei_labels > 0, 0, cell_labels)`.
     """
-    nuc = _to_label_array(nuclei_labels, "nuclei_labels")
+    nuc = _to_label_array(nuclei_labels, "nuclei_labels", hint_3d="segment_cytoplasm_3d")
     radius = float(max_radius)
     if math.isnan(radius) or radius < 0.0:
         raise ValueError(f"max_radius must be >= 0; got {max_radius!r}")

@@ -313,7 +313,8 @@ def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
         dst.set_prop(key, val)
     props = src.get_properties()
     if props is not None:
-        dst.set_properties(dict(props))
+        for key, val in props.items():
+            dst.set_property(key, val)
 
 
 def register_stack(

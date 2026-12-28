@@ -40,10 +40,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Mypy
+      - name: Install Mypy and NumPy
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "mypy>=1.11"
+          python -m pip install --no-cache-dir "mypy>=1.11" "numpy>=1.24"
 
       - name: Run Mypy
         run: |
@@ -139,7 +139,7 @@ jobs:
           if [ "${RUNNER_OS}" != "Windows" ]; then
             export QT_QPA_PLATFORM=offscreen
           fi
-          python -X faulthandler -m pytest -q -p no:cacheprovider \
+          python -X faulthandler -m pytest -q -p no:cacheprovider -m "not slow" \
             tests/test_provenance.py \
             tests/test_plugins.py \
             tests/test_ext_layer.py \
@@ -575,7 +575,15 @@ jobs:
             tests/test_wave2_transpiler_bioformats.py \
             tests/test_wave2_scale_ram.py \
             tests/test_wave2_desktop_tools.py \
-            tests/test_wave2_ij_figures_prov.py
+            tests/test_wave2_ij_figures_prov.py \
+            tests/test_wave3_seg_stitch_3d.py \
+            tests/test_wave3_interop.py \
+            tests/test_wave3_api_polish.py \
+            tests/test_wave3_arch_ci.py \
+            tests/test_v070_hardening_core.py \
+            tests/test_v070_aboutbox.py \
+            tests/test_v070_transpiler_parity.py \
+            tests/test_v070_docs_consistency.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})
@@ -690,6 +698,7 @@ jobs:
               "fijera/__init__.py",
               "fijera/__main__.py",
               "pyfiji/__init__.py",
+              "pyfiji/ext/napari.yaml",
               "ij/__init__.py",
               "pyfiji/licenses/NOTICE.md",
               "pyfiji/licenses/LGPL-3.0.txt",

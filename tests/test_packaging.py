@@ -70,6 +70,9 @@ def _make_synthetic_wheel(
             "[console_scripts]\n"
             "fijera = fijera.__main__:main\n"
             "pyfiji=pyfiji.__main__:main\n"
+            "\n"
+            "[napari.manifest]\n"
+            "fijera = pyfiji.ext:napari.yaml\n"
         )
     entries = {
         "fijera/__init__.py": f'__version__ = "{version}"\n',
@@ -78,6 +81,7 @@ def _make_synthetic_wheel(
         "pyfiji/__init__.py": f'__version__ = "{version}"\n',
         "pyfiji/__main__.py": "def main(): return 0\n",
         "pyfiji/api.py": "",
+        "pyfiji/ext/napari.yaml": "name: fijera\n",
         "ij/__init__.py": "",
         "pyfiji/licenses/NOTICE.md": "notices\n",
         "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
@@ -240,12 +244,13 @@ def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
     errs = mod.verify_wheel(no_ep, expected_version="0.7.0")
     assert errs == ["wheel missing fijera-0.7.0.dist-info/entry_points.txt"], errs
 
+    napari_ep = "\n[napari.manifest]\nfijera = pyfiji.ext:napari.yaml\n"
     for label, text, expect in (
-        ("no_section", "[gui_scripts]\nfijera = fijera.__main__:main\n", "no [console_scripts]"),
-        ("no_pyfiji", "[console_scripts]\nfijera = fijera.__main__:main\n", "missing pyfiji"),
+        ("no_section", "[gui_scripts]\nfijera = fijera.__main__:main\n" + napari_ep, "no [console_scripts]"),
+        ("no_pyfiji", "[console_scripts]\nfijera = fijera.__main__:main\n" + napari_ep, "missing pyfiji"),
         (
             "wrong_target",
-            "[console_scripts]\nfijera = fijera.cli:run\npyfiji = pyfiji.__main__:main\n",
+            "[console_scripts]\nfijera = fijera.cli:run\npyfiji = pyfiji.__main__:main\n" + napari_ep,
             "fijera = 'fijera.cli:run'",
         ),
     ):

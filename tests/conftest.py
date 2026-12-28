@@ -92,16 +92,17 @@ def pytest_ignore_collect(collection_path, config):
 
 
 def pytest_configure(config):
-    """Register `slow` and `fiji_live` markers without modifying `pyproject.toml`."""
-    config.addinivalue_line(
-        "markers",
+    """Register project category markers without modifying `pyproject.toml`."""
+    for marker_spec in (
         "slow: marks slow verification tests (deferred to Tier-2 batch-gate)",
-    )
-    config.addinivalue_line(
-        "markers",
         "fiji_live: marks tests that invoke jjs or C:\\Utility\\Fiji.app "
         "(skipped unless PYFIJI_LIVE_FIJI=1 or -m fiji_live)",
-    )
+        "requires_ij1src: marks tests that read vendored ImageJ 1.54p Java source under build/ij1src/",
+        "requires_fiji: marks tests that require a local Fiji installation at C:\\Utility\\Fiji.app",
+        "tools: marks tests that exercise scripts or verification instruments under tools/",
+        "qt: marks tests that instantiate PySide6 / Qt widgets or QApplication (run in the serial Qt shard)",
+    ):
+        config.addinivalue_line("markers", marker_spec)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -333,6 +334,31 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
             qapp.shutdown()
 
 
+def _reset_module_ij1_slots() -> None:
+    """Clear module-boundary IJ1 globals even on non-Qt modules with no Qt widgets.
+
+    Module-scoped fixtures such as ``MainWindow`` (``test_awt_listener.py``),
+    ``command_survey.precondition`` (``test_gif_writer.py``), and ``pfr_survey.build``
+    (``test_plugin_filter_runner.py``) can install ``image_plus.show_listener``, leave
+    images in ``WindowManager``, or flip ``options.debug_mode``. Running this at every
+    module teardown (without importing any unloaded module or running ``gc.collect()``)
+    guarantees those slots never cross into the next module in either serial or sharded
+    runs.
+    """
+    ip_mod = sys.modules.get("pyfiji.ij1.image_plus")
+    if ip_mod is not None and hasattr(ip_mod, "show_listener"):
+        ip_mod.show_listener = None
+    wm_mod = sys.modules.get("pyfiji.ij1.window_manager")
+    if wm_mod is not None and hasattr(wm_mod, "WindowManager"):
+        try:
+            wm_mod.WindowManager.reset()
+        except Exception:
+            pass
+    opt_mod = sys.modules.get("pyfiji.ij1.options")
+    if opt_mod is not None and hasattr(opt_mod, "debug_mode"):
+        opt_mod.debug_mode = False
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup_module_qt_widgets():
     """Drain each module's leaked top-level widgets as it finishes, not all at exit.
@@ -341,6 +367,7 @@ def _cleanup_module_qt_widgets():
     modules. The marshal and the ``_connected_to`` guards are kept.
     """
     yield
+    _reset_module_ij1_slots()
     qapp = QApplication.instance()
     if qapp is None or not qapp.topLevelWidgets():
         return
@@ -1197,6 +1224,17 @@ def _undo_b35_state(m, saved):
     m.overlay_commands.default_roi = m.roi.Roi(0, 0, 1, 1)
     m.overlay_commands.default_roi.set_position(1)
     m.roi.set_color(saved["roi_color"])
+    # Restore `image_plus.show_listener` to its pre-test value (preserving module-scoped
+    # `MainWindow` fixtures such as `test_awt_listener.py::main` while cleaning up any
+    # per-test `cs.precondition()` / `pfr_survey.install_show()` mutation), and reset
+    # `WindowManager` and `options.debug_mode` without forcing extra module imports.
+    m.image_plus.show_listener = saved["show_listener"]
+    wm_mod = sys.modules.get("pyfiji.ij1.window_manager")
+    if wm_mod is not None and hasattr(wm_mod, "WindowManager"):
+        wm_mod.WindowManager.reset()
+    opt_mod = sys.modules.get("pyfiji.ij1.options")
+    if opt_mod is not None and hasattr(opt_mod, "debug_mode"):
+        opt_mod.debug_mode = False
     scripting_mod = sys.modules.get("pyfiji.ext.scripting")
     if scripting_mod is not None and hasattr(scripting_mod, "unregister_python_extensions"):
         scripting_mod.unregister_python_extensions()
@@ -1277,7 +1315,10 @@ def _no_leaked_ij1_state():
     inspect what it captured.
     """
     m = _ij1_state_modules()
-    saved = {"roi_color": m.roi.ROI_COLOR}
+    saved = {
+        "roi_color": m.roi.ROI_COLOR,
+        "show_listener": m.image_plus.show_listener,
+    }
     # `_no_leaked_b35_state`'s setup.
     m.color_thresholder.instance = None
     m.IJ.protect_status_bar(False)

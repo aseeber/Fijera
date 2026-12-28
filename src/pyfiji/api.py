@@ -38,13 +38,17 @@ plugins:
   * `unmix_spectral` / `correct_bleedthrough` / `compute_fret_efficiency` /
     `fit_frap_recovery` / `fit_exponential_decay`: spectral unmixing, FRET
     bleed-through/efficiency, and FRAP/lifetime kinetics fitting.
-  * `stitch_grid` / `estimate_rigid_transform` / `warp_affine_2d` /
-    `register_rigid_stack`: 2D grid stitching and rigid/affine image alignment.
+  * `to_dask` / `from_dask` / `to_spatialdata` / `from_spatialdata` / `to_anndata` /
+    `from_anndata`: Dask, SpatialData, and AnnData ecosystem interop bridges.
+  * `stitch_grid` / `stitch_stage_positions` / `order_tiles_grid` /
+    `estimate_rigid_transform` / `warp_affine_2d` / `register_rigid_stack`: 2D/3D grid
+    and stage-position stitching plus rigid/affine image alignment.
   * `frangi_vesselness` / `tubeness_filter` / `skeletonize_2d` / `analyze_skeleton` /
     `trace_filament`: multi-scale vesselness, skeleton graph analysis, and filament tracing.
-  * `segment_nuclei` / `segment_cytoplasm` / `measure_nuc_cyto_ratio` /
-    `glcm_features` / `ripley_k`: cell/nuclei segmentation, translocation ratios,
-    GLCM texture, and Ripley's K spatial point-pattern statistics.
+  * `segment_nuclei` / `segment_nuclei_3d` / `segment_cytoplasm` /
+    `segment_cytoplasm_3d` / `measure_nuc_cyto_ratio` / `glcm_features` / `ripley_k`:
+    2D/3D cell and nuclei segmentation, translocation ratios, GLCM texture, and Ripley's
+    K spatial point-pattern statistics.
   * `run_pipeline` / `load_pipeline` / `validate_pipeline`: declarative JSON/YAML
     headless pipeline validation and execution.
   * `optical_flow_lk` / `optical_flow_hs` / `optical_flow_pyramid` / `piv_flow` /
@@ -99,6 +103,7 @@ plugins:
 from __future__ import annotations
 
 import contextvars
+import datetime
 import functools
 import importlib
 import inspect
@@ -265,9 +270,12 @@ __all__ = [
     "fourier_ring_correlation",
     "fractal_lacunarity",
     "frangi_vesselness",
+    "from_anndata",
+    "from_dask",
     "from_dataframe",
     "from_napari_layer",
     "from_numpy",
+    "from_spatialdata",
     "from_xarray",
     "gabor_filter_bank_2d",
     "gaussian_filter_3d",
@@ -316,6 +324,7 @@ __all__ = [
     "optical_flow_hs",
     "optical_flow_lk",
     "optical_flow_pyramid",
+    "order_tiles_grid",
     "parse_plate_metadata",
     "pearson_r",
     "piv_flow",
@@ -362,7 +371,9 @@ __all__ = [
     "save_ome_zarr_plate",
     "save_rois",
     "segment_cytoplasm",
+    "segment_cytoplasm_3d",
     "segment_nuclei",
+    "segment_nuclei_3d",
     "segment_tissue_foreground",
     "select_phasor_region",
     "session_info",
@@ -378,6 +389,7 @@ __all__ = [
     "split_channels",
     "ssmd",
     "stitch_grid",
+    "stitch_stage_positions",
     "structure_tensor_orientation",
     "summarize_replicates",
     "surface_area_3d",
@@ -386,6 +398,7 @@ __all__ = [
     "to_dataframe",
     "to_napari_layer",
     "to_numpy",
+    "to_spatialdata",
     "to_xarray",
     "tophat_3d",
     "trabecular_metrics",
@@ -694,10 +707,10 @@ def roi_to_mask(roi: Roi | None, shape: tuple[int, int]) -> np.ndarray:
         x_b, y_b = float(roi.xs[1]), float(roi.ys[1])
         steps = max(int(math.ceil(max(abs(x_b - x_a), abs(y_b - y_a)))), 1)
         ts = np.linspace(0.0, 1.0, steps + 1)
-        ix = np.rint(x_a + ts * (x_b - x_a)).astype(int)
-        iy = np.rint(y_a + ts * (y_b - y_a)).astype(int)
-        valid = (ix >= 0) & (ix < W) & (iy >= 0) & (iy < H)
-        out[iy[valid], ix[valid]] = True
+        line_ix = np.rint(x_a + ts * (x_b - x_a)).astype(int)
+        line_iy = np.rint(y_a + ts * (y_b - y_a)).astype(int)
+        valid = (line_ix >= 0) & (line_ix < W) & (line_iy >= 0) & (line_iy < H)
+        out[line_iy[valid], line_ix[valid]] = True
         return out
 
     if x0 >= x1 or y0 >= y1:
@@ -744,10 +757,10 @@ def mask_to_roi(mask) -> Roi | None:
     ys, xs = np.nonzero(arr)
     if ys.size == 0:
         return None
-    y0 = int(ys.min())
-    y1 = int(ys.max()) + 1
-    x0 = int(xs.min())
-    x1 = int(xs.max()) + 1
+    y0 = int(np.min(ys))
+    y1 = int(np.max(ys)) + 1
+    x0 = int(np.min(xs))
+    x1 = int(np.max(xs)) + 1
     h, w = arr.shape
     sub = arr if (y0 == 0 and x0 == 0 and y1 == h and x1 == w) else arr[y0:y1, x0:x1]
     return _mask_to_roi_cropped(sub, y0, x0)
@@ -1583,6 +1596,44 @@ def to_dask(
     return annotations_mod._image_to_dask(imp, chunks=chunks, hyperstack=hyperstack)
 
 
+def from_dask(
+    array: Any,
+    title: str = "dask",
+    *,
+    axes: str | None = None,
+    calibration: Mapping[str, Any] | None = None,
+) -> ImagePlus:
+    """Materialize a Dask array (or duck-typed ``.compute()`` array) into a calibrated `ImagePlus`.
+
+    Parameters
+    ----------
+    array : Any
+        A ``dask.array.Array`` or duck-typed object exposing ``.compute()``.
+    title : str, optional
+        Title assigned to the resulting ``ImagePlus``. Defaults to ``"dask"``.
+    axes : str | None, optional
+        Explicit axis order string (for example ``"YX"``, ``"ZYX"``, ``"CYX"``,
+        ``"CZYX"``, ``"TZYX"``, or ``"TCZYX"``). Inferred from array shape when omitted.
+    calibration : Mapping[str, Any] | None, optional
+        Optional physical calibration mapping applied to the returned ``ImagePlus``.
+
+    Returns
+    -------
+    ImagePlus
+        Calibrated ``ImagePlus`` populated from the computed array data.
+    """
+    annotations_mod = importlib.import_module("pyfiji.ext.annotations")
+    return cast(
+        ImagePlus,
+        annotations_mod.from_dask(
+            array,
+            title=title,
+            axes=axes,
+            calibration=calibration,
+        ),
+    )
+
+
 def to_napari_layer(
     obj: Any,
     *,
@@ -1840,6 +1891,93 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
     return imp
 
 
+def to_spatialdata(
+    image: ImagePlus | np.ndarray,
+    *,
+    labels: np.ndarray | ImagePlus | None = None,
+    table: Any = None,
+    points: Any = None,
+    shapes: Any = None,
+    name: str = "image",
+    as_dict: bool = False,
+) -> Any:
+    """Convert an image and optional annotations into a SpatialData object or schema dict.
+
+    Parameters
+    ----------
+    image : ImagePlus | np.ndarray
+        Primary 2D/3D/multi-channel microscopy image or NumPy array.
+    labels : np.ndarray | ImagePlus | None, optional
+        Optional segmentation label map associated with ``image``.
+    table : Any, optional
+        Optional single-cell measurement table (list of row dicts, DataFrame, or AnnData).
+    points : Any, optional
+        Optional spot/emitter coordinate table or sequence.
+    shapes : Any, optional
+        Optional ROI / GeoJSON polygon shapes.
+    name : str, optional
+        Element key for the primary image inside the SpatialData container. Defaults to ``"image"``.
+    as_dict : bool, optional
+        When ``True``, return a zero-dependency SpatialData-schema dictionary that round-trips
+        via ``from_spatialdata`` without requiring ``spatialdata`` installed. Defaults to ``False``.
+
+    Returns
+    -------
+    Any
+        A ``spatialdata.SpatialData`` instance when ``as_dict=False``, or a structured
+        dictionary bundle when ``as_dict=True``.
+    """
+    bridge_mod = importlib.import_module("pyfiji.ext.spatialdata_bridge")
+    return bridge_mod.to_spatialdata(
+        image,
+        labels=labels,
+        table=table,
+        points=points,
+        shapes=shapes,
+        name=name,
+        as_dict=as_dict,
+    )
+
+
+def from_spatialdata(
+    sdata: Any,
+    *,
+    image_key: str | None = None,
+    labels_key: str | None = None,
+    table_key: str | None = None,
+) -> dict[str, Any]:
+    """Extract an `ImagePlus` and optional labels/table from a SpatialData object or dict bundle.
+
+    Parameters
+    ----------
+    sdata : Any
+        A ``spatialdata.SpatialData`` object or a dictionary bundle returned by
+        ``to_spatialdata(..., as_dict=True)``.
+    image_key : str | None, optional
+        Key selecting which image element to extract. Defaults to the first image.
+    labels_key : str | None, optional
+        Key selecting which labels element to extract. Defaults to the first labels entry.
+    table_key : str | None, optional
+        Key selecting which table element to extract. Defaults to the first table entry.
+
+    Returns
+    -------
+    dict[str, Any]
+        Mapping containing ``"image"`` (``ImagePlus``) and optional ``"labels"``,
+        ``"table"``, and companion annotation entries.
+    """
+    bridge_mod = importlib.import_module("pyfiji.ext.spatialdata_bridge")
+    return cast(
+        dict[str, Any],
+        bridge_mod.from_spatialdata(
+            sdata,
+            image_key=image_key,
+            labels_key=labels_key,
+            table_key=table_key,
+        ),
+    )
+
+
 def _import_pandas():
     try:
         return importlib.import_module("pandas")
@@ -1979,10 +2117,12 @@ def batch_process(
     quarep_report_path: str | os.PathLike[str] | None = None,
     progress: bool | Callable[[int, int, pathlib.Path, str], None] = False,
     quiet: bool = False,
+    env_vars: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run a macro, `--eval` snippet, `.py` script, pipeline, or callable headlessly across `input_dir`.
 
-    Thin public facade delegating to `pyfiji.ext.batch.run_batch_folder`.
+    Thin public facade delegating to `pyfiji.ext.batch.run_batch_folder`, including
+    optional per-item environment overrides via `env_vars`.
     """
     from pyfiji.ext.batch import run_batch_folder
 
@@ -2021,6 +2161,7 @@ def batch_process(
         quarep_report_path=quarep_report_path,
         progress=progress,
         quiet=quiet,
+        env_vars=env_vars,
     )
     _maybe_record_provenance(
         "batch_process",
@@ -2114,11 +2255,27 @@ def sample_image(name: str, *, show: bool = False) -> ImagePlus:
     return imp
 
 
-def session_info() -> dict[str, Any]:
-    """Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata."""
+def session_info(
+    *,
+    clock: Callable[[], datetime.datetime] | None = None,
+) -> dict[str, Any]:
+    """Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata.
+
+    Parameters
+    ----------
+    clock : Callable[[], datetime.datetime] | None, optional
+        Zero-argument callable returning a ``datetime`` for deterministic timestamps
+        (naive values are interpreted as UTC). Defaults to live UTC time.
+
+    Returns
+    -------
+    dict[str, Any]
+        Session provenance dictionary containing package versions, platform details,
+        UTC timestamp, and parsed ``CITATION.cff`` metadata.
+    """
     from pyfiji.ext.reproducibility import session_info as _session_info
 
-    return _session_info()
+    return _session_info(clock=clock)
 
 
 def export_report(
@@ -2126,13 +2283,32 @@ def export_report(
     *,
     images: Iterable[ImagePlus] | ImagePlus | None = None,
     extra: Mapping[str, Any] | None = None,
+    clock: Callable[[], datetime.datetime] | None = None,
 ) -> pathlib.Path:
-    """Write a deterministic UTF-8 JSON QUAREP-LiMi reproducibility report to `path`."""
+    """Write a deterministic UTF-8 JSON QUAREP-LiMi reproducibility report to `path`.
+
+    Parameters
+    ----------
+    path : str | os.PathLike[str]
+        Destination file path for the JSON report.
+    images : Iterable[ImagePlus] | ImagePlus | None, optional
+        Image(s) whose dimensions, calibration, and channel metadata are recorded.
+    extra : Mapping[str, Any] | None, optional
+        Optional additional key/value context stored under ``"extra"``.
+    clock : Callable[[], datetime.datetime] | None, optional
+        Zero-argument callable returning a ``datetime`` for deterministic report
+        timestamps. Defaults to live UTC time.
+
+    Returns
+    -------
+    pathlib.Path
+        Path to the written UTF-8 JSON report.
+    """
     from pyfiji.ext.reproducibility import export_report as _export_report
 
     if images is not None and not isinstance(images, ImagePlus):
         images = [_unwrap_ij(item) for item in images]
-    return _export_report(path, images=images, extra=extra)
+    return _export_report(path, images=images, extra=extra, clock=clock)
 
 
 def _calibration_spacing_and_unit(
@@ -3240,6 +3416,99 @@ def stitch_grid(
     return res
 
 
+def stitch_stage_positions(
+    tiles: Sequence[ImagePlus | np.ndarray],
+    positions: Sequence[tuple[float, ...]],
+    *,
+    pixel_size: float | tuple[float, ...] = 1.0,
+    refine: bool = True,
+    max_shift: int | None = None,
+    blend: str = "linear",
+    fill_value: float = 0.0,
+) -> Any:
+    """Stitch 2D or 3D tiles from physical or pixel microscope stage positions.
+
+    Parameters
+    ----------
+    tiles : Sequence[ImagePlus | np.ndarray]
+        Sequence of 2D ``(H, W)`` or 3D ``(Z, H, W)`` tiles (NumPy arrays or ``ImagePlus``).
+    positions : Sequence[tuple[float, ...]]
+        Stage coordinates ``(y, x)`` or ``(z, y, x)`` for each tile.
+    pixel_size : float | tuple[float, ...], optional
+        Physical units per pixel/voxel used to convert stage coordinates into pixel offsets.
+        Defaults to ``1.0``.
+    refine : bool, optional
+        Whether to refine pairwise overlapping offsets via phase correlation and global
+        least-squares optimization. Defaults to ``True``.
+    max_shift : int | None, optional
+        Optional maximum allowed refinement shift in pixels per axis.
+    blend : str, optional
+        Tile blending mode (for example ``"linear"``, ``"cosine"``, ``"max"``, or
+        ``"overwrite"``). Defaults to ``"linear"``.
+    fill_value : float, optional
+        Canvas fill value for uncovered background regions. Defaults to ``0.0``.
+
+    Returns
+    -------
+    Any
+        ``StitchResult`` containing the stitched mosaic image/volume, placements,
+        and registration residual statistics.
+    """
+    stitching_mod = importlib.import_module("pyfiji.ext.stitching")
+    return stitching_mod.stitch_stage_positions(
+        tiles,
+        positions,
+        pixel_size=pixel_size,
+        refine=refine,
+        max_shift=max_shift,
+        blend=blend,
+        fill_value=fill_value,
+    )
+
+
+def order_tiles_grid(
+    tiles: Sequence[Any],
+    rows: int,
+    cols: int,
+    *,
+    order: str = "row_by_row",
+    start: str = "top_left",
+) -> list[list[Any]]:
+    """Arrange a flat sequence of acquired tiles into a 2D ``grid[row][col]`` layout.
+
+    Parameters
+    ----------
+    tiles : Sequence[Any]
+        Flat sequence of ``rows * cols`` tiles in acquisition order.
+    rows : int
+        Number of grid rows.
+    cols : int
+        Number of grid columns.
+    order : str, optional
+        Acquisition scan pattern: ``"row_by_row"``, ``"col_by_col"``, ``"snake_rows"``,
+        or ``"snake_cols"``. Defaults to ``"row_by_row"``.
+    start : str, optional
+        Starting corner: ``"top_left"``, ``"top_right"``, ``"bottom_left"``, or
+        ``"bottom_right"``. Defaults to ``"top_left"``.
+
+    Returns
+    -------
+    list[list[Any]]
+        2D list of shape ``(rows, cols)`` suitable for ``stitch_grid``.
+    """
+    stitching_mod = importlib.import_module("pyfiji.ext.stitching")
+    return cast(
+        list[list[Any]],
+        stitching_mod.order_tiles_grid(
+            tiles,
+            rows,
+            cols,
+            order=order,
+            start=start,
+        ),
+    )
+
+
 def blend_tiles(
     tiles: Any,
     positions: Any,
@@ -3276,23 +3545,112 @@ def estimate_rigid_transform(
 
 
 def warp_affine_2d(
-    image: np.ndarray,
+    image: ImagePlus | np.ndarray,
     matrix: Any,
     *,
     output_shape: tuple[int, int] | None = None,
     order: int = 1,
     cval: float = 0.0,
-) -> np.ndarray:
-    """Warp a 2D `(H, W)` or `(H, W, C)` image by a forward `(y, x)` affine matrix."""
+) -> ImagePlus | np.ndarray:
+    """Warp a 2D `(H, W)` or `(H, W, C)` image (or `ImagePlus`) by a forward `(y, x)` affine matrix.
+
+    When given an `ImagePlus`, each 2D plane (grayscale, packed RGB, or hyperstack) is warped
+    identically and returned as a new calibrated `ImagePlus` mirroring the input title,
+    image type, calibration, LUTs, slice labels, and properties.
+
+    Parameters
+    ----------
+    image : ImagePlus | np.ndarray
+        2D `(H, W)` or `(H, W, C)` NumPy array, or an `ImagePlus`.
+    matrix : Any
+        Forward `(2, 3)` or `(3, 3)` affine transformation matrix in `(y, x)` coordinates.
+    output_shape : tuple[int, int] | None, optional
+        Output `(height, width)` shape. Defaults to the input spatial dimensions.
+    order : int, optional
+        Interpolation order (`0` nearest-neighbor, `1` bilinear). Defaults to `1`.
+    cval : float, optional
+        Constant fill value for out-of-bounds pixels. Defaults to `0.0`.
+
+    Returns
+    -------
+    ImagePlus | np.ndarray
+        Calibrated `ImagePlus` when `image` is an `ImagePlus`, otherwise a NumPy array
+        matching `image.dtype`.
+    """
     from pyfiji.ext.stitching import warp_affine_2d as _warp_affine_2d
 
-    return _warp_affine_2d(
-        image,
-        matrix,
-        output_shape=output_shape,
-        order=order,
-        cval=cval,
+    if not isinstance(image, ImagePlus):
+        return _warp_affine_2d(
+            image,
+            matrix,
+            output_shape=output_shape,
+            order=order,
+            cval=cval,
+        )
+
+    from pyfiji.ij1.lut import Lut
+
+    nT, nZ, nC, _h, _w = image.planes.shape
+    is_rgb = image.image_type == COLOR_RGB
+
+    def _warp_plane(plane: np.ndarray) -> np.ndarray:
+        if not is_rgb:
+            return _warp_affine_2d(
+                plane,
+                matrix,
+                output_shape=output_shape,
+                order=order,
+                cval=cval,
+            )
+        warped_rgb = _warp_affine_2d(
+            _unpack_rgb_view(plane),
+            matrix,
+            output_shape=output_shape,
+            order=order,
+            cval=cval,
+        )
+        return cast(np.ndarray, color_processor.pack_rgb(warped_rgb))
+
+    first = _warp_plane(image.planes.plane(0, 0, 0))
+    out_h, out_w = int(first.shape[0]), int(first.shape[1])
+    out_arr = np.empty((nT, nZ, nC, out_h, out_w), dtype=np.dtype(image.planes.dtype))
+    for t in range(nT):
+        for z in range(nZ):
+            for c in range(nC):
+                if t == 0 and z == 0 and c == 0:
+                    out_arr[0, 0, 0] = first
+                else:
+                    out_arr[t, z, c] = _warp_plane(image.planes.plane(t, z, c))
+
+    out_imp = ImagePlus(
+        image.title,
+        ArrayPlanes(out_arr),
+        image_type=image.image_type,
     )
+    if image.calibration is not None:
+        out_imp.set_calibration(image.calibration.copy())
+    if image.luts:
+        out_imp.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in image.luts]
+        out_imp._color_model = Lut(
+            out_imp.luts[0].palette.copy(),
+            min=out_imp.luts[0].min,
+            max=out_imp.luts[0].max,
+        )
+    out_imp.composite = bool(image.composite)
+    out_imp.display_mode = image.display_mode
+    out_imp.custom_luts = bool(image.custom_luts)
+    out_imp.open_as_hyperstack = bool(image.open_as_hyperstack)
+    out_imp.dimensions_set = bool(image.dimensions_set)
+    out_imp.signed_int = bool(image.signed_int)
+    if image.slice_labels is not None:
+        out_imp.slice_labels = list(image.slice_labels)
+    for key, val in image.props.items():
+        out_imp.set_prop(key, val)
+    props = image.get_properties()
+    if props is not None:
+        for key, val in props.items():
+            out_imp.set_property(key, val)
+    return out_imp
 
 
 def register_rigid_stack(
@@ -3422,6 +3780,56 @@ def segment_nuclei(
     return res
 
 
+def segment_nuclei_3d(
+    volume: ImagePlus | np.ndarray,
+    *,
+    min_distance: int = 5,
+    threshold: float | None = None,
+    sigma: float | tuple[float, float, float] = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    min_volume: int = 20,
+    max_volume: int | None = None,
+) -> np.ndarray:
+    """Segment touching 3D nuclei using anisotropic smoothing, thresholding, 3D EDT, and watershed.
+
+    Parameters
+    ----------
+    volume : ImagePlus | np.ndarray
+        3D ``(Z, H, W)`` NumPy volume or Z-stack ``ImagePlus``.
+    min_distance : int, optional
+        Minimum peak separation (in voxels) between distinct nuclear seeds. Defaults to ``5``.
+    threshold : float | None, optional
+        Manual intensity threshold; Otsu thresholding is used when ``None``.
+    sigma : float | tuple[float, float, float], optional
+        Isotropic or ``(sz, sy, sx)`` Gaussian smoothing sigma in voxels. Defaults to ``1.0``.
+    voxel_size : tuple[float, float, float], optional
+        Physical ``(dz, dy, dx)`` voxel spacing used for anisotropic distance transforms.
+        Defaults to ``(1.0, 1.0, 1.0)``.
+    min_volume : int, optional
+        Minimum object size in voxels; smaller objects are discarded. Defaults to ``20``.
+    max_volume : int | None, optional
+        Optional maximum object size in voxels.
+
+    Returns
+    -------
+    np.ndarray
+        Deterministic ``1..N`` ``int32`` 3D label volume of shape ``(Z, H, W)``.
+    """
+    seg_mod = importlib.import_module("pyfiji.ext.segmentation")
+    return cast(
+        np.ndarray,
+        seg_mod.segment_nuclei_3d(
+            volume,
+            min_distance=min_distance,
+            threshold=threshold,
+            sigma=sigma,
+            voxel_size=voxel_size,
+            min_volume=min_volume,
+            max_volume=max_volume,
+        ),
+    )
+
+
 def segment_cytoplasm(
     nuclei_labels: ImagePlus | np.ndarray,
     cyto_image: ImagePlus | np.ndarray | None = None,
@@ -3448,6 +3856,56 @@ def segment_cytoplasm(
         elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
     return res
+
+
+def segment_cytoplasm_3d(
+    volume: ImagePlus | np.ndarray,
+    nuclei_labels: np.ndarray,
+    *,
+    threshold: float | None = None,
+    sigma: float | tuple[float, float, float] = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    max_distance: float | None = None,
+    min_volume: int = 20,
+) -> np.ndarray:
+    """Segment 3D cell cytoplasm volumes seeded from 3D nuclear labels.
+
+    Parameters
+    ----------
+    volume : ImagePlus | np.ndarray
+        3D ``(Z, H, W)`` cytoplasm-channel NumPy volume or Z-stack ``ImagePlus``.
+    nuclei_labels : np.ndarray
+        3D integer label volume of segmented nuclei matching ``volume`` spatial shape.
+    threshold : float | None, optional
+        Manual cytoplasm foreground threshold; automatically estimated when ``None``.
+    sigma : float | tuple[float, float, float], optional
+        Isotropic or ``(sz, sy, sx)`` Gaussian smoothing sigma in voxels. Defaults to ``1.0``.
+    voxel_size : tuple[float, float, float], optional
+        Physical ``(dz, dy, dx)`` voxel spacing for anisotropic expansion.
+        Defaults to ``(1.0, 1.0, 1.0)``.
+    max_distance : float | None, optional
+        Optional maximum expansion distance from each nucleus in physical units.
+    min_volume : int, optional
+        Minimum total cell volume in voxels. Defaults to ``20``.
+
+    Returns
+    -------
+    np.ndarray
+        Deterministic ``int32`` 3D cell label volume preserving nuclear label IDs.
+    """
+    seg_mod = importlib.import_module("pyfiji.ext.segmentation")
+    return cast(
+        np.ndarray,
+        seg_mod.segment_cytoplasm_3d(
+            volume,
+            nuclei_labels,
+            threshold=threshold,
+            sigma=sigma,
+            voxel_size=voxel_size,
+            max_distance=max_distance,
+            min_volume=min_volume,
+        ),
+    )
 
 
 def expand_labels(
@@ -5744,6 +6202,36 @@ def to_anndata(
     return _to_anndata(rows, feature_cols=feature_cols, obs_cols=obs_cols)
 
 
+def from_anndata(
+    adata: Any,
+    *,
+    include_spatial: bool = True,
+) -> list[dict[str, Any]]:
+    """Extract single-cell measurement row dictionaries from an `AnnData` object.
+
+    Parameters
+    ----------
+    adata : Any
+        An ``anndata.AnnData`` instance or duck-typed object exposing ``X``, ``var_names``,
+        ``obs``, and optional ``obsm["spatial"]``.
+    include_spatial : bool, optional
+        When ``True``, include spatial coordinates from ``adata.obsm["spatial"]``
+        (for example ``centroid_x``/``centroid_y``/``centroid_z``) in each row dict.
+        Defaults to ``True``.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        List of per-cell measurement dictionaries suitable for downstream analysis or
+        ``dicts_to_results``.
+    """
+    sc_mod = importlib.import_module("pyfiji.ext.single_cell")
+    return cast(
+        list[dict[str, Any]],
+        sc_mod.from_anndata(adata, include_spatial=include_spatial),
+    )
+
+
 def parse_plate_metadata(
     paths_or_names: Sequence[str | os.PathLike[str]],
     *,
@@ -6166,9 +6654,12 @@ _SKIP_AUTO_PROVENANCE = frozenset({
     "dicts_to_results",
     "export_report",
     "format_citation",
+    "from_anndata",
+    "from_dask",
     "from_dataframe",
     "from_napari_layer",
     "from_numpy",
+    "from_spatialdata",
     "from_xarray",
     "generate_methods_text",
     "get_calibration",
@@ -6189,6 +6680,7 @@ _SKIP_AUTO_PROVENANCE = frozenset({
     "to_dataframe",
     "to_napari_layer",
     "to_numpy",
+    "to_spatialdata",
     "to_xarray",
     "validate_pipeline",
 })

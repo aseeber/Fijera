@@ -1076,6 +1076,15 @@ def run_batch_folder(
     pipeline_spec: dict[str, Any] | None = None
     resolved_pipeline_vars = {str(k): v for k, v in pipeline_vars.items()} if pipeline_vars else None
     resolved_params = {str(k): v for k, v in params.items()} if params else None
+    if env_vars is not None:
+        if not isinstance(env_vars, Mapping):
+            raise TypeError(
+                f"env_vars must be a mapping or None; got {type(env_vars).__name__}"
+            )
+        for k in env_vars:
+            ks = str(k)
+            if not ks or "=" in ks or "\x00" in ks:
+                raise ValueError(f"Invalid environment variable name: {k!r}")
     resolved_env_vars = {str(k): str(v) for k, v in env_vars.items()} if env_vars else None
 
     if pipeline_path is not None:

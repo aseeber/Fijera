@@ -206,7 +206,7 @@ class ResultsTable(_Wrapper):
     def reset(self) -> None:
         self._inner.reset()
 
-    def show(self, window_title: str = "Results") -> None:
+    def show(self, window_title: str | None = "Results") -> None:
         title = "Results" if window_title is None else str(window_title)
         if title == "Results":
             if _ij1_ij_mod.IJ.get_text_panel() is None:

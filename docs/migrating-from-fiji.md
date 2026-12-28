@@ -37,7 +37,7 @@ open("/data/sample.nd2");
 The same rewrite applies to `.czi`, `.lif`, and `.ome.zarr` (OME-Zarr reading and writing are built into the base install). From Python, use `api.open_image("/data/sample.nd2")`.
 
 !!! note "Multi-position / multi-scene vendor files"
-    The pure-Python ND2, CZI, and LIF readers ignore singleton extra dimensions, and raise `ValueError` for non-singleton excess dimensions such as multiple ND2 positions, CZI scenes, or LIF mosaic tiles. Export a single position, scene, or tile before opening.
+    For multi-position `.nd2`, multi-scene `.czi`, multi-series `.lif`, or multi-series OME-TIFF containers, inspect available entries with `api.list_scenes(path)` and open one via `api.open_image(path, scene=...)` or `position=...` (by 0-based index or scene name); opening a multi-scene file without a selector raises `ValueError`.
 
 For large TIFF and OME-TIFF stacks, open lazily in O(1) RAM:
 
@@ -67,7 +67,7 @@ Run scripts headlessly with `fijera --batch script.py`, in the built-in Script E
 
 Key differences from Fiji Jython:
 
-- **No Java imports:** `java.*`, `javax.swing.*`, `jarray`, and `JOptionPane` have no counterpart. Replace them with Python stdlib, NumPy arrays, and `GenericDialog`.
+- **Minimal Java imports:** `run_fiji_python()` provides scoped `java.awt.Color` and `java.io.File` shims for common Jython idioms, while `javax.swing.*`, other `java.*` packages, `jarray`, and `JOptionPane` have no counterpart. Replace them with Python stdlib, NumPy arrays, and `GenericDialog`.
 - **Zero-copy NumPy bridge:** Every processor exposes `ip.toNumpy()`, sharing memory directly with native `uint8`, `uint16`, and `float32` grayscale buffers.
 - **No silent approximations:** Unported ImageJ 1.x methods raise `NotTranscribed` naming the missing Java method or mechanism.
 - **Converting macros to Python:** `api.macro_to_python(macro_text)` translates recorded `.ijm` macros into `fijera.api` Python code.
@@ -99,7 +99,7 @@ Because Layer-B modules are independent cleanroom implementations of published a
 - **TIFF compression code 7 (JPEG-in-TIFF):** deliberately refused with `NotTranscribed` at every image width rather than interpreting JPEG bytes as raw pixels.
 - **JVM script languages:** `.js`, `.bsh`, `.rb`, `.clj`, and `.java` scripts are out of scope and refuse by name.
 - **Self-update (`Help > Update ImageJ...`):** marked `NoFaithfulForm` because a Python port does not overwrite `ij.jar`.
-- **Unsupported vendor formats:** `.vsi`, `.oir`, and `.ims` have no Fijera reader.
+- **Unsupported vendor formats:** `.vsi`, `.oir`, `.ndpi`, and `.sld` have no Fijera reader (Imaris `.ims` and generic HDF5 `.h5` files are supported via optional `h5py` in `fijera[science]`).
 - **CPU/NumPy execution:** Layer B has no GPU path; very large whole-slide or light-sheet volumes benefit from tiling or virtual stacks.
 
 See [Unbuilt Inventory](unbuilt-inventory.md) for the live list and census commands.

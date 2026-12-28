@@ -904,10 +904,10 @@ class _Prefs:
                 return float(default)
         return raw
 
-    def getString(self, key: str, default: str | None = _SENTINEL) -> str | None:
+    def getString(self, key: str, default: str | None = None) -> str | None:
         raw = _ij1_prefs.get_string(key)
         if raw is None:
-            return None if default is _SENTINEL else default
+            return default
         return raw
 
     def getInt(self, key: str, default: int) -> int:
@@ -994,16 +994,28 @@ class _IJ:
         if path is None:
             return wrap_imp(_ij1_opener.open(None))
         p = os.fspath(path)
+        if n is not None:
+            imp = _ij1_ij_mod.IJ.open_image(p, n)
+            if imp is not None:
+                if (
+                    _ij1_ip.show_listener is None
+                    and not _ij1_macro.is_batch_mode()
+                    and not _ij1_ij_mod.IJ.is_macro()
+                ):
+                    _ij1_wm.WindowManager.set_current_image(imp)
+                else:
+                    imp.show()
+            return wrap_imp(imp)
         if (
             _ij1_ip.show_listener is None
             and not _ij1_macro.is_batch_mode()
             and not _ij1_ij_mod.IJ.is_macro()
         ):
-            imp = _ij1_ij_mod.IJ.open_image(p, n) if n is not None else _ij1_ij_mod.IJ.open_image(p)
+            imp = _ij1_ij_mod.IJ.open_image(p)
             if imp is not None:
                 _ij1_wm.WindowManager.set_current_image(imp)
             return wrap_imp(imp)
-        return wrap_imp(_ij1_opener.open(p, n) if n is not None else _ij1_opener.open(p))
+        return wrap_imp(_ij1_opener.open(p))
 
     def openImage(self, path: str | os.PathLike[str] | None = None, n: int | None = None) -> ImagePlus | None:
         if path:

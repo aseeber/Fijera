@@ -171,6 +171,9 @@ Changelog = "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md"
 fijera = "fijera.__main__:main"
 pyfiji = "pyfiji.__main__:main"
 
+[project.entry-points."napari.manifest"]
+fijera = "pyfiji.ext:napari.yaml"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/fijera", "src/pyfiji", "src/ij"]
 # LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
@@ -223,6 +226,8 @@ markers = [
 python_version = "3.10"
 files = [
     "src/fijera",
+    "src/ij",
+    "src/pyfiji/__main__.py",
     "src/pyfiji/api.py",
     "src/pyfiji/bench_core.py",
     "src/pyfiji/plugins.py",
@@ -239,7 +244,7 @@ ignore = [
     "PY007",
     # Reformatting the 499k-line codebase with ruff-format is out of scope.
     "PC110",
-    # mypy runs as a blocking CI job over src/fijera, api.py, bench_core.py, plugins.py (#693 covers ext/).
+    # mypy runs as a blocking CI job over src/fijera, src/ij, __main__.py, api.py, bench_core.py, plugins.py (#693 covers ext/).
     "PC140",
     # codespell/typos produce heavy false positives across IJ1 citations and bioimaging tokens.
     "PC160",

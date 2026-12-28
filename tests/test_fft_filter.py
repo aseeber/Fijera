@@ -84,10 +84,13 @@ def _clean():
     macro fork.
     """
     saved_name = threading.current_thread().name
+    saved_show = image_plus.show_listener
     yield
     macro.set_options(None)
     macro.reset_abort()
     threading.current_thread().name = saved_name
+    image_plus.show_listener = saved_show
+    WindowManager.reset()
     fft_filter.reset()
 
 

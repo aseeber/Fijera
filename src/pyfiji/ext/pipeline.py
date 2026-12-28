@@ -364,92 +364,267 @@ def _unquote_key(raw: str) -> str:
     return raw
 
 
-def _tokenize_yaml_lines(text: str) -> list[tuple[int, str]]:
-    """Return `(indent, content)` pairs skipping comments, blanks, and `---`/`...`."""
-    tokens: list[tuple[int, str]] = []
-    for raw_line in text.splitlines():
-        if "\t" in raw_line[: len(raw_line) - len(raw_line.lstrip(" \t"))]:
+_BLOCK_SCALAR_HEADER_RE = re.compile(
+    r"^(?P<style>[|>])(?:(?P<indent1>[1-9])(?P<chomp1>[-+])?|(?P<chomp2>[-+])(?P<indent2>[1-9])?)?$"
+)
+
+
+def _match_block_scalar_header(val_str: str) -> tuple[str, str, int | None] | None:
+    """Parse an unquoted YAML block-scalar header (`|`, `|-`, `|+`, `>`, `>-`, `>+`)."""
+    match = _BLOCK_SCALAR_HEADER_RE.match(val_str)
+    if match is None:
+        return None
+    style = match.group("style")
+    chomp = match.group("chomp1") or match.group("chomp2") or ""
+    indent_str = match.group("indent1") or match.group("indent2")
+    return style, chomp, (int(indent_str) if indent_str is not None else None)
+
+
+def _next_yaml_line(raw_lines: list[str], pos: int) -> tuple[int, int, str] | None:
+    """Advance to the next non-blank, non-comment, non-marker YAML line."""
+    n = len(raw_lines)
+    while pos < n:
+        raw_line = raw_lines[pos]
+        lead_len = len(raw_line) - len(raw_line.lstrip(" \t"))
+        if "\t" in raw_line[:lead_len]:
             raise ValueError(f"Tabs are not permitted in YAML indentation: {raw_line!r}")
         cleaned = _strip_inline_comment(raw_line)
         stripped = cleaned.strip()
         if not stripped or stripped in ("---", "..."):
+            pos += 1
             continue
         indent = len(cleaned) - len(cleaned.lstrip(" "))
+        return (pos, indent, stripped)
+    return None
+
+
+def _parse_yaml_block_scalar(
+    raw_lines: list[str],
+    start_pos: int,
+    parent_indent: int,
+    style: str,
+    chomp: str,
+    explicit_indent: int | None,
+) -> tuple[str, int]:
+    """Consume a YAML literal (`|`) or folded (`>`) block scalar starting at `start_pos`."""
+    n = len(raw_lines)
+    pos = start_pos
+    block_indent: int | None = (
+        parent_indent + explicit_indent if explicit_indent is not None else None
+    )
+
+    leading_blanks: list[str] = []
+    if block_indent is None:
+        while pos < n:
+            line = raw_lines[pos]
+            if line.strip(" ") == "":
+                leading_blanks.append(line)
+                pos += 1
+                continue
+            leading_spaces = len(line) - len(line.lstrip(" "))
+            if leading_spaces <= parent_indent:
+                if chomp == "+":
+                    return ("\n" * len(leading_blanks), pos)
+                return ("", pos)
+            block_indent = leading_spaces
+            for blank in leading_blanks:
+                if len(blank) > block_indent:
+                    raise ValueError(
+                        "Block scalar leading blank line exceeds content indentation"
+                    )
+            break
+        if block_indent is None:
+            if chomp == "+":
+                return ("\n" * len(leading_blanks), pos)
+            return ("", pos)
+
+    collected: list[tuple[bool, str]] = [(True, "") for _ in leading_blanks]
+    while pos < n:
+        line = raw_lines[pos]
+        if line.strip(" ") == "":
+            if len(line) <= block_indent:
+                collected.append((True, ""))
+            else:
+                collected.append((False, line[block_indent:]))
+            pos += 1
+            continue
+        leading_spaces = len(line) - len(line.lstrip(" "))
+        if leading_spaces < block_indent:
+            break
+        collected.append((False, line[block_indent:]))
+        pos += 1
+
+    last_non_empty = -1
+    for idx in range(len(collected) - 1, -1, -1):
+        if not collected[idx][0]:
+            last_non_empty = idx
+            break
+
+    if last_non_empty < 0:
+        if chomp == "+":
+            return ("\n" * len(collected), pos)
+        return ("", pos)
+
+    body_entries = collected[: last_non_empty + 1]
+    trailing_empty = len(collected) - 1 - last_non_empty
+
+    if style == "|":
+        body = "\n".join(text for _is_empty, text in body_entries)
+    else:
+        parts: list[str] = []
+        empty_run = 0
+        prev_line: str | None = None
+        for is_empty, text in body_entries:
+            if is_empty:
+                empty_run += 1
+                continue
+            if prev_line is None:
+                if empty_run:
+                    parts.append("\n" * empty_run)
+                parts.append(text)
+            else:
+                prev_ind = prev_line[0] in (" ", "\t")
+                curr_ind = text[0] in (" ", "\t")
+                if prev_ind or curr_ind:
+                    parts.append("\n" * (empty_run + 1))
+                elif empty_run == 0:
+                    parts.append(" ")
+                else:
+                    parts.append("\n" * empty_run)
+                parts.append(text)
+            prev_line = text
+            empty_run = 0
+        body = "".join(parts)
+
+    if chomp == "-":
+        return (body, pos)
+    if chomp == "+":
+        return (body + "\n" * (1 + trailing_empty), pos)
+    return (body + "\n", pos)
+
+
+def _tokenize_yaml_lines(text: str) -> list[tuple[int, str]]:
+    """Return `(indent, content)` pairs skipping comments, blanks, and `---`/`...`."""
+    raw_lines = text.splitlines()
+    tokens: list[tuple[int, str]] = []
+    pos = 0
+    while True:
+        nxt = _next_yaml_line(raw_lines, pos)
+        if nxt is None:
+            break
+        line_idx, indent, stripped = nxt
         tokens.append((indent, stripped))
+        pos = line_idx + 1
     return tokens
 
 
-def _parse_yaml_block(tokens: list[tuple[int, str]], index: int, base_indent: int) -> tuple[Any, int]:
-    """Recursively parse an indented YAML mapping or sequence starting at `index`."""
-    if index >= len(tokens):
-        return {}, index
-    indent, first = tokens[index]
+def _parse_yaml_block(
+    raw_lines: list[str], pos: int, base_indent: int
+) -> tuple[Any, int]:
+    """Recursively parse an indented YAML mapping, sequence, or block scalar."""
+    nxt = _next_yaml_line(raw_lines, pos)
+    if nxt is None:
+        return {}, len(raw_lines)
+    line_idx, indent, first = nxt
     if indent < base_indent:
-        return {}, index
+        return {}, pos
+    header = _match_block_scalar_header(first)
+    if header is not None:
+        return _parse_yaml_block_scalar(
+            raw_lines, line_idx + 1, base_indent, header[0], header[1], header[2]
+        )
     if first == "-" or first.startswith("- "):
-        return _parse_yaml_sequence(tokens, index, indent)
-    return _parse_yaml_mapping(tokens, index, indent)
+        return _parse_yaml_sequence(raw_lines, line_idx, indent)
+    return _parse_yaml_mapping(raw_lines, line_idx, indent)
 
 
-def _parse_yaml_sequence(tokens: list[tuple[int, str]], index: int, seq_indent: int) -> tuple[list[Any], int]:
+def _parse_yaml_sequence(
+    raw_lines: list[str], pos: int, seq_indent: int
+) -> tuple[list[Any], int]:
     items: list[Any] = []
-    n = len(tokens)
-    while index < n:
-        indent, content = tokens[index]
+    while True:
+        nxt = _next_yaml_line(raw_lines, pos)
+        if nxt is None:
+            pos = len(raw_lines)
+            break
+        line_idx, indent, content = nxt
         if indent < seq_indent:
             break
         if indent != seq_indent or not (content == "-" or content.startswith("- ")):
             break
 
-        rest = content[1:].strip() if len(content) > 1 else ""
+        raw_rest = content[1:] if len(content) > 1 else ""
+        rest = raw_rest.strip()
+        pos = line_idx + 1
+
         if not rest:
-            index += 1
-            if index < n and tokens[index][0] > seq_indent:
-                val, index = _parse_yaml_block(tokens, index, tokens[index][0])
+            peek = _next_yaml_line(raw_lines, pos)
+            if peek is not None and peek[1] > seq_indent:
+                val, pos = _parse_yaml_block(raw_lines, peek[0], peek[1])
                 items.append(val)
             else:
                 items.append(None)
             continue
 
+        block_hdr = _match_block_scalar_header(rest)
+        if block_hdr is not None:
+            val, pos = _parse_yaml_block_scalar(
+                raw_lines, pos, seq_indent, block_hdr[0], block_hdr[1], block_hdr[2]
+            )
+            items.append(val)
+            continue
+
         colon_idx = _find_key_colon(rest)
         if colon_idx >= 0:
-            item_indent = seq_indent + 2
+            item_indent = seq_indent + 1 + (len(raw_rest) - len(raw_rest.lstrip(" ")))
             k = _unquote_key(rest[:colon_idx].strip())
             v_str = rest[colon_idx + 1 :].strip()
             entry: dict[str, Any] = {}
-            index += 1
-            if v_str:
+            val_hdr = _match_block_scalar_header(v_str) if v_str else None
+            if val_hdr is not None:
+                entry[k], pos = _parse_yaml_block_scalar(
+                    raw_lines, pos, item_indent, val_hdr[0], val_hdr[1], val_hdr[2]
+                )
+            elif v_str:
                 entry[k] = _parse_yaml_scalar(v_str)
-            elif index < n and tokens[index][0] > item_indent:
-                entry[k], index = _parse_yaml_block(tokens, index, tokens[index][0])
-            elif (
-                index < n
-                and tokens[index][0] == item_indent
-                and (tokens[index][1] == "-" or tokens[index][1].startswith("- "))
-            ):
-                entry[k], index = _parse_yaml_sequence(tokens, index, item_indent)
             else:
-                entry[k] = None
+                peek = _next_yaml_line(raw_lines, pos)
+                if peek is not None and peek[1] > item_indent:
+                    entry[k], pos = _parse_yaml_block(raw_lines, peek[0], peek[1])
+                elif (
+                    peek is not None
+                    and peek[1] == item_indent
+                    and (peek[2] == "-" or peek[2].startswith("- "))
+                ):
+                    entry[k], pos = _parse_yaml_sequence(raw_lines, peek[0], item_indent)
+                else:
+                    entry[k] = None
 
-            if index < n and tokens[index][0] >= item_indent and not (
-                tokens[index][0] == seq_indent
-                and (tokens[index][1] == "-" or tokens[index][1].startswith("- "))
+            peek = _next_yaml_line(raw_lines, pos)
+            if (
+                peek is not None
+                and peek[1] == item_indent
+                and not (peek[2] == "-" or peek[2].startswith("- "))
             ):
-                more, index = _parse_yaml_mapping(tokens, index, tokens[index][0])
+                more, pos = _parse_yaml_mapping(raw_lines, peek[0], item_indent)
                 entry.update(more)
             items.append(entry)
         else:
             items.append(_parse_yaml_scalar(rest))
-            index += 1
 
-    return items, index
+    return items, pos
 
 
-def _parse_yaml_mapping(tokens: list[tuple[int, str]], index: int, map_indent: int) -> tuple[dict[str, Any], int]:
+def _parse_yaml_mapping(
+    raw_lines: list[str], pos: int, map_indent: int
+) -> tuple[dict[str, Any], int]:
     mapping: dict[str, Any] = {}
-    n = len(tokens)
-    while index < n:
-        indent, content = tokens[index]
+    while True:
+        nxt = _next_yaml_line(raw_lines, pos)
+        if nxt is None:
+            pos = len(raw_lines)
+            break
+        line_idx, indent, content = nxt
         if indent < map_indent:
             break
         if indent != map_indent or content == "-" or content.startswith("- "):
@@ -460,31 +635,43 @@ def _parse_yaml_mapping(tokens: list[tuple[int, str]], index: int, map_indent: i
             raise ValueError(f"Expected 'key: value' in YAML mapping, got {content!r}")
         key = _unquote_key(content[:colon_idx].strip())
         val_str = content[colon_idx + 1 :].strip()
-        index += 1
+        pos = line_idx + 1
 
-        if val_str:
+        val_hdr = _match_block_scalar_header(val_str) if val_str else None
+        if val_hdr is not None:
+            mapping[key], pos = _parse_yaml_block_scalar(
+                raw_lines, pos, map_indent, val_hdr[0], val_hdr[1], val_hdr[2]
+            )
+        elif val_str:
             mapping[key] = _parse_yaml_scalar(val_str)
-        elif index < n and tokens[index][0] > map_indent:
-            mapping[key], index = _parse_yaml_block(tokens, index, tokens[index][0])
-        elif (
-            index < n
-            and tokens[index][0] == map_indent
-            and (tokens[index][1] == "-" or tokens[index][1].startswith("- "))
-        ):
-            mapping[key], index = _parse_yaml_sequence(tokens, index, map_indent)
         else:
-            mapping[key] = None
-    return mapping, index
+            peek = _next_yaml_line(raw_lines, pos)
+            if peek is not None and peek[1] > map_indent:
+                mapping[key], pos = _parse_yaml_block(raw_lines, peek[0], peek[1])
+            elif (
+                peek is not None
+                and peek[1] == map_indent
+                and (peek[2] == "-" or peek[2].startswith("- "))
+            ):
+                mapping[key], pos = _parse_yaml_sequence(raw_lines, peek[0], map_indent)
+            else:
+                mapping[key] = None
+    return mapping, pos
 
 
 def _load_yaml_subset(text: str) -> dict[str, Any]:
-    """Parse a clean YAML subset (dicts, lists, comments, scalars) into a dict."""
-    tokens = _tokenize_yaml_lines(text)
-    if not tokens:
+    """Parse a clean YAML subset (dicts, lists, block scalars, comments, scalars) into a dict."""
+    raw_lines = text.splitlines()
+    first = _next_yaml_line(raw_lines, 0)
+    if first is None:
         return {}
-    parsed, _ = _parse_yaml_block(tokens, 0, tokens[0][0])
+    parsed, next_pos = _parse_yaml_block(raw_lines, first[0], first[1])
     if not isinstance(parsed, dict):
         raise ValueError("Pipeline root YAML document must be a mapping")
+    trailing = _next_yaml_line(raw_lines, next_pos)
+    if trailing is not None:
+        line_idx, _indent, content = trailing
+        raise ValueError(f"Unexpected YAML content at line {line_idx + 1}: {content!r}")
     return parsed
 
 
