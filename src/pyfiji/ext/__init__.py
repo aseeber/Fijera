@@ -6,8 +6,18 @@ display-free when `menus is None`, and adds zero invented menu rows on a bare in
 with no third-party `entry_points` plugins installed.
 """
 import importlib
+import os
 
-from pyfiji.ext import entry_points
+BIOIMAGING_SUITE_ENV_VAR = "FIJERA_BIOIMAGING_SUITE"
+_TRUTHY_ENV_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def _bioimaging_suite_enabled(explicit: bool | None = None) -> bool:
+    """Return True when the opt-in Layer-B bioimaging GUI suite is requested."""
+    if explicit is not None:
+        return bool(explicit)
+    raw = os.environ.get(BIOIMAGING_SUITE_ENV_VAR, "")
+    return raw.strip().lower() in _TRUTHY_ENV_VALUES
 
 _LAZY_EXPORTS: dict[str, str] = {
     "OpticalQCResult": "pyfiji.ext.optics",
@@ -137,6 +147,10 @@ __all__ = [
 
 
 def __getattr__(name: str):
+    if name == "entry_points":
+        mod = importlib.import_module("pyfiji.ext.entry_points")
+        globals()["entry_points"] = mod
+        return mod
     mod_name = _LAZY_EXPORTS.get(name)
     if mod_name is not None:
         mod = importlib.import_module(mod_name)
@@ -150,18 +164,26 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(__all__))
 
 
-def install(menus=None, *, entry_points_provider=None) -> list[str]:
+def install(menus=None, *, entry_points_provider=None, include_bioimaging_suite=None) -> list[str]:
     """Install all Layer-B extensions (entry-point plugins and optional built-in modules).
 
     Safe to call headlessly (`menus=None`, without Qt) or during `MainWindow` menu
     construction (`menus=pyfiji.ij1.menus`, immediately after `plugins.install(menus)`
     and before `executer.register_menu_rows()`). Idempotent across repeated calls.
 
+    When `include_bioimaging_suite=True` or `FIJERA_BIOIMAGING_SUITE=1`, also lazily
+    registers the opt-in Layer-B bioimaging GUI suite (`pyfiji.ext.bioimaging_plugins`).
+    On a bare install with neither opt-in set, `invented == 0` is strictly preserved.
+
     Returns the list of command labels installed during this call.
     """
     installed: list[str] = []
+    ep_mod = globals().get("entry_points")
+    if ep_mod is None:
+        ep_mod = importlib.import_module("pyfiji.ext.entry_points")
+        globals()["entry_points"] = ep_mod
     installed.extend(
-        entry_points.install(menus=menus, entry_points_provider=entry_points_provider)
+        ep_mod.install(menus=menus, entry_points_provider=entry_points_provider)
     )
 
     try:
@@ -203,5 +225,16 @@ def install(menus=None, *, entry_points_provider=None) -> list[str]:
             installed.extend(str(label) for label in res)
     except ImportError:
         pass
+
+    if _bioimaging_suite_enabled(include_bioimaging_suite):
+        try:
+            bio_mod = importlib.import_module("pyfiji.ext.bioimaging_plugins")
+            install_suite = getattr(bio_mod, "install_bioimaging_suite", None)
+            if callable(install_suite):
+                res = install_suite(menus=menus)
+                if isinstance(res, (list, tuple)):
+                    installed.extend(str(label) for label in res)
+        except ImportError:
+            pass
 
     return installed

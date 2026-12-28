@@ -29,9 +29,15 @@ import sys
 import types
 from collections.abc import Iterable
 
-from pyfiji import plugins as dir_plugins
-from pyfiji.ij1 import executer
-from pyfiji.ij1.ij import IJ
+#: Config filename for directory-based entry-point plugins (matches `pyfiji.plugins.CONFIG_NAME`).
+_CONFIG_NAME = "pyfiji.config"
+
+
+def _ij_log(message: str) -> None:
+    """Log a plugin diagnostic via `IJ.log` without importing `ij1` at module load time."""
+    from pyfiji.ij1.ij import IJ
+
+    IJ.log(message)
 
 #: `importlib.metadata.entry_points` group names for Fijera / PyFiji Layer-B plugins.
 GROUP = "pyfiji.plugins"
@@ -108,12 +114,12 @@ def install(menus=None, *, entry_points_provider=None) -> list[str]:
         try:
             payload = ep.load()
         except Exception as exc:
-            IJ.log(f"<<PyFiji: entry point {ep_name!r} failed to load: {exc}>>")
+            _ij_log(f"<<PyFiji: entry point {ep_name!r} failed to load: {exc}>>")
             continue
         try:
             installed.extend(_install_payload(ep_name, payload, menus))
         except Exception as exc:
-            IJ.log(f"<<PyFiji: entry point {ep_name!r} failed to install: {exc}>>")
+            _ij_log(f"<<PyFiji: entry point {ep_name!r} failed to install: {exc}>>")
     return installed
 
 
@@ -178,7 +184,7 @@ def _install_payload(ep_name: str, payload, menus) -> list[str]:
             installed.extend(_install_descriptor(ep_name, item, menus))
         return installed
 
-    IJ.log(f"<<PyFiji: entry point {ep_name!r} returned unsupported payload {type(payload).__name__}>>")
+    _ij_log(f"<<PyFiji: entry point {ep_name!r} returned unsupported payload {type(payload).__name__}>>")
     return []
 
 
@@ -249,16 +255,16 @@ def _install_string_or_path(ep_name: str, text: str, menus) -> list[str]:
 
 def _install_path(ep_name: str, path: pathlib.Path, menus) -> list[str]:
     if path.is_dir():
-        config_file = path / dir_plugins.CONFIG_NAME
+        config_file = path / _CONFIG_NAME
         plugin_dir = path
     elif path.is_file():
         config_file = path
         plugin_dir = path.parent
     else:
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} path does not exist: {path}>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} path does not exist: {path}>>")
         return []
     if not config_file.is_file():
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} directory has no {dir_plugins.CONFIG_NAME}: {plugin_dir}>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} directory has no {_CONFIG_NAME}: {plugin_dir}>>")
         return []
     text = config_file.read_text(encoding="utf-8", errors="replace")
     return _install_config_text(ep_name, text, menus, plugin_dir=plugin_dir)
@@ -330,6 +336,8 @@ def _parse_config_line(line: str, default_sub: str):
         return menu_path, "-", "", False, "", ""
     if not after:
         return None
+    from pyfiji.ij1 import executer
+
     target, arg = executer.split_entry(after)
     return menu_path, label, token, shift, target.strip(), arg
 
@@ -362,11 +370,11 @@ def _install_descriptor(ep_name: str, desc, menus) -> list[str]:
         arg = str(desc[3]) if len(desc) == 4 else ""
         shortcut = None
     else:
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} has invalid descriptor {desc!r}>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} has invalid descriptor {desc!r}>>")
         return []
 
     if not isinstance(raw_label, str) or not raw_label:
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} descriptor missing label>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} descriptor missing label>>")
         return []
 
     label, token, shift = _split_label_shortcut(raw_label)
@@ -382,10 +390,12 @@ def _install_descriptor(ep_name: str, desc, menus) -> list[str]:
         return []
 
     if command is None:
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} descriptor {label!r} missing command>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} descriptor {label!r} missing command>>")
         return []
 
     if isinstance(command, str):
+        from pyfiji.ij1 import executer
+
         target, split_arg = executer.split_entry(command)
         if split_arg and not arg:
             arg = split_arg
@@ -423,18 +433,20 @@ def _resolve_menu(menus, menu_path: str, default_sub: str):
 def _register_row(*, ep_name: str, menus, menu_path: str, default_sub: str,
                   label: str, factory, arg: str, token: str, shift: bool) -> bool:
     """Install one row onto `menus` (when provided) and into `executer.COMMANDS`."""
+    from pyfiji.ij1 import executer
+
     # Host commands always win (first writer wins).
     if label in executer.COMMANDS and label not in _REGISTERED_LABELS:
-        IJ.log(f"<<PyFiji: entry point {ep_name!r} declares {label!r}, which is already "
-               f"a command — the first claimant keeps it, so this row is not added>>")
+        _ij_log(f"<<PyFiji: entry point {ep_name!r} declares {label!r}, which is already "
+                f"a command — the first claimant keeps it, so this row is not added>>")
         return False
 
     if menus is not None:
         if label in menus.get_commands():
             if label in _REGISTERED_LABELS:
                 return False
-            IJ.log(f"<<PyFiji: entry point {ep_name!r} declares {label!r}, which is already "
-                   f"on the menu bar — the first claimant keeps it, so this row is not added>>")
+            _ij_log(f"<<PyFiji: entry point {ep_name!r} declares {label!r}, which is already "
+                    f"on the menu bar — the first claimant keeps it, so this row is not added>>")
             return False
         menu = _resolve_menu(menus, menu_path, default_sub)
         if menu is None:
@@ -536,6 +548,8 @@ class _DeferredTarget:
         self.pkg_name = pkg_name
 
     def __call__(self):
+        from pyfiji import plugins as dir_plugins
+
         module_path, _, attr = self.target.rpartition(".")
         if self.pkg_name is not None:
             full_module = f"{self.pkg_name}.{module_path}" if module_path else self.pkg_name

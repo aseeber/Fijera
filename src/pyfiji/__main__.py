@@ -1,6 +1,7 @@
 """Entry point.
 
     python -m pyfiji                  the main window alone, as ij1 opens
+    python -m pyfiji FILE [FILE ...]  plus those image(s) opened on startup
     python -m pyfiji --open FILE      plus that image, then Image > Type > 8-bit
     python -m pyfiji --demo           plus one window on a synthetic image
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
@@ -8,7 +9,9 @@
     python -m pyfiji --version        print PyFiji version and exit
     python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
     python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
+    python -m pyfiji --list-steps [--json]    list declarative --pipeline steps and exit
     python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
+    python -m pyfiji --convert IN -o OUT      convert a single image headlessly and exit
     python -m pyfiji --doctor MACRO [--json]  statically check .ijm compatibility and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
@@ -70,8 +73,13 @@ import pathlib
 import platform
 import re
 import sys
+import time
 from collections.abc import Iterable
 from typing import Any
+
+_PLUGIN_CONFIG_NAME = "pyfiji.config"
+_ENTRY_POINT_GROUPS: tuple[str, ...] = ("fijera.plugins", "pyfiji.plugins")
+_URL_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
 
 _CODEC_PACKAGES: tuple[tuple[str, bool, str], ...] = (
     ("numpy", False, "array storage and .npy/.npz"),
@@ -88,6 +96,47 @@ _OPTIONAL_FORMAT_PACKAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("readlif", (".lif",)),
     ("zarr", (".ome.zarr", ".zarr")),
 )
+
+_OPTIONAL_SCIENCE_PACKAGES: tuple[tuple[str, str], ...] = (
+    ("scipy", "accelerated filtering, morphology, and optimization"),
+    ("dask", "lazy out-of-core array pipelines"),
+    ("xarray", "labeled multi-dimensional array interop"),
+    ("anndata", "single-cell feature table export"),
+    ("h5py", "HDF5 and Imaris (.ims/.h5) I/O"),
+)
+
+_CONVERT_FORMAT_ALIASES: dict[str, str] = {
+    "ome-zarr": "ome-zarr",
+    "ome_zarr": "ome-zarr",
+    "zarr": "ome-zarr",
+    ".ome.zarr": "ome-zarr",
+    ".zarr": "ome-zarr",
+    "ome-tiff": "ome-tiff",
+    "ome_tiff": "ome-tiff",
+    "ome-tif": "ome-tiff",
+    "ome_tif": "ome-tiff",
+    ".ome.tif": "ome-tiff",
+    ".ome.tiff": "ome-tiff",
+    "tiff": "tiff",
+    "tif": "tiff",
+    ".tif": "tiff",
+    ".tiff": "tiff",
+    "png": "png",
+    ".png": "png",
+    "jpeg": "jpeg",
+    "jpg": "jpeg",
+    ".jpg": "jpeg",
+    ".jpeg": "jpeg",
+    "nifti": "nifti",
+    "nii": "nifti",
+    ".nii": "nifti",
+    ".nii.gz": "nifti",
+    "mrc": "mrc",
+    ".mrc": "mrc",
+    ".map": "mrc",
+    "nrrd": "nrrd",
+    ".nrrd": "nrrd",
+}
 
 
 def _dist_version(name: str) -> str | None:
@@ -136,6 +185,19 @@ def _probe_optional_formats() -> dict[str, dict[str, Any]]:
     return result
 
 
+def _probe_optional_packages() -> dict[str, dict[str, Any]]:
+    """Return installed status and version for optional scientific ecosystem packages."""
+    result: dict[str, dict[str, Any]] = {}
+    for pkg, purpose in _OPTIONAL_SCIENCE_PACKAGES:
+        ver = _dist_version(pkg)
+        result[pkg] = {
+            "installed": ver is not None,
+            "version": ver,
+            "purpose": purpose,
+        }
+    return result
+
+
 def _resolve_plugins_dir(ijpath: str | None = None) -> pathlib.Path | None:
     """Resolve `<ijpath>/plugins` (or `<ijpath>` if named `plugins`) without mutating prefs."""
     base = pathlib.Path(ijpath) if ijpath else pathlib.Path.cwd()
@@ -147,8 +209,6 @@ def _discover_directory_plugins(
     ijpath: str | None = None,
 ) -> tuple[pathlib.Path | None, list[dict[str, str]]]:
     """Discover `<plugins_dir>/<dir>/pyfiji.config` plugins without executing plugin code."""
-    from pyfiji import plugins as dir_plugins
-
     plugins_dir = _resolve_plugins_dir(ijpath)
     if plugins_dir is None:
         return None, []
@@ -159,25 +219,34 @@ def _discover_directory_plugins(
     discovered: list[dict[str, str]] = []
     for entry in entries:
         name = entry.name
-        if name == dir_plugins.CONFIG_NAME or "." in name or not entry.is_dir():
+        if name == _PLUGIN_CONFIG_NAME or "." in name or not entry.is_dir():
             continue
-        config_path = entry / dir_plugins.CONFIG_NAME
+        config_path = entry / _PLUGIN_CONFIG_NAME
         if config_path.is_file():
             discovered.append({"name": name, "config": str(config_path)})
     return plugins_dir, discovered
 
 
 def _discover_entry_point_plugins() -> list[dict[str, str]]:
-    """Discover `pyfiji.plugins` entry points without loading them."""
-    from pyfiji.ext import entry_points as ep_mod
-
-    return [
-        {
-            "name": str(getattr(ep, "name", "")),
-            "value": str(getattr(ep, "value", "")),
-        }
-        for ep in ep_mod.discover()
-    ]
+    """Discover `fijera.plugins` / `pyfiji.plugins` entry points without loading them."""
+    raw = importlib.metadata.entry_points()
+    items: list[dict[str, str]] = []
+    seen: set[tuple[object, str, str]] = set()
+    for group in _ENTRY_POINT_GROUPS:
+        if hasattr(raw, "select"):
+            group_eps = list(raw.select(group=group))
+        elif isinstance(raw, dict):
+            group_eps = list(raw.get(group, ()))
+        else:
+            group_eps = [ep for ep in raw if getattr(ep, "group", None) == group]
+        for ep in group_eps:
+            name = str(getattr(ep, "name", ""))
+            value = str(getattr(ep, "value", ""))
+            key = (getattr(ep, "group", group), name, value)
+            if key not in seen:
+                seen.add(key)
+                items.append({"name": name, "value": value})
+    return sorted(items, key=lambda item: (item["name"], item["value"]))
 
 
 def collect_info(
@@ -204,6 +273,7 @@ def collect_info(
         "crash_log": crash_log.crash_log_status(),
         "codecs": _probe_codecs(),
         "optional_formats": _probe_optional_formats(),
+        "optional_packages": _probe_optional_packages(),
         "supported_extensions": list(readers.supported_extensions()),
         "entry_point_plugins": [item["name"] for item in ep_plugins],
         "directory_plugins": [item["name"] for item in dir_plugins],
@@ -287,6 +357,15 @@ def format_info_text(
         status = details["version"] if details["installed"] else "not installed"
         exts = ", ".join(details["extensions"])
         lines.append(f"  {name} ({exts}): {status}")
+
+    opt_pkgs = info.get("optional_packages")
+    if opt_pkgs:
+        lines.append(f"Optional packages ({prog}[science] / {prog}[fast]):")
+        for name, details in opt_pkgs.items():
+            status = details["version"] if details["installed"] else "not installed"
+            purpose = details.get("purpose", "")
+            tag = f" ({purpose})" if purpose else ""
+            lines.append(f"  {name}{tag}: {status}")
 
     lines.append(f"Supported extensions: {', '.join(info['supported_extensions'])}")
     ep_names = ", ".join(info["entry_point_plugins"]) or "(none)"
@@ -855,14 +934,232 @@ def _run_batch(
 #: `AttributeError`) are deliberately not here and keep their traceback.
 _EXPECTED_RUN_ERRORS = (OSError, ValueError, RuntimeError)
 
-#: Defaults for the `--batch-folder` options whose argparse default is `None`, so that
-#: "supplied" can be told from "defaulted" however the flag was abbreviated.
+#: Defaults for the `--batch-folder` / `--convert` options whose argparse default is `None`,
+#: so that "supplied" can be told from "defaulted" however the flag was abbreviated.
 _BATCH_FOLDER_DEFAULTS = {
     "pattern": "*.tif*",
     "pyramid_levels": 1,
     "zarr_format": 2,
     "downsample_mode": "mean",
 }
+
+
+def _parse_scene_cli(raw: str | None) -> int | str | None:
+    """Parse a CLI `--scene` argument as a 0-based int index when numeric, else a scene name."""
+    if raw is None:
+        return None
+    stripped = raw.strip()
+    if re.fullmatch(r"[+-]?\d+", stripped):
+        return int(stripped)
+    return raw
+
+
+def _resolve_convert_format(out_path: pathlib.Path, explicit: str | None) -> str:
+    """Resolve the target export format for `--convert` from explicit flag or extension."""
+    if explicit is not None and explicit.strip():
+        key = explicit.strip().lower()
+        if key not in _CONVERT_FORMAT_ALIASES:
+            raise ValueError(
+                f"Unsupported output format {explicit!r}. "
+                "Expected one of: ome-zarr, ome-tiff, tiff, png, jpeg, nifti, mrc, nrrd."
+            )
+        return _CONVERT_FORMAT_ALIASES[key]
+    lower = out_path.name.lower()
+    for suffix, fmt in (
+        (".ome.zarr", "ome-zarr"),
+        (".zarr", "ome-zarr"),
+        (".ome.tiff", "ome-tiff"),
+        (".ome.tif", "ome-tiff"),
+        (".tiff", "tiff"),
+        (".tif", "tiff"),
+        (".png", "png"),
+        (".jpeg", "jpeg"),
+        (".jpg", "jpeg"),
+        (".nii.gz", "nifti"),
+        (".nii", "nifti"),
+        (".mrc", "mrc"),
+        (".map", "mrc"),
+        (".nrrd", "nrrd"),
+    ):
+        if lower.endswith(suffix):
+            return fmt
+    raise ValueError(
+        f"Cannot infer output format from {out_path.name!r}; specify --output-format."
+    )
+
+
+def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
+    """Convert a single image file headlessly without a JVM or Qt."""
+    t0 = time.perf_counter()
+    out_path = pathlib.Path(args.output)
+    pyr_levels = (
+        _BATCH_FOLDER_DEFAULTS["pyramid_levels"]
+        if args.pyramid_levels is None
+        else int(args.pyramid_levels)
+    )
+    zarr_fmt = (
+        _BATCH_FOLDER_DEFAULTS["zarr_format"]
+        if args.zarr_format is None
+        else int(args.zarr_format)
+    )
+    ds_mode = (
+        _BATCH_FOLDER_DEFAULTS["downsample_mode"]
+        if args.downsample_mode is None
+        else str(args.downsample_mode)
+    )
+    if pyr_levels < 1:
+        print(f"{prog}: error: --pyramid-levels must be >= 1; got {pyr_levels}", file=sys.stderr)
+        return 1
+    if args.level is not None and args.level < 0:
+        print(f"{prog}: error: --level must be >= 0; got {args.level}", file=sys.stderr)
+        return 1
+
+    try:
+        fmt = _resolve_convert_format(out_path, args.output_format)
+    except ValueError as exc:
+        print(f"{prog}: error: {exc}", file=sys.stderr)
+        return 1
+
+    raw_in = str(args.convert)
+    in_target: str | pathlib.Path = (
+        raw_in.strip() if _URL_SCHEME_RE.match(raw_in.strip()) else pathlib.Path(raw_in)
+    )
+    scene_val = _parse_scene_cli(args.scene)
+    level_val = 0 if args.level is None else int(args.level)
+
+    imp = None
+    try:
+        with (
+            contextlib.redirect_stdout(io.StringIO())
+            if args.json
+            else contextlib.nullcontext()
+        ):
+            from pyfiji import api
+            from pyfiji.ext import readers
+            from pyfiji.ij1.ij import IJ
+
+            readers.install()
+            open_kwargs: dict[str, Any] = {"virtual": False}
+            if args.level is not None:
+                open_kwargs["level"] = level_val
+            if scene_val is not None:
+                open_kwargs["scene"] = scene_val
+            imp = api.open_image(in_target, **open_kwargs)
+            if imp is None:
+                raise FileNotFoundError(f"Could not open image: {raw_in}")
+
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            IJ.get_error_message()
+            if fmt == "ome-zarr":
+                from pyfiji.ext.zarr_writer import save_ome_zarr
+
+                save_ome_zarr(
+                    imp,
+                    out_path,
+                    pyramid_levels=pyr_levels,
+                    downsample_mode=ds_mode,
+                    zarr_format=zarr_fmt,
+                    overwrite=True,
+                )
+            elif fmt == "ome-tiff":
+                api.save_ome_tiff(imp, out_path)
+            elif fmt == "tiff":
+                IJ.save_as(imp, "Tiff", str(out_path))
+            elif fmt == "png":
+                IJ.save_as(imp, "PNG", str(out_path))
+            elif fmt == "jpeg":
+                IJ.save_as(imp, "Jpeg", str(out_path))
+            elif fmt == "nifti":
+                api.save_nifti(imp, out_path)
+            elif fmt == "mrc":
+                api.save_mrc(imp, out_path)
+            elif fmt == "nrrd":
+                api.save_nrrd(imp, out_path)
+
+            ij_err = IJ.get_error_message()
+            if ij_err:
+                raise RuntimeError(str(ij_err))
+            if not out_path.exists():
+                raise RuntimeError(f"Conversion produced no output at {out_path}")
+
+            shape = [int(d) for d in imp.planes.shape]
+            dtype = str(imp.planes.dtype)
+    except (*_EXPECTED_RUN_ERRORS, ImportError) as exc:
+        print(f"{prog}: error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if imp is not None:
+            try:
+                imp.close()
+            except Exception:
+                pass
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+    payload: dict[str, Any] = {
+        "ok": True,
+        "input": raw_in,
+        "output": str(out_path),
+        "format": fmt,
+        "scene": scene_val,
+        "level": level_val,
+        "shape": shape,
+        "dtype": dtype,
+        "elapsed_ms": elapsed_ms,
+    }
+    if fmt == "ome-zarr":
+        payload["pyramid_levels"] = pyr_levels
+        payload["zarr_format"] = zarr_fmt
+        payload["downsample_mode"] = ds_mode
+
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    elif not args.quiet:
+        shape_str = "x".join(str(d) for d in shape)
+        print(f"Converted {raw_in} -> {out_path} ({fmt}, shape={shape_str}, {elapsed_ms:.1f} ms)")
+    return 0
+
+
+def _run_list_steps_cli(args) -> int:
+    """List declarative `--pipeline` built-in and registered steps without Qt."""
+    from pyfiji.ext.pipeline import list_steps
+
+    steps = list_steps()
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "steps": steps,
+                    "count": len(steps),
+                    "supports_api_prefix": True,
+                },
+                indent=2,
+            )
+        )
+    else:
+        lines = [
+            f"Declarative pipeline steps ({len(steps)} built-in; plus any api.<name> function):",
+            *[f"  {name}" for name in steps],
+        ]
+        print("\n".join(lines))
+    return 0
+
+
+@contextlib.contextmanager
+def _bioimaging_suite_context(enabled: bool):
+    """Temporarily set `FIJERA_BIOIMAGING_SUITE=1` when `--with-bioimaging` is passed."""
+    if not enabled:
+        yield
+        return
+    key = "FIJERA_BIOIMAGING_SUITE"
+    prev = os.environ.get(key)
+    os.environ[key] = "1"
+    try:
+        yield
+    finally:
+        if prev is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = prev
 
 
 def _run_batch_folder(args, *, prog: str = "pyfiji"):
@@ -899,6 +1196,10 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
         extra_kwargs["quiet"] = True
     if args.pipeline is not None:
         extra_kwargs["pipeline_path"] = args.pipeline
+    if args.scene is not None:
+        extra_kwargs["scene"] = _parse_scene_cli(args.scene)
+    if args.all_scenes:
+        extra_kwargs["all_scenes"] = True
     if args.set:
         from pyfiji.ext.pipeline import parse_cli_variables
 
@@ -993,8 +1294,12 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                             help="print environment and extension diagnostics and exit")
     diag_group.add_argument("--list-plugins", action="store_true",
                             help="list discovered directory and entry-point plugins and exit")
+    diag_group.add_argument("--list-steps", action="store_true",
+                            help="list declarative --pipeline built-in steps and exit")
     diag_group.add_argument("--inspect", metavar="PATH",
                             help="inspect metadata for an image file or OME-Zarr store and exit")
+    diag_group.add_argument("--convert", metavar="PATH",
+                            help="convert a single image file headlessly without a JVM (requires -o/--output) and exit")
     diag_group.add_argument("--doctor", nargs="+", metavar="MACRO",
                             help=f"statically check .ijm macro file(s) for {brand} compatibility and exit")
     diag_group.add_argument("--to-python", metavar="MACRO",
@@ -1007,13 +1312,13 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                             choices=("bibtex", "text"), metavar="STYLE",
                             help="print a software citation (bibtex or text) and exit")
     ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, --doctor, --check-plugins, --batch, --batch-folder, or --pipeline")
+                    help="emit machine-readable JSON with --info, --list-plugins, --list-steps, --inspect, --convert, --doctor, --check-plugins, --batch, --batch-folder, or --pipeline")
     ap.add_argument("-q", "--quiet", action="store_true",
                     help="suppress non-error prefs/props startup chatter and batch progress output")
     ap.add_argument("--strict", action="store_true",
                     help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
     ap.add_argument("-o", "--output", metavar="PATH",
-                    help="output path for --to-python or --doctor --rewrite-bioformats")
+                    help="output path for --convert, --to-python, or --doctor --rewrite-bioformats")
     ap.add_argument("--dir", metavar="DIR",
                     help="parent directory for --init-plugin scaffold creation")
     ap.add_argument("--rewrite-bioformats", action="store_true",
@@ -1022,6 +1327,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="overwrite the input macro file when using --doctor --rewrite-bioformats")
     ap.add_argument("--open", metavar="FILE",
                     help="open an image file on startup")
+    ap.add_argument("--with-bioimaging", action="store_true",
+                    help="register the optional built-in Layer-B bioimaging GUI plugin suite")
     ap.add_argument("--demo", action="store_true",
                     help="also open a synthetic 2048x2048 16-bit image")
     ap.add_argument("--no-prefs", action="store_true",
@@ -1046,6 +1353,12 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="output directory for --batch-folder (sets PYFIJI_OUTPUT_DIR)")
     ap.add_argument("--virtual", action="store_true",
                     help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
+    ap.add_argument("--scene", default=None, metavar="SCENE",
+                    help="select a 0-based scene/series index or scene name for --convert or --batch-folder")
+    ap.add_argument("--all-scenes", action="store_true",
+                    help="expand and process every scene/series in each file for --batch-folder")
+    ap.add_argument("--level", type=int, default=None, metavar="N",
+                    help="select multiscale pyramid level (>= 0) for --convert")
     ap.add_argument("--fail-fast", action="store_true",
                     help="stop --batch-folder on the first file error")
     ap.add_argument("--dry-run", action="store_true",
@@ -1079,7 +1392,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     ap.add_argument("--trace-json", metavar="PATH",
                     help="write structured macro execution trace JSON for --batch")
     ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
-                    help="optional export format for --batch-folder (ome-zarr, ome-tiff, tiff, png)")
+                    help="export format for --batch-folder or --convert (ome-zarr, ome-tiff, tiff, png, ...)")
     ap.add_argument("--pyramid-levels", type=int, default=None, metavar="N",
                     help="number of multiscale pyramid levels for OME-Zarr output (default: 1)")
     ap.add_argument("--zarr-format", type=int, default=None, choices=(2, 3), metavar="VER",
@@ -1092,11 +1405,15 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="evaluate a macro string and print any return value")
     ap.add_argument("--run", metavar="COMMAND",
                     help="run a menu command")
+    ap.add_argument("files", nargs="*", metavar="FILE",
+                    help="image file(s) to open on GUI startup")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
     if args.json and not (
         args.info
         or args.list_plugins
+        or args.list_steps
         or args.inspect is not None
+        or args.convert is not None
         or args.doctor is not None
         or args.check_plugins
         or args.batch is not None
@@ -1105,7 +1422,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     ):
         ap.error(
             "--json requires --info or --list-plugins "
-            "(or --inspect / --doctor / --check-plugins / --batch / --batch-folder / --pipeline)"
+            "(or --list-steps / --inspect / --convert / --doctor / --check-plugins / "
+            "--batch / --batch-folder / --pipeline)"
         )
     if args.strict and args.doctor is None and args.batch is None:
         ap.error("--strict is only valid with --doctor or --batch")
@@ -1121,8 +1439,19 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         ap.error("--in-place requires --doctor --rewrite-bioformats")
     if args.in_place and args.output is not None:
         ap.error("--in-place cannot be combined with --output")
-    if args.output is not None and args.to_python is None and not args.rewrite_bioformats:
-        ap.error("--output requires --to-python or --doctor --rewrite-bioformats")
+    if args.convert is not None and args.output is None:
+        ap.error("--convert requires -o/--output")
+    if (
+        args.output is not None
+        and args.to_python is None
+        and not args.rewrite_bioformats
+        and args.convert is None
+    ):
+        ap.error("--output requires --convert, --to-python, or --doctor --rewrite-bioformats")
+    if args.level is not None and args.convert is None:
+        ap.error("--level requires --convert")
+    if args.scene is not None and args.all_scenes:
+        ap.error("--scene cannot be combined with --all-scenes")
     if args.dir is not None and args.init_plugin is None:
         ap.error("--dir requires --init-plugin")
     if (
@@ -1132,19 +1461,16 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     if args.results_csv is not None and args.batch_folder is None and args.batch is None:
         ap.error("--results-csv requires --batch-folder or --batch")
     if args.batch_folder is None:
-        orphaned = [
+        orphaned_bf_only = [
             flag
             for flag, given in (
                 ("--pattern", args.pattern is not None),
                 ("--recursive", args.recursive),
                 ("--out-dir", args.out_dir is not None),
                 ("--virtual", args.virtual),
+                ("--all-scenes", args.all_scenes),
                 ("--fail-fast", args.fail_fast),
                 ("--resume", args.resume),
-                ("--output-format", args.output_format is not None),
-                ("--pyramid-levels", args.pyramid_levels is not None),
-                ("--zarr-format", args.zarr_format is not None),
-                ("--downsample-mode", args.downsample_mode is not None),
                 ("--workers", args.workers is not None),
                 ("--limit", args.limit is not None),
                 ("--max-tasks-per-child", args.max_tasks_per_child is not None),
@@ -1152,8 +1478,24 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             )
             if given
         ]
-        if orphaned:
-            ap.error(f"{', '.join(orphaned)} requires --batch-folder")
+        if orphaned_bf_only:
+            ap.error(f"{', '.join(orphaned_bf_only)} requires --batch-folder")
+        if args.convert is None:
+            orphaned_bf_or_convert = [
+                flag
+                for flag, given in (
+                    ("--scene", args.scene is not None),
+                    ("--output-format", args.output_format is not None),
+                    ("--pyramid-levels", args.pyramid_levels is not None),
+                    ("--zarr-format", args.zarr_format is not None),
+                    ("--downsample-mode", args.downsample_mode is not None),
+                )
+                if given
+            ]
+            if orphaned_bf_or_convert:
+                ap.error(
+                    f"{', '.join(orphaned_bf_or_convert)} requires --batch-folder or --convert"
+                )
         if args.pipeline is None:
             if args.report is not None:
                 ap.error("--report requires --batch-folder or --pipeline")
@@ -1168,7 +1510,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         for flag, given in (
             ("--info", args.info),
             ("--list-plugins", args.list_plugins),
+            ("--list-steps", args.list_steps),
             ("--inspect", args.inspect is not None),
+            ("--convert", args.convert is not None),
             ("--doctor", args.doctor is not None),
             ("--to-python", args.to_python is not None),
             ("--check-plugins", args.check_plugins),
@@ -1191,6 +1535,13 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     ]
     if diagnostics and executions:
         ap.error(f"{diagnostics[0]} cannot be combined with {', '.join(executions)}")
+    if args.files and (
+        diagnostics
+        or args.batch is not None
+        or args.batch_folder is not None
+        or args.pipeline is not None
+    ):
+        ap.error("positional FILE arguments cannot be combined with headless or diagnostic modes")
     if args.info:
         info = collect_info(
             ijpath=args.ijpath, theme_override=args.theme, no_prefs=args.no_prefs
@@ -1205,6 +1556,10 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             else format_plugins_text(plugins_info, show_fijera_group=(prog == "fijera"))
         )
         return 0
+    if args.list_steps:
+        return _run_list_steps_cli(args)
+    if args.convert is not None:
+        return _run_convert_cli(args, prog=prog)
     if args.cite is not None:
         from pyfiji.ext.reproducibility import format_citation
 
@@ -1393,6 +1748,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         prefs.set_home_dir(args.ijpath)
     suppress_prefs_banner = bool(
         args.quiet
+        or args.json
         or args.batch is not None
         or args.batch_folder is not None
         or args.pipeline is not None
@@ -1413,144 +1769,162 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         if not suppress_prefs_banner:
             print(f"props: {props_from or prefs.VENDORED_PROPS}", file=sys.stderr)
 
-    if args.batch is not None:
-        try:
-            bp_lines = _parse_breakpoints_arg(args.breakpoints)
-            parsed_set = None
-            if args.set:
-                from pyfiji.ext.pipeline import parse_cli_variables
-
-                parsed_set = parse_cli_variables(args.set)
-        except ValueError as exc:
-            print(f"{prog}: error: {exc}", file=sys.stderr)
-            return 1
-        return _run_batch(
-            args.batch,
-            eval_code=args.eval,
-            run_cmd=args.run,
-            strict=args.strict,
-            quiet=args.quiet,
-            json_output=args.json,
-            results_csv_path=args.results_csv,
-            script_params=parsed_set,
-            trace=args.trace,
-            breakpoints=bp_lines,
-            watch=args.watch or None,
-            trace_json_path=args.trace_json,
-            prog=prog,
-        )
-    if args.batch_folder is not None:
-        return _run_batch_folder(args, prog=prog)
-    if args.pipeline is not None:
-        return _run_pipeline_cli(args, prog=prog)
-
-    # **Every headless exit is already taken above.** What is left is the interactive
-    # desktop, and Qt is an extra (`pyproject.toml`'s `gui`), so a bare install reaching
-    # this line is a user asking for a window from a wheel that has none. That is a
-    # install-time fact with a one-line fix, not a bug, so it gets a named error and
-    # exit 2 rather than a `ModuleNotFoundError` traceback from inside the import.
-    try:
-        from PySide6.QtWidgets import QApplication
-
-        from pyfiji import ext
-        from pyfiji.ij1 import imagej
-        from pyfiji.ui.main_window import MainWindow
-    except ImportError as exc:
-        if "PySide6" not in str(exc) and not str(getattr(exc, "name", "")).startswith("PySide6"):
-            raise
-        print(
-            f'{prog}: error: desktop GUI requires Qt — install it with: '
-            f'pip install "{prog}[gui]"',
-            file=sys.stderr,
-        )
-        return 2
-
-    app = QApplication(sys.argv[:1])
-    # Before any window exists, so every widget is built under the chosen palette.
-    from pyfiji.ui import theme
-
-    theme_mode, _theme_source = theme.configured_theme_mode(
-        cli_theme=args.theme, no_prefs=args.no_prefs, default=theme.DEFAULT_INTERACTIVE_MODE
-    )
-    theme.apply_theme(theme_mode, app, persist=False)
-    from PySide6.QtCore import QTimer
-
-    from pyfiji.ui import crash_log
-
-    # Read the last run's native-fault file BEFORE `install` reopens it for this run.
-    prev_fault = crash_log.consume_previous_fault()
-    crash_log.install(app=app, show_dialog=True, enable_faulthandler=True)
-    try:
-        win = MainWindow()
-        ext.install(None)
-        opened_imp = None
-        if args.open:
-            from pyfiji.ij1.opener import open_image
-
+    with _bioimaging_suite_context(bool(args.with_bioimaging)):
+        if args.batch is not None:
             try:
-                opened_imp = open_image(args.open)
-            except (OSError, ValueError) as exc:
+                bp_lines = _parse_breakpoints_arg(args.breakpoints)
+                parsed_set = None
+                if args.set:
+                    from pyfiji.ext.pipeline import parse_cli_variables
+
+                    parsed_set = parse_cli_variables(args.set)
+            except ValueError as exc:
                 print(f"{prog}: error: {exc}", file=sys.stderr)
                 return 1
-            if opened_imp is None:
-                print(f"{prog}: error: could not open image: {args.open}", file=sys.stderr)
-                return 1
-
-        # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
-        # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
-        # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,
-        # quits without ending the process. This is the only assignment in the tree, which is
-        # what keeps `File ▸ Quit` from ending a pytest run
-        # ([#630](https://github.com/aseeber/PyFiji/issues/630)).
-        imagej.exit_when_quitting = True
-        win.move(60, 60)
-        win.show()
-        crash_log.set_parent(win)
-        if prev_fault is not None:
-            QTimer.singleShot(
-                0, lambda: crash_log.present_previous_fault(prev_fault[0], prev_fault[1], parent=win)
+            return _run_batch(
+                args.batch,
+                eval_code=args.eval,
+                run_cmd=args.run,
+                strict=args.strict,
+                quiet=args.quiet,
+                json_output=args.json,
+                results_csv_path=args.results_csv,
+                script_params=parsed_set,
+                trace=args.trace,
+                breakpoints=bp_lines,
+                watch=args.watch or None,
+                trace_json_path=args.trace_json,
+                prog=prog,
             )
+        if args.batch_folder is not None:
+            return _run_batch_folder(args, prog=prog)
+        if args.pipeline is not None:
+            return _run_pipeline_cli(args, prog=prog)
 
-        # ImageJ.java:247 — the startup line, written once the registry is populated.
-        # Here rather than in the constructor for the same reason `prefs.load` is here:
-        # it reports a count, and a constructor that reports state can report it early.
-        # Whatever opens next overwrites it, exactly as in Fiji.
-        win.show_startup_status()
+        # **Every headless exit is already taken above.** What is left is the interactive
+        # desktop, and Qt is an extra (`pyproject.toml`'s `gui`), so a bare install reaching
+        # this line is a user asking for a window from a wheel that has none. That is a
+        # install-time fact with a one-line fix, not a bug, so it gets a named error and
+        # exit 2 rather than a `ModuleNotFoundError` traceback from inside the import.
+        try:
+            from PySide6.QtWidgets import QApplication
 
-        below = win.y() + win.frameGeometry().height() + 5
-        if opened_imp is not None:
-            iw = win.open_image(opened_imp)
-            iw.move(60, below)
-        if args.demo:
-            from pyfiji.demo import make_test_image
-            from pyfiji.ij1.image_plus import ImagePlus
-            imp = ImagePlus.from_array("demo_cam0_green.tif", make_test_image())
-            # `Opener`'s own rule for a freshly opened image, so the demo starts where
-            # a real file would rather than at some other range.
-            imp.reset_display_range()
-            iw = win.open_image(imp)
-            iw.move(60 if not args.open else 700, below)
-            iw.canvas.roi = (60, 40, 300, 190)
-            iw.canvas.update()
-        if args.macro:
-            from pyfiji.ij1 import macro
+            from pyfiji import ext
+            from pyfiji.ij1 import imagej
+            from pyfiji.ui.main_window import MainWindow
+        except ImportError as exc:
+            if "PySide6" not in str(exc) and not str(getattr(exc, "name", "")).startswith("PySide6"):
+                raise
+            print(
+                f'{prog}: error: desktop GUI requires Qt — install it with: '
+                f'pip install "{prog}[gui]"',
+                file=sys.stderr,
+            )
+            return 2
 
-            prev_batch_mode = macro.batch_mode
-            macro.batch_mode = True                                  # ImageJ.java:737-738
-            try:
-                _run_macro_file(args.macro)
-            finally:
-                macro.batch_mode = prev_batch_mode
-        if args.eval is not None:
-            _eval_macro(args.eval)
-        if args.run is not None:
-            from pyfiji.ij1 import executer
+        app = QApplication(sys.argv[:1])
+        # Before any window exists, so every widget is built under the chosen palette.
+        from pyfiji.ui import theme
 
-            executer.run(args.run)                                   # ImageJ.java:784-786
+        theme_mode, _theme_source = theme.configured_theme_mode(
+            cli_theme=args.theme, no_prefs=args.no_prefs, default=theme.DEFAULT_INTERACTIVE_MODE
+        )
+        theme.apply_theme(theme_mode, app, persist=False)
+        from PySide6.QtCore import QTimer
 
-        return app.exec()
-    finally:
-        crash_log.uninstall()
+        from pyfiji.ui import crash_log
+
+        # Read the last run's native-fault file BEFORE `install` reopens it for this run.
+        prev_fault = crash_log.consume_previous_fault()
+        crash_log.install(app=app, show_dialog=True, enable_faulthandler=True)
+        try:
+            win = MainWindow()
+            ext.install(None)
+            open_targets: list[str] = []
+            if args.open:
+                open_targets.append(args.open)
+            open_targets.extend(args.files)
+
+            opened_imps: list[Any] = []
+            if open_targets:
+                from pyfiji.ij1.opener import open_image
+
+                for target in open_targets:
+                    try:
+                        imp_item = open_image(target)
+                    except (OSError, ValueError) as exc:
+                        for prev_imp in opened_imps:
+                            try:
+                                prev_imp.close()
+                            except Exception:
+                                pass
+                        print(f"{prog}: error: {exc}", file=sys.stderr)
+                        return 1
+                    if imp_item is None:
+                        for prev_imp in opened_imps:
+                            try:
+                                prev_imp.close()
+                            except Exception:
+                                pass
+                        print(f"{prog}: error: could not open image: {target}", file=sys.stderr)
+                        return 1
+                    opened_imps.append(imp_item)
+
+            # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
+            # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
+            # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,
+            # quits without ending the process. This is the only assignment in the tree, which is
+            # what keeps `File ▸ Quit` from ending a pytest run
+            # ([#630](https://github.com/aseeber/PyFiji/issues/630)).
+            imagej.exit_when_quitting = True
+            win.move(60, 60)
+            win.show()
+            crash_log.set_parent(win)
+            if prev_fault is not None:
+                QTimer.singleShot(
+                    0, lambda: crash_log.present_previous_fault(prev_fault[0], prev_fault[1], parent=win)
+                )
+
+            # ImageJ.java:247 — the startup line, written once the registry is populated.
+            # Here rather than in the constructor for the same reason `prefs.load` is here:
+            # it reports a count, and a constructor that reports state can report it early.
+            # Whatever opens next overwrites it, exactly as in Fiji.
+            win.show_startup_status()
+
+            below = win.y() + win.frameGeometry().height() + 5
+            for idx, opened_imp in enumerate(opened_imps):
+                iw = win.open_image(opened_imp)
+                iw.move(60 + idx * 30, below + idx * 30)
+            if args.demo:
+                from pyfiji.demo import make_test_image
+                from pyfiji.ij1.image_plus import ImagePlus
+                imp = ImagePlus.from_array("demo_cam0_green.tif", make_test_image())
+                # `Opener`'s own rule for a freshly opened image, so the demo starts where
+                # a real file would rather than at some other range.
+                imp.reset_display_range()
+                iw = win.open_image(imp)
+                iw.move(60 if not opened_imps else 700, below)
+                iw.canvas.roi = (60, 40, 300, 190)
+                iw.canvas.update()
+            if args.macro:
+                from pyfiji.ij1 import macro
+
+                prev_batch_mode = macro.batch_mode
+                macro.batch_mode = True                                  # ImageJ.java:737-738
+                try:
+                    _run_macro_file(args.macro)
+                finally:
+                    macro.batch_mode = prev_batch_mode
+            if args.eval is not None:
+                _eval_macro(args.eval)
+            if args.run is not None:
+                from pyfiji.ij1 import executer
+
+                executer.run(args.run)                                   # ImageJ.java:784-786
+
+            return app.exec()
+        finally:
+            crash_log.uninstall()
 
 
 if __name__ == "__main__":
