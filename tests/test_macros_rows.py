@@ -1644,7 +1644,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **384 -> 385 by Wave 6 (2026-12-10, W6-5)**: +1 module (`ext/doctor.py`), 0 `Recorder` mentions.
     # Batch AM (`ui/theme`) + Batch AN (`ui/crash_log`, 0 new `Recorder` mentions): 385 -> 387.
     # **387 -> 393 / 75 -> 76 by Batch batch/tiers-1-3 (2026-12-27)**: +6 Layer-B modules (`ext/*`), `ext/reproducibility.py` mentions `Recorder`.
-    assert (recorder_hits, total) == (76, 393)
+    # **76 -> 77 by Batch batch/p0-core-p1-ram-transpiler (2026-12-28)**: `ext/scripting.py` mentions `Recorder` (wiring `macro_runner.python_runner_listener` for Recorder Python mode); denominator flat at 393.
+    assert (recorder_hits, total) == (77, 393)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -2266,7 +2267,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(62, 59) -> (62, 60) by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
     # **(62, 60) -> (62, 61) by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter`.
     # **(62, 61) -> (63, 63) by Batch batch/tiers-1-3 (2026-12-27)**: +1 `Recorder` mention (`ext/reproducibility.py`) and +2 `Interpreter` mentions.
-    assert (before, before_interp) == (63, 63)
+    # **(63, 63) -> (64, 63) by Batch batch/p0-core-p1-ram-transpiler (2026-12-28)**: +1 `Recorder` mention (`ext/scripting.py`).
+    assert (before, before_interp) == (64, 63)
     assert recorder_hits > interpreter_hits
 
 

@@ -119,7 +119,28 @@ def java_int(a):
       * **Truncation is toward zero**, not toward negative infinity, so `-12494.5`
         becomes `-12494` and its low byte is 50. `np.trunc` and not `np.floor`.
     """
-    a = np.asarray(a, dtype=np.float64)
+    arr = np.asarray(a)
+    if arr.dtype == np.float32 and arr.ndim > 0:
+        # Stay in 32-bit temporaries (float32 -> int32) instead of widening to
+        # float64/int64: exact for JLS §5.1.3 since INT_MIN (-2**31) is exact in
+        # float32 and 2**31 (2147483648.0f) is the smallest float32 >= INT_MAX.
+        out = np.trunc(arr)
+        hi = out >= np.float32(2147483648.0)
+        lo = out <= np.float32(-2147483648.0)
+        bad = np.isnan(out)
+        bad |= hi
+        bad |= lo
+        if bad.any():
+            out[bad] = np.float32(0.0)
+        del bad
+        res = out.astype(np.int32)
+        del out
+        if hi.any():
+            res[hi] = INT_MAX
+        if lo.any():
+            res[lo] = INT_MIN
+        return res
+    a = np.asarray(arr, dtype=np.float64)
     out = np.trunc(a)                        # toward zero, +/-inf preserved
     out = np.where(np.isnan(a), 0.0, out)    # NaN -> 0
     return np.clip(out, INT_MIN, INT_MAX).astype(np.int64)

@@ -852,11 +852,19 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
             qp.setPen(QColor(*spec.image_window_fg))
             imp = self.imp
+            c_pos, z_pos, t_pos = imp.position
             qp.drawText(5, self._info_baseline,
                         image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
                                               imp.stack_size(), imp.current_slice,
                                               imp.short_slice_label(),
-                                              imp.animating))
+                                              imp.animating,
+                                              hyperstack=getattr(self, "hyper_stack", False),
+                                              channels=imp.n_channels,
+                                              slices=imp.n_slices,
+                                              frames=imp.n_frames,
+                                              channel=c_pos,
+                                              z_slice=z_pos,
+                                              frame=t_pos))
         c = self.canvas
         if image_window.draws_border(c.width(), c.height()):
             qp.setPen(QColor(*spec.image_border))
@@ -937,6 +945,10 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         """ij1's own body. See `keyPressEvent`."""
         if e.key() == Qt.Key_Escape:
             IJ.set_escape_pressed()
+            return
+        if (self.app is not None
+                and hasattr(self.app, "dispatch_shortcut")
+                and self.app.dispatch_shortcut(e)):
             return
         if e.key() == Qt.Key_Space:
             self.canvas._space_down = True

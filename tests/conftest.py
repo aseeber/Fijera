@@ -233,6 +233,8 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
 
     html_mod = sys.modules.get("pyfiji.ui.html_dialog")
     if html_mod is not None:
+        if hasattr(html_mod, "_parent"):
+            html_mod._parent = None
         active = getattr(html_mod, "_ACTIVE_DIALOGS", None)
         if isinstance(active, list):
             for dlg in list(active):
@@ -242,6 +244,10 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
                 except RuntimeError:
                     pass
             active.clear()
+    for _ui_mod_name in ("pyfiji.ui.channel_arranger", "pyfiji.ui.lut_editor"):
+        _ui_mod = sys.modules.get(_ui_mod_name)
+        if _ui_mod is not None and hasattr(_ui_mod, "_parent"):
+            _ui_mod._parent = None
 
     clip_mod = sys.modules.get("pyfiji.ij1.clipboard")
     if clip_mod is not None:
@@ -272,7 +278,11 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
             drop_filter = getattr(widget, "drop_filter", None)
             if drop_filter is not None and hasattr(drop_filter, "main_window"):
                 drop_filter.main_window = None
-            for attr in ("_qmenus", "_type_actions", "_retired_menu_styles"):
+            sc_filter = getattr(widget, "_shortcut_filter", None)
+            if sc_filter is not None and hasattr(sc_filter, "main_window"):
+                sc_filter.main_window = None
+            for attr in ("_qmenus", "_type_actions", "_retired_menu_styles",
+                         "_plug_in_frames", "_shortcut_map"):
                 container = getattr(widget, attr, None)
                 if isinstance(container, (dict, list)):
                     container.clear()
@@ -1163,6 +1173,16 @@ def _undo_b35_state(m, saved):
     """Reset lightweight Batch 35/36/37 session slots and IJ status-bar protection around every test."""
 
     m.color_thresholder.instance = None
+    m.color_thresholder.show_listener = None
+    for _mod_name, _attr in (
+        ("pyfiji.ij1.channel_arranger", "show_listener"),
+        ("pyfiji.ij1.lut_editor", "show_listener"),
+        ("pyfiji.ij1.text", "available_font_families_listener"),
+        ("pyfiji.ij1.macro_runner", "python_runner_listener"),
+    ):
+        _mod = sys.modules.get(_mod_name)
+        if _mod is not None and hasattr(_mod, _attr):
+            setattr(_mod, _attr, None)
     reg = getattr(m.IJ, "_plugin_registry", None)
     if isinstance(reg, dict):
         reg.clear()

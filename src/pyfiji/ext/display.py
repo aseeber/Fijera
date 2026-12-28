@@ -28,6 +28,13 @@ from typing import Any
 import numpy as np
 
 from pyfiji.ext import reporting
+from pyfiji.ij1 import (
+    byte_processor,
+    composite_image,
+    float_processor,
+    image_processor,
+    short_processor,
+)
 from pyfiji.ij1.image_plus import (
     COLOR_256,
     COLOR_RGB,
@@ -35,7 +42,9 @@ from pyfiji.ij1.image_plus import (
     GRAY16,
     GRAY32,
     ImagePlus,
+    java_int_cast,
 )
+from pyfiji.ij1.lut import grayscale as _grayscale_lut
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.plot import Plot, PlotObject
 from pyfiji.ij1.results_table import ResultsTable
@@ -157,6 +166,161 @@ def _active_slice_pixels(
     return arr
 
 
+def _plane_display_indices(
+    imp: ImagePlus,
+    plane: np.ndarray,
+    c_idx: int,
+    *,
+    allow_threshold: bool,
+) -> np.ndarray:
+    """Map one 2-D plane to 8-bit LUT indices without reading any other slice."""
+    painted = allow_threshold and imp.base_color_model is not None and imp.is_threshold()
+    lut = imp.luts[c_idx] if c_idx < len(imp.luts) else imp.luts[0]
+    if imp.image_type in (GRAY8, COLOR_256):
+        if painted:
+            return np.asarray(plane, dtype=np.uint8)
+        if lut.is_set and not (imp.composite and lut.min == 0.0 and lut.max == 0.0):
+            lo, hi = float(lut.min), float(lut.max)
+            if hi < lo:
+                lo, hi = 0.0, 255.0
+        else:
+            lo, hi = 0.0, 255.0
+        return byte_processor.to_display(plane, lo, hi)
+
+    if lut.is_set and not (imp.composite and lut.min == 0.0 and lut.max == 0.0):
+        lo, hi = float(lut.min), float(lut.max)
+    elif imp.image_type == GRAY32:
+        lo, hi = float_processor.find_min_and_max(plane)
+    elif plane.size:
+        lo, hi = float(np.min(plane)), float(np.max(plane))
+    else:
+        lo, hi = 0.0, 0.0
+
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        if imp.image_type == GRAY32:
+            if painted and imp.lut_update_mode < image_processor.NO_LUT_UPDATE:
+                if imp.lut_update_mode == image_processor.BLACK_AND_WHITE_LUT:
+                    return np.where(
+                        (plane >= imp.min_threshold) & (plane <= imp.max_threshold),
+                        np.uint8(255), np.uint8(0),
+                    )
+                if imp.lut_update_mode == image_processor.RED_LUT:
+                    scale = 255.0 / (hi - lo) if hi != lo else float("inf")
+                    v = plane.astype(np.float64) - float(lo)
+                    np.maximum(v, 0.0, out=v)
+                    ival = float_processor.java_int(v * scale + 0.5)
+                    disp = np.clip(ival, 0, 254).astype(np.uint8)
+                    disp[(plane >= imp.min_threshold) & (plane <= imp.max_threshold)] = 255
+                    return disp
+            return float_processor.to_display(plane, lo, hi)
+
+        # GRAY16
+        if painted and imp.lut_update_mode < image_processor.NO_LUT_UPDATE:
+            t1 = java_int_cast(imp.min_threshold)
+            t2 = java_int_cast(imp.max_threshold)
+            if imp.lut_update_mode == image_processor.BLACK_AND_WHITE_LUT:
+                return np.where((plane >= t1) & (plane <= t2), np.uint8(255), np.uint8(0))
+            if imp.lut_update_mode == image_processor.RED_LUT:
+                min2, max2 = java_int_cast(lo), java_int_cast(hi)
+                denom = max2 - min2 + 1
+                scale = 255.0 / denom if denom > 0 else 0.0
+                v = plane.astype(np.int32) - min2
+                np.clip(v, 0, None, out=v)
+                disp = np.clip((v * scale + 0.5).astype(np.int32), 0, 254).astype(np.uint8)
+                disp[(plane >= t1) & (plane <= t2)] = 255
+                return disp
+        return short_processor.to_display(plane, lo, hi)
+
+
+def _render_image_plus_rgb(imp: ImagePlus, z_idx: int, t_idx: int) -> np.ndarray:
+    """Render an ``ImagePlus`` slice honoring composite mode, active channels, LUT, and threshold.
+
+    Virtual-stack safe and non-mutating: reads only the requested ``(t_idx, z_idx)`` slice(s).
+    """
+    n_c = max(1, int(imp.n_channels))
+    c_pos = min(max(int(imp.position[0]), 1), n_c)
+    c_idx = c_pos - 1
+
+    if imp.image_type == COLOR_RGB:
+        packed = np.asarray(imp.planes.plane(t_idx, z_idx, c_idx), dtype=np.uint32)
+        return np.stack(
+            (
+                ((packed >> 16) & 0xFF).astype(np.uint8),
+                ((packed >> 8) & 0xFF).astype(np.uint8),
+                (packed & 0xFF).astype(np.uint8),
+            ),
+            axis=-1,
+        )
+
+    mode = imp.display_mode if imp.display_mode is not None else composite_image.COLOR
+    if imp.composite and mode == composite_image.COMPOSITE and n_c >= 2:
+        active = composite_image.get_active_channels(imp)
+        prop = imp.get_prop("CompositeProjection")
+        projection = "SUM"
+        if prop is not None:
+            low = prop.lower()
+            if "max" in low:
+                projection = "MAX"
+            elif "min" in low:
+                projection = "MIN"
+            elif "invert" in low:
+                projection = "INVERT"
+
+        h, w = int(imp.height), int(imp.width)
+        n_active = sum(1 for c in range(n_c) if active[c])
+        if n_active == 0:
+            return np.zeros((h, w, 3), dtype=np.uint8)
+        if projection == "INVERT":
+            acc = np.zeros((h, w, 3), dtype=np.int32)
+            for c in range(n_c):
+                if not active[c]:
+                    continue
+                plane = np.asarray(imp.planes.plane(t_idx, z_idx, c))
+                lo, hi = composite_image._channel_range(imp, c, plane)
+                with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                    scale = np.float64(255.0) / np.float64(hi - lo)
+                    v = float_processor.java_int(
+                        np.floor((plane.astype(np.float64) - np.float64(lo)) * scale)
+                    )
+                v = np.clip(v, 0, 255).astype(np.intp)
+                pal = imp.luts[c].palette
+                acc += pal[np.clip(v, 0, len(pal) - 1)]
+            offset = (n_active - 1) * 255
+            return np.clip(acc - offset, 0, 255).astype(np.uint8)
+
+        fill = 255 if projection == "MIN" else 0
+        acc = np.full((h, w, 3), fill, dtype=np.int32)
+        first = True
+        for c in range(n_c):
+            if not active[c]:
+                continue
+            plane = np.asarray(imp.planes.plane(t_idx, z_idx, c))
+            idx = _plane_display_indices(imp, plane, c, allow_threshold=False)
+            pal = imp.luts[c].palette
+            ch_rgb = pal[np.clip(idx, 0, len(pal) - 1)].astype(np.int32)
+            if first:
+                acc = ch_rgb
+                first = False
+            elif projection == "SUM":
+                acc = np.minimum(acc + ch_rgb, 255)
+            elif projection == "MAX":
+                acc = np.maximum(acc, ch_rgb)
+            else:
+                acc = np.minimum(acc, ch_rgb)
+        return acc.astype(np.uint8)
+
+    plane = np.asarray(imp.planes.plane(t_idx, z_idx, c_idx))
+    idx = _plane_display_indices(imp, plane, c_idx, allow_threshold=True)
+    if imp.base_color_model is not None and imp.is_threshold():
+        cm = imp.color_model
+    elif imp.composite and mode == composite_image.COLOR:
+        cm = imp.luts[c_idx]
+    else:
+        cm = imp.color_model
+    pal = cm.palette if cm is not None else _grayscale_lut().palette
+    return np.ascontiguousarray(pal[np.clip(idx, 0, len(pal) - 1)], dtype=np.uint8)
+
+
 def render_image_png(
     imp: Any,
     *,
@@ -175,7 +339,10 @@ def render_image_png(
         target = np.asarray(target)
 
     z_idx, t_idx = _resolve_slice_indices(target, slice_z, frame_t)
-    rgb = reporting.render_composite_rgb(target, channels=channels, slice_z=z_idx, frame_t=t_idx)
+    if isinstance(target, ImagePlus) and channels is None:
+        rgb = _render_image_plus_rgb(target, z_idx, t_idx)
+    else:
+        rgb = reporting.render_composite_rgb(target, channels=channels, slice_z=z_idx, frame_t=t_idx)
     h, w, _ = rgb.shape
     if w > max_w:
         target_w = max_w

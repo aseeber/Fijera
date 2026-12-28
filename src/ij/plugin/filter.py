@@ -31,22 +31,25 @@ _NO_THRESHOLD = _ij1_mf.NO_THRESHOLD
 
 
 def wrap_plane(plane: Any) -> Any:
-    """Return ``plane`` wrapped as an ``ij.process`` facade when one exists, else as is.
-
-    ``ij.process`` is a sibling compatibility module that may not be present in
-    every checkout; until it is, raw ``pyfiji.ij1.image_processor.Plane`` objects
-    are handed back, which ``unwrap`` already accepts on the way in.
-    """
+    """Return ``plane`` wrapped as an ``ij.process`` facade when one exists, else as is."""
     if plane is None:
         return None
     try:
         from ij import process as _proc
     except ImportError:
         return plane
-    wrapper = getattr(_proc, "wrap_plane", None)
+    wrapper = getattr(_proc, "wrap_processor", None)
     if wrapper is None or wrapper is wrap_plane:
         return plane
     return wrapper(plane)
+
+
+def _write_back(ip: Any, result: Any) -> Any:
+    """Copy a Layer A filter result back into ``ip`` in place when ``ip`` is a facade."""
+    if result is not None and hasattr(ip, "_apply"):
+        ip._apply(result)
+        return ip
+    return wrap_plane(result)
 
 
 def _pixels(ip: Any) -> Any:
@@ -269,13 +272,13 @@ class GaussianBlur(_Wrapper):
         ``sigmaY``/``accuracy`` left out take ImageJ's two-argument defaults
         (``sigmaY = sigmaX``, accuracy by image type), which ``pyfiji`` applies.
         """
-        return wrap_plane(self._inner.blur_gaussian(unwrap(ip), sigmaX, sigmaY, accuracy))
+        return _write_back(ip, self._inner.blur_gaussian(unwrap(ip), sigmaX, sigmaY, accuracy))
 
     def blur(self, ip: Any, radius: float) -> Any:
-        return wrap_plane(self._inner.blur(unwrap(ip), radius))
+        return _write_back(ip, self._inner.blur(unwrap(ip), radius))
 
     def blurFloat(self, ip: Any, sigmaX: float, sigmaY: float, accuracy: float) -> Any:
-        return wrap_plane(self._inner.blur_float(unwrap(ip), sigmaX, sigmaY, accuracy))
+        return _write_back(ip, self._inner.blur_float(unwrap(ip), sigmaX, sigmaY, accuracy))
 
 
 class RankFilters(_Wrapper):
@@ -308,7 +311,8 @@ class RankFilters(_Wrapper):
         lightBackground: bool = False,
         dontSubtract: bool = False,
     ) -> Any:
-        return wrap_plane(
+        return _write_back(
+            ip,
             _ij1_rank.rank(
                 unwrap(ip),
                 radius,
@@ -317,7 +321,7 @@ class RankFilters(_Wrapper):
                 threshold,
                 lightBackground,
                 dontSubtract,
-            )
+            ),
         )
 
 
@@ -328,10 +332,10 @@ class EDM(_Wrapper):
         super().__init__(_ij1_edm.EDM())
 
     def toEDM(self, ip: Any) -> Any:
-        return wrap_plane(self._inner.to_edm(unwrap(ip)))
+        return _write_back(ip, self._inner.to_edm(unwrap(ip)))
 
     def toWatershed(self, ip: Any) -> Any:
-        return wrap_plane(self._inner.to_watershed(unwrap(ip)))
+        return _write_back(ip, self._inner.to_watershed(unwrap(ip)))
 
     def makeFloatEDM(
         self, ip: Any, backgroundValue: int = 0, edgesAreBackground: bool = False
@@ -428,7 +432,8 @@ class BackgroundSubtracter(_Wrapper):
         doPresmooth: bool = True,
         correctCorners: bool = True,
     ) -> Any:
-        return wrap_plane(
+        return _write_back(
+            ip,
             _ij1_bs.rolling_ball_background(
                 unwrap(ip),
                 radius,
@@ -437,7 +442,7 @@ class BackgroundSubtracter(_Wrapper):
                 useParaboloid,
                 doPresmooth,
                 correctCorners,
-            )
+            ),
         )
 
     def rollingBallBrightnessBackground(
@@ -450,7 +455,8 @@ class BackgroundSubtracter(_Wrapper):
         doPresmooth: bool = True,
         correctCorners: bool = True,
     ) -> Any:
-        return wrap_plane(
+        return _write_back(
+            ip,
             _ij1_bs.rolling_ball_brightness_background(
                 unwrap(ip),
                 radius,
@@ -459,7 +465,7 @@ class BackgroundSubtracter(_Wrapper):
                 useParaboloid,
                 doPresmooth,
                 correctCorners,
-            )
+            ),
         )
 
 
@@ -470,19 +476,19 @@ class Convolver(_Wrapper):
         super().__init__(_ij1_convolver.Convolver())
 
     def convolve(self, ip: Any, kernel: Any, kw: int, kh: int) -> Any:
-        """Return the convolved plane.
+        """Return the convolved processor (and mutate ``ip`` in place when wrapped).
 
         ImageJ mutates ``ip`` and returns a boolean; ``pyfiji`` returns
         ``(plane, ok)`` instead, and the plane is the half a script needs.
         """
         plane, _ok = self._inner.convolve(unwrap(ip), kernel, kw, kh)
-        return wrap_plane(plane)
+        return _write_back(ip, plane)
 
     def convolveFloat(self, ip: Any, kernel: Any, kw: int, kh: int) -> Any:
-        return wrap_plane(self._inner.convolve_float(unwrap(ip), kernel, kw, kh))
+        return _write_back(ip, self._inner.convolve_float(unwrap(ip), kernel, kw, kh))
 
     def convolveFloat1D(self, ip: Any, kernel: Any, kw: int, kh: int, scale: Any = None) -> Any:
-        return wrap_plane(self._inner.convolve_float_1d(unwrap(ip), kernel, kw, kh, scale))
+        return _write_back(ip, self._inner.convolve_float_1d(unwrap(ip), kernel, kw, kh, scale))
 
     def setNormalize(self, normalizeKernel: bool) -> None:
         self._inner.set_normalize(normalizeKernel)

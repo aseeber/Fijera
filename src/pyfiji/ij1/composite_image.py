@@ -892,9 +892,15 @@ def set_mode(imp, mode):
     old_mode = imp.display_mode
     if not (mode == COMPOSITE and old_mode == COMPOSITE):           # :522-525
         imp.active_channels = [True] * MAX_CHANNELS
+    if mode != old_mode and imp.base_color_model is not None:
+        imp._color_model = imp.base_color_model
+        imp.base_color_model = None
+        imp._lut1 = None
     imp.display_mode = mode                                        # :528
     if mode == GRAYSCALE:                                          # :541-542
         imp.color_model = grayscale()
+    elif mode == COLOR and imp.win is not None:
+        imp._color_model = imp.luts[imp.position[0] - 1]
     # `:543`'s `Channels.updateChannels()` — **transcribed since #71 and unreachable until
     # [#535](https://github.com/aseeber/PyFiji/issues/535)**, because the window it refreshes
     # did not exist. A no-op whenever no `Channels Tool...` window is open, which is every
@@ -1033,20 +1039,27 @@ def update_image(imp) -> np.ndarray:
         return rgb_pixels
 
     if mode != COMPOSITE:                                           # :226-244
-        plane = imp.plane(ch, z, t)
-        lo, hi = _channel_range(imp, current_channel, plane)
-        idx = _to_display_8bit(imp, plane, lo, hi)
-        palette = (imp.luts[current_channel].palette if mode == COLOR
-                   else imp.color_model.palette)
+        if imp.base_color_model is not None and imp.is_threshold():
+            idx = imp.display_image().pixels
+            palette = imp.color_model.palette
+        else:
+            plane = imp.plane(ch, z, t)
+            lo, hi = _channel_range(imp, current_channel, plane)
+            idx = _to_display_8bit(imp, plane, lo, hi)
+            palette = (imp.luts[current_channel].palette if mode == COLOR
+                       else imp.color_model.palette)
         r, g, b = _lut_rgb(palette, idx)
         rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
         imp._composite_rgb = rgb_pixels
         return rgb_pixels
 
     if n_channels == 1:                                             # :246-253
-        plane = imp.plane(1, z, t)
-        lo, hi = _channel_range(imp, 0, plane)
-        idx = _to_display_8bit(imp, plane, lo, hi)
+        if imp.base_color_model is not None and imp.is_threshold():
+            idx = imp.display_image().pixels
+        else:
+            plane = imp.plane(1, z, t)
+            lo, hi = _channel_range(imp, 0, plane)
+            idx = _to_display_8bit(imp, plane, lo, hi)
         r, g, b = _lut_rgb(imp.color_model.palette, idx)
         rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
         imp._composite_rgb = rgb_pixels

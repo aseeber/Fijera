@@ -10,14 +10,27 @@ import sys
 import threading
 
 import shiboken6
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QMenuBar, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QKeyCombination, QObject, Qt, QTimer
+from PySide6.QtGui import QAction, QFontDatabase, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QDialog,
+    QLineEdit,
+    QMenuBar,
+    QMessageBox,
+    QPlainTextEdit,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyfiji import ext, fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (
     channels,
     color_picker,
+    color_thresholder,
     command_finder,
     contrast_adjuster,
     control_panel,
@@ -39,6 +52,7 @@ from pyfiji.ij1 import (
     recorder,
     roi_manager,
     sync_windows,
+    text,
     text_window,
     threshold_adjuster,
     toolbar as ij1_toolbar,
@@ -48,12 +62,16 @@ from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_panel import append_rows
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import (
+    channel_arranger as channel_arranger_ui,
     clipboard as clipboard_ui,
     crash_log,
     directory_chooser as directory_chooser_ui,
     drag_and_drop as drag_and_drop_ui,
     generic_dialog as generic_dialog_ui,
+    html_dialog as html_dialog_ui,
+    lut_editor as lut_editor_ui,
     open_dialog as open_dialog_ui,
+    plot_window as plot_window_ui,
     printer_qt as printer_qt_ui,
     save_dialog as save_dialog_ui,
     screen_grabber as screen_grabber_ui,
@@ -210,6 +228,35 @@ def display(window):
 ERROR_PREFIX = "<<error>> "
 MAX_ERROR_DIALOGS = 20
 
+#: Non-text tool windows forward menu/app shortcuts to `MainWindow`; text-centric
+#: windows keep their own shortcuts (`Ctrl+C`/`Ctrl+V`/`Ctrl+S`/`Ctrl+R`/`Ctrl+F`).
+_SHORTCUT_EXCLUDED_WINDOWS = frozenset({"Editor", "RecorderWindow", "TextWindow", "CommandFinderWindow"})
+_MODIFIER_KEYS = frozenset({
+    Qt.Key_Control,
+    Qt.Key_Shift,
+    Qt.Key_Alt,
+    Qt.Key_Meta,
+    Qt.Key_AltGr,
+    Qt.Key_CapsLock,
+    Qt.Key_NumLock,
+    Qt.Key_ScrollLock,
+})
+
+
+class _ShortcutForwardFilter(QObject):
+    """Forward `MainWindow` shortcuts from focused tool windows without stealing text edits."""
+
+    def __init__(self, main_window):
+        super().__init__(main_window)
+        self.main_window = main_window
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.KeyPress:
+            mw = self.main_window
+            if mw is not None and shiboken6.isValid(mw) and mw.dispatch_shortcut(event):
+                return True
+        return False
+
 
 class MainWindow(QWidget):
     def __init__(self):
@@ -244,6 +291,9 @@ class MainWindow(QWidget):
         )
         self._retired_menu_styles = []
         self.image_windows = []
+        self._plug_in_frames = []
+        self._shortcut_map = {}
+        self._shortcut_filter = _ShortcutForwardFilter(self)
         #: label -> QAction, for the nine checkable `Image ▸ Type` rows.
         self._type_actions = {}
         #: The image canvas's right-click popup, built on first ask (#72), and the canvas
@@ -307,6 +357,8 @@ class MainWindow(QWidget):
         # menu-bar row, because the bar is Fiji's 501 leaves and no more.
         self._toggle_theme = QShortcut(QKeySequence("Alt+Shift+T"), self)
         self._toggle_theme.activated.connect(self.toggle_theme)
+        self._focus_search_key = QKeySequence("Ctrl+L")[0].toCombined()
+        self._toggle_theme_key = QKeySequence("Alt+Shift+T")[0].toCombined()
 
         # The seams `ij1.ij` and `ij1.menus` expose, wired once. A command reaches
         # the status bar and the check mark without knowing Qt exists, which is what
@@ -559,6 +611,16 @@ class MainWindow(QWidget):
         # through `ControlPanel.new_panel` and therefore through this same seam, which is
         # the first window here that is reached from inside another window of its own class.
         control_panel.show_listener = self._open_control_panel
+        # Wire the five additional Qt dialogs/panels thread-safely and cache the
+        # GUI-thread font family list for `ij1/text.get_fonts()` (called off-thread
+        # by `SimpleCommands.showFonts`).
+        html_dialog_ui.install(self)
+        color_thresholder.show_listener = self._open_color_thresholder
+        channel_arranger_ui.install(self)
+        lut_editor_ui.install(self)
+        plot_window_ui.install(self)
+        self._font_families = tuple(QFontDatabase.families())
+        text.available_font_families_listener = lambda fams=self._font_families: fams
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -818,6 +880,7 @@ class MainWindow(QWidget):
         self.menubar.clear()
         self._qmenus.clear()
         self._type_actions.clear()
+        self._shortcut_map.clear()
         executer.register_menu_rows()
         for menu in bar.menus:
             # Ij1Menu rather than addMenu(str) here too: a top-level drop-down has to
@@ -1022,6 +1085,11 @@ class MainWindow(QWidget):
         if not 0 <= index < len(actions):
             return None
         act = actions[index]
+        seq = act.shortcut()
+        if not seq.isEmpty():
+            comb = seq[0].toCombined()
+            if self._shortcut_map.get(comb) is act:
+                self._shortcut_map.pop(comb, None)
         qmenu.removeAction(act)
         self._qmenus.pop(id(item), None)
         return act
@@ -1286,8 +1354,10 @@ class MainWindow(QWidget):
         # handling is untouched. See `fiji_menubar.accelerator_text`.
         act = QAction(f"{qt_label(item.label)}\t"
                       f"{fiji_menubar.accelerator_text(key, item.shift)}", self)
-        act.setShortcut(QKeySequence(
-            ("Ctrl+Shift+" if item.shift else "Ctrl+") + key))
+        seq = QKeySequence(("Ctrl+Shift+" if item.shift else "Ctrl+") + key)
+        act.setShortcut(seq)
+        if not seq.isEmpty():
+            self._shortcut_map[seq[0].toCombined()] = act
         qmenu.addAction(act)
         return act
 
@@ -1449,9 +1519,65 @@ class MainWindow(QWidget):
             self._error_dialog_open = False
 
     def closeEvent(self, event):
-        """Drop the `Log` window handle; a deleted widget must not be touched again."""
+        """Drop the `Log` window and tracked tool-frame handles on close."""
         self._log_window = None
+        self._plug_in_frames.clear()
         super().closeEvent(event)
+
+    def dispatch_shortcut(self, event) -> bool:
+        """Dispatch a `MainWindow` menu or app shortcut from another focused window.
+
+        Skips bare modifier keys, text-input focus widgets, active modal dialogs, and
+        text-centric editor/recorder/finder windows so standard text editing stays intact.
+        """
+        if not shiboken6.isValid(self):
+            return False
+        key = event.key()
+        if key in (0, Qt.Key_unknown) or key in _MODIFIER_KEYS:
+            return False
+        mods = event.modifiers() & (
+            Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier
+        )
+        if not (mods & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)):
+            return False
+        focus = QApplication.focusWidget()
+        if focus is not None and shiboken6.isValid(focus):
+            if isinstance(focus, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)):
+                return False
+            if isinstance(focus, QComboBox) and focus.isEditable():
+                return False
+            win = focus.window()
+            if win is not None and shiboken6.isValid(win):
+                if type(win).__name__ in _SHORTCUT_EXCLUDED_WINDOWS:
+                    return False
+                if isinstance(win, QDialog) and win.isModal():
+                    return False
+        modal = QApplication.activeModalWidget()
+        if modal is not None and shiboken6.isValid(modal):
+            return False
+        try:
+            comb = QKeyCombination(mods, Qt.Key(key)).toCombined()
+        except (ValueError, TypeError):
+            return False
+        if comb == self._focus_search_key:
+            if shiboken6.isValid(self.status_bar):
+                self.status_bar.focus_search()
+                if self.isVisible():
+                    self.raise_()
+                    self.activateWindow()
+                event.accept()
+                return True
+            return False
+        if comb == self._toggle_theme_key:
+            self.toggle_theme()
+            event.accept()
+            return True
+        act = self._shortcut_map.get(comb)
+        if act is not None and shiboken6.isValid(act) and act.isEnabled():
+            act.trigger()
+            event.accept()
+            return True
+        return False
 
     def _show_progress(self, value):
         """`ProgressBar.paint`'s end of it — the state machine already ran.
@@ -1523,7 +1649,7 @@ class MainWindow(QWidget):
         `:438`: an empty initial search leaves an existing finder's prompt alone, and
         blanking it would lose a query the user typed.
         """
-        box = {"done": threading.Event(), "win": None, "error": None}
+        box = {"done": threading.Event(), "win": None, "error": None, "owner": self}
         self.marshal.command_finder.emit((query, box))
         box["done"].wait()
         if box["error"] is not None:
@@ -1538,6 +1664,9 @@ class MainWindow(QWidget):
         with nothing on screen to say why.
         """
         query, box = payload
+        owner = box.get("owner")
+        if owner is not None and owner is not self:
+            return
         try:
             from pyfiji.ui.command_finder import CommandFinderWindow
 
@@ -1566,7 +1695,7 @@ class MainWindow(QWidget):
         `factory` is a class rather than an instance — the whole point of one seam for every
         `PlugInFrame` subclass. It is called on the GUI thread with this window as parent.
         """
-        box = {"done": threading.Event(), "win": None, "error": None}
+        box = {"done": threading.Event(), "win": None, "error": None, "owner": self}
         self.marshal.plug_in_frame.emit((factory, box))
         box["done"].wait()
         if box["error"] is not None:
@@ -1598,9 +1727,19 @@ class MainWindow(QWidget):
         here returns a window by construction.
         """
         factory, box = payload
+        owner = box.get("owner")
+        if owner is not None and owner is not self:
+            return
         try:
             win = factory(self)
             if win is not None:                             # TextWindow.java:152-153
+                self._plug_in_frames = [
+                    w for w in self._plug_in_frames if shiboken6.isValid(w)
+                ]
+                if win not in self._plug_in_frames:
+                    self._plug_in_frames.append(win)
+                if type(win).__name__ not in _SHORTCUT_EXCLUDED_WINDOWS:
+                    win.installEventFilter(self._shortcut_filter)
                 win.show()                                  # LineWidthAdjuster.java:79
                 win.raise_()
             box["win"] = win
@@ -1608,6 +1747,14 @@ class MainWindow(QWidget):
             box["error"] = e
         finally:
             box["done"].set()
+
+    def _open_color_thresholder(self, model=None):
+        """`color_thresholder.show_listener` — `Image ▸ Adjust ▸ Color Threshold...`."""
+        from pyfiji.ui.color_thresholder import ColorThresholderWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: ColorThresholderWindow(model, parent)
+        )
 
     def _open_line_width_adjuster(self):
         """`line_width_adjuster.show_listener` — `Image ▸ Adjust ▸ Line Width... `.
@@ -2174,7 +2321,7 @@ class MainWindow(QWidget):
         see it instead of only in Qt's own output.
         """
         box = {"done": threading.Event(), "win": None, "error": None,
-               "factory": factory}
+               "factory": factory, "owner": self}
         self.marshal.show_image.emit((imp, box))
         box["done"].wait()
         if box["error"] is not None:
@@ -2190,6 +2337,9 @@ class MainWindow(QWidget):
         screen to say why.
         """
         imp, box = payload
+        owner = box.get("owner")
+        if owner is not None and owner is not self:
+            return
         try:
             box["win"] = self.open_image(imp, factory=box.get("factory"))
         except BaseException as e:

@@ -5,8 +5,6 @@ Layer B (`pyfiji.ext` + `pyfiji.api`) sits strictly above Layer A (`pyfiji.ij1`)
 display-free when `menus is None`, and adds zero invented menu rows on a bare install
 with no third-party `entry_points` plugins installed.
 """
-from __future__ import annotations
-
 import importlib
 
 from pyfiji.ext import entry_points
@@ -193,6 +191,14 @@ def install(menus=None, *, entry_points_provider=None) -> list[str]:
     try:
         display = importlib.import_module("pyfiji.ext.display")
         res = display.install(menus=menus)
+        if isinstance(res, (list, tuple)):
+            installed.extend(str(label) for label in res)
+    except ImportError:
+        pass
+
+    try:
+        scripting = importlib.import_module("pyfiji.ext.scripting")
+        res = scripting.install(menus=menus)
         if isinstance(res, (list, tuple)):
             installed.extend(str(label) for label in res)
     except ImportError:

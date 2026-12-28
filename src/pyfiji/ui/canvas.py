@@ -43,6 +43,7 @@ from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import (
     awt_listener,
+    composite_image,
     image_canvas,
     image_plus,
     roi,
@@ -181,7 +182,7 @@ class Canvas(QWidget):
         self.state.x_mouse, self.state.y_mouse = value
 
     def _rebuild(self):
-        """Rebuild the drawn bytes from the image's current type and range.
+        """Rebuild the drawn bytes from the image's current type, range, mode, and LUT.
 
         For 16-bit this is a LUT rewrite and never a pixel change (trap #2) — the
         source samples are untouched, so widening the range recovers everything.
@@ -190,12 +191,50 @@ class Canvas(QWidget):
         why this has to be re-run rather than merely repainted.
 
         The **format** can move too, not just the bytes: `Image ▸ Type ▸ 8-bit` on an RGB
-        image takes the buffer from 4 bytes per pixel to 1, so the `QImage` is rebuilt
-        from the colour model every time rather than being reconfigured in place.
+        image takes the buffer from 4 bytes per pixel to 1, a `COMPOSITE`-mode multi-channel
+        image blends into packed `Format_RGB32`, and any non-default palette (custom LUT,
+        inverted LUT, `COLOR`-mode channel LUT, or painted threshold overlay) renders via
+        `Format_Indexed8` + `setColorTable`, while default grayscale images stay on
+        `QIMAGE_FORMAT[INDEX_COLOR_MODEL]` (`Format_Grayscale8`).
         """
+        if (self.imp.composite
+                and self.imp.display_mode == composite_image.COMPOSITE):
+            rgb = composite_image.update_image(self.imp)
+            disp = np.ascontiguousarray(rgb)
+            self._disp = disp
+            self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
+                                QIMAGE_FORMAT[image_plus.DIRECT_COLOR_MODEL])
+            return
         pixels, color_model = self.imp.display_image()
         disp = np.ascontiguousarray(pixels)
         self._disp = disp                     # keep the buffer alive for QImage
+        if color_model == image_plus.INDEX_COLOR_MODEL:
+            if self.imp.base_color_model is not None:
+                cm = self.imp.color_model
+            elif (self.imp.composite
+                  and self.imp.display_mode == composite_image.COLOR):
+                cm = self.imp.luts[self.imp.position[0] - 1]
+            else:
+                cm = self.imp.color_model
+            if cm is not None and not cm.is_default():
+                pal = cm.palette
+                if cm.is_grayscale():
+                    disp = np.ascontiguousarray(pal[np.clip(disp, 0, len(pal) - 1), 0])
+                    self._disp = disp
+                    self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
+                                        QIMAGE_FORMAT[color_model])
+                    return
+                table = [
+                    (0xFF << 24) | (int(r) << 16) | (int(g) << 8) | int(b)
+                    for r, g, b in pal
+                ]
+                if len(table) < 256:
+                    table.extend([0xFF000000] * (256 - len(table)))
+                qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
+                              QImage.Format_Indexed8)
+                qimg.setColorTable(table)
+                self._qimg = qimg
+                return
         self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
                             QIMAGE_FORMAT[color_model])
 

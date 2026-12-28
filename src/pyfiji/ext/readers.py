@@ -2289,22 +2289,40 @@ def open_ome_tiff_series(
     *,
     scene: int | str | None = None,
     position: int | str | None = None,
+    level: int = 0,
 ) -> ImagePlus:
-    """Open a specific series/scene from a single- or multi-series OME-TIFF / TIFF."""
+    """Open a specific series/scene and optional pyramid level from an OME-TIFF / TIFF."""
     import tifffile
 
     selected = _resolve_scene_arg(scene, position)
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
     p = pathlib.Path(path)
     with tifffile.TiffFile(str(p)) as tif:
         scenes, ome_images = _tiff_scenes_from_tif(tif)
         if not scenes:
             raise ValueError(f"{p.name}: TIFF contains no readable series or pages")
         idx = 0 if selected is None else _select_scene_index(scenes, selected)
+        series = None
+        target_series = None
         if tif.series and idx < len(tif.series):
             series = tif.series[idx]
-            arr = np.asarray(series.asarray())
-            raw_axes = str(series.axes) if getattr(series, "axes", None) else None
+            levels = tuple(getattr(series, "levels", (series,)) or (series,))
+            if level_int >= len(levels):
+                raise ValueError(
+                    f"level={level_int} is out of range for {p.name!r} "
+                    f"(series {idx} has {len(levels)} level(s); pyramidal TIFF or OME-Zarr required)"
+                )
+            target_series = levels[level_int]
+            arr = np.asarray(target_series.asarray())
+            raw_axes = str(target_series.axes) if getattr(target_series, "axes", None) else None
         else:
+            if level_int != 0:
+                raise ValueError(
+                    f"level={level_int} is out of range for non-pyramidal TIFF {p.name!r} "
+                    "(pyramidal TIFF or OME-Zarr required)"
+                )
             arr = np.asarray(tif.asarray())
             raw_axes = None
 
@@ -2342,6 +2360,21 @@ def open_ome_tiff_series(
                 if ch_elems:
                     channel_names = [child.attrib.get("Name") for child in ch_elems]
                     channel_rgbs = [_parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems]
+
+        if level_int > 0 and pixel_sizes is not None and series is not None and target_series is not None:
+            s0_axes = str(getattr(series, "axes", "") or "").upper()
+            t_axes = str(getattr(target_series, "axes", "") or "").upper()
+            if "X" in s0_axes and "Y" in s0_axes and "X" in t_axes and "Y" in t_axes:
+                base_w = int(series.shape[s0_axes.index("X")])
+                base_h = int(series.shape[s0_axes.index("Y")])
+                lvl_w = int(target_series.shape[t_axes.index("X")])
+                lvl_h = int(target_series.shape[t_axes.index("Y")])
+                px, py, pz = pixel_sizes
+                if px is not None and lvl_w > 0:
+                    px = px * (base_w / lvl_w)
+                if py is not None and lvl_h > 0:
+                    py = py * (base_h / lvl_h)
+                pixel_sizes = (px, py, pz)
 
         imp = array_to_image_plus(
             p.name,

@@ -235,13 +235,17 @@ class ImageStatistics(_Wrapper):
 
 
 def wrap_imp(imp: Any):
-    """Wrap a ``pyfiji.ij1.image_plus.ImagePlus`` as ``ij.ImagePlus``, preserving ``None``."""
+    """Wrap a ``pyfiji.ij1.image_plus.ImagePlus`` as ``ij.ImagePlus`` (or ``CompositeImage``)."""
     if imp is None:
         return None
-    from ij import ImagePlus
+    from ij import CompositeImage, ImagePlus
 
     if isinstance(imp, ImagePlus):
+        if getattr(imp._inner, "composite", False) and not isinstance(imp, CompositeImage):
+            return CompositeImage._from_inner(imp._inner)
         return imp
+    if getattr(imp, "composite", False):
+        return CompositeImage._from_inner(imp)
     return ImagePlus._from_inner(imp)
 
 

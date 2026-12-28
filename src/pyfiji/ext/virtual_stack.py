@@ -163,6 +163,8 @@ class TiffVirtualStack(VirtualStack):
         image_type: int | None = None,
         palette: np.ndarray | None = None,
         slice_labels: list[str | None] | None = None,
+        pages: list[Any] | None = None,
+        page_indices: list[int] | None = None,
     ) -> None:
         resolved = pathlib.Path(path).resolve()
         if not resolved.exists() or resolved.is_dir():
@@ -173,11 +175,11 @@ class TiffVirtualStack(VirtualStack):
             own_tif = tifffile.TiffFile(str(resolved))
 
         try:
-            pages = own_tif.pages
-            total_pages = len(pages)
+            page_source = list(pages) if pages is not None else own_tif.pages
+            total_pages = len(page_source)
             if total_pages == 0:
                 raise ValueError(f"{resolved.name}: TIFF contains no pages")
-            first_page = pages[0]
+            first_page = page_source[0]
             p_width, p_height, p_type, p_palette = _infer_page_geometry_and_type(first_page)
         except Exception:
             if tif is None:
@@ -186,7 +188,7 @@ class TiffVirtualStack(VirtualStack):
 
         final_w = int(width or p_width)
         final_h = int(height or p_height)
-        final_n = int(n_images or total_pages)
+        final_n = int(n_images or (len(page_indices) if page_indices is not None else total_pages))
         final_type = p_type if image_type is None else int(image_type)
 
         super().__init__(final_w, final_h)
@@ -197,7 +199,10 @@ class TiffVirtualStack(VirtualStack):
         self.image_type = final_type
         self._derived_type = final_type
         self._palette = p_palette if palette is None else palette
-        self._page_indices: list[int] = list(range(final_n))
+        self._pages: list[Any] | None = list(pages) if pages is not None else None
+        self._page_indices: list[int] = (
+            list(page_indices) if page_indices is not None else list(range(final_n))
+        )
         self._slice_labels: list[str | None] = (
             list(slice_labels)
             if slice_labels is not None and len(slice_labels) == final_n
@@ -310,19 +315,20 @@ class TiffVirtualStack(VirtualStack):
 
             self._state.cache_misses += 1
             tf = self._state.ensure_open()
-            page = tf.pages[page_index_0]
+            page = self._pages[page_index_0] if self._pages is not None else tf.pages[page_index_0]
             comp = int(page.compression)
-            opener.refuse_compression(comp, page_index_0 + 1)
+            phys_idx = getattr(page, "index", page_index_0)
+            opener.refuse_compression(comp, phys_idx + 1)
             try:
                 raw = page.asarray()
             except ValueError:
                 if comp != opener.TIFF_LZW:
                     raise
                 try:
-                    raw = opener._decode_lzw_page(str(self._state.path), page_index_0)
+                    raw = opener._decode_lzw_page(str(self._state.path), phys_idx)
                 except Exception as exc:
                     raise opener.CompressionNotAvailable(
-                        f"page {page_index_0 + 1} is LZW-compressed (TIFF compression {comp}) and "
+                        f"page {phys_idx + 1} is LZW-compressed (TIFF compression {comp}) and "
                         "could not be decoded without `imagecodecs`: run "
                         '`pip install "fijera[codecs]"` to install LZW codec support. '
                         f"ADR 0012 ({exc})"
@@ -1371,24 +1377,236 @@ def open_virtual_zarr(
     return _attach_virtual_methods(imp, stack)
 
 
+def _series_page_layout(
+    series: Any, n_pages: int
+) -> tuple[int, int, int, list[int]]:
+    """Compute `(n_c, n_z, n_t, logical_to_physical_page_indices)` for a TIFF series."""
+    raw_axes = str(getattr(series, "axes", "") or "").upper()
+    shape = tuple(int(d) for d in getattr(series, "shape", ()) or ())
+    if not raw_axes or len(raw_axes) != len(shape):
+        return 1, max(1, n_pages), 1, list(range(n_pages))
+
+    # Strip spatial / sample axes (Y, X, S) to get the page-level axes.
+    page_axes: list[str] = []
+    page_shape: list[int] = []
+    for ax, dim in zip(raw_axes, shape, strict=True):
+        if ax in ("Y", "X", "S"):
+            continue
+        if ax in ("Q", "I"):
+            ax = "Z" if "Z" not in page_axes else ("T" if "T" not in page_axes else "C")
+        elif ax == "R":
+            ax = "C"
+        page_axes.append(ax)
+        page_shape.append(dim)
+
+    prod = math.prod(page_shape) if page_shape else 1
+    if prod != n_pages:
+        return 1, max(1, n_pages), 1, list(range(n_pages))
+
+    dim_by_axis: dict[str, int] = {"C": 1, "Z": 1, "T": 1}
+    for ax, dim in zip(page_axes, page_shape, strict=True):
+        if ax in dim_by_axis:
+            dim_by_axis[ax] *= dim
+    n_c, n_z, n_t = dim_by_axis["C"], dim_by_axis["Z"], dim_by_axis["T"]
+    if n_c * n_z * n_t != n_pages:
+        return 1, max(1, n_pages), 1, list(range(n_pages))
+
+    # Build logical IJ1 (T, Z, C) -> physical series page index mapping.
+    strides: list[int] = []
+    stride = 1
+    for dim in reversed(page_shape):
+        strides.append(stride)
+        stride *= dim
+    strides.reverse()
+
+    axis_stride = {ax: st for ax, st in zip(page_axes, strides, strict=True)}
+    c_stride = axis_stride.get("C", 0)
+    z_stride = axis_stride.get("Z", 0)
+    t_stride = axis_stride.get("T", 0)
+
+    page_indices: list[int] = []
+    for t in range(n_t):
+        for z in range(n_z):
+            for c in range(n_c):
+                page_indices.append(t * t_stride + z * z_stride + c * c_stride)
+    return n_c, n_z, n_t, page_indices
+
+
 def open_virtual_tiff(
     path: str | os.PathLike[str],
     *,
     cache_size: int = 4,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+    level: int = 0,
 ) -> ImagePlus:
     """Open a single- or multi-page TIFF or OME-TIFF lazily as a `TiffVirtualStack`-backed `ImagePlus`.
 
     Inspects only the TIFF IFD metadata and slice 1 via `tifffile.TiffFile` without reading
-    the rest of the pixel cube into memory. Populates `(C, Z, T)` dimensions, physical
-    calibration (from ImageJ header tags and/or OME-XML), display range from slice 1, slice
-    labels, ROIs/overlays, and attaches a `TiffVirtualStack` with a bounded LRU slice cache.
+    the rest of the pixel cube into memory. Supports multi-series OME-TIFF `scene=`/`position=`
+    selection and pyramidal TIFF `level=` selection.
     """
     resolved = pathlib.Path(path).resolve()
     if not resolved.exists() or resolved.is_dir():
         raise FileNotFoundError(f"TIFF file not found: {path}")
 
+    selected = readers._resolve_scene_arg(scene, position)
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+
     tf = tifffile.TiffFile(str(resolved))
     try:
+        if selected is not None or level_int != 0:
+            scenes, ome_images = readers._tiff_scenes_from_tif(tf)
+            if not scenes:
+                raise ValueError(f"{resolved.name}: TIFF contains no readable series or pages")
+            idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
+            series = tf.series[idx] if tf.series and idx < len(tf.series) else None
+            levels = tuple(getattr(series, "levels", (series,)) or (series,)) if series is not None else ()
+            if (series is not None and level_int >= len(levels)) or (series is None and level_int != 0):
+                raise ValueError(
+                    f"virtual=True with level={level_int} is out of range for {resolved.name!r} "
+                    f"(series {idx} has {max(1, len(levels))} level(s); pyramidal TIFF or OME-Zarr required)"
+                )
+            target_series = levels[level_int] if series is not None else None
+            target_pages = (
+                [pg for pg in target_series.pages if pg is not None]
+                if target_series is not None
+                else list(tf.pages)
+            )
+            if not target_pages:
+                raise ValueError(f"{resolved.name}: series {idx} level {level_int} contains no pages")
+            first_page = target_pages[0]
+            width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
+            n_c, n_z, n_t, page_indices = (
+                _series_page_layout(target_series, len(target_pages))
+                if target_series is not None
+                else (1, len(target_pages), 1, list(range(len(target_pages))))
+            )
+            stack = TiffVirtualStack(
+                resolved,
+                cache_size=cache_size,
+                tif=tf,
+                width=width,
+                height=height,
+                n_images=len(page_indices),
+                image_type=image_type,
+                palette=palette,
+                pages=target_pages,
+                page_indices=page_indices,
+            )
+            stack.set_bit_depth(BIT_DEPTH[image_type])
+            stack._dims = (n_t, n_z, n_c)
+            luts = [grayscale() for _ in range(max(1, n_c))]
+            if palette is not None and image_type != COLOR_RGB:
+                luts = [Lut(palette) for _ in range(max(1, n_c))]
+            imp: ImagePlus = VirtualImagePlus(
+                resolved.name,
+                stack,
+                image_type=image_type,
+                luts=luts,
+            )
+            imp.set_dimensions(n_c, n_z, n_t)
+            if n_c > 1 and image_type != COLOR_RGB and (n_z > 1 or n_t > 1):
+                imp.open_as_hyperstack = True
+            if image_type in (GRAY16, GRAY32):
+                opener.set_open_display_range(imp)
+
+            pixel_sizes = None
+            unit = None
+            time_inc = None
+            time_unit = None
+            channel_names: list[str | None] | None = None
+            channel_rgbs: list[tuple[int, int, int] | None] = []
+            if idx < len(ome_images):
+                img_el = ome_images[idx]
+                pixels_el = next((el for el in img_el if readers._local_tag(el.tag) == "Pixels"), None)
+                if pixels_el is not None:
+                    attr = pixels_el.attrib
+                    px = readers._parse_positive_float(attr.get("PhysicalSizeX"))
+                    py = readers._parse_positive_float(attr.get("PhysicalSizeY"))
+                    pz = readers._parse_positive_float(attr.get("PhysicalSizeZ"))
+                    if any(v is not None for v in (px, py, pz)):
+                        pixel_sizes = (px, py, pz)
+                        unit = (
+                            attr.get("PhysicalSizeXUnit")
+                            or attr.get("PhysicalSizeYUnit")
+                            or attr.get("PhysicalSizeZUnit")
+                            or "µm"
+                        )
+                    time_inc = readers._parse_positive_float(attr.get("TimeIncrement"))
+                    time_unit = attr.get("TimeIncrementUnit")
+                    ch_elems = [ch for ch in pixels_el if readers._local_tag(ch.tag) == "Channel"]
+                    if ch_elems:
+                        channel_names = [ch.attrib.get("Name") for ch in ch_elems]
+                        channel_rgbs = [readers._parse_ome_color_int(ch.attrib.get("Color")) for ch in ch_elems]
+            if level_int > 0 and pixel_sizes is not None and series is not None and target_series is not None:
+                s0_axes = str(getattr(series, "axes", "") or "").upper()
+                t_axes = str(getattr(target_series, "axes", "") or "").upper()
+                if "X" in s0_axes and "Y" in s0_axes and "X" in t_axes and "Y" in t_axes:
+                    base_w = int(series.shape[s0_axes.index("X")])
+                    base_h = int(series.shape[s0_axes.index("Y")])
+                    lvl_w = int(target_series.shape[t_axes.index("X")])
+                    lvl_h = int(target_series.shape[t_axes.index("Y")])
+                    px, py, pz = pixel_sizes
+                    if px is not None and lvl_w > 0:
+                        px = px * (base_w / lvl_w)
+                    if py is not None and lvl_h > 0:
+                        py = py * (base_h / lvl_h)
+                    pixel_sizes = (px, py, pz)
+            if pixel_sizes is not None:
+                px, py, pz = pixel_sizes
+                cal = imp.calibration
+                if px is not None and px > 0.0:
+                    cal.pixel_width = float(px)
+                if py is not None and py > 0.0:
+                    cal.pixel_height = float(py)
+                elif px is not None and px > 0.0:
+                    cal.pixel_height = float(px)
+                if pz is not None and pz > 0.0:
+                    cal.pixel_depth = float(pz)
+                cal.set_unit(readers._normalize_unit(unit or "µm"))
+            if time_inc is not None and time_inc > 0.0:
+                imp.calibration.frame_interval = float(time_inc)
+                if time_unit:
+                    imp.calibration.set_time_unit(time_unit)
+            if channel_names:
+                readers._apply_channel_names(imp, channel_names)
+            if scenes[idx].get("name"):
+                imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+            imp.file_info = FileInfo(
+                directory=add_separator(str(resolved.parent)),
+                file_name=resolved.name,
+                file_format=opener.FORMAT_TIFF,
+                width=width,
+                height=height,
+                n_images=stack.get_size(),
+            )
+            if image_type != COLOR_RGB and any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
+                from pyfiji.ij1 import composite_image
+
+                if n_c == 1 and channel_rgbs[0] is not None:
+                    lut = composite_image.lut_from_color(channel_rgbs[0])
+                    lut.min, lut.max = imp.luts[0].min, imp.luts[0].max
+                    imp.luts = [lut]
+                    imp._color_model = Lut(lut.palette.copy(), min=lut.min, max=lut.max)
+                elif n_c > 1:
+                    if not imp.composite:
+                        imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+                    for c_i in range(n_c):
+                        rgb = channel_rgbs[c_i] if c_i < len(channel_rgbs) else None
+                        if rgb is not None:
+                            lut = composite_image.lut_from_color(rgb)
+                            lut.min, lut.max = imp.luts[c_i].min, imp.luts[c_i].max
+                            imp.luts[c_i] = lut
+                    imp.custom_luts = True
+            elif n_c > 1 and image_type != COLOR_RGB and not imp.composite:
+                from pyfiji.ij1 import composite_image
+
+                imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+            return _attach_virtual_methods(imp, stack)
+
         pages = tf.pages
         n_pages = len(pages)
         if n_pages == 0:

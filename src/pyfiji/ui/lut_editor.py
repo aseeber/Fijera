@@ -5,10 +5,13 @@ Provides `ColorPanelWidget` (`LUT_Editor.ColorPanel`, `:442-474`) and `LutEditor
 """
 from __future__ import annotations
 
+import threading
+
 import shiboken6
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
+    QApplication,
     QColorDialog,
     QDialog,
     QHBoxLayout,
@@ -20,6 +23,16 @@ from PySide6.QtWidgets import (
 from pyfiji.ij1 import lut_editor
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import theme
+from pyfiji.ui.generic_dialog import center_on_imagej_screen
+
+_parent = None
+_bridge = None
+
+
+class _LutEditorBridge(QObject):
+    """Thread-safe signal bridge from command threads onto the Qt GUI thread."""
+
+    open_requested = Signal(object)
 
 
 def qt_color_chooser(title: str, initial_rgb: tuple[int, int, int], parent=None):
@@ -178,16 +191,61 @@ class LutEditorDialog(QDialog):
             self.gd.was_oked = True
         self.accept()
 
-    def _on_cancel(self) -> None:
+    def reject(self) -> None:
         if self.gd is not None:
             self.gd.was_canceled = True
             self.gd.was_oked = False
+        super().reject()
+
+    def _on_cancel(self) -> None:
         self.reject()
 
 
 def create_panel(imp, color_chooser=None, parent=None) -> ColorPanelWidget:
     """Create a standalone headless-safe `ColorPanelWidget` for `imp`."""
     return ColorPanelWidget(lut_editor.ColorPanel(imp), color_chooser=color_chooser, parent=parent)
+
+
+def run_modal(dlg: LutEditorDialog) -> int:
+    """`exec()` behind a hook name so tests can intercept modal loops."""
+    return dlg.exec()
+
+
+def _open(payload) -> None:
+    editor, gd, box = payload
+    try:
+        parent = _parent if (_parent is not None and shiboken6.isValid(_parent)) else None
+        dlg = LutEditorDialog(editor, gd, parent=parent)
+        center_on_imagej_screen(dlg)
+        run_modal(dlg)
+        box["dlg"] = dlg
+    except BaseException as exc:
+        box["error"] = exc
+    finally:
+        box["done"].set()
+
+
+def _show(editor, gd):
+    box = {"done": threading.Event(), "dlg": None, "error": None}
+    if _bridge is not None and shiboken6.isValid(_bridge) and QApplication.instance() is not None:
+        _bridge.open_requested.emit((editor, gd, box))
+        box["done"].wait()
+    else:
+        _open((editor, gd, box))
+    if box["error"] is not None:
+        raise box["error"]
+    return box["dlg"]
+
+
+def install(main_window=None):
+    """Thread-safely install `lut_editor.show_listener` onto the GUI thread."""
+    global _parent, _bridge
+    _parent = main_window
+    if _bridge is None or not shiboken6.isValid(_bridge):
+        _bridge = _LutEditorBridge()
+        _bridge.open_requested.connect(_open)
+    lut_editor.show_listener = _show
+    return _show
 
 
 def install_show_listener(auto_accept: bool = False):
@@ -197,7 +255,7 @@ def install_show_listener(auto_accept: bool = False):
         if auto_accept:
             dlg._on_ok()
             return dlg
-        dlg.exec()
+        run_modal(dlg)
         return dlg
 
     lut_editor.show_listener = _listener

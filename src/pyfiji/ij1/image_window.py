@@ -371,8 +371,9 @@ def image_size_string(w, h, stack_size, bytes_per_px):
 
 
 def subtitle(w, h, bit_depth, stack_size=1, slice_no=1, label=None,
-             animating=False):
-    """ImageWindow.createSubtitle, ImageWindow.java:309-378 — the info line's text.
+             animating=False, *, hyperstack=False, channels=1, slices=1,
+             frames=1, channel=1, z_slice=1, frame=1):
+    """ImageWindow.createSubtitle (`:309-378`) and StackWindow.createSubtitle (`:259-288`).
 
     Two terms here were measured in #36 rather than guessed at, and one of them is
     an *absence*:
@@ -387,14 +388,29 @@ def subtitle(w, h, bit_depth, stack_size=1, slice_no=1, label=None,
         (`:323-325`), and the branch is guarded on `this instanceof StackWindow`, so
         it is a stack window's behaviour rather than an image's. Reachable since
         `Start Animation [\\]` runs (`ij1/animator.py`).
+      * **Hyperstack `c:/z:/t:` coordinates** (`StackWindow.java:259-288`), omitting
+        `"ch:"`-prefixed labels and matching `stackwin-geometry.tsv`'s `hyper234`.
 
-    Still not transcribed: the hyperstack `c:/z:/t:` triple (`StackWindow.java:259-288`
-    — hyperstacks are this map's fog), calibrated units (`:344-357`), the inverting-LUT
-    suffix (`:375-376`), and the *single-image* label branch (`:327-341`), which quotes
-    its label and appends `...` when it truncates where the stack branch does neither.
+    Still not transcribed: calibrated units (`:344-357`), the inverting-LUT suffix
+    (`:375-376`), and the *single-image* label branch (`:327-341`), which quotes its
+    label and appends `...` when it truncates where the stack branch does neither.
     """
     parts = []
-    if stack_size > 1:
+    if hyperstack and stack_size > 1:                      # StackWindow.java:259-288
+        hs_parts = []
+        if channels > 1:                                   # :263
+            hs_parts.append(f"c:{channel}/{channels}")
+        if slices > 1:                                     # :264
+            hs_parts.append(f"z:{z_slice}/{slices}")
+        if frames > 1:                                     # :265
+            hs_parts.append(f"t:{frame}/{frames}")
+        if animating:                                      # :267
+            return " ".join(hs_parts)
+        if label and not str(label).startswith("ch:"):     # :269-271
+            hs_parts.append(f"({label})")
+        if hs_parts:
+            parts.append(" ".join(hs_parts) + "; ")
+    elif stack_size > 1:
         parts.append(f"{slice_no}/{stack_size}")
         if label:                                          # :319-322
             parts.append(f" ({label})")

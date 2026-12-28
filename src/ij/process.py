@@ -67,9 +67,12 @@ def _coerce_pixels(width: int, height: int, pixels, dtype) -> np.ndarray:
     """Return an ``(height, width)`` array of ``dtype`` from ij1's flat or 2-D pixels."""
     if pixels is None:
         return np.zeros((int(height), int(width)), dtype=dtype)
-    arr = np.asarray(pixels)
-    if arr.dtype != dtype:
-        arr = arr.astype(dtype)
+    if isinstance(pixels, (bytes, bytearray, memoryview)):
+        arr = np.frombuffer(pixels, dtype=dtype).copy()
+    else:
+        arr = np.asarray(pixels)
+        if arr.dtype != dtype:
+            arr = arr.astype(dtype)
     if arr.ndim == 1:
         if arr.size != int(width) * int(height):
             raise ValueError(f"expected {int(width) * int(height)} pixels, got {arr.size}")
@@ -154,6 +157,16 @@ class ImageProcessor(_Wrapper):
     def getPlane(self):
         """The underlying ``pyfiji.ij1.image_processor.Plane``."""
         return self._inner
+
+    @property
+    def pixels(self) -> np.ndarray:
+        """The 2-D pixel array on the underlying ``Plane``."""
+        return self._inner.pixels
+
+    @property
+    def image_type(self) -> int:
+        """The ``pyfiji.ij1.image_plus`` image type tag of the underlying ``Plane``."""
+        return self._inner.image_type
 
     def _current_value(self) -> float:
         """`fillColor`/`drawingColor`, or `getForegroundValue` when none was set."""
@@ -340,8 +353,10 @@ class ImageProcessor(_Wrapper):
         self._max_threshold = float(maxThreshold)
         imp = unwrap(self._imp)
         if imp is not None:
-            imp.min_threshold = self._min_threshold
-            imp.max_threshold = self._max_threshold
+            imp.set_threshold(self._min_threshold, self._max_threshold, int(lutUpdate))
+            if imp.is_threshold():
+                self._min_threshold = float(imp.min_threshold)
+                self._max_threshold = float(imp.max_threshold)
 
     def resetThreshold(self) -> None:
         """`resetThreshold()` — both bounds back to `NO_THRESHOLD`."""
@@ -349,8 +364,7 @@ class ImageProcessor(_Wrapper):
         self._max_threshold = _ij1_imp.NO_THRESHOLD
         imp = unwrap(self._imp)
         if imp is not None:
-            imp.min_threshold = _ij1_imp.NO_THRESHOLD
-            imp.max_threshold = _ij1_imp.NO_THRESHOLD
+            imp.reset_threshold()
 
     def getMinThreshold(self) -> float:
         return float(self._min_threshold)
@@ -361,10 +375,16 @@ class ImageProcessor(_Wrapper):
     def setMinAndMax(self, minimum, maximum) -> None:
         """`setMinAndMax(double,double)` — the display range, ShortProcessor.java:262-271."""
         self._apply(_ij1_iproc.set_min_and_max(self._inner, float(minimum), float(maximum)))
+        imp = unwrap(self._imp)
+        if imp is not None:
+            imp.set_display_range(float(minimum), float(maximum))
 
     def resetMinAndMax(self) -> None:
         """`resetMinAndMax()`, ImageProcessor.java:473-477."""
         self._apply(_ij1_iproc.reset_min_and_max(self._inner))
+        imp = unwrap(self._imp)
+        if imp is not None:
+            imp.reset_min_and_max()
 
     def getMin(self) -> float:
         return self._inner.range()[0]
@@ -934,9 +954,13 @@ class LUT(_Wrapper):
         if isinstance(reds, _ij1_lut.Lut):
             _Wrapper.__init__(self, reds)
             return
-        palette = np.stack([np.asarray(reds, dtype=np.uint8).reshape(-1),
-                            np.asarray(greens, dtype=np.uint8).reshape(-1),
-                            np.asarray(blues, dtype=np.uint8).reshape(-1)], axis=1)
+
+        def _channel(ch) -> np.ndarray:
+            if isinstance(ch, (bytes, bytearray, memoryview)):
+                return np.frombuffer(ch, dtype=np.uint8).copy()
+            return np.asarray(ch, dtype=np.uint8).reshape(-1)
+
+        palette = np.stack([_channel(reds), _channel(greens), _channel(blues)], axis=1)
         _Wrapper.__init__(self, _ij1_lut.Lut(palette))
 
     @staticmethod

@@ -5,10 +5,14 @@ Headless-safe Qt presentation of `ChannelArranger.run` (`:37-48`) and `Thumbnail
 """
 from __future__ import annotations
 
+import threading
+
 import numpy as np
-from PySide6.QtCore import QSize, Qt
+import shiboken6
+from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -22,6 +26,16 @@ from PySide6.QtWidgets import (
 from pyfiji.ij1 import browser_launcher, channel_arranger, imagej
 from pyfiji.ui import theme
 from pyfiji.ui.fonts import ij_font
+from pyfiji.ui.generic_dialog import center_on_imagej_screen
+
+_parent = None
+_bridge = None
+
+
+class _ChannelArrangerBridge(QObject):
+    """Thread-safe signal bridge from command threads onto the Qt GUI thread."""
+
+    open_requested = Signal(object)
 
 
 class ThumbnailsCanvasWidget(QWidget):
@@ -192,16 +206,61 @@ class ArrangeChannelsDialog(QDialog):
             self.gd.was_oked = True
         self.accept()
 
-    def _on_cancel(self) -> None:
+    def reject(self) -> None:
         if self.gd is not None:
             self.gd.was_canceled = True
             self.gd.was_oked = False
+        super().reject()
+
+    def _on_cancel(self) -> None:
         self.reject()
 
 
 def create_panel(imp, parent=None) -> ThumbnailsCanvasWidget:
     """Create a standalone headless-safe `ThumbnailsCanvasWidget` for `imp`."""
     return ThumbnailsCanvasWidget(channel_arranger.ThumbnailsCanvas(imp), parent=parent)
+
+
+def run_modal(dlg: ArrangeChannelsDialog) -> int:
+    """`exec()` behind a hook name so tests can intercept modal loops."""
+    return dlg.exec()
+
+
+def _open(payload) -> None:
+    arranger, gd, box = payload
+    try:
+        parent = _parent if (_parent is not None and shiboken6.isValid(_parent)) else None
+        dlg = ArrangeChannelsDialog(arranger, gd, parent=parent)
+        center_on_imagej_screen(dlg)
+        run_modal(dlg)
+        box["dlg"] = dlg
+    except BaseException as exc:
+        box["error"] = exc
+    finally:
+        box["done"].set()
+
+
+def _show(arranger, gd):
+    box = {"done": threading.Event(), "dlg": None, "error": None}
+    if _bridge is not None and shiboken6.isValid(_bridge) and QApplication.instance() is not None:
+        _bridge.open_requested.emit((arranger, gd, box))
+        box["done"].wait()
+    else:
+        _open((arranger, gd, box))
+    if box["error"] is not None:
+        raise box["error"]
+    return box["dlg"]
+
+
+def install(main_window=None):
+    """Thread-safely install `channel_arranger.show_listener` onto the GUI thread."""
+    global _parent, _bridge
+    _parent = main_window
+    if _bridge is None or not shiboken6.isValid(_bridge):
+        _bridge = _ChannelArrangerBridge()
+        _bridge.open_requested.connect(_open)
+    channel_arranger.show_listener = _show
+    return _show
 
 
 def install_show_listener(auto_accept: bool = False):
@@ -211,7 +270,7 @@ def install_show_listener(auto_accept: bool = False):
         if auto_accept:
             dlg._on_ok()
             return dlg
-        dlg.exec()
+        run_modal(dlg)
         return dlg
 
     channel_arranger.show_listener = _listener

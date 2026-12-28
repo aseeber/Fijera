@@ -308,6 +308,13 @@ def _abort_cleanup():
     return "[aborted]"                                           # :173
 
 
+#: Optional Layer-B hook `(script, arg, filename) -> str | None` installed by
+#: `pyfiji.ext.scripting.install()` (ADR 0023) so `Macro_Runner.run_python` runs
+#: with canonical `ij` bindings pre-injected (Recorder Python mode, Editor `.py`,
+#: `Plugins > Macros > Run...`) without `pyfiji.ij1` importing `pyfiji.ext`.
+python_runner_listener = None
+
+
 class Macro_Runner:
     """Macro_Runner, Macro_Runner.java:14-354 — *"runs macros and scripts installed in the
     Plugins menu as well as macros and scripts opened using the Plugins/Macros/Run command"*.
@@ -382,6 +389,13 @@ class Macro_Runner:
         if arg is None:                                           # :316-317
             arg = ""
         filename = Macro_Runner.file_path or "<pyfiji-script>"
+        if python_runner_listener is not None:
+            try:
+                return python_runner_listener(script, arg, filename)
+            except NotTranscribed:
+                raise
+            except MacroCanceled:
+                return _abort_cleanup()
         ns = {
             "__name__": "__main__",
             "__file__": filename,

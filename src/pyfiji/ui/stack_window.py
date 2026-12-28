@@ -229,6 +229,7 @@ class StackWindow(ImageWindow):
     # fields (`:13,17`) initialised to null, which is the same starting state.
     c_selector = z_selector = t_selector = None            # :13
     animation_selector = None                              # :17
+    hyper_stack = False                                    # :21
 
     #: `ImageWindow.java:114`'s `this instanceof StackWindow`, as the class attribute
     #: `ui/image_window.ImageWindow` declares it. **The band is why**: `addScrollbars`
@@ -277,8 +278,19 @@ class StackWindow(ImageWindow):
         # `command_survey`'s `img.win` derivation read one rule. Before that both assumed
         # one bar per stack, which is right for every plain stack and wrong for all three
         # of #52's hyperstack rows.
+        stack_size = imp.stack_size()
+        hyper = bool(imp.open_as_hyperstack)               # :56
+        n_dims = (2 + (imp.n_channels > 1)
+                  + (imp.n_slices > 1) + (imp.n_frames > 1))   # :59
+        if n_dims <= 3 and imp.n_channels != stack_size:   # :60-61
+            hyper = False
+        if not hyper or imp.n_slices == stack_size:        # :67
+            hyper = False
+        if imp.n_channels * imp.n_slices * imp.n_frames != stack_size:  # :68
+            hyper = False
+        self.hyper_stack = hyper
         axes = image_window.scrollbar_axes(
-            imp.stack_size(), imp.n_channels, imp.n_slices, imp.n_frames,
+            stack_size, imp.n_channels, imp.n_slices, imp.n_frames,
             imp.open_as_hyperstack, imp.composite)
         slider_height = 0
         for slot, label, n in axes:
@@ -314,27 +326,50 @@ class StackWindow(ImageWindow):
     def _selector_moved(self, selector, value):
         """The three branches, collapsed to the position each one writes.
 
-        ij1 turns (c, z, t) into a flat index and hands it to the zSelector thread,
-        whose `run` refuses to act when the slice did not change (`:251`). That guard
-        is kept here, where it also stops the round trip through
-        `update_slice_selector` from feeding itself: a programmatic `setValue` that
-        does change the value re-enters this, finds the image already there, and
-        stops.
+        Hyperstacks update `(c, z, t)` on `imp.position` (`StackWindow.java:131-143`,
+        `setPosition`) before `show_slice` so `set_slice` repaints the moved axis and
+        later slider drags preserve the other axes. Non-hyperstack 1D Z/T/C stacks use
+        `value` directly as the flat slice index (`1..stack_size()`).
         """
-        c, z, t = self.imp.position
-        if selector is self.c_selector:                    # :131-134
-            c = value
-        elif selector is self.z_selector:                  # :135-137
-            z = value
-        elif selector is self.t_selector:                  # :138-140
-            t = value
-        n = self.imp.stack_index(c, z, t)                  # :142
+        if self.hyper_stack:
+            c, z, t = self.imp.position
+            if selector is self.c_selector:                # :131-134
+                c = value
+            elif selector is self.z_selector:              # :135-137
+                z = value
+            elif selector is self.t_selector:              # :138-140
+                t = value
+            n = self.imp.stack_index(c, z, t)              # :142
+            if n == self.imp.current_slice and list(self.imp.position) == [c, z, t]:
+                return                                     # :251
+            if not self.imp.locked:
+                self.imp.set_position(c, z, t)
+            if image_window.show_slice(self.imp, n):
+                self._sync_windows(selector)               # :145-146
+            else:
+                cur_c, cur_z, cur_t = self.imp.position
+                cur = (cur_c if selector is self.c_selector
+                       else cur_z if selector is self.z_selector
+                       else cur_t)
+                prev = selector.bar.blockSignals(True)
+                try:
+                    selector.bar.setValue(cur)
+                finally:
+                    selector.bar.blockSignals(prev)
+            return
+        n = int(value)
         if n == self.imp.current_slice:                    # :251
             return
         # `StackWindow.setSlice`'s locked-image guard, which lives in `ij1/` because
         # `Animator` needs the same one and cannot see a widget.
-        image_window.show_slice(self.imp, n)
-        self._sync_windows(selector)                       # :145-146
+        if image_window.show_slice(self.imp, n):
+            self._sync_windows(selector)                   # :145-146
+        else:
+            prev = selector.bar.blockSignals(True)
+            try:
+                selector.bar.setValue(self.imp.current_slice)
+            finally:
+                selector.bar.blockSignals(prev)
 
     # -- StackWindow.syncWindows, StackWindow.java:149-166 -----------------
     def _sync_windows(self, source):
@@ -394,19 +429,120 @@ class StackWindow(ImageWindow):
     def update_slice_selector(self):
         """Move the bar to the image's slice, and grow its range if the stack did.
 
-        ij1 wraps the `setValue` in `EventQueue.invokeLater` (`:233-238`); here the
-        whole call already arrives on the GUI thread, because `ImagePlus.set_slice`
-        raises the repaint listener and the Marshal delivers it there. Same
-        guarantee, one hop earlier.
+        Honors `StackWindow.java:227`'s `if (hyperStack || zSelector==null || imp==null)
+        return` and sizes the plain-stack bar against `imp.stack_size()` (`:229`) so 1D
+        T-stacks and 1D C-stacks keep their full range.
         """
         if not shiboken6.isValid(self):
             return
-        if self.z_selector is None or self.imp is None:
+        if self.hyper_stack or self.z_selector is None or self.imp is None:  # :227
             return
-        n = self.imp.n_slices
+        n = self.imp.stack_size()                          # :229
         if self.z_selector.bar.maximum() != n:             # :230-232
             self.z_selector.bar.setRange(1, n)
         self.z_selector.bar.setValue(self.imp.current_slice)
+
+    def image_changed(self):
+        """Sync hyperstack selectors to `imp.position` alongside `ImageWindow.image_changed`."""
+        if shiboken6.isValid(self) and self.hyper_stack and self.imp is not None:
+            c, z, t = self.imp.position
+            for sel, pos, limit in (
+                (self.c_selector, c, self.imp.n_channels),
+                (self.z_selector, z, self.imp.n_slices),
+                (self.t_selector, t, self.imp.n_frames),
+            ):
+                if sel is not None and shiboken6.isValid(sel):
+                    prev = sel.bar.blockSignals(True)
+                    try:
+                        if sel.bar.maximum() != limit:
+                            sel.bar.setRange(1, limit)
+                        if sel.bar.value() != pos:
+                            sel.bar.setValue(pos)
+                    finally:
+                        sel.bar.blockSignals(prev)
+        super().image_changed()
+
+    # -- StackWindow.mouseWheelMoved, StackWindow.java:171-205 -------------
+    def wheelEvent(self, e):
+        """Zoom with Ctrl/Shift + wheel; otherwise step slices (`StackWindow.java:171-205`)."""
+        delta = e.angleDelta().y() or e.angleDelta().x()
+        if delta == 0:
+            return
+        mods = e.modifiers()
+        if mods & (Qt.ControlModifier | Qt.ShiftModifier):  # :180-185
+            self.canvas.zoom(delta > 0)
+            e.accept()
+            return
+        step = -1 if delta > 0 else 1                      # wheel up -> prev, down -> next
+        if self.hyper_stack:
+            c, z, t = self.imp.position
+            sel = None
+            if (mods & Qt.AltModifier) and self.imp.n_frames > 1:
+                t = min(max(t + step, 1), self.imp.n_frames)
+                sel = self.t_selector
+            elif self.imp.n_slices > 1:
+                z = min(max(z + step, 1), self.imp.n_slices)
+                sel = self.z_selector
+            elif self.imp.n_frames > 1:
+                t = min(max(t + step, 1), self.imp.n_frames)
+                sel = self.t_selector
+            elif self.imp.n_channels > 1:
+                c = min(max(c + step, 1), self.imp.n_channels)
+                sel = self.c_selector
+            n = self.imp.stack_index(c, z, t)
+            if n != self.imp.current_slice or list(self.imp.position) != [c, z, t]:
+                if not self.imp.locked:
+                    self.imp.set_position(c, z, t)
+                if image_window.show_slice(self.imp, n) and sel is not None:
+                    self._sync_windows(sel)                # :202
+        else:
+            n = min(max(self.imp.current_slice + step, 1), self.imp.stack_size())
+            if n != self.imp.current_slice:
+                if image_window.show_slice(self.imp, n) and self.z_selector is not None:
+                    self._sync_windows(self.z_selector)    # :202
+        e.accept()
+
+    def _key_pressed(self, e):
+        """Step slices on `<`/`,` and `>`/`.` (`Animator.nextSlice`/`previousSlice`)."""
+        k = e.text()
+        key = e.key()
+        mods = e.modifiers()
+        is_prev = k in ("<", ",") or key in (Qt.Key_Less, Qt.Key_Comma)
+        is_next = k in (">", ".") or key in (Qt.Key_Greater, Qt.Key_Period)
+        if (is_prev or is_next) and not (mods & Qt.MetaModifier):
+            step = -1 if is_prev else 1
+            alt_down = bool(mods & Qt.AltModifier)
+            ctrl_down = bool(mods & Qt.ControlModifier)
+            if self.hyper_stack:
+                c, z, t = self.imp.position
+                sel = None
+                if (
+                    self.imp.n_channels > 1
+                    and not ((self.imp.n_slices > 1 or self.imp.n_frames > 1)
+                             and (ctrl_down or alt_down))
+                ):
+                    c = min(max(c + step, 1), self.imp.n_channels)
+                    sel = self.c_selector
+                elif self.imp.n_slices > 1 and not (self.imp.n_frames > 1 and alt_down):
+                    z = min(max(z + step, 1), self.imp.n_slices)
+                    sel = self.z_selector
+                elif self.imp.n_frames > 1:
+                    t = min(max(t + step, 1), self.imp.n_frames)
+                    sel = self.t_selector
+                n = self.imp.stack_index(c, z, t)
+                if n != self.imp.current_slice or list(self.imp.position) != [c, z, t]:
+                    if not self.imp.locked:
+                        self.imp.set_position(c, z, t)
+                    if image_window.show_slice(self.imp, n) and sel is not None:
+                        self._sync_windows(sel)
+            else:
+                delta = step * 10 if alt_down else step    # Animator.java:285,314
+                n = min(max(self.imp.current_slice + delta, 1), self.imp.stack_size())
+                if n != self.imp.current_slice:
+                    if image_window.show_slice(self.imp, n) and self.z_selector is not None:
+                        self._sync_windows(self.z_selector)
+            return
+        super()._key_pressed(e)
 
     # -- StackWindow.setSlidersEnabled, StackWindow.java:117-127 -----------
     def _sliders_enabled(self, imp, enabled):

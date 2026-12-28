@@ -20,3 +20,7 @@ def __getattr__(name: str):
     if name in _alias._ALLOWED_ROOTS:
         return importlib.import_module(f"fijera.{name}")
     raise AttributeError(f"module 'fijera' has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__) | set(_alias._ALLOWED_ROOTS))
