@@ -41,6 +41,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -1434,28 +1435,40 @@ def run_parallel_shards(
 
         st0 = time.perf_counter()
         log_path = shard_dir / PYTEST_LOG
-        with log_path.open("wb") as log_fh:
-            proc = subprocess.Popen(
-                cmd,
-                cwd=str(worktree),
-                env=shard_env,
-                stdout=log_fh,
-                stderr=subprocess.STDOUT,
-            )
-            _record_pid(shard_name, proc.pid)
-            if deadline_epoch is not None:
-                wait_secs = max(0.5, (deadline_epoch + 2.0) - time.time())
-                try:
-                    rc = proc.wait(timeout=wait_secs)
-                except subprocess.TimeoutExpired:
-                    _kill_pid_tree(proc.pid)
+        # Give each concurrent shard its own `--basetemp` (without changing `%TEMP%`, which
+        # tests such as `test_interlaunch.py` inspect directly) so parallel shards cannot
+        # race in pytest's shared `pytest-of-<user>` cleanup on Windows.
+        with tempfile.TemporaryDirectory(
+            prefix=f"pf-{shard_name}-", ignore_cleanup_errors=True
+        ) as shard_tmp:
+            basetemp = str(pathlib.Path(shard_tmp) / "bt")
+            shard_cmd = [
+                *cmd[:-1],
+                f"--basetemp={basetemp}",
+                cmd[-1],
+            ]
+            with log_path.open("wb") as log_fh:
+                proc = subprocess.Popen(
+                    shard_cmd,
+                    cwd=str(worktree),
+                    env=shard_env,
+                    stdout=log_fh,
+                    stderr=subprocess.STDOUT,
+                )
+                _record_pid(shard_name, proc.pid)
+                if deadline_epoch is not None:
+                    wait_secs = max(0.5, (deadline_epoch + 2.0) - time.time())
                     try:
-                        proc.wait(timeout=5)
+                        rc = proc.wait(timeout=wait_secs)
                     except subprocess.TimeoutExpired:
-                        pass
-                    rc = WATCHDOG_RC
-            else:
-                rc = proc.wait()
+                        _kill_pid_tree(proc.pid)
+                        try:
+                            proc.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            pass
+                        rc = WATCHDOG_RC
+                else:
+                    rc = proc.wait()
 
         return {
             "name": shard_name,

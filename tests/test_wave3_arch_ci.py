@@ -151,19 +151,25 @@ def test_category_markers_pass_strict_markers_and_w_error_in_subprocess(
         encoding="utf-8",
         newline="\n",
     )
-    env = test_helpers.worktree_subprocess_env()
+    sub_tmp = tmp_path / "_tmp"
+    sub_tmp.mkdir()
+    basetemp = tmp_path / "_bt"
+    env = test_helpers.worktree_subprocess_env(
+        {"TEMP": str(sub_tmp), "TMP": str(sub_tmp), "TMPDIR": str(sub_tmp)}
+    )
     runner = (
         "import pathlib, sys, pytest; "
         "root = pathlib.Path(sys.argv[1]); "
         "sys.path.insert(0, str(root / 'tests')); "
         "raise SystemExit(pytest.main(["
         "'-q', '-p', 'no:cacheprovider', '-c', str(root / 'pyproject.toml'), "
+        "'--rootdir', sys.argv[3], '--basetemp', sys.argv[4], "
         "'--strict-markers', '-W', 'error', '-p', 'conftest', '--noconftest', "
         "sys.argv[2]]))"
     )
     proc = subprocess.run(
-        [sys.executable, "-c", runner, str(REPO), str(probe)],
-        cwd=str(REPO),
+        [sys.executable, "-c", runner, str(REPO), str(probe), str(tmp_path), str(basetemp)],
+        cwd=str(tmp_path),
         env=env,
         capture_output=True,
         text=True,
@@ -177,9 +183,10 @@ def test_category_markers_pass_strict_markers_and_w_error_in_subprocess(
         "sys.argv[2]]",
         "'-m', 'requires_ij1src or tools', sys.argv[2]]",
     )
+    basetemp_sel = tmp_path / "_bt_sel"
     proc_sel = subprocess.run(
-        [sys.executable, "-c", runner_select, str(REPO), str(probe)],
-        cwd=str(REPO),
+        [sys.executable, "-c", runner_select, str(REPO), str(probe), str(tmp_path), str(basetemp_sel)],
+        cwd=str(tmp_path),
         env=env,
         capture_output=True,
         text=True,

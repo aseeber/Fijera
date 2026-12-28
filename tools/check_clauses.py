@@ -104,6 +104,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import types
 
 #: `tools/check_sweep.py` reads this (#196). Green, and it costs about six minutes:
@@ -560,7 +561,15 @@ def _fire_in_process(tool: str, testmod: str) -> tuple[set[int], int]:
     # `tools/run_order_tiers.py` dies on its first `Verdict`.
     sys.modules[tool] = module
     exec(instrumented(tool), module.__dict__)
-    code = pytest.main([str(ROOT / testmod), "-q", "--no-header", "-p", "no:cacheprovider"])
+    # Give each child its own `--basetemp` (without overriding `%TEMP%`, which tools such
+    # as `interlaunch` inspect directly) so parallel workers cannot race in pytest's shared
+    # `pytest-of-<user>` cleanup under `-W error` on Windows.
+    with tempfile.TemporaryDirectory(prefix="pf-cc-", ignore_cleanup_errors=True) as tmpdir:
+        basetemp = str(pathlib.Path(tmpdir) / "bt")
+        code = pytest.main([
+            str(ROOT / testmod), "-q", "--no-header", "-p", "no:cacheprovider",
+            "--basetemp", basetemp,
+        ])
     return fired_lines, int(code)
 
 
