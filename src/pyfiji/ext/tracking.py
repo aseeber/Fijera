@@ -1236,6 +1236,36 @@ def link_tracks(
     ]
 
 
+def _normalize_track_spacing(
+    spacing: tuple[float, ...] | Sequence[float],
+) -> tuple[float, float, float]:
+    """Normalize a 2-tuple `(sy, sx)` or 3-tuple `(sz, sy, sx)` spacing to 3 floats."""
+    if isinstance(spacing, (str, bytes)) or not isinstance(
+        spacing, (tuple, list, np.ndarray)
+    ):
+        raise ValueError(
+            f"spacing must be a 2-tuple (sy, sx) or 3-tuple (sz, sy, sx); got {spacing!r}"
+        )
+    raw = list(spacing)
+    if len(raw) == 2:
+        raw = [1.0, raw[0], raw[1]]
+    elif len(raw) != 3:
+        raise ValueError(
+            f"spacing must have length 2 (sy, sx) or 3 (sz, sy, sx); got {spacing!r}"
+        )
+    vals: list[float] = []
+    for v in raw:
+        if isinstance(v, (bool, np.bool_)):
+            raise ValueError(f"spacing entries cannot be bool; got {spacing!r}")
+        fv = float(v)
+        if not math.isfinite(fv) or fv <= 0.0:
+            raise ValueError(
+                f"spacing entries must be finite and > 0; got {spacing!r}"
+            )
+        vals.append(fv)
+    return (vals[0], vals[1], vals[2])
+
+
 def track_spots(
     image: np.ndarray | ImagePlus,
     *,
@@ -1250,8 +1280,21 @@ def track_spots(
     channel: int | None = None,
     use_calibration: bool = True,
     voxel_size: tuple[float, float, float] | None = None,
+    allow_splits: bool = False,
+    allow_merges: bool = False,
+    max_split_distance: float | None = None,
+    max_merge_distance: float | None = None,
+    max_gap_distance: float | None = None,
+    spacing: tuple[float, ...] | None = None,
 ) -> list[Track]:
     """Detect spots in `image` and link them into tracks in one call."""
+    link_sp = (
+        _normalize_track_spacing(spacing)
+        if spacing is not None
+        else _resolve_voxel_spacing(
+            image, use_calibration=bool(use_calibration), voxel_size=voxel_size
+        )
+    )
     spots = detect_spots(
         image,
         radius=radius,
@@ -1263,15 +1306,17 @@ def track_spots(
         use_calibration=use_calibration,
         voxel_size=voxel_size,
     )
-    sp = _resolve_voxel_spacing(
-        image, use_calibration=bool(use_calibration), voxel_size=voxel_size
-    )
     return link_tracks(
         spots,
         max_distance=max_distance,
         max_gap_frames=max_gap_frames,
+        max_gap_distance=max_gap_distance,
         min_track_length=min_track_length,
-        spacing=sp,
+        allow_splits=allow_splits,
+        allow_merges=allow_merges,
+        max_split_distance=max_split_distance,
+        max_merge_distance=max_merge_distance,
+        spacing=link_sp,
     )
 
 

@@ -107,15 +107,13 @@ import sys
 import time
 import types
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from pyfiji.ext.optics import OpticalQCResult
 from pyfiji.ij1 import (
     analyzer,
     color_processor,
-    executer,
     image_plus,
     image_processor,
     macro,
@@ -138,6 +136,10 @@ from pyfiji.ij1.image_plus import (
 from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
+
+if TYPE_CHECKING:
+    from pyfiji.ext.optics import OpticalQCResult
+    from pyfiji.ext.reproducibility import ProvenanceRecorder
 
 
 def _maybe_record_provenance(
@@ -168,6 +170,7 @@ def _maybe_record_provenance(
 
 __all__ = [
     "OpticalQCResult",
+    "ProvenanceRecorder",
     "active_image",
     "airy_psf",
     "analyze_morphology_3d",
@@ -177,6 +180,7 @@ __all__ = [
     "anisotropy_mil",
     "anscombe_denoise",
     "apply_chromatic_correction",
+    "apply_shift",
     "apply_tiled",
     "assign_spots_to_cells",
     "atrous_decompose_2d",
@@ -185,11 +189,13 @@ __all__ = [
     "bandpass_filter_2d",
     "batch_process",
     "bilateral_filter_2d",
+    "blend_tiles",
     "build_channel_montage",
     "build_kymograph",
     "build_plate_heatmap_svg",
     "build_qc_montage",
     "calibrate_chromatic_shift",
+    "clark_evans_index",
     "classifier_from_json",
     "classifier_to_json",
     "classify_track_motion",
@@ -201,6 +207,7 @@ __all__ = [
     "compose_ortho_view",
     "compute_dff",
     "compute_fret_efficiency",
+    "compute_fret_ratio",
     "compute_msd",
     "compute_phasor",
     "correct_bleaching",
@@ -208,7 +215,9 @@ __all__ = [
     "correct_smlm_drift",
     "correct_z_attenuation",
     "correlate_traces",
+    "costes_significance",
     "costes_threshold",
+    "cytofluorogram",
     "debug_macro",
     "deconvolve_calcium_ar1",
     "deconvolve_hyperstack",
@@ -227,9 +236,11 @@ __all__ = [
     "estimate_kymograph_velocities",
     "estimate_psf_from_beads",
     "estimate_rigid_transform",
+    "estimate_shading",
     "estimate_shift",
     "estimate_stain_vectors_macenko",
     "euler_characteristic",
+    "expand_labels",
     "export_qc_report",
     "export_report",
     "export_trackmate_xml",
@@ -266,6 +277,7 @@ __all__ = [
     "label_objects_3d",
     "labels_to_geojson",
     "labels_to_rois",
+    "li_icq",
     "line_profile",
     "link_tracks",
     "list_samples",
@@ -282,10 +294,12 @@ __all__ = [
     "mask_to_roi",
     "measure_nuc_cyto_ratio",
     "measure_objects",
+    "measure_objects_3d",
     "measure_rois",
     "median_filter_3d",
     "merge_blinking_emitters",
     "merge_channels",
+    "nearest_neighbor_distances",
     "non_local_means_2d",
     "normalize_color_reinhard",
     "normalize_stain_macenko",
@@ -337,6 +351,7 @@ __all__ = [
     "save_mrc",
     "save_nifti",
     "save_nrrd",
+    "save_numpy",
     "save_ome_tiff",
     "save_ome_zarr",
     "save_ome_zarr_labels",
@@ -355,11 +370,13 @@ __all__ = [
     "show_overlay",
     "skeletonize_2d",
     "slice_hyperstack",
+    "sphericity_3d",
     "split_channels",
     "ssmd",
     "stitch_grid",
     "structure_tensor_orientation",
     "summarize_replicates",
+    "surface_area_3d",
     "to_anndata",
     "to_dask",
     "to_dataframe",
@@ -969,15 +986,17 @@ def open_image(
         )
         return imp
 
-    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff"))
+    is_pyramidal_slide = lower.endswith((".svs", ".qptiff"))
+    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")) or is_pyramidal_slide
+    is_h5 = lower.endswith((".ims", ".h5"))
 
-    if level_int != 0 and not is_tiff:
+    if level_int != 0 and not (is_tiff or (is_h5 and not virtual)):
         if virtual:
             raise ValueError(
-                f"virtual=True with level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs; got {path_str!r}"
+                f"virtual=True with level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs/SVS/QPTIFF; got {path_str!r}"
             )
         raise ValueError(
-            f"level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs; got {path_str!r}"
+            f"level={level_int} is only supported for OME-Zarr stores, pyramidal TIFFs/SVS/QPTIFF, and Imaris (.ims) files; got {path_str!r}"
         )
 
     if virtual:
@@ -995,10 +1014,12 @@ def open_image(
 
     readers.install()
     extra_imp: ImagePlus | None
-    if is_tiff and (selected is not None or level_int != 0):
+    if is_h5:
+        extra_imp = readers.open_h5(p, level=level_int, scene=selected)
+    elif is_pyramidal_slide or (is_tiff and (selected is not None or level_int != 0)):
         extra_imp = readers.open_ome_tiff_series(p, scene=selected, level=level_int)
     else:
-        extra_imp = readers.open_extra(path_str, scene=selected)
+        extra_imp = readers.open_extra(path_str, scene=selected, level=level_int)
     if extra_imp is not None:
         _maybe_record_provenance(
             "open_image",
@@ -1106,6 +1127,8 @@ def save_ome_zarr(
 
 def run(command: str, options: str = "", imp: ImagePlus | None = None):
     """Run a registered PyFiji / ImageJ command synchronously with macro `options`."""
+    from pyfiji.ij1 import executer
+
     t0 = time.perf_counter()
     res = executer.run_with_options(command, options, imp=imp)
     _maybe_record_provenance(
@@ -2278,6 +2301,24 @@ def analyze_objects_3d(
     return labels, rows
 
 
+def measure_objects_3d(
+    labels: np.ndarray | ImagePlus,
+    intensity: np.ndarray | ImagePlus | None = None,
+    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
+    unit: str = "pixel",
+) -> list[dict[str, Any]]:
+    """Measure morphological and intensity properties of labeled 3D (or 2D) objects."""
+    from pyfiji.ext.analysis3d import measure_objects_3d as _measure_objects_3d
+
+    lbl_arr = to_numpy(labels) if isinstance(labels, ImagePlus) else np.asarray(labels)
+    int_arr = (
+        to_numpy(intensity)
+        if isinstance(intensity, ImagePlus)
+        else (None if intensity is None else np.asarray(intensity))
+    )
+    return _measure_objects_3d(lbl_arr, intensity=int_arr, spacing=spacing, unit=unit)
+
+
 def estimate_shift(
     reference: ImagePlus | np.ndarray,
     moving: ImagePlus | np.ndarray,
@@ -2289,6 +2330,19 @@ def estimate_shift(
     ref_arr = to_numpy(reference) if isinstance(reference, ImagePlus) else np.asarray(reference)
     mov_arr = to_numpy(moving) if isinstance(moving, ImagePlus) else np.asarray(moving)
     return _estimate_shift(ref_arr, mov_arr, upsample_factor=upsample_factor)
+
+
+def apply_shift(
+    arr: np.ndarray | ImagePlus,
+    shift: tuple[float, ...],
+    border_mode: str = "constant",
+    fill_value: float = 0.0,
+) -> np.ndarray:
+    """Translate a 2D or 3D array by `shift` `(dy, dx)` or `(dz, dy, dx)` via linear interpolation."""
+    from pyfiji.ext.registration import apply_shift as _apply_shift
+
+    data = to_numpy(arr) if isinstance(arr, ImagePlus) else np.asarray(arr)
+    return _apply_shift(data, shift, border_mode=border_mode, fill_value=fill_value)
 
 
 def register_stack(
@@ -2432,6 +2486,59 @@ def costes_threshold(
     )
 
 
+def costes_significance(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    psf_radius: int | Sequence[int] = 3,
+    n_randomizations: int = 50,
+    mask: Any = None,
+    seed: int = 0,
+) -> float:
+    """Test Pearson correlation significance by spatial PSF-block shuffling of `ch2`."""
+    from pyfiji.ext.colocalization import costes_significance as _costes_significance
+
+    return _costes_significance(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        psf_radius=psf_radius,
+        n_randomizations=n_randomizations,
+        mask=_unwrap_image_array(mask),
+        seed=seed,
+    )
+
+
+def li_icq(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    mask: Any = None,
+) -> float:
+    """Compute Li's Intensity Correlation Quotient (ICQ) in `[-0.5, 0.5]`."""
+    from pyfiji.ext.colocalization import li_icq as _li_icq
+
+    return _li_icq(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        mask=_unwrap_image_array(mask),
+    )
+
+
+def cytofluorogram(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    bins: int | tuple[int, int] = 256,
+    mask: Any = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute a 2D cytofluorogram intensity histogram `(hist2d, ch1_edges, ch2_edges)`."""
+    from pyfiji.ext.colocalization import cytofluorogram as _cytofluorogram
+
+    return _cytofluorogram(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        bins=bins,
+        mask=_unwrap_image_array(mask),
+    )
+
+
 def detect_spots(
     image: np.ndarray | ImagePlus,
     *,
@@ -2506,6 +2613,12 @@ def track_spots(
     channel: int | None = None,
     use_calibration: bool = True,
     voxel_size: tuple[float, float, float] | None = None,
+    allow_splits: bool = False,
+    allow_merges: bool = False,
+    max_split_distance: float | None = None,
+    max_merge_distance: float | None = None,
+    max_gap_distance: float | None = None,
+    spacing: tuple[float, ...] | None = None,
 ):
     """Detect spots in `image` and link them into tracks in one call."""
     from pyfiji.ext.tracking import track_spots as _track_spots
@@ -2524,6 +2637,12 @@ def track_spots(
         channel=channel,
         use_calibration=use_calibration,
         voxel_size=voxel_size,
+        allow_splits=allow_splits,
+        allow_merges=allow_merges,
+        max_split_distance=max_split_distance,
+        max_merge_distance=max_merge_distance,
+        max_gap_distance=max_gap_distance,
+        spacing=spacing,
     )
     _maybe_record_provenance(
         "track_spots",
@@ -2533,6 +2652,12 @@ def track_spots(
             "method": method,
             "max_distance": max_distance,
             "max_gap_frames": max_gap_frames,
+            "max_gap_distance": max_gap_distance,
+            "allow_splits": allow_splits,
+            "allow_merges": allow_merges,
+            "max_split_distance": max_split_distance,
+            "max_merge_distance": max_merge_distance,
+            "spacing": spacing,
             "channel": channel,
         },
         images=image,
@@ -2654,6 +2779,24 @@ def shading_correction(
     return res
 
 
+def estimate_shading(
+    stack_or_image: np.ndarray | ImagePlus,
+    *,
+    poly_order: int | None = 2,
+    darkfield: np.ndarray | float | int | None = None,
+    percentile: float | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Estimate `(flatfield, darkfield)` from a 2D image, 3D stack, or `ImagePlus`."""
+    from pyfiji.ext.deconvolution import estimate_shading as _estimate_shading
+
+    return _estimate_shading(
+        stack_or_image,
+        poly_order=poly_order,
+        darkfield=darkfield,
+        percentile=percentile,
+    )
+
+
 def save_nifti(
     imp_or_arr: ImagePlus | np.ndarray,
     path: str | os.PathLike[str],
@@ -2691,6 +2834,25 @@ def save_nrrd(
 
     out = _save_nrrd(imp_or_arr, path, encoding=encoding)
     _maybe_record_provenance("save_nrrd", params={"encoding": encoding}, outputs={"path": str(out)}, images=imp_or_arr)
+    return out
+
+
+def save_numpy(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    compressed: bool = False,
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as `.npy` or `.npz` (optionally compressed)."""
+    from pyfiji.ext.writers import save_numpy as _save_numpy
+
+    out = _save_numpy(imp_or_arr, path, compressed=compressed)
+    _maybe_record_provenance(
+        "save_numpy",
+        params={"compressed": bool(compressed)},
+        outputs={"path": str(out)},
+        images=imp_or_arr,
+    )
     return out
 
 
@@ -2919,6 +3081,24 @@ def analyze_morphology_3d(
     return _analyze_morphology_3d(labels, intensity=intensity, voxel_size=voxel_size)
 
 
+def surface_area_3d(
+    mask_or_labels: np.ndarray | ImagePlus,
+    *,
+    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+) -> float | dict[int, float]:
+    """Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels."""
+    from pyfiji.ext.morphology3d import surface_area_3d as _surface_area_3d
+
+    return _surface_area_3d(mask_or_labels, voxel_size=voxel_size)
+
+
+def sphericity_3d(volume: float, surface_area: float) -> float:
+    """Compute Wadell 3D sphericity `(pi^(1/3) * (6*V)^(2/3)) / S` clamped to `[0.0, 1.0]`."""
+    from pyfiji.ext.morphology3d import sphericity_3d as _sphericity_3d
+
+    return _sphericity_3d(volume, surface_area)
+
+
 def unmix_spectral(
     stack: np.ndarray | ImagePlus,
     mixing_matrix: Any,
@@ -2983,6 +3163,28 @@ def compute_fret_efficiency(
     )
 
 
+def compute_fret_ratio(
+    donor: np.ndarray | ImagePlus,
+    acceptor: np.ndarray | ImagePlus,
+    *,
+    mask: Any = None,
+    background_donor: float = 0.0,
+    background_acceptor: float = 0.0,
+    epsilon: float = 1e-9,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Compute background-subtracted acceptor/donor FRET ratio map and summary statistics."""
+    from pyfiji.ext.spectral import compute_fret_ratio as _compute_fret_ratio
+
+    return _compute_fret_ratio(
+        donor,
+        acceptor,
+        mask=mask,
+        background_donor=background_donor,
+        background_acceptor=background_acceptor,
+        epsilon=epsilon,
+    )
+
+
 def fit_frap_recovery(
     times: Sequence[float] | np.ndarray,
     intensities: Sequence[float] | np.ndarray,
@@ -3032,6 +3234,19 @@ def stitch_grid(
         elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
     return res
+
+
+def blend_tiles(
+    tiles: Any,
+    positions: Any,
+    *,
+    blend: str = "linear",
+    fill_value: float = 0.0,
+) -> np.ndarray:
+    """Composite 2D, `(H, W, C)`, or `(C, H, W)` tiles into a unified mosaic canvas."""
+    from pyfiji.ext.stitching import blend_tiles as _blend_tiles
+
+    return _blend_tiles(tiles, positions, blend=blend, fill_value=fill_value)
 
 
 def estimate_rigid_transform(
@@ -3231,6 +3446,18 @@ def segment_cytoplasm(
     return res
 
 
+def expand_labels(
+    labels: ImagePlus | np.ndarray,
+    *,
+    distance: float = 5.0,
+    mask: ImagePlus | np.ndarray | None = None,
+) -> np.ndarray:
+    """Expand labeled regions outward by exact Euclidean Voronoi up to `distance`."""
+    from pyfiji.ext.segmentation import expand_labels as _expand_labels
+
+    return _expand_labels(labels, distance=distance, mask=mask)
+
+
 def measure_nuc_cyto_ratio(
     signal_image: ImagePlus | np.ndarray,
     nuclei_labels: ImagePlus | np.ndarray,
@@ -3283,6 +3510,26 @@ def ripley_k(
     from pyfiji.ext.segmentation import ripley_k as _ripley_k
 
     return _ripley_k(points, radii, bounds=bounds)
+
+
+def nearest_neighbor_distances(points: np.ndarray) -> np.ndarray:
+    """Compute exact Euclidean nearest-neighbor distance for each `(y, x)` point."""
+    from pyfiji.ext.segmentation import (
+        nearest_neighbor_distances as _nearest_neighbor_distances,
+    )
+
+    return _nearest_neighbor_distances(points)
+
+
+def clark_evans_index(
+    points: np.ndarray,
+    *,
+    bounds: tuple[float, float, float, float],
+) -> float:
+    """Compute Clark-Evans aggregation index `R` with Donnelly finite-window correction."""
+    from pyfiji.ext.segmentation import clark_evans_index as _clark_evans_index
+
+    return _clark_evans_index(points, bounds=bounds)
 
 
 def run_pipeline(
@@ -5787,6 +6034,26 @@ def _ensure_display_installed() -> None:
     install_fn = getattr(mod, "install", None)
     if callable(install_fn):
         install_fn()
+
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "OpticalQCResult": ("pyfiji.ext.optics", "OpticalQCResult"),
+    "ProvenanceRecorder": ("pyfiji.ext.reproducibility", "ProvenanceRecorder"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    target = _LAZY_EXPORTS.get(name)
+    if target is not None:
+        mod_name, attr_name = target
+        val = getattr(importlib.import_module(mod_name), attr_name)
+        globals()[name] = val
+        return val
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
 
 
 _SKIP_IJ_UNWRAP = frozenset({"run_fiji_python", "register_python_extensions"})

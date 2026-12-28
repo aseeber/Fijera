@@ -98,6 +98,7 @@ FIJI_PLUGIN_TO_API: dict[str, str] = {
 #: beats `.tif` and `.nii.gz` beats `.gz`.
 CORE_EXTENSIONS = (
     ".ome.tif", ".ome.tiff", ".tif", ".tiff",
+    ".svs", ".qptiff", ".lsm",
     ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp",
     ".pgm", ".ppm", ".pbm",
     ".fits", ".dcm", ".dicom", ".avi",
@@ -107,13 +108,21 @@ CORE_EXTENSIONS = (
 
 #: Proprietary slide/microscope formats with no Fijera reader and no optional package
 #: that would add one. Bio-Formats reads these in Fiji; nothing here does.
-UNSUPPORTED_EXTENSIONS = (".vsi", ".oir", ".ims", ".svs", ".ndpi", ".lsm", ".sld")
+UNSUPPORTED_EXTENSIONS = (".vsi", ".oir", ".ndpi", ".sld")
 
 #: Optional modules for each vendor extension, in reader preference order.
 _VENDOR_BACKENDS = {
     ".nd2": ("nd2",),
     ".czi": ("pylibCZIrw.czi", "czifile"),
     ".lif": ("readlif",),
+    ".ims": ("h5py",),
+    ".h5": ("h5py",),
+}
+
+#: Optional pip extra name for extensions whose backend lives outside `fijera[formats]`.
+_VENDOR_EXTRAS = {
+    ".ims": "science",
+    ".h5": "science",
 }
 
 #: OME-Zarr stores have a built-in pure-Python reader and writer (`ext/readers.py`,
@@ -255,10 +264,11 @@ def _classify_extension(ext: str | None, path: str) -> tuple[str, str]:
                     f"{ext} is read by pyfiji.ext.readers via the installed {package!r} package",
                 )
         packages = " or ".join(repr(module.partition(".")[0]) for module in backends)
+        extra = _VENDOR_EXTRAS.get(ext, "formats")
         return (
             "needs_extra",
             f"{ext} needs the optional {packages} package: "
-            'pip install "fijera[formats]"',
+            f'pip install "fijera[{extra}]"',
         )
     if ext in UNSUPPORTED_EXTENSIONS:
         return (

@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **216** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **231** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -10,21 +10,21 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 
 ## Domain Index
 
-- [Session, I/O & Metadata](#session-io-metadata) (13)
+- [Session, I/O & Metadata](#session-io-metadata) (14)
 - [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (11)
 - [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (21)
-- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (15)
+- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (16)
 - [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
-- [Colocalization](#colocalization) (6)
-- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (11)
+- [Colocalization](#colocalization) (9)
+- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (12)
 - [Spot Detection & Tracking](#spot-detection-tracking) (12)
-- [3D Morphology, Filtering & Object Analysis](#3d-morphology-filtering-object-analysis) (14)
+- [3D Morphology, Filtering & Object Analysis](#3d-morphology-filtering-object-analysis) (17)
 - [3D Volumes, Resampling & Projections](#3d-volumes-resampling-projections) (7)
-- [Spectral Unmixing, FRET & Kinetics](#spectral-unmixing-fret-kinetics) (5)
-- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (7)
+- [Spectral Unmixing, FRET & Kinetics](#spectral-unmixing-fret-kinetics) (6)
+- [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (9)
 - [Optical Flow, PIV & Elastic Registration](#optical-flow-piv-elastic-registration) (7)
 - [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (5)
-- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (10)
+- [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (13)
 - [High-Content Assay QC & Dose-Response](#high-content-assay-qc-dose-response) (6)
 - [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (6)
 - [Kymographs, Profiling & Fiber Orientation](#kymographs-profiling-fiber-orientation) (6)
@@ -126,6 +126,14 @@ api.save_nrrd(imp_or_arr: ImagePlus | np.ndarray, path: str | os.PathLike[str], 
 ```
 
 Save an `ImagePlus` or NumPy array as an NRRD (`NRRD0004`, `.nrrd`) file.
+
+### `save_numpy`
+
+```python
+api.save_numpy(imp_or_arr: ImagePlus | np.ndarray, path: str | os.PathLike[str], *, compressed: bool = False) -> pathlib.Path
+```
+
+Save an `ImagePlus` or NumPy array as `.npy` or `.npz` (optionally compressed).
 
 ### `batch_process`
 
@@ -483,6 +491,14 @@ api.record_provenance(title: str = 'Fijera Analysis', *, steps: Iterable[str | M
 
 Return a provenance context manager that records `api.*` calls and emits reproducibility bundles.
 
+### `ProvenanceRecorder`
+
+```python
+api.ProvenanceRecorder(title: str = 'Fijera Analysis', *, steps: Iterable[str | Mapping[str, Any]] | None = None, report_path: str | os.PathLike[str] | None = None, methods_path: str | os.PathLike[str] | None = None, clock: Callable[[], datetime.datetime] | None = None) -> None
+```
+
+Context-managed provenance recorder for QUAREP-LiMi steps and images.
+
 ### `session_info`
 
 ```python
@@ -635,6 +651,30 @@ api.costes_threshold(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, m
 
 Estimate Costes (2004) automatic thresholds `(t1, t2, slope, intercept)`.
 
+### `costes_significance`
+
+```python
+api.costes_significance(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, psf_radius: int | Sequence[int] = 3, n_randomizations: int = 50, mask: Any = None, seed: int = 0) -> float
+```
+
+Test Pearson correlation significance by spatial PSF-block shuffling of `ch2`.
+
+### `li_icq`
+
+```python
+api.li_icq(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, mask: Any = None) -> float
+```
+
+Compute Li's Intensity Correlation Quotient (ICQ) in `[-0.5, 0.5]`.
+
+### `cytofluorogram`
+
+```python
+api.cytofluorogram(ch1: ImagePlus | np.ndarray, ch2: ImagePlus | np.ndarray, bins: int | tuple[int, int] = 256, mask: Any = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]
+```
+
+Compute a 2D cytofluorogram intensity histogram `(hist2d, ch1_edges, ch2_edges)`.
+
 ### `colocalize_by_label`
 
 ```python
@@ -694,6 +734,14 @@ api.shading_correction(image: np.ndarray | ImagePlus, *, flatfield: np.ndarray |
 ```
 
 Correct uneven illumination by darkfield subtraction and flatfield division.
+
+### `estimate_shading`
+
+```python
+api.estimate_shading(stack_or_image: np.ndarray | ImagePlus, *, poly_order: int | None = 2, darkfield: np.ndarray | float | int | None = None, percentile: float | None = None) -> tuple[np.ndarray, np.ndarray]
+```
+
+Estimate `(flatfield, darkfield)` from a 2D image, 3D stack, or `ImagePlus`.
 
 ### `OpticalQCResult`
 
@@ -766,7 +814,7 @@ Link detected `Spot`s across frames into optimal `Track` trajectories.
 ### `track_spots`
 
 ```python
-api.track_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', max_distance: float = 10.0, max_gap_frames: int = 0, min_track_length: int = 2, subpixel: bool = True, is_3d: bool = False, channel: int | None = None, use_calibration: bool = True, voxel_size: tuple[float, float, float] | None = None)
+api.track_spots(image: np.ndarray | ImagePlus, *, radius: float = 2.0, threshold: float = 0.0, method: str = 'log', max_distance: float = 10.0, max_gap_frames: int = 0, min_track_length: int = 2, subpixel: bool = True, is_3d: bool = False, channel: int | None = None, use_calibration: bool = True, voxel_size: tuple[float, float, float] | None = None, allow_splits: bool = False, allow_merges: bool = False, max_split_distance: float | None = None, max_merge_distance: float | None = None, max_gap_distance: float | None = None, spacing: tuple[float, ...] | None = None)
 ```
 
 Detect spots in `image` and link them into tracks in one call.
@@ -951,6 +999,22 @@ api.analyze_morphology_3d(labels: np.ndarray | ImagePlus, intensity: np.ndarray 
 
 Compute 3D morphological and intensity descriptors for each positive label.
 
+### `surface_area_3d`
+
+```python
+api.surface_area_3d(mask_or_labels: np.ndarray | ImagePlus, *, voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0)) -> float | dict[int, float]
+```
+
+Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels.
+
+### `sphericity_3d`
+
+```python
+api.sphericity_3d(volume: float, surface_area: float) -> float
+```
+
+Compute Wadell 3D sphericity `(pi^(1/3) * (6*V)^(2/3)) / S` clamped to `[0.0, 1.0]`.
+
 ### `analyze_objects_3d`
 
 ```python
@@ -958,6 +1022,14 @@ api.analyze_objects_3d(mask: ImagePlus | np.ndarray, intensity: ImagePlus | np.n
 ```
 
 Segment and measure 3D/2D objects, returning `(labels, rows)`.
+
+### `measure_objects_3d`
+
+```python
+api.measure_objects_3d(labels: np.ndarray | ImagePlus, intensity: np.ndarray | ImagePlus | None = None, spacing: tuple[float, ...] = (1.0, 1.0, 1.0), unit: str = 'pixel') -> list[dict[str, Any]]
+```
+
+Measure morphological and intensity properties of labeled 3D (or 2D) objects.
 
 ## 3D Volumes, Resampling & Projections
 
@@ -1047,6 +1119,14 @@ api.compute_fret_efficiency(channel_a: np.ndarray | ImagePlus, channel_b: np.nda
 
 Compute pixel-wise FRET efficiency map and summary stats.
 
+### `compute_fret_ratio`
+
+```python
+api.compute_fret_ratio(donor: np.ndarray | ImagePlus, acceptor: np.ndarray | ImagePlus, *, mask: Any = None, background_donor: float = 0.0, background_acceptor: float = 0.0, epsilon: float = 1e-09) -> tuple[np.ndarray, dict[str, float]]
+```
+
+Compute background-subtracted acceptor/donor FRET ratio map and summary statistics.
+
 ### `fit_frap_recovery`
 
 ```python
@@ -1075,6 +1155,14 @@ api.stitch_grid(tile_grid: Sequence[Sequence[Any]], *, overlap: float = 0.15, co
 
 Stitch a 2D grid `tile_grid[r][c]` of NumPy arrays or `ImagePlus` tiles.
 
+### `blend_tiles`
+
+```python
+api.blend_tiles(tiles: Any, positions: Any, *, blend: str = 'linear', fill_value: float = 0.0) -> np.ndarray
+```
+
+Composite 2D, `(H, W, C)`, or `(C, H, W)` tiles into a unified mosaic canvas.
+
 ### `estimate_shift`
 
 ```python
@@ -1082,6 +1170,14 @@ api.estimate_shift(reference: ImagePlus | np.ndarray, moving: ImagePlus | np.nda
 ```
 
 Estimate subpixel translation `(dy, dx)` or `(dz, dy, dx)` aligning `moving` to `reference`.
+
+### `apply_shift`
+
+```python
+api.apply_shift(arr: np.ndarray | ImagePlus, shift: tuple[float, ...], border_mode: str = 'constant', fill_value: float = 0.0) -> np.ndarray
+```
+
+Translate a 2D or 3D array by `shift` `(dy, dx)` or `(dz, dy, dx)` via linear interpolation.
 
 ### `estimate_rigid_transform`
 
@@ -1247,6 +1343,14 @@ api.segment_cytoplasm(nuclei_labels: ImagePlus | np.ndarray, cyto_image: ImagePl
 
 Partition cytoplasm around segmented nuclei using Voronoi or watershed expansion.
 
+### `expand_labels`
+
+```python
+api.expand_labels(labels: ImagePlus | np.ndarray, *, distance: float = 5.0, mask: ImagePlus | np.ndarray | None = None) -> np.ndarray
+```
+
+Expand labeled regions outward by exact Euclidean Voronoi up to `distance`.
+
 ### `measure_nuc_cyto_ratio`
 
 ```python
@@ -1270,6 +1374,22 @@ api.ripley_k(points: np.ndarray, radii: Sequence[float] | np.ndarray, *, bounds:
 ```
 
 Compute border-corrected Ripley's `K(r)` and Besag's `L(r) - r`.
+
+### `nearest_neighbor_distances`
+
+```python
+api.nearest_neighbor_distances(points: np.ndarray) -> np.ndarray
+```
+
+Compute exact Euclidean nearest-neighbor distance for each `(y, x)` point.
+
+### `clark_evans_index`
+
+```python
+api.clark_evans_index(points: np.ndarray, *, bounds: tuple[float, float, float, float]) -> float
+```
+
+Compute Clark-Evans aggregation index `R` with Donnelly finite-window correction.
 
 ### `ripley_k_cross`
 
