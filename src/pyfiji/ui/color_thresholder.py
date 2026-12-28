@@ -6,6 +6,7 @@ caller calls `show()` when displaying interactively.
 """
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
@@ -39,15 +40,28 @@ class BandPlot(QWidget):
         super().__init__(parent)
         self.model = model
         self.setFixedSize(self.WIDTH + 1, self.HEIGHT + 1)      # :1428, :1434
+        theme.subscribe(self.apply_theme)
+
+    def apply_theme(self, _spec=None) -> None:
+        """Repaint the band plot when the live theme changes."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            self.update()
+        except RuntimeError:
+            pass
 
     def paintEvent(self, event) -> None:                         # :1532-1559
         del event
         painter = QPainter(self)
         spec = theme.current_theme()
+        is_dark = spec.name == "dark"
         hist = self.model.histogram
         active = hist is not None and self.model.hmax > 0
         if active:
-            painter.fillRect(0, 0, self.WIDTH, self.HEIGHT, QColor(140, 152, 144))  # :1539-1540
+            bg = QColor(*spec.hist_plot_bg) if is_dark else QColor(140, 152, 144)
+            cap = QColor(*spec.hist_plot_fg) if is_dark else QColor(0, 0, 0)
+            painter.fillRect(0, 0, self.WIDTH, self.HEIGHT, bg)  # :1539-1540
             h_colors = self.model.h_colors
             hmax = self.model.hmax
             for i in range(self.WIDTH):                          # :1541-1547
@@ -56,15 +70,16 @@ class BandPlot(QWidget):
                     painter.setPen(QColor(r, g, b))
                 h_hist = self.HEIGHT - int(self.HEIGHT * int(hist[i]) / hmax) - 6
                 painter.drawLine(i, self.HEIGHT, i, h_hist)
-                painter.setPen(QColor(0, 0, 0))
+                painter.setPen(cap)
                 painter.drawLine(i, h_hist, i, h_hist)
         else:
             painter.fillRect(0, 0, self.WIDTH, self.HEIGHT,
                              QColor(*spec.hist_plot_bg))         # :1552-1553
-        # The active backdrop is a mid grey-green in both themes, where black is the
-        # legible ink; only the empty state sits on the theme's own background.
-        painter.setPen(QColor(*spec.hist_plot_fg) if not active
-                       else QColor(0, 0, 0))                     # :1555-1558
+        # In Light mode, active keeps IJ1's mid grey-green backdrop + black ink;
+        # in Dark mode both active and empty use the dark plot surface + light ink.
+        outline = (QColor(*spec.hist_plot_fg) if (not active or is_dark)
+                   else QColor(0, 0, 0))                         # :1555-1558
+        painter.setPen(outline)
         painter.drawLine(0, self.HEIGHT - 6, 256, self.HEIGHT - 6)
         painter.drawRect(0, 0, self.WIDTH, self.HEIGHT)
         painter.drawRect(
@@ -199,6 +214,20 @@ class ColorThresholderPanel(QWidget):
 
         self._wire_signals()
         self.sync_from_model()
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
+
+    def apply_theme(self, _spec=None) -> None:
+        """Repaint plots and controls when the application theme switches."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            for plot_w in (self.plot, self.splot, self.bplot):
+                if shiboken6.isValid(plot_w):
+                    plot_w.update()
+            self.update()
+        except RuntimeError:
+            pass
 
     def _make_slider(self) -> QSlider:
         slider = QSlider(Qt.Horizontal, self)
@@ -380,6 +409,8 @@ class ColorThresholderWindow(PlugInFrame):
         layout.addWidget(self.panel)
         self.adjustSize()
         self._center()
+        theme.subscribe(self.apply_theme)
+        self.apply_theme(theme.current_theme())
         if self.model.check_image():
             imp = WindowManager.current_image
             if imp is not None:
@@ -411,7 +442,25 @@ class ColorThresholderWindow(PlugInFrame):
             self.model.filtered_enabled = True
             self.panel.sync_from_model()
 
+    def apply_theme(self, spec=None) -> None:
+        """Repaint window and nested `BandPlot`s on live theme switch."""
+        try:
+            if not shiboken6.isValid(self):
+                return
+            active = theme.current_theme() if spec is None else spec
+            if shiboken6.isValid(self.panel):
+                self.panel.apply_theme(active)
+            self.update()
+        except RuntimeError:
+            pass
+
     def close(self) -> None:
+        theme.unsubscribe(self.apply_theme)
+        if shiboken6.isValid(self.panel):
+            theme.unsubscribe(self.panel.apply_theme)
+            for plot_w in (self.panel.plot, self.panel.splot, self.panel.bplot):
+                if shiboken6.isValid(plot_w):
+                    theme.unsubscribe(plot_w.apply_theme)
         super().close()
         self.model.close()
 

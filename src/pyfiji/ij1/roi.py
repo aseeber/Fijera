@@ -3261,18 +3261,9 @@ def _rounded_rect_points(x: float, y: float, w: float, h: float,
 
 def _draw_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
                              arc_w: int, arc_h: int) -> None:
-    """`Graphics.drawRoundRect`, using painter hook, QtPainter, or polygon fallback."""
+    """`Graphics.drawRoundRect`, using painter hook or polygon fallback."""
     if hasattr(p, "draw_round_rect"):
         p.draw_round_rect(sx, sy, sw, sh, arc_w, arc_h)
-    elif hasattr(p, "qp"):
-        from PySide6.QtCore import QRectF
-
-        p._stroke(
-            lambda: p._outline(lambda: p.qp.drawRoundedRect(
-                QRectF(sx + 0.5, sy + 0.5, sw, sh), arc_w / 2.0, arc_h / 2.0)),
-            lambda: p._outline(lambda: p.qp.drawRoundedRect(
-                sx, sy, sw, sh, arc_w / 2.0, arc_h / 2.0)),
-        )
     else:
         xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
         p.draw_polygon(list(zip(xs, ys, strict=False)))
@@ -3280,18 +3271,9 @@ def _draw_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
 
 def _fill_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
                              arc_w: int, arc_h: int) -> None:
-    """`Graphics.fillRoundRect`, using painter hook, QtPainter, or polygon fallback."""
+    """`Graphics.fillRoundRect`, using painter hook or polygon fallback."""
     if hasattr(p, "fill_round_rect"):
         p.fill_round_rect(sx, sy, sw, sh, arc_w, arc_h)
-    elif hasattr(p, "qp"):
-        from PySide6.QtCore import QRectF, Qt
-
-        old_pen = p.qp.pen()
-        p.qp.setPen(Qt.NoPen)
-        try:
-            p.qp.drawRoundedRect(QRectF(sx, sy, sw, sh), arc_w / 2.0, arc_h / 2.0)
-        finally:
-            p.qp.setPen(old_pen)
     else:
         xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
         p.fill_polygon(list(zip(xs, ys, strict=False)))

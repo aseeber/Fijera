@@ -101,6 +101,8 @@ whether that was a reading or an oversight — and every one of them is now read
 """
 from __future__ import annotations
 
+import sys
+
 from pyfiji.ij1 import window_manager
 from pyfiji.ij1.ij import IJ, current_memory, d2s, max_memory
 from pyfiji.ij1.window_manager import WindowManager
@@ -155,6 +157,28 @@ instance = None
 #: with no arguments and returning the window. No argument because `IJ_Props.txt` utilities06
 #: is a bare class name and a click carries no initial state.
 show_listener = None
+
+#: Optional UI seam returning `(background_rgb, foreground_rgb)` for the active theme
+#: (ADR 0002 — Layer A never imports `pyfiji.ui`). When unset (headless / classic light),
+#: falls back to IJ1's white `(255, 255, 255)` background and black `(0, 0, 0)` ink so
+#: light-mode pixels stay byte-for-byte identical.
+theme_colors_listener = None
+
+
+def _plot_colors() -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """Return `(bg_rgb, fg_rgb)` for the active theme; light/headless is white/black."""
+    if theme_colors_listener is not None:
+        pair = theme_colors_listener()
+        if pair is not None:
+            return pair
+    theme_mod = sys.modules.get("pyfiji.ui.theme")
+    if theme_mod is not None:
+        current = getattr(theme_mod, "current_theme", None)
+        if callable(current):
+            spec = current()
+            if getattr(spec, "name", "light") != "light":
+                return spec.hist_plot_bg, spec.hist_plot_fg
+    return (255, 255, 255), (0, 0, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -318,9 +342,10 @@ class MemoryMonitor:
         self.max_memory = max_memory()                             # :25
         self.done = False                                          # :26
 
+        bg, _fg = _plot_colors()
         self.g = RasterPainter(WIDTH, HEIGHT)                      # :48-49
         self.g.set_text_antialias(True)                            # :50
-        self.g.set_color((255, 255, 255))                          # :51
+        self.g.set_color(bg)                                       # :51
         self.g.fill_rect(0, 0, WIDTH, HEIGHT)                      # :52
         self.g.set_font(FONT_SIZE)                                 # :53
 
@@ -398,7 +423,8 @@ class MemoryMonitor:
         if self.max_memory > 0:                                    # :75
             percent = self.value * 100 // self.max_memory          # :76
             s += " (" + ("<1" if percent < 1.0 else d2s(percent, 0)) + "%)"   # :77
-        self.g.set_color((0, 0, 0))
+        _bg, fg = _plot_colors()
+        self.g.set_color(fg)
         self.g.draw_string(s, 2, TEXT_BASELINE)                    # :79
         images = str(WindowManager.get_image_count())              # :80
         images_x = WIDTH - (5 + len(images) * ASSUMED_CHAR_WIDTH)  # :81
@@ -459,9 +485,10 @@ class MemoryMonitor:
         index2 = self.index + 1                                    # :96
         if index2 == len(self.mem):                                # :97
             index2 = 0
-        self.g.set_color((255, 255, 255))                          # :98
+        bg, fg = _plot_colors()
+        self.g.set_color(bg)                                       # :98
         self.g.fill_rect(0, 0, WIDTH, HEIGHT)                      # :99
-        self.g.set_color((0, 0, 0))                                # :100
+        self.g.set_color(fg)                                       # :100
         scale = HEIGHT / self.max                                  # :101
         x1 = 0                                                     # :102
         y1 = HEIGHT - int(self.mem[index2] * scale)                # :103
