@@ -1,8 +1,9 @@
 """NOT A TRANSCRIPTION — Fiji-style camelCase compatibility shim for ``ij.plugin.filter``.
 
 Exposes ``PlugInFilter``, ``ParticleAnalyzer``, ``Analyzer``, ``GaussianBlur``,
-``RankFilters``, ``EDM``, ``MaximumFinder``, ``BackgroundSubtracter``, and
-``Convolver`` with the argument order and names Jython scripts written against
+``RankFilters``, ``EDM``, ``MaximumFinder``, ``BackgroundSubtracter``, ``Convolver``,
+``ThresholdToSelection``, ``Filler``, ``Rotator``, ``Translator``, ``Filters``, and
+``Binary`` with the argument order and names Jython scripts written against
 ImageJ 1.x use, delegating every call straight to the matching ``pyfiji.ij1``
 module. No ImageJ logic is copied here: the constants are re-exported bindings
 and the methods are one-line delegations.
@@ -11,13 +12,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from ij._wrap import _Wrapper, unwrap, wrap_imp, wrap_results_table
+from ij._wrap import _Wrapper, unwrap, wrap_imp, wrap_results_table, wrap_roi
 from ij.measure import Measurements
 from pyfiji.ij1 import (
     analyzer as _ij1_analyzer,
     background_subtracter as _ij1_bs,
+    binary as _ij1_binary,
     convolver as _ij1_convolver,
     edm as _ij1_edm,
+    filler as _ij1_filler,
+    filters as _ij1_filters,
     gaussian_blur as _ij1_gb,
     image_plus as _ij1_ip,
     image_processor as _ij1_iproc,
@@ -25,6 +29,9 @@ from pyfiji.ij1 import (
     particle_analyzer as _ij1_pa,
     plugin_filter as _ij1_pf,
     rank_filters as _ij1_rank,
+    rotator as _ij1_rotator,
+    threshold_to_selection as _ij1_tts,
+    translator as _ij1_translator,
 )
 
 _NO_THRESHOLD = _ij1_mf.NO_THRESHOLD
@@ -498,6 +505,141 @@ class Convolver(_Wrapper):
         return _ij1_convolver.get_scale(kernel)
 
 
+class _TtsRun:
+    """Support both static ``ThresholdToSelection.run(imp)`` and instance ``run(ip)``."""
+
+    def __get__(self, obj: Any, owner: Any = None):
+        if obj is None:
+            def _static_run(imp: Any) -> Any:
+                return wrap_roi(_ij1_tts.run(unwrap(imp)))
+
+            return _static_run
+
+        def _inst_run(ip_or_imp: Any) -> Any:
+            inner = unwrap(ip_or_imp)
+            if isinstance(inner, _ij1_ip.ImagePlus):
+                return wrap_roi(_ij1_tts.run(inner))
+            return obj._inner.run(inner)
+
+        return _inst_run
+
+
+class ThresholdToSelection(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.threshold_to_selection.ThresholdToSelection``."""
+
+    run = _TtsRun()
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_tts.ThresholdToSelection())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def convert(
+        self,
+        ip: Any,
+        minThreshold: float | None = None,
+        maxThreshold: float | None = None,
+    ) -> Any:
+        if minThreshold is None and hasattr(ip, "getMinThreshold"):
+            minThreshold = ip.getMinThreshold()
+        if maxThreshold is None and hasattr(ip, "getMaxThreshold"):
+            maxThreshold = ip.getMaxThreshold()
+        if minThreshold is None or maxThreshold is None:
+            raise ValueError("ThresholdToSelection.convert requires a thresholded processor")
+        return wrap_roi(self._inner.convert(unwrap(ip), minThreshold, maxThreshold))
+
+    def setShowStatus(self, showStatus: bool) -> None:
+        self._inner.set_show_status(bool(showStatus))
+
+
+class Filler(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.filler.Filler``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_filler.Filler())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+
+class Rotator(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.rotator.Rotator``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_rotator.Rotator())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+    @staticmethod
+    def getAngle() -> float:
+        return float(_ij1_rotator.Rotator.get_angle())
+
+
+class Translator(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.translator.Translator``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_translator.Translator())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+
+class Filters(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.filters.Filters``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_filters.Filters())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+    @staticmethod
+    def getSD() -> float:
+        return float(_ij1_filters.get_sd())
+
+    @staticmethod
+    def setSD(value: float) -> None:
+        _ij1_filters.set_sd(float(value))
+
+
+class Binary(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.binary.Binary``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_binary.Binary())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+
 #: ImageJ's ``ImageProcessor.NO_THRESHOLD``, the sentinel ``findMaxima`` defaults to.
 NO_THRESHOLD = _NO_THRESHOLD
 
@@ -505,12 +647,18 @@ __all__ = [
     "EDM",
     "Analyzer",
     "BackgroundSubtracter",
+    "Binary",
     "Convolver",
+    "Filler",
+    "Filters",
     "GaussianBlur",
     "MaximumFinder",
     "Measurements",
     "ParticleAnalyzer",
     "PlugInFilter",
     "RankFilters",
+    "Rotator",
+    "ThresholdToSelection",
+    "Translator",
     "wrap_plane",
 ]

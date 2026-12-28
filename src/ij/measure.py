@@ -1,8 +1,8 @@
 """NOT A TRANSCRIPTION — Fiji-style camelCase compatibility shim for ``ij.measure``.
 
-Exposes ``ResultsTable``, ``Measurements``, and ``Calibration`` delegating directly to
-``pyfiji.ij1.results_table``, ``pyfiji.ij1.measurements``, ``pyfiji.ij1.analyzer``, and
-``pyfiji.ij1.calibration``.
+Exposes ``ResultsTable``, ``Measurements``, ``Calibration``, and ``CurveFitter``
+delegating directly to ``pyfiji.ij1.results_table``, ``pyfiji.ij1.measurements``,
+``pyfiji.ij1.analyzer``, ``pyfiji.ij1.calibration``, and ``pyfiji.ij1.curve_fitter``.
 """
 from __future__ import annotations
 
@@ -13,8 +13,11 @@ from ij._wrap import _Wrapper, unwrap, wrap_results_table
 from pyfiji.ij1 import (
     analyzer as _ij1_analyzer,
     calibration as _ij1_calibration,
+    curve_fitter as _ij1_cf,
+    ij as _ij1_ij_mod,
     measurements as _ij1_measurements,
     results_table as _ij1_rt,
+    text_window as _ij1_tw,
 )
 
 
@@ -145,7 +148,9 @@ class ResultsTable(_Wrapper):
             return self._inner.get_value(column, row)
         return self._inner.get_value_as_double(column, row)
 
-    def getValueAsDouble(self, column: int, row: int) -> float:
+    def getValueAsDouble(self, column: str | int, row: int) -> float:
+        if isinstance(column, str):
+            return self._inner.get_value(column, row)
         return self._inner.get_value_as_double(column, row)
 
     def getStringValue(self, column: str | int, row: int) -> str:
@@ -202,7 +207,33 @@ class ResultsTable(_Wrapper):
         self._inner.reset()
 
     def show(self, window_title: str = "Results") -> None:
-        self._inner.show(window_title)
+        title = "Results" if window_title is None else str(window_title)
+        if title == "Results":
+            if _ij1_ij_mod.IJ.get_text_panel() is None:
+                self._inner.title = title
+                if self._inner is not _ij1_analyzer.get_results_table():
+                    _ij1_analyzer.set_results_table(self._inner)
+                return
+            self._inner.show(title)
+            return
+        if _ij1_tw.show_listener is None:
+            from ij.text import TextWindow
+            from pyfiji.ij1.window_manager import WindowManager
+
+            self._inner.title = title
+            existing = WindowManager.get_window(title)
+            if existing is not None and hasattr(existing, "get_text_panel"):
+                tp = existing.get_text_panel()
+                tp.set_column_headings(self._inner.get_column_headings())
+                tp.clear()
+            else:
+                tw = TextWindow(title, self._inner.get_column_headings(), [], 400, 300)
+                tp = tw._inner.get_text_panel()
+            tp.set_results_table(self._inner.clone())
+            for r in range(self._inner.size()):
+                tp.append_without_update(self._inner.get_row_as_string(r))
+            return
+        self._inner.show(title)
 
     def save(self, path: str | os.PathLike[str]) -> bool:
         return self._inner.save(os.fspath(path))
@@ -413,4 +444,137 @@ class Calibration(_Wrapper):
         return self._inner.equals(unwrap(cal))
 
 
-__all__ = ["Calibration", "Measurements", "ResultsTable"]
+class CurveFitter(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.curve_fitter.CurveFitter``."""
+
+    STRAIGHT_LINE = _ij1_cf.STRAIGHT_LINE
+    POLY2 = _ij1_cf.POLY2
+    POLY3 = _ij1_cf.POLY3
+    POLY4 = _ij1_cf.POLY4
+    EXPONENTIAL = _ij1_cf.EXPONENTIAL
+    POWER = _ij1_cf.POWER
+    LOG = _ij1_cf.LOG
+    RODBARD = _ij1_cf.RODBARD
+    GAMMA_VARIATE = _ij1_cf.GAMMA_VARIATE
+    LOG2 = _ij1_cf.LOG2
+    RODBARD2 = _ij1_cf.RODBARD2
+    EXP_WITH_OFFSET = _ij1_cf.EXP_WITH_OFFSET
+    GAUSSIAN = _ij1_cf.GAUSSIAN
+    EXP_RECOVERY = _ij1_cf.EXP_RECOVERY
+    INV_RODBARD = _ij1_cf.INV_RODBARD
+    EXP_REGRESSION = _ij1_cf.EXP_REGRESSION
+    POWER_REGRESSION = _ij1_cf.POWER_REGRESSION
+    POLY5 = _ij1_cf.POLY5
+    POLY6 = _ij1_cf.POLY6
+    POLY7 = _ij1_cf.POLY7
+    POLY8 = _ij1_cf.POLY8
+    GAUSSIAN_NOOFFSET = _ij1_cf.GAUSSIAN_NOOFFSET
+    EXP_RECOVERY_NOOFFSET = _ij1_cf.EXP_RECOVERY_NOOFFSET
+    CHAPMAN = _ij1_cf.CHAPMAN
+    ERF = _ij1_cf.ERF
+    CUSTOM = _ij1_cf.CUSTOM
+    fitList = _ij1_cf.FIT_LIST
+    fList = _ij1_cf.F_LIST
+    sortedTypes = _ij1_cf.SORTED_TYPES
+
+    def __init__(self, xData: Any, yData: Any) -> None:
+        super().__init__(_ij1_cf.CurveFitter(xData, yData))
+
+    def doFit(self, fitType: int, showSettings: bool = False) -> None:
+        self._inner.do_fit(int(fitType), bool(showSettings))
+
+    def doCustomFit(
+        self,
+        equation: str,
+        initialParams: Any = None,
+        showSettings: bool = False,
+    ) -> int:
+        return int(self._inner.do_custom_fit(equation, initialParams, bool(showSettings)))
+
+    def getParams(self):
+        return self._inner.get_params()
+
+    def getRSquared(self) -> float:
+        return float(self._inner.get_r_squared())
+
+    def getFitGoodness(self) -> float:
+        return float(self._inner.get_fit_goodness())
+
+    def getResiduals(self):
+        return self._inner.get_residuals()
+
+    def getSumResidualsSqr(self) -> float:
+        return float(self._inner.get_sum_residuals_sqr())
+
+    def getSD(self) -> float:
+        return float(self._inner.get_sd())
+
+    def getIterations(self) -> int:
+        return int(self._inner.get_iterations())
+
+    def getMaxIterations(self) -> int:
+        return int(self._inner.get_max_iterations())
+
+    def setMaxIterations(self, maxIter: int) -> None:
+        self._inner.set_max_iterations(int(maxIter))
+
+    def getRestarts(self) -> int:
+        return int(self._inner.get_restarts())
+
+    def setRestarts(self, maxRestarts: int) -> None:
+        self._inner.set_restarts(int(maxRestarts))
+
+    def getStatus(self) -> int:
+        return int(self._inner.get_status())
+
+    def getStatusString(self) -> str:
+        return str(self._inner.get_status_string())
+
+    def getResultString(self) -> str:
+        return str(self._inner.get_result_string())
+
+    def getFormula(self) -> str:
+        return str(self._inner.get_formula())
+
+    def getName(self) -> str:
+        return str(self._inner.get_name())
+
+    def getFit(self) -> int:
+        return int(self._inner.get_fit())
+
+    def getNumParams(self) -> int:
+        return int(self._inner.get_num_params())
+
+    def getXPoints(self):
+        return self._inner.get_x_points()
+
+    def getYPoints(self):
+        return self._inner.get_y_points()
+
+    def f(self, p_or_x: Any, x: Any = None):
+        return self._inner.f(p_or_x, x)
+
+    def setInitialParameters(self, initialParams: Any) -> None:
+        self._inner.set_initial_parameters(initialParams)
+
+    def setWeights(self, weights: Any) -> None:
+        self._inner.set_weights(weights)
+
+    def setMaxError(self, maxRelError: float) -> None:
+        self._inner.set_max_error(float(maxRelError))
+
+    def getPlot(self, points: int = 100):
+        from ij.gui import Plot
+
+        return Plot._from_inner(self._inner.get_plot(int(points)))
+
+    @staticmethod
+    def getFitCode(fitName: str) -> int:
+        return int(_ij1_cf.get_fit_code(fitName))
+
+    @staticmethod
+    def getSortedFitList() -> list[str]:
+        return list(_ij1_cf.get_sorted_fit_list())
+
+
+__all__ = ["Calibration", "CurveFitter", "Measurements", "ResultsTable"]

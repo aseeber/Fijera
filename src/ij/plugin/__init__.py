@@ -2,9 +2,11 @@
 
 Exposes the plugin classes Jython scripts import from ``ij.plugin`` — ``Duplicator``,
 ``ZProjector``, ``ChannelSplitter``, ``RGBStackMerge``, ``ImageCalculator``,
-``Concatenator``, ``FolderOpener``, ``HyperStackConverter`` and ``MontageMaker`` —
-each one a thin camelCase facade delegating to the matching ``pyfiji.ij1`` module,
-plus the ``frame`` and ``filter`` subpackages.
+``Concatenator``, ``FolderOpener``, ``HyperStackConverter``, ``MontageMaker``,
+``Thresholder``, ``ContrastEnhancer``, ``Filters3D``, ``Slicer``, ``SubstackMaker``,
+``StackCombiner``, ``Scaler``, ``LutLoader``, and ``GaussianBlur3D`` — each one a
+thin camelCase facade delegating to the matching ``pyfiji.ij1`` module, plus the
+``frame`` and ``filter`` subpackages.
 """
 from __future__ import annotations
 
@@ -15,12 +17,22 @@ from ij.plugin import filter, frame
 from pyfiji.ij1 import (
     channel_splitter as _ij1_cs,
     concatenator as _ij1_concat,
+    contrast_enhancer as _ij1_ce,
     duplicator as _ij1_dup,
+    filters3d as _ij1_f3d,
     folder_opener as _ij1_fo,
+    gaussian_blur_3d as _ij1_gb3d,
     hyper_stack_converter as _ij1_hsc,
     image_calculator as _ij1_calc,
+    image_plus as _ij1_ip,
+    lut_loader as _ij1_ll,
     montage_maker as _ij1_mm,
     rgb_stack_merge as _ij1_merge,
+    scaler as _ij1_scaler,
+    slicer as _ij1_slicer,
+    stack_combiner as _ij1_scomb,
+    substack_maker as _ij1_sm,
+    thresholder as _ij1_thresholder,
     z_projector as _ij1_zp,
 )
 
@@ -276,16 +288,272 @@ class MontageMaker(_Wrapper):
         self._inner.set_font_size(fontSize)
 
 
+class Thresholder(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.thresholder.Thresholder``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_thresholder.Thresholder())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    @staticmethod
+    def createMask(imp: Any) -> Any:
+        from ij.process import wrap_processor
+
+        return wrap_processor(_ij1_thresholder.Thresholder.create_mask(unwrap(imp)))
+
+    @staticmethod
+    def setMethod(method: str) -> None:
+        _ij1_thresholder.set_method(str(method))
+
+    @staticmethod
+    def setBackground(background: str) -> None:
+        _ij1_thresholder.set_background(str(background))
+
+    def convertStackToBinary(self, imp: Any) -> None:
+        self._inner.convert_stack_to_binary(unwrap(imp))
+
+
+class ContrastEnhancer(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.contrast_enhancer.ContrastEnhancer``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_ce.ContrastEnhancer())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    def stretchHistogram(self, imp_or_ip: Any, saturated: float) -> Any:
+        inner = unwrap(imp_or_ip)
+        if isinstance(inner, _ij1_ip.ImagePlus):
+            self._inner.stretch_histogram(inner, float(saturated))
+            return None
+        res = self._inner.stretch_histogram_ip(inner, float(saturated))
+        if res is not None and hasattr(imp_or_ip, "_apply"):
+            imp_or_ip._apply(res)
+            return imp_or_ip
+        return res
+
+    def equalize(self, imp_or_ip: Any) -> Any:
+        inner = unwrap(imp_or_ip)
+        if isinstance(inner, _ij1_ip.ImagePlus):
+            self._inner.equalize(inner)
+            return None
+        res = self._inner.equalize_ip(inner)
+        if res is not None and hasattr(imp_or_ip, "_apply"):
+            imp_or_ip._apply(res)
+            return imp_or_ip
+        return res
+
+    def setNormalize(self, normalize: bool) -> None:
+        self._inner.set_normalize(bool(normalize))
+
+    def setEqualize(self, equalize: bool) -> None:
+        self._inner.set_equalize(bool(equalize))
+
+    def setProcessStack(self, processStack: bool) -> None:
+        self._inner.set_process_stack(bool(processStack))
+
+    def setUseStackHistogram(self, useStackHistogram: bool) -> None:
+        self._inner.set_use_stack_histogram(bool(useStackHistogram))
+
+    def setSaturated(self, saturated: float) -> None:
+        self._inner.set_saturated(float(saturated))
+
+
+class Filters3D(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.filters3d.Filters3D``."""
+
+    MEAN = _ij1_f3d.MEAN
+    MEDIAN = _ij1_f3d.MEDIAN
+    MIN = _ij1_f3d.MIN
+    MAX = _ij1_f3d.MAX
+    VAR = _ij1_f3d.VAR
+    MAXLOCAL = _ij1_f3d.MAXLOCAL
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_f3d.Filters3D())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    @staticmethod
+    def filter(
+        stack: Any,
+        which: int,
+        vx: float,
+        vy: float,
+        vz: float,
+        threads: int | None = None,
+    ) -> Any:
+        return wrap_stack(
+            _ij1_f3d.filter(unwrap(stack), int(which), float(vx), float(vy), float(vz), threads=threads)
+        )
+
+    @staticmethod
+    def filterHyperstack(imp: Any, which: int, vx: float, vy: float, vz: float) -> None:
+        _ij1_f3d.filter_hyperstack(unwrap(imp), int(which), float(vx), float(vy), float(vz))
+
+    @staticmethod
+    def filterRGB(
+        stack: Any,
+        which: int,
+        vx: float,
+        vy: float,
+        vz: float,
+        threads: int | None = None,
+    ) -> Any:
+        return wrap_stack(
+            _ij1_f3d.filter_rgb(unwrap(stack), int(which), float(vx), float(vy), float(vz), threads=threads)
+        )
+
+
+class Slicer(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.slicer.Slicer``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_slicer.Slicer())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    def reslice(self, imp: Any) -> Any:
+        return wrap_imp(self._inner.reslice(unwrap(imp)))
+
+    def resliceHyperstack(self, imp: Any) -> Any:
+        return wrap_imp(self._inner.reslice_hyperstack(unwrap(imp)))
+
+
+class _SubstackMakerRun:
+    """Allow both ``SubstackMaker.run(imp, rangeOrList)`` and ``SubstackMaker().run(arg)``."""
+
+    def __get__(self, obj: Any, owner: Any = None):
+        if obj is None:
+            def _static_run(imp: Any, rangeOrList: str) -> Any:
+                return wrap_imp(_ij1_sm.SubstackMaker.run_image(unwrap(imp), str(rangeOrList)))
+
+            return _static_run
+
+        def _inst_run(arg_or_imp: Any = "", rangeOrList: str | None = None) -> Any:
+            if rangeOrList is not None:
+                return wrap_imp(obj._inner.make_substack(unwrap(arg_or_imp), str(rangeOrList)))
+            return obj._inner.run(str(arg_or_imp))
+
+        return _inst_run
+
+
+class SubstackMaker(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.substack_maker.SubstackMaker``."""
+
+    run = _SubstackMakerRun()
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_sm.SubstackMaker())
+
+    def makeSubstack(self, imp: Any, userInput: str) -> Any:
+        return wrap_imp(self._inner.make_substack(unwrap(imp), str(userInput)))
+
+
+class StackCombiner(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.stack_combiner.StackCombiner``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_scomb.StackCombiner())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    def combineHorizontally(self, stack1: Any, stack2: Any) -> Any:
+        return wrap_stack(self._inner.combine_horizontally(unwrap(stack1), unwrap(stack2)))
+
+    def combineVertically(self, stack1: Any, stack2: Any) -> Any:
+        return wrap_stack(self._inner.combine_vertically(unwrap(stack1), unwrap(stack2)))
+
+
+class Scaler(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.scaler.Scaler``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_scaler.Scaler())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    @staticmethod
+    def resize(
+        imp: Any,
+        width: int,
+        height: int,
+        depth: int = 1,
+        options: str = "",
+    ) -> Any:
+        return wrap_imp(
+            _ij1_scaler.Scaler.resize(unwrap(imp), int(width), int(height), int(depth), str(options))
+        )
+
+
+class LutLoader(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.lut_loader.LutLoader``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_ll.LutLoader())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    @staticmethod
+    def getLut(name: str) -> Any:
+        from ij.process import LUT
+
+        lut = _ij1_ll.get_lut(name)
+        return None if lut is None else LUT(lut)
+
+    @staticmethod
+    def openLut(pathOrUrl: str) -> Any:
+        from ij.process import LUT
+
+        lut = _ij1_ll.open_lut(str(pathOrUrl))
+        return None if lut is None else LUT(lut)
+
+
+class GaussianBlur3D(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.gaussian_blur_3d.GaussianBlur3D``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_gb3d.GaussianBlur3D())
+
+    def run(self, arg: str = "") -> None:
+        self._inner.run(str(arg))
+
+    @staticmethod
+    def blur(imp: Any, sigmaX: float, sigmaY: float, sigmaZ: float) -> None:
+        _ij1_gb3d.blur(unwrap(imp), float(sigmaX), float(sigmaY), float(sigmaZ))
+
+    @staticmethod
+    def blurZ(stack: Any, sigmaZ: float) -> None:
+        _ij1_gb3d.blur_z(unwrap(stack), float(sigmaZ))
+
+
 __all__ = [
     "ChannelSplitter",
     "Concatenator",
+    "ContrastEnhancer",
     "Duplicator",
+    "Filters3D",
     "FolderOpener",
+    "GaussianBlur3D",
     "HyperStackConverter",
     "ImageCalculator",
+    "LutLoader",
     "MontageMaker",
     "PlugIn",
     "RGBStackMerge",
+    "Scaler",
+    "Slicer",
+    "StackCombiner",
+    "SubstackMaker",
+    "Thresholder",
     "ZProjector",
     "filter",
     "frame",

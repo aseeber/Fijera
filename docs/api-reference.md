@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **231** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **233** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -13,7 +13,7 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 - [Session, I/O & Metadata](#session-io-metadata) (14)
 - [NumPy Bridge, Hyperstacks & Calibration](#numpy-bridge-hyperstacks-calibration) (11)
 - [ROIs, Labels, Overlays & Ecosystem Interop](#rois-labels-overlays-ecosystem-interop) (21)
-- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (16)
+- [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (18)
 - [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
 - [Colocalization](#colocalization) (9)
 - [Deconvolution & Shading Correction](#deconvolution-shading-correction) (12)
@@ -214,7 +214,7 @@ Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`.
 ### `apply_tiled`
 
 ```python
-api.apply_tiled(image: np.ndarray | ImagePlus, fn: Callable[[np.ndarray], np.ndarray], *, tile_size: int | Sequence[int] = 512, overlap: int | Sequence[int] = 32, blend: str = 'crop', dtype: Any = None) -> np.ndarray | ImagePlus
+api.apply_tiled(image: np.ndarray | ImagePlus, fn: Callable[[np.ndarray], np.ndarray], *, tile_size: int | Sequence[int] = 512, overlap: int | Sequence[int] = 32, blend: str = 'crop', dtype: Any = None, out_path: str | os.PathLike[str] | None = None) -> np.ndarray | ImagePlus | pathlib.Path
 ```
 
 Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
@@ -450,6 +450,22 @@ api.build_channel_montage(imp: ImagePlus | np.ndarray, *, include_merge: bool = 
 ```
 
 Build a publication-ready `[Ch_0, ..., Merge]` channel montage `(H, W, 3)` `uint8`.
+
+### `build_figure_svg`
+
+```python
+api.build_figure_svg(imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]], *, include_merge: bool = True, split_grayscale: bool = False, layout: str = 'row', panel_width_px: int = 256, gap_px: int = 12, margin_px: int = 16, background: str | tuple[int, int, int] = '#ffffff', text_color: str | tuple[int, int, int] = '#111111', font_family: str = 'Arial, Helvetica, sans-serif', panel_labels: Sequence[str] | bool | None = True, channel_titles: Sequence[str] | bool | None = True, title: str | None = None, scale_bar_length: float | None = None, pixel_size: float | None = None, scale_bar_unit: str | None = None, scale_bar_color: str | tuple[int, int, int] = '#ffffff', scale_bar_height_px: float = 4.0, scale_bar_panel: int = -1, inset_roi: Any | None = None, inset_panel: int = -1, inset_zoom: float = 2.5, inset_color: str | tuple[int, int, int] = '#ffd166', colorbar: bool | str = False, colorbar_label: str | None = None, colorbar_range: tuple[float, float] | None = None, colorbar_color: str | tuple[int, int, int] | None = None, channels: Sequence[int] | None = None, colors: Sequence[str | tuple[int, int, int]] | None = None, display_ranges: Sequence[tuple[float, float]] | None = None, percentiles: tuple[float, float] | None = None, z_projection: str | None = None, slice_z: int = 0, frame_t: int = 0) -> str
+```
+
+Build a publication-grade vector SVG figure wrapping lossless base64 PNG panels.
+
+### `export_figure`
+
+```python
+api.export_figure(imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]], path: str | os.PathLike[str], *, format: str | None = None, **figure_kwargs: Any) -> pathlib.Path
+```
+
+Export a publication-grade figure as vector `.svg` or raster `.png` based on suffix/format.
 
 ### `build_qc_montage`
 

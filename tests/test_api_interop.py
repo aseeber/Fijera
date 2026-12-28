@@ -69,8 +69,8 @@ def _install_mock_xarray(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 # 1. __all__ & display-free guarantee
 # ---------------------------------------------------------------------------
 def test_api_all_exports_and_display_free_import() -> None:
-    # 169 -> 215 in batch/tiers-1-3 (+46 Tier 1-3 public API exports); 215 -> 216 in batch/scale-perf-capabilities (+apply_tiled); 216 -> 231 in wave1/api-io-formats (+15 curated ext/ exports).
-    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 231
+    # 169 -> 215 in batch/tiers-1-3 (+46 Tier 1-3 public API exports); 215 -> 216 in batch/scale-perf-capabilities (+apply_tiled); 216 -> 231 in wave1/api-io-formats (+15 curated ext/ exports); 231 -> 233 in wave2/ij-figures-prov (+build_figure_svg, +export_figure).
+    assert len(api.__all__) == len(_PUBLIC_SIGNATURES) == 233
     assert set(api.__all__) == _PUBLIC_SIGNATURES.keys()
     for name, expected in _PUBLIC_SIGNATURES.items():
         assert str(inspect.signature(getattr(api, name))) == expected, name
@@ -522,7 +522,7 @@ def test_to_xarray_and_from_xarray_round_trip_with_mock_xarray(
         api.from_xarray(bad_da)
 
 
-# Public API at wave1/api-io-formats (231 exports). Keep the baseline independent of the module under test.
+# Public API at wave2/ij-figures-prov (233 exports). Keep the baseline independent of the module under test.
 # Each value is str(inspect.signature(...)), including defaults and annotations.
 _PUBLIC_SIGNATURES = {
     "OpticalQCResult": "(fwhm_xy: 'tuple[float, float]', fwhm_z: 'float | None', asymmetry: 'float', tilt_deg: 'float', abbe_lateral_expected: 'float', abbe_axial_expected: 'float | None', abbe_ratio_xy: 'float', abbe_ratio_z: 'float | None', n_beads: 'int', psf: 'np.ndarray', unit: 'str') -> None",
@@ -537,7 +537,7 @@ _PUBLIC_SIGNATURES = {
     "anscombe_denoise": "(image: 'np.ndarray | ImagePlus', *, gain: 'float' = 1.0, read_noise: 'float' = 0.0, baseline: 'float' = 0.0, method: 'str' = 'nlm', h: 'float' = 1.0, sigma_spatial: 'float' = 1.5) -> 'np.ndarray | ImagePlus'",
     "apply_chromatic_correction": "(data: 'ImagePlus | np.ndarray | Sequence[Any]', transform: 'Mapping[str, Any]', *, channels: 'Sequence[int] | None' = None) -> 'Any'",
     "apply_shift": "(arr: 'np.ndarray | ImagePlus', shift: 'tuple[float, ...]', border_mode: 'str' = 'constant', fill_value: 'float' = 0.0) -> 'np.ndarray'",
-    "apply_tiled": "(image: 'np.ndarray | ImagePlus', fn: 'Callable[[np.ndarray], np.ndarray]', *, tile_size: 'int | Sequence[int]' = 512, overlap: 'int | Sequence[int]' = 32, blend: 'str' = 'crop', dtype: 'Any' = None) -> 'np.ndarray | ImagePlus'",
+    "apply_tiled": "(image: 'np.ndarray | ImagePlus', fn: 'Callable[[np.ndarray], np.ndarray]', *, tile_size: 'int | Sequence[int]' = 512, overlap: 'int | Sequence[int]' = 32, blend: 'str' = 'crop', dtype: 'Any' = None, out_path: 'str | os.PathLike[str] | None' = None) -> 'np.ndarray | ImagePlus | pathlib.Path'",
     "assign_spots_to_cells": "(spots: 'Sequence[Any] | np.ndarray', cell_labels: 'ImagePlus | np.ndarray', *, nuclei_labels: 'ImagePlus | np.ndarray | None' = None, max_distance: 'float' = 0.0) -> 'list[dict[str, Any]]'",
     "atrous_decompose_2d": "(image: 'np.ndarray | ImagePlus', *, scales: 'int' = 4) -> 'tuple[list[np.ndarray], np.ndarray]'",
     "atrous_reconstruct_2d": "(details: 'Sequence[np.ndarray]', residual: 'np.ndarray') -> 'np.ndarray'",
@@ -547,6 +547,7 @@ _PUBLIC_SIGNATURES = {
     "bilateral_filter_2d": "(image: 'np.ndarray | ImagePlus', *, sigma_spatial: 'float' = 2.0, sigma_range: 'float | None' = None, radius: 'int | None' = None) -> 'np.ndarray | ImagePlus'",
     "blend_tiles": "(tiles: 'Any', positions: 'Any', *, blend: 'str' = 'linear', fill_value: 'float' = 0.0) -> 'np.ndarray'",
     "build_channel_montage": "(imp: 'ImagePlus | np.ndarray', *, include_merge: 'bool' = True, split_grayscale: 'bool' = False, layout: 'str' = 'row', gap_px: 'int' = 4, gap_color: 'tuple[int, int, int]' = (255, 255, 255), scale_bar_length: 'float | None' = None, pixel_size: 'float | None' = None, scale_bar_height_px: 'int' = 4, scale_bar_margin_px: 'int' = 12, scale_bar_color: 'tuple[int, int, int]' = (255, 255, 255), **render_kwargs: 'Any') -> 'np.ndarray'",
+    "build_figure_svg": "(imp: 'ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]', *, include_merge: 'bool' = True, split_grayscale: 'bool' = False, layout: 'str' = 'row', panel_width_px: 'int' = 256, gap_px: 'int' = 12, margin_px: 'int' = 16, background: 'str | tuple[int, int, int]' = '#ffffff', text_color: 'str | tuple[int, int, int]' = '#111111', font_family: 'str' = 'Arial, Helvetica, sans-serif', panel_labels: 'Sequence[str] | bool | None' = True, channel_titles: 'Sequence[str] | bool | None' = True, title: 'str | None' = None, scale_bar_length: 'float | None' = None, pixel_size: 'float | None' = None, scale_bar_unit: 'str | None' = None, scale_bar_color: 'str | tuple[int, int, int]' = '#ffffff', scale_bar_height_px: 'float' = 4.0, scale_bar_panel: 'int' = -1, inset_roi: 'Any | None' = None, inset_panel: 'int' = -1, inset_zoom: 'float' = 2.5, inset_color: 'str | tuple[int, int, int]' = '#ffd166', colorbar: 'bool | str' = False, colorbar_label: 'str | None' = None, colorbar_range: 'tuple[float, float] | None' = None, colorbar_color: 'str | tuple[int, int, int] | None' = None, channels: 'Sequence[int] | None' = None, colors: 'Sequence[str | tuple[int, int, int]] | None' = None, display_ranges: 'Sequence[tuple[float, float]] | None' = None, percentiles: 'tuple[float, float] | None' = None, z_projection: 'str | None' = None, slice_z: 'int' = 0, frame_t: 'int' = 0) -> 'str'",
     "build_kymograph": "(stack: 'np.ndarray | ImagePlus', points: 'Sequence[tuple[float, float]] | np.ndarray | Roi', *, line_width: 'int' = 1, step: 'float' = 1.0, summary: 'str' = 'mean', coord_order: 'str' = 'yx') -> 'np.ndarray | ImagePlus'",
     "build_plate_heatmap_svg": "(well_values: 'Mapping[str, float]', *, rows: 'int' = 8, cols: 'int' = 12, title: 'str' = 'Plate Heatmap', width: 'int' = 480, height: 'int' = 320) -> 'str'",
     "build_qc_montage": "(images: 'Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]', *, cols: 'int | None' = None, tile_size: 'int | tuple[int, int]' = 128, pad: 'int' = 4, normalize: 'bool' = True, bg: 'int' = 24) -> 'np.ndarray'",
@@ -597,6 +598,7 @@ _PUBLIC_SIGNATURES = {
     "estimate_stain_vectors_macenko": "(image: 'np.ndarray | ImagePlus', *, white_level: 'float' = 255.0, od_threshold: 'float' = 0.15, alpha: 'float' = 1.0) -> 'np.ndarray'",
     "euler_characteristic": "(mask: 'np.ndarray | ImagePlus', *, connectivity: 'int | None' = None) -> 'int'",
     "expand_labels": "(labels: 'ImagePlus | np.ndarray', *, distance: 'float' = 5.0, mask: 'ImagePlus | np.ndarray | None' = None) -> 'np.ndarray'",
+    "export_figure": "(imp: 'ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]', path: 'str | os.PathLike[str]', *, format: 'str | None' = None, **figure_kwargs: 'Any') -> 'pathlib.Path'",
     "export_qc_report": "(images_or_summary: 'ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any]', output_path: 'str | os.PathLike[str]', *, title: 'str' = 'PyFiji QC Report', include_montage: 'bool' = True, include_histograms: 'bool' = True, include_bids_json: 'bool' = False, images: 'Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None' = None, metadata: 'Mapping[str, Any] | None' = None, plate_values: 'Mapping[str, float] | None' = None) -> 'pathlib.Path'",
     "export_report": "(path: 'str | os.PathLike[str]', *, images: 'Iterable[ImagePlus] | ImagePlus | None' = None, extra: 'Mapping[str, Any] | None' = None) -> 'pathlib.Path'",
     "export_trackmate_xml": "(tracks: 'list[Any]', path: 'str | os.PathLike[str]', *, pixel_size: 'float' = 1.0, dt: 'float' = 1.0, space_units: 'str' = 'pixel', time_units: 'str' = 'frame') -> 'pathlib.Path'",

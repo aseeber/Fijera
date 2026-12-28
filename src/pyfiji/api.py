@@ -98,8 +98,10 @@ plugins:
 """
 from __future__ import annotations
 
+import contextvars
 import functools
 import importlib
+import inspect
 import math
 import os
 import pathlib
@@ -191,6 +193,7 @@ __all__ = [
     "bilateral_filter_2d",
     "blend_tiles",
     "build_channel_montage",
+    "build_figure_svg",
     "build_kymograph",
     "build_plate_heatmap_svg",
     "build_qc_montage",
@@ -241,6 +244,7 @@ __all__ = [
     "estimate_stain_vectors_macenko",
     "euler_characteristic",
     "expand_labels",
+    "export_figure",
     "export_qc_report",
     "export_report",
     "export_trackmate_xml",
@@ -5126,10 +5130,14 @@ def apply_tiled(
     overlap: int | Sequence[int] = 32,
     blend: str = "crop",
     dtype: Any = None,
-) -> np.ndarray | ImagePlus:
+    out_path: str | os.PathLike[str] | None = None,
+) -> np.ndarray | ImagePlus | pathlib.Path:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`."""
     from pyfiji.ext.volumes import apply_tiled as _apply_tiled
 
+    extra_kwargs: dict[str, Any] = {}
+    if out_path is not None:
+        extra_kwargs["out_path"] = out_path
     return _apply_tiled(
         image,
         fn,
@@ -5137,6 +5145,7 @@ def apply_tiled(
         overlap=overlap,
         blend=blend,
         dtype=dtype,
+        **extra_kwargs,
     )
 
 
@@ -5283,6 +5292,97 @@ def build_channel_montage(
         scale_bar_color=scale_bar_color,
         **render_kwargs,
     )
+
+
+def build_figure_svg(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    include_merge: bool = True,
+    split_grayscale: bool = False,
+    layout: str = "row",
+    panel_width_px: int = 256,
+    gap_px: int = 12,
+    margin_px: int = 16,
+    background: str | tuple[int, int, int] = "#ffffff",
+    text_color: str | tuple[int, int, int] = "#111111",
+    font_family: str = "Arial, Helvetica, sans-serif",
+    panel_labels: Sequence[str] | bool | None = True,
+    channel_titles: Sequence[str] | bool | None = True,
+    title: str | None = None,
+    scale_bar_length: float | None = None,
+    pixel_size: float | None = None,
+    scale_bar_unit: str | None = None,
+    scale_bar_color: str | tuple[int, int, int] = "#ffffff",
+    scale_bar_height_px: float = 4.0,
+    scale_bar_panel: int = -1,
+    inset_roi: Any | None = None,
+    inset_panel: int = -1,
+    inset_zoom: float = 2.5,
+    inset_color: str | tuple[int, int, int] = "#ffd166",
+    colorbar: bool | str = False,
+    colorbar_label: str | None = None,
+    colorbar_range: tuple[float, float] | None = None,
+    colorbar_color: str | tuple[int, int, int] | None = None,
+    channels: Sequence[int] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    percentiles: tuple[float, float] | None = None,
+    z_projection: str | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+) -> str:
+    """Build a publication-grade vector SVG figure wrapping lossless base64 PNG panels."""
+    from pyfiji.ext.reporting import build_figure_svg as _build_figure_svg
+
+    return _build_figure_svg(
+        imp,
+        include_merge=include_merge,
+        split_grayscale=split_grayscale,
+        layout=layout,
+        panel_width_px=panel_width_px,
+        gap_px=gap_px,
+        margin_px=margin_px,
+        background=background,
+        text_color=text_color,
+        font_family=font_family,
+        panel_labels=panel_labels,
+        channel_titles=channel_titles,
+        title=title,
+        scale_bar_length=scale_bar_length,
+        pixel_size=pixel_size,
+        scale_bar_unit=scale_bar_unit,
+        scale_bar_color=scale_bar_color,
+        scale_bar_height_px=scale_bar_height_px,
+        scale_bar_panel=scale_bar_panel,
+        inset_roi=inset_roi,
+        inset_panel=inset_panel,
+        inset_zoom=inset_zoom,
+        inset_color=inset_color,
+        colorbar=colorbar,
+        colorbar_label=colorbar_label,
+        colorbar_range=colorbar_range,
+        colorbar_color=colorbar_color,
+        channels=channels,
+        colors=colors,
+        display_ranges=display_ranges,
+        percentiles=percentiles,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+
+
+def export_figure(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    path: str | os.PathLike[str],
+    *,
+    format: str | None = None,
+    **figure_kwargs: Any,
+) -> pathlib.Path:
+    """Export a publication-grade figure as vector `.svg` or raster `.png` based on suffix/format."""
+    from pyfiji.ext.reporting import export_figure as _export_figure
+
+    return _export_figure(imp, path, format=format, **figure_kwargs)
 
 
 def format_citation(
@@ -6058,25 +6158,232 @@ def __dir__() -> list[str]:
 
 _SKIP_IJ_UNWRAP = frozenset({"run_fiji_python", "register_python_extensions"})
 
+# Read-only query/introspection, provenance-meta, pure in-memory bridge, and
+# pipeline-orchestrator helpers that do not emit standalone provenance steps.
+_SKIP_AUTO_PROVENANCE = frozenset({
+    "active_image",
+    "debug_macro",
+    "dicts_to_results",
+    "export_report",
+    "format_citation",
+    "from_dataframe",
+    "from_napari_layer",
+    "from_numpy",
+    "from_xarray",
+    "generate_methods_text",
+    "get_calibration",
+    "inspect_metadata",
+    "list_samples",
+    "list_scenes",
+    "load_pipeline",
+    "macro_to_python",
+    "record_provenance",
+    "register_python_extensions",
+    "results_to_dicts",
+    "run_pipeline",
+    "session_info",
+    "show_notebook",
+    "show_overlay",
+    "to_anndata",
+    "to_dask",
+    "to_dataframe",
+    "to_napari_layer",
+    "to_numpy",
+    "to_xarray",
+    "validate_pipeline",
+})
 
-def _wrap_api_for_ij(fn: Callable[..., Any]) -> Callable[..., Any]:
+# Functions that explicitly invoke `_maybe_record_provenance(...)` with curated params.
+_MANUAL_PROVENANCE_FUNCS = frozenset({
+    "apply_chromatic_correction",
+    "batch_process",
+    "calibrate_chromatic_shift",
+    "colocalize",
+    "correct_z_attenuation",
+    "deconvolve_hyperstack",
+    "deconvolve_rl",
+    "deconvolve_wiener",
+    "estimate_psf_from_beads",
+    "localize_emitters",
+    "measure_objects",
+    "open_image",
+    "predict_pixel_labels",
+    "predict_pixel_probabilities",
+    "register_elastic_stack",
+    "register_rigid_stack",
+    "register_volume_timelapse",
+    "relate_objects",
+    "run",
+    "run_fiji_python",
+    "run_macro",
+    "save_mrc",
+    "save_nifti",
+    "save_nrrd",
+    "save_numpy",
+    "save_ome_tiff",
+    "save_ome_zarr",
+    "segment_cytoplasm",
+    "segment_nuclei",
+    "shading_correction",
+    "stitch_grid",
+    "track_spots",
+    "train_pixel_classifier",
+})
+
+_AUTO_PROVENANCE_DEPTH: contextvars.ContextVar[int] = contextvars.ContextVar(
+    "pyfiji_api_auto_provenance_depth",
+    default=0,
+)
+
+
+def _is_provenance_input_obj(val: Any) -> bool:
+    if isinstance(val, (ImagePlus, np.ndarray)):
+        return True
+    if callable(val):
+        return True
+    if isinstance(val, (list, tuple)) and val and any(
+        isinstance(x, (ImagePlus, np.ndarray)) for x in val[:4]
+    ):
+        return True
+    return False
+
+
+def _split_bound_provenance_args(
+    sig: inspect.Signature,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], list[ImagePlus]]:
+    """Split bound arguments into `(scalar_params, input_objs, images)` for provenance."""
+    try:
+        bound = sig.bind_partial(*args, **kwargs)
+    except TypeError:
+        return {}, {}, []
+
+    params: dict[str, Any] = {}
+    inputs: dict[str, Any] = {}
+    images: list[ImagePlus] = []
+
+    def _collect_imps(obj: Any) -> None:
+        if isinstance(obj, ImagePlus):
+            images.append(obj)
+        elif isinstance(obj, (list, tuple)):
+            for item in obj[:16]:
+                if isinstance(item, ImagePlus):
+                    images.append(item)
+
+    for key, val in bound.arguments.items():
+        if key in sig.parameters:
+            kind = sig.parameters[key].kind
+            if kind == inspect.Parameter.VAR_KEYWORD and isinstance(val, Mapping):
+                for sub_k, sub_v in val.items():
+                    if _is_provenance_input_obj(sub_v):
+                        inputs[str(sub_k)] = sub_v
+                        _collect_imps(sub_v)
+                    else:
+                        params[str(sub_k)] = os.fspath(sub_v) if isinstance(sub_v, os.PathLike) else sub_v
+                continue
+            if kind == inspect.Parameter.VAR_POSITIONAL and isinstance(val, tuple):
+                for idx, item in enumerate(val):
+                    if _is_provenance_input_obj(item):
+                        inputs[f"{key}_{idx}"] = item
+                        _collect_imps(item)
+                continue
+        if _is_provenance_input_obj(val):
+            inputs[key] = val
+            _collect_imps(val)
+        elif isinstance(val, os.PathLike):
+            params[key] = os.fspath(val)
+        else:
+            params[key] = val
+    return params, inputs, images
+
+
+def _wrap_api_for_ij(
+    fn: Callable[..., Any],
+    *,
+    api_name: str,
+    record_auto: bool,
+    is_manual: bool,
+) -> Callable[..., Any]:
+    sig_cache: list[inspect.Signature | None] = [None]
+
     @functools.wraps(fn)
     def _wrapped(*args: Any, **kwargs: Any) -> Any:
         u_args = tuple(_unwrap_ij_arg(a) for a in args) if args else args
         u_kwargs = (
             {k: _unwrap_ij_arg(v) for k, v in kwargs.items()} if kwargs else kwargs
         )
-        return fn(*u_args, **u_kwargs)
+        if not record_auto:
+            return fn(*u_args, **u_kwargs)
+
+        repro = sys.modules.get("pyfiji.ext.reproducibility")
+        if repro is None:
+            return fn(*u_args, **u_kwargs)
+        rec = repro.active_provenance()
+        if rec is None or _AUTO_PROVENANCE_DEPTH.get() > 0:
+            return fn(*u_args, **u_kwargs)
+
+        steps_before = len(rec.steps)
+        t0 = time.perf_counter()
+        depth_tok = _AUTO_PROVENANCE_DEPTH.set(1)
+        try:
+            if is_manual:
+                res = fn(*u_args, **u_kwargs)
+            else:
+                with repro.suppress_provenance_steps():
+                    res = fn(*u_args, **u_kwargs)
+        finally:
+            _AUTO_PROVENANCE_DEPTH.reset(depth_tok)
+
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        sig = sig_cache[0]
+        if sig is None:
+            sig = inspect.signature(fn)
+            sig_cache[0] = sig
+        bound_params, bound_inputs, bound_images = _split_bound_provenance_args(
+            sig, u_args, u_kwargs
+        )
+        if len(rec.steps) == steps_before:
+            rec.record_step(
+                api_name,
+                params=bound_params or None,
+                inputs=bound_inputs or None,
+                outputs=res,
+                elapsed_ms=elapsed_ms,
+                images=bound_images or None,
+            )
+        else:
+            # Manual `_maybe_record_provenance` already recorded the step; attach live I/O
+            # object links and any path kwargs so `to_pipeline_dict()` can wire DAG refs.
+            extra_p = {k: v for k, v in bound_params.items() if k in ("path", "output_path", "zarr_path", "out_path")}
+            rec._link_step_io(
+                len(rec.steps) - 1,
+                inputs=bound_inputs or None,
+                outputs=res,
+                extra_params=extra_p or None,
+            )
+        return res
 
     return _wrapped
 
+
+_AUTO_PROVENANCE_COVERED: frozenset[str] = frozenset(
+    name
+    for name in __all__
+    if name not in _SKIP_AUTO_PROVENANCE and name not in _LAZY_EXPORTS
+)
 
 for _api_name in __all__:
     if _api_name in _SKIP_IJ_UNWRAP:
         continue
     _api_obj = globals().get(_api_name)
     if isinstance(_api_obj, types.FunctionType):
-        globals()[_api_name] = _wrap_api_for_ij(_api_obj)
+        globals()[_api_name] = _wrap_api_for_ij(
+            _api_obj,
+            api_name=_api_name,
+            record_auto=_api_name not in _SKIP_AUTO_PROVENANCE,
+            is_manual=_api_name in _MANUAL_PROVENANCE_FUNCS,
+        )
 
 
 _ensure_display_installed()
