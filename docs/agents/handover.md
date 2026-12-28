@@ -377,8 +377,9 @@ about $1.40 of model calls. Record the Antigravity numbers in the same columns.
    `Opener.java:1045 -> Interpreter.java:103-104`; `#125`, `#134`, `#142`, `#160`, `#162`, `#165`),
    plus Java2D raster work.
 4. **Distribution & CI hygiene:** `conda-forge` submission
-   (`packaging/conda-recipe/meta.yaml`), PyPI publishing (`v0.6.0` is tagged, `release.yml`
-   dry-run `50294590618` passed across 3 OSes, and `zizmor` now reports `0` active workflow
+   (`packaging/conda-recipe/meta.yaml`), PyPI publishing (git tags stop at `v0.5.0` —
+   `v0.6.0` was never tagged and `v0.7.0` is pending release cut; `release.yml` dry-run
+   `50294590618` passed across 3 OSes, and `zizmor` now reports `0` active workflow
    findings), and PyPI naming (PEP 541). Blocking `ruff check`
    (`0.17.6`) is already live in the `lint` job of `.github/workflows/ci.yml`; nothing is left
    to do there.

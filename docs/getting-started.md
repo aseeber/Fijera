@@ -14,6 +14,8 @@ pip install fijera                 # headless library + CLI (no Qt, no display)
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
 pip install "fijera[formats]"      # Nikon .nd2, Zeiss .czi, Leica .lif readers (+ zarr interop)
 pip install "fijera[codecs]"       # imagecodecs for LZW-compressed TIFF support
+pip install "fijera[fast]"         # optional scipy acceleration + LZW TIFF codecs
+pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
 pip install "fijera[all]"          # gui + formats + codecs together
 ```
 

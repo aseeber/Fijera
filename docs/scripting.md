@@ -1,8 +1,8 @@
 # Fijera Scripting Guide — `.ijm` Macros, `ij.*` Python Scripts & NumPy
 
-> **Namespace note (`v0.6.0`):** the public package is **Fijera** (`pip install fijera`,
+> **Namespace note:** the public package is **Fijera** (`pip install fijera`,
 > `from fijera import api`, `fijera` CLI). Legacy `pyfiji.*` imports and the `pyfiji` CLI keep
-> working identically in `v0.6.0`. Fiji compatibility scripts import from `ij.*`, never from
+> working identically. Fiji compatibility scripts import from `ij.*`, never from
 > `fijera.*` or `pyfiji.*`.
 
 Fijera exposes **three scripting surfaces**, and they interoperate inside a single script:
@@ -83,21 +83,22 @@ self-contained Fiji-style scripts, each asserting exact pixel, metric, and table
 | Module | Exports |
 | --- | --- |
 | `ij` | `IJ`, `ImagePlus`, `ImageStack`, `CompositeImage`, `VirtualStack`, `WindowManager`, `Prefs` |
-| `ij.process` | `ImageProcessor`, `ByteProcessor`, `ShortProcessor`, `FloatProcessor`, `ColorProcessor`, `ImageStatistics`, `StackStatistics`, `AutoThresholder`, `Blitter`, `FloodFiller`, `LUT`, `wrap_processor` |
-| `ij.gui` | `Roi`, `OvalRoi`, `PolygonRoi`, `ShapeRoi`, `PointRoi`, `Line`, `Arrow`, `TextRoi`, `Overlay`, `Plot`, `ProfilePlot`, `Wand`, `GenericDialog`, `NonBlockingGenericDialog`, `WaitForUserDialog` |
-| `ij.io` | `Opener`, `FileSaver`, `OpenDialog`, `SaveDialog`, `DirectoryChooser` |
-| `ij.measure` | `ResultsTable`, `Calibration`, `Measurements` |
-| `ij.plugin` | `ZProjector`, `ChannelSplitter`, `RGBStackMerge`, `Duplicator`, `ImageCalculator`, `Concatenator`, `HyperStackConverter`, `MontageMaker`, `FolderOpener`, `PlugIn` |
-| `ij.plugin.filter` | `GaussianBlur`, `RankFilters`, `BackgroundSubtracter`, `Convolver`, `MaximumFinder`, `EDM`, `ParticleAnalyzer`, `Analyzer`, `Measurements`, `PlugInFilter`, `wrap_plane` |
+| `ij.process` | `ImageProcessor`, `ByteProcessor`, `ShortProcessor`, `FloatProcessor`, `ColorProcessor`, `ImageConverter`, `ImageStatistics`, `StackConverter`, `StackProcessor`, `StackStatistics`, `AutoThresholder`, `Blitter`, `FloodFiller`, `LUT`, `wrap_processor` |
+| `ij.gui` | `Roi`, `OvalRoi`, `PolygonRoi`, `ShapeRoi`, `PointRoi`, `Line`, `Arrow`, `TextRoi`, `Overlay`, `Plot`, `ProfilePlot`, `Wand`, `Rectangle`, `FloatRectangle`, `Polygon`, `FloatPolygon`, `Toolbar`, `GenericDialog`, `NonBlockingGenericDialog`, `WaitForUserDialog` |
+| `ij.io` | `Opener`, `FileInfo`, `FileSaver`, `OpenDialog`, `SaveDialog`, `DirectoryChooser`, `RoiDecoder`, `RoiEncoder` |
+| `ij.measure` | `ResultsTable`, `Calibration`, `CurveFitter`, `Measurements` |
+| `ij.plugin` | `ZProjector`, `ChannelSplitter`, `RGBStackMerge`, `Duplicator`, `ImageCalculator`, `Concatenator`, `ContrastEnhancer`, `Filters3D`, `GaussianBlur3D`, `HyperStackConverter`, `LutLoader`, `MontageMaker`, `FolderOpener`, `Scaler`, `Slicer`, `StackCombiner`, `SubstackMaker`, `Thresholder`, `PlugIn` |
+| `ij.plugin.filter` | `GaussianBlur`, `RankFilters`, `BackgroundSubtracter`, `Binary`, `Convolver`, `Filler`, `Filters`, `MaximumFinder`, `EDM`, `ParticleAnalyzer`, `Analyzer`, `Measurements`, `Rotator`, `ThresholdToSelection`, `Translator`, `PlugInFilter`, `wrap_plane` |
 | `ij.plugin.frame` | `RoiManager` |
+| `ij.text` | `TextPanel`, `TextWindow` |
 
 Read the live list rather than this table whenever it matters:
 
 ```python
-import ij, ij.process, ij.gui, ij.io, ij.measure, ij.plugin, ij.plugin.filter, ij.plugin.frame
+import ij, ij.process, ij.gui, ij.io, ij.measure, ij.plugin, ij.plugin.filter, ij.plugin.frame, ij.text
 
 for module in (ij, ij.process, ij.gui, ij.io, ij.measure,
-               ij.plugin, ij.plugin.filter, ij.plugin.frame):
+               ij.plugin, ij.plugin.filter, ij.plugin.frame, ij.text):
     print(module.__name__, module.__all__)
 ```
 
@@ -157,8 +158,9 @@ Notes that save time:
   `stack.addSlice("s", np.full((8, 8), 20, dtype=np.uint8))`.
 - Anything ImageJ 1.x has that is not transcribed raises `NotTranscribed` naming the missing
   method — see [`unbuilt-inventory.md`](unbuilt-inventory.md).
-- Jython-only constructs (Java imports, `jarray`, `JOptionPane`) have no counterpart; port
-  them to NumPy and `GenericDialog`.
+- `api.run_fiji_python` provides scoped `java.awt.Color` and `java.io.File` shims for common
+  Jython idioms; other Jython-only constructs (`javax.swing.*`, `jarray`, `JOptionPane`) have
+  no counterpart — port them to Python stdlib, NumPy, and `GenericDialog`.
 
 ---
 
@@ -216,7 +218,7 @@ macro options, `api.register_python_extensions({...})` exposes Python callables 
 
 ## 5. Plugins & Further Reading
 
-- [`api-reference.md`](api-reference.md) — complete signature reference for all 169 `fijera.api` exports.
+- [`api-reference.md`](api-reference.md) — complete signature reference for all 241 `fijera.api` exports.
 - [`cookbook.md`](cookbook.md) — seven runnable display-free bioimaging scripts under `examples/workflows/`.
 - [`cli-reference.md`](cli-reference.md) — complete CLI flag reference (including `--cite`, `--doctor`, `--batch-folder`, `--pipeline`).
 - [`python-api.md`](python-api.md) — the `fijera.api` / `fijera.ext` narrative guide and headless workflows.
