@@ -1180,7 +1180,7 @@ def test_cross_track_import_fijera_api_lazy_and_fast() -> None:
     assert warm_data["has_repro_before"] is False
     assert warm_data["qt"] == []
     assert warm_data["ij1_count"] <= 50, f"loaded {warm_data['ij1_count']} ij1 modules"
-    assert warm_data["all_count"] == 233  # Wave 2: +build_figure_svg, +export_figure (231 -> 233)
+    assert warm_data["all_count"] == 241  # Wave 3: +8 exports (233 -> 241; Wave 2 was 231 -> 233)
     assert warm_data["lazy_names"] == ["OpticalQCResult", "ProvenanceRecorder"]
     assert 0.0 < warm_data["elapsed_ms"] < 10_000.0
 
@@ -1379,8 +1379,8 @@ def test_cross_track_bioimaging_suite_real_install_opt_in_and_invented_zero(
     assert data == {"rc": 0, "present_count": 11, "env_left": False, "qt": []}
 
 
-def test_cross_track_release_check_passes_all_49_zero_qt_modules() -> None:
-    """Tracks 3+4 combined: `packaging/release_check.py` passes 6/6 probing all 49 zero-Qt modules."""
+def test_cross_track_release_check_passes_all_zero_qt_modules() -> None:
+    """Tracks 3+4 combined: `packaging/release_check.py` passes 6/6 probing all 51 zero-Qt modules."""
     import importlib.util
 
     rc_path = REPO_ROOT / "packaging" / "release_check.py"
@@ -1390,8 +1390,10 @@ def test_cross_track_release_check_passes_all_49_zero_qt_modules() -> None:
     spec.loader.exec_module(rc_mod)
 
     discovered = rc_mod.discover_display_free_modules()
-    assert len(discovered) == 49
+    assert len(discovered) == 51
     assert "pyfiji.ext.bioimaging_plugins" in discovered
+    assert "pyfiji.ext.spatialdata_bridge" in discovered
+    assert "pyfiji.ext.napari_npe2" in discovered
 
     proc = subprocess.run(
         [sys.executable, str(rc_path)],
@@ -1403,5 +1405,5 @@ def test_cross_track_release_check_passes_all_49_zero_qt_modules() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
-    assert "49 public modules imported without PySide6" in proc.stdout
+    assert "51 public modules imported without PySide6" in proc.stdout
     assert "Release check PASSED (6/6 checks)." in proc.stdout

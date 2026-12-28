@@ -1057,7 +1057,15 @@ DECLINES = (
 #: interactive Canvas/Toolbar/ColorPicker/Recorder tools, `src/ij/` Jython idioms + `src/ij/text.py`
 #: + vector SVG figures [`231 -> 233` exports] + `ProvenanceRecorder.to_pipeline_yaml()`, Stage 31
 #: Tier-1 CI `432 -> 436`, and 4 new `test_wave2_*.py` suites).
-TRACKED_BYTES = 72_769_476
+#:
+#: **Re-baselined at Wave 3 (`batch/wave3-improvements`, 2026-12-28)**. Growth from 72,769,476
+#: reflects Wave 3 Tracks 1–4 (3D nuclei/cytoplasm segmentation + serpentine/3D/stage stitching,
+#: chunk-aligned Dask + AnnData spatial + `ext/spatialdata_bridge.py` + `npe2` Napari plugin
+#: `ext/napari_npe2.py`/`ext/napari.yaml` [`395 -> 397` modules, `40 -> 42` Layer-B modules,
+#: `49 -> 51` display-free modules], `api.py` signature fixes + 8 Wave 3 exports [`233 -> 241`],
+#: opt-in parallel non-Qt Tier-2 `batch-gate` sharding + `tests/_helpers.py`, Stage 32 Tier-1 CI
+#: `436 -> 440`, and 4 new `test_wave3_*.py` suites).
+TRACKED_BYTES = 73_185_613
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

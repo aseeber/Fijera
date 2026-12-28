@@ -428,6 +428,15 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_wave2_scale_ram.py",
     "tests/test_wave2_desktop_tools.py",
     "tests/test_wave2_ij_figures_prov.py",
+    # Stage 32 (batch/wave3-improvements): 4 fast cross-platform 0-skip zero-Qt Wave 3 suites
+    # (3D nuclei/cytoplasm segmentation & serpentine/3D/stage stitching, chunk-aligned Dask /
+    # AnnData spatial / SpatialData bridge / npe2 Napari plugin, api.py signature fixes & 8
+    # new exports + live cross-track integration, parallel batch-gate sharding & test helpers;
+    # 436 -> 440).
+    "tests/test_wave3_seg_stitch_3d.py",
+    "tests/test_wave3_interop.py",
+    "tests/test_wave3_api_polish.py",
+    "tests/test_wave3_arch_ci.py",
 )
 
 
@@ -627,7 +636,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Layer-B degenerate suites + 1 zero-Qt scale/streaming suite (421 -> 428).
     # Stage 30 (batch/wave1-improvements) admitted 4 fast cross-platform Wave 1 suites (428 -> 432).
     # Stage 31 (batch/wave2-improvements) admitted 4 fast cross-platform Wave 2 suites (432 -> 436).
-    assert len(files) >= 436, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 32 (batch/wave3-improvements) admitted 4 fast cross-platform zero-Qt Wave 3 suites (436 -> 440).
+    assert len(files) >= 440, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

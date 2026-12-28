@@ -575,7 +575,11 @@ jobs:
             tests/test_wave2_transpiler_bioformats.py \
             tests/test_wave2_scale_ram.py \
             tests/test_wave2_desktop_tools.py \
-            tests/test_wave2_ij_figures_prov.py
+            tests/test_wave2_ij_figures_prov.py \
+            tests/test_wave3_seg_stitch_3d.py \
+            tests/test_wave3_interop.py \
+            tests/test_wave3_api_polish.py \
+            tests/test_wave3_arch_ci.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

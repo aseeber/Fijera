@@ -709,3 +709,260 @@ def test_warp_affine_2d_preserves_ndarray_and_returns_calibrated_imageplus() -> 
     aligned, _ = api.register_stack(stack_imp)
     assert aligned.get_prop("Experiment") == "Wave3Reg"
     assert aligned.get_property("Info") == "reg-info-preserved"
+
+
+# ---------------------------------------------------------------------------
+# 6. Live unmocked cross-track integration (Tracks 1 + 2 + 3 + release_check)
+# ---------------------------------------------------------------------------
+def test_cross_track_live_3d_segmentation_and_stitching_via_fijera_api() -> None:
+    """All 4 Track 1 APIs run live through `fijera.api` with zero monkeypatches."""
+    # 1. Synthetic 3D calibrated volume with 2 well-separated nuclei inside cytoplasmic shells
+    zz, yy, xx = np.ogrid[:14, :24, :34]
+    c1_nuc = ((zz - 7.0) / 3.2) ** 2 + ((yy - 12.0) / 3.5) ** 2 + ((xx - 10.0) / 3.5) ** 2 <= 1.0
+    c2_nuc = ((zz - 7.0) / 3.2) ** 2 + ((yy - 12.0) / 3.5) ** 2 + ((xx - 23.0) / 3.5) ** 2 <= 1.0
+    nuc_vol = np.full((14, 24, 34), 10.0, dtype=np.float32)
+    nuc_vol[c1_nuc | c2_nuc] = 220.0
+
+    c1_cyto = ((zz - 7.0) / 5.0) ** 2 + ((yy - 12.0) / 6.5) ** 2 + ((xx - 10.0) / 6.0) ** 2 <= 1.0
+    c2_cyto = ((zz - 7.0) / 5.0) ** 2 + ((yy - 12.0) / 6.5) ** 2 + ((xx - 23.0) / 6.0) ** 2 <= 1.0
+    cyto_vol = np.full((14, 24, 34), 10.0, dtype=np.float32)
+    cyto_vol[c1_cyto | c2_cyto] = 160.0
+
+    cal_3d = {"pixel_width": 0.5, "pixel_height": 0.5, "pixel_depth": 1.0, "unit": "um"}
+    nuc_imp = fijera_api.from_numpy(nuc_vol, title="live_nuc_3d", calibration=cal_3d)
+    cyto_imp = fijera_api.from_numpy(cyto_vol, title="live_cyto_3d", calibration=cal_3d)
+
+    # 2. Textured synthetic 2D and 3D scenes for serpentine grid + stage-position stitching
+    rng = np.random.default_rng(42)
+    scene_2d = rng.uniform(20.0, 200.0, size=(60, 60)).astype(np.float32)
+    # Add high-contrast structure so FFT registration locks uniquely
+    scene_2d[12:24, 14:26] += 80.0
+    scene_2d[32:46, 30:44] += 95.0
+    scene_2d[20:36, 22:34] -= 40.0
+    t00 = scene_2d[0:36, 0:36]
+    t01 = scene_2d[0:36, 24:60]
+    t10 = scene_2d[24:60, 0:36]
+    t11 = scene_2d[24:60, 24:60]
+    # Serpentine acquisition order: row 0 left->right, row 1 right->left
+    serpentine_tiles = [t00, t01, t11, t10]
+
+    scene_3d = rng.uniform(10.0, 150.0, size=(6, 40, 56)).astype(np.float32)
+    scene_3d[1:5, 10:28, 16:38] += 110.0
+    tile3_a = fijera_api.from_numpy(
+        scene_3d[:, :, 0:34], title="tile3_a", calibration=cal_3d
+    )
+    tile3_b = fijera_api.from_numpy(
+        scene_3d[:, :, 22:56], title="tile3_b", calibration=cal_3d
+    )
+
+    with fijera_api.record_provenance("Wave 3 Live Seg & Stitch") as rec:
+        nuc_labels = fijera_api.segment_nuclei_3d(
+            nuc_imp, min_distance=4, sigma=0.6, min_volume=15
+        )
+        cyto_labels = fijera_api.segment_cytoplasm_3d(
+            cyto_imp, nuc_labels, sigma=0.6, max_distance=10.0, min_volume=20
+        )
+        ordered = fijera_api.order_tiles_grid(
+            serpentine_tiles, 2, 2, order="snake_rows", start="top_left"
+        )
+        stitched_2d = fijera_api.stitch_stage_positions(
+            [t00, t01, t10, t11],
+            [(0.0, 0.0), (0.0, 12.0), (12.0, 0.0), (12.0, 12.0)],
+            pixel_size=0.5,
+            refine=True,
+            max_shift=4,
+            blend="linear",
+        )
+        stitched_3d = fijera_api.stitch_stage_positions(
+            [tile3_a, tile3_b],
+            [(0.0, 0.0, 0.0), (0.0, 0.0, 11.0)],
+            pixel_size=(1.0, 0.5, 0.5),
+            refine=True,
+            max_shift=4,
+            blend="linear",
+        )
+
+    assert nuc_labels.dtype == np.int32 and nuc_labels.shape == nuc_vol.shape
+    assert np.array_equal(np.unique(nuc_labels), np.array([0, 1, 2], dtype=np.int32))
+    assert nuc_labels[7, 12, 10] > 0 and nuc_labels[7, 12, 23] > 0
+    assert nuc_labels[7, 12, 10] != nuc_labels[7, 12, 23]
+
+    assert cyto_labels.dtype == np.int32 and cyto_labels.shape == cyto_vol.shape
+    assert np.array_equal(np.unique(cyto_labels), np.array([0, 1, 2], dtype=np.int32))
+    assert int((cyto_labels == nuc_labels[7, 12, 10]).sum()) > int(
+        (nuc_labels == nuc_labels[7, 12, 10]).sum()
+    )
+
+    assert ordered[0][0] is t00 and ordered[0][1] is t01
+    assert ordered[1][0] is t10 and ordered[1][1] is t11
+
+    assert isinstance(stitched_2d.image, np.ndarray)
+    assert stitched_2d.image.shape == (60, 60)
+    assert stitched_2d.rms_residual < 0.5
+    corr_2d = float(np.corrcoef(stitched_2d.image.ravel(), scene_2d.ravel())[0, 1])
+    assert corr_2d > 0.995
+
+    assert isinstance(stitched_3d.image, ImagePlus)
+    assert stitched_3d.image.planes.shape[1] == 6
+    assert stitched_3d.image.width == 56 and stitched_3d.image.height == 40
+    assert stitched_3d.rms_residual < 0.5
+
+    assert [s["name"] for s in rec.steps] == [
+        "segment_nuclei_3d",
+        "segment_cytoplasm_3d",
+        "order_tiles_grid",
+        "stitch_stage_positions",
+        "stitch_stage_positions",
+    ]
+
+
+def test_cross_track_live_dask_anndata_spatialdata_via_fijera_api() -> None:
+    """All 4 Track 2 interop APIs run live through `fijera.api` with zero monkeypatches."""
+
+    class _DuckDaskArray:
+        def __init__(self, arr: np.ndarray) -> None:
+            self._arr = arr
+            self.shape = arr.shape
+            self.dtype = arr.dtype
+            self.ndim = arr.ndim
+            self.chunks = tuple((s,) for s in arr.shape)
+            self.computed = False
+
+        def compute(self) -> np.ndarray:
+            self.computed = True
+            return self._arr
+
+    raw_3d = np.arange(3 * 8 * 10, dtype=np.uint16).reshape(3, 8, 10)
+    duck_dask = _DuckDaskArray(raw_3d)
+    cal_dict = {"pixel_width": 0.4, "pixel_height": 0.4, "pixel_depth": 1.2, "unit": "um"}
+
+    imp_from_dask = fijera_api.from_dask(
+        duck_dask, title="live_dask", axes="ZYX", calibration=cal_dict
+    )
+    assert duck_dask.computed is True
+    assert isinstance(imp_from_dask, ImagePlus)
+    assert imp_from_dask.title == "live_dask"
+    assert imp_from_dask.planes.shape[1] == 3
+    assert imp_from_dask.calibration.pixel_width == pytest.approx(0.4)
+    assert imp_from_dask.calibration.pixel_depth == pytest.approx(1.2)
+    np.testing.assert_array_equal(fijera_api.to_numpy(imp_from_dask), raw_3d)
+
+    class _ColLike:
+        def __init__(self, values: list[Any]) -> None:
+            self._values = values
+
+        def tolist(self) -> list[Any]:
+            return list(self._values)
+
+    class _FrameLike:
+        def __init__(self, cols: dict[str, list[Any]], index: list[str] | None = None) -> None:
+            self._cols = cols
+            self.columns = list(cols.keys())
+            n = len(next(iter(cols.values()), []))
+            self.index = index if index is not None else [str(i) for i in range(n)]
+
+        def __getitem__(self, key: str) -> _ColLike:
+            return _ColLike(self._cols[key])
+
+    duck_adata = types.SimpleNamespace(
+        X=np.array([[120.0, 42.5], [240.0, 88.0]], dtype=np.float32),
+        var=_FrameLike({}, index=["area", "mean_intensity"]),
+        obs=_FrameLike({"label": [1, 2], "condition": ["ctrl", "treat"]}),
+        obsm={"spatial": np.array([[10.5, 20.25, 3.0], [30.0, 40.75, 5.0]], dtype=np.float64)},
+    )
+    rows = fijera_api.from_anndata(duck_adata, include_spatial=True)
+    assert len(rows) == 2
+    assert rows[0]["label"] == 1
+    assert rows[0]["condition"] == "ctrl"
+    assert rows[0]["area"] == pytest.approx(120.0)
+    assert rows[0]["centroid_x"] == pytest.approx(10.5)
+    assert rows[0]["centroid_y"] == pytest.approx(20.25)
+    assert rows[0]["centroid_z"] == pytest.approx(3.0)
+    assert rows[1]["centroid_x"] == pytest.approx(30.0)
+
+    labels_3d = np.zeros((3, 8, 10), dtype=np.int32)
+    labels_3d[1, 2:6, 3:7] = 1
+    sd_bundle = fijera_api.to_spatialdata(
+        imp_from_dask,
+        labels=labels_3d,
+        table=rows,
+        name="fov_live",
+        as_dict=True,
+    )
+    assert isinstance(sd_bundle, dict)
+    assert "fov_live" in sd_bundle["images"]
+
+    roundtrip = fijera_api.from_spatialdata(sd_bundle, image_key="fov_live")
+    assert isinstance(roundtrip["image"], ImagePlus)
+    np.testing.assert_array_equal(fijera_api.to_numpy(roundtrip["image"]), raw_3d)
+    assert roundtrip["image"].calibration.pixel_width == pytest.approx(0.4)
+    assert roundtrip["image"].calibration.pixel_depth == pytest.approx(1.2)
+    np.testing.assert_array_equal(roundtrip["labels"], labels_3d)
+    assert len(roundtrip["table"]) == 2
+    assert roundtrip["table"][0]["label"] == 1
+    assert roundtrip["table"][0]["centroid_x"] == pytest.approx(10.5)
+
+
+def test_cross_track_live_release_check_51_modules_and_napari_npe2_roundtrip(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Live `packaging/release_check.py` probes 51 zero-Qt modules + `napari_npe2` round-trip."""
+    import importlib.util
+
+    from pyfiji.ext import napari_npe2
+
+    rc_path = REPO_ROOT / "packaging" / "release_check.py"
+    spec = importlib.util.spec_from_file_location("_wave3_live_release_check", rc_path)
+    assert spec is not None and spec.loader is not None
+    rc_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc_mod)
+
+    discovered = rc_mod.discover_display_free_modules()
+    assert len(discovered) == 51
+    assert "pyfiji.ext.spatialdata_bridge" in discovered
+    assert "pyfiji.ext.napari_npe2" in discovered
+
+    proc = subprocess.run(
+        [sys.executable, str(rc_path)],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert "51 public modules imported without PySide6" in proc.stdout
+    assert "Release check PASSED (6/6 checks)." in proc.stdout
+
+    # Live npe2 reader/writer round-trip for both OME-TIFF and multi-layer OME-Zarr
+    img_arr = np.arange(48, dtype=np.uint16).reshape(6, 8)
+    lbl_arr = np.zeros((6, 8), dtype=np.uint16)
+    lbl_arr[1:4, 2:6] = 7
+    meta = {"name": "live_npe2", "scale": (0.5, 0.25), "metadata": {"unit": "um"}}
+
+    tif_path = tmp_path / "live_npe2.ome.tif"
+    assert napari_npe2.write_single_image(tif_path, img_arr, meta) == [str(tif_path)]
+    tif_reader = napari_npe2.get_reader(tif_path)
+    assert callable(tif_reader)
+    tif_layers = tif_reader(tif_path)
+    assert len(tif_layers) == 1
+    assert tif_layers[0][2] == "image"
+    np.testing.assert_array_equal(tif_layers[0][0], img_arr)
+    assert tif_layers[0][1]["scale"] == pytest.approx((0.5, 0.25))
+
+    zarr_path = tmp_path / "live_npe2.ome.zarr"
+    written = napari_npe2.write_multiple(
+        zarr_path,
+        [(img_arr, meta, "image"), (lbl_arr, {"name": "cells"}, "labels")],
+    )
+    assert written == [str(zarr_path)]
+    zarr_reader = napari_npe2.get_reader(zarr_path)
+    assert callable(zarr_reader)
+    zarr_layers = zarr_reader(zarr_path)
+    assert len(zarr_layers) == 2
+    assert zarr_layers[0][2] == "image"
+    np.testing.assert_array_equal(zarr_layers[0][0], img_arr)
+    assert zarr_layers[1][2] == "labels"
+    assert zarr_layers[1][1]["name"] == "cells"
+    np.testing.assert_array_equal(zarr_layers[1][0], lbl_arr)
