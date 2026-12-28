@@ -154,7 +154,13 @@ decided those two, taken once and by a human.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import fonts, image_window, roi as roi_module, text_roi
+from pyfiji.ij1 import (
+    fonts,
+    image_window,
+    roi as roi_module,
+    roi_decoder,
+    text_roi,
+)
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `AboutBox.java:14` — `private static final int SMALL_FONT=20, LARGE_FONT=45;`
@@ -401,35 +407,63 @@ def overlay_boxes(text, plan):
                  for index, x, baseline, size, just in plan)
 
 
-def overlay_rois(boxes):
-    """`AboutBox.add`'s last two statements, as the list ADR 0007 §6 makes an overlay.
+def overlay_rois(boxes, text=None, plan=None):
+    """`AboutBox.add`'s overlay construction, as the list ADR 0007 §6 makes an overlay.
 
-        roi.setStrokeColor(TEXT_COLOR);     // :71
-        overlay.add(roi);                   // :73
+        TextRoi roi = new TextRoi(text, x, y, font);   // :70
+        roi.setStrokeColor(TEXT_COLOR);                // :71
+        roi.setJustification(justification);           // :72
+        overlay.add(roi);                              // :73
 
-    **A `Roi` and not a `TextRoi`**, because this port has neither class as an object:
-    `ij1/text_roi.py` is one *method* of a 743-line file (its own docstring says so) and
-    `ij1/overlay.py` opens by saying PyFiji has no `Overlay` either. What an overlay is
-    here is a list of `ij1.roi.Roi`, and what the committed cell reads off one is the
-    count, each member's `getType()` and each member's box — `tools/command_effects.js`'
-    `ovlStr` at `:1237-1246` and nothing else.
+    Each element is a `roi_module.Roi` with `type=roi_module.RECTANGLE` (0) and
+    `subtype=roi_decoder.SUBTYPE_TEXT`, carrying the line's string, `(family, style, size)`
+    font triple, justification, antialiasing flag, and `TEXT_COLOR` stroke colour. Because
+    a `TextRoi`'s `getType()` is `RECTANGLE` (0), `img.ovl` records every member as
+    `0:x,y,w,h` while `ui/canvas.py` paints visible yellow text inside each box rather than
+    empty rectangles.
 
-    So the lossy part of this is **named rather than silent**: a `TextRoi` carries its
-    string, its font and its justification, and none of the three is a term `img.ovl`
-    records. `getType()` for a `TextRoi` is `RECTANGLE` (0), which is why every member of
-    this row's recorded overlay begins `0:` — that is the cell agreeing with the choice
-    rather than tolerating it. A reader who later needs the text back wants a `TextRoi`
-    class and should build one; nothing on this row does.
-
-    `setStrokeColor` is carried because `TEXT_COLOR` is a datum this module already keeps
-    and `Roi.stroke_color` is a field that exists, not because any cell reads it — `img.ovl`
-    has no colour term. That is the one place this function does more than the cell grades,
-    and it is ij1's own statement rather than an invention.
+    Callers that pass only `boxes` get `current_text()` and `AboutBox`'s fixed font-size /
+    justification layout (`LARGE_FONT`/`RIGHT` for line 0, `SMALL_FONT`/`RIGHT` for line 6,
+    `SMALL_FONT`/`CENTER` for lines 1..5).
     """
-    return [roi_module.Roi(x=x, y=y, width=w, height=h,
-                           type=roi_module.RECTANGLE,
-                           stroke_color=TEXT_COLOR)             # :71
-            for _index, (x, y, w, h) in boxes]                  # :73
+    lines = current_text() if text is None else text
+    plan_by_index = (
+        {index: (size, just) for index, _x, _baseline, size, just in plan}
+        if plan is not None
+        else {}
+    )
+    rois = []
+    for index, (x, y, w, h) in boxes:
+        if index in plan_by_index:
+            size, just = plan_by_index[index]
+        else:
+            size = LARGE_FONT if index == 0 else SMALL_FONT
+            just = text_roi.RIGHT if index in (0, LINES - 1) else text_roi.CENTER
+        line_text = (
+            lines[index]
+            if 0 <= index < len(lines) and lines[index] is not None
+            else ""
+        )
+        rois.append(
+            roi_module.Roi(
+                x=x,
+                y=y,
+                width=w,
+                height=h,
+                type=roi_module.RECTANGLE,
+                subtype=roi_decoder.SUBTYPE_TEXT,
+                text=line_text,                                 # :70
+                text_font=(
+                    text_roi.DEFAULT_FAMILY,
+                    text_roi.DEFAULT_STYLE,
+                    size,
+                ),                                              # :46, :50, :70
+                justification=just,                             # :72
+                anti_alias=text_roi.is_antialiased(),           # TextRoi.java:108
+                stroke_color=TEXT_COLOR,                        # :71
+            )
+        )
+    return rois                                                 # :73
 
 
 def overlay_string(boxes):
@@ -455,15 +489,14 @@ def about_resource(imagej_dir):
     gives about a version that moves when the updater runs.
 
     Returns the archive's bytes for the entry, and raises `NoAboutResource` when there is no
-    such jar — which is `:40-41`'s fallback arm reached through a different absence. The
-    fallback itself is not built: the committed cell rules it out (see `FALLBACK_SIZE`), so
-    building it would be building the one arm the evidence says was not taken.
+    such jar — `about_processor` catches that absence and takes `:40-41`'s `FALLBACK_SIZE`
+    arm so bare installs without an ij jar still open the About box cleanly.
     """
     import os
     import zipfile
 
-    jars = os.path.join(imagej_dir, "jars")
-    if os.path.isdir(jars):
+    jars = os.path.join(imagej_dir, "jars") if imagej_dir else ""
+    if jars and os.path.isdir(jars):
         for name in sorted(os.listdir(jars)):
             if not name.endswith(".jar"):
                 continue
@@ -487,23 +520,40 @@ def about_processor(imagej_dir):
         img = ij.createImage((ImageProducer)url.getContent());
         ImagePlus sImp = new ImagePlus("", img);
         ip = sImp.getProcessor();
+        if (ip==null)
+            ip = new ColorProcessor(55,45);
         ip = ip.resize(ip.getWidth()*6, ip.getHeight()*6);
 
     Three calls and no arithmetic of this file's own. `interpolationMethod` is `NONE` at
     `ImageProcessor.java:95` and nothing on this path sets it, so the resize is pixel
-    replication and `image_processor.resize`'s default argument is already ij1's.
+    replication and `image_processor.resize`'s default argument is already ij1's. When
+    `about_resource` raises `NoAboutResource` (e.g., on a bare install with no ij jar),
+    `:40-41`'s `new ColorProcessor(55, 45)` fallback is synthesized and resized `6x` to
+    `330x270`.
 
-    **This is the term the committed cell grades**: the returned plane's pixels digest to
-    `img.px` for the whole 600x426 plane, asserted in `tests/test_help_rows.py` against
-    `docs/wayfinder/command-effects.tsv` rather than against a number written here.
+    **This is the term the committed cell grades**: when `about.jpg` is present, the
+    returned plane's pixels digest to `img.px` for the whole 600x426 plane, asserted in
+    `tests/test_help_rows.py` against `docs/wayfinder/command-effects.tsv` rather than
+    against a number written here.
     """
     import os
     import tempfile
 
-    from pyfiji.ij1 import awt_image, image_processor
+    import numpy as np
+
+    from pyfiji.ij1 import awt_image, image_plus, image_processor
     from pyfiji.ij1.image_plus import ImagePlus
 
-    raw = about_resource(imagej_dir)
+    try:
+        raw = about_resource(imagej_dir)
+    except NoAboutResource:
+        # `AboutBox.java:40-41` — `if (ip==null) ip = new ColorProcessor(55,45);`
+        width, height = FALLBACK_SIZE
+        plane = image_processor.Plane(
+            pixels=np.zeros((height, width), dtype=np.uint32),
+            image_type=image_plus.COLOR_RGB,
+        )
+        return image_processor.resize(plane, width * SCALE, height * SCALE)  # :42
     # `awt_image.create_image` reads a path, as every other caller of it does, so the
     # bytes go through one. A jar entry is not a file and this is the seam where that
     # stops mattering; `create_image`'s own `raw=` argument is for a caller that has
@@ -586,7 +636,9 @@ class AboutBox:
                         processor.image_type)
         text = current_text()                                    # :21-27
         plan = overlay_plan(width, height, ij.max_memory())      # :45-63
-        imp.set_overlay(overlay_rois(overlay_boxes(text, plan)))  # :48-63, :64
+        imp.set_overlay(
+            overlay_rois(overlay_boxes(text, plan), text, plan)  # :48-63, :64
+        )
         image_window.center_next_image()                         # :65
         imp.show()                                               # :66
         return imp
