@@ -367,6 +367,7 @@ def test_worktree_subprocess_env_pins_src_offscreen_and_drops_pythonutf8(
         "import pytest\n@pytest.mark.qt\ndef test_marked():\n    pass\n",
         "import pytest\npytestmark = pytest.mark.qt\ndef test_mod():\n    pass\n",
         "import command_survey as cs\ndef test_rows():\n    cs.pyfiji_rows()\n",
+        "import command_survey as cs\ndef test_live():\n    cs.live_refusals()\n",
         "def test_drain(x):\n    x._flush_leaked_qt_widgets()\n",
         "def syntax_error(:\n",
     ],
@@ -416,6 +417,7 @@ def test_classify_qt_parity_across_entire_repo() -> None:
         "test_clipboard_fidelity.py",
         "test_roi_defaults.py",
         "test_crossplat_ci.py",
+        "test_analyze_tools_rows.py",
     ):
         assert bgr.classify_test_file_uses_qt(REPO / "tests" / qt_name) is True, qt_name
 

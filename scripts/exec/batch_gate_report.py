@@ -95,7 +95,20 @@ _QT_IMPORT_PREFIXES = (
     "tools.toolbar_diff",
 )
 _QT_FIXTURES = frozenset({"app", "qapp", "qtbot", "real_fonts"})
-_QT_HELPER_SYMBOLS = frozenset({"pyfiji_rows", "_flush_leaked_qt_widgets"})
+_QT_HELPER_SYMBOLS = frozenset({
+    "compare_trees",
+    "live_refusals",
+    "pane_backlog",
+    "pane_keys",
+    "pane_mechanism",
+    "pane_pyfiji",
+    "pane_tickets",
+    "pyfiji_rows",
+    "pyfiji_tree",
+    "report_converse",
+    "report_mechanism_queue",
+    "_flush_leaked_qt_widgets",
+})
 
 
 # --------------------------------------------------------------------------------------

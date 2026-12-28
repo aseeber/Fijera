@@ -50,8 +50,21 @@ _QT_IMPORT_PREFIXES: tuple[str, ...] = (
 #: Pytest fixture names that create or require a Qt `QApplication` / GUI font context.
 _QT_FIXTURES: frozenset[str] = frozenset({"app", "qapp", "qtbot", "real_fonts"})
 
-#: Helper symbols (e.g. `command_survey.pyfiji_rows`) that lazily instantiate Qt widgets.
-_QT_HELPER_SYMBOLS: frozenset[str] = frozenset({"pyfiji_rows", "_flush_leaked_qt_widgets"})
+#: Helper symbols (e.g. `command_survey.pyfiji_rows` / `live_refusals`) that lazily instantiate Qt widgets.
+_QT_HELPER_SYMBOLS: frozenset[str] = frozenset({
+    "compare_trees",
+    "live_refusals",
+    "pane_backlog",
+    "pane_keys",
+    "pane_mechanism",
+    "pane_pyfiji",
+    "pane_tickets",
+    "pyfiji_rows",
+    "pyfiji_tree",
+    "report_converse",
+    "report_mechanism_queue",
+    "_flush_leaked_qt_widgets",
+})
 
 __all__ = [
     "IJ1_SRC_ROOT",

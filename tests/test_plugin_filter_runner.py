@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 from pyfiji.ij1 import (
     executer,
+    image_plus,
     maximum_finder,
     plugin_filter,
     plugin_filter_runner as pfr,
@@ -894,6 +895,7 @@ def test_a_filter_that_writes_without_saying_so_is_a_contract_error_and_not_a_no
     it as a shortfall rather than filing it as an ij1 exception.
     """
     survey = _survey()
+    saved_show = image_plus.show_listener
     survey.install_show()
     imp = survey.specimen("g8")
 
@@ -908,6 +910,7 @@ def test_a_filter_that_writes_without_saying_so_is_a_contract_error_and_not_a_no
     finally:
         WindowManager.set_temp_current_image(None)
         imp.unlock()
+        image_plus.show_listener = saved_show
     assert "NO_CHANGES" in str(exc.value)
     assert "roi, mask, snapshot" in str(exc.value)
 
@@ -927,6 +930,7 @@ def test_get_slice_number_answers_minus_one_off_the_filtering_thread():
     import threading
 
     survey = _survey()
+    saved_show = image_plus.show_listener
     survey.install_show()
     imp = survey.specimen("g8")
     seen = []
@@ -947,6 +951,7 @@ def test_get_slice_number_answers_minus_one_off_the_filtering_thread():
         runner = pfr.PlugInFilterRunner(the_filter, "Asker", "")
     finally:
         WindowManager.set_temp_current_image(None)
+        image_plus.show_listener = saved_show
     assert seen == [1], "the runner announced slice 1 for its own thread"
 
     answer = []
@@ -1166,6 +1171,7 @@ def test_parallelize_images_executes_cleanly_on_single_slice_and_unlocks():
     across frozen Planes, leaving the image unlocked when finished.
     """
     survey = _survey()
+    saved_show = image_plus.show_listener
     survey.install_show()
     imp = survey.specimen("g8")
     WindowManager.set_temp_current_image(imp)
@@ -1175,6 +1181,7 @@ def test_parallelize_images_executes_cleanly_on_single_slice_and_unlocks():
         pfr.PlugInFilterRunner(recorder, "Bands", "")
     finally:
         WindowManager.set_temp_current_image(None)
+        image_plus.show_listener = saved_show
     assert not imp.locked
     assert [step[0] for step in recorder.steps] == ["setup", "run"]
 
@@ -2234,6 +2241,7 @@ def test_the_executer_hands_the_runner_the_command_and_not_the_argument():
     no test of the runner alone could see it — the mutant survived until this one existed.
     """
     survey = _survey()
+    saved_show = image_plus.show_listener
     survey.install_show()
     seen = []
 
@@ -2254,6 +2262,7 @@ def test_the_executer_hands_the_runner_the_command_and_not_the_argument():
     finally:
         WindowManager.set_temp_current_image(None)
         del executer.COMMANDS["Probe Command..."]
+        image_plus.show_listener = saved_show
     assert seen == [], "the type gate refused a 16-bit-only filter on an 8-bit image"
     assert IJ.get_error_message().startswith('"Probe Command..." requires'), (
         "the label, not the argument")

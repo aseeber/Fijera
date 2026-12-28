@@ -7,10 +7,10 @@ test time.
 """
 from __future__ import annotations
 
+import os
 import pathlib
+import subprocess
 import sys
-
-_QT_BEFORE = frozenset(m for m in sys.modules if m.startswith(("PySide6", "PyQt")))
 
 import numpy as np
 import pytest
@@ -944,6 +944,43 @@ def test_from_ij_scripting_pipeline_zero_qt(tmp_path: pathlib.Path) -> None:
     assert np.array_equal(reopened.plane(), imp.plane())
     assert WindowManager.getImageCount() >= 0
 
-    # Ensure zero-Qt execution (no Qt modules imported by this test or `from ij`).
-    qt_mods = sorted(m for m in sys.modules if m.startswith(("PySide6", "PyQt")))
-    assert qt_mods == sorted(_QT_BEFORE)
+    # Ensure zero-Qt execution in a clean isolated subprocess so the assertion
+    # genuinely proves zero Qt imports and cannot be perturbed by earlier tests
+    # in the same pytest process.
+    repo_root = pathlib.Path(__file__).resolve().parent.parent
+    probe_tif = tmp_path / "out_subproc [mask].tif"
+    probe_code = (
+        "import pathlib, sys\n"
+        "import numpy as np\n"
+        "from ij import IJ, ImagePlus, WindowManager\n"
+        "from ij.io import FileSaver\n"
+        "from ij.measure import ResultsTable\n"
+        "arr = np.zeros((32, 32), dtype=np.uint8)\n"
+        "arr[8:24, 8:24] = 220\n"
+        "imp = ImagePlus('spots [ch1]', arr)\n"
+        "IJ.run(imp, 'Gaussian Blur...', 'sigma=1.5')\n"
+        "IJ.setAutoThreshold(imp, 'Otsu')\n"
+        "IJ.run(imp, 'Convert to Mask', '')\n"
+        "IJ.run(imp, 'Measure', '')\n"
+        "rt = ResultsTable.getResultsTable()\n"
+        "assert rt.size() == 1 and abs(rt.getValue('Area', 0) - 1024.0) < 1e-6\n"
+        f"out_tif = pathlib.Path({str(probe_tif)!r})\n"
+        "assert FileSaver(imp).saveAsTiff(str(out_tif)) is True\n"
+        "reopened = IJ.openImage(str(out_tif))\n"
+        "assert reopened is not None and np.array_equal(reopened.plane(), imp.plane())\n"
+        "assert WindowManager.getImageCount() >= 0\n"
+        "qt_mods = sorted(m for m in sys.modules if m.startswith(('PySide6', 'PyQt', 'pyfiji.ui')))\n"
+        "assert qt_mods == [], f'unexpected Qt modules imported: {qt_mods}'\n"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(repo_root / "src")
+    proc = subprocess.run(
+        [sys.executable, "-c", probe_code],
+        cwd=str(repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
