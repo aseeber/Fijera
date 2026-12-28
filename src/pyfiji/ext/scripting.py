@@ -1856,8 +1856,9 @@ class _MacroFileHandle:
 
     def write_line(self, text: str) -> None:
         if not self._closed:
-            with open(self.path, "a", encoding="utf-8", newline="\n") as fh:
-                fh.write(text + "\n")
+            payload = text if text.endswith("\n") else (text + "\n")
+            with open(self.path, "a", encoding="utf-8", newline="") as fh:
+                fh.write(payload)
 
     def close(self) -> None:
         self._closed = True
@@ -1871,8 +1872,10 @@ class _MacroRuntime:
     """
 
     def __init__(self) -> None:
+        self._interp: Interpreter | None = None
         self._fitter: Any = None
         self._plot: Any = None
+        self._plot_id: int = 0
         self._ext_registry: dict[str, ExtensionDescriptor] = {}
         self._list_map: dict[str, str] = {}
         self._overlay_x: float = 0.0
@@ -1891,10 +1894,41 @@ class _MacroRuntime:
         self._dialog_outputs: list[tuple[str, Any]] = []
         self._dialog_idx: dict[str, int] = {}
 
-    # -- low-level IJ1 macro bridge for specialized builtins ----------------
+    def reset(self) -> None:
+        """Reset all per-script runtime state."""
+        self.__init__()
+
     @staticmethod
-    def _eval_ijm(code: str) -> str:
-        res = IJ.run_macro(code)
+    def to_str(val: Any) -> str:
+        """Format a Python value using IJ1 macro stringification (`True` -> `'1'`, `False` -> `'0'`)."""
+        if isinstance(val, bool):
+            return "1" if val else "0"
+        return str(val)
+
+    # -- persistent IJ1 macro bridge for stateful/specialized builtins ------
+    def _ensure_interp(self) -> Interpreter:
+        if self._interp is None:
+            self._interp = Interpreter()
+        return self._interp
+
+    def _eval_ijm(self, code: str) -> str:
+        from pyfiji.ij1.tokenizer import Tokenizer
+
+        interp = self._ensure_interp()
+        save_instance = Interpreter.instance
+        pgm = Tokenizer().tokenize(code)
+        interp.calledMacro = True
+        interp.evaluating = False
+        interp.ignoreErrors = False
+        interp.returnValue = None
+        interp.topOfStack = -1
+        interp.topOfGlobals = -1
+        interp.inPrint = False
+        try:
+            interp.run_program(pgm)
+            res = interp.returnValue
+        finally:
+            Interpreter.instance = save_instance
         return "" if res is None else str(res)
 
     @staticmethod
@@ -1904,37 +1938,201 @@ class _MacroRuntime:
             raise RuntimeError("No active image")
         return imp
 
-    # -- pixel / calibration / LUT / profile / statistics -------------------
-    def open_path(self, path: Any) -> ImagePlus | None:
-        from pyfiji import api
-        from pyfiji.ij1 import opener as _opener
+    @staticmethod
+    def _activate_imp(imp: ImagePlus) -> None:
+        from pyfiji.ij1 import image_plus as _ip_mod, macro as _macro_mod
 
-        p = str(path)
-        low = p.lower()
-        if low.endswith((".lut", ".roi", ".csv", ".tsv", ".txt")):
-            _opener.open(p)
+        if _macro_mod.is_batch_mode():
+            WindowManager.set_temp_current_image(imp)
+            Interpreter.add_batch_mode_image(imp)
+        elif _ip_mod.show_listener is not None:
+            imp.show()
+        else:
+            WindowManager.set_current_image(imp)
+
+    def set_batch_mode(self, arg: Any = True) -> None:
+        from pyfiji.ij1 import image_plus as _ip_mod
+
+        if isinstance(arg, str):
+            low = arg.strip().lower()
+            imp2 = WindowManager.current_image
+            if low == "show":
+                if imp2 is not None:
+                    Interpreter.remove_batch_mode_image(imp2)
+                    WindowManager.set_temp_current_image(None)
+                    if _ip_mod.show_listener is not None:
+                        Interpreter.set_temp_show_mode(True)
+                        try:
+                            if imp2.get_window() is None:
+                                imp2.show()
+                            else:
+                                imp2.update_and_draw()
+                        finally:
+                            Interpreter.set_temp_show_mode(False)
+                    else:
+                        WindowManager.set_current_image(imp2)
+                return
+            if low == "hide":
+                Interpreter.set_batch_mode(True)
+                if imp2 is not None:
+                    if imp2.get_window() is not None:
+                        imp2.hide()
+                        Interpreter.add_batch_mode_image(imp2)
+                    IJ.select_window(imp2.id)
+                return
+            # "exit and display" or any other non-show/hide string
+            v = list(Interpreter.imageTable) if Interpreter.imageTable else []
+            WindowManager.set_temp_current_image(None)
+            Interpreter.set_batch_mode(False)
+            for item in v:
+                if item is not None and item is not imp2:
+                    if _ip_mod.show_listener is not None and item.get_window() is None:
+                        item.show()
+                    else:
+                        WindowManager.set_current_image(item)
+            if imp2 is not None:
+                if _ip_mod.show_listener is not None and imp2.get_window() is None:
+                    imp2.show()
+                else:
+                    WindowManager.set_current_image(imp2)
+            return
+
+        if bool(arg):
+            if Interpreter.is_batch_mode():
+                return
+            Interpreter.set_batch_mode(True)
+            tmp = WindowManager.temp_current_image
+            if tmp is not None:
+                Interpreter.add_batch_mode_image(tmp)
+            return
+
+        IJ.show_progress_index(0, 0)
+        imp2 = WindowManager.current_image
+        WindowManager.set_temp_current_image(None)
+        Interpreter.set_batch_mode(False)
+        if imp2 is not None:
+            if _ip_mod.show_listener is not None:
+                if imp2.get_window() is None:
+                    imp2.show()
+                else:
+                    imp2.update_and_draw()
+                if imp2.roi is not None:
+                    imp2.set_roi(imp2.roi)
+            else:
+                WindowManager.set_current_image(imp2)
+
+    def new_image(
+        self,
+        title: Any,
+        typ: Any,
+        width: Any,
+        height: Any,
+        depth: Any,
+        *extra: Any,
+    ) -> ImagePlus:
+        t_str = self.to_str(title)
+        ty_str = self.to_str(typ)
+        w, h, d = int(width), int(height), int(depth)
+        if len(extra) >= 2:
+            imp = IJ.create_image_hyperstack(t_str, ty_str, w, h, d, int(extra[0]), int(extra[1]))
+        else:
+            imp = IJ.create_image(t_str, ty_str, w, h, d)
+        self._activate_imp(imp)
+        return imp
+
+    def select_window(self, title_or_id: Any) -> None:
+        from pyfiji.ij1 import macro as _macro_mod
+
+        if isinstance(title_or_id, (int, float)) and not isinstance(title_or_id, bool):
+            img_id = int(title_or_id)
+            imp = WindowManager.get_image(img_id)
+            if imp is None:
+                return
+            if _macro_mod.is_batch_mode() or imp.get_window() is not None:
+                IJ.select_window(imp.id)
+            else:
+                WindowManager.set_current_image(imp)
+            return
+        t = self.to_str(title_or_id)
+        if t == "ImageJ":
+            return
+        win = WindowManager.get_window(t)
+        if win is not None:
+            IJ.select_window_obj(win)
+            return
+        imp = WindowManager.get_image_by_title(t)
+        if imp is not None:
+            if _macro_mod.is_batch_mode() or imp.get_window() is not None:
+                IJ.select_window(imp.id)
+            else:
+                WindowManager.set_current_image(imp)
+
+    # -- pixel / calibration / LUT / profile / statistics -------------------
+    def open_path(self, path: Any, arg2: Any = None) -> ImagePlus | None:
+        from pyfiji import api
+        from pyfiji.ij1 import open_dialog as _open_dialog
+
+        p = self.to_str(path)
+        if arg2 is not None:
+            if isinstance(arg2, str):
+                self._eval_ijm(f"open({_ijm_lit(p)}, {_ijm_lit(arg2)});")
+                return WindowManager.current_image
+            n = int(arg2)
+            imp = IJ.open_image(p, n)
+            if imp is not None:
+                self._activate_imp(imp)
+            if p:
+                parent = os.path.dirname(p)
+                if parent:
+                    _open_dialog.set_last_directory(parent + os.sep)
+                _open_dialog.set_last_name(os.path.basename(p))
             return WindowManager.current_image
-        if low.endswith(".avi"):
+        low = p.lower()
+        if os.path.isdir(p) or low.endswith((".lut", ".roi", ".csv", ".tsv", ".txt", ".avi")):
             self._eval_ijm(f"open({_ijm_lit(p)});")
             return WindowManager.current_image
         imp = api.open_image(p)
         if imp is not None:
-            WindowManager.set_current_image(imp)
+            self._activate_imp(imp)
+        if p:
+            parent = os.path.dirname(p)
+            if parent:
+                _open_dialog.set_last_directory(parent + os.sep)
+            _open_dialog.set_last_name(os.path.basename(p))
         return imp
 
-    def close_window(self, title: Any = None) -> None:
-        if title is None:
+    def close_window(self, pattern: Any = None, keep: Any = None) -> None:
+        if pattern is None:
             target = WindowManager.current_image
+            if target is not None:
+                self._eval_ijm("close();")
+                if target in WindowManager._images:
+                    target.close()
+            if WindowManager.current_image is None:
+                rem = WindowManager.get_image_titles()
+                if rem:
+                    nxt = WindowManager.get_image_by_title(rem[-1])
+                    if nxt is not None:
+                        self.select_window(nxt.title)
+            return
+        pat_s = self.to_str(pattern)
+        if keep is not None:
+            self._eval_ijm(f"close({_ijm_lit(pat_s)}, {_ijm_lit(self.to_str(keep))});")
         else:
-            target = WindowManager.get_image_by_title(str(title))
-        if target is not None:
-            target.close()
-        if WindowManager.current_image is None:
-            rem = WindowManager.get_image_titles()
-            if rem:
-                nxt = WindowManager.get_image_by_title(rem[-1])
-                if nxt is not None:
-                    WindowManager.set_current_image(nxt)
+            self._eval_ijm(f"close({_ijm_lit(pat_s)});")
+
+    def run_fill(self) -> None:
+        self._eval_ijm('run("Fill");')
+
+    def set_foreground_color(self, r: Any, g: Any, b: Any) -> None:
+        IJ.set_foreground_color(int(r), int(g), int(b))
+        if self._interp is not None and self._interp.func is not None:
+            imp = WindowManager.current_image
+            if imp is not None:
+                self._interp.func._image_fill_state.pop(imp.id, None)
+
+    def set_background_color(self, r: Any, g: Any, b: Any) -> None:
+        IJ.set_background_color(int(r), int(g), int(b))
 
     def duplicate_current_slice(self, src: ImagePlus) -> ImagePlus:
         from pyfiji.ij1.duplicator import Duplicator
@@ -1944,9 +2142,9 @@ class _MacroRuntime:
     def save_as(self, fmt: Any, path: Any) -> None:
         from pyfiji.ij1 import analyzer
 
-        f = str(fmt).strip()
+        f = self.to_str(fmt).strip()
         flow = f.lower()
-        p = str(path)
+        p = self.to_str(path)
         if flow in ("results", "measurements"):
             rt = analyzer.get_results_table()
             parent = os.path.dirname(p)
@@ -1959,26 +2157,53 @@ class _MacroRuntime:
             return
         IJ.save_as(self._active_imp(), f, p)
 
-    def get_pixel(self, x: Any, y: Any) -> int | float:
+    def get_pixel(self, x: Any, y: Any = None) -> int | float:
+        from dataclasses import replace
+
         import numpy as np
 
-        from pyfiji.ij1.image_plus import COLOR_RGB
+        from pyfiji.ij1 import image_processor as _ip_proc
+        from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32
 
         imp = self._active_imp()
-        ix, iy = int(x), int(y)
         plane = imp.plane()
         h, w = plane.shape[:2]
-        if ix < 0 or iy < 0 or ix >= w or iy >= h:
-            return 0.0 if np.issubdtype(plane.dtype, np.floating) else 0
-        if plane.ndim == 3:
-            rgb = plane[iy, ix]
-            return (int(rgb[0]) << 16) | (int(rgb[1]) << 8) | int(rgb[2])
-        val = plane[iy, ix]
-        if imp.image_type == COLOR_RGB:
+        if y is None:
+            idx = int(x)
+            if idx < 0 or idx >= w * h:
+                raise IndexError(f"Index {idx} out of bounds for length {w * h}")
+            iy, ix = divmod(idx, w)
+            if plane.ndim == 3:
+                rgb = plane[iy, ix]
+                return (int(rgb[0]) << 16) | (int(rgb[1]) << 8) | int(rgb[2])
+            val = plane[iy, ix]
+            if imp.image_type == COLOR_RGB:
+                return int(val)
+            if imp.image_type == GRAY32 or np.issubdtype(plane.dtype, np.floating):
+                return float(val)
             return int(val)
-        if np.issubdtype(plane.dtype, np.floating):
-            return float(val)
-        return int(val)
+
+        fx, fy = float(x), float(y)
+        ix, iy = int(fx), int(fy)
+        if fx == ix and fy == iy:
+            if ix < 0 or iy < 0 or ix >= w or iy >= h:
+                return 0.0 if np.issubdtype(plane.dtype, np.floating) else 0
+            if plane.ndim == 3:
+                rgb = plane[iy, ix]
+                return (int(rgb[0]) << 16) | (int(rgb[1]) << 8) | int(rgb[2])
+            val = plane[iy, ix]
+            if imp.image_type == COLOR_RGB:
+                return int(val)
+            if np.issubdtype(plane.dtype, np.floating):
+                return float(val)
+            return int(val)
+
+        proc = imp.processor()
+        if proc.image_type == COLOR_RGB:
+            res = _ip_proc.get_pixel_interpolated(proc, fx, fy, _ip_proc.BILINEAR, 0.0)
+            return int(res.item())
+        uncal = replace(proc, c_table=None) if proc.c_table is not None else proc
+        return float(_ip_proc.get_interpolated_value(uncal, fx, fy).item())
 
     def set_pixel(self, x: Any, y: Any, val: Any) -> None:
         from pyfiji.ij1.image_plus import COLOR_RGB
@@ -2022,10 +2247,15 @@ class _MacroRuntime:
         return float(lo), float(hi)
 
     def get_threshold(self) -> tuple[float, float]:
+        from pyfiji.ij1.image_plus import NO_THRESHOLD
+
         imp = self._active_imp()
-        if imp.is_threshold():
-            return float(imp.min_threshold), float(imp.max_threshold)
-        return -808080.0, -808080.0
+        t1 = float(imp.min_threshold)
+        t2 = float(imp.max_threshold)
+        if t1 == NO_THRESHOLD or not imp.is_threshold():
+            return -1.0, -1.0
+        cal = imp.get_calibration()
+        return float(cal.get_c_value(t1)), float(cal.get_c_value(t2))
 
     def get_profile(self) -> list[float]:
         from pyfiji.ij1.profile_plot import ProfilePlot
@@ -2034,49 +2264,59 @@ class _MacroRuntime:
         return [float(v) for v in prof] if prof is not None else []
 
     def get_lut(self) -> tuple[list[int], list[int], list[int]]:
+        from pyfiji.ij1 import composite_image
+
         imp = self._active_imp()
-        luts = imp.get_luts() if hasattr(imp, "get_luts") else None
-        lut = None
-        if luts:
-            c_idx = max(0, min(len(luts) - 1, imp.position[0] - 1))
-            lut = luts[c_idx]
-        if lut is None:
-            lut = imp.lut
-        if lut is not None and hasattr(lut, "reds"):
-            return (
-                [int(v) for v in lut.reds],
-                [int(v) for v in lut.greens],
-                [int(v) for v in lut.blues],
-            )
-        ramp = list(range(256))
-        return ramp, list(ramp), list(ramp)
+        if getattr(imp, "composite", False):
+            palette = composite_image.get_channel_lut(imp).palette
+        elif getattr(imp, "color_model", None) is not None and hasattr(imp.color_model, "palette"):
+            palette = imp.color_model.palette
+        else:
+            ramp = list(range(256))
+            return ramp, list(ramp), list(ramp)
+        return (
+            [int(palette[i, 0]) for i in range(len(palette))],
+            [int(palette[i, 1]) for i in range(len(palette))],
+            [int(palette[i, 2]) for i in range(len(palette))],
+        )
 
     def set_lut(self, reds: Sequence[Any], greens: Sequence[Any], blues: Sequence[Any]) -> None:
         import numpy as np
 
+        from pyfiji.ij1 import composite_image, image_processor as _ip_proc
         from pyfiji.ij1.lut import Lut
 
         imp = self._active_imp()
-        r = np.asarray([int(v) & 0xFF for v in reds[:256]], dtype=np.uint8)
-        g = np.asarray([int(v) & 0xFF for v in greens[:256]], dtype=np.uint8)
-        b = np.asarray([int(v) & 0xFF for v in blues[:256]], dtype=np.uint8)
+        length = min(len(reds), len(greens), len(blues))
+        r = np.asarray([int(v) & 0xFF for v in reds[:length]], dtype=np.uint8)
+        g = np.asarray([int(v) & 0xFF for v in greens[:length]], dtype=np.uint8)
+        b = np.asarray([int(v) & 0xFF for v in blues[:length]], dtype=np.uint8)
         palette = np.stack([r, g, b], axis=-1)
         new_lut = Lut(palette)
-        if hasattr(imp, "set_channel_lut"):
-            imp.set_channel_lut(new_lut)
-        elif hasattr(imp, "luts") and imp.luts:
-            idx = max(0, min(len(imp.luts) - 1, imp.position[0] - 1))
-            imp.luts[idx] = new_lut
+        if getattr(imp, "composite", False):
+            composite_image.set_current_channel_lut(imp, new_lut)
+        else:
+            _ip_proc.set_color_model(imp, new_lut)
+        imp.update_and_draw()
 
     def get_raw_statistics(self) -> tuple[float, float, float, float, float, list[int]]:
-        st = self._active_imp().get_raw_statistics()
+        from pyfiji.ij1.image_plus import GRAY16
+
+        imp = self._active_imp()
+        st = imp.get_raw_statistics()
+        is_16bit = imp.image_type == GRAY16 and getattr(st, "histogram16", None) is not None
+        if is_16bit:
+            hmax = int(st.max)
+            hist = [int(st.histogram16[i]) for i in range(hmax + 1)]
+        else:
+            hist = [int(v) for v in st.histogram]
         return (
             float(st.pixel_count),
             float(st.mean),
             float(st.min),
             float(st.max),
             float(st.std_dev),
-            [int(v) for v in st.histogram],
+            hist,
         )
 
     def get_histogram(
@@ -2130,6 +2370,12 @@ class _MacroRuntime:
         if roi is None:
             w, h = float(imp.width), float(imp.height)
             return [0.0, w, w, 0.0], [0.0, 0.0, h, h]
+        if hasattr(roi, "float_polygon"):
+            try:
+                xs, ys = roi.float_polygon()
+                return [float(v) for v in xs], [float(v) for v in ys]
+            except Exception:
+                pass
         poly = roi.get_float_polygon() if hasattr(roi, "get_float_polygon") else None
         if poly is not None and hasattr(poly, "xpoints"):
             return [float(v) for v in poly.xpoints[: poly.npoints]], [
@@ -2330,23 +2576,46 @@ class _MacroRuntime:
             return next(reversed(_mb_at._NAMED_TABLES.keys()))
         return "Results"
 
-    def table_create(self, title: Any) -> ResultsTable:
-        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+    def _sync_table_window(self, title: str, rt: ResultsTable) -> None:
+        from pyfiji.ij1 import text_window
 
-        t = str(title)
+        if text_window.show_listener is not None:
+            rt.show(title)
+            frame = WindowManager.get_frame(title)
+            if frame is not None and text_window.is_text_window(frame):
+                tp = frame.get_text_panel()
+                if tp is not None and hasattr(tp, "set_results_table"):
+                    tp.set_results_table(rt)
+
+    def table_create(self, title: Any) -> ResultsTable:
+        from pyfiji.ij1 import analyzer, macro_builtins_array_table as _mb_at
+
+        t = self.to_str(title)
+        if t == "Results":
+            rt = analyzer.get_results_table()
+            rt.show_row_numbers(False)
+            rt.reset()
+            self._sync_table_window("Results", rt)
+            if self._interp is not None and self._interp.func is not None:
+                self._interp.func.currentTable = rt
+            return rt
         rt = ResultsTable()
+        rt.title = t
         _mb_at._NAMED_TABLES.pop(t, None)
         _mb_at._NAMED_TABLES[t] = rt
+        if self._interp is not None and self._interp.func is not None:
+            self._interp.func.currentTable = rt
+        self._sync_table_window(t, rt)
         return rt
 
     def table_set(self, col: Any, row: Any, val: Any, title: Any = None) -> None:
         rt = self._get_table(title)
         r = int(row)
-        c = str(col)
-        if isinstance(val, (int, float)) and not isinstance(val, bool):
+        c = self.to_str(col)
+        if isinstance(val, (int, float)):
             rt.set_value(c, r, float(val))
         else:
-            rt.set_value(c, r, str(val))
+            rt.set_value(c, r, self.to_str(val))
 
     def table_get(self, col: Any, row: Any, title: Any = None) -> float:
         rt = self._get_table(title)
@@ -2402,28 +2671,36 @@ class _MacroRuntime:
 
     def table_set_column(self, col: Any, values: Sequence[Any], title: Any = None) -> None:
         rt = self._get_table(title)
-        c = str(col)
+        c = self.to_str(col)
         for i, v in enumerate(values):
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if isinstance(v, (int, float)):
                 rt.set_value(c, i, float(v))
             else:
-                rt.set_value(c, i, str(v))
+                rt.set_value(c, i, self.to_str(v))
 
     def table_apply_macro(self, code: Any, title: Any = None) -> None:
-        t = str(title) if title is not None else self._active_table_name()
-        self._eval_ijm(f"Table.applyMacro({_ijm_lit(str(code))}, {_ijm_lit(t)});")
+        t = self.to_str(title) if title is not None else self._active_table_name()
+        self._eval_ijm(f"Table.applyMacro({_ijm_lit(self.to_str(code))}, {_ijm_lit(t)});")
 
     def table_show_arrays(self, title: Any, arrays: Sequence[Any], names: Sequence[str] | None = None) -> None:
-        t = str(title)
-        rt = self.table_create(t)
+        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+
+        t = self.to_str(title)
+        rt = ResultsTable()
+        rt.title = t
         for idx, arr in enumerate(arrays):
             if isinstance(arr, (list, tuple)):
                 col = names[idx] if (names and idx < len(names) and names[idx]) else f"C{idx + 1}"
                 for r, val in enumerate(arr):
-                    if isinstance(val, (int, float)) and not isinstance(val, bool):
+                    if isinstance(val, (int, float)):
                         rt.set_value(col, r, float(val))
                     else:
-                        rt.set_value(col, r, str(val))
+                        rt.set_value(col, r, self.to_str(val))
+        _mb_at._NAMED_TABLES.pop(t, None)
+        _mb_at._NAMED_TABLES[t] = rt
+        if self._interp is not None and self._interp.func is not None:
+            self._interp.func.currentTable = rt
+        self._sync_table_window(t, rt)
 
     def table_show_histogram_table(self) -> None:
         self._eval_ijm("Table.showHistogramTable;")
@@ -2454,19 +2731,30 @@ class _MacroRuntime:
         self._get_table(title).reset()
 
     def table_rename(self, old: Any, new: Any) -> None:
-        from pyfiji.ij1 import analyzer, macro_builtins_array_table as _mb_at
+        from pyfiji.ij1 import analyzer, macro_builtins_array_table as _mb_at, text_window
 
-        o, n = str(old), str(new)
+        o, n = self.to_str(old), self.to_str(new)
+        frame = WindowManager.get_frame(o)
         if o == "Results":
             rt = analyzer.get_results_table()
+            rt.title = n
             _mb_at._NAMED_TABLES[n] = rt
             analyzer.set_results_table(ResultsTable())
         elif o in _mb_at._NAMED_TABLES:
             rt = _mb_at._NAMED_TABLES.pop(o)
+            rt.title = n
             if n == "Results":
                 analyzer.set_results_table(rt)
             else:
                 _mb_at._NAMED_TABLES[n] = rt
+        else:
+            rt = None
+        if frame is not None and text_window.is_text_window(frame) and hasattr(frame, "rename"):
+            frame.rename(n)
+            if rt is not None:
+                tp = frame.get_text_panel()
+                if tp is not None and hasattr(tp, "set_results_table"):
+                    tp.set_results_table(rt)
 
     def table_open(self, path: Any) -> ResultsTable:
         from pyfiji.ij1 import macro_builtins_array_table as _mb_at
@@ -2522,7 +2810,12 @@ class _MacroRuntime:
         self._eval_ijm(f"Stack.setDisplayMode({_ijm_lit(str(mode))});")
 
     def stack_get_active_channels(self) -> str:
-        return self._eval_ijm('return "" + Stack.getActiveChannels();')
+        from pyfiji.ij1 import composite_image
+
+        imp = self._active_imp()
+        active = composite_image.get_active_channels(imp)
+        n_channels = imp.n_channels
+        return "".join("1" if (i < n_channels and active[i]) else "0" for i in range(len(active)))
 
     def stack_set_active_channels(self, spec: Any) -> None:
         self._eval_ijm(f"Stack.setActiveChannels({_ijm_lit(str(spec))});")
@@ -2620,7 +2913,11 @@ class _MacroRuntime:
         ov = self._active_imp().overlay
         if ov is None or int(idx) < 0 or int(idx) >= ov.size():
             return 0.0, 0.0, 0.0, 0.0
-        bx, by, bw, bh = ov.get(int(idx)).bounds_rect()
+        roi = ov.get(int(idx))
+        if hasattr(roi, "float_bounds"):
+            bx, by, bw, bh = roi.float_bounds()
+        else:
+            bx, by, bw, bh = roi.bounds_rect()
         return float(bx), float(by), float(bw), float(bh)
 
     def overlay_draw_labels(self, flag: Any) -> None:
@@ -2650,8 +2947,17 @@ class _MacroRuntime:
         self._overlay_width = float(w)
         self._eval_ijm(f"Overlay.setStrokeWidth({float(w)});")
 
+    def overlay_set_fill_color(self, color: Any) -> None:
+        self._eval_ijm(f"Overlay.setFillColor({_ijm_lit(self.to_str(color))});")
+
+    def overlay_add(self) -> None:
+        self._eval_ijm("Overlay.add();")
+
     def overlay_remove(self) -> None:
-        self._active_imp().set_overlay(None)
+        self._eval_ijm("Overlay.remove();")
+
+    def overlay_clear(self) -> None:
+        self._eval_ijm("Overlay.clear();")
 
     def overlay_get_type(self, idx: Any) -> str:
         return self._eval_ijm(f'return "" + Overlay.getType({int(idx)});')
@@ -2675,13 +2981,14 @@ class _MacroRuntime:
             self._eval_ijm("Overlay.fill;")
 
     def overlay_hide(self) -> None:
-        self._active_imp().set_hide_overlay(True)
+        self._eval_ijm("Overlay.hide();")
 
     def overlay_show(self) -> None:
-        self._active_imp().set_hide_overlay(False)
+        self._eval_ijm("Overlay.show();")
 
     def overlay_hidden(self) -> bool:
-        return bool(self._active_imp().get_hide_overlay())
+        imp = self._active_imp()
+        return bool(imp.overlay is not None and imp.get_hide_overlay())
 
     def overlay_flatten(self) -> None:
         self._eval_ijm("Overlay.flatten;")
@@ -2697,11 +3004,12 @@ class _MacroRuntime:
 
     def overlay_move_to(self, x: Any, y: Any) -> None:
         self._overlay_x, self._overlay_y = float(x), float(y)
+        self._eval_ijm(f"Overlay.moveTo({float(x)}, {float(y)});")
 
     def overlay_line_to(self, x: Any, y: Any) -> None:
         x2, y2 = float(x), float(y)
-        self.overlay_draw_line(self._overlay_x, self._overlay_y, x2, y2)
         self._overlay_x, self._overlay_y = x2, y2
+        self._eval_ijm(f"Overlay.lineTo({x2}, {y2});")
 
     def overlay_draw_line(self, x1: Any, y1: Any, x2: Any, y2: Any) -> None:
         self._eval_ijm(
@@ -2768,10 +3076,12 @@ class _MacroRuntime:
             self._plot = Plot(str(title), str(xlabel), str(ylabel))
 
     def _ensure_plot(self) -> Any:
-        if self._plot is None:
-            from pyfiji.ij1.plot import Plot
+        p = self._current_plot_obj()
+        if p is not None:
+            return p
+        from pyfiji.ij1.plot import Plot
 
-            self._plot = Plot("Plot", "X", "Y")
+        self._plot = Plot("Plot", "X", "Y")
         return self._plot
 
     def plot_add(self, shape: Any, *args: Any) -> None:
@@ -2828,45 +3138,160 @@ class _MacroRuntime:
         return len(objs)
 
     def plot_show(self) -> ImagePlus | None:
+        from pyfiji.ij1 import (
+            image_plus as _ip_mod,
+            macro as _macro_mod,
+            plot as _plot_mod,
+            plot_window as _pw_mod,
+        )
+
         p = self._ensure_plot()
-        p.draw()
-        imp = p.get_image_plus()
+        if _macro_mod.is_batch_mode() or _pw_mod.show_listener is not None or _ip_mod.show_listener is not None:
+            win = p.show()
+            imp = win.imp if (win is not None and hasattr(win, "imp")) else getattr(p, "imp", None)
+            if imp is None:
+                imp = p.get_image_plus()
+        else:
+            p.draw()
+            imp = p.get_image_plus()
+            if imp is not None:
+                imp.set_plot(p)
+                if p._get_main_curve_object() is not None:
+                    imp.set_property("XValues", p.get_x_values())
+                    imp.set_property("YValues", p.get_y_values())
+                self._activate_imp(imp)
         if imp is not None:
-            if WindowManager.get_image(imp.id) is None:
-                WindowManager.add_image(imp)
-            WindowManager.set_current_image(imp)
+            imp.set_property(_plot_mod.PROPERTY_KEY, p)
+            self._plot_id = imp.id
+        self._plot = None
         return imp
 
     def plot_update(self) -> None:
-        p = self._ensure_plot()
-        if hasattr(p, "update"):
-            p.update()
-        else:
-            p.draw()
+        from pyfiji.ij1 import macro_builtins_fit_plot as _mb_fp, plot as _plot_mod
 
-    def plot_show_values(self, *args: Any) -> None:
-        from pyfiji.ij1 import analyzer
+        if self._plot is not None:
+            p = self._plot
+            plot_image = WindowManager.get_image(self._plot_id) if self._plot_id else None
+            if plot_image is None:
+                cand = WindowManager.current_image
+                if cand is not None and (cand.get_plot() is not None or cand.get_property(_plot_mod.PROPERTY_KEY) is not None):
+                    plot_image = cand
+            if plot_image is not None:
+                win = plot_image.win
+                if win is not None:
+                    _mb_fp._draw_plot_into_window(win, plot_image, p)
+                else:
+                    plane = p.get_processor()
+                    plot_image.set_processor(None, plane.pixels, plane.image_type)
+                    p.set_image_plus(plot_image)
+                plot_image.set_plot(p)
+                plot_image.set_property(_plot_mod.PROPERTY_KEY, p)
+                if p._get_main_curve_object() is not None:
+                    plot_image.set_property("XValues", p.get_x_values())
+                    plot_image.set_property("YValues", p.get_y_values())
+                self._plot_id = plot_image.id
+                self._plot = None
+                return
+            self.plot_show()
+            return
+        imp = WindowManager.current_image
+        if imp is not None:
+            cur_p = imp.get_plot() or imp.get_property(_plot_mod.PROPERTY_KEY)
+            if cur_p is not None and hasattr(cur_p, "update"):
+                cur_p.update()
 
-        p = self._ensure_plot()
-        rt = p.get_results_table() if hasattr(p, "get_results_table") else ResultsTable()
-        if rt is not None:
+    def _current_plot_obj(self) -> Any:
+        from pyfiji.ij1 import plot as _plot_mod, plot_window as _pw_mod
+
+        if self._plot is not None:
+            return self._plot
+        imp = WindowManager.current_image
+        if imp is not None:
+            win = imp.win
+            if win is not None and isinstance(win, _pw_mod.PlotWindow):
+                return win.plot
+            p = imp.get_plot()
+            if p is not None:
+                return p
+            p = imp.get_property(_plot_mod.PROPERTY_KEY)
+            if p is not None:
+                return p
+        return None
+
+    def plot_show_values(self, title: Any = "Results") -> None:
+        from pyfiji.ij1 import (
+            analyzer,
+            macro_builtins_array_table as _mb_at,
+            macro_builtins_fit_plot as _mb_fp,
+            text_window,
+        )
+
+        p = self._current_plot_obj()
+        if p is None:
+            return
+        t = self.to_str(title) if title is not None else "Results"
+        rt = _mb_fp._get_plot_results_table(p, write_first_x_column=True, use_labels=False)
+        if rt is None:
+            return
+        if t == "Results":
             analyzer.set_results_table(rt)
+            if text_window.show_listener is not None:
+                rt.show("Results")
+        else:
+            rt.title = t
+            _mb_at._NAMED_TABLES[t] = rt
+            if text_window.show_listener is not None:
+                rt.show(t)
 
     def plot_get_values(self) -> tuple[list[float], list[float]]:
+        from pyfiji.ij1 import histogram_window, plot as _plot_mod, plot_window as _pw_mod
+
+        if self._plot is None:
+            imp = WindowManager.current_image
+            if imp is not None:
+                xv_prop = imp.get_property("XValues")
+                if xv_prop is not None:
+                    yv_prop = imp.get_property("YValues")
+                    xv = [] if xv_prop is None else xv_prop
+                    yv = [] if yv_prop is None else yv_prop
+                    return [float(v) for v in xv], [float(v) for v in yv]
+                win = imp.win
+                if win is not None and isinstance(win, _pw_mod.PlotWindow):
+                    xv = win.plot.get_x_values()
+                    yv = win.plot.get_y_values()
+                    return (
+                        [] if xv is None else [float(v) for v in xv],
+                        [] if yv is None else [float(v) for v in yv],
+                    )
+                if win is not None and isinstance(win, histogram_window.HistogramWindow):
+                    n_bins = int(win.stats.n_bins)
+                    xv = [
+                        float(win.cal.get_c_value(win.stats.hist_min + i * win.stats.bin_size))
+                        for i in range(n_bins)
+                    ]
+                    yv = [float(int(v)) for v in win.histogram]
+                    return xv, yv
+                p = imp.get_property(_plot_mod.PROPERTY_KEY)
+                if p is None:
+                    p = imp.get_plot()
+                if p is not None:
+                    xv = p.get_x_values()
+                    yv = p.get_y_values()
+                    return (
+                        [] if xv is None else [float(v) for v in xv],
+                        [] if yv is None else [float(v) for v in yv],
+                    )
         p = self._ensure_plot()
-        rt = p.get_results_table() if hasattr(p, "get_results_table") else None
-        if rt is not None and rt.size() > 0:
-            headings = [h for h in rt.get_headings() if h]
-            if len(headings) >= 2:
-                xs = [float(rt.get_value(headings[0], i)) for i in range(rt.size())]
-                ys = [float(rt.get_value(headings[1], i)) for i in range(rt.size())]
-                return xs, ys
+        xv = p.get_x_values() if hasattr(p, "get_x_values") else None
+        yv = p.get_y_values() if hasattr(p, "get_y_values") else None
+        if xv is not None and yv is not None:
+            return [float(v) for v in xv], [float(v) for v in yv]
         objs = getattr(p, "all_plot_objects", None) or getattr(p, "plot_objects", [])
         for obj in objs:
-            xv = getattr(obj, "x_values", None)
-            yv = getattr(obj, "y_values", None)
-            if xv is not None and yv is not None:
-                return [float(v) for v in xv], [float(v) for v in yv]
+            ox = getattr(obj, "x_values", None)
+            oy = getattr(obj, "y_values", None)
+            if ox is not None and oy is not None:
+                return [float(v) for v in ox], [float(v) for v in oy]
         return [], []
 
     def plot_add_legend(self, labels: Any, options: Any = None) -> None:
@@ -2901,10 +3326,22 @@ class _MacroRuntime:
         self._ensure_plot().add_text(str(text), float(x), float(y))
 
     def plot_set_log_scale_x(self, flag: Any = True) -> None:
-        self._ensure_plot().set_log_scale_x(bool(flag))
+        p = self._ensure_plot()
+        if hasattr(p, "set_axis_x_log"):
+            p.set_axis_x_log(bool(flag))
+        else:
+            p.set_log_scale_x(bool(flag))
+        if hasattr(p, "update_image"):
+            p.update_image()
 
     def plot_set_log_scale_y(self, flag: Any = True) -> None:
-        self._ensure_plot().set_log_scale_y(bool(flag))
+        p = self._ensure_plot()
+        if hasattr(p, "set_axis_y_log"):
+            p.set_axis_y_log(bool(flag))
+        else:
+            p.set_log_scale_y(bool(flag))
+        if hasattr(p, "update_image"):
+            p.update_image()
 
     def fit_n_params(self) -> int:
         if self._fitter is None:
@@ -3078,11 +3515,91 @@ class _MacroRuntime:
         if isinstance(handle, _MacroFileHandle):
             handle.close()
 
+    def log_str(self, val: Any) -> str:
+        s = self.to_str(val)
+        IJ.log(s)
+        return s
+
     def print_or_write(self, *args: Any) -> None:
         if args and isinstance(args[0], _MacroFileHandle):
-            args[0].write_line(" ".join(str(a) for a in args[1:]))
-        else:
-            print(*args)
+            args[0].write_line(" ".join(self.to_str(a) for a in args[1:]))
+            return
+        if (
+            len(args) >= 2
+            and isinstance(args[0], str)
+            and args[0].startswith("[")
+            and args[0].endswith("]")
+        ):
+            self._eval_ijm(f"print({_ijm_lit(args[0])}, {_ijm_lit(self.to_str(args[1]))});")
+            return
+        line = " ".join(self.to_str(a) for a in args)
+        IJ.log(line)
+        print(line)
+
+    def file_save_string(self, text: Any, path: Any) -> None:
+        from pyfiji.ij1 import text_window
+
+        p = self.to_str(path)
+        parent = os.path.dirname(p)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(p, "w", encoding=text_window.PLATFORM_CHARSET, errors="replace", newline="") as fh:
+            fh.write(self.to_str(text))
+
+    def file_append(self, text: Any, path: Any) -> None:
+        from pyfiji.ij1 import text_window
+
+        p = self.to_str(path)
+        parent = os.path.dirname(p)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(p, "a", encoding=text_window.PLATFORM_CHARSET, errors="replace", newline="") as fh:
+            fh.write(self.to_str(text) + "\n")
+
+    @staticmethod
+    def file_get_name(path: Any) -> str:
+        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+
+        return _mb_at._java_file_name(str(path))
+
+    @staticmethod
+    def file_get_name_without_ext(path: Any) -> str:
+        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+
+        name = _mb_at._java_file_name(str(path))
+        dot_idx = name.rfind(".")
+        return name[:dot_idx] if dot_idx >= 0 else name
+
+    @staticmethod
+    def file_get_parent(path: Any) -> str:
+        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+
+        parent = _mb_at._java_file_parent(str(path))
+        return "" if parent is None else parent
+
+    @staticmethod
+    def file_get_directory(path: Any) -> str:
+        from pyfiji.ij1 import macro_builtins_array_table as _mb_at
+
+        parent = _mb_at._java_file_parent(str(path))
+        return (parent.replace("\\", "/") + "/") if parent is not None else ""
+
+    def str_split(self, text: Any, delim: Any = None) -> list[str]:
+        from pyfiji.ij1.duplicator import split as tools_split
+
+        s1 = self.to_str(text)
+        s2 = None if delim is None else self.to_str(delim)
+        if len(s1) > 0 and s2 is not None and s2 in (",", ";"):
+            return re.split(s2, s1)
+        if len(s1) > 0 and s2 is not None and len(s2) >= 3 and s2.startswith("(") and s2.endswith(")"):
+            return re.split(s2[1:-1], s1)
+        if s2 is None or s2 == "":
+            return list(tools_split(s1, " \t\n\r"))
+        return list(tools_split(s1, s2))
+
+    def is_query(self, key: Any, _runner: Any = None) -> bool:
+        _ = _runner
+        return self._eval_ijm(f'return "" + is({_ijm_lit(self.to_str(key))});') == "1"
 
     def file_open_as_raw_string(self, path: Any, count: Any = None) -> str:
         with open(str(path), "rb") as fh:
@@ -3163,14 +3680,14 @@ class _MacroRuntime:
         self._list_map.clear()
 
     def list_set(self, k: Any, v: Any) -> None:
-        self._list_map[str(k)] = str(v)
+        self._list_map[self.to_str(k)] = self.to_str(v)
 
     def list_get(self, k: Any) -> str:
-        return self._list_map.get(str(k), "")
+        return self._list_map.get(self.to_str(k), "")
 
     def list_get_value(self, k: Any) -> float:
         try:
-            return float(self._list_map.get(str(k), "nan"))
+            return float(self._list_map.get(self.to_str(k), "nan"))
         except ValueError:
             return float("nan")
 
@@ -3178,14 +3695,24 @@ class _MacroRuntime:
         return len(self._list_map)
 
     def property_get(self, k: Any) -> str:
-        val = self._active_imp().get_property(str(k))
+        imp = self._active_imp()
+        key = self.to_str(k)
+        val = imp.get_prop(key)
+        if val is None:
+            val = imp.get_property(key)
         return "" if val is None else str(val)
 
     def property_set(self, k: Any, v: Any) -> None:
-        self._active_imp().set_property(str(k), str(v))
+        imp = self._active_imp()
+        val_s = self.to_str(v)
+        imp.set_prop(self.to_str(k), None if val_s == "" else val_s)
 
     def property_get_number(self, k: Any) -> float:
-        val = self._active_imp().get_property(str(k))
+        imp = self._active_imp()
+        key = self.to_str(k)
+        val = imp.get_prop(key)
+        if val is None:
+            val = imp.get_property(key)
         try:
             return float(val) if val is not None else float("nan")
         except (TypeError, ValueError):
@@ -3268,10 +3795,10 @@ class _MacroRuntime:
         return str(_ij_mod.get_full_version())
 
     def set_color(self, *args: Any) -> None:
-        if len(args) >= 3:
-            IJ.set_foreground_color(int(args[0]), int(args[1]), int(args[2]))
-        elif len(args) == 1:
-            self._eval_ijm(f"setColor({_ijm_lit(args[0])});")
+        if not args:
+            return
+        sargs = ", ".join(_ijm_lit(a) for a in args)
+        self._eval_ijm(f"setColor({sargs});")
 
     def set_line_width(self, w: Any) -> None:
         self._line_width = int(w)
@@ -3310,10 +3837,10 @@ class _MacroRuntime:
         from pyfiji.ij1 import analyzer
 
         rt = analyzer.get_results_table()
-        if isinstance(val, (int, float)) and not isinstance(val, bool):
-            rt.set_value(str(col), int(row), float(val))
+        if isinstance(val, (int, float)):
+            rt.set_value(self.to_str(col), int(row), float(val))
         else:
-            rt.set_value(str(col), int(row), str(val))
+            rt.set_value(self.to_str(col), int(row), self.to_str(val))
 
     def random(self, *args: Any) -> float:
         if not args:
@@ -3522,7 +4049,7 @@ def _normalize_macro_string(lit: str) -> str:
 
 
 def _fix_str_concat(expr: str) -> str:
-    """Wrap non-string operands in `str(...)` when top-level `+` joins a `__STR_k__` placeholder."""
+    """Wrap non-string operands in `_macro_rt.to_str(...)` when top-level `+` joins a `__STR_k__`."""
     if "__STR_" not in expr or "+" not in expr:
         return expr
     parts = _split_top_level(expr, "+")
@@ -3536,7 +4063,7 @@ def _fix_str_concat(expr: str) -> str:
         if ps.startswith("__STR_") and ps.endswith("__"):
             fixed.append(ps)
         else:
-            fixed.append(f"str({ps})")
+            fixed.append(f"_macro_rt.to_str({ps})")
     return " + ".join(fixed)
 
 
@@ -3832,7 +4359,7 @@ def _translate_expr(expr: str) -> str:
     masked = _rewrite_expr_call(
         masked,
         "getPixel",
-        lambda a: f"_macro_rt.get_pixel({a[0]}, {a[1]})" if len(a) >= 2 else "0",
+        lambda a: f"_macro_rt.get_pixel({', '.join(a)})" if a else "0",
     )
     masked = _rewrite_expr_call(
         masked,
@@ -3910,17 +4437,17 @@ def _translate_expr(expr: str) -> str:
     # File.* expressions
     masked = _rewrite_expr_call(masked, "File.exists", lambda a: f"os.path.exists({a[0]})" if a else "False")
     masked = _rewrite_expr_call(masked, "File.isDirectory", lambda a: f"os.path.isdir({a[0]})" if a else "False")
-    masked = _rewrite_expr_call(masked, "File.getName", lambda a: f"os.path.basename({a[0]})" if a else "''")
+    masked = _rewrite_expr_call(masked, "File.getName", lambda a: f"_macro_rt.file_get_name({a[0]})" if a else "''")
     masked = _rewrite_expr_call(
         masked,
         "File.getNameWithoutExtension",
-        lambda a: f"os.path.splitext(os.path.basename({a[0]}))[0]" if a else "''",
+        lambda a: f"_macro_rt.file_get_name_without_ext({a[0]})" if a else "''",
     )
-    masked = _rewrite_expr_call(masked, "File.getParent", lambda a: f"os.path.dirname({a[0]})" if a else "''")
+    masked = _rewrite_expr_call(masked, "File.getParent", lambda a: f"_macro_rt.file_get_parent({a[0]})" if a else "''")
     masked = _rewrite_expr_call(
         masked,
         "File.getDirectory",
-        lambda a: f"(os.path.dirname({a[0]}) + os.sep if os.path.dirname({a[0]}) else '')" if a else "''",
+        lambda a: f"_macro_rt.file_get_directory({a[0]})" if a else "''",
     )
     masked = _rewrite_expr_call(
         masked,
@@ -4011,25 +4538,25 @@ def _translate_expr(expr: str) -> str:
         masked,
         "split",
         lambda a: (
-            f"str({a[0]}).split(str({a[1]}))"
+            f"_macro_rt.str_split({a[0]}, {a[1]})"
             if len(a) >= 2
-            else (f"str({a[0]}).split()" if a else "[]")
+            else (f"_macro_rt.str_split({a[0]})" if a else "[]")
         ),
     )
-    masked = _rewrite_expr_call(masked, "String.trim", lambda a: f"str({a[0]}).strip()" if a else "''")
+    masked = _rewrite_expr_call(masked, "String.trim", lambda a: f"_macro_rt.to_str({a[0]}).strip()" if a else "''")
     masked = _rewrite_expr_call(
         masked,
         "String.join",
         lambda a: (
-            f"str({a[1]}).join(str(_x) for _x in {a[0]})"
+            f"_macro_rt.to_str({a[1]}).join(_macro_rt.to_str(_x) for _x in {a[0]})"
             if len(a) >= 2
-            else (f"', '.join(str(_x) for _x in {a[0]})" if a else "''")
+            else (f"', '.join(_macro_rt.to_str(_x) for _x in {a[0]})" if a else "''")
         ),
     )
     masked = _rewrite_expr_call(
         masked,
         "String.pad",
-        lambda a: f"str({a[0]}).zfill(int({a[1]}))" if len(a) >= 2 else "''",
+        lambda a: f"_macro_rt.to_str({a[0]}).zfill(int({a[1]}))" if len(a) >= 2 else "''",
     )
     masked = _rewrite_expr_call(
         masked,
@@ -4040,13 +4567,7 @@ def _translate_expr(expr: str) -> str:
     masked = _rewrite_expr_call(
         masked,
         "is",
-        lambda a: (
-            "(IJ.run_macro('return \"\" + is(\"' + str("
-            + a[0]
-            + ").replace('\"', '\\\\\"') + '\");') == '1')"
-            if a
-            else "False"
-        ),
+        lambda a: f"_macro_rt.is_query({a[0]}, IJ.run_macro)" if a else "False",
     )
 
     # Ext.<fn>(...) inside expressions -> dispatch via `_macro_rt.ext_expr(...)`
@@ -4191,43 +4712,30 @@ def _translate_single_statement(stmt: str) -> list[str]:
 
         if fname == "setBatchMode":
             arg_desc = args[0] if args else "True"
-            return [f"# setBatchMode({arg_desc})  # PyFiji runs headlessly by default"]
+            return [f"_macro_rt.set_batch_mode({arg_desc})  # setBatchMode({arg_desc})"]
 
         if fname == "waitForUser":
             arg_desc = ", ".join(args) if args else ""
             return [f"# waitForUser({arg_desc})  # headless no-op"]
 
         if fname == "newImage" and len(args) >= 5:
-            return [
-                f"imp = IJ.create_image({args[0]}, {args[1]}, int({args[2]}), int({args[3]}), int({args[4]}))",
-                "WindowManager.set_current_image(imp)",
-            ]
+            return [f"imp = _macro_rt.new_image({', '.join(args)})"]
 
         if fname == "open":
             if not args:
                 return ["IJ.open()"]
-            return [f"imp = _macro_rt.open_path({args[0]})"]
+            return [f"imp = _macro_rt.open_path({', '.join(args)})"]
 
         if fname == "selectWindow" and len(args) == 1:
-            return [
-                f"_win_imp = WindowManager.get_image_by_title({args[0]})",
-                "if _win_imp is not None:",
-                "    WindowManager.set_current_image(_win_imp)",
-            ]
+            return [f"_macro_rt.select_window({args[0]})"]
 
         if fname == "selectImage" and len(args) == 1:
-            return [
-                f"_win_imp = WindowManager.get_image(int({args[0]}))",
-                "if _win_imp is not None:",
-                "    WindowManager.set_current_image(_win_imp)",
-            ]
+            return [f"_macro_rt.select_window({args[0]})"]
 
         if fname == "close":
             if not args:
                 return ["_macro_rt.close_window()"]
-            if args[0] in ("'*'", '"*"'):
-                return ["WindowManager.close_all_windows()"]
-            return [f"_macro_rt.close_window({args[0]})"]
+            return [f"_macro_rt.close_window({', '.join(args)})"]
 
         if fname == "makeRectangle" and len(args) >= 4:
             if len(args) >= 5:
@@ -4267,16 +4775,16 @@ def _translate_single_statement(stmt: str) -> list[str]:
             "makePolygon", "makeEllipse", "makeRotatedRectangle", "makeArrow", "makeSelection",
             "drawLine", "moveTo", "lineTo", "drawRect", "fillRect", "drawOval", "fillOval",
             "drawString", "fill", "snapshot", "reset", "setupUndo", "changeValues",
-            "setTool", "setRGBWeights", "saveSettings", "restoreSettings",
+            "setTool", "setRGBWeights", "setJustification", "saveSettings", "restoreSettings",
         ):
             tail = (", " + ", ".join(args)) if args else ""
             return [f"_macro_rt.draw_primitive({fname!r}{tail})"]
 
         if fname == "setForegroundColor" and len(args) >= 3:
-            return [f"IJ.set_foreground_color(int({args[0]}), int({args[1]}), int({args[2]}))"]
+            return [f"_macro_rt.set_foreground_color({args[0]}, {args[1]}, {args[2]})"]
 
         if fname == "setBackgroundColor" and len(args) >= 3:
-            return [f"IJ.set_background_color(int({args[0]}), int({args[1]}), int({args[2]}))"]
+            return [f"_macro_rt.set_background_color({args[0]}, {args[1]}, {args[2]})"]
 
         if fname == "setColor":
             return [f"_macro_rt.set_color({', '.join(args)})"]
@@ -4497,6 +5005,8 @@ def _translate_single_statement(stmt: str) -> list[str]:
                 cmd_lower = str(ast.literal_eval(cmd_arg)).strip().lower()
             except Exception:
                 cmd_lower = ""
+            if cmd_lower == "fill" and len(args) == 1:
+                return ["_macro_rt.run_fill()"]
             if cmd_lower == "duplicate...":
                 opts_lit: str | None = None
                 if len(args) >= 2:
@@ -4510,19 +5020,37 @@ def _translate_single_statement(stmt: str) -> list[str]:
                     r"\b(?:range|channels|slices|frames)=", opts_lit, re.IGNORECASE
                 ):
                     want_stack = bool(re.search(r"\bduplicate\b", opts_lit, re.IGNORECASE))
+                    t_match = re.search(r"title=\[([^\]]+)\]|title=([^\s]+)", opts_lit)
+                    new_title = (t_match.group(1) or t_match.group(2)) if t_match else None
+                    run_call = f"api.run({cmd_arg}, {args[1]})" if len(args) >= 2 else f"api.run({cmd_arg}, '')"
                     if want_stack:
-                        lines = ["imp = api.active_image().duplicate()"]
-                    else:
                         lines = [
                             "_dup_src = api.active_image()",
-                            "imp = _dup_src.duplicate() if _dup_src.stack_size() == 1 else _macro_rt.duplicate_current_slice(_dup_src)",
+                            "if _dup_src.roi is None:",
+                            "    imp = _dup_src.duplicate()",
                         ]
-                    t_match = re.search(r"title=\[([^\]]+)\]|title=([^\s]+)", opts_lit)
-                    if t_match:
-                        new_title = t_match.group(1) or t_match.group(2)
-                        lines.append(f"imp.set_title({new_title!r})")
-                    lines.append("WindowManager.add_image(imp)")
-                    lines.append("WindowManager.set_current_image(imp)")
+                        if new_title is not None:
+                            lines.append(f"    imp.set_title({new_title!r})")
+                        lines.extend([
+                            "    _macro_rt._activate_imp(imp)",
+                            "else:",
+                            f"    {run_call}",
+                            "    imp = api.active_image()",
+                        ])
+                        return lines
+                    lines = [
+                        "_dup_src = api.active_image()",
+                        "if _dup_src.roi is None and _dup_src.stack_size() == 1:",
+                        "    imp = _dup_src.duplicate()",
+                    ]
+                    if new_title is not None:
+                        lines.append(f"    imp.set_title({new_title!r})")
+                    lines.extend([
+                        "    _macro_rt._activate_imp(imp)",
+                        "else:",
+                        f"    {run_call}",
+                        "    imp = api.active_image()",
+                    ])
                     return lines
                 out = [f"api.run({cmd_arg}, {args[1]})" if len(args) >= 2 else f"api.run({cmd_arg})"]
                 out.append("imp = api.active_image()")
@@ -4560,10 +5088,12 @@ def _translate_single_statement(stmt: str) -> list[str]:
         if fname == "print":
             if len(args) >= 2:
                 return [f"_macro_rt.print_or_write({', '.join(args)})"]
-            return [f"print({', '.join(args)})"]
+            if len(args) == 1:
+                return [f"print(_macro_rt.log_str({args[0]}))"]
+            return ["print(_macro_rt.log_str(''))"]
 
         if fname == "IJ.log" and len(args) >= 1:
-            return [f"IJ.log(str({args[0]}))"]
+            return [f"IJ.log(_macro_rt.to_str({args[0]}))"]
 
         if fname == "IJ.renameResults" and args:
             return [f"_macro_rt.ij_rename_results({', '.join(args)})"]
@@ -4649,7 +5179,7 @@ def _translate_single_statement(stmt: str) -> list[str]:
                 idx_expr = args[0]
                 return _assign_out_vars(raw_args[1:5], f"_macro_rt.overlay_get_bounds({idx_expr})", 4)
             omap = {
-                "add": "overlay_add_selection",
+                "add": "overlay_add",
                 "addSelection": "overlay_add_selection",
                 "drawLabels": "overlay_draw_labels",
                 "setLabelFontSize": "overlay_set_label_font_size",
@@ -4658,6 +5188,7 @@ def _translate_single_statement(stmt: str) -> list[str]:
                 "selectable": "overlay_selectable",
                 "setStrokeColor": "overlay_set_stroke_color",
                 "setStrokeWidth": "overlay_set_stroke_width",
+                "setFillColor": "overlay_set_fill_color",
                 "remove": "overlay_remove",
                 "useNamesAsLabels": "overlay_use_names_as_labels",
                 "fill": "overlay_fill",
@@ -4676,7 +5207,7 @@ def _translate_single_statement(stmt: str) -> list[str]:
                 "cropAndSave": "overlay_crop_and_save",
                 "activateSelection": "overlay_activate_selection",
                 "xor": "overlay_xor",
-                "clear": "overlay_remove",
+                "clear": "overlay_clear",
             }
             if sub in omap:
                 return [f"_macro_rt.{omap[sub]}({', '.join(args)})"]
@@ -4773,7 +5304,10 @@ def _translate_single_statement(stmt: str) -> list[str]:
             return [f"os.remove({args[0]}) if os.path.isfile({args[0]}) else None"]
 
         if fname == "File.saveString" and len(args) >= 2:
-            return [f"IJ.save_string(str({args[0]}), {args[1]})"]
+            return [f"_macro_rt.file_save_string({args[0]}, {args[1]})"]
+
+        if fname == "File.append" and len(args) >= 2:
+            return [f"_macro_rt.file_append({args[0]}, {args[1]})"]
 
         if fname == "File.close" and len(args) == 1:
             return [f"_macro_rt.file_close({args[0]})"]
@@ -4872,14 +5406,14 @@ def _extract_paren_header(stmt: str, keyword: str) -> tuple[str, str] | None:
     return None
 
 
-def _translate_for_header(header: str) -> tuple[str | None, str, str | None]:
-    """Return `(init_stmt_or_none, loop_header, post_step_or_none)` for a C-style `for`."""
+def _translate_for_header(header: str) -> tuple[str | None, str, str | None, str | None]:
+    """Return `(init_stmt_or_none, loop_header, post_step_or_none, else_stmt_or_none)` for C-style `for`."""
     parts = _split_top_level(header, ";")
     if len(parts) != 3:
-        return None, f"# for ({header})", None
+        return None, f"# for ({header})", None, None
     init_s, cond_s, step_s = [p.strip() for p in parts]
 
-    # Recognize `i = 0; i < N; i++` -> `for i in range(0, int(N)):`
+    # Recognize `i = 0; i < N; i++` -> `for i in range(0, int(N)):` with C-loop final value in `else:`
     m_init = re.match(r"^(?:var\s+)?([A-Za-z_]\w*)\s*=\s*(.+)$", init_s)
     m_cond = re.match(r"^([A-Za-z_]\w*)\s*(<=|<)\s*(.+)$", cond_s)
     m_step = re.match(r"^(?:\+\+([A-Za-z_]\w*)|([A-Za-z_]\w*)\+\+|([A-Za-z_]\w*)\s*\+=\s*1)$", step_s)
@@ -4893,13 +5427,23 @@ def _translate_for_header(header: str) -> tuple[str | None, str, str | None]:
             if m_cond.group(2) == "<=":
                 stop_expr = f"({stop_expr}) + 1"
             if start_expr == "0":
-                return None, f"for {v1} in range(int({stop_expr})):", None
-            return None, f"for {v1} in range(int({start_expr}), int({stop_expr})):", None
+                return (
+                    None,
+                    f"for {v1} in range(int({stop_expr})):",
+                    None,
+                    f"_loop_end = int({stop_expr}); {v1} = _loop_end if _loop_end > 0 else 0",
+                )
+            return (
+                None,
+                f"for {v1} in range(int({start_expr}), int({stop_expr})):",
+                None,
+                f"_loop_s, _loop_e = int({start_expr}), int({stop_expr}); {v1} = _loop_e if _loop_e > _loop_s else _loop_s",
+            )
 
     init_py = "; ".join(_translate_single_statement(init_s)) if init_s else None
     cond_py = _translate_expr(cond_s) if cond_s else "True"
     step_py = "; ".join(_translate_single_statement(step_s)) if step_s else None
-    return init_py, f"while {cond_py}:", step_py
+    return init_py, f"while {cond_py}:", step_py, None
 
 
 def _hoist_top_level_defs(body_lines: list[str]) -> list[str]:
@@ -4975,6 +5519,9 @@ def macro_to_python(macro_code: str) -> str:
                 if info.get("post_step"):
                     _emit(info["post_step"])
                 indent = max(0, indent - 1)
+                if info.get("else_stmt"):
+                    _emit("else:")
+                    _emit(info["else_stmt"], extra_indent=1)
             idx += 1
             continue
 
@@ -5058,7 +5605,7 @@ def macro_to_python(macro_code: str) -> str:
             if hdr is not None:
                 for_body, inline_rest = hdr
                 _mark_has_code()
-                init_py, loop_hdr, post_step = _translate_for_header(for_body)
+                init_py, loop_hdr, post_step, else_stmt = _translate_for_header(for_body)
                 if init_py:
                     _emit(init_py)
                 _emit(loop_hdr)
@@ -5070,10 +5617,13 @@ def macro_to_python(macro_code: str) -> str:
                     if post_step:
                         _emit(post_step)
                     indent = max(0, indent - 1)
+                    if else_stmt:
+                        _emit("else:")
+                        _emit(else_stmt, extra_indent=1)
                 elif has_brace:
-                    block_stack.append({"opened": False, "has_code": False, "post_step": post_step})
+                    block_stack.append({"opened": False, "has_code": False, "post_step": post_step, "else_stmt": else_stmt})
                 else:
-                    block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": post_step})
+                    block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": post_step, "else_stmt": else_stmt})
                 idx += 1
                 continue
 
@@ -5102,6 +5652,9 @@ def macro_to_python(macro_code: str) -> str:
             if info.get("post_step"):
                 _emit(info["post_step"])
             indent = max(0, indent - 1)
+            if info.get("else_stmt"):
+                _emit("else:")
+                _emit(info["else_stmt"], extra_indent=1)
         idx += 1
 
     while block_stack:
@@ -5111,6 +5664,9 @@ def macro_to_python(macro_code: str) -> str:
         if info.get("post_step"):
             _emit(info["post_step"])
         indent = max(0, indent - 1)
+        if info.get("else_stmt"):
+            _emit("else:")
+            _emit(info["else_stmt"], extra_indent=1)
 
     body_lines = _hoist_top_level_defs(body_lines)
     body = "\n".join(body_lines)
@@ -5120,7 +5676,7 @@ def macro_to_python(macro_code: str) -> str:
     if "os." in body:
         imports.insert(0, "import os")
     if "_macro_rt." in body:
-        imports.append("from fijera.ext.scripting import _macro_rt")
+        imports.append("from fijera.ext.scripting import _MacroRuntime")
     ij1_names: list[str] = []
     if "analyzer." in body:
         ij1_names.append("analyzer")
@@ -5141,7 +5697,11 @@ def macro_to_python(macro_code: str) -> str:
     if "WindowManager." in body:
         imports.append("from fijera.ij1.window_manager import WindowManager")
 
-    full_code = "\n".join(imports) + ("\n\n" + body if body else "\n")
+    prelude = list(imports)
+    if "_macro_rt." in body:
+        prelude.extend(["", "_macro_rt = _MacroRuntime()"])
+
+    full_code = "\n".join(prelude) + ("\n\n" + body if body else "\n")
     if not full_code.endswith("\n"):
         full_code += "\n"
 
@@ -5149,7 +5709,7 @@ def macro_to_python(macro_code: str) -> str:
     try:
         ast.parse(full_code)
     except SyntaxError:
-        safe_lines: list[str] = [*list(imports), ""]
+        safe_lines: list[str] = [*prelude, ""]
         open_blocks: list[tuple[int, bool]] = []
         prev_block_kind: dict[int, str] = {}
         skip_deeper_than: int | None = None
@@ -5239,7 +5799,7 @@ def macro_to_python(macro_code: str) -> str:
         try:
             ast.parse(full_code)
         except SyntaxError:
-            full_code = "\n".join([*list(imports), "", *(f"# {ln}" for ln in body_lines)]) + "\n"
+            full_code = "\n".join([*prelude, "", *(f"# {ln}" for ln in body_lines)]) + "\n"
             ast.parse(full_code)
 
     return full_code
