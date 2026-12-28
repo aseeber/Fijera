@@ -33,6 +33,8 @@ WHAT THAT LEAVES OPEN, deliberately and by name:
   raw sample, so a colour image reads `value=4283782485`. Wrong, visible, and a
   different transcription — `getValueAsString` carries the calibration function with it.
 """
+from __future__ import annotations
+
 import math
 from dataclasses import replace
 
@@ -46,7 +48,11 @@ from pyfiji.ij1 import (
     composite_image,
     image_canvas,
     image_plus,
+    recorder,
+    rect_tool_options,
     roi,
+    roi_decoder,
+    text_roi,
     toolbar as image_canvas_toolbar,
     wand_tool_options,
 )
@@ -692,6 +698,132 @@ class Canvas(QWidget):
         return (sx, sy, at.x(), at.y(),
                 bool(mods & Qt.AltModifier), bool(mods & Qt.ShiftModifier))
 
+    def _active_tool_id(self) -> int:
+        """Read the active tool in ij1's **id** space without collapsing slot 4 sub-tools."""
+        tb = getattr(getattr(self.win, "app", None), "toolbar", None)
+        if tb is not None and hasattr(tb, "current_tool_id"):
+            return int(tb.current_tool_id)
+        if tb is not None and hasattr(tb, "current"):
+            return int(image_canvas_toolbar.tool_id(tb.current))
+        return int(image_canvas_toolbar.get_tool_id())
+
+    def _record_created_roi(self, sel) -> None:
+        """Record interactive ROI creation when the Macro Recorder is active."""
+        if not IJ.recording() or sel is None:
+            return
+        if sel.type == roi.RECTANGLE:
+            if sel.subtype == roi_decoder.SUBTYPE_TEXT:
+                return
+            rx, ry, rw, rh = sel.bounds_rect()
+            arc = int(getattr(sel, "corner_diameter", 0) or 0)
+            if arc > 0:
+                if recorder.script_mode():
+                    recorder.record_call(
+                        f"imp.setRoi(new Roi({int(rx)},{int(ry)},{int(rw)},{int(rh)},{arc}));"
+                    )
+                else:
+                    recorder.record("makeRectangle", int(rx), int(ry), int(rw), int(rh), arc)
+            else:
+                recorder.record("makeRectangle", int(rx), int(ry), int(rw), int(rh))
+        elif sel.type == roi.OVAL:
+            rx, ry, rw, rh = sel.bounds_rect()
+            recorder.record("makeOval", int(rx), int(ry), int(rw), int(rh))
+        elif sel.type == roi.LINE:
+            x1, y1, x2, y2 = roi.line_ends(sel)
+            method = "makeArrow" if sel.subtype == roi_decoder.SUBTYPE_ARROW else "makeLine"
+            recorder.record(method, int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2)))
+        elif sel.type in (roi.POLYGON, roi.FREEROI, roi.POLYLINE, roi.FREELINE, roi.ANGLE):
+            recorder.record_roi(sel)
+        elif sel.type == roi.POINT:
+            xs = tuple(int(round(v)) for v in (sel.xs if sel.xs else (sel.x,)))
+            ys = tuple(int(round(v)) for v in (sel.ys if sel.ys else (sel.y,)))
+            if len(xs) == 1:
+                if recorder.script_mode():
+                    recorder.record_call(f"imp.setRoi(new PointRoi({xs[0]},{ys[0]}));")
+                else:
+                    recorder.record("makePoint", xs[0], ys[0])
+            elif len(xs) > 1:
+                if recorder.script_mode():
+                    recorder.record_script_roi((xs, ys), roi.POINT)
+                else:
+                    coords = ",".join(f"{x},{y}" for x, y in zip(xs, ys, strict=False))
+                    recorder.record_string(f"makePoint({coords});\n")
+
+    def _sample_dropper(self, ox: int, oy: int, *, set_background: bool = False) -> tuple[int, int, int]:
+        """`ImageCanvas.setDrawingColor(int, int, boolean)`, `ImageCanvas.java:1058-1114`."""
+        imp = self.imp
+        rgb = (0, 0, 0)
+        if 0 <= ox < self.iw and 0 <= oy < self.ih:
+            raw = imp.plane()[oy, ox]
+            itype = getattr(imp, "image_type", image_plus.GRAY8)
+            if itype == image_plus.COLOR_RGB:
+                packed = int(raw) & 0xFFFFFFFF
+                rgb = ((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF)
+            else:
+                if itype in (image_plus.GRAY16, image_plus.GRAY32):
+                    dmin, dmax = imp.display_range()
+                    val = float(raw)
+                    if math.isnan(val) or dmax == dmin:
+                        idx = 0
+                    else:
+                        idx = max(0, min(255, int(255.0 * ((val - dmin) / (dmax - dmin)))))
+                else:
+                    idx = max(0, min(255, int(raw) & 0xFF))
+                cm = imp.get_color_model() if hasattr(imp, "get_color_model") else getattr(imp, "color_model", None)
+                if cm is not None and getattr(cm, "palette", None) is not None and idx < len(cm.palette):
+                    entry = cm.palette[idx]
+                    rgb = (int(entry[0]), int(entry[1]), int(entry[2]))
+                else:
+                    rgb = (idx, idx, idx)
+        if set_background:
+            image_canvas_toolbar.set_background_color(rgb)
+            if IJ.recording():
+                recorder.record("setBackgroundColor", rgb[0], rgb[1], rgb[2])
+        else:
+            image_canvas_toolbar.set_foreground_color(rgb)
+            if IJ.recording():
+                recorder.record("setForegroundColor", rgb[0], rgb[1], rgb[2])
+        status = f"({rgb[0]}, {rgb[1]}, {rgb[2]})"
+        IJ.show_status(status)
+        app = getattr(self.win, "app", None)
+        if app is not None and hasattr(app, "set_status"):
+            app.set_status(status)
+        return rgb
+
+    def _place_text_roi(self, ox: int, oy: int, text: str = "Enter text...") -> roi.Roi:
+        """Create and attach a `SUBTYPE_TEXT` `Roi` at image coordinates `(ox, oy)`."""
+        family = text_roi.get_default_font_name()
+        size = text_roi.get_default_font_size()
+        style = text_roi.get_default_font_style()
+        try:
+            tr = text_roi.create(ox, oy, text, font=(family, style, size))
+        except text_roi.NotTranscribed:
+            style_str = text_roi._STYLE_NAMES.get(style, text_roi.DEFAULT_STYLE)
+            fm = QFontMetrics(ij_font(size, bold=(style_str == "BOLD")))
+            lines = text_roi.split_lines(text) or [text]
+            w = max((fm.horizontalAdvance(ln) for ln in lines), default=10) + 2
+            h = max(1, len(lines)) * max(1, fm.height()) + 2
+            tr = roi.Roi(
+                int(ox), int(oy), int(w), int(h),
+                type=roi.RECTANGLE,
+                subtype=roi_decoder.SUBTYPE_TEXT,
+                text=text,
+                text_font=(family, style_str, size),
+                justification=text_roi.get_global_justification(),
+                anti_alias=text_roi.is_antialiased(),
+            )
+        tr = replace(
+            tr,
+            stroke_color=image_canvas_toolbar.get_foreground_color(),
+            fill_color=text_roi.get_default_fill_color(),
+            justification=text_roi.get_global_justification(),
+            angle=text_roi.get_default_angle(),
+            state=roi.NORMAL,
+        )
+        self.imp.set_roi(tr, update_display=False)
+        self.update()
+        return tr
+
     def handle_popup_menu(self, click):
         """`ImageCanvas.handlePopupMenu`, `:1304-1334` — which popup, or neither.
 
@@ -699,22 +831,13 @@ class Canvas(QWidget):
         (`offScreenX/Y` of the click, `:1307-1308`) and the popup is raised at the
         **screen** point. `image_canvas.popup_for` is the rule; this is the wiring, and what
         it can supply is a rectangle, a tool id and the two modifiers.
-
-        The two arms it can reach have no work to do here beyond returning: PyFiji has no
-        brush tool, so `BRUSH_TOOL` cannot arrive, and no polygon tool, so
-        `FINALISE_POLYGON`'s two `handleMouseUp` calls have nothing to finalise. Both are
-        left as a bare return **with the verdict named**, so the day either tool lands the
-        line that has to change is this one rather than a rule buried in `ij1/`.
         """
         sx, sy, gx, gy, alt, shift = click
-        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        tool = self._active_tool_id()
         ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
         oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
         verdict = image_canvas.popup_for(
             self.selection(), ox, oy, tool,
-            # `Toolbar.getBrushSize()`, which is 0 unless the oval tool's own brush option
-            # is on (measured; `docs/wayfinder/roi-popup-env.tsv`). PyFiji has no such
-            # option, so this is the one input here that is a constant rather than a read.
             brush_size=0, alt=alt, shift=shift)
         if verdict == image_canvas.FINALISE_POLYGON:
             self._finalize_polygon()
@@ -726,28 +849,37 @@ class Canvas(QWidget):
         return None                       # BRUSH_TOOL — see above
 
     def _finalize_polygon(self, *, drop_trailing_dup=False):
-        """Finalize an in-progress ``POLYGON`` selection (`PolygonRoi.finishPolygon`)."""
+        """Finalize an in-progress ``POLYGON``, ``POLYLINE``, or ``ANGLE`` selection."""
         cur = self.imp.roi
-        if cur is None or cur.type != roi.POLYGON or cur.state != roi.CONSTRUCTING:
+        if (cur is None
+                or cur.type not in (roi.POLYGON, roi.POLYLINE, roi.ANGLE)
+                or cur.state != roi.CONSTRUCTING):
             return
         xs = tuple(cur.xs)
         ys = tuple(cur.ys)
         if drop_trailing_dup and len(xs) >= 2 and (xs[-1], ys[-1]) == (xs[-2], ys[-2]):
             xs = xs[:-1]
             ys = ys[:-1]
-        if len(xs) >= 3:
-            finalized = roi.polygon_roi_from_points(xs, ys, roi.POLYGON)
-            self.imp.set_roi(replace(finalized, state=roi.NORMAL),
-                             update_display=False)
+        min_pts = 2 if cur.type == roi.POLYLINE else 3
+        if len(xs) >= min_pts:
+            if cur.type == roi.ANGLE:
+                xs = xs[:3]
+                ys = ys[:3]
+            finalized = replace(
+                roi.polygon_roi_from_points(xs, ys, cur.type),
+                state=roi.NORMAL,
+            )
+            self.imp.set_roi(finalized, update_display=False)
+            self._record_created_roi(finalized)
         else:
             self.imp.delete_roi()
         self.update()
 
     def mouseDoubleClickEvent(self, e):
-        """Finalize an in-progress polygon on double-click (`PolygonRoi.java`)."""
+        """Finalize an in-progress polygon/polyline/angle on double-click (`PolygonRoi.java`)."""
         cur = self.imp.roi
         if (cur is not None
-                and cur.type == roi.POLYGON
+                and cur.type in (roi.POLYGON, roi.POLYLINE, roi.ANGLE)
                 and cur.state == roi.CONSTRUCTING):
             self._finalize_polygon(drop_trailing_dup=True)
             return
@@ -786,16 +918,16 @@ class Canvas(QWidget):
         # than after the drag anchor. `raises_popup_menu` is the rule; the tool comes from
         # the toolbar widget, which holds the strip *index* where ij1's `getToolId()` speaks
         # ids (`toolbar.tool_id`).
-        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        tool = self._active_tool_id()
         cur = self.imp.roi
-        constructing_polygon = (
+        constructing_poly = (
             cur is not None
-            and cur.type == roi.POLYGON
+            and cur.type in (roi.POLYGON, roi.POLYLINE, roi.ANGLE)
             and cur.state == roi.CONSTRUCTING
         )
-        # Finalize an in-progress polygon on right-click before the popup check
+        # Finalize an in-progress polygon/polyline/angle on right-click before the popup check
         # (`ImageCanvas.java:1314-1319`).
-        if constructing_polygon and e.button() == Qt.RightButton:
+        if constructing_poly and e.button() == Qt.RightButton:
             self._finalize_polygon()
             return
         if image_canvas.raises_popup_menu(tool, e.button() == Qt.RightButton):
@@ -828,10 +960,19 @@ class Canvas(QWidget):
             return
         ox_i = image_canvas.off_screen_x(self.src[0], sx, self.mag)
         oy_i = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+        if tool == image_canvas_toolbar.DROPPER:                     # :1193-1195
+            self._drag_from = None
+            self._drag_tool = None
+            self._drag_mode = None
+            self._sample_dropper(
+                ox_i, oy_i, set_background=bool(e.modifiers() & Qt.AltModifier)
+            )
+            return
         # Priority 1: resize an existing NORMAL selection by dragging a handle
         # (`ImageCanvas.java:1420-1424`).
-        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT)
-                and not constructing_polygon
+        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT,
+                         image_canvas_toolbar.TEXT)
+                and not constructing_poly
                 and cur is not None
                 and cur.state == roi.NORMAL):
             handle = roi.is_handle(cur, sx, sy, self.src[0], self.src[1], self.mag)
@@ -850,8 +991,9 @@ class Canvas(QWidget):
                 return
         # Priority 2: move an existing NORMAL selection when clicking inside it
         # (`ImageCanvas.java:1432-1440`).
-        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT)
-                and not constructing_polygon
+        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT,
+                         image_canvas_toolbar.TEXT)
+                and not constructing_poly
                 and cur is not None
                 and cur.state == roi.NORMAL
                 and cur.contains(ox_i, oy_i)):
@@ -865,52 +1007,136 @@ class Canvas(QWidget):
             self._drag_from = None
             self._drag_tool = None
             self._drag_mode = None
-            IJ.do_wand(
-                self.imp, ox_i, oy_i,
-                wand_tool_options.get_tolerance(),
-                wand_tool_options.get_mode(),
-            )
+            tol = wand_tool_options.get_tolerance()
+            mode = wand_tool_options.get_mode()
+            IJ.do_wand(self.imp, ox_i, oy_i, tol, mode)
+            if IJ.recording() and self.imp.roi is not None:
+                if recorder.script_mode():
+                    recorder.record_call(
+                        f'IJ.doWand(imp, {ox_i}, {oy_i}, {tol}, "{mode}");'
+                    )
+                elif tol == 0.0 and mode == "Legacy":
+                    recorder.record("doWand", ox_i, oy_i)
+                else:
+                    recorder.record_string(f'doWand({ox_i}, {oy_i}, {tol}, "{mode}");\n')
             self._start_long_click(e)
             self.update()
+            return
+        if tool == image_canvas_toolbar.TEXT:
+            self._drag_from = None
+            self._drag_tool = None
+            self._drag_mode = None
+            self._place_text_roi(ox_i, oy_i)
+            self._start_long_click(e)
             return
         if tool == image_canvas_toolbar.POINT:
             self._drag_from = None
             self._drag_tool = None
             self._drag_mode = None
-            self.imp.set_roi(
-                roi.Roi(x=ox_i, y=oy_i, width=1, height=1,
-                        type=roi.POINT, xs=(ox_i,), ys=(oy_i,), state=roi.NORMAL),
-                update_display=False,
-            )
+            multi_mode = image_canvas_toolbar.get_multi_point_mode()
+            shift = bool(e.modifiers() & Qt.ShiftModifier)
+            alt = bool(e.modifiers() & Qt.AltModifier)
+            if alt and cur is not None and cur.type == roi.POINT:
+                pxs = tuple(cur.xs) if cur.xs else (cur.x,)
+                pys = tuple(cur.ys) if cur.ys else (cur.y,)
+                hit_idx = -1
+                best_d = 6.0
+                for idx, (px, py) in enumerate(zip(pxs, pys, strict=False)):
+                    psx = image_canvas.screen_x(self.src[0], px, self.mag)
+                    psy = image_canvas.screen_x(self.src[1], py, self.mag)
+                    dist = math.hypot(sx - psx, sy - psy)
+                    if dist <= best_d:
+                        best_d = dist
+                        hit_idx = idx
+                if hit_idx >= 0:
+                    new_xs = pxs[:hit_idx] + pxs[hit_idx + 1:]
+                    new_ys = pys[:hit_idx] + pys[hit_idx + 1:]
+                    if new_xs:
+                        updated = replace(
+                            roi.polygon_roi_from_points(new_xs, new_ys, roi.POINT),
+                            state=roi.NORMAL,
+                        )
+                        self.imp.set_roi(updated, update_display=False)
+                        self._record_created_roi(updated)
+                    else:
+                        self.imp.delete_roi()
+                self._start_long_click(e)
+                self.update()
+                return
+            if cur is not None and cur.type == roi.POINT and (multi_mode or shift):
+                pxs = tuple(cur.xs) if cur.xs else (cur.x,)
+                pys = tuple(cur.ys) if cur.ys else (cur.y,)
+                new_roi = replace(
+                    roi.polygon_roi_from_points((*pxs, ox_i), (*pys, oy_i), roi.POINT),
+                    state=roi.NORMAL,
+                )
+            else:
+                new_roi = roi.Roi(
+                    x=ox_i, y=oy_i, width=1, height=1,
+                    type=roi.POINT, xs=(ox_i,), ys=(oy_i,), state=roi.NORMAL,
+                )
+            self.imp.set_roi(new_roi, update_display=False)
+            self._record_created_roi(new_roi)
             self._start_long_click(e)
             self.update()
             return
-        if tool == image_canvas_toolbar.POLYGON:
+        if tool in (image_canvas_toolbar.POLYGON, image_canvas_toolbar.POLYLINE):
             self._drag_from = None
             self._drag_tool = None
             self._drag_mode = None
-            if constructing_polygon:
+            target_type = (roi.POLYGON if tool == image_canvas_toolbar.POLYGON
+                           else roi.POLYLINE)
+            min_close = 3 if target_type == roi.POLYGON else 2
+            if constructing_poly and cur.type == target_type:
                 xs, ys = cur.xs, cur.ys
                 v0x = image_canvas.screen_x(self.src[0], xs[0], self.mag)
                 v0y = image_canvas.screen_x(self.src[1], ys[0], self.mag)
-                if len(xs) >= 3 and math.hypot(sx - v0x, sy - v0y) <= 6.0:
+                if len(xs) >= min_close and math.hypot(sx - v0x, sy - v0y) <= 6.0:
                     self._finalize_polygon()
                     return
                 self.imp.roi = replace(
                     roi.polygon_roi_from_points(
-                        (*xs, ox_i), (*ys, oy_i), roi.POLYGON,
+                        (*xs, ox_i), (*ys, oy_i), target_type,
                     ),
                     state=roi.CONSTRUCTING,
                 )
                 self.update()
                 return
             self.imp.roi = replace(
-                roi.polygon_roi_from_points((ox_i,), (oy_i,), roi.POLYGON),
+                roi.polygon_roi_from_points((ox_i,), (oy_i,), target_type),
                 state=roi.CONSTRUCTING,
             )
             self.update()
             return
-        if tool == image_canvas_toolbar.FREEROI:
+        if tool == image_canvas_toolbar.ANGLE:
+            self._drag_from = None
+            self._drag_tool = None
+            self._drag_mode = None
+            if constructing_poly and cur.type == roi.ANGLE:
+                xs = (*cur.xs, ox_i)
+                ys = (*cur.ys, oy_i)
+                if len(xs) >= 3:
+                    finalized = replace(
+                        roi.polygon_roi_from_points(xs[:3], ys[:3], roi.ANGLE),
+                        state=roi.NORMAL,
+                    )
+                    self.imp.set_roi(finalized, update_display=False)
+                    self._record_created_roi(finalized)
+                    self.update()
+                    return
+                self.imp.roi = replace(
+                    roi.polygon_roi_from_points(xs, ys, roi.ANGLE),
+                    state=roi.CONSTRUCTING,
+                )
+                self.update()
+                return
+            self.imp.roi = replace(
+                roi.polygon_roi_from_points((ox_i,), (oy_i,), roi.ANGLE),
+                state=roi.CONSTRUCTING,
+            )
+            self.update()
+            return
+        if tool in (image_canvas_toolbar.FREEROI, image_canvas_toolbar.FREELINE):
             self._drag_mode = "create"
             self._drag_tool = tool
             self._drag_from = (ox_i, oy_i)
@@ -960,7 +1186,7 @@ class Canvas(QWidget):
         # the timer armed to fire on a desktop 1000 ms later.
         if self._press_timer is not None:
             self._press_timer.stop()
-        tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        tool = self._active_tool_id()
         delete, raise_popup = image_canvas.long_click_outcome(
             self._press_roi, self.selection(),
             self._cursor != self._press_cursor, tool)
@@ -1113,33 +1339,45 @@ class Canvas(QWidget):
             y1 = image_canvas.off_screen_x2(self.src[1], sy, self.mag)
             roi_type = (roi.OVAL if self._drag_tool == image_canvas_toolbar.OVAL
                         else roi.RECTANGLE)
+            corner_d = (
+                (rect_tool_options._arc_size or 20)
+                if (roi_type == roi.RECTANGLE
+                    and image_canvas_toolbar.rect_type == image_canvas_toolbar.ROUNDED_RECT_ROI)
+                else 0
+            )
             self.imp.roi = roi.Roi(
                 x=min(x0, x1), y=min(y0, y1),
                 width=abs(x1 - x0), height=abs(y1 - y0),
-                type=roi_type, state=roi.CONSTRUCTING,
+                type=roi_type, corner_diameter=corner_d, state=roi.CONSTRUCTING,
             )
             self.update()
         elif self._drag_tool == image_canvas_toolbar.LINE:
             x0, y0 = self._drag_from
             x1 = image_canvas.off_screen_x(self.src[0], sx, self.mag)
             y1 = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+            subtype = (roi_decoder.SUBTYPE_ARROW
+                       if image_canvas_toolbar.arrow_mode else 0)
             self.imp.roi = roi.Roi(
                 x=min(x0, x1), y=min(y0, y1),
                 width=abs(x1 - x0), height=abs(y1 - y0),
-                type=roi.LINE,
+                type=roi.LINE, subtype=subtype,
                 bounds=(float(x0), float(y0), float(x1), float(y1)),
                 state=roi.CONSTRUCTING,
             )
             self.update()
         elif (self._drag_mode == "create"
-              and self._drag_tool == image_canvas_toolbar.FREEROI
+              and self._drag_tool in (image_canvas_toolbar.FREEROI,
+                                      image_canvas_toolbar.FREELINE)
               and self._free_pts is not None):
             if (ox, oy) != self._free_pts[-1]:
                 self._free_pts.append((ox, oy))
             xs = [p[0] for p in self._free_pts]
             ys = [p[1] for p in self._free_pts]
+            free_type = (roi.FREEROI
+                         if self._drag_tool == image_canvas_toolbar.FREEROI
+                         else roi.FREELINE)
             self.imp.roi = replace(
-                roi.polygon_roi_from_points(xs, ys, roi.FREEROI),
+                roi.polygon_roi_from_points(xs, ys, free_type),
                 state=roi.CONSTRUCTING,
             )
             self.update()
@@ -1214,19 +1452,30 @@ class Canvas(QWidget):
                 if cur.width == 0 or cur.height == 0:         # :1636-1641
                     self.imp.delete_roi()
                 else:
-                    self.imp.set_roi(replace(cur, state=roi.NORMAL),
-                                     update_display=False)
+                    finalized = replace(cur, state=roi.NORMAL)
+                    self.imp.set_roi(finalized, update_display=False)
+                    self._record_created_roi(finalized)
             elif (self._drag_tool == image_canvas_toolbar.LINE
                   and cur.type == roi.LINE):
-                self.imp.set_roi(replace(cur, state=roi.NORMAL),
-                                 update_display=False)
+                finalized = replace(cur, state=roi.NORMAL)
+                self.imp.set_roi(finalized, update_display=False)
+                self._record_created_roi(finalized)
             elif (self._drag_tool == image_canvas_toolbar.FREEROI
                   and cur.type == roi.FREEROI):
                 if (self._free_pts is not None
                         and len(self._free_pts) >= 3
                         and (cur.width > 0 or cur.height > 0)):
-                    self.imp.set_roi(replace(cur, state=roi.NORMAL),
-                                     update_display=False)
+                    finalized = replace(cur, state=roi.NORMAL)
+                    self.imp.set_roi(finalized, update_display=False)
+                    self._record_created_roi(finalized)
+                else:
+                    self.imp.delete_roi()
+            elif (self._drag_tool == image_canvas_toolbar.FREELINE
+                  and cur.type == roi.FREELINE):
+                if self._free_pts is not None and len(self._free_pts) >= 2:
+                    finalized = replace(cur, state=roi.NORMAL)
+                    self.imp.set_roi(finalized, update_display=False)
+                    self._record_created_roi(finalized)
                 else:
                     self.imp.delete_roi()
         self._drag_mode = None

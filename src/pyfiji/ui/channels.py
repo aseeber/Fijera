@@ -296,7 +296,27 @@ class ChannelsWindow(PlugInDialog):
         """
         if not self._converted():
             return
+        ci = channels.get_image()
         channels.checkbox_toggled(index, checked)
+        if ci is not None:
+            from pyfiji.ij1 import composite_image, recorder
+            from pyfiji.ij1.ij import IJ
+
+            if IJ.recording():                                     # :256-272
+                if ci.display_mode == composite_image.COMPOSITE:
+                    active = composite_image.get_active_channels(ci)
+                    bits = "".join(
+                        "1" if active[c] else "0" for c in range(ci.n_channels)
+                    )
+                    if recorder.script_mode():
+                        recorder.record_call(f'imp.setActiveChannels("{bits}");')
+                    else:
+                        recorder.record("Stack.setActiveChannels", bits)
+                else:
+                    if recorder.script_mode():
+                        recorder.record_call(f"imp.setC({index + 1});")
+                    else:
+                        recorder.record("Stack.setChannel", index + 1)
         if channels.instance is not self:
             self.update_from_image()
 
@@ -304,7 +324,37 @@ class ChannelsWindow(PlugInDialog):
         """`:207-248`, through `channels.choice_selected`."""
         if not self._converted():
             return
-        channels.choice_selected(index)
+        cmode = channels.choice_selected(index)
+        if cmode is not None:
+            from pyfiji.ij1 import composite_image, recorder
+            from pyfiji.ij1.ij import IJ
+
+            if IJ.recording() and index != channels.DIVIDER:       # :228-248
+                _mode_val, cstr = channels.mode_for_index(index)
+                if recorder.script_mode():
+                    script_modes = {
+                        composite_image.COMPOSITE: "IJ.COMPOSITE",
+                        composite_image.COLOR: "IJ.COLOR",
+                        composite_image.GRAYSCALE: "IJ.GRAYSCALE",
+                    }
+                    mode_str = script_modes.get(cmode, "IJ.COMPOSITE")
+                    if cstr is not None:
+                        recorder.record_call(
+                            f'imp.setProp("CompositeProjection", "{cstr}");'
+                        )
+                    recorder.record_call(f"imp.setDisplayMode({mode_str});")
+                else:
+                    macro_modes = {
+                        composite_image.COMPOSITE: "composite",
+                        composite_image.COLOR: "color",
+                        composite_image.GRAYSCALE: "grayscale",
+                    }
+                    mode_str = macro_modes.get(cmode, "composite")
+                    if cstr is not None:
+                        recorder.record_string(
+                            f'Property.set("CompositeProjection", "{cstr}");\n'
+                        )
+                    recorder.record("Stack.setDisplayMode", mode_str)
         if channels.instance is not self:
             self.update_from_image()
 

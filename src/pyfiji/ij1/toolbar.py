@@ -173,6 +173,8 @@ def tool_id(index):
     rather than a property of ij1. The two ij1 switches disagree because they speak
     different index spaces; PyFiji has one index space, so here they agree.
     """
+    if index == 4:
+        return line_type                                        # :1115, case 4: return lineType
     if 0 <= index < len(_TOOL_IDS):
         return _TOOL_IDS[index]
     return index + 2                                            # :1122, in this index space
@@ -405,10 +407,98 @@ SINGLE_POINT_ICON = [
 
 TOOL_ICONS[6] = MULTI_POINT_ICON        # ij1's default, and the team's
 
+# Sub-mode icons — Toolbar.java:359-407. Kept separate from TOOL_ICONS so the
+# default startup table stays unchanged (ADR 0001).
+ROUNDED_RECT_ICON = [("OFF", 0, 0), ("RRECT", -1, 1, 17, 13, 8, 8), ("TRI", 16, 16)]
+ROTATED_RECT_ICON = [("OFF", 0, 0), ("PL", 0, 10, 7, 0, 15, 6, 8, 16, 0, 10), ("TRI", 16, 16)]
+ELLIPSE_ICON = [
+    ("OFF", -1, 1),
+    ("PL", 11, 0, 13, 0, 14, 1, 15, 1, 16, 2, 17, 3, 17, 7, 12, 12, 11, 12, 10, 13,
+     8, 13, 7, 14, 4, 14, 3, 13, 2, 13, 1, 12, 1, 11, 0, 10, 0, 9, 1, 8, 1, 7,
+     6, 2, 7, 2, 8, 1, 10, 1, 11, 0),
+    ("OFF", 0, 0),
+    ("TRI", 16, 16),
+]
+BRUSH_ICON = [
+    ("OFF", 0, -1),
+    ("PL", 6, 4, 8, 2, 12, 1, 15, 2, 16, 4, 15, 7, 12, 8, 9, 11, 9, 14, 6, 16,
+     2, 16, 0, 13, 1, 10, 4, 9, 6, 7, 6, 4),
+    ("OFF", 0, 0),
+    ("TRI", 16, 16),
+]
+ARROW_LINE_ICON = [
+    ("OFF", 0, 0), ("M", 1, 14), ("D", 14, 1), ("M", 6, 5), ("D", 14, 1),
+    ("M", 10, 9), ("D", 14, 1), ("M", 6, 5), ("D", 10, 9), ("TRI", 16, 16),
+]
+POLYLINE_ICON = [
+    ("OFF", 0, 0), ("PL", 15, 6, 11, 2, 1, 2, 1, 3, 7, 9, 2, 14), ("TRI", 14, 16),
+]
+FREELINE_ICON = [
+    ("OFF", 0, 0), ("PL", 16, 4, 14, 6, 12, 6, 9, 3, 8, 3, 6, 7, 2, 11, 1, 11),
+    ("TRI", 14, 16),
+]
+
+# Sub-mode popup menu labels — Toolbar.java:166-248.
+RECT_POPUP_ITEMS = ("Rectangle", "Rounded Rectangle", "Rotated Rectangle")
+OVAL_POPUP_ITEMS = ("Oval selections", "Elliptical selections", "Selection Brush Tool")
+LINE_POPUP_ITEMS = ("Straight Line", "Segmented Line", "Freehand Line", "Arrow tool")
+POINT_POPUP_ITEMS = ("Point Tool", "Multi-point Tool")
+ZOOM_POPUP_ITEMS = (
+    "Reset Zoom", "Zoom In", "Zoom Out", "View 100%",
+    "Zoom To Selection", "Scale to Fit", "Set...", "Maximize",
+)
+PICKER_POPUP_ITEMS = (
+    "White/Black", "Black/White", "Red", "Green", "Blue", "Yellow", "Cyan", "Magenta",
+    "-", "Colors...", "Color Picker...",
+)
+
+
+def get_multi_point_mode():
+    """`Toolbar.getMultiPointMode()`, `Toolbar.java:1058-1060`."""
+    return bool(MULTI_POINT_MODE)
+
+
+def set_multi_point_mode(enabled):
+    """Update `multiPointMode` and `Prefs.multiPointMode` bit (`Toolbar.java:1401-1402`)."""
+    global MULTI_POINT_MODE
+
+    flag = bool(enabled)
+    MULTI_POINT_MODE = flag
+    word = prefs.get(prefs.OPTIONS)
+    if flag:
+        word = word | prefs.MULTI_POINT_MODE_BIT.mask
+    else:
+        word = word & ~prefs.MULTI_POINT_MODE_BIT.mask
+    prefs.set(prefs.OPTIONS, word)
+
 
 def icon_ops(index):
-    """The op list for a built-in slot, honouring the one piece of tool state that
-    can differ at startup. Returns None for a slot with no built-in icon."""
+    """The op list for a built-in slot, honouring active sub-mode state.
+
+    At default startup (`RECT_ROI`, `OVAL_ROI`, `LINE` with `arrow_mode=False`,
+    `MULTI_POINT_MODE=True`), every slot returns the exact `TOOL_ICONS` entry
+    pinned by ADR 0001. Returns None for a slot with no built-in icon.
+    """
+    if index == 0:
+        if rect_type == ROUNDED_RECT_ROI:
+            return ROUNDED_RECT_ICON
+        if rect_type == ROTATED_RECT_ROI:
+            return ROTATED_RECT_ICON
+        return TOOL_ICONS[0]
+    if index == 1:
+        if oval_type == ELLIPSE_ROI:
+            return ELLIPSE_ICON
+        if oval_type == BRUSH_ROI:
+            return BRUSH_ICON
+        return TOOL_ICONS[1]
+    if index == 4:
+        if line_type == POLYLINE:
+            return POLYLINE_ICON
+        if line_type == FREELINE:
+            return FREELINE_ICON
+        if arrow_mode:
+            return ARROW_LINE_ICON
+        return TOOL_ICONS[4]
     if index == 6:
         return MULTI_POINT_ICON if MULTI_POINT_MODE else SINGLE_POINT_ICON
     return TOOL_ICONS.get(index)
@@ -548,8 +638,10 @@ def set_current(tool):
     already drawn by the time it gets here. `set_tool` below is ij1's guarded entry point
     and is the one a transcription calls.
     """
-    global _current
+    global _current, _previous_tool
 
+    if tool != _current:
+        _previous_tool = _current
     _current = tool
 
 
@@ -776,7 +868,7 @@ def get_name(tool):
     if tool == ANGLE:                                           # :840
         return "angle"
     if tool == POINT:                                           # :841
-        return "multipoint" if prefs.bit(prefs.MULTI_POINT_MODE_BIT) else "point"
+        return "multipoint" if get_multi_point_mode() else "point"
     if tool == WAND:                                            # :842
         return "wand"
     if tool == TEXT:                                            # :843
@@ -798,61 +890,64 @@ def get_tool_name():
     return name if name is not None else ""                     # :817
 
 
-def _show_message(tool):
-    """`Toolbar.showMessage(int)`, `Toolbar.java:614-697` — status bar text for `tool`."""
-    from pyfiji.ij1.ij import IJ
-
+def status_for_tool(tool):
+    """`Toolbar.showMessage(int)`'s text for `tool`, `Toolbar.java:614-697`."""
     if UNUSED <= tool < get_num_tools() and names[tool] is not None:  # :617
-        IJ.show_status(macro_tool_status(names[tool]))          # :618-627
-        return
+        return macro_tool_status(names[tool])                   # :618-627
     hint = " (alt or long click to switch)"                     # :630
     hint2 = " (alt or long click to switch; double click to configure)"  # :631
     if tool == RECTANGLE:                                       # :633-640
         if rect_type == ROUNDED_RECT_ROI:
-            IJ.show_status("Rectangle, *rounded rect* or rotated rect" + hint)
-        elif rect_type == ROTATED_RECT_ROI:
-            IJ.show_status("Rectangle, rounded rect or *rotated rect*" + hint)
-        else:
-            IJ.show_status("*Rectangle*, rounded rect or rotated rect" + hint)
-    elif tool == OVAL:                                          # :641-648
+            return "Rectangle, *rounded rect* or rotated rect" + hint
+        if rect_type == ROTATED_RECT_ROI:
+            return "Rectangle, rounded rect or *rotated rect*" + hint
+        return "*Rectangle*, rounded rect or rotated rect" + hint
+    if tool == OVAL:                                            # :641-648
         if oval_type == BRUSH_ROI:
-            IJ.show_status("Oval, elliptical or *brush* selections" + hint)
-        elif oval_type == ELLIPSE_ROI:
-            IJ.show_status("Oval, *elliptical* or brush selections" + hint)
-        else:
-            IJ.show_status("*Oval*, elliptical or brush selections" + hint)
-    elif tool == POLYGON:                                       # :649-651
-        IJ.show_status("Polygon selections")
-    elif tool == FREEROI:                                       # :652-654
-        IJ.show_status("Freehand selections")
-    elif tool == LINE:                                          # :655-660
+            return "Oval, elliptical or *brush* selections" + hint
+        if oval_type == ELLIPSE_ROI:
+            return "Oval, *elliptical* or brush selections" + hint
+        return "*Oval*, elliptical or brush selections" + hint
+    if tool == POLYGON:                                         # :649-651
+        return "Polygon selections"
+    if tool == FREEROI:                                         # :652-654
+        return "Freehand selections"
+    if tool == LINE:                                            # :655-660
         if arrow_mode:
-            IJ.show_status("Straight, segmented or freehand lines, or *arrows*" + hint)
-        else:
-            IJ.show_status("*Straight*, segmented or freehand lines, or arrows" + hint)
-    elif tool == POLYLINE:                                      # :661-663
-        IJ.show_status("Straight, *segmented* or freehand lines, or arrows" + hint)
-    elif tool == FREELINE:                                      # :664-666
-        IJ.show_status("Straight, segmented or *freehand* lines, or arrows" + hint)
-    elif tool == POINT:                                         # :667-672
-        if prefs.bit(prefs.MULTI_POINT_MODE_BIT):
-            IJ.show_status("*Multi-point* or point" + hint2)
-        else:
-            IJ.show_status("*Point* or multi-point" + hint2)
-    elif tool == WAND:                                          # :673-675
-        IJ.show_status("Wand (tracing) tool")
-    elif tool == TEXT:                                          # :676-678
-        IJ.show_status("Text tool (double-click to configure)")
-    elif tool == MAGNIFIER:                                     # :679-681
-        IJ.show_status('Magnifying glass (or "+" and "-" keys; alt or long click for menu)')
-    elif tool == HAND:                                          # :682-684
-        IJ.show_status("Scrolling tool (or press space bar and drag)")
-    elif tool == DROPPER:                                       # :685-689
+            return "Straight, segmented or freehand lines, or *arrows*" + hint
+        return "*Straight*, segmented or freehand lines, or arrows" + hint
+    if tool == POLYLINE:                                        # :661-663
+        return "Straight, *segmented* or freehand lines, or arrows" + hint
+    if tool == FREELINE:                                        # :664-666
+        return "Straight, segmented or *freehand* lines, or arrows" + hint
+    if tool == POINT:                                           # :667-672
+        if get_multi_point_mode():
+            return "*Multi-point* or point" + hint2
+        return "*Point* or multi-point" + hint2
+    if tool == WAND:                                            # :673-675
+        return "Wand (tracing) tool"
+    if tool == TEXT:                                            # :676-678
+        return "Text tool (double-click to configure)"
+    if tool == MAGNIFIER:                                       # :679-681
+        return 'Magnifying glass (or "+" and "-" keys; alt or long click for menu)'
+    if tool == HAND:                                            # :682-684
+        return "Scrolling tool (or press space bar and drag)"
+    if tool == DROPPER:                                         # :685-689
         fg = f"{FOREGROUND_COLOR[0]},{FOREGROUND_COLOR[1]},{FOREGROUND_COLOR[2]}"
         bg = f"{BACKGROUND_COLOR[0]},{BACKGROUND_COLOR[1]},{BACKGROUND_COLOR[2]}"
-        IJ.show_status(f"Color picker {fg}/{bg} (alt or long click for menu)")
-    elif tool == ANGLE:                                         # :690-692
-        IJ.show_status("Angle tool")
+        return f"Color picker {fg}/{bg} (alt or long click for menu)"
+    if tool == ANGLE:                                           # :690-692
+        return "Angle tool"
+    return None
+
+
+def _show_message(tool):
+    """`Toolbar.showMessage(int)`, `Toolbar.java:614-697` — status bar text for `tool`."""
+    from pyfiji.ij1.ij import IJ
+
+    msg = status_for_tool(tool)
+    if msg is not None:
+        IJ.show_status(msg)
 
 
 def set_tool_by_name(name):
@@ -901,12 +996,10 @@ def set_tool_by_name(name):
     elif "free" in lower:                                       # :785
         set_tool(FREEROI)                                       # :786
     elif "multi" in lower:                                      # :787
-        word = prefs.get(prefs.OPTIONS) | prefs.MULTI_POINT_MODE_BIT.mask
-        prefs.set(prefs.OPTIONS, word)                          # :789
+        set_multi_point_mode(True)                              # :789
         set_tool(POINT)                                         # :790
     elif "point" in lower:                                      # :791
-        word = prefs.get(prefs.OPTIONS) & ~prefs.MULTI_POINT_MODE_BIT.mask
-        prefs.set(prefs.OPTIONS, word)                          # :793
+        set_multi_point_mode(False)                             # :793
         set_tool(POINT)                                         # :794
     elif "wand" in lower:                                       # :795
         set_tool(WAND)                                          # :796
@@ -1004,6 +1097,243 @@ def set_tool(tool):
     _set_tool2(tool)                                            # :867
 
 
+def submode_menu_spec(slot):
+    """Return `(items, checked_label)` for built-in strip `slot`, or `None`.
+
+    Covers all six built-in slots with sub-mode/action popups (`Toolbar.java:166-248`).
+    """
+    if slot == 0:
+        checked = RECT_POPUP_ITEMS[rect_type] if 0 <= rect_type < 3 else RECT_POPUP_ITEMS[0]
+        return RECT_POPUP_ITEMS, checked
+    if slot == 1:
+        checked = OVAL_POPUP_ITEMS[oval_type] if 0 <= oval_type < 3 else OVAL_POPUP_ITEMS[0]
+        return OVAL_POPUP_ITEMS, checked
+    if slot == 4:
+        if line_type == POLYLINE:
+            checked = "Segmented Line"
+        elif line_type == FREELINE:
+            checked = "Freehand Line"
+        elif arrow_mode:
+            checked = "Arrow tool"
+        else:
+            checked = "Straight Line"
+        return LINE_POPUP_ITEMS, checked
+    if slot == 6:
+        checked = "Multi-point Tool" if get_multi_point_mode() else "Point Tool"
+        return POINT_POPUP_ITEMS, checked
+    if slot == 9:
+        return ZOOM_POPUP_ITEMS, None
+    if slot == 11:
+        return PICKER_POPUP_ITEMS, None
+    return None
+
+
+def apply_submode_choice(slot, label):
+    """Apply a sub-mode popup choice for built-in strip `slot` (`Toolbar.java:1371-1425, 1634-1695`)."""
+    global rect_type, oval_type, line_type, arrow_mode
+
+    from pyfiji.ij1 import recorder
+    from pyfiji.ij1.event_listener import TOOL_CHANGED
+    from pyfiji.ij1.ij import IJ
+
+    previous_name = get_tool_name()
+    if slot == 0:
+        if label == "Rounded Rectangle":
+            rect_type = ROUNDED_RECT_ROI
+        elif label == "Rotated Rectangle":
+            rect_type = ROTATED_RECT_ROI
+        else:
+            rect_type = RECT_ROI
+        set_current(RECTANGLE)
+        repaint_tool(RECTANGLE)
+        _show_message(RECTANGLE)
+        if previous_name != get_tool_name():
+            IJ.notify_event_listeners(TOOL_CHANGED)
+        return True
+    if slot == 1:
+        if label == "Selection Brush Tool":
+            oval_type = BRUSH_ROI
+        elif label == "Elliptical selections":
+            oval_type = ELLIPSE_ROI
+        else:
+            oval_type = OVAL_ROI
+        set_current(OVAL)
+        repaint_tool(OVAL)
+        _show_message(OVAL)
+        if previous_name != get_tool_name():
+            IJ.notify_event_listeners(TOOL_CHANGED)
+        return True
+    if slot == 4:
+        if label == "Segmented Line":
+            line_type = POLYLINE
+            arrow_mode = False
+            _set_tool2(POLYLINE)
+            _show_message(POLYLINE)
+        elif label == "Freehand Line":
+            line_type = FREELINE
+            arrow_mode = False
+            _set_tool2(FREELINE)
+            _show_message(FREELINE)
+        elif label == "Arrow tool":
+            line_type = LINE
+            arrow_mode = True
+            _set_tool2(LINE)
+            _show_message(LINE)
+        else:
+            line_type = LINE
+            arrow_mode = False
+            _set_tool2(LINE)
+            _show_message(LINE)
+        repaint_tool(line_type)
+        return True
+    if slot == 6:
+        set_multi_point_mode(label == "Multi-point Tool")
+        set_current(POINT)
+        repaint_tool(POINT)
+        _show_message(POINT)
+        if previous_name != get_tool_name():
+            IJ.notify_event_listeners(TOOL_CHANGED)
+        return True
+    if slot == 9:
+        zoom_args = {
+            "Zoom In": "in",
+            "Zoom Out": "out",
+            "Reset Zoom": "orig",
+            "View 100%": "100%",
+            "Zoom To Selection": "to",
+            "Scale to Fit": "scale",
+            "Set...": "set",
+            "Maximize": "max",
+        }
+        arg = zoom_args.get(label)
+        if arg is not None:
+            IJ.run_plug_in("ij.plugin.Zoom", arg)
+            return True
+        return False
+    if slot == 11:
+        presets = {
+            "White/Black": ((255, 255, 255), (0, 0, 0)),
+            "Black/White": ((0, 0, 0), (255, 255, 255)),
+            "Red": ((255, 0, 0), None),
+            "Green": ((0, 255, 0), None),
+            "Blue": ((0, 0, 255), None),
+            "Yellow": ((255, 255, 0), None),
+            "Cyan": ((0, 255, 255), None),
+            "Magenta": ((255, 0, 255), None),
+        }
+        if label in presets:
+            fg, bg = presets[label]
+            set_foreground_color(fg)
+            if IJ.recording():
+                recorder.set_foreground_color(fg)
+            if bg is not None:
+                set_background_color(bg)
+                if IJ.recording():
+                    recorder.set_background_color(bg)
+            return True
+        if label in ("Colors...", "Color Picker..."):
+            from pyfiji.ij1 import executer
+            executer.do_command(label)
+            return True
+        return False
+    return False
+
+
+def double_click_command(tool):
+    """Options command label for double-clicking `tool`, `Toolbar.java:1221-1255`."""
+    if tool == RECTANGLE:
+        return "Rounded Rect Tool..." if rect_type == ROUNDED_RECT_ROI else "Roi Defaults..."
+    if tool == OVAL:
+        return "Roi Defaults..."
+    if tool in (LINE, POLYLINE, FREELINE):
+        return "Arrow Tool..." if (tool == LINE and arrow_mode) else "Line Width..."
+    if tool == POINT:
+        return "Point Tool..."
+    if tool == WAND:
+        return "Wand Tool..."
+    if tool == TEXT:
+        return "Fonts..."
+    if tool == DROPPER:
+        return "Color Picker..."
+    return None
+
+
+def more_tools_menu_items():
+    """Build `(kind, label)` items for the `>>` More Tools menu (`Toolbar.java:1278-1365`)."""
+    from pyfiji.ij1 import ij
+
+    items = []
+    macros_dir = ij.get_directory("macros")
+    if macros_dir:
+        toolsets_dir = os.path.join(macros_dir, "toolsets")
+        if os.path.isdir(toolsets_dir):
+            for fname in sorted(os.listdir(toolsets_dir)):
+                if fname.startswith(".") or fname.endswith(" Tool"):
+                    continue
+                if fname.endswith(".txt"):
+                    items.append(("toolset", fname[:-4]))
+                elif fname.endswith(".ijm"):
+                    items.append(("toolset", fname[:-4] + " "))
+    if items:
+        items.append(("separator", "-"))
+    for name in BUILT_IN_TOOLS:
+        items.append(("builtin_tool", name))
+    items.append(("separator", "-"))
+    items.append(("action", "Restore Startup Tools"))
+    items.append(("action", "Remove Custom Tools"))
+    items.append(("action", "Help..."))
+    return items
+
+
+def run_more_tools_item(label, *, kind="action"):
+    """Execute one item from the `>>` More Tools popup (`Toolbar.java:1426-1485`)."""
+    from pyfiji.ij1 import ij, macro_installer
+    from pyfiji.ij1.ij import IJ
+
+    if kind == "builtin_tool" or label in BUILT_IN_TOOLS:
+        ok = install_builtin_tool(label)
+        repaint_toolbar()
+        return ok
+    if label == "Remove Custom Tools":
+        reset_tools()
+        set_tool(RECTANGLE)
+        repaint_toolbar()
+        return True
+    if label == "Restore Startup Tools":
+        reset_tools()
+        path = startup_macros_path()
+        if path is not None:
+            restore_tools()
+        else:
+            from pyfiji import fiji_toolset
+            seed_slots(fiji_toolset.MACRO_TOOLS)
+        repaint_toolbar()
+        return True
+    if label == "Help...":
+        IJ.show_message(
+            "Tool Switcher and Loader",
+            "Use this drop down menu to switch to alternative\n"
+            "macro toolsets or to load additional plugin tools.\n"
+            "The toolsets listed in the menu are located\n"
+            "in the ImageJ/macros/toolsets folder and the\n"
+            "plugin tools are the ones installed in the\n"
+            "Plugins>Tools submenu.",
+        )
+        return True
+    if kind == "toolset":
+        macros_dir = ij.get_directory("macros")
+        if macros_dir:
+            if label.endswith(" "):
+                path = os.path.join(macros_dir, "toolsets", label[:-1] + ".ijm")
+            else:
+                path = os.path.join(macros_dir, "toolsets", label + ".txt")
+            if os.path.isfile(path):
+                macro_installer.MacroInstaller().install_file(path)
+                repaint_toolbar()
+                return True
+    return False
+
+
 def macro_tool_icons():
     """The `{slot: (icon, has_menu)}` `draw_toolbar` takes, read off the slot arrays.
 
@@ -1098,7 +1428,7 @@ def reset_slots():
     """
     global n_extra_tools, legacy_mode, _current, _previous_tool, _disable_recording
     global do_not_save_prefs, installing_startup_tool, ps
-    global oval_type, rect_type, arrow_mode, line_type
+    global oval_type, rect_type, arrow_mode, line_type, MULTI_POINT_MODE
 
     n_extra_tools = 0
     legacy_mode = False
@@ -1112,6 +1442,7 @@ def reset_slots():
     rect_type = RECT_ROI
     arrow_mode = False
     line_type = LINE
+    MULTI_POINT_MODE = prefs.bit(prefs.MULTI_POINT_MODE_BIT)
     seeded_menus.clear()
     for i in range(MAX_TOOLS):
         names[i] = None
@@ -1230,8 +1561,8 @@ class ArrowTool(PlugInTool):
     """`ij.plugin.tool.ArrowTool`, `ArrowTool.java:55-66`."""
 
     def show_options_dialog(self):
-        from pyfiji.ij1.ij import IJ
-        IJ.do_command("Arrow Tool...")
+        from pyfiji.ij1 import executer
+        executer.do_command("Arrow Tool...")
 
     def get_tool_icon(self):
         return "C037L0ff0L74f0Lb8f0L74b8"
@@ -1944,6 +2275,11 @@ def _icon(p: Painter, ops, ix, iy, fg, bg):
             p.fill_rect(ox + op[1], oy + op[2], 2, 2)
         elif k == "RECT":
             p.draw_rect(ix + op[1], iy + op[2], op[3], op[4])
+        elif k == "RRECT":
+            if hasattr(p, "draw_round_rect"):
+                p.draw_round_rect(ix + op[1], iy + op[2], op[3], op[4], op[5], op[6])
+            else:
+                p.draw_rect(ix + op[1], iy + op[2], op[3], op[4])
         elif k == "FILL":
             p.fill_rect(ix + op[1], iy + op[2], op[3], op[4])
         elif k == "OVAL":

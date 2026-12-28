@@ -125,6 +125,29 @@ PLOT_WIDTH, PLOT_HEIGHT = 128, 64
 TRIMMED_LABEL_TRIM = 6
 
 
+def record_set_min_and_max(minimum: float, maximum: float) -> None:
+    """`ContrastAdjuster.recordSetMinAndMax(double, double)`, ContrastAdjuster.java:1068-1083."""
+    from pyfiji.ij1 import recorder, results_table
+
+    if not IJ.recording():
+        return
+    if int(minimum) == minimum and int(maximum) == maximum:        # :1069
+        imin, imax = int(minimum), int(maximum)                    # :1070
+        if recorder.script_mode():                                 # :1071
+            recorder.record_call(f"imp.setDisplayRange({imin}, {imax});")  # :1072
+            recorder.record_call("imp.updateAndDraw();")           # :1073
+        else:
+            recorder.record("setMinAndMax", imin, imax)            # :1075
+    else:                                                          # :1076
+        lo_s = results_table.d2s(minimum, 2)
+        hi_s = results_table.d2s(maximum, 2)
+        if recorder.script_mode():                                 # :1077
+            recorder.record_call(f"imp.setDisplayRange({lo_s}, {hi_s});")  # :1078
+            recorder.record_call("imp.updateAndDraw();")           # :1079
+        else:
+            recorder.record_string(f"setMinAndMax({lo_s}, {hi_s});\n")     # :1081
+
+
 class ContrastPlot(QWidget):
     """`ContrastPlot`, ContrastAdjuster.java:1223-1343 — the transfer function over a histogram.
 
@@ -1057,8 +1080,15 @@ class ContrastAdjusterWindow(PlugInDialog):
         if self.rgb_image and not imp.lock():                      # :1129
             return                                                 # :1130
         try:
-            if action == contrast_adjuster.RESET:                  # :1132-1133
+            if action == contrast_adjuster.RESET:                  # :1132-1139
                 self._reset(imp)
+                if IJ.recording():                                 # :1134
+                    from pyfiji.ij1 import recorder
+
+                    if recorder.script_mode():                     # :1135
+                        recorder.record_call("IJ.resetMinAndMax(imp);")    # :1136
+                    else:
+                        recorder.record("resetMinAndMax")          # :1138
             elif action == contrast_adjuster.AUTO:                 # :1141
                 self._auto_adjust(imp)
             elif action == contrast_adjuster.SET:                  # :1142
@@ -1209,6 +1239,15 @@ class ContrastAdjusterWindow(PlugInDialog):
         if self.rgb_image and roi is not None:                     # :852
             imp.roi = roi
         self._update_scroll_bars(None, False)                      # :857
+        if IJ.recording():                                         # :858-863
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                             # :859
+                recorder.record_call(
+                    'IJ.run(imp, "Enhance Contrast", "saturated=0.35");'
+                )                                                  # :860
+            else:
+                recorder.record("run", "Enhance Contrast", "saturated=0.35")   # :862
 
     def _set_display_range(self, imp):
         """`setMinAndMax(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:866-942 — *Set*.
@@ -1289,6 +1328,27 @@ class ContrastAdjusterWindow(PlugInDialog):
                 imp.set_position(channel, slice_n, frame)          # :918
             if propagate_all:                                      # :920
                 contrast_adjuster.propagate(imp)                   # :921
+            if IJ.recording():                                     # :922-940
+                from pyfiji.ij1 import recorder
+
+                if imp.bit_depth() == 32:                          # :923
+                    record_set_min_and_max(self.min, self.max)     # :924
+                else:                                              # :925
+                    imin = contrast_adjuster.to_int(self.min)      # :926
+                    imax = contrast_adjuster.to_int(self.max)      # :927
+                    if cal.is_signed_16bit():                      # :928
+                        imin = contrast_adjuster.to_int(cal.get_c_value(imin))  # :929
+                        imax = contrast_adjuster.to_int(cal.get_c_value(imax))  # :930
+                    record_set_min_and_max(imin, imax)             # :932
+                if range2 > 0:                                     # :934
+                    if recorder.script_mode():                     # :935
+                        recorder.record_call(
+                            f"ImagePlus.setDefault16bitRange({range2});"
+                        )                                          # :936
+                    else:
+                        recorder.record_string(
+                            f'call("ij.ImagePlus.setDefault16bitRange", {range2});\n'
+                        )                                          # :938
 
     def _set_window_level(self, imp):
         """`setWindowLevel(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:1021-1066.
@@ -1330,6 +1390,16 @@ class ContrastAdjusterWindow(PlugInDialog):
                 self._do_masking(imp)
             if propagate_all:                                      # :1050
                 contrast_adjuster.propagate(imp)                   # :1051
+            if IJ.recording():                                     # :1052-1064
+                if imp.bit_depth() == 32:                          # :1053
+                    record_set_min_and_max(self.min, self.max)     # :1054
+                else:                                              # :1055
+                    imin = contrast_adjuster.to_int(self.min)      # :1056
+                    imax = contrast_adjuster.to_int(self.max)      # :1057
+                    if cal.is_signed_16bit():                      # :1058
+                        imin = contrast_adjuster.to_int(cal.get_c_value(imin))  # :1059
+                        imax = contrast_adjuster.to_int(cal.get_c_value(imax))  # :1060
+                    record_set_min_and_max(imin, imax)             # :1062
 
     def _apply_table_to_slice(self, imp, bit_depth, table, roi_rect, mask):
         """Apply LUT table to the current slice, restoring pixels outside `mask`."""
@@ -1364,6 +1434,8 @@ class ContrastAdjusterWindow(PlugInDialog):
 
     def _apply_rgb(self, imp):
         """`applyRGB(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:737-763."""
+        dmin, dmax = imp.display_range()
+        record_set_min_and_max(dmin, dmax)                         # :738
         color_processor.snapshot(imp)                              # :739
         color_processor.set_min_and_max(imp, 0, 255)               # :740
         self._reset(imp)                                           # :741
@@ -1407,6 +1479,13 @@ class ContrastAdjusterWindow(PlugInDialog):
         imp.changes = True                                         # :795
         self.previous_image_id = 0                                 # :796
         self.setup()                                               # :797
+        if IJ.recording():                                         # :798-803
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                             # :799
+                recorder.record_call('IJ.run(imp, "Apply LUT", "stack");')  # :800
+            else:
+                recorder.record("run", "Apply LUT", "stack")       # :802
 
     def _apply(self, imp):
         """`apply(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:639-735 — the pixels."""
@@ -1423,6 +1502,8 @@ class ContrastAdjusterWindow(PlugInDialog):
             imp.unlock()
         if not imp.lock():                                         # :651-652
             return
+        option = None
+        applied = False
         try:
             if self.rgb_image:                                     # :653
                 if imp.stack_size() > 1:                           # :654
@@ -1458,17 +1539,30 @@ class ContrastAdjusterWindow(PlugInDialog):
                         self._apply_table_to_slice(
                             imp, bit_depth, table, roi_rect, mask) # :704-706
                     imp.set_slice(current)                         # :708
+                    option = "stack"                               # :709
                 else:                                              # :710
                     self._apply_table_to_slice(
                         imp, bit_depth, table, roi_rect, mask)     # :711-713
+                    option = "slice"                               # :714
             else:                                                  # :716
                 self._apply_table_to_slice(
                     imp, bit_depth, table, roi_rect, mask)         # :717-719
             self._reset(imp)                                       # :721
             imp.changes = True                                     # :722
+            applied = True
         finally:
             if not (self.rgb_image and already_locked):
                 imp.unlock()                                       # :723
+        if applied and IJ.recording():                             # :724-734
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                             # :725
+                opt = "" if option is None else option             # :726
+                recorder.record_call(f'IJ.run(imp, "Apply LUT", "{opt}");')  # :727
+            elif option is not None:                               # :729
+                recorder.record("run", "Apply LUT", option)        # :730
+            else:
+                recorder.record("run", "Apply LUT")                # :732
 
     # -- close and activation, :1159-1186 -----------------------------------
     def close(self):
