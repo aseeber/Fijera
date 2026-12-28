@@ -1146,21 +1146,21 @@ class RoiManager:
         return True                                               # :427
 
     def _record_add(self, color, line_width):
-        """`recordAdd(Color, int)`, `RoiManager.java:429-439`."""
+        """`recordAdd(Color, int)`, `RoiManager.java:430-439`."""
         from pyfiji.ij1 import recorder
 
-        if recorder.script_mode():                                # :430
-            recorder.record_call("rm.addRoi(roi);")               # :431
-        elif color is not None and line_width == 1:               # :432
+        if recorder.script_mode():                                # :431
+            recorder.record_call("rm.addRoi(roi);")               # :432
+        elif color is not None and line_width == 1:               # :433
             recorder.record_string(
                 f'roiManager("Add", "{self._get_hex(color)}");\n'
-            )                                                     # :433
-        elif line_width > 1:                                      # :434
+            )                                                     # :434
+        elif line_width > 1:                                      # :435
             recorder.record_string(
                 f'roiManager("Add", "{self._get_hex(color)}", {line_width});\n'
-            )                                                     # :435
+            )                                                     # :436
         else:
-            recorder.record("roiManager", "Add")                  # :437
+            recorder.record("roiManager", "Add")                  # :438
 
     @staticmethod
     def _get_hex(color):

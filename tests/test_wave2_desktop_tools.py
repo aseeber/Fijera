@@ -1089,6 +1089,50 @@ def test_recorder_window_preserves_ij1_modes_and_exports_fijera_python_and_yaml(
         rw.close()
 
 
+def test_cross_track_recorder_window_live_macro_to_pipeline_yaml(app, tmp_path):
+    """Tracks 1+3 live: `RecorderWindow.to_pipeline_yaml()` delegates unmocked to `ext/scripting`."""
+    assert callable(getattr(scripting, "macro_to_pipeline_yaml", None))
+
+    mw, _imp, canvas = _make_canvas(app)
+    rw = RecorderWindow()
+    try:
+        # Record a real interactive canvas ROI + macro statements in the live RecorderWindow
+        ij1_toolbar.set_tool(ij1_toolbar.RECTANGLE)
+        _press(canvas, 4, 6)
+        _move(canvas, 24, 26)
+        _release(canvas, 24, 26)
+        recorded_roi = recorder.get_text().strip()
+        assert "makeRectangle(4, 6, 20, 20);" in recorded_roi
+
+        full_macro = (
+            'open("cells.tif");\n'
+            f"{recorded_roi}\n"
+            'run("Gaussian Blur...", "sigma=1.5");\n'
+            'setAutoThreshold("Otsu dark");\n'
+            'run("Convert to Mask");\n'
+            'saveAs("Tiff", "mask.tif");\n'
+        )
+        rw.text_area.setPlainText(full_macro)
+
+        yaml_text = rw.to_pipeline_yaml()
+        assert yaml_text == scripting.macro_to_pipeline_yaml(full_macro)
+        assert "version: 1\n" in yaml_text
+
+        yaml_path = tmp_path / "live_recorded.yaml"
+        yaml_path.write_text(yaml_text, encoding="utf-8")
+        spec = pipeline.load_pipeline(yaml_path)
+        assert spec["version"] == 1
+        assert pipeline.validate_pipeline(spec) == []
+        ops = [step["op"] for step in spec["steps"]]
+        assert ops[0] == "open"
+        assert "ij.run" in ops
+        assert "ij.macro" in ops
+        assert ops[-1] == "save"
+    finally:
+        rw.close()
+        mw.close()
+
+
 def test_offscreen_paint_smoke_for_submode_icons_new_rois_and_color_picker(app):
     """Offscreen `grab()` paints every toolbar sub-mode icon, new ROI type, and ColorCanvas."""
     mw, imp, canvas = _make_canvas(app)

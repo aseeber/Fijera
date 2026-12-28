@@ -571,7 +571,11 @@ jobs:
             tests/test_wave1_desktop.py \
             tests/test_wave1_pipeline_cli.py \
             tests/test_wave1_api_formats.py \
-            tests/test_wave1_ci_pack.py
+            tests/test_wave1_ci_pack.py \
+            tests/test_wave2_transpiler_bioformats.py \
+            tests/test_wave2_scale_ram.py \
+            tests/test_wave2_desktop_tools.py \
+            tests/test_wave2_ij_figures_prov.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

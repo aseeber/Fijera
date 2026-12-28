@@ -772,3 +772,147 @@ def test_apply_tiled_out_path_cross_track_contract(
     res = api.apply_tiled(arr, lambda tile: tile, tile_size=16, overlap=2, out_path=target)
     assert res == target
     assert seen["out_path"] == target
+
+
+# ===========================================================================
+# 5. Wave 2 cross-track integration (Tracks 2 + 4 live, zero mocks)
+# ===========================================================================
+
+
+def test_cross_track_apply_tiled_virtual_stream_to_disk_matches_in_memory(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Tracks 2+4 live: `fijera.api.apply_tiled(virtual_imp, ..., out_path=...)` streams end-to-end."""
+    from pyfiji.ext.virtual_stack import VirtualImagePlus
+    from pyfiji.ij1.image_plus import ImagePlus as Ij1ImagePlus
+
+    rng = np.random.default_rng(2026)
+    vol = rng.integers(50, 4000, size=(12, 64, 64), dtype=np.uint16)
+    src_imp = api.from_numpy(vol, title="wave2_vol.ome.tif")
+    api.set_calibration(src_imp, pixel_width=0.5, pixel_height=0.5, pixel_depth=1.2, unit="um")
+    src_path = tmp_path / "src_vol.ome.tif"
+    api.save_ome_tiff(src_imp, src_path)
+
+    def _scale_tile(tile: np.ndarray) -> np.ndarray:
+        return np.clip(tile.astype(np.float32) * 1.25 + 15.0, 0.0, 65535.0).astype(np.uint16)
+
+    expected_imp = api.apply_tiled(
+        src_imp,
+        _scale_tile,
+        tile_size=(4, 32, 32),
+        overlap=(1, 8, 8),
+        blend="linear",
+    )
+    expected_arr = api.to_numpy(expected_imp)
+
+    out_tif = tmp_path / "out.ome.tif"
+    out_zarr = tmp_path / "out.ome.zarr"
+    with api.open_image(src_path, virtual=True) as virtual_imp:
+        assert isinstance(virtual_imp, VirtualImagePlus)
+        assert virtual_imp.planes.is_virtual()
+        tif_imp = api.apply_tiled(
+            virtual_imp,
+            _scale_tile,
+            tile_size=(4, 32, 32),
+            overlap=(1, 8, 8),
+            blend="linear",
+            out_path=out_tif,
+        )
+        try:
+            assert out_tif.is_file()
+            assert isinstance(tif_imp, Ij1ImagePlus)
+            assert tif_imp.planes.is_virtual()
+            np.testing.assert_array_equal(api.to_numpy(tif_imp), expected_arr)
+        finally:
+            tif_imp.close()
+
+        zarr_imp = api.apply_tiled(
+            virtual_imp,
+            _scale_tile,
+            tile_size=(4, 32, 32),
+            overlap=(1, 8, 8),
+            blend="linear",
+            out_path=out_zarr,
+        )
+        try:
+            assert out_zarr.is_dir()
+            assert isinstance(zarr_imp, Ij1ImagePlus)
+            assert zarr_imp.planes.is_virtual()
+            np.testing.assert_array_equal(api.to_numpy(zarr_imp), expected_arr)
+        finally:
+            zarr_imp.close()
+
+
+def test_cross_track_provenance_records_apply_tiled_and_build_figure_svg_yaml(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Tracks 2+4 live: `ProvenanceRecorder` captures `apply_tiled` + `build_figure_svg` -> valid YAML."""
+    from pyfiji.ij1.image_plus import ImagePlus as Ij1ImagePlus
+
+    arr = np.zeros((2, 32, 32), dtype=np.uint16)
+    arr[0, 6:22, 6:22] = 1200
+    arr[1, 10:26, 10:26] = 2400
+    src = api.from_numpy(arr, title="prov_multi.ome.tif", axes="CYX")
+    api.set_calibration(
+        src,
+        pixel_width=0.25,
+        pixel_height=0.25,
+        unit="um",
+        channel_names=["DAPI", "GFP"],
+    )
+    in_path = tmp_path / "in_multi.ome.tif"
+    api.save_ome_tiff(src, in_path)
+
+    tiled_path = tmp_path / "tiled_stream.ome.tif"
+    svg_path = tmp_path / "fig.svg"
+    yaml_path = tmp_path / "cross_track_prov.yaml"
+
+    def fixed_clock() -> datetime.datetime:
+        return datetime.datetime(2026, 12, 28, 12, 0, 0, tzinfo=datetime.timezone.utc)
+
+    with reproducibility.ProvenanceRecorder("Wave 2 Cross-Track", clock=fixed_clock) as rec:
+        opened = api.open_image(in_path)
+        tiled = api.apply_tiled(
+            opened,
+            lambda tile: tile,
+            tile_size=(1, 16, 16),
+            overlap=(0, 4, 4),
+            blend="linear",
+            out_path=tiled_path,
+        )
+        try:
+            assert isinstance(tiled, Ij1ImagePlus)
+            assert tiled.planes.is_virtual()
+            svg_text = api.build_figure_svg(
+                tiled,
+                scale_bar_length=4.0,
+                panel_labels=True,
+                colorbar=True,
+            )
+            root = ET.fromstring(svg_text)
+            assert [
+                el.text for el in root.findall(".//*[@class='figure-panel-title']")
+            ] == ["DAPI", "GFP", "Merge"]
+            api.export_figure(tiled, svg_path, scale_bar_length=4.0)
+        finally:
+            tiled.close()
+
+    recorded_names = [str(s["name"]) for s in rec.steps]
+    assert "open_image" in recorded_names
+    assert "apply_tiled" in recorded_names
+    assert "build_figure_svg" in recorded_names
+    assert "export_figure" in recorded_names
+
+    yaml_text = rec.to_pipeline_yaml(yaml_path)
+    assert yaml_path.is_file()
+    assert b"\r\n" not in yaml_path.read_bytes()
+    assert "version: 1\n" in yaml_text
+
+    spec = pipeline.load_pipeline(yaml_path)
+    assert spec["version"] == 1
+    assert api.validate_pipeline(spec) == []
+    ops = [step["op"] for step in spec["steps"]]
+    assert ops == ["open", "api.apply_tiled", "api.build_figure_svg", "api.export_figure"]
+    assert spec["steps"][1]["inputs"] == f"${{{spec['steps'][0]['id']}}}"
+    assert spec["steps"][2]["inputs"] == f"${{{spec['steps'][1]['id']}}}"
+    assert spec["steps"][3]["inputs"] == f"${{{spec['steps'][1]['id']}}}"

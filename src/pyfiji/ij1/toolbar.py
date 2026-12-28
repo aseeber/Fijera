@@ -454,7 +454,7 @@ PICKER_POPUP_ITEMS = (
 
 
 def get_multi_point_mode():
-    """`Toolbar.getMultiPointMode()`, `Toolbar.java:1058-1060`."""
+    """`Toolbar.getMultiPointMode()`, `Toolbar.java:1050-1052`."""
     return bool(MULTI_POINT_MODE)
 
 
