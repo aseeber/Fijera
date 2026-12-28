@@ -60,7 +60,8 @@ def java_lines():
     """`Editor.java` as a 1-based line list, so a `:nnnn` citation indexes directly."""
     if not IJ1_EDITOR.exists():                                  # pragma: no cover
         pytest.skip(f"no pinned ij1 source at {IJ1_EDITOR}")
-    text = open(IJ1_EDITOR, encoding="utf-8", newline="").read()
+    with open(IJ1_EDITOR, encoding="utf-8", newline="") as _fh:
+        text = _fh.read()
     return ["", *re.split(r"\r?\n", text)]
 
 

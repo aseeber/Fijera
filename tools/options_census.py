@@ -242,7 +242,7 @@ def bit_names() -> tuple:
     src = IJ_SRC / "Prefs.java"
     if not src.exists():
         return ({}, {})
-    text = open(src, encoding="utf-8").read()
+    text = src.read_text(encoding="utf-8")
 
     def block(first: str) -> dict:
         i = text.index(f"{first}=1<<0")
@@ -560,7 +560,7 @@ def findings() -> list:
     # ---- ij1's own restore list, read out of the jar's source when it is present
     src = IJ_SRC / "macro" / "Functions.java"
     if src.exists():
-        text = open(src, encoding="utf-8").read()
+        text = src.read_text(encoding="utf-8")
         body = text[text.index("\tvoid restoreSettings()"):]
         body = body[:body.index("\n\t}")]
         cap = text[text.index("\tvoid saveSettings()"):]

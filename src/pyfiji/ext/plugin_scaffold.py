@@ -102,7 +102,7 @@ def _parse_config_line_strict(
         return {"separator": True, "menu": menu_path}, None
 
     label = _split_label_shortcut(raw_label)
-    if not label:
+    if not label.strip():
         return None, f"line {lineno}: empty command label in {s!r}"
 
     if not after_quote.startswith(","):
@@ -395,13 +395,13 @@ def _validate_descriptor(ep_name: str, desc: Any) -> tuple[dict[str, Any] | None
     else:
         return None, f"invalid descriptor {desc!r} (expected dict or 3/4-tuple)"
 
-    if not isinstance(raw_label, str) or not raw_label:
+    if not isinstance(raw_label, str) or not raw_label.strip():
         return None, "descriptor missing non-empty string 'label'"
 
     label = _split_label_shortcut(raw_label)
     if label == "-":
         return {"separator": True, "menu": menu_path}, None
-    if not label:
+    if not label.strip():
         return None, "descriptor has empty command label"
 
     if command is None:

@@ -194,8 +194,8 @@ def test_the_committed_table_is_the_measurements_own():
     """
     table = bridge_rows.rows()
     assert bridge_rows.counts(table) == bridge_rows.EXPECTED
-    assert bridge_rows.render(table) == open(
-        bridge_rows.TABLE, encoding="utf-8", newline="").read()
+    with open(bridge_rows.TABLE, encoding="utf-8", newline="") as _fh:
+        assert bridge_rows.render(table) == _fh.read()
 
 
 def test_the_106_split_into_two_refusal_classes_by_the_entrys_shape():

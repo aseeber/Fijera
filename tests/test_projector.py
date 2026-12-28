@@ -55,7 +55,8 @@ DRIVE_KEYS = list(DRIVES)
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:

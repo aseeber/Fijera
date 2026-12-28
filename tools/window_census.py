@@ -166,7 +166,7 @@ def reference_order() -> dict[str, int]:
 
 def instrument_rows() -> list[tuple[int, str]]:
     """`(order, label)` as `window_census.js` declares them, read out of the instrument."""
-    source = open(INSTRUMENT, encoding="utf-8").read()
+    source = INSTRUMENT.read_text(encoding="utf-8")
     match = re.search(r"^var ROWS = \[(.*?)^\];", source, re.M | re.S)
     if match is None:
         raise Finding("window_census.js declares no `var ROWS = [...]`")

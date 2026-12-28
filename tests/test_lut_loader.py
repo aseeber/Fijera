@@ -1143,7 +1143,8 @@ def test_open_stream_reads_768_bytes_and_checks_nothing(tmp_path):
     assert np.array_equal(lut_loader.open_path(str(path)).palette, fire)
     short = tmp_path / "short.lut"
     short.write_bytes(b"\xff" * 10)
-    palette = lut_loader.open_stream(short.open("rb")).palette
+    with short.open("rb") as _fh:
+        palette = lut_loader.open_stream(_fh).palette
     assert palette[:10, 0].all()
     assert not palette[10:, 0].any()
     assert not palette[:, 1].any(), "the second channel got nothing"

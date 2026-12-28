@@ -74,7 +74,8 @@ COLOR_JAVA = IJ1 / "process" / "ColorProcessor.java"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -202,8 +203,9 @@ def test_the_field_assigned_to_itself_is_ij1s_and_is_transcribed_as_a_comment():
     code, the way `rotator.setup`'s unread `bitDepth` is kept as a field."""
     assert "this.shrinkFactor = shrinkFactor;" in java(BS_JAVA, 802, 812)
     assert "buildRollingBall(double ballradius, int arcTrimPer)" in java(BS_JAVA, 802, 802)
-    source = open(ROOT / "src" / "pyfiji" / "ij1" / "background_subtracter.py",
-                     encoding="utf-8", newline="").read()
+    with open(ROOT / "src" / "pyfiji" / "ij1" / "background_subtracter.py",
+              encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert "# `:809` — `this.shrinkFactor = shrinkFactor;`, the field assigned to itself." \
         in source
 
@@ -215,7 +217,8 @@ def test_tools_getminmax_is_assigned_and_never_read():
     passed — and the transcription is a sentence rather than a call. Asserted by counting the
     name in the **whole file**: one occurrence is a declaration with no reader.
     """
-    whole = open(BS_JAVA, encoding="utf-8", newline="").read()
+    with open(BS_JAVA, encoding="utf-8", newline="") as _fh:
+        whole = _fh.read()
     assert "double[] minmax = Tools.getMinMax(pixels);" in java(BS_JAVA, 530, 540)
     assert whole.count("minmax") == 1
 
@@ -399,7 +402,8 @@ def test_the_two_deprecated_doors_are_misspelled_and_hard_code_three_arguments()
     assert "public void subtractRGBBackround(ColorProcessor ip, int ballRadius)" in block
     assert "public void subtractBackround(ImageProcessor ip, int ballRadius)" in block
     assert block.count("Depracated") == 2
-    whole = open(BS_JAVA, encoding="utf-8", newline="").read()
+    with open(BS_JAVA, encoding="utf-8", newline="") as _fh:
+        whole = _fh.read()
     assert "subtractBackground" not in whole
     assert not hasattr(bs.BackgroundSubtracter, "subtract_backround")
 

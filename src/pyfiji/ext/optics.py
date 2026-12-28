@@ -294,8 +294,12 @@ def estimate_psf_from_beads(
             raise ValueError(
                 f"patch_radius length {len(patch_radius)} must match image ndim {ndim}"
             )
+        if any(isinstance(r, (bool, np.bool_)) for r in patch_radius):
+            raise ValueError(f"patch_radius elements cannot be bool; got {patch_radius!r}")
         radii = tuple(int(r) for r in patch_radius)
     else:
+        if isinstance(patch_radius, (bool, np.bool_)):
+            raise ValueError(f"patch_radius cannot be bool; got {patch_radius!r}")
         r_int = int(patch_radius)
         radii = tuple(r_int for _ in range(ndim))
     if any(r < 1 for r in radii):
@@ -1015,6 +1019,8 @@ def _resolve_channel_psfs(
         if all((c + 1) in psfs for c in range(n_c)) and 0 not in psfs:
             return [np.asarray(psfs[c + 1], dtype=np.float64) for c in range(n_c)]
         raise ValueError(f"PSF mapping must provide entries for all {n_c} channels")
+    if isinstance(psfs, (str, bytes)):
+        raise TypeError(f"Unsupported psfs type {type(psfs).__name__}")
     if isinstance(psfs, Sequence):
         psf_list = list(psfs)
         if len(psf_list) != n_c:

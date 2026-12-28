@@ -824,9 +824,10 @@ def main(argv=None) -> int:
     whole = corpus()
     pairs = whole
     if args.file:
-        pairs = [(p, t) for p, t in whole if p == args.file] or \
-                [(args.file, open(os.path.join(str(ROOT), args.file),
-                                     encoding="utf-8").read())]
+        pairs = [(p, t) for p, t in whole if p == args.file]
+        if not pairs:
+            with open(os.path.join(str(ROOT), args.file), encoding="utf-8") as _fh:
+                pairs = [(args.file, _fh.read())]
     a = audit(pairs=pairs, targets=whole + [p for p in pairs if p not in whole])
 
     if args.check:

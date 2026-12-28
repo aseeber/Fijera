@@ -58,7 +58,8 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -402,7 +403,8 @@ def test_the_module_refuses_exactly_two_things_and_both_are_named():
     """Both `drawLabel` and composite `run` now run (Batch 34, `B34-1`); `montage_maker.py`
     contains zero `NotTranscribed` raises.
     """
-    ours = open(mm.__file__, encoding="utf-8", newline="").read()
+    with open(mm.__file__, encoding="utf-8", newline="") as _fh:
+        ours = _fh.read()
     assert ours.count("raise shortfall.NotTranscribed") == 0
     assert not hasattr(mm, "LABEL_ABSENT")
     assert not hasattr(mm, "COMPOSITE_ABSENT")
@@ -464,8 +466,9 @@ def test_a_multi_channel_hyperstack_keeps_its_channels_and_loses_its_z():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     """`IJ_Props.txt`'s `stacks09`, a bare class name and therefore an empty argument."""
-    props = open(pathlib.Path(mm.__file__).with_name("IJ_Props.txt"),
-                    encoding="utf-8", newline="").read().splitlines()
+    with open(pathlib.Path(mm.__file__).with_name("IJ_Props.txt"),
+              encoding="utf-8", newline="") as _fh:
+        props = _fh.read().splitlines()
     entry = [line for line in props if line.startswith("stacks09=")]
     assert entry == ['stacks09="Make Montage...",ij.plugin.MontageMaker']
     assert mm.MENU_ROWS == {"Make Montage...": ""}

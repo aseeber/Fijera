@@ -730,7 +730,8 @@ def findings(hierarchy, root, bases=None, claims=None) -> list[str]:
             if not os.path.exists(path):
                 bad.append(f"MISSING SITE: {site} quotes {name} and is not there")
                 continue
-            text = open(path, encoding="utf-8").read()
+            with open(path, encoding="utf-8") as _fh:
+                text = _fh.read()
             if not re.search(claim["pattern"], text, re.I):
                 bad.append(f"UNQUOTED: {site} is listed as quoting {name}={claim['value']} "
                            f"and matches none of /{claim['pattern']}/")
@@ -757,7 +758,8 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
             err(f"NO JAR: {jar}")
             return tally + 1
         fresh = render(read_jar(jar))
-        have = open(os.path.join(root, ASSET), encoding="utf-8", newline="").read()
+        with open(os.path.join(root, ASSET), encoding="utf-8", newline="") as _fh:
+            have = _fh.read()
         if fresh == have:
             out(f"and the committed census is {jar}'s own")
         else:
@@ -835,8 +837,8 @@ def main(argv=None):
     if args.write:
         if not args.ijpath:
             ap.error("--write needs --ijpath: the census is a jar's own")
-        open(asset, "w", encoding="utf-8", newline="\n").write(
-            render(read_jar(jar_in(args.ijpath))))
+        with open(asset, "w", encoding="utf-8", newline="\n") as _fh:
+            _fh.write(render(read_jar(jar_in(args.ijpath))))
         print(f"wrote {asset}")
         return 0
 

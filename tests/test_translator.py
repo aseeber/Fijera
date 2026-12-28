@@ -77,7 +77,8 @@ SELECTION_LABEL = "Translate... "
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -183,12 +184,15 @@ def test_translate_is_concrete_and_no_processor_overrides_it():
     assert "public void translate(double xOffset, double yOffset)" in base
     assert "abstract" not in base.splitlines()[0]
     for path in (BYTE_JAVA, SHORT_JAVA, FLOAT_JAVA, COLOR_JAVA):
-        source = open(path, encoding="utf-8", newline="").read()
+        with open(path, encoding="utf-8", newline="") as _fh:
+            source = _fh.read()
         assert "void translate(" not in source, path.name
     # And the three that *are* abstract, so the contrast is a reading and not an assumption.
+    with open(IP_JAVA, encoding="utf-8", newline="") as _fh:
+        ip_source = _fh.read()
     for signature in ("public abstract void rotate(double angle)",
                       "public abstract ImageProcessor resize(int dstWidth, int dstHeight)"):
-        assert signature in open(IP_JAVA, encoding="utf-8", newline="").read()
+        assert signature in ip_source
 
 
 def test_the_duplicates_background_is_set_to_zero_and_the_callers_is_never_read():
@@ -289,7 +293,8 @@ def test_the_overlay_and_roi_citations_name_the_methods_they_quote():
     assert "public void translate(int dx, int dy)" in java(OVERLAY_JAVA, 188, 191)
     assert "public void setLocation(int x, int y)" in java(ROI_JAVA, 255, 270)
     assert "public void setLocation(double x, double y)" in java(ROI_JAVA, 272, 291)
-    props = open(PROPS, encoding="utf-8", newline="").read().split("\n")
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read().split("\n")
     assert props[84].startswith('selection16="Rotate..."')      # 1-based :85
     assert props[196].startswith('transform06="Rotate... "')    # 1-based :197
 
@@ -297,7 +302,8 @@ def test_the_overlay_and_roi_citations_name_the_methods_they_quote():
 def test_the_trailing_space_is_on_the_other_row_of_the_pair_this_time():
     """`IJ_Props.txt:86` and `:198` against `:85` and `:197` — the two pairs disambiguate in
     opposite directions, and a key copied from `rotator.py` would have claimed the wrong row."""
-    props = open(PROPS, encoding="utf-8", newline="").read().split("\n")
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read().split("\n")
     assert props[197] == f'transform07="{LABEL}",ij.plugin.filter.Translator'
     assert props[85] == f'selection17="{SELECTION_LABEL}",ij.plugin.Selection("translate")'
     # And the inverse, one ticket over.
@@ -472,7 +478,8 @@ def test_the_four_dead_members_are_transcribed_rather_than_dropped(reference):
     """
     t = translator.Translator()
     assert t.pfr is None and t.previewing is False
-    source = open(TRANSLATOR_JAVA, encoding="utf-8", newline="").read()
+    with open(TRANSLATOR_JAVA, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     # `pfr` is assigned once and read never; `previewing` assigned twice and read never.
     assert source.count("this.pfr = pfr") == 1
     assert source.count("pfr;") + source.count("pfr)") == 4   # field, param, assign, addPreview

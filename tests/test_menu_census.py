@@ -42,7 +42,7 @@ HARNESS = REPO / "tools" / "command_effects.js"
 
 
 def js() -> str:
-    return open(INSTRUMENT, encoding="utf-8").read()
+    return INSTRUMENT.read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- 1. the ruling holds
@@ -361,7 +361,7 @@ def test_the_invariant_digest_exists_because_the_whole_bar_one_is_not():
 def test_the_fourteen_new_terms_are_not_yet_keys_in_the_harness():
     """#202 owns the three-launch re-take a 43rd key costs. Until then `KEYS` is the anchor
     `command_effects_join`'s parse depends on, and this census is a separate table."""
-    src = open(HARNESS, encoding="utf-8").read()
+    src = HARNESS.read_text(encoding="utf-8")
     keys = re.search(r"var KEYS = \[(.*?)\];", src, re.S).group(1)
     # `tool` is the exception and it is the point: it is ALREADY one of the 42, which is why
     # "the row does not move `tool`" is a statement about the committed reference rather than

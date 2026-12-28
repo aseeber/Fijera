@@ -243,8 +243,8 @@ def spelled(text: str) -> str:
 
 
 def _one(tmp_path, source: str) -> list[lc.Cite]:
-    open(tmp_path / "probe.py", "w", encoding="utf-8",
-            newline="\n").write(spelled(source))
+    with open(tmp_path / "probe.py", "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(spelled(source))
     return lc.citations(tmp_path)
 
 

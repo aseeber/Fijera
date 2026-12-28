@@ -44,7 +44,8 @@ def test_nifti_round_trip_dtype_shape_values_calibration(tmp_path, dtype, image_
     out = writers.save_nifti(_calibrated(vol), tmp_path / name)
     assert out.is_file()
     if name.endswith(".gz"):
-        assert gzip.open(out, "rb").read(4) == b"\x5c\x01\x00\x00"  # sizeof_hdr 348, LE
+        with gzip.open(out, "rb") as _gz:
+            assert _gz.read(4) == b"\x5c\x01\x00\x00"  # sizeof_hdr 348, LE
     imp = readers.open_nifti(out)
     assert imp.image_type == image_type
     assert (imp.width, imp.height, imp.stack_size()) == (7, 5, 3)

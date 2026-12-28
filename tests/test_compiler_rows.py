@@ -256,7 +256,7 @@ def test_this_row_is_the_second_of_the_two_three_argument_open_dialog_sites():
     the interpreter. So the arity decides the *outcome* and not the clock, which is the half
     of #320's reading a single pair could not show.
     """
-    source = open(ROOT / "tests" / "test_macros_rows.py", encoding="utf-8").read()
+    source = (ROOT / "tests" / "test_macros_rows.py").read_text(encoding="utf-8")
     assert '[("Compiler", 219), ("MacroInstaller", 387)]' in source
     assert "assert len(sites) == 15" in source
     three_arg = (EFFECTS[EDIT], EFFECTS["Install..."])
@@ -283,7 +283,7 @@ def test_the_chooser_is_what_separates_this_classs_own_two_cells():
 def test_the_open_dialog_at_line_219_is_the_one_edit_reaches():
     """The site the split names is inside `open`, which `edit` is the only row-reachable
     caller of. Asserted against the pinned source so a renumbering is a failure here."""
-    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read().splitlines()
+    java = (IJ1 / "plugin" / "Compiler.java").read_text(encoding="utf-8").splitlines()
     assert "new OpenDialog(msg, dir, name)" in java[218]
     assert "boolean open(String path, String msg)" in java[213]
 
@@ -337,7 +337,7 @@ def test_the_teams_preference_file_has_no_javac_line():
     own default written straight back out — `BINARY_COUNT`'s 1 exactly. Derived so that a
     fixture gaining the line is a failure rather than a silent change of meaning.
     """
-    fixture = open(DOCS / "ij-prefs-fixture.txt", encoding="utf-8").read()
+    fixture = (DOCS / "ij-prefs-fixture.txt").read_text(encoding="utf-8")
     assert "javac" not in fixture
     prefs.load(DOCS / "ij-prefs-fixture.txt")
     assert prefs.get(prefs.JAVAC_TARGET) == 8.0
@@ -818,7 +818,7 @@ def test_get_class_path_refuses_on_the_property_table():
 def test_the_info_message_is_ij1s_string_character_for_character():
     """Including the `" \\n"` blank line, which is why the message is one `addMessage` and not
     four — and therefore why the row stops where it does."""
-    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = (IJ1 / "plugin" / "Compiler.java").read_text(encoding="utf-8")
     body = java.split('private static final String info = ', 1)[1].split(";", 1)[0]
     literal = "".join(part.split('"')[1] for part in body.split("+") if '"' in part)
     assert literal.replace("\\n", "\n") == compiler.INFO
@@ -828,7 +828,7 @@ def test_the_info_message_is_ij1s_string_character_for_character():
 @needs_tree
 def test_the_extension_gates_are_the_two_lists_ij1_tests():
     """`:226` and `:230`, read off the source rather than trusted from the module."""
-    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = (IJ1 / "plugin" / "Compiler.java").read_text(encoding="utf-8")
     for ext in compiler.COMPILE_EXTENSIONS:
         assert 'lcName.endsWith("' + ext + '")' in java
     for ext in compiler.EDIT_EXTENSIONS:
@@ -844,7 +844,7 @@ def test_the_extension_gates_are_the_two_lists_ij1_tests():
 
 @needs_tree
 def test_the_target_key_is_the_string_ij1_spells():
-    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = (IJ1 / "plugin" / "Compiler.java").read_text(encoding="utf-8")
     assert 'TARGET_KEY = "javac.target"' in java
     assert prefs.JAVAC_TARGET.name == "." + "javac.target"
     assert 'Prefs.get(TARGET_KEY, 8)' in java
@@ -859,7 +859,7 @@ def test_java_version_has_five_other_call_sites_so_a_general_one_is_not_this_tic
     """
     callers = {}
     for path in IJ1.rglob("*.java"):
-        text = open(path, encoding="utf-8", errors="replace").read()
+        text = path.read_text(encoding="utf-8", errors="replace")
         hits = text.count("IJ.javaVersion()")
         if hits:
             callers[path.name] = hits

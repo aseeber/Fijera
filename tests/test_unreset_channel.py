@@ -49,7 +49,7 @@ def harness_code_lines() -> list[str]:
     calls it the code. Search code; assert the comment separately.
     """
     out = []
-    for line in open(HARNESS, encoding="utf-8").read().splitlines():
+    for line in HARNESS.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if stripped.startswith("//") or not stripped:
             continue
@@ -224,7 +224,7 @@ def test_the_read_retries_a_lost_race_and_counts_it_where_a_count_belongs():
     code = "\n".join(harness_code_lines())
     assert "SYSCLIP_TRIES" in code and "SYSCLIP_RETRY_MS" in code
     assert "sysclipRetries++" in code and "sysclipGaveUp++" in code
-    whole = open(HARNESS, encoding="utf-8").read()
+    whole = HARNESS.read_text(encoding="utf-8")
     assert 'env("OS clipboard reads that lost a race"' in whole, "the env table is where it goes"
 
 

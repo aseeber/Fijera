@@ -60,7 +60,8 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -646,8 +647,9 @@ def test_the_default_that_makes_the_row_reachable_is_in_the_source():
 
 def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
     """The statement `glyph_ink.txt` exists for, in `ImageProcessor` rather than here."""
-    ip = open(TREE / "process" / "ImageProcessor.java",
-                 encoding="utf-8", newline="").read().splitlines()
+    with open(TREE / "process" / "ImageProcessor.java",
+              encoding="utf-8", newline="") as _fh:
+        ip = _fh.read().splitlines()
     assert "Rectangle2D rect = getStringBounds(s);" == ip[1607].strip()
     assert ip[1608].strip().startswith("return (int)Math.max(")
     assert "rect.getX()+rect.getWidth()" in ip[1608]
@@ -658,8 +660,9 @@ def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     assert scale_bar.MENU_ROWS == {"Scale Bar...": ""}
     assert scale_bar.MENU_COMMAND is scale_bar.ScaleBar
-    props = open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
-                    encoding="utf-8", newline="").read()
+    with open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
+              encoding="utf-8", newline="") as _fh:
+        props = _fh.read()
     assert 'tools06="Scale Bar...",ij.plugin.ScaleBar' in props
 
 

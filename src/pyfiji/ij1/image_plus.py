@@ -37,6 +37,8 @@ import decimal
 import math
 import sys
 import threading
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -76,7 +78,7 @@ _listeners: list = []
 #: the *application* is what supplies one. `ui/main_window` installs it beside
 #: the Marshal wiring, and `ui/command_thread` is what makes the call safe from a
 #: command's own thread.
-show_listener = None
+show_listener: Callable[[ImagePlus], Any] | None = None
 
 #: `ImagePlus.java:85` — `private static Calibration globalCalibration;` (ADR 0007 §7).
 _GLOBAL_CALIBRATION = None

@@ -1156,7 +1156,8 @@ def main(argv=None) -> int:
 
     rows = build(bounds())
     if args.write:
-        open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
+        with open(ASSET, "w", encoding="utf-8", newline="\n") as _fh:
+            _fh.write(render(rows))
         print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(rows)} rows)")
         return 0
 

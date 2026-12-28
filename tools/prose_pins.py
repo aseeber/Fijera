@@ -243,7 +243,8 @@ def pins(paths=None, root=None):
     out = {}
     for rel in paths:
         try:
-            src = open(os.path.join(str(root), rel), encoding="utf-8").read()
+            with open(os.path.join(str(root), rel), encoding="utf-8") as _fh:
+                src = _fh.read()
         except (UnicodeDecodeError, OSError):
             continue
         for name, value in _file_pins(src):
@@ -273,8 +274,8 @@ def claims(corpus=None, root=None):
         corpus = []
         for rel in tracked(SUFFIXES, root):
             try:
-                corpus.append((rel, open(os.path.join(str(root), rel),
-                                            encoding="utf-8").read()))
+                with open(os.path.join(str(root), rel), encoding="utf-8") as _fh:
+                    corpus.append((rel, _fh.read()))
             except (UnicodeDecodeError, OSError):
                 continue
     found = []
@@ -407,8 +408,8 @@ def main(argv=None):
 
     corpus = None
     if args.file:
-        corpus = [(args.file, open(os.path.join(str(ROOT), args.file),
-                                      encoding="utf-8").read())]
+        with open(os.path.join(str(ROOT), args.file), encoding="utf-8") as _fh:
+            corpus = [(args.file, _fh.read())]
     a = audit(claims_=claims(corpus=corpus))
 
     if args.unresolved:

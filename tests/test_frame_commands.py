@@ -111,7 +111,7 @@ def java(name: str) -> str:
     `ij/plugin/Commands.java` and `ij/plugin/frame/Commands.java` are different files and a
     helper keyed on `Commands.java` would silently pick the first.
     """
-    return open(TREE / "plugin" / "frame" / name, encoding="utf-8").read()
+    return (TREE / "plugin" / "frame" / name).read_text(encoding="utf-8")
 
 
 def line_of(name: str, pattern: str) -> int:
@@ -678,7 +678,7 @@ def test_the_two_commands_java_files_are_different_files_of_different_lengths():
     not about, and one inside it is graded against the wrong code — which is worse, because it
     is silent.
     """
-    plugin = open(TREE / "plugin" / "Commands.java", encoding="utf-8").read()
+    plugin = (TREE / "plugin" / "Commands.java").read_text(encoding="utf-8")
     frame = java("Commands.java")
     assert plugin != frame
     assert len(plugin.splitlines()) == 174
@@ -758,7 +758,7 @@ def test_the_accessor_is_declared_at_513_and_the_former_refusal_is_retired():
     `composite_image.get_active_channels` built and wired into `ij1/channels.py`,
     `ACTIVE_CHANNELS_SENTENCE` is retired.
     """
-    source = open(TREE / "CompositeImage.java", encoding="utf-8").read().splitlines()
+    source = (TREE / "CompositeImage.java").read_text(encoding="utf-8").splitlines()
     assert source[512].strip() == "public boolean[] getActiveChannels() {"
     assert "getActiveChannels()" in source[614], ":615 is copyLuts' call, inside :616-619"
     assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None

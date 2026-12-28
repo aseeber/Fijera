@@ -106,7 +106,7 @@ def harness_code_lines() -> list[str]:
     and calls it the defect. Search code, and assert the warning separately.
     """
     out = []
-    for line in open(HARNESS, encoding="utf-8").read().splitlines():
+    for line in HARNESS.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if stripped.startswith("//") or not stripped:
             continue

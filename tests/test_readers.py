@@ -431,7 +431,8 @@ def test_pillow_cannot_open_an_ij1_tiff_with_an_inverting_lut():
         Image.open(SPECIMENS / "single.tif")
     # And the same reader takes the specimens whose photometric Pillow knows, so
     # the failure is about this file rather than about ij1's writer in general.
-    assert np.asarray(Image.open(SPECIMENS / "rgb.tif")).shape == (64, 64, 3)
+    with Image.open(SPECIMENS / "rgb.tif") as _rgb_im:
+        assert np.asarray(_rgb_im).shape == (64, 64, 3)
     # PyFiji opens it, with the LUT.
     assert opened("single").luts[0].is_inverted()
 

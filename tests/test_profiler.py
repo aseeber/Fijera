@@ -548,9 +548,9 @@ def test_the_two_writes_pyfiji_misses_are_the_two_both_committed_readings_name()
 
     tsv = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
            / "static-writers.tsv")
-    rows = [line.split("\t") for line
-            in open(tsv, encoding="utf-8").read().splitlines()[1:]]
-    header = open(tsv, encoding="utf-8").read().splitlines()[0].split("\t")
+    tsv_lines = tsv.read_text(encoding="utf-8").splitlines()
+    rows = [line.split("\t") for line in tsv_lines[1:]]
+    header = tsv_lines[0].split("\t")
     ours = [dict(zip(header, r, strict=False)) for r in rows if r[0] == "Plots..."]
     assert len(ours) == 1, "one committed write for this row, and it is interpolate"
     assert ours[0]["target"] == "PlotWindow.interpolate"

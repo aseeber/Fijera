@@ -150,7 +150,8 @@ def test_every_row_round_trips_through_render_and_load(census, tmp_path):
     silently — it would follow a class named the empty string.
     """
     path = tmp_path / "round.tsv"
-    open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
+    with open(path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(cc.render(census))
     assert cc.load(path) == census
     bare = [c for c in census if not census[c][1]]
     assert bare and all(cc.load(path)[c][1] == () for c in bare)
@@ -169,7 +170,8 @@ def test_the_one_entry_with_no_super_round_trips_as_none_and_not_as_empty(census
     assert census["module-info"] == (None, ())
     assert [c for c in census if census[c][0] is None] == ["module-info"]
     path = tmp_path / "one.tsv"
-    open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
+    with open(path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(cc.render(census))
     assert cc.load(path)["module-info"][0] is None
 
 
@@ -429,11 +431,13 @@ def _install(tmp_path, jars=(), plugins=(), jre=()):
 
 def _inventory(tmp_path, rows, name="inv.tsv"):
     """A synthetic `command-inventory.tsv` carrying the committed file's own header."""
-    head = open(INVENTORY_PATH, encoding="utf-8", newline="").readline().rstrip("\n")
+    with open(INVENTORY_PATH, encoding="utf-8", newline="") as _fh:
+        head = _fh.readline().rstrip("\n")
     cols = head.split("\t")
     path = tmp_path / name
-    open(path, "w", encoding="utf-8", newline="\n").writelines(
-        [head + "\n"] + ["\t".join(r.get(c, "") for c in cols) + "\n" for r in rows])
+    with open(path, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.writelines(
+            [head + "\n"] + ["\t".join(r.get(c, "") for c in cols) + "\n" for r in rows])
     return path
 
 

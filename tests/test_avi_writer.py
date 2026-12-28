@@ -77,7 +77,8 @@ def _overlaid_specimen():
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -619,7 +620,8 @@ def test_the_classs_shape_is_what_this_module_transcribes():
     which is only a shim from an `OutputStream` onto the `RandomAccessFile`. Neither has a
     counterpart because `_write_compressed_frame` refuses one statement above both.
     """
-    source = open(JAVA, encoding="utf-8", newline="").read()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     ported = ("setup", "run", "showDialog", "writeImage", "chunkSizeHere",
               "chunkEndWriteSize", "writeMainIndxEntry", "writeByteFrame", "writeRGBFrame",
               "writeCompressedFrame", "writeLUT", "getFrameRate", "writeString", "writeLong",
@@ -738,7 +740,8 @@ def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
 
 def test_the_module_leaves_no_refusal_authored():
     """All arms of `avi_writer` are built, leaving zero `NotTranscribed` raises."""
-    source = open(aw.__file__, encoding="utf-8", newline="").read()
+    with open(aw.__file__, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert source.count("raise NotTranscribed") == 0
     assert "_refuse(" not in source
 

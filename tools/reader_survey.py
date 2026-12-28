@@ -283,7 +283,7 @@ def read_pyometiff(path):
 def read_ome_types(path):
     import ome_types
     o = (ome_types.from_tiff(path) if path.suffix in (".tif", ".tiff")
-         else ome_types.from_xml(open(path, encoding="utf-8").read()))
+         else ome_types.from_xml(pathlib.Path(path).read_text(encoding="utf-8")))
     px = o.images[0].pixels
     return None, {"series": len(o.images),
                   "cal": (px.physical_size_x, px.physical_size_y,
@@ -453,8 +453,8 @@ def report_readback(ref, out):
     if not tsv.exists():
         print(f"  {tsv} absent -- run tools/bf_reference.js", file=out)
         return
-    rows = [ln.rstrip("\n").split("\t")
-            for ln in open(tsv, encoding="utf-8")][1:]
+    with open(tsv, encoding="utf-8") as _fh:
+        rows = [ln.rstrip("\n").split("\t") for ln in _fh][1:]
     # Planes are counted per *file*, summed over its series. Per row, a
     # two-series file's first row looks like half the specimen and reads as a
     # loss when nothing was lost.

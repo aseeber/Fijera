@@ -585,10 +585,11 @@ def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_stri
 
 def read_fixture_key(key):
     """One key off the redacted copy of the team's `IJ_Prefs.txt`."""
-    for line in open(PREFS_FIXTURE, encoding="utf-8"):
-        name, _, value = line.partition("=")
-        if name == key:
-            return value.strip()
+    with open(PREFS_FIXTURE, encoding="utf-8") as _fh:
+        for line in _fh:
+            name, _, value = line.partition("=")
+            if name == key:
+                return value.strip()
     raise AssertionError(f"{key} is not in the fixture")
 
 

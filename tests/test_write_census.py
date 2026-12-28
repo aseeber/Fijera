@@ -59,7 +59,7 @@ def rows():
 
 @pytest.fixture(scope="module")
 def js():
-    return open(HARNESS, encoding="utf-8").read()
+    return HARNESS.read_text(encoding="utf-8")
 
 
 # --------------------------------------------------------------- 1. the ruling
@@ -148,8 +148,7 @@ def test_the_scan_regexes_require_a_literal_key():
 
 def test_dir_keys_are_ij1s_own_fourteen():
     """Every key the module names must appear in `IJ.getDirectory`'s switch, and none be invented."""
-    src = open(REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "IJ.java",
-                  encoding="utf-8").read()
+    src = (REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "IJ.java").read_text(encoding="utf-8")
     for key in wc.DIR_KEYS:
         assert f'"{key}"' in src, key
     assert len(set(wc.DIR_KEYS)) == 14

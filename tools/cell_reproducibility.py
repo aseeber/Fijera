@@ -305,7 +305,8 @@ def main(argv=None) -> int:
             print(f"REFUSING: {first} does not exist")
             return 1
         rows = build(read(first), read(RUN_TWO))
-        open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
+        with open(ASSET, "w", encoding="utf-8", newline="\n") as _fh:
+            _fh.write(render(rows))
         n = sum(1 for r in rows if r["reproduces"] == "no")
         print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(rows)} rows, {n} differing)")
         return 0

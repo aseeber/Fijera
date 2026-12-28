@@ -56,7 +56,8 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -356,11 +357,13 @@ def test_every_method_of_the_class_is_here_and_none_of_them_refuses():
     `z_projector.do_hyper_stack_projection` where ij1 makes the calls — not here, because a
     refusal written in this module would be claiming an absence of this class's own.
     """
-    source = open(JAVA, encoding="utf-8", newline="").read()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     for name in ("public void run(", "public ImagePlus groupZProject(",
                  "boolean showDialog("):
         assert name in source
-    ours = open(gz.__file__, encoding="utf-8", newline="").read()
+    with open(gz.__file__, encoding="utf-8", newline="") as _fh:
+        ours = _fh.read()
     assert "NotTranscribed" not in ours
 
 
@@ -462,8 +465,9 @@ def test_a_t_series_comes_back_a_t_series():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     """`IJ_Props.txt`'s `tools_03`, a bare class name and therefore an empty argument."""
-    props = open(pathlib.Path(z_projector.__file__).with_name("IJ_Props.txt"),
-                    encoding="utf-8", newline="").read().splitlines()
+    with open(pathlib.Path(z_projector.__file__).with_name("IJ_Props.txt"),
+              encoding="utf-8", newline="") as _fh:
+        props = _fh.read().splitlines()
     entry = [line for line in props if line.startswith("tools_03=")]
     assert entry == ['tools_03="Grouped Z Project...",ij.plugin.GroupedZProjector']
     assert gz.MENU_ROWS == {"Grouped Z Project...": ""}

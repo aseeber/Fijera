@@ -80,7 +80,8 @@ CELL_B = "img.ovl=2;0:4,4,8,8;9:0,0,96,64"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = open(path, encoding="utf-8", newline="").read().split("\n")
+    with open(path, encoding="utf-8", newline="") as _fh:
+        lines = _fh.read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -171,7 +172,8 @@ def test_the_row_runs_and_the_props_file_keys_it():
     because gaps and rows share one `claimed` dict: a module naming `Grid...` in both would
     collide with itself at import and raise `MisdeclaredRows`.
     """
-    props = open(PROPS, encoding="utf-8", newline="").read()
+    with open(PROPS, encoding="utf-8", newline="") as _fh:
+        props = _fh.read()
     assert 'tools09="Grid...",ij.plugin.Grid' in props
     assert grid.MENU_ROWS == {LABEL: ""}
     assert grid.MENU_COMMAND is grid.Grid
@@ -209,8 +211,9 @@ def test_the_mechanism_name_retired_with_the_row_and_the_arms_that_keep_it_are_n
     live = {label for label, sentence in executer.MECHANISM_GAPS.items()
             if "ShapeRoi" in sentence}
     assert live == set()
-    source = open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
-                     encoding="utf-8", newline="").read()
+    with open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
+              encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     assert '"ShapeRoi.and, through java.awt.geom.Area "' in source
     # `B30-4` implemented pixel-mask boolean `shape_roi.and_`; `duplicator.py` keeps its Area refusal.
     assert hasattr(shape_roi, "and_")
@@ -292,7 +295,8 @@ def test_the_two_cells_are_still_what_command_effects_records():
     The running-Fiji spelling has no ROI names in it, so the join is the count, the type and
     the box — which is exactly the part both instruments can see.
     """
-    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    with open(EFFECTS, encoding="utf-8", newline="") as _fh:
+        rows = _fh.read().split("\n")
     row = next(r for r in rows if r.startswith("Grid...\t"))
     assert CELL_A in row and CELL_B in row
     for cell, jjs in ((CELL_A, "2;0:4,4,8,8:-;9:0,0,64,64:|GRID|"),

@@ -341,8 +341,7 @@ def test_the_defect_that_motivated_the_ticket_would_be_caught_again():
 
 def test_the_corrected_sentence_in_tree_closed_now_reads_the_live_value():
     """The fix is a claim the tool checks, not a number it cannot see — so it cannot rot."""
-    text = open(ROOT / "docs" / "wayfinder" / "tree-closed.md",
-                   encoding="utf-8").read()
+    text = (ROOT / "docs" / "wayfinder" / "tree-closed.md").read_text(encoding="utf-8")
     assert "`ROWS_WITH_INSTALL` is **1286**" in text
     assert "`ROWS_WITH_INSTALL` stood at **1274**" in text
 
@@ -351,7 +350,7 @@ def test_the_two_no_class_sites_carry_no_number_any_more():
     """A count with no symbol beside it has no oracle, so #241 deleted both rather than
     updating them — the only fix that cannot go stale a third time."""
     for rel in ("docs/wayfinder/command-inventory.md", "tools/command_survey.py"):
-        text = open(ROOT / rel, encoding="utf-8").read()
+        text = (ROOT / rel).read_text(encoding="utf-8")
         assert "105 rows have no class at all" not in text, rel
         assert "108 rows have no class at all" not in text, rel
         assert "resolved_rows" in text, rel

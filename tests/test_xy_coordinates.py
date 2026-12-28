@@ -652,8 +652,8 @@ def test_the_row_runs_and_the_only_door_that_still_raises_is_the_one_no_cell_too
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert not hasattr(xy, "NOT_TRANSCRIBED_SENTENCE")
     assert not hasattr(xy, "_refuse")
-    assert "raise NotTranscribed" not in open(
-        xy.__file__, encoding="utf-8", newline="").read()
+    with open(xy.__file__, encoding="utf-8", newline="") as _fh:
+        assert "raise NotTranscribed" not in _fh.read()
 
 
 def test_the_name_this_rows_sentence_had_is_out_of_the_vocabulary_altogether():

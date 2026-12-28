@@ -697,14 +697,18 @@ def main(argv=None):
 
     text = render(table)
     if not args.check:
-        open(TABLE, "w", encoding="utf-8", newline="").write(text)
+        with open(TABLE, "w", encoding="utf-8", newline="") as _fh:
+            _fh.write(text)
         print(f"wrote {TABLE.relative_to(ROOT)}, {got['rows']} rows")
         return 0
 
     # `newline=""`, so a CRLF checkout is a difference rather than being normalised away
     # — the same reason `.gitattributes` marks this file `-text`.
-    have = (open(TABLE, encoding="utf-8", newline="").read()
-            if TABLE.exists() else "")
+    if TABLE.exists():
+        with open(TABLE, encoding="utf-8", newline="") as _fh:
+            have = _fh.read()
+    else:
+        have = ""
     stale = findings(got, census, committed=have, measured=text)
     if stale:
         print(*stale, sep="\n")

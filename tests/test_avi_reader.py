@@ -60,7 +60,8 @@ UNGATED = [k for k in ROW_KEYS if k not in GATED]
 
 
 def java_line(n: int) -> str:
-    return open(JAVA, encoding="utf-8", newline="").read().splitlines()[n - 1].strip()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        return _fh.read().splitlines()[n - 1].strip()
 
 
 # ---------------------------------------------------------------- the reference
@@ -402,7 +403,8 @@ def test_every_four_character_code_is_the_int_ij1_spells_in_hex():
     """
     import re
 
-    source = open(JAVA, encoding="utf-8", newline="").read()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     pattern = re.compile(
         r"private final static int\s+(\w+)\s*=\s*(0x[0-9a-fA-F]+);\s*//'(.{4})'")
     pairs = pattern.findall(source)
@@ -428,7 +430,8 @@ def test_the_classs_shape_is_what_this_module_transcribes():
     because nothing can reach it, and the `raInputStream` inner class is the MJPG Huffman
     splice that only `readCompressedFrame` builds.
     """
-    source = open(JAVA, encoding="utf-8", newline="").read()
+    with open(JAVA, encoding="utf-8", newline="") as _fh:
+        source = _fh.read()
     ported = ("run", "showDialog", "makeStack", "readAVI", "openAndReadHeader", "readAVIX",
               "findFourccAndRead", "findFourccAndSkip", "readContents", "readAviHeader",
               "readStreamHeader", "readOldFrameIndex", "readBitMapInfo", "readMovieData",
@@ -467,7 +470,8 @@ def test_every_reader_state_column_names_an_attribute_that_exists():
     for column, attribute in ars._STATE_COLUMNS.items():
         assert column in ars.ANSWERS, column
         assert hasattr(reader, attribute), (column, attribute)
-    header = open(ars.REFERENCE, encoding="utf-8").readline().rstrip("\n").split("\t")
+    with open(ars.REFERENCE, encoding="utf-8") as _fh:
+        header = _fh.readline().rstrip("\n").split("\t")
     for column in ars._STATE_COLUMNS:
         assert column in header, column
 

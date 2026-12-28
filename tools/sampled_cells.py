@@ -657,12 +657,16 @@ def render(rows: list) -> str:
 
 
 def committed() -> str:
-    return open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
+    if not ASSET.exists():
+        return ""
+    with open(ASSET, encoding="utf-8", newline="") as _fh:
+        return _fh.read()
 
 
 def write() -> str:
     text = render(build())
-    open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
+    with open(ASSET, "w", encoding="utf-8", newline="\n") as _fh:
+        _fh.write(text)
     return text
 
 
