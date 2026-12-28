@@ -12,6 +12,12 @@
 # Each step has a wall-clock cap so no step can hang the close. Set BATCH_GATE_PYTEST_CAP
 # (default 7200) to override the pytest timeout in seconds.
 #
+# Opt-in parallel non-Qt sharding: set BATCH_GATE_WORKERS=<N|auto> (default 1 preserves
+# the exact serial run). When > 1 or "auto", tests/test_*.py are statically partitioned
+# into 1 dedicated serial Qt shard (preventing QApplication collisions) plus up to N
+# balanced parallel non-Qt subprocesses, merged cleanly before --reconcile runs unchanged.
+# Optional BATCH_GATE_TEST_SUBSET="<relpath ...>" restricts pytest to an explicit subset.
+#
 # Reconciles pytest-ledger.jsonl, pytest-phase-timings.json, pytest.log, and known-red lists
 # into pytest-completion.json, gate-verdict.json, unexpected-reds.txt, and summary.txt.
 # Exits 0 only on PASS or PASS_WITH_KNOWN_REDS; exits nonzero on FAIL or INCOMPLETE.
@@ -26,12 +32,23 @@ py="bash $here/py"
 if command -v cygpath >/dev/null 2>&1; then
     here_win="$(cygpath -w "$here")"
     out_win="$(cygpath -w "$out")"
+    wt_win="$(cygpath -w "$wt")"
 else
     here_win="$here"
     out_win="$out"
+    wt_win="$wt"
 fi
 
 pytest_cap="${BATCH_GATE_PYTEST_CAP:-7200}"
+workers_raw="${BATCH_GATE_WORKERS:-1}"
+subset_raw="${BATCH_GATE_TEST_SUBSET:-}"
+subset_args=()
+if [ -n "$subset_raw" ]; then
+    set -f
+    # shellcheck disable=SC2206
+    subset_args=($subset_raw)
+    set +f
+fi
 
 step() {  # name cap_seconds command...
     local name="$1" cap="$2"; shift 2
@@ -51,14 +68,42 @@ step() {  # name cap_seconds command...
 echo "head $(git rev-parse HEAD)" >> "$out/summary.txt"
 T0=$(date +%s)
 
-export BATCH_GATE_OUT="$out_win"
-export BATCH_GATE_DEADLINE_EPOCH="$(( $(date +%s) + pytest_cap ))"
-step pytest "$pytest_cap" $py -c \
-    "import sys, pytest; sys.path.insert(0, sys.argv[1]); raise SystemExit(pytest.main(sys.argv[2:]))" \
-    "$here_win" -q -rfE -p no:cacheprovider -p batch_gate_report \
-    --ignore=tests/test_launch_provenance.py tests/
-pytest_rc=$?
-unset BATCH_GATE_OUT BATCH_GATE_DEADLINE_EPOCH
+if [ -z "$workers_raw" ] || [ "$workers_raw" = "1" ]; then
+    export BATCH_GATE_OUT="$out_win"
+    export BATCH_GATE_DEADLINE_EPOCH="$(( $(date +%s) + pytest_cap ))"
+    if [ "${#subset_args[@]}" -gt 0 ]; then
+        step pytest "$pytest_cap" $py -c \
+            "import sys, pytest; sys.path.insert(0, sys.argv[1]); raise SystemExit(pytest.main(sys.argv[2:]))" \
+            "$here_win" -q -rfE -p no:cacheprovider -p batch_gate_report \
+            "${subset_args[@]}"
+    else
+        step pytest "$pytest_cap" $py -c \
+            "import sys, pytest; sys.path.insert(0, sys.argv[1]); raise SystemExit(pytest.main(sys.argv[2:]))" \
+            "$here_win" -q -rfE -p no:cacheprovider -p batch_gate_report \
+            --ignore=tests/test_launch_provenance.py tests/
+    fi
+    pytest_rc=$?
+    unset BATCH_GATE_OUT BATCH_GATE_DEADLINE_EPOCH
+else
+    export BATCH_GATE_DEADLINE_EPOCH="$(( $(date +%s) + pytest_cap ))"
+    outer_cap=$(( pytest_cap + 15 ))
+    shard_subset_flags=()
+    if [ "${#subset_args[@]}" -gt 0 ]; then
+        for target in "${subset_args[@]}"; do
+            shard_subset_flags+=(--subset "$target")
+        done
+    fi
+    step pytest "$outer_cap" $py "$here_win/batch_gate_report.py" \
+        --run-shards "$out_win" \
+        --worktree "$wt_win" \
+        --here-dir "$here_win" \
+        --workers "$workers_raw" \
+        --pytest-cap "$pytest_cap" \
+        --log-to-stdout \
+        ${shard_subset_flags[@]+"${shard_subset_flags[@]}"}
+    pytest_rc=$?
+    unset BATCH_GATE_DEADLINE_EPOCH
+fi
 
 if [ "$pytest_rc" -eq 124 ] || [ "$pytest_rc" -eq 137 ]; then
     $py "$here_win/batch_gate_report.py" --kill-orphan "$out_win" >> "$out/timeline.txt" 2>&1 || true

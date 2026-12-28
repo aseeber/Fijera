@@ -92,16 +92,17 @@ def pytest_ignore_collect(collection_path, config):
 
 
 def pytest_configure(config):
-    """Register `slow` and `fiji_live` markers without modifying `pyproject.toml`."""
-    config.addinivalue_line(
-        "markers",
+    """Register project category markers without modifying `pyproject.toml`."""
+    for marker_spec in (
         "slow: marks slow verification tests (deferred to Tier-2 batch-gate)",
-    )
-    config.addinivalue_line(
-        "markers",
         "fiji_live: marks tests that invoke jjs or C:\\Utility\\Fiji.app "
         "(skipped unless PYFIJI_LIVE_FIJI=1 or -m fiji_live)",
-    )
+        "requires_ij1src: marks tests that read vendored ImageJ 1.54p Java source under build/ij1src/",
+        "requires_fiji: marks tests that require a local Fiji installation at C:\\Utility\\Fiji.app",
+        "tools: marks tests that exercise scripts or verification instruments under tools/",
+        "qt: marks tests that instantiate PySide6 / Qt widgets or QApplication (run in the serial Qt shard)",
+    ):
+        config.addinivalue_line("markers", marker_spec)
 
 
 def pytest_collection_modifyitems(config, items):
