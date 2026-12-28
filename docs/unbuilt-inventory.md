@@ -194,6 +194,18 @@ expanding `fijera.api` to `231` exports across `40` Layer-B modules, and adding 
 + `56` branch)**, with the barrier census at **`1217` built, `1752` refuses, and `10`
 unresolved** over `2,979` transcribed methods.
 
+Wave 2 (`batch/wave2-improvements`, 2026-12-28): lifting `macro_to_python` to `240/240`
+corpus execution with `macro_to_pipeline_yaml`, SciJava `#@` preprocessing, and opt-in
+Bio-Formats `Ext.*`, optimizing Layer-A `EDM` and `MaximumFinder` RAM/CPU with `0` new
+Layer-A `def`s and adding O(slab)-RAM `apply_tiled(..., out_path=...)` disk streaming,
+completing interactive Canvas/Toolbar/ColorPicker/Macro Recorder tools (adding
+`RoiManager._get_hex` and `RoiManager._record_add`), and expanding `src/ij/` Jython idioms
+(`src/ij/text.py`), vector SVG figures (`build_figure_svg`, `export_figure`, `231 -> 233`
+`fijera.api` exports), and `ProvenanceRecorder.to_pipeline_yaml()` brings the live
+`port_barrier` census to **`395` modules, `9,776` definitions, `62` refusing (`6` whole-body
++ `56` branch)**, with the barrier census at **`1218` built, `1753` refuses, and `10`
+unresolved** over `2,981` transcribed methods.
+
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
 python tools/port_barrier.py --census    # live module, def, branch-refusal, and whole-body counts

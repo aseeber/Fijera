@@ -314,6 +314,12 @@ def _abort_cleanup():
 #: `Plugins > Macros > Run...`) without `pyfiji.ij1` importing `pyfiji.ext`.
 python_runner_listener = None
 
+#: Optional Layer-B hook `(macro_text, arg) -> str` installed by
+#: `pyfiji.ext.scripting.install()` (ADR 0023) so `.ijm` macros with SciJava `#@`
+#: parameter headers are stripped, prompted interactively when appropriate, and
+#: bound before execution without `pyfiji.ij1` importing `pyfiji.ext`.
+macro_preprocessor_listener = None
+
 
 class Macro_Runner:
     """Macro_Runner, Macro_Runner.java:14-354 — *"runs macros and scripts installed in the
@@ -359,6 +365,8 @@ class Macro_Runner:
 
         interp = Interpreter()                                   # :162
         try:
+            if macro_preprocessor_listener is not None and "#@" in macro:
+                macro = macro_preprocessor_listener(macro, arg)
             return interp.run_with_argument(macro, arg)          # :163
         except MacroCanceled:
             # `MacroCanceled` is ij1's `RuntimeException(Macro.MACRO_CANCELED)` and

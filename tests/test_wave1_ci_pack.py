@@ -357,13 +357,14 @@ def test_build_onefolder_requires_printsupport_across_platforms(
 
 
 # ---------------------------------------------------------------------------
-# 5. docs/agents/handover.md: synced Wave 1 port_barrier def count (9,384)
+# 5. docs/agents/handover.md: synced Wave 2 port_barrier def count (9,776)
 # ---------------------------------------------------------------------------
 
 
-def test_handover_def_count_synced_to_wave1() -> None:
+def test_handover_def_count_synced_to_wave2() -> None:
     raw = HANDOVER_PATH.read_bytes()
     assert b"\r\n" not in raw, "docs/agents/handover.md must use LF line endings"
     text = raw.decode("utf-8")
+    assert "9,776" in text
     assert "9,384" in text
     assert "9,225" not in text

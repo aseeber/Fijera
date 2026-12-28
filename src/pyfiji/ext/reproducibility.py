@@ -829,6 +829,67 @@ class ProvenanceRecorder:
         self._methods_path = pathlib.Path(methods_path) if methods_path is not None else None
         self._clock = clock
         self._tokens: list[contextvars.Token[tuple[ProvenanceRecorder, ...]]] = []
+        self._step_io: dict[int, dict[str, Any]] = {}
+        self._output_obj_to_step: dict[int, int] = {}
+
+    def _register_output_ids(self, obj: Any, step_idx: int) -> None:
+        """Map live object identities of step outputs to `step_idx` for pipeline DAG export."""
+        if obj is None or isinstance(obj, (bool, int, float, str, bytes)):
+            return
+        self._output_obj_to_step[id(obj)] = step_idx
+        if isinstance(obj, tuple) and obj and isinstance(obj[0], (ImagePlus, np.ndarray)):
+            self._output_obj_to_step[id(obj[0])] = step_idx
+
+    def _match_input_refs(self, inputs: Any, cur_idx: int) -> dict[str, int] | list[int]:
+        """Match live input object identities against outputs of earlier recorded steps."""
+        if inputs is None:
+            return []
+        if isinstance(inputs, Mapping):
+            matched: dict[str, int] = {}
+            for k, v in inputs.items():
+                src = self._output_obj_to_step.get(id(v))
+                if src is not None and src < cur_idx:
+                    matched[str(k)] = src
+            return matched
+        if isinstance(inputs, (list, tuple)):
+            matched_list: list[int] = []
+            for item in inputs:
+                src = self._output_obj_to_step.get(id(item))
+                if src is not None and src < cur_idx:
+                    matched_list.append(src)
+            return matched_list
+        src = self._output_obj_to_step.get(id(inputs))
+        if src is not None and src < cur_idx:
+            return [src]
+        return []
+
+    def _link_step_io(
+        self,
+        step_idx: int,
+        *,
+        inputs: Any = None,
+        outputs: Any = None,
+        extra_params: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Attach object-identity input/output links to an already-recorded step index."""
+        if step_idx < 0 or step_idx >= len(self.steps):
+            return
+        info = self._step_io.setdefault(step_idx, {})
+        if inputs is not None and "input_refs" not in info:
+            refs = self._match_input_refs(inputs, step_idx)
+            if refs:
+                info["input_refs"] = refs
+        if outputs is not None:
+            self._register_output_ids(outputs, step_idx)
+            if isinstance(outputs, Mapping) and "path" in outputs and isinstance(outputs["path"], (str, os.PathLike)):
+                info.setdefault("output_path", os.fspath(outputs["path"]))
+            elif isinstance(outputs, os.PathLike):
+                info.setdefault("output_path", os.fspath(outputs))
+        if extra_params:
+            merged = dict(info.get("extra_params") or {})
+            for k, v in extra_params.items():
+                merged.setdefault(str(k), _summarize_provenance_value(v))
+            info["extra_params"] = merged
 
     def add_image(self, imp: ImagePlus) -> None:
         """Register an `ImagePlus` once in order of appearance."""
@@ -888,7 +949,9 @@ class ProvenanceRecorder:
         if metadata is not None:
             entry["metadata"] = _summarize_provenance_value(dict(metadata))
 
+        step_idx = len(self.steps)
         self.steps.append(entry)
+        self._link_step_io(step_idx, inputs=inputs, outputs=outputs)
         return entry
 
     def __enter__(self) -> ProvenanceRecorder:
@@ -952,6 +1015,160 @@ class ProvenanceRecorder:
     ) -> str:
         """Return software citation in `"bibtex"` or `"text"` format."""
         return format_citation(style=style, cff_path=cff_path)
+
+    def to_pipeline_dict(
+        self,
+        *,
+        name: str | None = None,
+        variables: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Build a declarative `--pipeline` (`version: 1`) dict from recorded steps."""
+        from pyfiji.ext import pipeline as _pipeline
+
+        _OPEN_BUILTINS = frozenset({"path", "virtual", "level", "scene", "position", "title"})
+        _PLACEHOLDER_TYPES = frozenset({"ImagePlus", "ndarray", "function", "builtin_function_or_method"})
+
+        def _clean_param_val(val: Any) -> tuple[bool, Any]:
+            if isinstance(val, np.generic):
+                val = val.item()
+            if val is None or isinstance(val, (bool, int, float, str)):
+                return True, val
+            if isinstance(val, os.PathLike):
+                return True, os.fspath(val)
+            if isinstance(val, Mapping):
+                if (
+                    "type" in val
+                    and str(val.get("type")) in _PLACEHOLDER_TYPES
+                    and set(val.keys()) <= {"type", "title", "shape", "dtype", "repr"}
+                ):
+                    return False, None
+                cleaned_map: dict[str, Any] = {}
+                for mk, mv in val.items():
+                    ok, cv = _clean_param_val(mv)
+                    if ok:
+                        cleaned_map[str(mk)] = cv
+                return True, cleaned_map
+            if isinstance(val, (list, tuple)):
+                cleaned_list: list[Any] = []
+                for item in val:
+                    ok, cv = _clean_param_val(item)
+                    if ok:
+                        cleaned_list.append(cv)
+                return True, cleaned_list
+            return False, None
+
+        def _resolve_op(raw_name: str, params_map: Mapping[str, Any]) -> str:
+            if raw_name in _pipeline._BUILTIN_STEPS or raw_name in _pipeline._CUSTOM_STEPS:
+                return raw_name
+            if raw_name.startswith("api."):
+                return raw_name
+            if raw_name == "open_image":
+                if "path" in params_map and set(params_map.keys()) <= _OPEN_BUILTINS:
+                    return "open"
+                return "api.open_image"
+            if _pipeline._resolve_api_callable(f"api.{raw_name}") is not None:
+                return f"api.{raw_name}"
+            return raw_name
+
+        step_ids: list[str] = []
+        used_ids: set[str] = set()
+        for idx, step in enumerate(self.steps):
+            raw_name = str(step.get("name") or step.get("op") or f"step_{idx + 1}").strip()
+            base_slug = re.sub(r"[^A-Za-z0-9_]+", "_", raw_name.removeprefix("api.")).strip("_") or "step"
+            cand = f"step_{idx + 1:02d}_{base_slug}"
+            if not re.match(r"^[A-Za-z_]", cand):
+                cand = f"step_{cand}"
+            while cand in used_ids:
+                cand = f"{cand}_dup"
+            used_ids.add(cand)
+            step_ids.append(cand)
+
+        pipeline_steps: list[dict[str, Any]] = []
+        for idx, step in enumerate(self.steps):
+            raw_name = str(step.get("name") or step.get("op") or "step").strip()
+            io_info = self._step_io.get(idx, {})
+
+            raw_params: dict[str, Any] = {}
+            if isinstance(step.get("params"), Mapping):
+                raw_params.update(step["params"])
+            raw_params.pop("step_id", None)
+            if isinstance(io_info.get("extra_params"), Mapping):
+                for ek, ev in io_info["extra_params"].items():
+                    raw_params.setdefault(str(ek), ev)
+
+            clean_params: dict[str, Any] = {}
+            for pk, pv in raw_params.items():
+                ok, cv = _clean_param_val(pv)
+                if ok:
+                    clean_params[str(pk)] = cv
+
+            op_name = _resolve_op(raw_name, clean_params)
+            if (
+                op_name in _pipeline._SAVE_OPS
+                and "path" not in clean_params
+                and "output_path" not in clean_params
+                and "zarr_path" not in clean_params
+                and isinstance(io_info.get("output_path"), str)
+            ):
+                clean_params["path"] = io_info["output_path"]
+
+            step_entry: dict[str, Any] = {
+                "id": step_ids[idx],
+                "op": op_name,
+            }
+
+            input_refs = io_info.get("input_refs")
+            if isinstance(input_refs, Mapping) and input_refs:
+                if len(input_refs) == 1:
+                    only_src = next(iter(input_refs.values()))
+                    step_entry["inputs"] = f"${{{step_ids[only_src]}}}"
+                else:
+                    step_entry["inputs"] = {
+                        str(k): f"${{{step_ids[src_i]}}}" for k, src_i in input_refs.items()
+                    }
+            elif isinstance(input_refs, list) and input_refs:
+                if len(input_refs) == 1:
+                    step_entry["inputs"] = f"${{{step_ids[input_refs[0]]}}}"
+                else:
+                    step_entry["inputs"] = [f"${{{step_ids[src_i]}}}" for src_i in input_refs]
+
+            if clean_params:
+                step_entry["params"] = clean_params
+
+            pipeline_steps.append(step_entry)
+
+        spec: dict[str, Any] = {
+            "version": 1,
+            "name": str(name if name is not None else (self.title or "fijera_pipeline")),
+        }
+        if variables is not None:
+            if not isinstance(variables, Mapping):
+                raise TypeError(f"variables must be a mapping or None, got {type(variables).__name__}")
+            if variables:
+                spec["variables"] = dict(variables)
+        spec["steps"] = pipeline_steps
+        return spec
+
+    def to_pipeline_yaml(
+        self,
+        path: str | os.PathLike[str] | None = None,
+        *,
+        name: str | None = None,
+        variables: Mapping[str, Any] | None = None,
+    ) -> str:
+        """Serialize recorded provenance steps to a valid `--pipeline` (`version: 1`) YAML string.
+
+        When `path` is provided, writes the UTF-8 LF YAML file and returns its contents.
+        """
+        from pyfiji.ext import pipeline as _pipeline
+
+        spec = self.to_pipeline_dict(name=name, variables=variables)
+        yaml_text = "\n".join(_pipeline._dump_yaml_lines(spec)) + "\n"
+        if path is not None:
+            out_path = pathlib.Path(path)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(yaml_text.encode("utf-8"))
+        return yaml_text
 
     def export(
         self,

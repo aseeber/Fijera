@@ -1,21 +1,26 @@
 """NOT A TRANSCRIPTION — Fiji-style camelCase compatibility shim for ``ij.io``.
 
-Exposes ``Opener``, ``FileSaver``, ``OpenDialog``, ``SaveDialog``, and
-``DirectoryChooser`` delegating directly to ``pyfiji.ij1.opener``,
-``pyfiji.ij1.file_saver``, ``pyfiji.ij1.open_dialog``, ``pyfiji.ij1.save_dialog``,
-and ``pyfiji.ij1.directory_chooser``.
+Exposes ``Opener``, ``FileSaver``, ``OpenDialog``, ``SaveDialog``, ``DirectoryChooser``,
+``RoiEncoder``, ``RoiDecoder``, and ``FileInfo`` delegating directly to
+``pyfiji.ij1.opener``, ``pyfiji.ij1.file_saver``, ``pyfiji.ij1.open_dialog``,
+``pyfiji.ij1.save_dialog``, ``pyfiji.ij1.directory_chooser``,
+``pyfiji.ij1.roi_encoder``, ``pyfiji.ij1.roi_decoder``, and ``pyfiji.ij1.file_info``.
 """
 from __future__ import annotations
 
 import os
+import pathlib
 from typing import Any
 
-from ij._wrap import _Wrapper, unwrap, wrap_imp
+from ij._wrap import _Wrapper, unwrap, wrap_imp, wrap_roi
 from pyfiji.ij1 import (
     directory_chooser as _ij1_dc,
+    file_info as _ij1_fi,
     file_saver as _ij1_fs,
     open_dialog as _ij1_od,
     opener as _ij1_opener,
+    roi_decoder as _ij1_roi_dec,
+    roi_encoder as _ij1_roi_enc,
     save_dialog as _ij1_sd,
 )
 
@@ -235,10 +240,292 @@ class DirectoryChooser(_Wrapper):
         _ij1_dc.set_default_directory(directory)
 
 
+class RoiEncoder:
+    """camelCase facade over ``pyfiji.ij1.roi_encoder``."""
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self._path = os.fspath(path)
+
+    def write(self, roi: Any) -> bytes:
+        return _ij1_roi_enc.write(unwrap(roi), self._path)
+
+    @staticmethod
+    def save(roi: Any, path: str | os.PathLike[str]) -> bool:
+        _ij1_roi_enc.write(unwrap(roi), os.fspath(path))
+        return True
+
+    @staticmethod
+    def saveAsByteArray(roi: Any) -> bytes | None:
+        return _ij1_roi_enc.save_as_byte_array(unwrap(roi))
+
+
+class RoiDecoder:
+    """camelCase facade over ``pyfiji.ij1.roi_decoder``."""
+
+    def __init__(
+        self,
+        path_or_bytes: str | os.PathLike[str] | bytes | bytearray | memoryview,
+        name: str | None = None,
+    ) -> None:
+        if isinstance(path_or_bytes, (bytes, bytearray, memoryview)):
+            self._path: str | None = None
+            self._data: bytes | None = bytes(path_or_bytes)
+            self._name = name
+        else:
+            self._path = os.fspath(path_or_bytes)
+            self._data = None
+            self._name = name if name is not None else pathlib.Path(self._path).stem
+
+    def getRoi(self):
+        if self._data is not None:
+            data = self._data
+        else:
+            assert self._path is not None
+            data = pathlib.Path(self._path).read_bytes()
+        return wrap_roi(_ij1_roi_dec.decode(data, name=self._name))
+
+    @staticmethod
+    def open(path: str | os.PathLike[str]):
+        return RoiDecoder(path).getRoi()
+
+    @staticmethod
+    def openFromByteArray(data: bytes | bytearray | memoryview):
+        return wrap_roi(_ij1_roi_dec.decode(bytes(data)))
+
+
+class FileInfo(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.file_info.FileInfo``."""
+
+    GRAY8 = _ij1_fi.GRAY8
+    GRAY16_SIGNED = _ij1_fi.GRAY16_SIGNED
+    GRAY16_UNSIGNED = _ij1_fi.GRAY16_UNSIGNED
+    GRAY32_INT = _ij1_fi.GRAY32_INT
+    GRAY32_FLOAT = _ij1_fi.GRAY32_FLOAT
+    COLOR8 = _ij1_fi.COLOR8
+    RGB = _ij1_fi.RGB
+    RGB_PLANAR = _ij1_fi.RGB_PLANAR
+    BITMAP = _ij1_fi.BITMAP
+    ARGB = _ij1_fi.ARGB
+    BGR = _ij1_fi.BGR
+    GRAY32_UNSIGNED = _ij1_fi.GRAY32_UNSIGNED
+    RGB48 = _ij1_fi.RGB48
+    GRAY12_UNSIGNED = _ij1_fi.GRAY12_UNSIGNED
+    GRAY24_UNSIGNED = _ij1_fi.GRAY24_UNSIGNED
+    BARG = _ij1_fi.BARG
+    GRAY64_FLOAT = _ij1_fi.GRAY64_FLOAT
+    RGB48_PLANAR = _ij1_fi.RGB48_PLANAR
+    ABGR = _ij1_fi.ABGR
+    CMYK = _ij1_fi.CMYK
+    GRAY10_UNSIGNED = _ij1_fi.GRAY10_UNSIGNED
+
+    UNKNOWN = _ij1_fi.UNKNOWN
+    RAW = _ij1_fi.RAW
+    TIFF = _ij1_fi.TIFF
+    GIF_OR_JPG = _ij1_fi.GIF_OR_JPG
+    FITS = _ij1_fi.FITS
+    BMP = _ij1_fi.BMP
+    DICOM = _ij1_fi.DICOM
+    ZIP_ARCHIVE = _ij1_fi.ZIP_ARCHIVE
+    PGM = _ij1_fi.PGM
+    IMAGEIO = _ij1_fi.IMAGEIO
+
+    COMPRESSION_UNKNOWN = _ij1_fi.COMPRESSION_UNKNOWN
+    COMPRESSION_NONE = _ij1_fi.COMPRESSION_NONE
+    LZW = _ij1_fi.LZW
+    LZW_WITH_DIFFERENCING = _ij1_fi.LZW_WITH_DIFFERENCING
+    JPEG = _ij1_fi.JPEG
+    PACK_BITS = _ij1_fi.PACK_BITS
+    ZIP = _ij1_fi.ZIP
+    ZIP_WITH_DIFFERENCING = _ij1_fi.ZIP_WITH_DIFFERENCING
+
+    def __init__(self, inner: _ij1_fi.FileInfo | None = None, **kwargs: Any) -> None:
+        if isinstance(inner, _ij1_fi.FileInfo):
+            super().__init__(inner)
+        elif isinstance(inner, FileInfo):
+            super().__init__(inner._inner)
+        else:
+            super().__init__(_ij1_fi.FileInfo(**kwargs))
+
+    @property
+    def fileFormat(self) -> int:
+        return int(self._inner.file_format)
+
+    @fileFormat.setter
+    def fileFormat(self, value: int) -> None:
+        self._inner.file_format = int(value)
+
+    @property
+    def fileType(self) -> int:
+        return int(self._inner.file_type)
+
+    @fileType.setter
+    def fileType(self, value: int) -> None:
+        self._inner.file_type = int(value)
+
+    @property
+    def fileName(self) -> str | None:
+        return self._inner.file_name
+
+    @fileName.setter
+    def fileName(self, value: str | None) -> None:
+        self._inner.file_name = value
+
+    @property
+    def directory(self) -> str | None:
+        return self._inner.directory
+
+    @directory.setter
+    def directory(self, value: str | None) -> None:
+        self._inner.directory = value
+
+    @property
+    def url(self) -> str | None:
+        return self._inner.url
+
+    @url.setter
+    def url(self, value: str | None) -> None:
+        self._inner.url = value
+
+    @property
+    def width(self) -> int:
+        return int(self._inner.width)
+
+    @width.setter
+    def width(self, value: int) -> None:
+        self._inner.width = int(value)
+
+    @property
+    def height(self) -> int:
+        return int(self._inner.height)
+
+    @height.setter
+    def height(self, value: int) -> None:
+        self._inner.height = int(value)
+
+    @property
+    def nImages(self) -> int:
+        return int(self._inner.n_images)
+
+    @nImages.setter
+    def nImages(self, value: int) -> None:
+        self._inner.n_images = int(value)
+
+    @property
+    def offset(self) -> int:
+        return int(self._inner.offset)
+
+    @offset.setter
+    def offset(self, value: int) -> None:
+        self._inner.offset = int(value)
+
+    @property
+    def gapBetweenImages(self) -> int:
+        return int(self._inner.gap_between_images)
+
+    @gapBetweenImages.setter
+    def gapBetweenImages(self, value: int) -> None:
+        self._inner.gap_between_images = int(value)
+
+    @property
+    def whiteIsZero(self) -> bool:
+        return bool(self._inner.white_is_zero)
+
+    @whiteIsZero.setter
+    def whiteIsZero(self, value: bool) -> None:
+        self._inner.white_is_zero = bool(value)
+
+    @property
+    def intelByteOrder(self) -> bool:
+        return bool(self._inner.intel_byte_order)
+
+    @intelByteOrder.setter
+    def intelByteOrder(self, value: bool) -> None:
+        self._inner.intel_byte_order = bool(value)
+
+    @property
+    def compression(self) -> int:
+        return int(self._inner.compression)
+
+    @compression.setter
+    def compression(self, value: int) -> None:
+        self._inner.compression = int(value)
+
+    @property
+    def pixelWidth(self) -> float:
+        return float(self._inner.pixel_width)
+
+    @pixelWidth.setter
+    def pixelWidth(self, value: float) -> None:
+        self._inner.pixel_width = float(value)
+
+    @property
+    def pixelHeight(self) -> float:
+        return float(self._inner.pixel_height)
+
+    @pixelHeight.setter
+    def pixelHeight(self, value: float) -> None:
+        self._inner.pixel_height = float(value)
+
+    @property
+    def pixelDepth(self) -> float:
+        return float(self._inner.pixel_depth)
+
+    @pixelDepth.setter
+    def pixelDepth(self, value: float) -> None:
+        self._inner.pixel_depth = float(value)
+
+    @property
+    def unit(self) -> str | None:
+        return self._inner.unit
+
+    @unit.setter
+    def unit(self, value: str | None) -> None:
+        self._inner.unit = value
+
+    @property
+    def frameInterval(self) -> float:
+        return float(self._inner.frame_interval)
+
+    @frameInterval.setter
+    def frameInterval(self, value: float) -> None:
+        self._inner.frame_interval = float(value)
+
+    @property
+    def samplesPerPixel(self) -> int:
+        return int(self._inner.samples_per_pixel)
+
+    @property
+    def lutSize(self) -> int:
+        return int(self._inner.lut_size)
+
+    @property
+    def description(self) -> str | None:
+        return self._inner.description
+
+    @property
+    def info(self) -> str | None:
+        return self._inner.info
+
+    def getBytesPerPixel(self) -> int:
+        return int(self._inner.bytes_per_pixel())
+
+    def getFilePath(self) -> str:
+        return str(self._inner.file_path())
+
+    def getOffset(self) -> int:
+        return int(self._inner.get_offset())
+
+    def getGap(self) -> int:
+        return int(self._inner.get_gap())
+
+
 __all__ = [
     "DirectoryChooser",
+    "FileInfo",
     "FileSaver",
     "OpenDialog",
     "Opener",
+    "RoiDecoder",
+    "RoiEncoder",
     "SaveDialog",
 ]

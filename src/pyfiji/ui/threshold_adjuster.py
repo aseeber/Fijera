@@ -785,8 +785,16 @@ class ThresholdAdjusterWindow(PlugInDialog):
                 threshold_adjuster.mode = self.mode_choice.currentIndex()      # :389
                 self.lut_color = threshold_adjuster.lut_color(threshold_adjuster.mode)
                 self.do_state_change = True                        # :391
-                # `:392-397`'s `Recorder.recordCall("ThresholdAdjuster.setMode(...)")` is
-                # ADR 0008's absence: PyFiji records no macros.
+                if IJ.recording():                                 # :392-397
+                    from pyfiji.ij1 import recorder
+
+                    mode_name = threshold_adjuster.MODES[threshold_adjuster.mode]
+                    if recorder.script_mode():
+                        recorder.record_call(f'ThresholdAdjuster.setMode("{mode_name}");')
+                    else:
+                        recorder.record_string(
+                            f'call("ij.plugin.frame.ThresholdAdjuster.setMode", "{mode_name}");\n'
+                        )
             elif source == "raw_values":                           # :403-404
                 threshold_adjuster.update()
             elif source == "sixteen_bit":                          # :405-409
@@ -1003,6 +1011,20 @@ class ThresholdAdjusterWindow(PlugInDialog):
         self.min_threshold = self._scale_down(imp, level1)         # :515
         self.max_threshold = self._scale_down(imp, level2)         # :516
         self.update_scroll_bars()                                  # :518
+        if IJ.recording():                                         # :519-529
+            from pyfiji.ij1 import recorder
+
+            if self._no_reset() and bit_depth != 8:                # :520
+                stats2 = imp.get_raw_statistics()                  # :521
+                dmin, dmax = imp.display_range()
+                if dmin > stats2.min or dmax < stats2.max:         # :522
+                    from pyfiji.ui.contrast_adjuster import record_set_min_and_max
+
+                    record_set_min_and_max(dmin, dmax)             # :523
+            if recorder.script_mode():                             # :525
+                recorder.record_call(f'imp.setAutoThreshold("{options}");')   # :526
+            else:
+                recorder.record("setAutoThreshold", options)       # :528
 
     def _scale_up_and_set(self, imp, lower, upper):
         """`scaleUpAndSet`, ThresholdAdjuster.java:563-565 — one statement.
@@ -1275,6 +1297,13 @@ class ThresholdAdjusterWindow(PlugInDialog):
         if imp.bit_depth() != 8 and self.entire_stack(imp):        # :737-738
             imp.set_display_range(stats.min, stats.max)
         self.update_scroll_bars()                                  # :739
+        if IJ.recording():                                         # :740-745
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                             # :741
+                recorder.record_call("IJ.resetThreshold(imp);")    # :742
+            else:
+                recorder.record("resetThreshold")                  # :744
 
     def _do_set(self, imp):
         """`doSet(ImagePlus, ImageProcessor)`, ThresholdAdjuster.java:749-823 — *"numeric input
@@ -1352,7 +1381,36 @@ class ThresholdAdjusterWindow(PlugInDialog):
         self.previous_image_id = 0                                 # :796
         self.setup_image(imp, False)                               # :797
         self.update_scroll_bars()                                  # :798
-        # `:799-822` — the recording arm. ADR 0008: PyFiji records no macros.
+        if IJ.recording():                                         # :799-822
+            from pyfiji.ij1 import ij as ij_module, recorder
+
+            if imp.bit_depth() == 32:                              # :800
+                if recorder.script_mode():                         # :801
+                    recorder.record_call(
+                        f"IJ.setThreshold(imp, {ij_module.d2s(imp.min_threshold, 4)}, "
+                        f"{ij_module.d2s(imp.max_threshold, 4)});"
+                    )                                              # :802
+                else:
+                    recorder.record(
+                        "setThreshold",
+                        float(imp.min_threshold),
+                        float(imp.max_threshold),
+                    )                                              # :804
+            else:                                                  # :805
+                min_i = java_int_cast(imp.min_threshold)           # :806
+                max_i = java_int_cast(imp.max_threshold)           # :807
+                if cal.is_signed_16bit() and calibrated:           # :808
+                    min_i = java_int_cast(cal.get_c_value(level1)) # :809
+                    max_i = java_int_cast(cal.get_c_value(level2)) # :810
+                    if recorder.script_mode():                     # :811
+                        recorder.record_call(f"IJ.setThreshold(imp, {min_i}, {max_i});")
+                    else:
+                        recorder.record("setThreshold", min_i, max_i)   # :814
+                else:                                              # :815
+                    if recorder.script_mode():                     # :816
+                        recorder.record_call(f"IJ.setRawThreshold(imp, {min_i}, {max_i});")
+                    else:
+                        recorder.record("setThreshold", min_i, max_i, "raw")  # :819
 
     def _change_state(self, imp):
         """`changeState(ImagePlus, ImageProcessor)`, ThresholdAdjuster.java:825-828 — two
@@ -1440,7 +1498,14 @@ class ThresholdAdjusterWindow(PlugInDialog):
         thresholder.set_method(threshold_adjuster.method)          # :860
         thresholder.set_background(                                # :861
             "Dark" if self.dark_background.isChecked() else "Light")
-        thresholder.Thresholder().run("mask")                      # :867
+        if IJ.recording():                                         # :862-866
+            from pyfiji.ij1 import recorder
+
+            recorder.set_command("Convert to Mask")                # :863
+            thresholder.Thresholder().run("mask")                  # :864
+            recorder.save_command()                                # :865
+        else:
+            thresholder.Thresholder().run("mask")                  # :867
 
     # -- the loop, :873-930 -------------------------------------------------
     def _worker(self):

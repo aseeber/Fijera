@@ -43,7 +43,8 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
-from pyfiji.ij1 import color_picker, gui, imagej, prefs
+from pyfiji.ij1 import color_picker, gui, imagej, prefs, recorder, toolbar
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
@@ -53,46 +54,174 @@ from pyfiji.ui.plug_in_dialog import PlugInDialog
 TEXT_FIELD_COLUMNS = 7
 
 
+#: `:241-246` — unscaled hit boxes inside the 110x322 palette canvas.
+_YBASE = color_picker.YBASE
+FLIPPER_RECT = (86, _YBASE + 268, 18, 18)                      # :241
+RESET_RECT = (84, _YBASE + 293, 21, 18)                        # :242
+FOREGROUND1_RECT = (9, _YBASE + 266, 45, 10)                   # :243
+FOREGROUND2_RECT = (9, _YBASE + 276, 23, 25)                   # :244
+BACKGROUND1_RECT = (33, _YBASE + 302, 45, 10)                  # :245
+BACKGROUND2_RECT = (56, _YBASE + 277, 23, 25)                  # :246
+
+
+def _rect_contains(rect: tuple[int, int, int, int], x: int, y: int) -> bool:
+    rx, ry, rw, rh = rect
+    return rx <= x < rx + rw and ry <= y < ry + rh
+
+
 class ColorCanvas(QWidget):
-    """`ColorCanvas`, ColorPicker.java:237-413 — reduced to the two methods the constructor
-    reaches.
+    """`ColorCanvas`, ColorPicker.java:237-413 — palette display and mouse interaction."""
 
-    `extends Canvas implements MouseListener, MouseMotionListener` in ij1, and **neither
-    listener is here**: `ij1/color_picker.py`'s module docstring names the whole mouse family
-    as one absence, `Toolbar.setForegroundColor`, and says why a handler that read the pixel
-    under the pointer and could not store it would be worse than none.
-
-    What is left is `getPreferredSize` (`:267-269`) and `paint` (`:275-277`), which is the
-    part of this class the row's own cell depends on: the window `pack()`s to the canvas's
-    preferred size, so the sizes are the constructor's and not Qt's.
-    """
-
-    def __init__(self, plane, scale, parent=None):
-        """`new ColorCanvas(width, height, this, cg, scale)`, ColorPicker.java:39.
-
-        ij1 takes the width and the height as arguments even though it also takes the
-        processor they were used to build; they are the same two numbers (`:33-34`, `:37`), so
-        this takes the plane and reads them off it. `setSize(width, height)` (`:263`) is the
-        `setFixedSize` below.
-
-        `cp` — the back-reference at `:259` — is not taken: its only reader is
-        `cp.colorField.setText(...)` inside `mousePressed` (`:328`), which is the absent
-        family.
-        """
+    def __init__(self, plane, scale, parent=None, cp=None):
+        """`new ColorCanvas(width, height, this, cg, scale)`, ColorPicker.java:39."""
         super().__init__(parent)
         self._plane = plane
         self._scale = float(scale)
+        self._cp = cp if cp is not None else parent
+        self.background = False                                # :255
         #: The buffer `QImage` is a view onto, kept alive for exactly as long as the image.
-        #: `ui/canvas.py` carries the whole account of why a `QImage` over a numpy buffer
-        #: needs the array to outlive it. `Format_RGB32` is `0xffRRGGBB` in a native-endian
-        #: word and the plane is already packed that way, so there is no per-pixel pass —
-        #: and the alpha byte `ColorProcessor.setColor(int)` leaves at zero is the byte
-        #: `Format_RGB32` ignores, which is why the two kinds of fill in
-        #: `ij1/color_picker.py` look the same on screen and differ in the pixels.
         self._buffer = np.ascontiguousarray(plane.pixels, dtype=np.uint32)
         self._image = QImage(self._buffer.data, plane.width, plane.height,
                              self._buffer.strides[0], QImage.Format_RGB32)
         self.setFixedSize(plane.width, plane.height)           # :263, setSize(width, height)
+        self.setMouseTracking(True)
+
+    def _palette_xy(self, event) -> tuple[int, int]:
+        pos = event.position()
+        scale = self._scale if self._scale > 0 else 1.0
+        x = int(pos.x() / scale)
+        y = int(pos.y() / scale)
+        return (
+            max(0, min(self._plane.width - 1, x)),
+            max(0, min(self._plane.height - 1, y)),
+        )
+
+    def _pixel_rgb(self, x: int, y: int) -> tuple[int, int, int]:
+        packed = int(self._plane.pixels[y, x])
+        return ((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF)
+
+    def _set_drawing_color(
+        self, x: int, y: int, set_background: bool, *, record: bool = True
+    ) -> tuple[int, int, int]:
+        """`ColorCanvas.setDrawingColor(int, int, boolean)`, `ColorPicker.java:355-370`."""
+        rgb = self._pixel_rgb(x, y)
+        if set_background:
+            toolbar.set_background_color(rgb)
+            if record and IJ.recording():
+                recorder.set_background_color(rgb)
+        else:
+            toolbar.set_foreground_color(rgb)
+            if record and IJ.recording():
+                recorder.set_foreground_color(rgb)
+        return rgb
+
+    def _refresh_swatches_and_field(self) -> tuple[int, int, int]:
+        """Refresh fg/bg swatches in `ColorCanvas` z-order and update hex readout (`:319-330`)."""
+        w, h = color_picker.COLOR_WIDTH, color_picker.COLOR_HEIGHT
+        plane = self._plane
+        if self.background:
+            plane = color_picker.refresh_foreground(plane, w, h)
+            plane = color_picker.refresh_background(plane, w, h)
+            active = toolbar.get_background_color()
+        else:
+            plane = color_picker.refresh_background(plane, w, h)
+            plane = color_picker.refresh_foreground(plane, w, h)
+            active = toolbar.get_foreground_color()
+        self._plane = plane
+        arr = np.asarray(plane.pixels, dtype=np.uint32)
+        if self._buffer.shape == arr.shape:
+            np.copyto(self._buffer, arr)
+        field = getattr(self._cp, "field", None) if self._cp is not None else None
+        if field is not None and hasattr(field, "setText"):
+            field.setText(color_picker.color_to_string(active))
+        self.update()
+        return active
+
+    @staticmethod
+    def _show_color_status(msg: str, rgb: tuple[int, int, int] = (0, 0, 0)) -> None:
+        """`ColorCanvas.showStatus(String, int)`, `ColorPicker.java:391-399`."""
+        if len(msg) > 1:
+            IJ.show_status(msg)
+            return
+        r, g, b = (int(v) for v in rgb)
+        name = color_picker.color_to_string((r, g, b))
+        IJ.show_status(f"red={r:03d}, green={g:03d}, blue={b:03d} ({name}) {msg}")
+
+    @staticmethod
+    def _over_control(x: int, y: int) -> bool:
+        return (
+            _rect_contains(FLIPPER_RECT, x, y)
+            or _rect_contains(RESET_RECT, x, y)
+            or _rect_contains(BACKGROUND1_RECT, x, y)
+            or _rect_contains(BACKGROUND2_RECT, x, y)
+            or _rect_contains(FOREGROUND1_RECT, x, y)
+            or _rect_contains(FOREGROUND2_RECT, x, y)
+        )
+
+    def mousePressEvent(self, event):
+        """`ColorCanvas.mousePressed(MouseEvent)`, `ColorPicker.java:279-330`."""
+        if event.button() != Qt.LeftButton:
+            return
+        if toolbar.get_tool_id() == toolbar.DROPPER:           # :282-283
+            toolbar.set_tool(toolbar.RECTANGLE)
+        x, y = self._palette_xy(event)                         # :284-285
+        alt = bool(event.modifiers() & Qt.AltModifier)
+        if _rect_contains(FLIPPER_RECT, x, y):                 # :289-295
+            bg = toolbar.get_background_color()
+            toolbar.set_background_color(toolbar.get_foreground_color())
+            toolbar.set_foreground_color(bg)
+            if IJ.recording():
+                recorder.set_foreground_color(toolbar.get_foreground_color())
+                recorder.set_background_color(toolbar.get_background_color())
+        elif _rect_contains(RESET_RECT, x, y):                 # :296-301
+            toolbar.set_foreground_color((255, 255, 255))
+            toolbar.set_background_color((0, 0, 0))
+            if IJ.recording():
+                recorder.set_foreground_color((255, 255, 255))
+                recorder.set_background_color((0, 0, 0))
+        elif _rect_contains(BACKGROUND1_RECT, x, y) or _rect_contains(BACKGROUND2_RECT, x, y):
+            self.background = True                             # :302-303
+        elif _rect_contains(FOREGROUND1_RECT, x, y) or _rect_contains(FOREGROUND2_RECT, x, y):
+            self.background = False                            # :307-308
+        else:                                                  # :312-317
+            use_bg = self.background or alt
+            self._set_drawing_color(x, y, use_bg, record=True)
+            if alt and not self.background:
+                self._refresh_swatches_and_field()
+                self._show_color_status(" ", toolbar.get_background_color())
+                return
+        color = self._refresh_swatches_and_field()             # :319-329
+        self._show_color_status(" ", color)
+
+    def mouseMoveEvent(self, event):
+        """`ColorCanvas.mouseMoved(MouseEvent)` (`:332-346`) + live drag pick."""
+        x, y = self._palette_xy(event)                         # :333-334
+        if (event.buttons() & Qt.LeftButton) and not self._over_control(x, y):
+            alt = bool(event.modifiers() & Qt.AltModifier)
+            use_bg = self.background or alt
+            rgb = self._set_drawing_color(x, y, use_bg, record=False)
+            self._refresh_swatches_and_field()
+            self._show_color_status(" ", rgb)
+            return
+        if _rect_contains(FLIPPER_RECT, x, y):                 # :335-336
+            self._show_color_status("Click to flip foreground and background colors")
+        elif _rect_contains(RESET_RECT, x, y):                 # :337-338
+            self._show_color_status("Click to reset foreground to white, background to black")
+        elif not self.background and (
+                _rect_contains(BACKGROUND1_RECT, x, y)
+                or _rect_contains(BACKGROUND2_RECT, x, y)):    # :339-340
+            self._show_color_status("Click to switch to background selection mode ")
+        elif self.background and (
+                _rect_contains(FOREGROUND1_RECT, x, y)
+                or _rect_contains(FOREGROUND2_RECT, x, y)):    # :341-342
+            self._show_color_status("Click to switch to foreground selection mode")
+        else:                                                  # :343-344
+            self._show_color_status("", self._pixel_rgb(x, y))
+
+    def leaveEvent(self, event):
+        """`ColorCanvas.mouseExited(MouseEvent)`, `ColorPicker.java:401-404`."""
+        del event
+        IJ.show_status("")
 
     def sizeHint(self):
         """`getPreferredSize()`, ColorPicker.java:267-269 — `new Dimension(width, height)`.

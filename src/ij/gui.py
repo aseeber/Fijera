@@ -2,13 +2,13 @@
 
 Exposes ``GenericDialog``, ``NonBlockingGenericDialog``, ``WaitForUserDialog``, ``Roi``,
 ``OvalRoi``, ``PolygonRoi``, ``Line``, ``PointRoi``, ``ShapeRoi``, ``TextRoi``, ``Arrow``,
-``Wand``, ``Plot``, ``ProfilePlot``, and ``Overlay`` delegating directly to
-``pyfiji.ij1.generic_dialog``, ``pyfiji.ij1.roi``, ``pyfiji.ij1.shape_roi``,
-``pyfiji.ij1.text_roi``, ``pyfiji.ij1.arrow``, ``pyfiji.ij1.wand``, ``pyfiji.ij1.plot``,
-``pyfiji.ij1.profile_plot``, and ``pyfiji.ij1.overlay``.
+``Wand``, ``Plot``, ``ProfilePlot``, ``Overlay``, ``Toolbar``, ``Rectangle``,
+``FloatRectangle``, ``Polygon``, and ``FloatPolygon`` delegating directly to
+``pyfiji.ij1.*``.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace as _dc_replace
 from typing import Any
 
@@ -27,9 +27,251 @@ from pyfiji.ij1 import (
     roi_decoder as _ij1_roi_decoder,
     shape_roi as _ij1_shape,
     text_roi as _ij1_text,
+    toolbar as _ij1_toolbar,
     wand as _ij1_wand,
     window_manager as _ij1_wm,
 )
+
+
+class Rectangle(tuple):
+    """Java-compatible ``java.awt.Rectangle`` that also unpacks as ``(x, y, width, height)``."""
+
+    __slots__ = ()
+
+    def __new__(
+        cls,
+        x: int = 0,
+        y: int = 0,
+        width: int = 0,
+        height: int = 0,
+    ) -> Rectangle:
+        return super().__new__(cls, (int(x), int(y), int(width), int(height)))
+
+    @property
+    def x(self) -> int:
+        return int(self[0])
+
+    @property
+    def y(self) -> int:
+        return int(self[1])
+
+    @property
+    def width(self) -> int:
+        return int(self[2])
+
+    @property
+    def height(self) -> int:
+        return int(self[3])
+
+    def getX(self) -> float:
+        return float(self[0])
+
+    def getY(self) -> float:
+        return float(self[1])
+
+    def getWidth(self) -> float:
+        return float(self[2])
+
+    def getHeight(self) -> float:
+        return float(self[3])
+
+    def isEmpty(self) -> bool:
+        return self[2] <= 0 or self[3] <= 0
+
+    def contains(self, px: int | float, py: int | float) -> bool:
+        x, y, w, h = self
+        return w > 0 and h > 0 and x <= px < x + w and y <= py < y + h
+
+    def intersects(self, other: Rectangle | tuple[int, int, int, int]) -> bool:
+        x1, y1, w1, h1 = self
+        x2, y2, w2, h2 = other
+        if w1 <= 0 or h1 <= 0 or w2 <= 0 or h2 <= 0:
+            return False
+        return x1 < x2 + w2 and x2 < x1 + w1 and y1 < y2 + h2 and y2 < y1 + h1
+
+    def getBounds(self) -> Rectangle:
+        return Rectangle(*self)
+
+    def __repr__(self) -> str:
+        return f"Rectangle(x={self[0]}, y={self[1]}, width={self[2]}, height={self[3]})"
+
+
+class FloatRectangle(tuple):
+    """Java-compatible ``Rectangle2D.Double`` that also unpacks as ``(x, y, width, height)``."""
+
+    __slots__ = ()
+
+    def __new__(
+        cls,
+        x: float = 0.0,
+        y: float = 0.0,
+        width: float = 0.0,
+        height: float = 0.0,
+    ) -> FloatRectangle:
+        return super().__new__(cls, (float(x), float(y), float(width), float(height)))
+
+    @property
+    def x(self) -> float:
+        return float(self[0])
+
+    @property
+    def y(self) -> float:
+        return float(self[1])
+
+    @property
+    def width(self) -> float:
+        return float(self[2])
+
+    @property
+    def height(self) -> float:
+        return float(self[3])
+
+    def getX(self) -> float:
+        return float(self[0])
+
+    def getY(self) -> float:
+        return float(self[1])
+
+    def getWidth(self) -> float:
+        return float(self[2])
+
+    def getHeight(self) -> float:
+        return float(self[3])
+
+    def isEmpty(self) -> bool:
+        return self[2] <= 0.0 or self[3] <= 0.0
+
+    def getBounds(self) -> Rectangle:
+        return Rectangle(int(self[0]), int(self[1]), int(self[2]), int(self[3]))
+
+    def __repr__(self) -> str:
+        return f"FloatRectangle(x={self[0]}, y={self[1]}, width={self[2]}, height={self[3]})"
+
+
+class Polygon(tuple):
+    """Java-compatible ``java.awt.Polygon`` that also unpacks as ``(xpoints, ypoints)``."""
+
+    __slots__ = ()
+
+    def __new__(
+        cls,
+        xpoints: Sequence[int] = (),
+        ypoints: Sequence[int] = (),
+        npoints: int | None = None,
+    ) -> Polygon:
+        xs = [int(v) for v in xpoints]
+        ys = [int(v) for v in ypoints]
+        if npoints is not None:
+            n = int(npoints)
+            xs = xs[:n]
+            ys = ys[:n]
+        return super().__new__(cls, (xs, ys))
+
+    @property
+    def xpoints(self) -> list[int]:
+        return self[0]
+
+    @property
+    def ypoints(self) -> list[int]:
+        return self[1]
+
+    @property
+    def npoints(self) -> int:
+        return min(len(self[0]), len(self[1]))
+
+    def addPoint(self, x: int, y: int) -> None:
+        self[0].append(int(x))
+        self[1].append(int(y))
+
+    def getBounds(self) -> Rectangle:
+        n = self.npoints
+        if n == 0:
+            return Rectangle(0, 0, 0, 0)
+        xs = self[0][:n]
+        ys = self[1][:n]
+        x0, x1 = min(xs), max(xs)
+        y0, y1 = min(ys), max(ys)
+        return Rectangle(x0, y0, x1 - x0, y1 - y0)
+
+    def contains(self, x: int | float, y: int | float) -> bool:
+        n = self.npoints
+        if n < 3:
+            return False
+        xs, ys = self[0], self[1]
+        inside = False
+        j = n - 1
+        for i in range(n):
+            xi, yi = xs[i], ys[i]
+            xj, yj = xs[j], ys[j]
+            if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi):
+                inside = not inside
+            j = i
+        return inside
+
+    def __repr__(self) -> str:
+        return f"Polygon(npoints={self.npoints})"
+
+
+class FloatPolygon(tuple):
+    """Java-compatible ``ij.process.FloatPolygon`` that also unpacks as ``(xpoints, ypoints)``."""
+
+    __slots__ = ()
+
+    def __new__(
+        cls,
+        xpoints: Sequence[float] = (),
+        ypoints: Sequence[float] = (),
+        npoints: int | None = None,
+    ) -> FloatPolygon:
+        xs = [float(v) for v in xpoints]
+        ys = [float(v) for v in ypoints]
+        if npoints is not None:
+            n = int(npoints)
+            xs = xs[:n]
+            ys = ys[:n]
+        return super().__new__(cls, (xs, ys))
+
+    @property
+    def xpoints(self) -> list[float]:
+        return self[0]
+
+    @property
+    def ypoints(self) -> list[float]:
+        return self[1]
+
+    @property
+    def npoints(self) -> int:
+        return min(len(self[0]), len(self[1]))
+
+    def addPoint(self, x: float, y: float) -> None:
+        self[0].append(float(x))
+        self[1].append(float(y))
+
+    def getBounds(self) -> Rectangle:
+        n = self.npoints
+        if n == 0:
+            return Rectangle(0, 0, 0, 0)
+        xs = self[0][:n]
+        ys = self[1][:n]
+        x0, x1 = int(min(xs)), int(max(xs))
+        y0, y1 = int(min(ys)), int(max(ys))
+        return Rectangle(x0, y0, x1 - x0, y1 - y0)
+
+    def getFloatBounds(self) -> FloatRectangle:
+        n = self.npoints
+        if n == 0:
+            return FloatRectangle(0.0, 0.0, 0.0, 0.0)
+        xs = self[0][:n]
+        ys = self[1][:n]
+        x0, x1 = min(xs), max(xs)
+        y0, y1 = min(ys), max(ys)
+        return FloatRectangle(x0, y0, x1 - x0, y1 - y0)
+
+    def duplicate(self) -> FloatPolygon:
+        return FloatPolygon(list(self[0]), list(self[1]))
+
+    def __repr__(self) -> str:
+        return f"FloatPolygon(npoints={self.npoints})"
 
 
 class GenericDialog(_Wrapper):
@@ -214,11 +456,11 @@ class Roi(_Wrapper):
             f"got {len(args)} arguments"
         )
 
-    def getBounds(self) -> tuple[int, int, int, int]:
-        return self._inner.bounds_rect()
+    def getBounds(self) -> Rectangle:
+        return Rectangle(*self._inner.bounds_rect())
 
-    def getFloatBounds(self) -> tuple[float, float, float, float]:
-        return self._inner.float_bounds()
+    def getFloatBounds(self) -> FloatRectangle:
+        return FloatRectangle(*self._inner.float_bounds())
 
     def getXBase(self) -> float:
         return float(self._inner.float_bounds()[0])
@@ -292,17 +534,21 @@ class Roi(_Wrapper):
     def getStrokeWidth(self) -> float:
         return float(self._inner.stroke_width)
 
-    def getPolygon(self) -> tuple[list[int], list[int]]:
-        return self._inner.polygon()
+    def getPolygon(self) -> Polygon:
+        xs, ys = self._inner.polygon()
+        return Polygon(xs, ys)
 
-    def getFloatPolygon(self) -> tuple[list[float], list[float]]:
-        return self._inner.float_polygon()
+    def getFloatPolygon(self) -> FloatPolygon:
+        xs, ys = self._inner.float_polygon()
+        return FloatPolygon(xs, ys)
 
-    def getConvexHull(self) -> tuple[list[int], list[int]]:
-        return self._inner.get_convex_hull()
+    def getConvexHull(self) -> Polygon:
+        xs, ys = self._inner.get_convex_hull()
+        return Polygon(xs, ys)
 
-    def getFloatConvexHull(self) -> tuple[list[float], list[float]]:
-        return self._inner.get_float_convex_hull()
+    def getFloatConvexHull(self) -> FloatPolygon:
+        xs, ys = self._inner.get_float_convex_hull()
+        return FloatPolygon(xs, ys)
 
     def setPosition(self, *args: int) -> None:
         self._inner.set_position(*args)
@@ -364,7 +610,11 @@ class PolygonRoi(Roi):
     """camelCase facade for polygon/polyline ROIs over ``pyfiji.ij1.roi.polygon_roi_from_points``."""
 
     def __init__(self, *args: Any) -> None:
-        if len(args) == 3:
+        if len(args) == 2 and hasattr(args[0], "xpoints") and hasattr(args[0], "ypoints"):
+            poly, roi_type = args
+            xs = poly.xpoints[: poly.npoints] if hasattr(poly, "npoints") else poly.xpoints
+            ys = poly.ypoints[: poly.npoints] if hasattr(poly, "npoints") else poly.ypoints
+        elif len(args) == 3:
             xs, ys, roi_type = args
         elif len(args) == 4:
             xs, ys, n_points, roi_type = args
@@ -372,7 +622,7 @@ class PolygonRoi(Roi):
             ys = ys[:n_points]
         else:
             raise TypeError(
-                "PolygonRoi takes (xs, ys, type) or (xs, ys, nPoints, type); "
+                "PolygonRoi takes (polygon, type), (xs, ys, type), or (xs, ys, nPoints, type); "
                 f"got {len(args)} arguments"
             )
         if roi_type not in _VALID_POLYGON_TYPES:
@@ -903,8 +1153,92 @@ class Overlay(_Wrapper):
         return wrap_roi(self._inner[index])
 
 
+class Toolbar:
+    """camelCase facade over ``pyfiji.ij1.toolbar`` (constants and tool state)."""
+
+    RECTANGLE = _ij1_toolbar.RECTANGLE
+    OVAL = _ij1_toolbar.OVAL
+    POLYGON = _ij1_toolbar.POLYGON
+    FREEROI = _ij1_toolbar.FREEROI
+    LINE = _ij1_toolbar.LINE
+    POLYLINE = _ij1_toolbar.POLYLINE
+    FREELINE = _ij1_toolbar.FREELINE
+    POINT = _ij1_toolbar.POINT
+    CROSSHAIR = _ij1_toolbar.CROSSHAIR
+    WAND = _ij1_toolbar.WAND
+    TEXT = _ij1_toolbar.TEXT
+    UNUSED = _ij1_toolbar.UNUSED
+    MAGNIFIER = _ij1_toolbar.MAGNIFIER
+    HAND = _ij1_toolbar.HAND
+    DROPPER = _ij1_toolbar.DROPPER
+    ANGLE = _ij1_toolbar.ANGLE
+    CUSTOM1 = _ij1_toolbar.CUSTOM1
+    CUSTOM2 = _ij1_toolbar.CUSTOM2
+    CUSTOM3 = _ij1_toolbar.CUSTOM3
+    CUSTOM4 = _ij1_toolbar.CUSTOM4
+    CUSTOM5 = _ij1_toolbar.CUSTOM5
+    CUSTOM6 = _ij1_toolbar.CUSTOM6
+    CUSTOM7 = _ij1_toolbar.CUSTOM7
+
+    RECT_ROI = _ij1_toolbar.RECT_ROI
+    ROUNDED_RECT_ROI = _ij1_toolbar.ROUNDED_RECT_ROI
+    ROTATED_RECT_ROI = _ij1_toolbar.ROTATED_RECT_ROI
+    OVAL_ROI = _ij1_toolbar.OVAL_ROI
+    ELLIPSE_ROI = _ij1_toolbar.ELLIPSE_ROI
+    BRUSH_ROI = _ij1_toolbar.BRUSH_ROI
+    NUM_TOOLS = _ij1_toolbar.NUM_TOOLS
+
+    @classmethod
+    def getInstance(cls) -> Toolbar:
+        return cls()
+
+    @staticmethod
+    def getToolId() -> int:
+        return int(_ij1_toolbar.get_tool_id())
+
+    @staticmethod
+    def getToolName() -> str:
+        return str(_ij1_toolbar.get_tool_name())
+
+    @staticmethod
+    def setTool(tool: int | str) -> Any:
+        if isinstance(tool, str):
+            return _ij1_toolbar.set_tool_by_name(tool)
+        return _ij1_toolbar.set_tool(int(tool))
+
+    @staticmethod
+    def getForegroundColor() -> tuple[int, int, int]:
+        return _ij1_toolbar.get_foreground_color()
+
+    @staticmethod
+    def setForegroundColor(color: Any) -> None:
+        _ij1_toolbar.set_foreground_color(coerce_color(color))
+
+    @staticmethod
+    def getBackgroundColor() -> tuple[int, int, int]:
+        return _ij1_toolbar.get_background_color()
+
+    @staticmethod
+    def setBackgroundColor(color: Any) -> None:
+        _ij1_toolbar.set_background_color(coerce_color(color))
+
+    @staticmethod
+    def getNumTools() -> int:
+        return int(_ij1_toolbar.get_num_tools())
+
+    @staticmethod
+    def addPlugInTool(tool: Any) -> None:
+        _ij1_toolbar.add_plug_in_tool(unwrap(tool))
+
+    @staticmethod
+    def restoreTools() -> None:
+        _ij1_toolbar.restore_tools()
+
+
 __all__ = [
     "Arrow",
+    "FloatPolygon",
+    "FloatRectangle",
     "GenericDialog",
     "Line",
     "NonBlockingGenericDialog",
@@ -912,11 +1246,14 @@ __all__ = [
     "Overlay",
     "Plot",
     "PointRoi",
+    "Polygon",
     "PolygonRoi",
     "ProfilePlot",
+    "Rectangle",
     "Roi",
     "ShapeRoi",
     "TextRoi",
+    "Toolbar",
     "WaitForUserDialog",
     "Wand",
 ]

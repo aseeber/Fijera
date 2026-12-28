@@ -27,19 +27,29 @@ from typing import Any
 
 import numpy as np
 
-from ij._wrap import ImageStatistics as _WrappedStatistics, _Wrapper, coerce_color, unwrap
+from ij._wrap import (
+    ImageStatistics as _WrappedStatistics,
+    _Wrapper,
+    coerce_color,
+    unwrap,
+    wrap_stack,
+)
 from pyfiji.ij1 import (
     auto_thresholder as _ij1_at,
     blitter as _ij1_blitter,
     byte_processor as _ij1_bp,
     color_processor as _ij1_cp,
     flood_filler as _ij1_ff,
+    image_converter as _ij1_ic,
     image_plus as _ij1_imp,
     image_processor as _ij1_iproc,
     image_statistics as _ij1_stats,
     lut as _ij1_lut,
     measurements as _ij1_measurements,
     roi as _ij1_roi,
+    stack_converter as _ij1_sc,
+    stack_processor as _ij1_sp,
+    thresholder as _ij1_thresholder,
 )
 
 __all__ = [
@@ -50,9 +60,12 @@ __all__ = [
     "ColorProcessor",
     "FloatProcessor",
     "FloodFiller",
+    "ImageConverter",
     "ImageProcessor",
     "ImageStatistics",
     "ShortProcessor",
+    "StackConverter",
+    "StackProcessor",
     "StackStatistics",
     "wrap_processor",
 ]
@@ -371,6 +384,98 @@ class ImageProcessor(_Wrapper):
 
     def getMaxThreshold(self) -> float:
         return float(self._max_threshold)
+
+    def isThreshold(self) -> bool:
+        return self._min_threshold != _ij1_imp.NO_THRESHOLD
+
+    def setAutoThreshold(
+        self,
+        method: str | int,
+        darkBackground: bool | None = None,
+        lutUpdate: int | None = None,
+    ) -> None:
+        """``setAutoThreshold(String)`` or ``setAutoThreshold(method, darkBackground, lutUpdate)``."""
+        if self._inner.image_type == _ij1_imp.COLOR_RGB:
+            raise ValueError("Non-RGB image required")
+        arr = self._inner.pixels.reshape(1, 1, 1, self._inner.height, self._inner.width)
+        luts = [_ij1_lut.Lut(self._inner.palette)] if self._inner.palette is not None else None
+        tmp = _ij1_imp.ImagePlus(
+            "",
+            _ij1_imp.ArrayPlanes(arr),
+            image_type=self._inner.image_type,
+            luts=luts,
+        )
+        if self._inner.dmin is not None and self._inner.dmax is not None:
+            tmp.set_display_range(self._inner.dmin, self._inner.dmax)
+        if self._roi is not None:
+            rx, ry, rw, rh = self._roi
+            tmp.set_roi(_ij1_roi.Roi(rx, ry, max(rw, 1), max(rh, 1)), False)
+        if darkBackground is None and lutUpdate is None:
+            if isinstance(method, str):
+                tmp.auto_threshold_from_options(method)
+            else:
+                method_name = AutoThresholder.METHODS[int(method)] if 0 <= int(method) < len(AutoThresholder.METHODS) else "Default"
+                tmp.auto_threshold_from_options(method_name)
+        else:
+            name = (
+                str(method)
+                if isinstance(method, str)
+                else AutoThresholder.METHODS[int(method)]
+            )
+            lut_mode = self.RED_LUT if lutUpdate is None else int(lutUpdate)
+            dark = bool(darkBackground) if darkBackground is not None else False
+            tmp._auto_threshold(name, dark, lut_mode, False, False, True)
+        if tmp.is_threshold():
+            lut_out = self.NO_LUT_UPDATE if lutUpdate is None else int(lutUpdate)
+            self.setThreshold(float(tmp.min_threshold), float(tmp.max_threshold), lut_out)
+
+    def createMask(self) -> ByteProcessor:
+        """``createMask()`` — 8-bit 0/255 ``ByteProcessor`` from the current threshold."""
+        if not self.isThreshold():
+            raise ValueError("Image is not thresholded")
+        if self._inner.image_type == _ij1_imp.COLOR_RGB:
+            raise ValueError("Non-RGB image required")
+        arr = self._inner.pixels.reshape(1, 1, 1, self._inner.height, self._inner.width)
+        tmp = _ij1_imp.ImagePlus("", _ij1_imp.ArrayPlanes(arr), image_type=self._inner.image_type)
+        tmp.set_threshold(self._min_threshold, self._max_threshold, self.NO_LUT_UPDATE)
+        plane = _ij1_thresholder.Thresholder.create_mask(tmp)
+        return ByteProcessor(plane)
+
+    def getLut(self) -> LUT:
+        """``getLut()`` — current ``LUT`` (or default grayscale LUT if none is attached)."""
+        if self._inner.palette is not None:
+            return LUT(_ij1_lut.Lut(self._inner.palette, self._inner.dmin, self._inner.dmax))
+        imp = unwrap(self._imp)
+        if imp is not None and getattr(imp, "luts", None):
+            c_idx = max(0, imp.position[0] - 1)
+            if c_idx < len(imp.luts):
+                return LUT(imp.luts[c_idx])
+        return LUT(_ij1_lut.grayscale())
+
+    def setLut(self, lut: Any) -> None:
+        """``setLut(LUT)`` — install a palette on this processor (and owning ``ImagePlus``)."""
+        inner_lut = unwrap(lut)
+        palette = None if inner_lut is None else np.asarray(inner_lut.palette, dtype=np.uint8)
+        dmin = self._inner.dmin
+        dmax = self._inner.dmax
+        if inner_lut is not None and inner_lut.is_set:
+            dmin = inner_lut.min
+            dmax = inner_lut.max
+        self._inner = _ij1_iproc.Plane(
+            self._inner.pixels,
+            self._inner.image_type,
+            dmin,
+            dmax,
+            palette,
+        )
+        if self._imp is not None and inner_lut is not None:
+            self._imp.setLut(lut)
+
+    def invertLut(self) -> None:
+        """``invertLut()`` — reverse this processor's LUT palette while preserving its range."""
+        cur = self.getLut()._inner
+        inv = _ij1_iproc.invert_lut(cur)
+        self.setLut(LUT(inv))
 
     def setMinAndMax(self, minimum, maximum) -> None:
         """`setMinAndMax(double,double)` — the display range, ShortProcessor.java:262-271."""
@@ -1045,3 +1150,141 @@ class FloodFiller(_Wrapper):
     def fill8(self, x, y) -> bool:
         """`fill8(int,int)`, FloodFiller.java:68-131 — 8-connected."""
         return bool(self._inner.fill8(int(x), int(y), self._color()))
+
+
+class ImageConverter(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.image_converter.ImageConverter``."""
+
+    def __init__(self, imp: Any) -> None:
+        _Wrapper.__init__(self, _ij1_ic.ImageConverter(unwrap(imp)))
+
+    @staticmethod
+    def setDoScaling(b: bool) -> None:
+        _ij1_ic.set_do_scaling(bool(b))
+
+    @staticmethod
+    def getDoScaling() -> bool:
+        return bool(_ij1_ic.get_do_scaling())
+
+    def convertToGray8(self) -> None:
+        self._inner.convert_to_gray8()
+
+    def convertToGray16(self) -> None:
+        self._inner.convert_to_gray16()
+
+    def convertToGray32(self) -> None:
+        self._inner.convert_to_gray32()
+
+    def convertToRGB(self) -> None:
+        self._inner.convert_to_rgb()
+
+    def convertToRGBStack(self) -> None:
+        self._inner.convert_to_rgb_stack()
+
+    def convertToHSB(self) -> None:
+        self._inner.convert_to_hsb()
+
+    def convertToHSB32(self) -> None:
+        self._inner.convert_to_hsb32()
+
+    def convertToLab(self) -> None:
+        self._inner.convert_to_lab()
+
+    def convertRGBStackToRGB(self) -> None:
+        self._inner.convert_rgb_stack_to_rgb()
+
+    def convertHSBToRGB(self) -> None:
+        self._inner.convert_hsb_to_rgb()
+
+    def convertHSB32ToRGB(self) -> None:
+        self._inner.convert_hsb32_to_rgb()
+
+    def convertLabToRGB(self) -> None:
+        self._inner.convert_lab_to_rgb()
+
+    def convertRGBtoIndexedColor(self, nColors: int) -> None:
+        self._inner.convert_rgb_to_indexed_color(int(nColors))
+
+
+class StackConverter(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.stack_converter.StackConverter``."""
+
+    def __init__(self, imp: Any) -> None:
+        _Wrapper.__init__(self, _ij1_sc.StackConverter(unwrap(imp)))
+
+    def convertToGray8(self) -> None:
+        self._inner.convert_to_gray8()
+
+    def convertToGray16(self) -> None:
+        self._inner.convert_to_gray16()
+
+    def convertToGray32(self) -> None:
+        self._inner.convert_to_gray32()
+
+    def convertToRGB(self) -> None:
+        self._inner.convert_to_rgb()
+
+    def convertRGBToGray8(self) -> None:
+        self._inner.convert_rgb_to_gray8()
+
+    def convertToRGBHyperstack(self) -> None:
+        self._inner.convert_to_rgb_hyperstack()
+
+    def convertToHSBHyperstack(self) -> None:
+        self._inner.convert_to_hsb_hyperstack()
+
+    def convertToHSB32Hyperstack(self) -> None:
+        self._inner.convert_to_hsb32_hyperstack()
+
+    def convertToLabHyperstack(self) -> None:
+        self._inner.convert_to_lab_hyperstack()
+
+    def convertToIndexedColor(self, nColors: int) -> None:
+        self._inner.convert_to_indexed_color(int(nColors))
+
+
+class StackProcessor(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.stack_processor.StackProcessor``."""
+
+    def __init__(self, stack: Any, ip: Any = None) -> None:
+        _Wrapper.__init__(self, _ij1_sp.StackProcessor(unwrap(stack), unwrap(ip)))
+
+    def crop(self, x: int, y: int, width: int, height: int):
+        return wrap_stack(self._inner.crop(int(x), int(y), int(width), int(height)))
+
+    def resize(
+        self,
+        newWidth: int,
+        newHeight: int,
+        averageWhenDownsizing: bool = False,
+    ):
+        return wrap_stack(
+            self._inner.resize(int(newWidth), int(newHeight), bool(averageWhenDownsizing))
+        )
+
+    def scale(self, xScale: float, yScale: float, fillValue: float = 0.0):
+        return wrap_stack(self._inner.scale(float(xScale), float(yScale), float(fillValue)))
+
+    def rotateLeft(self):
+        return wrap_stack(self._inner.rotate_left())
+
+    def rotateRight(self):
+        return wrap_stack(self._inner.rotate_right())
+
+    def rotate90Degrees(self, clockwise: bool):
+        return wrap_stack(self._inner.rotate_90_degrees(bool(clockwise)))
+
+    def applyTable(self, table: Any) -> None:
+        self._inner.apply_table(table)
+
+    def filter3D(
+        self,
+        out: Any,
+        radx: float,
+        rady: float,
+        radz: float,
+        zmin: int,
+        zmax: int,
+        which: int,
+    ) -> None:
+        self._inner.filter3D(unwrap(out), radx, rady, radz, int(zmin), int(zmax), int(which))

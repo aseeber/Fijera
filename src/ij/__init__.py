@@ -437,6 +437,12 @@ class ImagePlus(_Wrapper):
         else:
             raise TypeError(f"ImagePlus.setPosition takes 1 or 3 arguments, got {len(args)}")
 
+    def setPositionWithoutUpdate(self, c: int, z: int, t: int) -> None:
+        self._inner.set_position(int(c), int(z), int(t))
+
+    def getStackIndex(self, channel: int, slice_: int, frame: int) -> int:
+        return int(self._inner.stack_index(int(channel), int(slice_), int(frame)))
+
     def getChannel(self) -> int:
         return self._inner.position[0]
 
@@ -445,6 +451,52 @@ class ImagePlus(_Wrapper):
 
     def getFrame(self) -> int:
         return self._inner.position[2]
+
+    def getC(self) -> int:
+        return int(self._inner.position[0])
+
+    def getZ(self) -> int:
+        return int(self._inner.position[1])
+
+    def getT(self) -> int:
+        return int(self._inner.position[2])
+
+    def setC(self, channel: int) -> None:
+        _, z, t = self._inner.position
+        self._inner.set_position(int(channel), z, t)
+
+    def setZ(self, slice_: int) -> None:
+        c, _, t = self._inner.position
+        self._inner.set_position(c, int(slice_), t)
+
+    def setT(self, frame: int) -> None:
+        c, z, _ = self._inner.position
+        self._inner.set_position(c, z, int(frame))
+
+    def getDisplayMode(self) -> int:
+        mode = self._inner.display_mode
+        if mode is not None:
+            return int(mode)
+        return int(_ij1_composite.GRAYSCALE)
+
+    def setDisplayMode(self, mode: int | str) -> None:
+        if isinstance(mode, str):
+            mode_map = {
+                "composite": _ij1_composite.COMPOSITE,
+                "color": _ij1_composite.COLOR,
+                "grayscale": _ij1_composite.GRAYSCALE,
+                "gray": _ij1_composite.GRAYSCALE,
+            }
+            key = mode.strip().lower()
+            if key not in mode_map:
+                raise ValueError(f"Unknown display mode: {mode!r}")
+            mode_int = mode_map[key]
+        else:
+            mode_int = int(mode)
+        if self._inner.composite:
+            _ij1_composite.set_mode(self._inner, mode_int)
+        elif _ij1_composite.COMPOSITE <= mode_int <= _ij1_composite.GRAYSCALE:
+            self._inner.display_mode = mode_int
 
     def getRoi(self):
         return wrap_roi(self._inner.roi)
@@ -576,7 +628,7 @@ class ImagePlus(_Wrapper):
         return self._inner.n_dimensions()
 
     def isHyperStack(self) -> bool:
-        return self._inner.is_hyperstack()
+        return bool(self._inner.is_hyperstack())
 
     def isHyperstack(self) -> bool:
         return bool(self._inner.is_hyperstack())
@@ -621,10 +673,20 @@ class ImagePlus(_Wrapper):
         self._inner.set_processor(title, pixels)
 
     def getFileInfo(self):
-        return self._inner.get_file_info()
+        fi = self._inner.get_file_info()
+        if fi is None:
+            return None
+        from ij.io import FileInfo
+
+        return FileInfo(fi)
 
     def getOriginalFileInfo(self):
-        return self._inner.original_file_info
+        fi = self._inner.original_file_info
+        if fi is None:
+            return None
+        from ij.io import FileInfo
+
+        return FileInfo(fi)
 
     def setLut(self, lut: Any) -> None:
         inner_lut = unwrap(lut)
@@ -901,6 +963,9 @@ class _IJ:
     """camelCase facade over ``pyfiji.ij1.ij.IJ`` and ``pyfiji.ij1.executer``."""
 
     CANCELED = _ij1_ij_mod.IJ.CANCELED
+    COMPOSITE = _ij1_composite.COMPOSITE
+    COLOR = _ij1_composite.COLOR
+    GRAYSCALE = _ij1_composite.GRAYSCALE
 
     def run(self, *args: Any) -> Any:
         from pyfiji.ij1 import executer as _ij1_executer
@@ -1020,7 +1085,7 @@ class _IJ:
     def getImage(self) -> ImagePlus | None:
         return wrap_imp(_ij1_ij_mod.IJ.get_image())
 
-    def selectWindow(self, title_or_id: int | str) -> None:
+    def selectWindow(self, title_or_id: Any) -> None:
         if isinstance(title_or_id, int) and not isinstance(title_or_id, bool):
             if _ij1_ip.show_listener is None and not _ij1_macro.is_batch_mode():
                 imp = _ij1_wm.WindowManager.get_image(title_or_id)
@@ -1036,9 +1101,7 @@ class _IJ:
                     return
             _ij1_ij_mod.IJ.select_window_by_title(title_or_id)
         else:
-            raise TypeError(
-                f"IJ.selectWindow expects int ID or str title, got {type(title_or_id).__name__}"
-            )
+            _ij1_ij_mod.IJ.select_window_obj(unwrap(title_or_id))
 
     def log(self, s: Any) -> None:
         _ij1_ij_mod.IJ.log(str(s))
@@ -1141,13 +1204,58 @@ class _IJ:
             hi = cal.get_raw_value(hi)
         imp.set_threshold(lo, hi, _parse_lut_mode(display_mode))
 
+    def setRawThreshold(self, *args: Any) -> None:
+        display_mode: Any = "Red"
+        if len(args) == 2:
+            imp = _ij1_ij_mod.IJ.get_image()
+            lo, hi = args
+        elif len(args) == 3:
+            if isinstance(args[0], (int, float)) and not isinstance(args[0], bool):
+                imp = _ij1_ij_mod.IJ.get_image()
+                lo, hi, display_mode = args
+            else:
+                imp = unwrap(args[0])
+                lo, hi = args[1], args[2]
+        elif len(args) == 4:
+            imp = unwrap(args[0])
+            lo, hi, display_mode = args[1], args[2], args[3]
+        else:
+            raise TypeError(f"IJ.setRawThreshold takes 2, 3, or 4 arguments, got {len(args)}")
+        imp.set_threshold(float(lo), float(hi), _parse_lut_mode(display_mode))
+
     def resetThreshold(self, imp: Any = None) -> None:
         target = _ij1_ij_mod.IJ.get_image() if imp is None else unwrap(imp)
         target.reset_threshold()
 
-    def makeRectangle(
-        self, x: int | float, y: int | float, width: int | float, height: int | float
-    ) -> None:
+    def pad(self, n: int | str, length: int) -> str:
+        s = str(int(n)) if isinstance(n, int) and not isinstance(n, bool) else str(n)
+        return s.rjust(int(length), "0")
+
+    def setTool(self, tool: int | str) -> Any:
+        from pyfiji.ij1 import toolbar as _ij1_toolbar
+
+        return _ij1_toolbar.set_tool(tool)
+
+    def getToolName(self) -> str:
+        return str(_ij1_ij_mod.IJ.get_tool_name())
+
+    def makeRectangle(self, *args: Any) -> None:
+        if len(args) == 5 and isinstance(args[0], (ImagePlus, _ij1_ip.ImagePlus)):
+            img = unwrap(args[0])
+            x, y, width, height = args[1:]
+            from ij.gui import Roi
+
+            if width <= 0 or height < 0:
+                img.delete_roi()
+            else:
+                img.set_roi(
+                    unwrap(Roi(x, y, width, height)),
+                    not _ij1_interp.Interpreter.is_batch_mode(),
+                )
+            return
+        if len(args) != 4:
+            raise TypeError(f"IJ.makeRectangle takes 4 or 5 arguments, got {len(args)}")
+        x, y, width, height = args
         if any(isinstance(v, float) for v in (x, y, width, height)):
             from ij.gui import Roi
 

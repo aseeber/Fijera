@@ -64,6 +64,11 @@ not: a click on `Record...` builds this window and stops, so the row's mechanism
 window and naming anything behind it would have filed the row under something it reaches
 only afterwards.
 """
+from __future__ import annotations
+
+import ast
+import re
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
@@ -83,6 +88,93 @@ from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_frame import PlugInFrame
+
+#: Non-intrusive Layer-B export actions added in Wave 2 without altering IJ1's
+#: `Record:` combobox entries (`recorder.MODES`) or primary buttons (`recorder.BUTTONS`).
+EXPORT_FIJERA_PYTHON = "Export Fijera Python"
+EXPORT_PIPELINE_YAML = "Export Pipeline YAML"
+EXPORT_BUTTONS = (EXPORT_FIJERA_PYTHON, EXPORT_PIPELINE_YAML)
+
+_OPEN_RE = re.compile(r'^open\s*\(\s*("(?:\\.|[^"\\])*")\s*\)\s*;?$')
+_RUN_RE = re.compile(
+    r'^run\s*\(\s*("(?:\\.|[^"\\])*")(?:\s*,\s*("(?:\\.|[^"\\])*"))?\s*\)\s*;?$'
+)
+_SAVE_AS_RE = re.compile(
+    r'^saveAs\s*\(\s*("(?:\\.|[^"\\])*")\s*,\s*("(?:\\.|[^"\\])*")\s*\)\s*;?$'
+)
+
+
+def _unquote_macro_literal(raw: str) -> str:
+    """Decode a double-quoted ImageJ macro string literal safely."""
+    try:
+        return str(ast.literal_eval(raw))
+    except Exception:
+        return raw[1:-1]
+
+
+def _fallback_macro_to_pipeline_yaml(macro_code: str, name: str = "recorded_macro") -> str:
+    """Fallback Layer-B `--pipeline` YAML export when `macro_to_pipeline_yaml` is absent."""
+    from pyfiji.ext.pipeline import _dump_yaml_lines
+
+    steps: list[dict[str, object]] = []
+    step_idx = 0
+    for raw_line in macro_code.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("//"):
+            continue
+        step_idx += 1
+        sid = f"step_{step_idx}"
+        m_open = _OPEN_RE.match(line)
+        if m_open:
+            steps.append({
+                "id": sid,
+                "op": "open",
+                "params": {"path": _unquote_macro_literal(m_open.group(1))},
+            })
+            continue
+        m_run = _RUN_RE.match(line)
+        if m_run:
+            cmd = _unquote_macro_literal(m_run.group(1))
+            params: dict[str, object] = {"command": cmd}
+            if m_run.group(2) is not None:
+                params["options"] = _unquote_macro_literal(m_run.group(2))
+            steps.append({"id": sid, "op": "ij.run", "params": params})
+            continue
+        m_save = _SAVE_AS_RE.match(line)
+        if m_save:
+            steps.append({
+                "id": sid,
+                "op": "save",
+                "params": {
+                    "format": _unquote_macro_literal(m_save.group(1)).lower(),
+                    "path": _unquote_macro_literal(m_save.group(2)),
+                },
+            })
+            continue
+        steps.append({
+            "id": sid,
+            "op": "ij.macro",
+            "params": {"code": line},
+        })
+    if not steps:
+        steps.append({
+            "id": "step_1",
+            "op": "ij.macro",
+            "params": {"code": macro_code.strip() or "// empty macro"},
+        })
+    spec = {
+        "name": name or "recorded_macro",
+        "steps": steps,
+    }
+    return "\n".join(_dump_yaml_lines(spec)) + "\n"
+
+
+def _export_file_name(current_name: str, suffix: str) -> str:
+    """Replace any existing extension on `current_name` with `suffix` (e.g. `.py`, `.yaml`)."""
+    base = (current_name or "").strip() or "Macro"
+    dot = base.rfind(".")
+    stem = base[:dot] if dot > 0 else base
+    return stem + suffix
 
 
 class RecorderWindow(PlugInFrame):
@@ -169,9 +261,29 @@ class RecorderWindow(PlugInFrame):
         # Windows arm, so there is nothing to set.
         # `:93-104`'s `KeyAdapter` runs `runCode()` on Ctrl+R, bound below via `QShortcut`.
 
+        # -- Layer-B export bar (non-intrusive; leaves IJ1 `mode` & `buttons` intact) --
+        export_panel = QWidget(self)
+        export_row = QHBoxLayout(export_panel)
+        export_row.setContentsMargins(0, 0, 0, 0)
+        export_row.setSpacing(4)
+        export_row.addWidget(self._label("  Export:", export_panel))
+        self.export_buttons = {}
+        for label in EXPORT_BUTTONS:
+            button = QPushButton(label, export_panel)
+            button.setFont(ij_font(imagej.UI_FONT_SIZE))
+            button.clicked.connect(
+                lambda _checked=False, name=label: self.action_performed(name)
+            )
+            self.export_buttons[label] = button
+            export_row.addWidget(button)
+        export_row.addStretch(1)
+        self.last_exported = None
+        self.last_export_editor = None
+
         layout = QVBoxLayout(self)                               # :60, BorderLayout
         layout.addWidget(panel)                                  # :88, add("North", panel)
         layout.addWidget(self.text_area)                         # :92, add("Center", ...)
+        layout.addWidget(export_panel)
 
         self._run_shortcut = QShortcut(QKeySequence("Ctrl+R"), self)   # :93-104
         self._run_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -310,8 +422,66 @@ class RecorderWindow(PlugInFrame):
             self._create_macro()
         elif name == "Run":                                      # :887-888
             self._run_code()
+        elif name == EXPORT_FIJERA_PYTHON:
+            self.export_fijera_python()
+        elif name == EXPORT_PIPELINE_YAML:
+            self.export_pipeline_yaml()
         else:                                                    # :889-890
             recorder.show_help()
+
+    # -- Layer-B export helpers (lazy `pyfiji.ext.scripting` calls; ADR 0023) --
+    def to_fijera_python(self, macro_code: str | None = None) -> str:
+        """Translate recorded macro text to `fijera.api` Python via `pyfiji.ext.scripting`."""
+        from pyfiji.ext import scripting
+
+        code = self.text_area.toPlainText() if macro_code is None else macro_code
+        return scripting.macro_to_python(code)
+
+    def to_pipeline_yaml(self, macro_code: str | None = None) -> str:
+        """Translate recorded macro text to `--pipeline` YAML via `pyfiji.ext.scripting`."""
+        from pyfiji.ext import scripting
+
+        code = self.text_area.toPlainText() if macro_code is None else macro_code
+        converter = getattr(scripting, "macro_to_pipeline_yaml", None)
+        if callable(converter):
+            return str(converter(code))
+        stem = _export_file_name(self.file_name.text(), "").rstrip(".")
+        return _fallback_macro_to_pipeline_yaml(code, name=stem or "recorded_macro")
+
+    def _open_exported_in_editor(self, out_name: str, content: str):
+        """Open exported text in an Editor when `ij1.editor.show_listener` is wired."""
+        from pyfiji.ij1 import editor as ij1_editor
+
+        self.last_exported = (out_name, content)
+        self.last_export_editor = None
+        if ij1_editor.show_listener is None:
+            return None
+        ed = ij1_editor.open_editor(24, 80, 0, ij1_editor.get_options(out_name))
+        ed.create_macro(out_name, content)
+        self.last_export_editor = ed
+        return ed
+
+    def export_fijera_python(self) -> tuple[str, str] | None:
+        """Export recorded commands as `fijera.api` Python code (opening Editor if wired)."""
+        text = self.text_area.toPlainText()
+        if not text.strip():
+            IJ.error("Recorder", recorder.NOTHING_RECORDED)
+            return None
+        py_code = self.to_fijera_python(text)
+        out_name = _export_file_name(self.file_name.text(), ".py")
+        self._open_exported_in_editor(out_name, py_code)
+        return out_name, py_code
+
+    def export_pipeline_yaml(self) -> tuple[str, str] | None:
+        """Export recorded commands as a `--pipeline` YAML spec (opening Editor if wired)."""
+        text = self.text_area.toPlainText()
+        if not text.strip():
+            IJ.error("Recorder", recorder.NOTHING_RECORDED)
+            return None
+        yaml_text = self.to_pipeline_yaml(text)
+        out_name = _export_file_name(self.file_name.text(), ".yaml")
+        self._open_exported_in_editor(out_name, yaml_text)
+        return out_name, yaml_text
 
     def _create_macro(self):
         """`createMacro`'s widget half, Recorder.java:793, :798-799, :839.

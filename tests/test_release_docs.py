@@ -212,9 +212,11 @@ def test_release_notes_and_imagesc_announcement_draft():
         "169",
         "216",
         "231",
+        "233",
         "400",
         "428",
         "432",
+        "436",
         "423",
         "240/240",
         "154/240",
@@ -226,8 +228,11 @@ def test_release_notes_and_imagesc_announcement_draft():
         "395",
         "9,225",
         "9,384",
+        "9,776",
         "1217",
+        "1218",
         "1752",
+        "1753",
         "packaging/conda-recipe/meta.yaml",
     ):
         assert expected in v070_text, f"docs/releases/v0.7.0.md missing {expected!r}"
@@ -305,8 +310,8 @@ def test_readme_links_and_release_highlights():
 
     assert "Fijera" in readme
     assert "40-module" in readme
-    assert "231" in readme
-    assert "432" in readme
+    assert "233" in readme
+    assert "436" in readme
     assert "pip install fijera" in readme
     assert "--version" in readme
     assert "--batch-folder" in readme
@@ -344,23 +349,23 @@ def test_readme_links_and_release_highlights():
 
 
 def test_post_tiers13_docs_and_mkdocs_sync() -> None:
-    """mkdocs.yml, docs/index.md, docs/unbuilt-inventory.md, and handover.md match Wave 1 counts."""
+    """mkdocs.yml, docs/index.md, docs/unbuilt-inventory.md, and handover.md match Wave 2 counts."""
     mkdocs_text = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     assert "40-module cleanroom bioimaging API" in mkdocs_text
     assert "v0.7.0: releases/v0.7.0.md" in mkdocs_text
 
     index_text = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
-    for expected in ("40-module", "231", "432", "hpc-containers.md", "releases/v0.7.0.md"):
+    for expected in ("40-module", "233", "436", "hpc-containers.md", "releases/v0.7.0.md"):
         assert expected in index_text, f"docs/index.md missing {expected!r}"
     assert "33-module" not in index_text
     assert "169 public API" not in index_text
 
     inv_text = (ROOT / "docs" / "unbuilt-inventory.md").read_text(encoding="utf-8")
-    for expected in ("393", "395", "9,225", "9,384", "1217", "1749", "1752"):
+    for expected in ("393", "395", "9,225", "9,384", "9,776", "1217", "1218", "1749", "1752", "1753"):
         assert expected in inv_text, f"docs/unbuilt-inventory.md missing {expected!r}"
 
     handover_text = (ROOT / "docs" / "agents" / "handover.md").read_text(encoding="utf-8")
-    for expected in ("231", "432", "395", "9,384", "1217/1752/10"):
+    for expected in ("233", "436", "395", "9,776", "1218/1753/10"):
         assert expected in handover_text, f"docs/agents/handover.md missing {expected!r}"
 
 

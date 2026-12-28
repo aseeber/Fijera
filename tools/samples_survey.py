@@ -1050,7 +1050,14 @@ DECLINES = (
 #: modules via `ui/function_finder.py` and `ext/bioimaging_plugins.py`, `216 -> 231` API
 #: exports, pyramidal `.svs`/`.qptiff`/`.lsm`/`.ims`/`.h5` readers, lazy imports, Day-1 CLI,
 #: blocking CI `mypy`, Stage 30 Tier-1 CI `428 -> 432`, and 4 new `test_wave1_*.py` suites).
-TRACKED_BYTES = 72_262_658
+#:
+#: **Re-baselined at Wave 2 (`batch/wave2-improvements`, 2026-12-28)**. Growth from 72,262,658
+#: reflects Wave 2 Tracks 1–4 (`macro_to_python` `240/240` + `macro_to_pipeline_yaml` + SciJava
+#: `#@` + Bio-Formats `Ext.*`, Layer-A `EDM`/`MaximumFinder` speedups + `apply_tiled` disk sinks,
+#: interactive Canvas/Toolbar/ColorPicker/Recorder tools, `src/ij/` Jython idioms + `src/ij/text.py`
+#: + vector SVG figures [`231 -> 233` exports] + `ProvenanceRecorder.to_pipeline_yaml()`, Stage 31
+#: Tier-1 CI `432 -> 436`, and 4 new `test_wave2_*.py` suites).
+TRACKED_BYTES = 72_769_476
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

@@ -1180,7 +1180,7 @@ def test_cross_track_import_fijera_api_lazy_and_fast() -> None:
     assert warm_data["has_repro_before"] is False
     assert warm_data["qt"] == []
     assert warm_data["ij1_count"] <= 50, f"loaded {warm_data['ij1_count']} ij1 modules"
-    assert warm_data["all_count"] == 231
+    assert warm_data["all_count"] == 233  # Wave 2: +build_figure_svg, +export_figure (231 -> 233)
     assert warm_data["lazy_names"] == ["OpticalQCResult", "ProvenanceRecorder"]
     assert 0.0 < warm_data["elapsed_ms"] < 10_000.0
 

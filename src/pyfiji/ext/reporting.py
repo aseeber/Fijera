@@ -18,6 +18,10 @@ or matplotlib dependencies:
     renderer supporting `ImagePlus`, `CompositeImage`, `COLOR_RGB`, and multi-D arrays.
   * `build_channel_montage`: publication-ready `[Ch_0, ..., Merge]` channel montage builder
     with `"row"`/`"column"`/`"grid"` layouts and optional calibrated physical scale bar.
+  * `build_figure_svg` / `export_figure`: publication-grade zero-dependency vector SVG
+    (and raster PNG) multi-panel figure builder wrapping lossless PNG panels with bold
+    panel letters, channel titles, calibrated vector scale bars + text labels, optional
+    zoomed ROI inset box + callout panel, and vertical/horizontal LUT colorbars.
 """
 from __future__ import annotations
 
@@ -51,9 +55,11 @@ __all__ = [
     "QCPreview",
     "build_bids_sidecar",
     "build_channel_montage",
+    "build_figure_svg",
     "build_histogram_svg",
     "build_plate_heatmap_svg",
     "build_qc_montage",
+    "export_figure",
     "export_qc_report",
     "make_qc_preview",
     "render_composite_rgb",
@@ -1813,3 +1819,997 @@ def build_channel_montage(
         canvas[y0 : y0 + panel_h, x0 : x0 + panel_w] = panel
 
     return canvas
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def _parse_color_hex_and_rgb(color: str | Sequence[int | float]) -> tuple[str, tuple[int, int, int]]:
+    if isinstance(color, str):
+        stripped = color.strip()
+        if len(stripped) == 4 and stripped.startswith("#"):
+            try:
+                r = int(stripped[1] * 2, 16)
+                g = int(stripped[2] * 2, 16)
+                b = int(stripped[3] * 2, 16)
+                return _rgb_to_hex((r, g, b)), (r, g, b)
+            except ValueError as exc:
+                raise ValueError(f"Invalid hex color: {color!r}") from exc
+    rgb = _parse_rgb_color(color)
+    return _rgb_to_hex(rgb), rgb
+
+
+def _index_to_panel_letter(idx: int) -> str:
+    return _index_to_row_letters(idx)
+
+
+def _resolve_scale_bar_unit(src_imp: ImagePlus | None, scale_bar_unit: str | None) -> str:
+    if scale_bar_unit is not None:
+        cleaned = str(scale_bar_unit).strip()
+        return cleaned if cleaned else "px"
+    if src_imp is not None and src_imp.calibration is not None:
+        raw = str(src_imp.calibration.unit or "").strip()
+        if raw and raw.lower() not in ("pixel", "pixels", "px"):
+            if raw.lower() in ("micron", "microns", "micrometer", "micrometers"):
+                return "\u00b5m"
+            return raw
+    return "px"
+
+
+def _format_scale_bar_text(length: float, unit: str) -> str:
+    val_str = str(int(length)) if float(length).is_integer() and abs(length) < 1e9 else f"{length:g}"
+    return f"{val_str} {unit}"
+
+
+def _resolve_inset_rect(inset_roi: Any, panel_w: int, panel_h: int) -> tuple[int, int, int, int]:
+    """Resolve an ImageJ `Roi` or `(x, y, w, h)` tuple into a clamped pixel rect."""
+    candidate = getattr(inset_roi, "_inner", inset_roi)
+    if hasattr(candidate, "bounds_rect"):
+        rx, ry, rw, rh = (int(v) for v in candidate.bounds_rect())
+    elif isinstance(candidate, (tuple, list)) and len(candidate) == 4:
+        vals: list[int] = []
+        for item in candidate:
+            if isinstance(item, (bool, np.bool_)):
+                raise ValueError(f"inset_roi coordinates cannot be bool; got {inset_roi!r}")
+            fval = float(item)
+            if not math.isfinite(fval):
+                raise ValueError(f"inset_roi coordinates must be finite; got {inset_roi!r}")
+            vals.append(int(round(fval)))
+        rx, ry, rw, rh = vals
+    else:
+        raise TypeError(
+            "inset_roi must be a Roi or a 4-tuple (x, y, w, h); "
+            f"got {type(inset_roi).__name__}"
+        )
+
+    if rw < 1 or rh < 1:
+        raise ValueError(f"inset_roi width and height must be >= 1; got {(rx, ry, rw, rh)!r}")
+    x0 = max(0, rx)
+    y0 = max(0, ry)
+    x1 = min(panel_w, rx + rw)
+    y1 = min(panel_h, ry + rh)
+    if x1 <= x0 or y1 <= y0:
+        raise ValueError(
+            f"inset_roi {(rx, ry, rw, rh)!r} does not intersect panel size {(panel_w, panel_h)!r}"
+        )
+    return x0, y0, x1 - x0, y1 - y0
+
+
+def _resolve_channel_range_and_palette(
+    plane: np.ndarray,
+    ch_idx: int,
+    *,
+    is_rgb: bool,
+    src_imp: ImagePlus | None,
+    total_c: int,
+    explicit_color: str | tuple[int, int, int] | None,
+    explicit_range: tuple[float, float] | None,
+    percentiles: tuple[float, float] | None,
+    split_grayscale: bool,
+) -> tuple[np.ndarray, tuple[float, float]]:
+    if split_grayscale:
+        palette = _palette_from_rgb((255, 255, 255))
+    elif explicit_color is not None:
+        palette = _palette_from_rgb(_parse_rgb_color(explicit_color))
+    elif is_rgb:
+        palette = _palette_from_rgb(_DEFAULT_CHANNEL_COLORS[ch_idx % len(_DEFAULT_CHANNEL_COLORS)])
+    elif src_imp is not None and len(src_imp.luts) > ch_idx and (
+        src_imp.composite or total_c == 1 or any(not lut.is_default() for lut in src_imp.luts)
+    ):
+        palette = np.asarray(src_imp.luts[ch_idx].palette, dtype=np.uint8)
+    elif total_c == 1:
+        palette = _palette_from_rgb((255, 255, 255))
+    else:
+        palette = _palette_from_rgb(_DEFAULT_CHANNEL_COLORS[ch_idx % len(_DEFAULT_CHANNEL_COLORS)])
+
+    finite_mask = np.isfinite(plane)
+    if explicit_range is not None:
+        lo_v, hi_v = float(explicit_range[0]), float(explicit_range[1])
+    elif percentiles is not None and np.any(finite_mask):
+        q_lo, q_hi = np.percentile(plane[finite_mask], [float(percentiles[0]), float(percentiles[1])])
+        lo_v, hi_v = float(q_lo), float(q_hi)
+    elif (
+        not is_rgb
+        and src_imp is not None
+        and len(src_imp.luts) > ch_idx
+        and src_imp.luts[ch_idx].is_set
+        and math.isfinite(float(src_imp.luts[ch_idx].min))
+        and math.isfinite(float(src_imp.luts[ch_idx].max))
+        and float(src_imp.luts[ch_idx].max) > float(src_imp.luts[ch_idx].min)
+    ):
+        lo_v, hi_v = float(src_imp.luts[ch_idx].min), float(src_imp.luts[ch_idx].max)
+    elif is_rgb:
+        lo_v, hi_v = 0.0, 255.0
+    elif np.any(finite_mask):
+        finite_vals = plane[finite_mask]
+        lo_v, hi_v = float(np.min(finite_vals)), float(np.max(finite_vals))
+    else:
+        lo_v, hi_v = 0.0, 1.0
+    return palette, (lo_v, hi_v)
+
+
+def _is_custom_panel_sequence(obj: Any) -> bool:
+    return isinstance(obj, Sequence) and not isinstance(
+        obj, (str, bytes, bytearray, np.ndarray, ImagePlus)
+    )
+
+
+def _prepare_figure_panels(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    include_merge: bool,
+    split_grayscale: bool,
+    channels: Sequence[int] | None,
+    colors: Sequence[str | tuple[int, int, int]] | None,
+    display_ranges: Sequence[tuple[float, float]] | None,
+    percentiles: tuple[float, float] | None,
+    z_projection: str | None,
+    slice_z: int,
+    frame_t: int,
+) -> tuple[list[np.ndarray], list[str], np.ndarray, tuple[float, float], ImagePlus | None]:
+    """Render panel RGB arrays, default titles, reference LUT palette, range, and source `ImagePlus`."""
+    if _is_custom_panel_sequence(imp):
+        entries = list(imp)
+        if not entries:
+            raise ValueError("Panel sequence must contain at least one panel")
+        panels: list[np.ndarray] = []
+        titles: list[str] = []
+        src_imp: ImagePlus | None = None
+        ref_palette = _palette_from_rgb((255, 255, 255))
+        ref_range = (0.0, 255.0)
+        colors_list = list(colors) if colors is not None else None
+        ranges_list = list(display_ranges) if display_ranges is not None else None
+        if colors_list is not None and len(colors_list) != len(entries):
+            raise ValueError(
+                f"colors length ({len(colors_list)}) must match panel count ({len(entries)})"
+            )
+        if ranges_list is not None and len(ranges_list) != len(entries):
+            raise ValueError(
+                f"display_ranges length ({len(ranges_list)}) must match panel count ({len(entries)})"
+            )
+
+        for idx, entry in enumerate(entries):
+            if isinstance(entry, tuple) and len(entry) == 2 and isinstance(entry[0], str):
+                p_title, raw_img = entry[0], entry[1]
+            else:
+                raw_img = entry
+                if isinstance(raw_img, ImagePlus):
+                    p_title = str(raw_img.title or f"Panel {idx + 1}")
+                else:
+                    p_title = f"Panel {idx + 1}"
+
+            raw_img = getattr(raw_img, "_inner", raw_img)
+            if isinstance(raw_img, ImagePlus) and src_imp is None:
+                src_imp = raw_img
+
+            p_color = [colors_list[idx]] if colors_list is not None else None
+            p_range = [ranges_list[idx]] if ranges_list is not None else None
+            if (
+                isinstance(raw_img, np.ndarray)
+                and raw_img.ndim == 3
+                and raw_img.shape[2] == 3
+                and raw_img.dtype == np.uint8
+                and p_color is None
+                and p_range is None
+                and percentiles is None
+                and z_projection is None
+            ):
+                rgb = raw_img.copy()
+                if idx == 0:
+                    ref_range = (float(np.min(rgb)), float(np.max(rgb)))
+            else:
+                rgb = render_composite_rgb(
+                    raw_img,
+                    channels=channels,
+                    colors=p_color,
+                    display_ranges=p_range,
+                    percentiles=percentiles,
+                    z_projection=z_projection,
+                    slice_z=slice_z,
+                    frame_t=frame_t,
+                )
+                if idx == 0:
+                    planes0, total0, sel0, is_rgb0, simp0 = _extract_composite_inputs(
+                        raw_img,
+                        channels=channels,
+                        z_projection=z_projection,
+                        slice_z=slice_z,
+                        frame_t=frame_t,
+                    )
+                    ref_palette, ref_range = _resolve_channel_range_and_palette(
+                        planes0[0],
+                        sel0[0],
+                        is_rgb=is_rgb0,
+                        src_imp=simp0,
+                        total_c=total0,
+                        explicit_color=colors_list[0] if colors_list is not None else None,
+                        explicit_range=ranges_list[0] if ranges_list is not None else None,
+                        percentiles=percentiles,
+                        split_grayscale=split_grayscale,
+                    )
+            panels.append(rgb)
+            titles.append(p_title)
+        return panels, titles, ref_palette, ref_range, src_imp
+
+    target = getattr(imp, "_inner", imp)
+    planes, total_c, sel_channels, is_rgb, src_imp = _extract_composite_inputs(
+        target,
+        channels=channels,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+    n_sel = len(sel_channels)
+    colors_list = list(colors) if colors is not None else None
+    if colors_list is not None and len(colors_list) != n_sel:
+        raise ValueError(
+            f"colors length ({len(colors_list)}) must match selected channels ({n_sel})"
+        )
+    ranges_list = list(display_ranges) if display_ranges is not None else None
+    if ranges_list is not None and len(ranges_list) != n_sel:
+        raise ValueError(
+            f"display_ranges length ({len(ranges_list)}) must match selected channels ({n_sel})"
+        )
+
+    imp_ch_names = _resolve_imp_channels(src_imp) if src_imp is not None else []
+    panels = []
+    titles = []
+    for idx, ch in enumerate(sel_channels):
+        ch_colors: Sequence[str | tuple[int, int, int]] | None
+        if split_grayscale:
+            ch_colors = [(255, 255, 255)]
+        elif colors_list is not None:
+            ch_colors = [colors_list[idx]]
+        else:
+            ch_colors = None
+        ch_ranges = [ranges_list[idx]] if ranges_list is not None else None
+        panel = render_composite_rgb(
+            target,
+            channels=[ch],
+            colors=ch_colors,
+            display_ranges=ch_ranges,
+            percentiles=percentiles,
+            z_projection=z_projection,
+            slice_z=slice_z,
+            frame_t=frame_t,
+        )
+        panels.append(panel)
+        if ch < len(imp_ch_names):
+            titles.append(imp_ch_names[ch])
+        else:
+            titles.append(f"Channel {ch + 1}")
+
+    if include_merge and n_sel > 1:
+        merge_panel = render_composite_rgb(
+            target,
+            channels=sel_channels,
+            colors=colors_list,
+            display_ranges=ranges_list,
+            percentiles=percentiles,
+            z_projection=z_projection,
+            slice_z=slice_z,
+            frame_t=frame_t,
+        )
+        panels.append(merge_panel)
+        titles.append("Merge")
+
+    ref_palette, ref_range = _resolve_channel_range_and_palette(
+        planes[0],
+        sel_channels[0],
+        is_rgb=is_rgb,
+        src_imp=src_imp,
+        total_c=total_c,
+        explicit_color=colors_list[0] if colors_list is not None else None,
+        explicit_range=ranges_list[0] if ranges_list is not None else None,
+        percentiles=percentiles,
+        split_grayscale=split_grayscale,
+    )
+    return panels, titles, ref_palette, ref_range, src_imp
+
+
+def _resolve_panel_index(index: int, count: int, name: str) -> int:
+    idx = _validate_int_arg(index, name)
+    resolved = idx + count if idx < 0 else idx
+    if resolved < 0 or resolved >= count:
+        raise IndexError(f"{name}={index} out of range for {count} panels")
+    return resolved
+
+
+def _normalize_colorbar_mode(colorbar: bool | str) -> str | None:
+    if isinstance(colorbar, (bool, np.bool_)):
+        return "vertical" if bool(colorbar) else None
+    if isinstance(colorbar, str):
+        low = colorbar.strip().lower()
+        if low in ("", "none", "false", "off"):
+            return None
+        if low in ("vertical", "v", "right"):
+            return "vertical"
+        if low in ("horizontal", "h", "bottom"):
+            return "horizontal"
+    raise ValueError(
+        f"colorbar must be False, True, 'vertical', or 'horizontal'; got {colorbar!r}"
+    )
+
+
+def build_figure_svg(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    include_merge: bool = True,
+    split_grayscale: bool = False,
+    layout: str = "row",
+    panel_width_px: int = 256,
+    gap_px: int = 12,
+    margin_px: int = 16,
+    background: str | tuple[int, int, int] = "#ffffff",
+    text_color: str | tuple[int, int, int] = "#111111",
+    font_family: str = "Arial, Helvetica, sans-serif",
+    panel_labels: Sequence[str] | bool | None = True,
+    channel_titles: Sequence[str] | bool | None = True,
+    title: str | None = None,
+    scale_bar_length: float | None = None,
+    pixel_size: float | None = None,
+    scale_bar_unit: str | None = None,
+    scale_bar_color: str | tuple[int, int, int] = "#ffffff",
+    scale_bar_height_px: float = 4.0,
+    scale_bar_panel: int = -1,
+    inset_roi: Any | None = None,
+    inset_panel: int = -1,
+    inset_zoom: float = 2.5,
+    inset_color: str | tuple[int, int, int] = "#ffd166",
+    colorbar: bool | str = False,
+    colorbar_label: str | None = None,
+    colorbar_range: tuple[float, float] | None = None,
+    colorbar_color: str | tuple[int, int, int] | None = None,
+    channels: Sequence[int] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    percentiles: tuple[float, float] | None = None,
+    z_projection: str | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+) -> str:
+    """Build a publication-grade vector SVG figure wrapping lossless base64 PNG panels.
+
+    Supports multi-channel `[Ch_0, ..., Merge]` or custom panel sequences arranged in
+    `"row"`, `"column"`, or `"grid"` layout, with bold panel letters (`A`, `B`, `C`, ...),
+    per-panel channel titles, calibrated vector scale bar + text label, optional zoomed
+    ROI inset highlight box + callout panel, and vertical/horizontal LUT colorbar.
+    """
+    if layout not in _VALID_MONTAGE_LAYOUTS:
+        raise ValueError(f"layout must be one of {_VALID_MONTAGE_LAYOUTS}; got {layout!r}")
+    p_width = _validate_int_arg(panel_width_px, "panel_width_px")
+    if p_width < 16:
+        raise ValueError(f"panel_width_px must be >= 16; got {panel_width_px!r}")
+    gap_i = _validate_int_arg(gap_px, "gap_px")
+    if gap_i < 0:
+        raise ValueError(f"gap_px must be >= 0; got {gap_px!r}")
+    margin_i = _validate_int_arg(margin_px, "margin_px")
+    if margin_i < 0:
+        raise ValueError(f"margin_px must be >= 0; got {margin_px!r}")
+
+    bg_hex, _ = _parse_color_hex_and_rgb(background)
+    txt_hex, _ = _parse_color_hex_and_rgb(text_color)
+    sb_hex, _ = _parse_color_hex_and_rgb(scale_bar_color)
+    inset_hex, _ = _parse_color_hex_and_rgb(inset_color)
+    sb_h = _validate_pos_float_arg(scale_bar_height_px, "scale_bar_height_px")
+    bar_len = (
+        _validate_pos_float_arg(scale_bar_length, "scale_bar_length")
+        if scale_bar_length is not None
+        else None
+    )
+    px_override = (
+        _validate_pos_float_arg(pixel_size, "pixel_size") if pixel_size is not None else None
+    )
+    zoom_val = _validate_pos_float_arg(inset_zoom, "inset_zoom")
+    cb_mode = _normalize_colorbar_mode(colorbar)
+
+    panels, default_titles, ref_palette, ref_range, src_imp = _prepare_figure_panels(
+        imp,
+        include_merge=include_merge,
+        split_grayscale=split_grayscale,
+        channels=channels,
+        colors=colors,
+        display_ranges=display_ranges,
+        percentiles=percentiles,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+    n_base_panels = len(panels)
+
+    inset_overlay: tuple[int, int, int, int, int, int, int] | None = None
+    inset_callout_idx: int | None = None
+    if inset_roi is not None:
+        target_idx = _resolve_panel_index(inset_panel, n_base_panels, "inset_panel")
+        target_h, target_w, _ = panels[target_idx].shape
+        rx, ry, rw, rh = _resolve_inset_rect(inset_roi, target_w, target_h)
+        crop_rgb = panels[target_idx][ry : ry + rh, rx : rx + rw].copy()
+        panels.append(crop_rgb)
+        default_titles.append(f"Inset ({zoom_val:g}x)")
+        inset_overlay = (target_idx, rx, ry, rw, rh, target_w, target_h)
+        inset_callout_idx = len(panels) - 1
+
+    n_panels = len(panels)
+
+    # Panel letters (`A`, `B`, `C`, ... or custom list).
+    resolved_letters: list[str] | None
+    if panel_labels is False or panel_labels is None:
+        resolved_letters = None
+    elif panel_labels is True:
+        resolved_letters = [_index_to_panel_letter(i) for i in range(n_panels)]
+    elif isinstance(panel_labels, Sequence) and not isinstance(panel_labels, (str, bytes)):
+        resolved_letters = [str(x) for x in panel_labels]
+        if len(resolved_letters) != n_panels:
+            raise ValueError(
+                f"panel_labels length ({len(resolved_letters)}) must match panel count ({n_panels})"
+            )
+    else:
+        raise TypeError(f"panel_labels must be bool, None, or sequence of strings; got {panel_labels!r}")
+
+    # Per-panel channel titles.
+    resolved_titles: list[str] | None
+    if channel_titles is False or channel_titles is None:
+        resolved_titles = None
+    elif channel_titles is True:
+        resolved_titles = list(default_titles)
+    elif isinstance(channel_titles, Sequence) and not isinstance(channel_titles, (str, bytes)):
+        custom_t = [str(x) for x in channel_titles]
+        if inset_callout_idx is not None and len(custom_t) == n_base_panels:
+            custom_t.append(default_titles[-1])
+        if len(custom_t) != n_panels:
+            raise ValueError(
+                f"channel_titles length ({len(custom_t)}) must match panel count ({n_panels})"
+            )
+        resolved_titles = custom_t
+    else:
+        raise TypeError(
+            f"channel_titles must be bool, None, or sequence of strings; got {channel_titles!r}"
+        )
+
+    # Resolve calibrated scale bar dimensions before layout emission.
+    sb_target_idx: int | None = None
+    sb_frac_w = 0.0
+    sb_text = ""
+    if bar_len is not None:
+        sb_target_idx = (
+            _resolve_panel_index(scale_bar_panel, n_base_panels, "scale_bar_panel")
+            if scale_bar_panel < 0
+            else _resolve_panel_index(scale_bar_panel, n_panels, "scale_bar_panel")
+        )
+        _sb_src_h, sb_src_w, _ = panels[sb_target_idx].shape
+        if px_override is not None:
+            eff_px = px_override
+        elif (
+            src_imp is not None
+            and src_imp.calibration is not None
+            and math.isfinite(float(src_imp.calibration.pixel_width))
+            and float(src_imp.calibration.pixel_width) > 0.0
+        ):
+            eff_px = float(src_imp.calibration.pixel_width)
+        else:
+            eff_px = 1.0
+        ratio = bar_len / eff_px
+        if not math.isfinite(ratio) or ratio <= 0.0:
+            raise ValueError(f"Scale bar ratio {bar_len!r} / {eff_px!r} is invalid")
+        if ratio > float(sb_src_w):
+            raise ValueError(
+                f"Scale bar width ({ratio:.2f} px) exceeds panel width ({sb_src_w} px)"
+            )
+        sb_frac_w = ratio / float(sb_src_w)
+        sb_unit = _resolve_scale_bar_unit(src_imp, scale_bar_unit)
+        sb_text = _format_scale_bar_text(bar_len, sb_unit)
+
+    # Colorbar palette & range.
+    cb_palette = ref_palette
+    if colorbar_color is not None:
+        cb_palette = _palette_from_rgb(_parse_rgb_color(colorbar_color))
+    if colorbar_range is not None:
+        if (
+            isinstance(colorbar_range, (str, bytes))
+            or not isinstance(colorbar_range, (Sequence, np.ndarray))
+            or len(colorbar_range) != 2
+        ):
+            raise ValueError(f"colorbar_range must be a (lo, hi) 2-tuple; got {colorbar_range!r}")
+        c_lo, c_hi = float(colorbar_range[0]), float(colorbar_range[1])
+        if not (math.isfinite(c_lo) and math.isfinite(c_hi)) or c_hi < c_lo:
+            raise ValueError(f"Invalid colorbar_range {(c_lo, c_hi)!r}; require finite lo <= hi")
+        cb_min, cb_max = c_lo, c_hi
+    else:
+        cb_min, cb_max = ref_range
+
+    # Layout grid dimensions.
+    if layout == "row":
+        n_rows, n_cols = 1, n_panels
+    elif layout == "column":
+        n_rows, n_cols = n_panels, 1
+    else:
+        n_cols = math.ceil(math.sqrt(n_panels))
+        n_rows = math.ceil(n_panels / n_cols)
+
+    disp_sizes: list[tuple[float, float]] = []
+    for p in panels:
+        ph, pw, _ = p.shape
+        disp_h = max(16.0, round(float(p_width) * float(ph) / float(pw), 2))
+        disp_sizes.append((float(p_width), disp_h))
+
+    cell_w = float(p_width)
+    cell_img_h = max(dh for _, dh in disp_sizes)
+    header_h = 22.0 if (resolved_letters is not None or resolved_titles is not None) else 0.0
+    cell_total_h = header_h + cell_img_h
+    fig_title_h = 28.0 if (title is not None and str(title).strip()) else 0.0
+
+    grid_w = n_cols * cell_w + max(0, n_cols - 1) * float(gap_i)
+    grid_h = n_rows * cell_total_h + max(0, n_rows - 1) * float(gap_i)
+
+    cb_right_w = 72.0 if cb_mode == "vertical" else 0.0
+    cb_bottom_h = 52.0 if cb_mode == "horizontal" else 0.0
+
+    svg_w = 2.0 * float(margin_i) + grid_w + cb_right_w
+    svg_h = 2.0 * float(margin_i) + fig_title_h + grid_h + cb_bottom_h
+
+    esc_font = html.escape(str(font_family), quote=True)
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w:.1f}" height="{svg_h:.1f}" '
+        f'viewBox="0 0 {svg_w:.1f} {svg_h:.1f}" role="img">',
+    ]
+
+    if cb_mode is not None:
+        grad_attrs = (
+            'x1="0%" y1="100%" x2="0%" y2="0%"'
+            if cb_mode == "vertical"
+            else 'x1="0%" y1="0%" x2="100%" y2="0%"'
+        )
+        n_stops = 16
+        stop_elems: list[str] = []
+        for s_idx in range(n_stops):
+            frac = float(s_idx) / float(n_stops - 1)
+            lut_i = int(round(frac * (len(cb_palette) - 1)))
+            r_c, g_c, b_c = (int(cb_palette[lut_i, 0]), int(cb_palette[lut_i, 1]), int(cb_palette[lut_i, 2]))
+            stop_elems.append(
+                f'<stop offset="{frac * 100.0:.2f}%" stop-color="#{r_c:02x}{g_c:02x}{b_c:02x}" />'
+            )
+        parts.append(
+            f'<defs><linearGradient id="figure-colorbar-grad" {grad_attrs}>'
+            + "".join(stop_elems)
+            + "</linearGradient></defs>"
+        )
+
+    parts.append(
+        f'<rect class="figure-bg" x="0" y="0" width="{svg_w:.1f}" height="{svg_h:.1f}" fill="{bg_hex}" />'
+    )
+
+    if fig_title_h > 0.0 and title is not None:
+        esc_title = html.escape(str(title).strip(), quote=True)
+        parts.append(
+            f'<text class="figure-title" x="{margin_i:.1f}" y="{margin_i + 18.0:.1f}" '
+            f'fill="{txt_hex}" font-family="{esc_font}" font-size="16" font-weight="700">'
+            f"{esc_title}</text>"
+        )
+
+    grid_x0 = float(margin_i)
+    grid_y0 = float(margin_i) + fig_title_h
+
+    for idx, panel_rgb in enumerate(panels):
+        row, col = divmod(idx, n_cols)
+        px0 = grid_x0 + col * (cell_w + float(gap_i))
+        py0 = grid_y0 + row * (cell_total_h + float(gap_i))
+        img_x = px0
+        img_y = py0 + header_h
+        disp_w, disp_h = disp_sizes[idx]
+        img_y_centered = img_y + 0.5 * (cell_img_h - disp_h)
+
+        parts.append(f'<g class="figure-panel" data-panel-index="{idx}">')
+
+        if header_h > 0.0:
+            baseline_y = py0 + header_h - 6.0
+            if resolved_letters is not None:
+                esc_letter = html.escape(resolved_letters[idx], quote=True)
+                parts.append(
+                    f'<text class="figure-panel-label" x="{px0:.1f}" y="{baseline_y:.1f}" '
+                    f'fill="{txt_hex}" font-family="{esc_font}" font-size="14" font-weight="700">'
+                    f"{esc_letter}</text>"
+                )
+            if resolved_titles is not None:
+                esc_ch = html.escape(resolved_titles[idx], quote=True)
+                title_x = px0 + (cell_w * 0.5)
+                parts.append(
+                    f'<text class="figure-panel-title" x="{title_x:.1f}" y="{baseline_y:.1f}" '
+                    f'text-anchor="middle" fill="{txt_hex}" font-family="{esc_font}" '
+                    f'font-size="12" font-weight="600">{esc_ch}</text>'
+                )
+
+        png_b64 = base64.b64encode(_encode_png_bytes(panel_rgb)).decode("ascii")
+        parts.append(
+            f'<image class="figure-panel-image" x="{img_x:.2f}" y="{img_y_centered:.2f}" '
+            f'width="{disp_w:.2f}" height="{disp_h:.2f}" '
+            f'href="data:image/png;base64,{png_b64}" '
+            'preserveAspectRatio="none" style="image-rendering:pixelated" />'
+        )
+
+        if idx == inset_callout_idx:
+            parts.append(
+                f'<rect class="figure-inset-callout" x="{img_x:.2f}" y="{img_y_centered:.2f}" '
+                f'width="{disp_w:.2f}" height="{disp_h:.2f}" fill="none" '
+                f'stroke="{inset_hex}" stroke-width="2" />'
+            )
+        else:
+            parts.append(
+                f'<rect class="figure-panel-frame" x="{img_x:.2f}" y="{img_y_centered:.2f}" '
+                f'width="{disp_w:.2f}" height="{disp_h:.2f}" fill="none" '
+                'stroke="#333333" stroke-width="0.75" stroke-opacity="0.35" />'
+            )
+
+        if inset_overlay is not None and inset_overlay[0] == idx:
+            _, rx, ry, rw, rh, src_w, src_h = inset_overlay
+            sx = disp_w / float(src_w)
+            sy = disp_h / float(src_h)
+            bx = img_x + float(rx) * sx
+            by = img_y_centered + float(ry) * sy
+            bw = float(rw) * sx
+            bh = float(rh) * sy
+            parts.append(
+                f'<rect class="figure-inset-box" x="{bx:.2f}" y="{by:.2f}" '
+                f'width="{bw:.2f}" height="{bh:.2f}" fill="none" '
+                f'stroke="{inset_hex}" stroke-width="1.5" stroke-dasharray="4,2" />'
+            )
+
+        if sb_target_idx is not None and idx == sb_target_idx:
+            sb_svg_w = max(2.0, sb_frac_w * disp_w)
+            pad_sb = max(6.0, min(14.0, disp_w * 0.05))
+            sb_x = img_x + disp_w - pad_sb - sb_svg_w
+            sb_y = img_y_centered + disp_h - pad_sb - sb_h
+            sb_cx = sb_x + 0.5 * sb_svg_w
+            sb_ty = sb_y - 4.0
+            esc_sb = html.escape(sb_text, quote=True)
+            parts.append(
+                '<g class="figure-scale-bar-group">'
+                f'<rect class="figure-scale-bar" x="{sb_x:.2f}" y="{sb_y:.2f}" '
+                f'width="{sb_svg_w:.2f}" height="{sb_h:.2f}" fill="{sb_hex}" />'
+                f'<text class="figure-scale-bar-label" x="{sb_cx:.2f}" y="{sb_ty:.2f}" '
+                f'text-anchor="middle" fill="{sb_hex}" font-family="{esc_font}" '
+                f'font-size="11" font-weight="600" paint-order="stroke" '
+                f'stroke="#000000" stroke-width="2" stroke-opacity="0.55">{esc_sb}</text>'
+                "</g>"
+            )
+
+        parts.append("</g>")
+
+    if cb_mode == "vertical":
+        cb_x = grid_x0 + grid_w + 16.0
+        cb_y = grid_y0 + header_h
+        cb_w = 14.0
+        cb_h = max(24.0, grid_h - header_h)
+        min_lbl = html.escape(_format_stat(cb_min), quote=True)
+        max_lbl = html.escape(_format_stat(cb_max), quote=True)
+        parts.append('<g class="figure-colorbar" data-orientation="vertical">')
+        parts.append(
+            f'<rect class="figure-colorbar-bar" x="{cb_x:.2f}" y="{cb_y:.2f}" '
+            f'width="{cb_w:.2f}" height="{cb_h:.2f}" fill="url(#figure-colorbar-grad)" '
+            f'stroke="{txt_hex}" stroke-width="0.75" />'
+        )
+        parts.append(
+            f'<line class="figure-colorbar-tick" x1="{cb_x + cb_w:.2f}" y1="{cb_y:.2f}" '
+            f'x2="{cb_x + cb_w + 4.0:.2f}" y2="{cb_y:.2f}" stroke="{txt_hex}" stroke-width="0.9" />'
+        )
+        parts.append(
+            f'<text class="figure-colorbar-tick-label" x="{cb_x + cb_w + 6.0:.2f}" y="{cb_y + 4.0:.2f}" '
+            f'fill="{txt_hex}" font-family="{esc_font}" font-size="10">{max_lbl}</text>'
+        )
+        parts.append(
+            f'<line class="figure-colorbar-tick" x1="{cb_x + cb_w:.2f}" y1="{cb_y + cb_h:.2f}" '
+            f'x2="{cb_x + cb_w + 4.0:.2f}" y2="{cb_y + cb_h:.2f}" stroke="{txt_hex}" stroke-width="0.9" />'
+        )
+        parts.append(
+            f'<text class="figure-colorbar-tick-label" x="{cb_x + cb_w + 6.0:.2f}" y="{cb_y + cb_h + 3.0:.2f}" '
+            f'fill="{txt_hex}" font-family="{esc_font}" font-size="10">{min_lbl}</text>'
+        )
+        if colorbar_label:
+            esc_cbl = html.escape(str(colorbar_label), quote=True)
+            lx = cb_x + cb_w + 44.0
+            ly = cb_y + 0.5 * cb_h
+            parts.append(
+                f'<text class="figure-colorbar-title" x="{lx:.2f}" y="{ly:.2f}" '
+                f'text-anchor="middle" fill="{txt_hex}" font-family="{esc_font}" font-size="10" '
+                f'transform="rotate(-90 {lx:.2f} {ly:.2f})">{esc_cbl}</text>'
+            )
+        parts.append("</g>")
+    elif cb_mode == "horizontal":
+        cb_w = max(48.0, min(grid_w, 240.0))
+        cb_x = grid_x0 + 0.5 * (grid_w - cb_w)
+        cb_y = grid_y0 + grid_h + 14.0
+        cb_h = 12.0
+        min_lbl = html.escape(_format_stat(cb_min), quote=True)
+        max_lbl = html.escape(_format_stat(cb_max), quote=True)
+        parts.append('<g class="figure-colorbar" data-orientation="horizontal">')
+        parts.append(
+            f'<rect class="figure-colorbar-bar" x="{cb_x:.2f}" y="{cb_y:.2f}" '
+            f'width="{cb_w:.2f}" height="{cb_h:.2f}" fill="url(#figure-colorbar-grad)" '
+            f'stroke="{txt_hex}" stroke-width="0.75" />'
+        )
+        parts.append(
+            f'<line class="figure-colorbar-tick" x1="{cb_x:.2f}" y1="{cb_y + cb_h:.2f}" '
+            f'x2="{cb_x:.2f}" y2="{cb_y + cb_h + 4.0:.2f}" stroke="{txt_hex}" stroke-width="0.9" />'
+        )
+        parts.append(
+            f'<text class="figure-colorbar-tick-label" x="{cb_x:.2f}" y="{cb_y + cb_h + 14.0:.2f}" '
+            f'text-anchor="start" fill="{txt_hex}" font-family="{esc_font}" font-size="10">{min_lbl}</text>'
+        )
+        parts.append(
+            f'<line class="figure-colorbar-tick" x1="{cb_x + cb_w:.2f}" y1="{cb_y + cb_h:.2f}" '
+            f'x2="{cb_x + cb_w:.2f}" y2="{cb_y + cb_h + 4.0:.2f}" stroke="{txt_hex}" stroke-width="0.9" />'
+        )
+        parts.append(
+            f'<text class="figure-colorbar-tick-label" x="{cb_x + cb_w:.2f}" y="{cb_y + cb_h + 14.0:.2f}" '
+            f'text-anchor="end" fill="{txt_hex}" font-family="{esc_font}" font-size="10">{max_lbl}</text>'
+        )
+        if colorbar_label:
+            esc_cbl = html.escape(str(colorbar_label), quote=True)
+            parts.append(
+                f'<text class="figure-colorbar-title" x="{cb_x + 0.5 * cb_w:.2f}" '
+                f'y="{cb_y + cb_h + 28.0:.2f}" text-anchor="middle" fill="{txt_hex}" '
+                f'font-family="{esc_font}" font-size="10">{esc_cbl}</text>'
+            )
+        parts.append("</g>")
+
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+def _render_figure_raster(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    include_merge: bool = True,
+    split_grayscale: bool = False,
+    layout: str = "row",
+    panel_width_px: int | None = None,
+    gap_px: int = 8,
+    margin_px: int = 8,
+    background: str | tuple[int, int, int] = "#ffffff",
+    scale_bar_length: float | None = None,
+    pixel_size: float | None = None,
+    scale_bar_color: str | tuple[int, int, int] = "#ffffff",
+    scale_bar_height_px: float = 4.0,
+    scale_bar_panel: int = -1,
+    inset_roi: Any | None = None,
+    inset_panel: int = -1,
+    inset_color: str | tuple[int, int, int] = "#ffd166",
+    colorbar: bool | str = False,
+    colorbar_color: str | tuple[int, int, int] | None = None,
+    channels: Sequence[int] | None = None,
+    colors: Sequence[str | tuple[int, int, int]] | None = None,
+    display_ranges: Sequence[tuple[float, float]] | None = None,
+    percentiles: tuple[float, float] | None = None,
+    z_projection: str | None = None,
+    slice_z: int = 0,
+    frame_t: int = 0,
+) -> np.ndarray:
+    """Render a raster `(H, W, 3)` `uint8` figure for PNG export without external deps."""
+    if layout not in _VALID_MONTAGE_LAYOUTS:
+        raise ValueError(f"layout must be one of {_VALID_MONTAGE_LAYOUTS}; got {layout!r}")
+    gap_i = _validate_int_arg(gap_px, "gap_px")
+    if gap_i < 0:
+        raise ValueError(f"gap_px must be >= 0; got {gap_px!r}")
+    margin_i = _validate_int_arg(margin_px, "margin_px")
+    if margin_i < 0:
+        raise ValueError(f"margin_px must be >= 0; got {margin_px!r}")
+    _, bg_rgb = _parse_color_hex_and_rgb(background)
+    _, sb_rgb = _parse_color_hex_and_rgb(scale_bar_color)
+    _, inset_rgb = _parse_color_hex_and_rgb(inset_color)
+    sb_h = max(1, int(round(_validate_pos_float_arg(scale_bar_height_px, "scale_bar_height_px"))))
+    bar_len = (
+        _validate_pos_float_arg(scale_bar_length, "scale_bar_length")
+        if scale_bar_length is not None
+        else None
+    )
+    px_override = (
+        _validate_pos_float_arg(pixel_size, "pixel_size") if pixel_size is not None else None
+    )
+    cb_mode = _normalize_colorbar_mode(colorbar)
+
+    panels, _, ref_palette, _, src_imp = _prepare_figure_panels(
+        imp,
+        include_merge=include_merge,
+        split_grayscale=split_grayscale,
+        channels=channels,
+        colors=colors,
+        display_ranges=display_ranges,
+        percentiles=percentiles,
+        z_projection=z_projection,
+        slice_z=slice_z,
+        frame_t=frame_t,
+    )
+    n_base = len(panels)
+
+    if inset_roi is not None:
+        target_idx = _resolve_panel_index(inset_panel, n_base, "inset_panel")
+        th, tw, _ = panels[target_idx].shape
+        rx, ry, rw, rh = _resolve_inset_rect(inset_roi, tw, th)
+        crop = panels[target_idx][ry : ry + rh, rx : rx + rw].copy()
+        marked = panels[target_idx].copy()
+        box_col = np.asarray(inset_rgb, dtype=np.uint8)
+        marked[ry, rx : rx + rw] = box_col
+        marked[ry + rh - 1, rx : rx + rw] = box_col
+        marked[ry : ry + rh, rx] = box_col
+        marked[ry : ry + rh, rx + rw - 1] = box_col
+        panels[target_idx] = marked
+        panels.append(crop)
+
+    if bar_len is not None:
+        sb_idx = (
+            _resolve_panel_index(scale_bar_panel, n_base, "scale_bar_panel")
+            if scale_bar_panel < 0
+            else _resolve_panel_index(scale_bar_panel, len(panels), "scale_bar_panel")
+        )
+        ph, pw, _ = panels[sb_idx].shape
+        if px_override is not None:
+            eff_px = px_override
+        elif (
+            src_imp is not None
+            and src_imp.calibration is not None
+            and math.isfinite(float(src_imp.calibration.pixel_width))
+            and float(src_imp.calibration.pixel_width) > 0.0
+        ):
+            eff_px = float(src_imp.calibration.pixel_width)
+        else:
+            eff_px = 1.0
+        ratio = bar_len / eff_px
+        bar_px = max(1, int(round(ratio)))
+        if bar_px > pw:
+            raise ValueError(f"Scale bar width ({bar_px} px) exceeds panel width ({pw} px)")
+        bar_h = min(sb_h, ph)
+        mx = min(max(2, pw // 20), max(0, pw - bar_px))
+        my = min(max(2, ph // 20), max(0, ph - bar_h))
+        p_copy = panels[sb_idx].copy()
+        p_copy[ph - my - bar_h : ph - my, pw - mx - bar_px : pw - mx] = np.asarray(sb_rgb, dtype=np.uint8)
+        panels[sb_idx] = p_copy
+
+    target_w = (
+        _validate_int_arg(panel_width_px, "panel_width_px")
+        if panel_width_px is not None
+        else max(p.shape[1] for p in panels)
+    )
+    if target_w < 1:
+        raise ValueError(f"panel_width_px must be >= 1; got {panel_width_px!r}")
+    resized = [
+        _resize_rgb(p, max(1, int(round(target_w * p.shape[0] / p.shape[1]))), target_w)
+        for p in panels
+    ]
+    cell_h = max(p.shape[0] for p in resized)
+    cell_w = target_w
+    n_panels = len(resized)
+    if layout == "row":
+        n_rows, n_cols = 1, n_panels
+    elif layout == "column":
+        n_rows, n_cols = n_panels, 1
+    else:
+        n_cols = math.ceil(math.sqrt(n_panels))
+        n_rows = math.ceil(n_panels / n_cols)
+
+    grid_w = n_cols * cell_w + max(0, n_cols - 1) * gap_i
+    grid_h = n_rows * cell_h + max(0, n_rows - 1) * gap_i
+    cb_palette = (
+        _palette_from_rgb(_parse_rgb_color(colorbar_color))
+        if colorbar_color is not None
+        else ref_palette
+    )
+    cb_w = 18 if cb_mode == "vertical" else 0
+    cb_h = 18 if cb_mode == "horizontal" else 0
+    cb_gap = 8 if cb_mode is not None else 0
+
+    canvas_w = 2 * margin_i + grid_w + (cb_gap + cb_w if cb_mode == "vertical" else 0)
+    canvas_h = 2 * margin_i + grid_h + (cb_gap + cb_h if cb_mode == "horizontal" else 0)
+    canvas = np.empty((canvas_h, canvas_w, 3), dtype=np.uint8)
+    canvas[:] = np.asarray(bg_rgb, dtype=np.uint8)
+
+    for idx, panel in enumerate(resized):
+        row, col = divmod(idx, n_cols)
+        y0 = margin_i + row * (cell_h + gap_i) + (cell_h - panel.shape[0]) // 2
+        x0 = margin_i + col * (cell_w + gap_i)
+        canvas[y0 : y0 + panel.shape[0], x0 : x0 + panel.shape[1]] = panel
+
+    if cb_mode == "vertical":
+        cx0 = margin_i + grid_w + cb_gap
+        lut_idx = np.linspace(len(cb_palette) - 1, 0, grid_h).round().astype(np.intp)
+        strip = cb_palette[lut_idx][:, None, :]
+        canvas[margin_i : margin_i + grid_h, cx0 : cx0 + cb_w] = strip
+    elif cb_mode == "horizontal":
+        cy0 = margin_i + grid_h + cb_gap
+        lut_idx = np.linspace(0, len(cb_palette) - 1, grid_w).round().astype(np.intp)
+        strip = cb_palette[lut_idx][None, :, :]
+        canvas[cy0 : cy0 + cb_h, margin_i : margin_i + grid_w] = strip
+
+    return canvas
+
+
+def export_figure(
+    imp: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    path: str | os.PathLike[str],
+    *,
+    format: str | None = None,
+    **figure_kwargs: Any,
+) -> pathlib.Path:
+    """Export a publication-grade figure as vector `.svg` or raster `.png` based on suffix/format."""
+    out_path = pathlib.Path(path)
+    fmt = (
+        str(format).strip().lower().lstrip(".")
+        if format is not None
+        else out_path.suffix.lower().lstrip(".")
+    )
+    if fmt not in ("svg", "png"):
+        raise ValueError(
+            f"Unsupported figure export format {fmt or out_path.suffix!r}; expected 'svg' or 'png'"
+        )
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if fmt == "svg":
+        svg = build_figure_svg(imp, **figure_kwargs)
+        payload = svg if svg.endswith("\n") else svg + "\n"
+        out_path.write_bytes(payload.encode("utf-8"))
+        return out_path
+
+    # Raster PNG path: forward supported rendering/layout/annotation kwargs.
+    png_allowed = {
+        "include_merge",
+        "split_grayscale",
+        "layout",
+        "panel_width_px",
+        "gap_px",
+        "margin_px",
+        "background",
+        "scale_bar_length",
+        "pixel_size",
+        "scale_bar_color",
+        "scale_bar_height_px",
+        "scale_bar_panel",
+        "inset_roi",
+        "inset_panel",
+        "inset_color",
+        "colorbar",
+        "colorbar_color",
+        "channels",
+        "colors",
+        "display_ranges",
+        "percentiles",
+        "z_projection",
+        "slice_z",
+        "frame_t",
+    }
+    svg_only_ignored = {
+        "text_color",
+        "font_family",
+        "panel_labels",
+        "channel_titles",
+        "title",
+        "scale_bar_unit",
+        "inset_zoom",
+        "colorbar_label",
+        "colorbar_range",
+    }
+    unknown = set(figure_kwargs) - png_allowed - svg_only_ignored
+    if unknown:
+        first = sorted(unknown)[0]
+        raise TypeError(f"export_figure() got an unexpected keyword argument {first!r}")
+    raster_kwargs = {k: v for k, v in figure_kwargs.items() if k in png_allowed}
+    rgb = _render_figure_raster(imp, **raster_kwargs)
+    return save_png_rgb(rgb, out_path)

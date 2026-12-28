@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ij._wrap import _Wrapper, unwrap, wrap_roi, wrap_roi_manager
+from ij._wrap import _Wrapper, unwrap, wrap_results_table, wrap_roi, wrap_roi_manager
 from pyfiji.ij1 import roi_manager as _ij1_rm, window_manager as _ij1_wm
 
 
@@ -156,6 +156,12 @@ class RoiManager(_Wrapper):
     def measure(self, imp: Any = None) -> Any:
         target = _ij1_wm.WindowManager.current_image if imp is None else unwrap(imp)
         return self._inner.measure(target)
+
+    def multiMeasure(self, imp_or_cmd: Any = "") -> Any:
+        """``multiMeasure(ImagePlus)`` returning ``ResultsTable``, or ``multiMeasure(String)``."""
+        if isinstance(imp_or_cmd, str):
+            return self._inner.multi_measure(imp_or_cmd)
+        return wrap_results_table(self._inner.multi_measure(unwrap(imp_or_cmd)))
 
     def close(self) -> None:
         self._inner.close()

@@ -420,6 +420,14 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_wave1_pipeline_cli.py",
     "tests/test_wave1_api_formats.py",
     "tests/test_wave1_ci_pack.py",
+    # Stage 31 (batch/wave2-improvements): 4 fast cross-platform 0-skip Wave 2 suites
+    # (transpiler/SciJava #@/Bio-Formats Ext.*, EDM/MaximumFinder/apply_tiled streaming,
+    # desktop interactive tools/ColorPicker/recorder + live YAML export, src/ij Jython
+    # idioms/SVG figures/provenance YAML + cross-track integration; 432 -> 436).
+    "tests/test_wave2_transpiler_bioformats.py",
+    "tests/test_wave2_scale_ram.py",
+    "tests/test_wave2_desktop_tools.py",
+    "tests/test_wave2_ij_figures_prov.py",
 )
 
 
@@ -618,7 +626,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 29 (batch/hardening-tiers13 + batch/scale-perf-capabilities) admitted 6 pure-offline
     # Layer-B degenerate suites + 1 zero-Qt scale/streaming suite (421 -> 428).
     # Stage 30 (batch/wave1-improvements) admitted 4 fast cross-platform Wave 1 suites (428 -> 432).
-    assert len(files) >= 432, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 31 (batch/wave2-improvements) admitted 4 fast cross-platform Wave 2 suites (432 -> 436).
+    assert len(files) >= 436, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

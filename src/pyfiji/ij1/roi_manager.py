@@ -1141,7 +1141,36 @@ class RoiManager:
         self.rois.append(roi_copy)                                # :423
         self.update_show_all()                                    # :424
         self._display()
+        if self._record():                                        # :425
+            self._record_add(self.default_color, self.default_line_width)  # :426
         return True                                               # :427
+
+    def _record_add(self, color, line_width):
+        """`recordAdd(Color, int)`, `RoiManager.java:430-439`."""
+        from pyfiji.ij1 import recorder
+
+        if recorder.script_mode():                                # :431
+            recorder.record_call("rm.addRoi(roi);")               # :432
+        elif color is not None and line_width == 1:               # :433
+            recorder.record_string(
+                f'roiManager("Add", "{self._get_hex(color)}");\n'
+            )                                                     # :434
+        elif line_width > 1:                                      # :435
+            recorder.record_string(
+                f'roiManager("Add", "{self._get_hex(color)}", {line_width});\n'
+            )                                                     # :436
+        else:
+            recorder.record("roiManager", "Add")                  # :438
+
+    @staticmethod
+    def _get_hex(color):
+        """`getHex(Color)`, `RoiManager.java:441-446`."""
+        from pyfiji.ij1 import image_canvas
+
+        if color is None:                                         # :442
+            color = image_canvas.get_show_all_color()
+        r, g, b = int(color[0]) & 0xFF, int(color[1]) & 0xFF, int(color[2]) & 0xFF
+        return f"{r:02x}{g:02x}{b:02x}"                           # :443-445
 
     def add_at(self, imp, roi, n):
         """add(ImagePlus, Roi, int), RoiManager.java:463-485 — the one `setOverlay` uses.
@@ -1199,6 +1228,10 @@ class RoiManager:
             undo.Undo.setup(undo.COMPOUND_FILTER, imp)            # :544
             executer.run_with_options("Draw", "slice", imp)       # :545
             undo.Undo.setup(undo.COMPOUND_FILTER_DONE, imp)       # :546
+        if self._record():                                        # :548
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Add & Draw")           # :548
 
     def update(self, clone):
         """`update(boolean)`, `RoiManager.java:622-651`."""
@@ -1226,6 +1259,10 @@ class RoiManager:
                 self.rois[index] = roi2                           # :644
             else:
                 self.rois[index] = roi                            # :646
+        if self._record():                                        # :648
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Update")               # :648
         self.update_show_all()                                    # :649
         self._display()
         return True                                               # :650
@@ -1259,6 +1296,10 @@ class RoiManager:
         if prefs.use_names_as_labels and self.labels_state:       # :675
             if imp is not None:                                   # :676
                 imp.draw()                                        # :676
+        if self._record():                                        # :677
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Rename", name2)        # :678
         return True                                               # :679
 
     def rename_at(self, index, new_name):
@@ -1296,8 +1337,21 @@ class RoiManager:
             if name is None:                                      # :807
                 return False                                      # :808
             path = directory + name                               # :809
+        if IJ.recording() and not IJ.macro_running() and not self.macro:  # :811
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                            # :812
+                recorder.record_call(f'rm.open("{recorder.fix_path(path)}");')
+            else:
+                recorder.record("roiManager", "Open", path)       # :815
         if path.endswith(".zip"):                                 # :818
-            return self.open_zip(path)                            # :820
+            from pyfiji.ij1 import recorder
+
+            recorder.suspend_recording()                          # :819
+            try:
+                return self.open_zip(path)                        # :820
+            finally:
+                recorder.resume_recording()                       # :821
         from pyfiji.ij1 import opener, roi_decoder
 
         if name is None:                                          # :825
@@ -1396,6 +1450,13 @@ class RoiManager:
             error_message = str(exc)                              # :933
             IJ.error("ROI Manager", error_message)                # :934
             return False
+        if IJ.recording() and not IJ.is_macro() and not self.macro:  # :936
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                            # :937
+                recorder.record_call(f'rm.save("{recorder.fix_path(path)}");')
+            else:
+                recorder.record("roiManager", "Save", path)       # :940
         return True                                               # :942
 
     def save_multiple(self, indexes, path):
@@ -1443,6 +1504,13 @@ class RoiManager:
             return False                                          # :989
         IJ.show_progress(1.0)                                     # :995
         IJ.show_status(f"{len(indexes)} ROIs, {path}")            # :996
+        if IJ.recording() and not IJ.is_macro() and not self.macro:  # :997
+            from pyfiji.ij1 import recorder
+
+            if recorder.script_mode():                            # :998
+                recorder.record_call(f'rm.save("{recorder.fix_path(path)}");')
+            else:
+                recorder.record("roiManager", "Save", path)       # :1001
         return True                                               # :1003
 
     def _save_zip(self, name, save_selected):
@@ -1505,6 +1573,10 @@ class RoiManager:
                 imp.delete_roi()                                  # :1073
             if not all_slice_one:                                 # :1075
                 imp.unlock()                                      # :1076
+        if self._record():                                        # :1074
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Measure")              # :1074
         return True                                               # :1077
 
     def list_rois(self):
@@ -1513,6 +1585,10 @@ class RoiManager:
 
         rois = self.get_rois_as_array()                           # :1035
         overlay_commands.list_rois(rois)                          # :1036
+        if self._record():                                        # :1037
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "List")                 # :1038
 
     def multi_measure(self, cmd_or_imp=""):
         """`multiMeasure(ImagePlus)` (`:1085-1090`) and `multiMeasure(String)` (`:1100-1207`),
@@ -1738,7 +1814,7 @@ class RoiManager:
 
     def split(self):
         """`split()`, `RoiManager.java:1975-1991`."""
-        from pyfiji.ij1 import shape_roi
+        from pyfiji.ij1 import recorder, shape_roi
 
         imp = self.get_image()                                    # :1976
         if imp is None:                                           # :1977
@@ -1747,10 +1823,16 @@ class RoiManager:
         if roi is None or roi.type != roi_module.COMPOSITE:       # :1979
             self.error("Image with composite selection required")  # :1980
             return                                                # :1981
-        rois = shape_roi.get_rois(roi)                            # :1984
-        for r in rois:                                            # :1985
-            imp.set_roi(r)                                        # :1986
-            self.add_roi_prompting(False)                         # :1987
+        recorder.suspend_recording()                              # :1983
+        try:
+            rois = shape_roi.get_rois(roi)                        # :1984
+            for r in rois:                                        # :1985
+                imp.set_roi(r)                                    # :1986
+                self.add_roi_prompting(False)                     # :1987
+        finally:
+            recorder.resume_recording()                           # :1989
+        if self._record():                                        # :1990
+            recorder.record("roiManager", "Split")                # :1990
 
     def combine(self):
         """`combine()`, `RoiManager.java:1660-1673` — union of selected ROIs (or all ROIs)."""
@@ -1925,6 +2007,10 @@ class RoiManager:
         from pyfiji.ij1 import roi_interpolator
 
         roi_interpolator.RoiInterpolator().run("")                # :296
+        if self._record():                                        # :297
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Interpolate ROIs")     # :298
 
     def draw_or_fill(self, mode):
         """`drawOrFill(int)`, `RoiManager.java:1465-1507`."""
@@ -1971,6 +2057,12 @@ class RoiManager:
                     ip = self._draw_label(
                         imp, ip, i + 1, roi.bounds_rect())        # :1496
                 imp.plane()[...] = ip.pixels
+            if self._record() and mode in (DRAW, FILL):           # :1500
+                from pyfiji.ij1 import recorder
+
+                recorder.record(
+                    "roiManager", "Draw" if mode == DRAW else "Fill"
+                )                                                 # :1501
             if self.show_all_state:                               # :1502
                 self.run_command("show none")                     # :1503
             imp.update_and_draw()                                 # :1504
@@ -2061,6 +2153,10 @@ class RoiManager:
             self.list_model.append(labels[idx])                   # :1814
             self.rois.append(rois2[idx])                          # :1815
         self._display()
+        if self._record():                                        # :1817
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Sort")                 # :1817
 
     def remove_positions(self, position):
         """`removePositions(int)`, `RoiManager.java:1828-1897`."""
@@ -2191,6 +2287,10 @@ class RoiManager:
         self.selected = ()
         self.update_show_all()                                    # :588
         self._display()
+        if self._record():                                        # :589
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Delete")               # :590
         return True                                               # :591
 
     def delete_at(self, index):
@@ -2266,13 +2366,13 @@ class RoiManager:
             self.restore(imp, index, True)                        # :2567
 
     def deselect(self):
-        """deselect(), RoiManager.java:2634-2639 — `list.clearSelection()`.
-
-        `IJ.debugMode` (`:2635`) and the `Recorder` line (`:2637`) are named absences this
-        file shares with five other modules.
-        """
+        """deselect(), RoiManager.java:2634-2639 — `list.clearSelection()`."""
         self.selected = ()                                        # :2636
         self._display()
+        if self._record():                                        # :2637
+            from pyfiji.ij1 import recorder
+
+            recorder.record("roiManager", "Deselect")             # :2637
 
     def deselect_roi(self, roi):
         """deselect(Roi), RoiManager.java:2642-2651 — ij1's *"if it is the only one
@@ -2713,6 +2813,10 @@ class RoiManager:
         if source == "show all":                                  # :303
             self.show_all_state = state
             self.show_all(SHOW_ALL if state else SHOW_NONE)       # :306
+            if IJ.recording():                                    # :307-313
+                from pyfiji.ij1 import recorder
+
+                recorder.record("roiManager", "Show All" if state else "Show None")
             self._display()
             return                                                # :315
         if source == "labels":                                    # :317
@@ -2723,6 +2827,13 @@ class RoiManager:
                 self.show_all(SHOW_NONE)                          # :324
             else:
                 self.show_all(LABELS if edit_state else NO_LABELS)     # :326
+                if IJ.recording():                                # :327-331
+                    from pyfiji.ij1 import recorder
+
+                    if edit_state:
+                        recorder.record("roiManager", "Show All with labels")
+                    elif show_all_state:
+                        recorder.record("roiManager", "Show All without labels")
             self._display()
             return                                                # :338
 
