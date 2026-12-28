@@ -1331,6 +1331,7 @@ class Editor(PlugInFrame):
 
         `:515`'s `doInclude(text)` runs when `#include` / `// include` is present.
         """
+        from pyfiji.ij1 import macro_runner as _macro_runner
         from pyfiji.ij1.debugger import MacroDebugger
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
@@ -1375,6 +1376,16 @@ class Editor(PlugInFrame):
             target_mode = mode if mode is not None else (dbg.mode or MacroDebugger.STEP)
             interp.set_debug_mode(target_mode)
         try:
+            if "#@" in text:
+                if _macro_runner.macro_preprocessor_listener is not None:
+                    text = _macro_runner.macro_preprocessor_listener(text, "")
+                else:
+                    try:
+                        from pyfiji.ext import scripting as _scripting
+
+                        text = _scripting.preprocess_macro_parameters(text, "")
+                    except ImportError:
+                        pass
             try:
                 return interp.run_with_argument(text, "")         # :516-519
             finally:
@@ -1464,9 +1475,10 @@ class Editor(PlugInFrame):
             editor.refuse("javascript")
         if ext != ".py":
             editor.refuse("javascript")
-        from pyfiji.ij1 import save_dialog
+        from pyfiji.ij1 import macro_runner as _macro_runner, save_dialog
         from pyfiji.ij1.ij import IJ
-        from pyfiji.ij1.macro_runner import Macro_Runner
+        from pyfiji.ij1.interpreter import MacroCanceled
+        from pyfiji.ij1.macro_runner import Macro_Runner, _abort_cleanup
         from pyfiji.ij1.shortfall import NotTranscribed
 
         title = self.get_title()                                  # :602
@@ -1503,9 +1515,20 @@ class Editor(PlugInFrame):
         IJ.log_listener = _forward_log
         try:
             with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                if _macro_runner.python_runner_listener is None and "#@" in text:
+                    try:
+                        from pyfiji.ext import scripting as _scripting
+
+                        return _scripting._run_macro_runner_python(
+                            text, "", Macro_Runner.file_path or "<pyfiji-script>",
+                        )
+                    except ImportError:
+                        pass
                 return Macro_Runner.run_python(text, "")          # :618-621
         except NotTranscribed:
             raise
+        except MacroCanceled:
+            return _abort_cleanup()
         except Exception:
             IJ.log(traceback.format_exc().rstrip("\r\n"))
             return None

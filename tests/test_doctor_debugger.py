@@ -240,15 +240,18 @@ def test_rewrite_bioformats_rewrites_literals_and_preserves_comments():
         'run("Bio-Formats Windowless Importer", "open=[/data/my stack.czi] view=Hyperstack");\n'
         'run("Bio-Formats Importer", "open=C:\\\\data\\\\win.nd2 autoscale");\n'
         'run("Bio-Formats Importer", "open=" + dynPath);\n'
+        'run("Bio-Formats Importer", opaqueOpts);\n'
         'run("Gaussian Blur...", "sigma=2");\n'
     )
     rewritten, changes = doctor.rewrite_bioformats(src)
 
-    assert len(changes) == 3
-    assert [c["line"] for c in changes] == [4, 5, 6]
+    assert len(changes) == 4
+    assert [c["line"] for c in changes] == [4, 5, 6, 7]
     assert changes[0]["path"] == "/data/cell.nd2"
     assert changes[1]["path"] == "/data/my stack.czi"
     assert changes[2]["path"] == r"C:\data\win.nd2"
+    assert changes[3]["path"] == "dynPath"
+    assert changes[3]["dynamic"] is True
 
     lines = rewritten.splitlines()
     assert lines[0].startswith("// run(")
@@ -257,8 +260,9 @@ def test_rewrite_bioformats_rewrites_literals_and_preserves_comments():
     assert lines[3] == '    open("/data/cell.nd2");'
     assert lines[4] == 'open("/data/my stack.czi");'
     assert lines[5] == r'open("C:\\data\\win.nd2");'
-    assert lines[6] == 'run("Bio-Formats Importer", "open=" + dynPath);'
-    assert lines[7] == 'run("Gaussian Blur...", "sigma=2");'
+    assert lines[6] == "open(dynPath);"
+    assert lines[7] == 'run("Bio-Formats Importer", opaqueOpts);'
+    assert lines[8] == 'run("Gaussian Blur...", "sigma=2");'
 
     # Rewritten result is clean for the two POSIX paths (Windows path checks .nd2 extra).
     post = doctor.check_macro_text('open("/data/cell.nd2");\n')
