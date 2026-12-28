@@ -268,26 +268,39 @@ def _true_edm_heights(values, dir_offset, width, height):
     arithmetic is float32 at every step, which is what makes it equivalent rather
     than merely close: `v + 0.5f*SQRT2` and `(v1+v2)/2` are float32 in ij1.
     """
+    values = java_float(values)
     out = values.copy()
     if width < 3 or height < 3:
         return out                      # every pixel is an edge pixel, so `:885`
                                         # returns `v` for all of them
-    core = values[1:-1, 1:-1]
-    true_h = java_float(core + java_float(np.float32(0.5) * SQRT2))
-    ridge_or_max = np.zeros(core.shape, dtype=bool)
-    for d in range(4):                                              # `:890`
-        d2 = (d + 4) % 8                                            # `:891`
-        v1 = _shift(values, d)[1:-1, 1:-1]
-        v2 = _shift(values, d2)[1:-1, 1:-1]
-        both = (core >= v1) & (core >= v2)                           # `:895`
-        ridge_or_max |= both
-        h = np.where(both, java_float((v1 + v2) / np.float32(2)),    # `:897`
-                     np.minimum(v1, v2))                            # `:899`
-        h = java_float(h + (np.float32(1) if d % 2 == 0 else SQRT2))  # `:901`
-        true_h = np.where(true_h > h, h, true_h)                     # `:902`
-    true_h = np.where(ridge_or_max, true_h, core)                    # `:904`
-    out[1:-1, 1:-1] = np.where(core == 0, core, true_h)              # `:885`, v==0
-    return java_float(out)
+    two_f32 = np.float32(2)
+    one_f32 = np.float32(1)
+    half_sqrt2 = java_float(np.float32(0.5) * SQRT2)
+    for y0 in range(1, height - 1, 128):
+        y1 = min(height - 1, y0 + 128)
+        core = values[y0:y1, 1:-1]
+        true_h = java_float(core + half_sqrt2)
+        ridge_or_max = np.zeros(core.shape, dtype=bool)
+        tmp = np.empty_like(core)
+        h = np.empty_like(core)
+        for d in range(4):                                          # `:890`
+            d2 = (d + 4) % 8                                        # `:891`
+            dy1, dx1 = DIR_Y_OFFSET[d], DIR_X_OFFSET[d]
+            dy2, dx2 = DIR_Y_OFFSET[d2], DIR_X_OFFSET[d2]
+            v1 = values[y0 + dy1:y1 + dy1, 1 + dx1:width - 1 + dx1]
+            v2 = values[y0 + dy2:y1 + dy2, 1 + dx2:width - 1 + dx2]
+            both = (core >= v1) & (core >= v2)                      # `:895`
+            ridge_or_max |= both
+            with np.errstate(over="ignore"):
+                np.add(v1, v2, out=tmp)
+                tmp /= two_f32                                      # `:897`
+                np.minimum(v1, v2, out=h)                           # `:899`
+                np.copyto(h, tmp, where=both)
+                h += one_f32 if d % 2 == 0 else SQRT2               # `:901`
+            np.copyto(true_h, h, where=true_h > h)                  # `:902`
+        np.copyto(true_h, core, where=~ridge_or_max)                # `:904`
+        np.copyto(out[y0:y1, 1:-1], true_h, where=core != 0)        # `:885`, v==0
+    return out
 
 
 def _shift(values, d):
@@ -799,7 +812,7 @@ class MaximumFinder:
         max_points = (self._sorted_max_points(values, true_heights, types, roi,
                                               exclude_edges_now, is_edm, global_min,
                                               global_max, threshold)
-                      if maximum_possible else [])                      # `:517-518`
+                      if maximum_possible else np.empty(0, dtype=np.int64))  # `:517-518`
         max_sorting_error = np.float32(0)                               # `:521-523`
         if plane.dtype == np.float32:
             max_sorting_error = java_float(np.float32(1.1) * (
@@ -809,6 +822,7 @@ class MaximumFinder:
                                       exclude_edges_now, is_edm, global_min,
                                       tolerance, strict, output_type,
                                       max_sorting_error)
+        del true_heights
         if output_type in (POINT_SELECTION, LIST, COUNT):               # `:526-527`
             return None
 
@@ -830,13 +844,11 @@ class MaximumFinder:
                 # the particles exist. This is the line #85's mutation pass found inert
                 # for the trivial reason that every SEGMENTED row refused.
                 self._delete_edge_particles(out_pixels, types)
-            out = np.frombuffer(bytes(out_pixels), dtype=np.uint8).copy()
-            out = out.reshape(height, width)
+            out = np.frombuffer(out_pixels, dtype=np.uint8).reshape(height, width).copy()
         else:
             mask_bit = OUTPUT_TYPE_MASKS[output_type]                   # `:544-547`
-            out = np.frombuffer(bytes(types), dtype=np.uint8).copy()
-            out = np.where((out & mask_bit) != 0, 255, 0).astype(np.uint8)
-            out = out.reshape(height, width)
+            out = np.where((np.frombuffer(types, dtype=np.uint8) & mask_bit) != 0,
+                           np.uint8(255), np.uint8(0)).reshape(height, width)
 
         # `:550-557`. The roi block always runs, because `roi` is never null; with a
         # full-image rectangle and no mask every test below is false.
@@ -872,36 +884,52 @@ class MaximumFinder:
         v_true = true_heights[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w]
 
         is_max = v != global_min                                        # `:587`
-        if exclude_edges_now:                                           # `:588`
-            ys, xs = np.mgrid[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w]
-            is_max &= ~((xs == 0) | (xs == width - 1)
-                        | (ys == 0) | (ys == height - 1))
+        if exclude_edges_now and roi_h > 0 and roi_w > 0:               # `:588`
+            if roi_y <= 0 < roi_y + roi_h:
+                is_max[-roi_y, :] = False
+            if roi_y <= height - 1 < roi_y + roi_h:
+                is_max[height - 1 - roi_y, :] = False
+            if roi_x <= 0 < roi_x + roi_w:
+                is_max[:, -roi_x] = False
+            if roi_x <= width - 1 < roi_x + roi_w:
+                is_max[:, width - 1 - roi_x] = False
         if threshold != NO_THRESHOLD:                                   # `:589`
             is_max &= ~(v < threshold)
 
+        y0, y1 = roi_y, roi_y + roi_h
+        x0, x1 = roi_x, roi_x + roi_w
         for d in range(8):                                              # `:595-604`
-            nb = _shift(values, d)[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w]
-            nb_true = _shift(true_heights, d)[roi_y:roi_y + roi_h,
-                                              roi_x:roi_x + roi_w]
-            within = self._within_plane(d, roi)
-            is_max &= ~(within & (nb > v) & (nb_true > v_true))
+            dx, dy = DIR_X_OFFSET[d], DIR_Y_OFFSET[d]
+            vy0 = y0 if y0 >= -dy else -dy
+            vy1 = y1 if y1 <= height - dy else height - dy
+            vx0 = x0 if x0 >= -dx else -dx
+            vx1 = x1 if x1 <= width - dx else width - dx
+            if vy0 >= vy1 or vx0 >= vx1:
+                continue
+            v_sub = values[vy0:vy1, vx0:vx1]
+            nb = values[vy0 + dy:vy1 + dy, vx0 + dx:vx1 + dx]
+            if is_edm:
+                vt_sub = true_heights[vy0:vy1, vx0:vx1]
+                nbt = true_heights[vy0 + dy:vy1 + dy, vx0 + dx:vx1 + dx]
+                is_max[vy0 - y0:vy1 - y0, vx0 - x0:vx1 - x0] &= ~((nb > v_sub) & (nbt > vt_sub))
+            else:
+                is_max[vy0 - y0:vy1 - y0, vx0 - x0:vx1 - x0] &= ~(nb > v_sub)
 
         # `:605-608`. The marks go in at the pixel's own offset; ij1's comment at
         # `:565` and `:572` warns twice that for a roi those positions are shifted
         # w.r.t. the input — that warning is about *reading* `typeP` as an image, not
         # about the offsets, which are absolute here as they are there.
         ys, xs = np.nonzero(is_max)
-        offsets = (ys + roi_y) * width + (xs + roi_x)
-        for off in offsets:
-            types[off] = MAXIMUM
+        offsets = (ys.astype(np.int64) + roi_y) * width + (xs.astype(np.int64) + roi_x)
+        if offsets.size:
+            np.frombuffer(types, dtype=np.uint8)[offsets] = MAXIMUM
 
         # `:614`. The division is `double`, the cast to float32 comes after.
         v_factor = java_float(2e9 / (float(global_max) - float(global_min)))
-        f_values = (v_true if is_edm else v)[is_max]                    # `:620`
+        f_values = (v_true if is_edm else v)[ys, xs]                    # `:620`
         i_values = java_int(java_float(java_float(f_values - global_min)   # `:621`
                                        * v_factor))
-        max_points = [(int(iv) << 32) | int(off)                         # `:622`
-                      for iv, off in zip(i_values, offsets, strict=False)]
+        max_points = (i_values.astype(np.int64) << np.int64(32)) | offsets  # `:622`
         max_points.sort()                                               # `:626`
         return max_points
 
@@ -912,18 +940,27 @@ class MaximumFinder:
         `:594` says it is "not necessary", so only the second is transcribed.
         """
         roi_x, roi_y, roi_w, roi_h = roi
-        ys, xs = np.mgrid[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w]
         xmax, ymax = self.width - 1, self.height - 1
         dx, dy = DIR_X_OFFSET[d], DIR_Y_OFFSET[d]
-        ok = np.ones(xs.shape, dtype=bool)
+        ok = np.ones((roi_h, roi_w), dtype=bool)
+        if roi_h == 0 or roi_w == 0:
+            return ok
         if dx > 0:
-            ok &= xs < xmax
+            x_cut = xmax - roi_x
+            if x_cut < roi_w:
+                ok[:, max(0, x_cut):] = False
         elif dx < 0:
-            ok &= xs > 0
+            x_cut = 1 - roi_x
+            if x_cut > 0:
+                ok[:, :min(roi_w, x_cut)] = False
         if dy > 0:
-            ok &= ys < ymax
+            y_cut = ymax - roi_y
+            if y_cut < roi_h:
+                ok[max(0, y_cut):, :] = False
         elif dy < 0:
-            ok &= ys > 0
+            y_cut = 1 - roi_y
+            if y_cut > 0:
+                ok[:min(roi_h, y_cut), :] = False
         return ok
 
     def _analyze_and_mark_maxima(self, values, true_heights, types, max_points,
@@ -939,10 +976,20 @@ class MaximumFinder:
         """
         width, height = self.width, self.height
         w1, h1 = width - 1, height - 1
-        heights = (true_heights.ravel() if is_edm else values.ravel()).tolist()
-        edm_pixels = values.ravel().tolist() if is_edm else None        # `:648`
+        heights_arr = np.ascontiguousarray(true_heights if is_edm else values,
+                                           dtype=np.float32).ravel()
+        heights = memoryview(heights_arr)
+        edm_arr = (np.ascontiguousarray(values, dtype=np.float32).ravel()
+                   if is_edm else None)                                 # `:648`
+        edm_pixels = memoryview(edm_arr) if edm_arr is not None else None
         n_max = len(max_points)
-        p_list = [0] * (width * height)                                 # `:650`
+        mp_arr = np.asarray(max_points, dtype=np.int64)
+        mp_mv = memoryview(mp_arr)
+        total_px = width * height
+        p_dt = np.uint32 if total_px <= 0xFFFFFFFF else np.int64
+        p_cap = min(total_px, 4096) if total_px > 0 else 1
+        p_buf = np.empty(p_cap, dtype=p_dt)                             # `:650`
+        p_list = memoryview(p_buf)
         self.xy_coordinates = None                                      # `:651`
         display_or_count = output_type in (POINT_SELECTION, LIST, COUNT)  # `:653`
         if display_or_count:
@@ -953,7 +1000,7 @@ class MaximumFinder:
         dir_triples = tuple(zip(self.dir_offset, DIR_X_OFFSET, DIR_Y_OFFSET, strict=True))
 
         for i_max in range(n_max - 1, -1, -1):                          # `:659`
-            offset0 = max_points[i_max] & 0xFFFFFFFF                    # `:661`
+            offset0 = mp_mv[i_max] & 0xFFFFFFFF                         # `:661`
             if types[offset0] & PROCESSED:                              # `:663-664`
                 continue
             x0 = offset0 % width                                        # `:666`
@@ -1007,6 +1054,13 @@ class MaximumFinder:
                                 v0_lo = float(v0_f - tolerance_f)
                                 x0 = x2
                                 y0 = y2
+                            if list_len == p_cap:
+                                new_cap = min(total_px, p_cap * 2)
+                                new_buf = np.empty(new_cap, dtype=p_dt)
+                                new_buf[:p_cap] = p_buf
+                                p_buf = new_buf
+                                p_list = memoryview(p_buf)
+                                p_cap = new_cap
                             p_list[list_len] = offset2                  # `:710`
                             list_len += 1                               # `:711`
                             types[offset2] = t2 | LISTED                # `:712`
@@ -1065,8 +1119,7 @@ class MaximumFinder:
 
         if n_max == 0:                                                  # `:771-772`
             fill = PROCESSED | MAX_AREA
-            for i in range(len(types)):
-                types[i] = fill
+            types[:] = bytes([fill]) * len(types)
 
         if display_or_count and self.xy_coordinates is None:            # `:775-776`
             self.xy_coordinates = []
@@ -1183,29 +1236,29 @@ class MaximumFinder:
             factor = np.float64(253) / span                             # `:846`
             if is_edm and factor > 1:                                   # `:847-848`
                 factor = np.float64(1)
-            raw = values.astype(np.float64)                             # `:857`
-            rounded = np.floor((raw - offset) * factor + 0.5)           # `:864`
-        # **`Math.round(NaN)` is 0**, because it is specified as a `(long)` cast of
-        # `floor(d+0.5)` and Java's narrowing cast sends NaN to zero rather than
-        # propagating it. `flat8` reaches this: `span` is 0, so `factor` is Infinity and
-        # every pixel's `0.0 * Infinity` is NaN — and ij1's rescale therefore answers
-        # `1 + 0`, not a garbage byte.
-        #
-        # **The *value* is provably unobservable**, and the mutation pass is what settled it:
-        # a zero span means `globalMax == globalMin`, which makes `maximumPossible` false at
-        # `:506`, which leaves `nMax == 0`, which sends `analyzeAndMarkMaxima` down its
-        # `:771-772` branch and marks **every** pixel `MAX_AREA` — so every pixel becomes 255
-        # three lines below. This substitution exists to stop Python *raising*, not to get a
-        # byte right, and it is kept for that reason alone.
-        rounded = np.where(np.isnan(rounded), 0.0, rounded)
-        v = 1.0 + rounded                                              # `:864`
-        v = np.where(v < 1, 1, np.where(v <= 254, v, 254))              # `:865-867`
-        out = v.astype(np.uint8).ravel()
-        marked = (np.frombuffer(bytes(types), dtype=np.uint8) & MAX_AREA) != 0
-        out = np.where(marked, np.uint8(255), out)                      # `:861-862`
-        if threshold != NO_THRESHOLD:                                   # `:858-859`
-            out = np.where(raw.ravel() < threshold, np.uint8(0), out)
-        return bytearray(out.astype(np.uint8).tobytes())
+        height, width = values.shape
+        out_pixels = bytearray(height * width)
+        out_u8 = np.frombuffer(out_pixels, dtype=np.uint8).reshape(height, width)
+        types_u8 = np.frombuffer(types, dtype=np.uint8).reshape(height, width)
+        for y0 in range(0, height, 256):
+            y1 = min(height, y0 + 256)
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                raw = values[y0:y1].astype(np.float64)                  # `:857`
+                rounded = np.floor((raw - offset) * factor + 0.5)       # `:864`
+            # **`Math.round(NaN)` is 0**, because it is specified as a `(long)` cast of
+            # `floor(d+0.5)` and Java's narrowing cast sends NaN to zero rather than
+            # propagating it. `flat8` reaches this: `span` is 0, so `factor` is Infinity and
+            # every pixel's `0.0 * Infinity` is NaN — and ij1's rescale therefore answers
+            # `1 + 0`, not a garbage byte.
+            rounded = np.where(np.isnan(rounded), 0.0, rounded)
+            v = 1.0 + rounded                                           # `:864`
+            np.clip(v, 1.0, 254.0, out=v)                               # `:865-867`
+            chunk = v.astype(np.uint8)
+            chunk[(types_u8[y0:y1] & MAX_AREA) != 0] = 255              # `:861-862`
+            if threshold != NO_THRESHOLD:                               # `:858-859`
+                chunk[raw < threshold] = 0
+            out_u8[y0:y1] = chunk
+        return out_pixels
 
     def _cleanup_maxima(self, pixels, types, max_points):
         """`cleanupMaxima`, `:917-974` — flatten every maximum that is not a real one.
@@ -1231,9 +1284,15 @@ class MaximumFinder:
         w1, h1 = width - 1, height - 1
         dir_offset = self.dir_offset
         dir_triples = tuple(zip(dir_offset, DIR_X_OFFSET, DIR_Y_OFFSET, strict=True))
-        p_list = [0] * (width * height)                                 # `:922`
-        for i_max in range(len(max_points) - 1, -1, -1):                # `:923`
-            offset0 = max_points[i_max] & 0xFFFFFFFF                    # `:924`
+        mp_arr = np.asarray(max_points, dtype=np.int64)
+        mp_mv = memoryview(mp_arr)
+        total_px = width * height
+        p_dt = np.uint32 if total_px <= 0xFFFFFFFF else np.int64
+        p_cap = min(total_px, 4096) if total_px > 0 else 1
+        p_buf = np.empty(p_cap, dtype=p_dt)                             # `:922`
+        p_list = memoryview(p_buf)
+        for i_max in range(len(mp_mv) - 1, -1, -1):                     # `:923`
+            offset0 = mp_mv[i_max] & 0xFFFFFFFF                         # `:924`
             if types[offset0] & (MAX_AREA | ELIMINATED):                # `:925`
                 continue
             level = pixels[offset0]                                     # `:926`
@@ -1264,6 +1323,13 @@ class MaximumFinder:
                                 break
                             if (pixels[offset2] >= lo_level             # `:949`
                                     and not (t2 & ELIMINATED)):
+                                if list_len == p_cap:
+                                    new_cap = min(total_px, p_cap * 2)
+                                    new_buf = np.empty(new_cap, dtype=p_dt)
+                                    new_buf[:p_cap] = p_buf
+                                    p_buf = new_buf
+                                    p_list = memoryview(p_buf)
+                                    p_cap = new_cap
                                 p_list[list_len] = offset2              # `:950`
                                 list_len += 1                           # `:953`
                                 types[offset2] = t2 | LISTED            # `:954`
@@ -1284,6 +1350,13 @@ class MaximumFinder:
                                 break
                             if (pixels[offset2] >= lo_level             # `:949`
                                     and not (t2 & ELIMINATED)):
+                                if list_len == p_cap:
+                                    new_cap = min(total_px, p_cap * 2)
+                                    new_buf = np.empty(new_cap, dtype=p_dt)
+                                    new_buf[:p_cap] = p_buf
+                                    p_buf = new_buf
+                                    p_list = memoryview(p_buf)
+                                    p_cap = new_cap
                                 p_list[list_len] = offset2              # `:950`
                                 list_len += 1                           # `:953`
                                 types[offset2] = t2 | LISTED            # `:954`
@@ -1344,7 +1417,8 @@ class MaximumFinder:
         # [nextLevel] <= levelStart[level]`, and at most `remaining <= histogram[level]`
         # entries are added. Sized the same rather than generously, so a future edit that
         # broke that argument raises here as it would throw there.
-        coordinates = np.zeros(array_size, dtype=np.int64)               # `:1135`
+        coord_dt = (np.int32 if (height == 0 or ((height - 1) << self.int_encode_shift) < (1 << 31))
+                    and width * height < (1 << 31) else np.int64)
         highest_value = 0                                               # `:1136`
         max_bin_size = 0                                                # `:1137`
         offset = 0                                                      # `:1138`
@@ -1356,22 +1430,40 @@ class MaximumFinder:
                 highest_value = v
             if histogram[v] > max_bin_size:
                 max_bin_size = histogram[v]
-        level_offset = [0] * (highest_value + 1)                        # `:1147`
-        i = 0
-        for y in range(height):                                        # `:1148-1157`
-            for x in range(width):
-                v = pixels[i]
-                if 0 < v < 255:
-                    offset = level_start[v] + level_offset[v]
-                    coordinates[offset] = x | (y << self.int_encode_shift)
-                    level_offset[v] += 1
-                i += 1
+        coordinates = np.empty(array_size, dtype=coord_dt)              # `:1135`
+        if array_size > 0:                                              # `:1147-1157`
+            pix_2d = pix.reshape(height, width)
+            level_pos = list(level_start)
+            shift_c = coord_dt(self.int_encode_shift)
+            for y0 in range(0, height, 128):
+                y1 = min(height, y0 + 128)
+                strip = pix_2d[y0:y1]
+                sy, sx = np.nonzero((strip > 0) & (strip < 255))
+                if sy.size == 0:
+                    continue
+                vals = strip[sy, sx]
+                enc = sx.astype(coord_dt) | ((sy.astype(coord_dt) + coord_dt(y0)) << shift_c)
+                del sy, sx
+                order = np.argsort(vals, kind="stable")
+                senc = enc[order]
+                del enc, order
+                counts = np.bincount(vals, minlength=256)
+                del vals
+                s_off = 0
+                for v in range(1, highest_value + 1):
+                    cnt = int(counts[v])
+                    if cnt > 0:
+                        pos = level_pos[v]
+                        coordinates[pos:pos + cnt] = senc[s_off:s_off + cnt]
+                        level_pos[v] = pos + cnt
+                        s_off += cnt
+                del senc
         # `:1161`'s `setPointList` is sized `min(maxBinSize, (width*height+2)/3)` — a cap
         # ij1 justifies by the fate table, since no pass can set more than a third of the
         # pixels. Kept, because exceeding it raises here as it would throw there.
         set_point_list = np.zeros(max(1, min(max_bin_size,
-                                             (width * height + 2) // 3)), dtype=np.int64)
-        table = np.asarray(self._make_fate_table(), dtype=np.int64)      # `:1166`
+                                             (width * height + 2) // 3)), dtype=coord_dt)
+        table = np.asarray(self._make_fate_table(), dtype=np.uint8)     # `:1166`
         direction_sequence = (7, 3, 1, 5, 0, 4, 2, 6)                   # `:1168`
         for level in range(highest_value, 0, -1):                       # `:1169`
             remaining = histogram[level]                                # `:1170`
@@ -1407,25 +1499,43 @@ class MaximumFinder:
                     new_next_level_end = (level_start[next_level]        # `:1202`
                                           + histogram[next_level])
                     p = level_start[level]
-                    for _ in range(remaining):                          # `:1203`
-                        xy = int(coordinates[p])                        # `:1204`
-                        x = xy & self.int_encode_x_mask                 # `:1205`
-                        y = (xy & self.int_encode_y_mask) >> self.int_encode_shift
-                        p_offset = x + y * width                        # `:1207`
-                        # `:1208`'s IJ.log("ERROR") is the named diagnostic above.
-                        add_to_next = False                            # `:1209`
-                        if x == 0 or y == 0 or x == width - 1 or y == height - 1:
-                            add_to_next = True                         # `:1211`
-                        else:
-                            for d in range(8):                          # `:1212-1216`
-                                if (self.is_within(x, y, d)
-                                        and pixels[p_offset + dir_offset[d]] == 0):
-                                    add_to_next = True
-                                    break
-                        if add_to_next:                                # `:1217-1218`
-                            coordinates[new_next_level_end] = xy
-                            new_next_level_end += 1
-                        p += 1
+                    if remaining > 32:
+                        rem_xy = coordinates[p:p + remaining]
+                        rx = rem_xy & self.int_encode_x_mask
+                        ry = (rem_xy & self.int_encode_y_mask) >> self.int_encode_shift
+                        add_mask = (rx == 0) | (ry == 0) | (rx == width - 1) | (ry == height - 1)
+                        interior_idx = np.flatnonzero(~add_mask)
+                        if interior_idx.size:
+                            ioff = rx[interior_idx] + ry[interior_idx] * width
+                            touches_zero = np.zeros(interior_idx.size, dtype=bool)
+                            for d_off in dir_offset:
+                                touches_zero |= pix[ioff + d_off] == 0
+                            add_mask[interior_idx] = touches_zero
+                        to_add = rem_xy[add_mask]
+                        n_add = int(to_add.size)
+                        if n_add:
+                            coordinates[new_next_level_end:new_next_level_end + n_add] = to_add
+                            new_next_level_end += n_add
+                    else:
+                        coords_mv = memoryview(coordinates)
+                        for _ in range(remaining):                      # `:1203`
+                            xy = coords_mv[p]                           # `:1204`
+                            x = xy & self.int_encode_x_mask             # `:1205`
+                            y = (xy & self.int_encode_y_mask) >> self.int_encode_shift
+                            p_offset = x + y * width                    # `:1207`
+                            # `:1208`'s IJ.log("ERROR") is the named diagnostic above.
+                            add_to_next = False                         # `:1209`
+                            if x == 0 or y == 0 or x == width - 1 or y == height - 1:
+                                add_to_next = True                      # `:1211`
+                            else:
+                                for d_off in dir_offset:                # `:1212-1216`
+                                    if pixels[p_offset + d_off] == 0:
+                                        add_to_next = True
+                                        break
+                            if add_to_next:                             # `:1217-1218`
+                                coords_mv[new_next_level_end] = xy
+                                new_next_level_end += 1
+                            p += 1
                     histogram[next_level] = (new_next_level_end          # `:1223`
                                              - level_start[next_level])
         return True                                                     # `:1229`
@@ -1524,21 +1634,34 @@ class MaximumFinder:
         y_ltm = y < ymax
         x_gt0 = x > 0
         x_ltm = x < xmax
-        # One row per `if` at `:1256-1271`: the bit, the bounds test, and the neighbour.
-        for bit, inside, neighbour in (
-                (1, y_gt0, offset - width),                             # `:1256`
-                (2, x_ltm & y_gt0, offset - width + 1),                 # `:1258`
-                (4, x_ltm, offset + 1),                                 # `:1260`
-                (8, x_ltm & y_ltm, offset + width + 1),                 # `:1262`
-                (16, y_ltm, offset + width),                            # `:1264`
-                (32, x_gt0 & y_ltm, offset + width - 1),                # `:1266`
-                (64, x_gt0, offset - 1),                                # `:1268`
-                (128, x_gt0 & y_gt0, offset - width - 1)):              # `:1270`
-            # `np.where` on the offset keeps the gather in bounds where `inside` is
-            # false; ij1's `&&` short-circuits instead, and never reads those slots.
-            safe = np.where(inside, neighbour, 0)
-            index |= np.where(inside & (pixels[safe] == 255), np.uint8(bit), np.uint8(0))
-        changed = (fate_table[index] & mask) == mask                    # `:1273`
+        if y_gt0.all() and y_ltm.all() and x_gt0.all() and x_ltm.all():
+            for bit, d_off in (
+                    (np.uint8(1), -width),                              # `:1256`
+                    (np.uint8(2), -width + 1),                          # `:1258`
+                    (np.uint8(4), 1),                                   # `:1260`
+                    (np.uint8(8), width + 1),                           # `:1262`
+                    (np.uint8(16), width),                              # `:1264`
+                    (np.uint8(32), width - 1),                          # `:1266`
+                    (np.uint8(64), -1),                                 # `:1268`
+                    (np.uint8(128), -width - 1)):                       # `:1270`
+                index[pixels[offset + d_off] == 255] |= bit
+        else:
+            # One row per `if` at `:1256-1271`: the bit, the bounds test, and the neighbour.
+            for bit, inside, neighbour in (
+                    (np.uint8(1), y_gt0, offset - width),               # `:1256`
+                    (np.uint8(2), x_ltm & y_gt0, offset - width + 1),   # `:1258`
+                    (np.uint8(4), x_ltm, offset + 1),                   # `:1260`
+                    (np.uint8(8), x_ltm & y_ltm, offset + width + 1),   # `:1262`
+                    (np.uint8(16), y_ltm, offset + width),              # `:1264`
+                    (np.uint8(32), x_gt0 & y_ltm, offset + width - 1),  # `:1266`
+                    (np.uint8(64), x_gt0, offset - 1),                  # `:1268`
+                    (np.uint8(128), x_gt0 & y_gt0, offset - width - 1)):  # `:1270`
+                # `np.where` on the offset keeps the gather in bounds where `inside` is
+                # false; ij1's `&&` short-circuits instead, and never reads those slots.
+                safe = np.where(inside, neighbour, 0)
+                index[inside & (pixels[safe] == 255)] |= bit
+        mask_u8 = np.uint8(mask)
+        changed = (fate_table[index] & mask_u8) == mask_u8              # `:1273`
         n_changed = int(changed.sum())
         set_point_list[:n_changed] = offset[changed]                    # `:1274`
         kept = xy[~changed]                                             # `:1276`

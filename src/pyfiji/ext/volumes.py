@@ -22,7 +22,11 @@ from __future__ import annotations
 
 import itertools
 import math
+import os
+import pathlib
+import shutil
 import sys
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -52,6 +56,7 @@ from pyfiji.ij1.image_plus import (
     GRAY32,
     ArrayPlanes,
     ImagePlus,
+    PlaneSource,
 )
 from pyfiji.ij1.lut import Lut, grayscale
 
@@ -2767,6 +2772,684 @@ def _tile_blend_1d_weights(
     return w
 
 
+def _parse_tiled_out_path(out_path: str | os.PathLike[str]) -> tuple[pathlib.Path, str]:
+    """Validate `out_path` and classify sink format as `'tiff'` or `'zarr'`."""
+    if isinstance(out_path, (bool, bytes)) or not isinstance(out_path, (str, os.PathLike)):
+        raise TypeError(
+            f"out_path must be a path-like string or Path; got {type(out_path).__name__}"
+        )
+    raw = os.fspath(out_path)
+    if isinstance(raw, bytes) or not raw.strip():
+        raise ValueError(f"out_path must be a non-empty file or directory path; got {out_path!r}")
+    lower = raw.lower()
+    if lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")):
+        return pathlib.Path(raw), "tiff"
+    if lower.endswith((".ome.zarr", ".zarr")):
+        return pathlib.Path(raw), "zarr"
+    raise ValueError(
+        f"Unsupported out_path format {raw!r}; expected .ome.tif/.tif or .ome.zarr/.zarr"
+    )
+
+
+def _resolve_image_plus_plane_type(
+    sample_dtype: np.dtype,
+    *,
+    is_rgb: bool,
+    out_dtype: np.dtype | None,
+) -> tuple[np.dtype, int]:
+    """Resolve `(storage_dtype, ij1_image_type)` matching `_coerce_pixel_array` + RGB rules."""
+    if is_rgb and (out_dtype is None or out_dtype == np.dtype(np.uint8)):
+        return np.dtype(np.uint32), COLOR_RGB
+    dt = np.dtype(out_dtype) if out_dtype is not None else np.dtype(sample_dtype)
+    if dt == np.dtype(np.uint8):
+        return np.dtype(np.uint8), GRAY8
+    if dt == np.dtype(np.uint16):
+        return np.dtype(np.uint16), GRAY16
+    if dt == np.dtype(np.float32):
+        return np.dtype(np.float32), GRAY32
+    if dt == np.dtype(np.bool_):
+        return np.dtype(np.uint8), GRAY8
+    return np.dtype(np.float32), GRAY32
+
+
+def _coerce_single_plane(plane: np.ndarray, storage_dtype: np.dtype, image_type: int) -> np.ndarray:
+    """Coerce a single 2D output plane to `(storage_dtype, image_type)` without full-volume copies."""
+    if image_type == COLOR_RGB:
+        return np.ascontiguousarray(plane, dtype=np.uint32)
+    if plane.dtype == np.bool_ and storage_dtype == np.dtype(np.uint8):
+        return np.where(plane, np.uint8(255), np.uint8(0))
+    if plane.dtype == storage_dtype:
+        return np.ascontiguousarray(plane)
+    return np.ascontiguousarray(plane, dtype=storage_dtype)
+
+
+class _StubMetadataPlanes(PlaneSource):
+    """Zero-allocation `PlaneSource` carrying only shape & dtype for streaming metadata builders."""
+
+    def __init__(self, shape: tuple[int, int, int, int, int], dtype: np.dtype) -> None:
+        self._shape = shape
+        self._dtype = np.dtype(dtype)
+
+    @property
+    def shape(self) -> tuple[int, int, int, int, int]:
+        return self._shape
+
+    @property
+    def dtype(self) -> np.dtype:
+        return self._dtype
+
+    def plane(self, t: int, z: int, c: int) -> np.ndarray:
+        del t, z, c
+        return np.zeros((1, 1), dtype=self._dtype)
+
+    def is_virtual(self) -> bool:
+        return True
+
+
+_TILED_BIGTIFF_THRESHOLD_BYTES = 2 * 1024 * 1024 * 1024
+
+_TILED_OME_TIME_UNIT_ALIASES: dict[str, str] = {
+    "sec": "s",
+    "secs": "s",
+    "second": "s",
+    "seconds": "s",
+    "msec": "ms",
+    "millisecond": "ms",
+    "milliseconds": "ms",
+    "usec": "µs",
+    "microsecond": "µs",
+    "microseconds": "µs",
+    "minute": "min",
+    "minutes": "min",
+    "mins": "min",
+    "hour": "h",
+    "hours": "h",
+    "hr": "h",
+    "hrs": "h",
+}
+
+
+def _build_tiled_ome_metadata(imp: ImagePlus, axes: str) -> dict[str, Any]:
+    """Build OME-XML metadata dict for streamed TIFF output without importing `writers`/`executer`."""
+    from pyfiji.ext import readers
+
+    meta: dict[str, Any] = {"axes": axes}
+    cal = imp.calibration
+    if cal is not None:
+        x_unit = readers._normalize_unit(cal.unit)
+        y_unit = readers._normalize_unit(cal.y_unit if cal.y_unit else cal.unit)
+        z_unit = readers._normalize_unit(cal.z_unit if cal.z_unit else cal.unit)
+        pw = float(cal.pixel_width)
+        ph = float(cal.pixel_height)
+        pd = float(cal.pixel_depth)
+        has_xy = (
+            x_unit != "pixel"
+            or y_unit != "pixel"
+            or pw != 1.0
+            or ph != 1.0
+            or pd != 1.0
+            or z_unit != "pixel"
+        )
+        if has_xy:
+            if math.isfinite(pw) and pw > 0.0:
+                meta["PhysicalSizeX"] = pw
+                meta["PhysicalSizeXUnit"] = x_unit
+            if math.isfinite(ph) and ph > 0.0:
+                meta["PhysicalSizeY"] = ph
+                meta["PhysicalSizeYUnit"] = y_unit
+        has_z = (
+            (imp.n_slices > 1 and (z_unit != "pixel" or pd != 1.0))
+            or pd != 1.0
+            or (cal.z_unit is not None and z_unit != "pixel")
+        )
+        if has_z and math.isfinite(pd) and pd > 0.0:
+            meta["PhysicalSizeZ"] = pd
+            meta["PhysicalSizeZUnit"] = z_unit
+        frame_interval = float(cal.frame_interval)
+        if math.isfinite(frame_interval) and frame_interval > 0.0:
+            t_raw = (cal.time_unit or "s").strip() if isinstance(cal.time_unit, str) else "s"
+            meta["TimeIncrement"] = frame_interval
+            meta["TimeIncrementUnit"] = _TILED_OME_TIME_UNIT_ALIASES.get(t_raw.lower(), t_raw or "s")
+
+    expected_c = 1 if imp.image_type == COLOR_RGB else max(1, int(imp.n_channels))
+    resolved_names: list[str] | None = None
+    prop = imp.get_prop("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        if len(parts) == expected_c and any(parts):
+            resolved_names = [p if p else f"C{i + 1}" for i, p in enumerate(parts)]
+
+    channel_colors: list[int] | None = None
+    if imp.image_type != COLOR_RGB and imp.luts:
+        encoded: list[int] = []
+        for c in range(expected_c):
+            lut = imp.luts[c] if c < len(imp.luts) else None
+            r, g, b = 255, 255, 255
+            if lut is not None and hasattr(lut, "palette"):
+                pal = np.asarray(lut.palette, dtype=np.uint8)
+                if pal.ndim == 2 and pal.shape[0] >= 1 and pal.shape[1] >= 3:
+                    top = pal[-1, :3]
+                    bottom = pal[0, :3]
+                    if int(top.sum()) > 0:
+                        rgb = top
+                    elif int(bottom.sum()) > 0:
+                        rgb = bottom
+                    else:
+                        sums = pal[:, :3].astype(np.int32).sum(axis=1)
+                        max_idx = int(np.argmax(sums))
+                        rgb = (
+                            pal[max_idx, :3]
+                            if int(sums[max_idx]) > 0
+                            else np.array([255, 255, 255], dtype=np.uint8)
+                        )
+                    r, g, b = int(rgb[0]), int(rgb[1]), int(rgb[2])
+            val = ((r & 0xFF) << 24) | ((g & 0xFF) << 16) | ((b & 0xFF) << 8) | 0xFF
+            encoded.append(val - 0x100000000 if val >= 0x80000000 else val)
+        channel_colors = encoded
+
+    if resolved_names is not None or channel_colors is not None:
+        ch_meta: dict[str, Any] = {}
+        if resolved_names is not None:
+            ch_meta["Name"] = resolved_names
+        if channel_colors is not None:
+            ch_meta["Color"] = channel_colors
+        meta["Channel"] = ch_meta
+    return meta
+
+
+class _TiledPlaneSink:
+    """Streaming plane-by-plane disk sink for OME-TIFF and OME-Zarr outputs of `apply_tiled`."""
+
+    def __init__(
+        self,
+        out_path: pathlib.Path,
+        sink_kind: str,
+        *,
+        src_imp: ImagePlus | None,
+        shape5d: tuple[int, int, int, int, int],
+        is_rgb: bool,
+        out_dtype: np.dtype | None,
+    ) -> None:
+        self._out_path = out_path
+        self._sink_kind = sink_kind
+        self._src_imp = src_imp
+        self._shape5d = shape5d
+        self._is_rgb = is_rgb
+        self._out_dtype = out_dtype
+        self._storage_dtype: np.dtype | None = None
+        self._image_type: int | None = None
+        self._meta_imp: ImagePlus | None = None
+        self._tif_writer: Any = None
+        self._tif_tmp_path: pathlib.Path | None = None
+        self._tif_photometric: str = "minisblack"
+        self._tif_ome_xml: bytes | None = None
+        self._tif_first_plane: bool = True
+        self._zarr_staging_dir: pathlib.Path | None = None
+        self._zarr_staged_path: pathlib.Path | None = None
+        self._zarr_root: Any = None
+        self._zarr_arr: Any = None
+        self._zarr_axes: list[str] = []
+        self._zarr_is_external: bool = False
+        self._ch_mins: list[float] = []
+        self._ch_maxs: list[float] = []
+        self._closed: bool = False
+
+    def _tiled_build_meta_imp(self, storage_dtype: np.dtype, image_type: int) -> ImagePlus:
+        n_t, n_z, n_c, h, w = self._shape5d
+        stub = _StubMetadataPlanes((n_t, n_z, n_c, h, w), storage_dtype)
+        title = (
+            f"Tiled_{self._src_imp.title}"
+            if self._src_imp is not None and self._src_imp.title
+            else self._out_path.name
+        )
+        luts = (
+            [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in self._src_imp.luts]
+            if (
+                self._src_imp is not None
+                and len(self._src_imp.luts) == n_c
+                and image_type == self._src_imp.image_type
+            )
+            else [grayscale() for _ in range(n_c)]
+        )
+        meta_imp = ImagePlus(title, stub, image_type=image_type, luts=luts)
+        if self._src_imp is not None:
+            if self._src_imp._calibration is not None:
+                meta_imp.set_calibration(self._src_imp._calibration.copy())
+            elif self._src_imp.calibration is not None:
+                meta_imp.set_calibration(self._src_imp.calibration.copy())
+            meta_imp.composite = bool(self._src_imp.composite) and image_type != COLOR_RGB and n_c > 1
+            meta_imp.display_mode = self._src_imp.display_mode
+            meta_imp.custom_luts = bool(self._src_imp.custom_luts) and image_type == self._src_imp.image_type
+            meta_imp.open_as_hyperstack = bool(self._src_imp.open_as_hyperstack)
+            if self._src_imp.slice_labels is not None:
+                meta_imp.slice_labels = list(self._src_imp.slice_labels)
+            for key, val in self._src_imp.props.items():
+                meta_imp.set_prop(key, val)
+            props = self._src_imp.get_properties()
+            if props is not None:
+                for key, val in props.items():
+                    meta_imp.set_property(key, val)
+        return meta_imp
+
+    def _tiled_init_sink(self, sample_dtype: np.dtype) -> None:
+        storage_dtype, image_type = _resolve_image_plus_plane_type(
+            sample_dtype, is_rgb=self._is_rgb, out_dtype=self._out_dtype
+        )
+        self._storage_dtype = storage_dtype
+        self._image_type = image_type
+        meta_imp = self._tiled_build_meta_imp(storage_dtype, image_type)
+        self._meta_imp = meta_imp
+        n_t, n_z, n_c, h, w = self._shape5d
+        self._ch_mins = [math.inf] * n_c
+        self._ch_maxs = [-math.inf] * n_c
+
+        self._out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if self._sink_kind == "tiff":
+            import tifffile
+
+            if image_type == COLOR_RGB:
+                np_dtype = np.dtype(np.uint8)
+                self._tif_photometric = "rgb"
+                samples = 3
+                if n_t == 1 and n_z == 1 and n_c == 1:
+                    shape: tuple[int, ...] = (h, w, 3)
+                    axes = "YXS"
+                elif n_t == 1 and n_c == 1:
+                    shape = (n_z, h, w, 3)
+                    axes = "ZYXS"
+                elif n_z == 1 and n_c == 1:
+                    shape = (n_t, h, w, 3)
+                    axes = "TYXS"
+                elif n_c == 1:
+                    shape = (n_t, n_z, h, w, 3)
+                    axes = "TZYXS"
+                else:
+                    shape = (n_t, n_z * n_c, h, w, 3)
+                    axes = "TZYXS"
+                storedshape = (n_t * n_z * n_c, 1, 1, h, w, 3)
+            else:
+                np_dtype = storage_dtype
+                self._tif_photometric = "minisblack"
+                samples = 1
+                if n_t == 1 and n_z == 1 and n_c == 1:
+                    shape = (h, w)
+                    axes = "YX"
+                elif n_t == 1 and n_c == 1:
+                    shape = (n_z, h, w)
+                    axes = "ZYX"
+                else:
+                    shape = (n_t, n_z, n_c, h, w)
+                    axes = "TZCYX"
+                storedshape = (n_t * n_z * n_c, 1, 1, h, w, 1)
+
+            est_bytes = n_t * n_z * n_c * h * w * np_dtype.itemsize * samples
+            use_bigtiff = est_bytes >= _TILED_BIGTIFF_THRESHOLD_BYTES
+            metadata = _build_tiled_ome_metadata(meta_imp, axes)
+            ox = tifffile.OmeXml()
+            ox.addimage(np_dtype, shape, storedshape, **metadata)
+            self._tif_ome_xml = ox.tostring(declaration=True).encode("utf-8")
+
+            fd, tmp_name = tempfile.mkstemp(
+                dir=str(self._out_path.parent),
+                prefix=".tmp_tiled_",
+                suffix=".tif",
+            )
+            os.close(fd)
+            self._tif_tmp_path = pathlib.Path(tmp_name)
+            self._tif_writer = tifffile.TiffWriter(
+                str(self._tif_tmp_path), bigtiff=use_bigtiff, ome=False
+            )
+            return
+
+        # Zarr sink (OME-NGFF v0.4 / Zarr v2)
+        import importlib
+
+        from pyfiji.ext import zarr_writer
+
+        axes_names, base_shape = zarr_writer._resolve_axes(meta_imp)
+        self._zarr_axes = axes_names
+        target_dtype = zarr_writer._target_dtype_for_image_type(image_type, storage_dtype)
+        chunks = zarr_writer._default_chunks(base_shape, axes_names)
+
+        self._zarr_staging_dir = pathlib.Path(
+            tempfile.mkdtemp(dir=self._out_path.parent, prefix=zarr_writer._STAGING_PREFIX)
+        )
+        self._zarr_staged_path = self._zarr_staging_dir / self._out_path.name
+
+        zarr_mod: Any = None
+        try:
+            zarr_mod = importlib.import_module("zarr")
+        except ImportError:
+            zarr_mod = None
+
+        if zarr_mod is not None:
+            self._zarr_is_external = True
+            self._zarr_root = zarr_writer._open_zarr_group(
+                zarr_mod, self._zarr_staged_path, overwrite=True, zarr_format=2
+            )
+            self._zarr_arr = zarr_writer._create_zarr_array(
+                self._zarr_root,
+                "0",
+                shape=base_shape,
+                dtype=target_dtype,
+                chunks=chunks,
+                overwrite=True,
+            )
+        else:
+            self._zarr_is_external = False
+            self._zarr_root = zarr_writer._PureZarrGroup(self._zarr_staged_path, zarr_format=2)
+            self._zarr_arr = self._zarr_root.create_array(
+                "0",
+                shape=base_shape,
+                dtype=target_dtype,
+                chunks=chunks,
+                overwrite=True,
+            )
+
+    def _tiled_write_plane(self, t: int, z: int, c: int, plane: np.ndarray) -> None:
+        if self._storage_dtype is None or self._image_type is None:
+            self._tiled_init_sink(plane.dtype)
+        assert self._storage_dtype is not None and self._image_type is not None
+
+        coerced = _coerce_single_plane(plane, self._storage_dtype, self._image_type)
+
+        if self._image_type != COLOR_RGB and c < len(self._ch_mins):
+            with np.errstate(all="ignore"):
+                if self._image_type == GRAY32:
+                    p_lo, p_hi = float_processor.find_min_and_max(coerced)
+                    p_lo_f, p_hi_f = float(p_lo), float(p_hi)
+                else:
+                    p_lo_f, p_hi_f = float(coerced.min()), float(coerced.max())
+            if math.isfinite(p_lo_f) and p_lo_f < self._ch_mins[c]:
+                self._ch_mins[c] = p_lo_f
+            if math.isfinite(p_hi_f) and p_hi_f > self._ch_maxs[c]:
+                self._ch_maxs[c] = p_hi_f
+
+        if self._sink_kind == "tiff":
+            assert self._tif_writer is not None
+            if self._image_type == COLOR_RGB:
+                out_plane = np.ascontiguousarray(_unpack_rgb_view(coerced))
+            else:
+                out_plane = coerced
+            self._tif_writer.write(
+                out_plane,
+                photometric=self._tif_photometric,
+                compression=None,
+                description=self._tif_ome_xml if self._tif_first_plane else None,
+                metadata=None,
+            )
+            self._tif_first_plane = False
+            return
+
+        from pyfiji.ext import zarr_writer
+
+        assert self._zarr_arr is not None
+        if self._image_type == COLOR_RGB:
+            rgb = _unpack_rgb_view(coerced)
+            for sub in range(3):
+                idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c * 3 + sub, z)
+                self._zarr_arr[idx] = np.ascontiguousarray(rgb[..., sub])
+        else:
+            idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c, z)
+            self._zarr_arr[idx] = coerced
+
+    def _tiled_commit_and_open(self) -> ImagePlus:
+        """Finalize the written file/store and reopen it lazily as a `VirtualStack`-backed `ImagePlus`."""
+        from pyfiji.ext import virtual_stack
+
+        self._closed = True
+        if self._sink_kind == "tiff":
+            if self._tif_writer is not None:
+                self._tif_writer.close()
+                self._tif_writer = None
+            assert self._tif_tmp_path is not None
+            os.replace(self._tif_tmp_path, self._out_path)
+            self._tif_tmp_path = None
+            return virtual_stack.open_virtual_tiff(self._out_path)
+
+        from pyfiji.ext import zarr_writer
+
+        assert self._meta_imp is not None
+        assert self._zarr_staged_path is not None
+        assert self._zarr_root is not None
+        # Seed channel LUT ranges from observed stream min/max when unset so omero metadata is accurate
+        if self._image_type != COLOR_RGB:
+            for c_i, lut in enumerate(self._meta_imp.luts):
+                if (
+                    not getattr(lut, "is_set", False)
+                    and c_i < len(self._ch_mins)
+                    and math.isfinite(self._ch_mins[c_i])
+                    and math.isfinite(self._ch_maxs[c_i])
+                ):
+                    lut.min = self._ch_mins[c_i]
+                    lut.max = self._ch_maxs[c_i]
+        multiscale_meta, omero_meta = zarr_writer.build_ome_ngff_metadata(
+            self._meta_imp, levels=1, zarr_format=2
+        )
+        if self._zarr_is_external:
+            self._zarr_root.attrs["multiscales"] = [multiscale_meta]
+            self._zarr_root.attrs["omero"] = omero_meta
+        else:
+            self._zarr_root.finalize_metadata(multiscale_meta, omero_meta)
+        zarr_writer._commit_staged_store(self._zarr_staged_path, self._out_path, overwrite=True)
+        if self._zarr_staging_dir is not None:
+            shutil.rmtree(self._zarr_staging_dir, ignore_errors=True)
+            self._zarr_staging_dir = None
+        return virtual_stack.open_virtual_zarr(self._out_path)
+
+    def _tiled_abort_sink(self) -> None:
+        """Clean up temporary staging files on error without corrupting any existing `out_path`."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._tif_writer is not None:
+            try:
+                self._tif_writer.close()
+            except Exception:
+                pass
+            self._tif_writer = None
+        if self._tif_tmp_path is not None:
+            try:
+                self._tif_tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            self._tif_tmp_path = None
+        if self._zarr_staging_dir is not None:
+            shutil.rmtree(self._zarr_staging_dir, ignore_errors=True)
+            self._zarr_staging_dir = None
+
+
+def _stream_tiled_3d_channels(
+    n_z: int,
+    n_c: int,
+    h: int,
+    w: int,
+    *,
+    is_rgb: bool,
+    read_plane: Callable[[int, int], np.ndarray],
+    emit_plane: Callable[[int, int, np.ndarray], None],
+    fn: Callable[[np.ndarray], np.ndarray],
+    tile_shape: tuple[int, int, int],
+    ov_shape: tuple[int, int, int],
+    blend_mode: str,
+    out_dtype: np.dtype | None,
+) -> None:
+    """Stream 3D tiling Z-slab by Z-slab with O(slab) peak RAM and single-pass plane reads."""
+    tile_z, tile_y, tile_x = tile_shape
+    ov_z, ov_y, ov_x = ov_shape
+    n_sub = 3 if is_rgb else 1
+    total_sub = n_c * n_sub
+    sub_target_dt = (
+        (np.dtype(np.uint8) if out_dtype is None else out_dtype) if is_rgb else out_dtype
+    )
+
+    in_cache: dict[int, list[np.ndarray]] = {}
+    acc_num: list[dict[int, np.ndarray]] = [{} for _ in range(total_sub)] if blend_mode == "linear" else []
+    acc_den: list[dict[int, np.ndarray]] = [{} for _ in range(total_sub)] if blend_mode == "linear" else []
+    flushed_until = 0
+    inferred_dtype: np.dtype | None = sub_target_dt
+    rgb_pack = is_rgb and (out_dtype is None or out_dtype == np.dtype(np.uint8))
+
+    for z0 in range(0, n_z, tile_z):
+        z1 = min(n_z, z0 + tile_z)
+        pz0 = max(0, z0 - ov_z)
+        pz1 = min(n_z, z1 + ov_z)
+        slab_len = pz1 - pz0
+
+        # Evict planes outside the active Z-slab window before reading new ones
+        for old_z in [kz for kz in in_cache if kz < pz0]:
+            del in_cache[old_z]
+
+        # Read each required plane at most once in sequential (z, c) order
+        for z_i in range(pz0, pz1):
+            if z_i not in in_cache:
+                planes_z: list[np.ndarray] = []
+                for c_i in range(n_c):
+                    raw_p = np.asarray(read_plane(z_i, c_i))
+                    if is_rgb:
+                        rgb_p = _unpack_rgb_view(raw_p)
+                        planes_z.extend(
+                            (
+                                np.ascontiguousarray(rgb_p[..., 0]),
+                                np.ascontiguousarray(rgb_p[..., 1]),
+                                np.ascontiguousarray(rgb_p[..., 2]),
+                            )
+                        )
+                    else:
+                        planes_z.append(raw_p)
+                in_cache[z_i] = planes_z
+
+        if blend_mode == "crop":
+            out_slab: list[np.ndarray | None] = [None] * total_sub
+            for s_idx in range(total_sub):
+                src_dt = in_cache[pz0][s_idx].dtype
+                for y0 in range(0, h, tile_y):
+                    y1 = min(h, y0 + tile_y)
+                    py0 = max(0, y0 - ov_y)
+                    py1 = min(h, y1 + ov_y)
+                    for x0 in range(0, w, tile_x):
+                        x1 = min(w, x0 + tile_x)
+                        px0 = max(0, x0 - ov_x)
+                        px1 = min(w, x1 + ov_x)
+                        tile_in = np.empty((slab_len, py1 - py0, px1 - px0), dtype=src_dt)
+                        for dz, z_i in enumerate(range(pz0, pz1)):
+                            tile_in[dz] = in_cache[z_i][s_idx][py0:py1, px0:px1]
+                        tile_out = np.asarray(fn(tile_in))
+                        if tile_out.shape != tile_in.shape:
+                            raise ValueError(
+                                f"Tile function returned shape {tile_out.shape}; expected {tile_in.shape}"
+                            )
+                        if inferred_dtype is None:
+                            inferred_dtype = tile_out.dtype
+                        if out_slab[s_idx] is None:
+                            out_slab[s_idx] = np.empty((z1 - z0, h, w), dtype=inferred_dtype)
+                        core_out = tile_out[
+                            z0 - pz0 : z1 - pz0,
+                            y0 - py0 : y1 - py0,
+                            x0 - px0 : x1 - px0,
+                        ]
+                        slab_dst = out_slab[s_idx]
+                        assert slab_dst is not None
+                        slab_dst[:, y0:y1, x0:x1] = _cast_to_dtype(core_out, slab_dst.dtype)
+
+            for z_i in range(z0, z1):
+                dz = z_i - z0
+                for c_i in range(n_c):
+                    if is_rgb:
+                        s0 = out_slab[c_i * 3]
+                        s1 = out_slab[c_i * 3 + 1]
+                        s2 = out_slab[c_i * 3 + 2]
+                        assert s0 is not None and s1 is not None and s2 is not None
+                        stacked = np.stack((s0[dz], s1[dz], s2[dz]), axis=-1)
+                        if rgb_pack:
+                            plane_out = color_processor.pack_rgb(stacked)
+                        else:
+                            assert out_dtype is not None
+                            plane_out = np.mean(stacked, axis=-1).astype(out_dtype)
+                    else:
+                        sc = out_slab[c_i]
+                        assert sc is not None
+                        plane_out = sc[dz]
+                    emit_plane(z_i, c_i, plane_out)
+            del out_slab
+            continue
+
+        # Linear feathering across the active Z-slab + overlap buffer only
+        w_z = _tile_blend_1d_weights(z0, z1, pz0, pz1, n_z)
+        for s_idx in range(total_sub):
+            num_map = acc_num[s_idx]
+            den_map = acc_den[s_idx]
+            for z_i in range(pz0, pz1):
+                if z_i not in num_map:
+                    num_map[z_i] = np.zeros((h, w), dtype=np.float64)
+                    den_map[z_i] = np.zeros((h, w), dtype=np.float64)
+
+        with np.errstate(all="ignore"):
+            for s_idx in range(total_sub):
+                src_dt = in_cache[pz0][s_idx].dtype
+                num_map = acc_num[s_idx]
+                den_map = acc_den[s_idx]
+                for y0 in range(0, h, tile_y):
+                    y1 = min(h, y0 + tile_y)
+                    py0 = max(0, y0 - ov_y)
+                    py1 = min(h, y1 + ov_y)
+                    w_y = _tile_blend_1d_weights(y0, y1, py0, py1, h)
+                    for x0 in range(0, w, tile_x):
+                        x1 = min(w, x0 + tile_x)
+                        px0 = max(0, x0 - ov_x)
+                        px1 = min(w, x1 + ov_x)
+                        w_x = _tile_blend_1d_weights(x0, x1, px0, px1, w)
+                        tile_in = np.empty((slab_len, py1 - py0, px1 - px0), dtype=src_dt)
+                        for dz, z_i in enumerate(range(pz0, pz1)):
+                            tile_in[dz] = in_cache[z_i][s_idx][py0:py1, px0:px1]
+                        tile_out = np.asarray(fn(tile_in))
+                        if tile_out.shape != tile_in.shape:
+                            raise ValueError(
+                                f"Tile function returned shape {tile_out.shape}; expected {tile_in.shape}"
+                            )
+                        if inferred_dtype is None:
+                            inferred_dtype = tile_out.dtype
+                        for dz, z_i in enumerate(range(pz0, pz1)):
+                            w_plane = (w_y * float(w_z[dz]))[:, None] * w_x[None, :]
+                            num_map[z_i][py0:py1, px0:px1] += (
+                                tile_out[dz].astype(np.float64, copy=False) * w_plane
+                            )
+                            den_map[z_i][py0:py1, px0:px1] += w_plane
+
+            flush_end = n_z if z1 >= n_z else max(flushed_until, z1 - ov_z)
+            assert inferred_dtype is not None
+            for z_i in range(flushed_until, flush_end):
+                for c_i in range(n_c):
+                    if is_rgb:
+                        ch_planes: list[np.ndarray] = []
+                        for ch in range(3):
+                            s_idx = c_i * 3 + ch
+                            num_z = acc_num[s_idx].pop(z_i)
+                            den_z = acc_den[s_idx].pop(z_i)
+                            np.maximum(den_z, 1e-12, out=den_z)
+                            num_z /= den_z
+                            ch_planes.append(_cast_to_dtype(num_z, inferred_dtype))
+                            del num_z, den_z
+                        stacked = np.stack(ch_planes, axis=-1)
+                        if rgb_pack:
+                            plane_out = color_processor.pack_rgb(stacked)
+                        else:
+                            assert out_dtype is not None
+                            plane_out = np.mean(stacked, axis=-1).astype(out_dtype)
+                    else:
+                        num_z = acc_num[c_i].pop(z_i)
+                        den_z = acc_den[c_i].pop(z_i)
+                        np.maximum(den_z, 1e-12, out=den_z)
+                        num_z /= den_z
+                        plane_out = _cast_to_dtype(num_z, inferred_dtype)
+                        del num_z, den_z
+                    emit_plane(z_i, c_i, plane_out)
+            flushed_until = flush_end
+
+    in_cache.clear()
+
+
 def _apply_tiled_array(
     arr: np.ndarray,
     fn: Callable[[np.ndarray], np.ndarray],
@@ -2778,6 +3461,33 @@ def _apply_tiled_array(
     """Run `fn` across overlapping tiles of a 2D or 3D `np.ndarray`."""
     shape = arr.shape
     ndim = arr.ndim
+    if ndim == 3:
+        n_z, h, w = shape
+        out_3d: np.ndarray | None = None
+
+        def _emit(z_i: int, _c_i: int, plane_out: np.ndarray) -> None:
+            nonlocal out_3d
+            if out_3d is None:
+                out_3d = np.empty((n_z, h, w), dtype=plane_out.dtype)
+            out_3d[z_i] = plane_out
+
+        _stream_tiled_3d_channels(
+            n_z,
+            1,
+            h,
+            w,
+            is_rgb=False,
+            read_plane=lambda z_i, _c_i: arr[z_i],
+            emit_plane=_emit,
+            fn=fn,
+            tile_shape=(tile_shape[0], tile_shape[1], tile_shape[2]),
+            ov_shape=(ov_shape[0], ov_shape[1], ov_shape[2]),
+            blend_mode=blend_mode,
+            out_dtype=out_dtype,
+        )
+        assert out_3d is not None
+        return out_3d
+
     axis_ranges = [range(0, shape[d], tile_shape[d]) for d in range(ndim)]
 
     if blend_mode == "crop":
@@ -2825,15 +3535,14 @@ def _apply_tiled_array(
                 _tile_blend_1d_weights(starts[d], ends[d], pad_starts[d], pad_ends[d], shape[d])
                 for d in range(ndim)
             ]
-            weight = w_axes[0][:, None] * w_axes[1][None, :] if ndim == 2 else (
-                w_axes[0][:, None, None] * w_axes[1][None, :, None] * w_axes[2][None, None, :]
-            )
+            weight = w_axes[0][:, None] * w_axes[1][None, :]
             acc_num[pad_slc] += tile_out.astype(np.float64, copy=False) * weight
             acc_den[pad_slc] += weight
 
-        blended = acc_num / np.maximum(acc_den, 1e-12)
+        np.maximum(acc_den, 1e-12, out=acc_den)
+        acc_num /= acc_den
     assert inferred_dtype is not None
-    return _cast_to_dtype(blended, inferred_dtype)
+    return _cast_to_dtype(acc_num, inferred_dtype)
 
 
 def apply_tiled(
@@ -2844,6 +3553,7 @@ def apply_tiled(
     overlap: int | Sequence[int] = 32,
     blend: str = "crop",
     dtype: Any = None,
+    out_path: str | os.PathLike[str] | None = None,
 ) -> np.ndarray | ImagePlus:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
 
@@ -2861,6 +3571,19 @@ def apply_tiled(
         `"crop"` (default, exact center-crop) or `"linear"` (linear feathering across overlaps).
     dtype:
         Optional output NumPy dtype override.
+    out_path:
+        Optional destination path ending in `.ome.tif` / `.tif` or `.ome.zarr` / `.zarr`.
+        When provided, completed output planes are streamed directly to disk without holding
+        the full output volume in RAM, and a lazy `VirtualStack`-backed `ImagePlus`
+        (`TiffVirtualStack` for TIFF or `ZarrVirtualStack` for Zarr) opened over `out_path`
+        is returned.
+
+    Returns
+    -------
+    np.ndarray | ImagePlus
+        When `out_path` is `None`: returns an `np.ndarray` for NumPy inputs or an in-memory
+        `ImagePlus` for `ImagePlus` inputs. When `out_path` is provided: always returns a
+        lazy `VirtualStack`-backed `ImagePlus` over the written TIFF or OME-Zarr store.
     """
     if not callable(fn):
         raise TypeError(f"fn must be callable; got {type(fn).__name__}")
@@ -2868,6 +3591,7 @@ def apply_tiled(
         raise ValueError(f"blend must be 'crop' or 'linear'; got {blend!r}")
     blend_mode = blend.lower()
     out_dtype = np.dtype(dtype) if dtype is not None else None
+    parsed_out = _parse_tiled_out_path(out_path) if out_path is not None else None
 
     if not isinstance(image, ImagePlus):
         arr = np.asarray(image)
@@ -2875,7 +3599,56 @@ def apply_tiled(
             raise ValueError(f"Expected a non-empty 2D or 3D array; got shape {arr.shape}")
         t_shape = _normalize_tile_spec(tile_size, arr.ndim, "tile_size", minimum=1)
         o_shape = _normalize_tile_spec(overlap, arr.ndim, "overlap", minimum=0)
-        return _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
+        if parsed_out is None:
+            return _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
+
+        dest_path, sink_kind = parsed_out
+        if arr.ndim == 2:
+            h, w = arr.shape
+            sink = _TiledPlaneSink(
+                dest_path,
+                sink_kind,
+                src_imp=None,
+                shape5d=(1, 1, 1, h, w),
+                is_rgb=False,
+                out_dtype=out_dtype,
+            )
+            try:
+                res_2d = _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
+                sink._tiled_write_plane(0, 0, 0, res_2d)
+                return sink._tiled_commit_and_open()
+            except Exception:
+                sink._tiled_abort_sink()
+                raise
+
+        n_z, h, w = arr.shape
+        sink = _TiledPlaneSink(
+            dest_path,
+            sink_kind,
+            src_imp=None,
+            shape5d=(1, n_z, 1, h, w),
+            is_rgb=False,
+            out_dtype=out_dtype,
+        )
+        try:
+            _stream_tiled_3d_channels(
+                n_z,
+                1,
+                h,
+                w,
+                is_rgb=False,
+                read_plane=lambda z_i, _c_i: arr[z_i],
+                emit_plane=lambda z_i, c_i, p: sink._tiled_write_plane(0, z_i, c_i, p),
+                fn=fn,
+                tile_shape=(t_shape[0], t_shape[1], t_shape[2]),
+                ov_shape=(o_shape[0], o_shape[1], o_shape[2]),
+                blend_mode=blend_mode,
+                out_dtype=out_dtype,
+            )
+            return sink._tiled_commit_and_open()
+        except Exception:
+            sink._tiled_abort_sink()
+            raise
 
     n_t, n_z, n_c, h, w = image.planes.shape
     if h == 0 or w == 0 or n_z == 0 or n_t == 0 or n_c == 0:
@@ -2892,74 +3665,133 @@ def apply_tiled(
     if is_3d_tiling:
         t_shape_3d = _normalize_tile_spec(tile_size, 3, "tile_size", minimum=1)
         o_shape_3d = _normalize_tile_spec(overlap, 3, "overlap", minimum=0)
-        out_planes: np.ndarray | None = None
-        for t_i in range(n_t):
-            for c_i in range(n_c):
-                vol = np.stack([image.planes.plane(t_i, z_i, c_i) for z_i in range(n_z)], axis=0)
-                if is_rgb:
-                    rgb_vol = _unpack_rgb_view(vol)
-                    ch_res = [
-                        _apply_tiled_array(
-                            rgb_vol[..., ch],
-                            fn,
-                            t_shape_3d,
-                            o_shape_3d,
-                            blend_mode,
-                            np.dtype(np.uint8) if out_dtype is None else out_dtype,
-                        )
-                        for ch in range(3)
-                    ]
-                    if out_dtype is None or out_dtype == np.dtype(np.uint8):
-                        res_vol = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
-                    else:
-                        res_vol = np.mean(np.stack(ch_res, axis=-1), axis=-1).astype(out_dtype)
-                else:
-                    res_vol = _apply_tiled_array(
-                        vol, fn, t_shape_3d, o_shape_3d, blend_mode, out_dtype
+        if parsed_out is not None:
+            dest_path, sink_kind = parsed_out
+            sink = _TiledPlaneSink(
+                dest_path,
+                sink_kind,
+                src_imp=image,
+                shape5d=(n_t, n_z, n_c, h, w),
+                is_rgb=is_rgb,
+                out_dtype=out_dtype,
+            )
+            try:
+                for t_i in range(n_t):
+                    _stream_tiled_3d_channels(
+                        n_z,
+                        n_c,
+                        h,
+                        w,
+                        is_rgb=is_rgb,
+                        read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
+                        emit_plane=lambda z_i, c_i, p, _t=t_i: sink._tiled_write_plane(
+                            _t, z_i, c_i, p
+                        ),
+                        fn=fn,
+                        tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
+                        ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),
+                        blend_mode=blend_mode,
+                        out_dtype=out_dtype,
                     )
-                if out_planes is None:
-                    out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=res_vol.dtype)
-                out_planes[t_i, :, c_i] = res_vol
+                return sink._tiled_commit_and_open()
+            except Exception:
+                sink._tiled_abort_sink()
+                raise
+
+        out_planes: np.ndarray | None = None
+        out_storage_dt: np.dtype | None = None
+        out_type: int | None = None
+
+        def _emit_in_memory(t_i: int, z_i: int, c_i: int, plane_out: np.ndarray) -> None:
+            nonlocal out_planes, out_storage_dt, out_type
+            if out_planes is None:
+                out_storage_dt, out_type = _resolve_image_plus_plane_type(
+                    plane_out.dtype, is_rgb=is_rgb, out_dtype=out_dtype
+                )
+                out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=out_storage_dt)
+            assert out_storage_dt is not None and out_type is not None
+            out_planes[t_i, z_i, c_i] = _coerce_single_plane(plane_out, out_storage_dt, out_type)
+
+        for t_i in range(n_t):
+            _stream_tiled_3d_channels(
+                n_z,
+                n_c,
+                h,
+                w,
+                is_rgb=is_rgb,
+                read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
+                emit_plane=lambda z_i, c_i, p, _t=t_i: _emit_in_memory(_t, z_i, c_i, p),
+                fn=fn,
+                tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
+                ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),
+                blend_mode=blend_mode,
+                out_dtype=out_dtype,
+            )
     else:
         t_shape_2d = _normalize_tile_spec(tile_size, 2, "tile_size", minimum=1)
         o_shape_2d = _normalize_tile_spec(overlap, 2, "overlap", minimum=0)
+        sink_2d: _TiledPlaneSink | None = None
+        if parsed_out is not None:
+            dest_path, sink_kind = parsed_out
+            sink_2d = _TiledPlaneSink(
+                dest_path,
+                sink_kind,
+                src_imp=image,
+                shape5d=(n_t, n_z, n_c, h, w),
+                is_rgb=is_rgb,
+                out_dtype=out_dtype,
+            )
         out_planes = None
-        for t_i in range(n_t):
-            for z_i in range(n_z):
-                for c_i in range(n_c):
-                    plane_2d = np.asarray(image.planes.plane(t_i, z_i, c_i))
-                    if is_rgb:
-                        rgb_2d = _unpack_rgb_view(plane_2d)
-                        ch_res = [
-                            _apply_tiled_array(
-                                rgb_2d[..., ch],
-                                fn,
-                                t_shape_2d,
-                                o_shape_2d,
-                                blend_mode,
-                                np.dtype(np.uint8) if out_dtype is None else out_dtype,
-                            )
-                            for ch in range(3)
-                        ]
-                        if out_dtype is None or out_dtype == np.dtype(np.uint8):
-                            res_2d = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+        out_storage_dt = None
+        out_type = None
+        try:
+            for t_i in range(n_t):
+                for z_i in range(n_z):
+                    for c_i in range(n_c):
+                        plane_2d = np.asarray(image.planes.plane(t_i, z_i, c_i))
+                        if is_rgb:
+                            rgb_2d = _unpack_rgb_view(plane_2d)
+                            ch_res = [
+                                _apply_tiled_array(
+                                    rgb_2d[..., ch],
+                                    fn,
+                                    t_shape_2d,
+                                    o_shape_2d,
+                                    blend_mode,
+                                    np.dtype(np.uint8) if out_dtype is None else out_dtype,
+                                )
+                                for ch in range(3)
+                            ]
+                            if out_dtype is None or out_dtype == np.dtype(np.uint8):
+                                res_2d = color_processor.pack_rgb(np.stack(ch_res, axis=-1))
+                            else:
+                                res_2d = np.mean(np.stack(ch_res, axis=-1), axis=-1).astype(
+                                    out_dtype
+                                )
                         else:
-                            res_2d = np.mean(np.stack(ch_res, axis=-1), axis=-1).astype(out_dtype)
-                    else:
-                        res_2d = _apply_tiled_array(
-                            plane_2d, fn, t_shape_2d, o_shape_2d, blend_mode, out_dtype
-                        )
-                    if out_planes is None:
-                        out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=res_2d.dtype)
-                    out_planes[t_i, z_i, c_i] = res_2d
+                            res_2d = _apply_tiled_array(
+                                plane_2d, fn, t_shape_2d, o_shape_2d, blend_mode, out_dtype
+                            )
+                        if sink_2d is not None:
+                            sink_2d._tiled_write_plane(t_i, z_i, c_i, res_2d)
+                        else:
+                            if out_planes is None:
+                                out_storage_dt, out_type = _resolve_image_plus_plane_type(
+                                    res_2d.dtype, is_rgb=is_rgb, out_dtype=out_dtype
+                                )
+                                out_planes = np.empty((n_t, n_z, n_c, h, w), dtype=out_storage_dt)
+                            assert out_storage_dt is not None and out_type is not None
+                            out_planes[t_i, z_i, c_i] = _coerce_single_plane(
+                                res_2d, out_storage_dt, out_type
+                            )
+            if sink_2d is not None:
+                return sink_2d._tiled_commit_and_open()
+        except Exception:
+            if sink_2d is not None:
+                sink_2d._tiled_abort_sink()
+            raise
 
-    assert out_planes is not None
-    if is_rgb and (out_dtype is None or out_dtype == np.dtype(np.uint8)):
-        out_type = COLOR_RGB
-    else:
-        coerced, out_type = _coerce_pixel_array(out_planes)
-        out_planes = coerced
-
+    assert out_planes is not None and out_type is not None
     return _build_output_image_plus(
         image,
         out_planes,

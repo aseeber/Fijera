@@ -608,190 +608,230 @@ class EDM:
             return float_processor.process(f_pixels, image_processor.SQRT, 0).reshape(
                 height, width)
 
+        n_ticks = 2 * ((height - 1) // PROGRESS_INTERVAL + 1)
+        ticks_done = 0
+
         bg_mask = values == background_value
-        row_has_fg = ~np.all(bg_mask, axis=1)
-        xs_arr = np.arange(width, dtype=np.int64)
-        edge_lr = (xs_arr + 1) * (xs_arr + 1)
-        edge_rl = (width - xs_arr) * (width - xs_arr)
+        has_bg = bool(bg_mask.any())
+        has_fg = not bool(bg_mask.all())
 
-        best_d2 = np.empty(width, dtype=np.int64)
-        best_pt = np.empty(width, dtype=np.int64)
-        p_diag_arr = np.empty(width, dtype=np.int64)
-        dx_buf = np.empty(width, dtype=np.int64)
-        dy_buf = np.empty(width, dtype=np.int64)
-        d_buf = np.empty(width, dtype=np.int64)
-        row_pts = np.empty(width, dtype=np.int64)
-        cand_f = np.empty(width, dtype=np.float32)
-
-        best_pt_mv = memoryview(best_pt)
-        best_d2_mv = memoryview(best_d2)
-        p_diag_mv = memoryview(p_diag_arr)
-        bg_u8 = bg_mask.view(np.uint8)
-
-        for y_iter, is_down in ((range(height), True), (range(height - 1, -1, -1), False)):
-            p_lr = np.full(width, NO_POINT, dtype=np.int64)    # :284-290 / :300-303
-            p_rl = np.full(width, NO_POINT, dtype=np.int64)
-            for y in y_iter:                                   # :292-298 / :304-310
-                packed_y = y << 16
-                np.bitwise_or(xs_arr, packed_y, out=row_pts)
-                if not row_has_fg[y]:
-                    p_lr[:] = row_pts
-                    p_rl[:] = row_pts
-                else:
-                    y_dist = (y + 1 if is_down else height - y) if edges_are_background else INT_MAX
-                    y_d2 = y_dist * y_dist if edges_are_background else INT_MAX
-                    bg_row_m = bg_mask[y]
-                    bg_mv = memoryview(bg_u8[y])
-                    f_row = f_pixels[y]
-
-                    # L->R pass (:319-340)
-                    p0_arr = p_lr
-                    p_diag_arr[0] = NO_POINT
-                    if width > 1:
-                        p_diag_arr[1:] = p0_arr[:-1]
-                    if edges_are_background:
-                        np.minimum(edge_lr, y_d2, out=best_d2)
+        if not has_fg:
+            # All background: f_pixels is already all 0.0; preserve progress/interruption ticks.
+            while ticks_done < n_ticks:
+                if _thread_interrupted():
+                    return None
+                self._add_progress(progress_addendum)
+                ticks_done += 1
+        elif not has_bg and not edges_are_background:
+            # All foreground and edges are not background: every pixel stays INT_MAX.
+            while ticks_done < n_ticks:
+                if _thread_interrupted():
+                    return None
+                self._add_progress(progress_addendum)
+                ticks_done += 1
+            f_pixels.fill(np.float32(INT_MAX))
+        elif width == 1:
+            # 1-column image: exact 1D vertical passes (stride width-1 == 0 cannot be sliced).
+            bg_1d = bg_mask[:, 0]
+            f_1d = f_pixels[:, 0]
+            for y_iter, is_down in ((range(height), True), (range(height - 1, -1, -1), False)):
+                last_bg = -1
+                for y in y_iter:
+                    if bg_1d[y]:
+                        last_bg = y
                     else:
-                        best_d2.fill(INT_MAX)
-                    np.copyto(best_pt, p0_arr)
-                    m0 = p0_arr != NO_POINT
-                    if m0.any():
-                        np.subtract(xs_arr, p0_arr & 0xffff, out=dx_buf)
-                        np.subtract(y, (p0_arr >> 16) & 0xffff, out=dy_buf)
-                        np.multiply(dx_buf, dx_buf, out=dx_buf)
-                        np.multiply(dy_buf, dy_buf, out=dy_buf)
-                        np.add(dx_buf, dy_buf, out=d_buf)
-                        if m0.all():
-                            np.minimum(best_d2, d_buf, out=best_d2)
-                        else:
-                            np.copyto(best_d2, d_buf, where=m0 & (d_buf < best_d2))
-                    md = (p_diag_arr != p0_arr) & (p_diag_arr != NO_POINT)
-                    if md.any():
-                        np.subtract(xs_arr, p_diag_arr & 0xffff, out=dx_buf)
-                        np.subtract(y, (p_diag_arr >> 16) & 0xffff, out=dy_buf)
-                        np.multiply(dx_buf, dx_buf, out=dx_buf)
-                        np.multiply(dy_buf, dy_buf, out=dy_buf)
-                        np.add(dx_buf, dy_buf, out=d_buf)
-                        wind = md & (d_buf < best_d2)
-                        if wind.any():
-                            np.copyto(best_pt, p_diag_arr, where=wind)
-                            np.copyto(best_d2, d_buf, where=wind)
-                    np.copyto(best_pt, row_pts, where=bg_row_m)
+                        d2 = INT_MAX
+                        if edges_are_background:
+                            y_dist = y + 1 if is_down else height - y
+                            d2 = 1 if 1 < y_dist else y_dist * y_dist
+                        if last_bg >= 0:
+                            dy = y - last_bg
+                            cand = dy * dy
+                            if cand < d2:
+                                d2 = cand
+                        v = np.float32(d2)
+                        if v < f_1d[y]:
+                            f_1d[y] = v
+                    if y % PROGRESS_INTERVAL == 0:
+                        if _thread_interrupted():
+                            return None
+                        self._add_progress(progress_addendum)
+        else:
+            # Exact 4-pass anti-diagonal wavefront (:284-310).
+            # In mirrored coordinates (r, c) for each of the four passes (Down L->R, Down R->L,
+            # Up L->R, Up R->L), every pixel on anti-diagonal r + c == d depends strictly on
+            # diagonals d - 1 (North=(r-1,c), West=(r,c-1)) and d - 2 (North-West=(r-1,c-1)),
+            # giving the exact same dataflow graph and tie-breaking as IJ1's four edmLine passes
+            # with zero sequential Python propagation loops.
+            use_i32 = (width * width + height * height) < INT_MAX
+            dt = np.int32 if use_i32 else np.int64
+            int_max = dt(INT_MAX)
+            no_pt = dt(-1)
 
-                    if width > 1:
-                        p_left = best_pt[:-1]
-                        cand_m = (~bg_row_m[1:]) & (p_left != p_diag_arr[1:]) & (p_left != NO_POINT)
-                        if cand_m.any():
-                            dx_s = xs_arr[1:] - (p_left & 0xffff)
-                            dy_s = y - ((p_left >> 16) & 0xffff)
-                            d_s = dx_s * dx_s + dy_s * dy_s
-                            wins_1 = cand_m & (d_s < best_d2[1:])
-                            if wins_1.any():
-                                w_list = np.flatnonzero(wins_1).tolist()
-                                n_w = len(w_list)
-                                wi = 0
-                                while wi < n_w:
-                                    x = w_list[wi] + 1
-                                    p_prev = best_pt_mv[x - 1]
-                                    while x < width:
-                                        if bg_mv[x]:
-                                            break
-                                        bd = best_d2_mv[x]
-                                        if p_prev != p_diag_mv[x] and p_prev != NO_POINT:
-                                            dx1 = x - (p_prev & 0xffff)
-                                            dy1 = y - ((p_prev >> 16) & 0xffff)
-                                            d1 = dx1 * dx1 + dy1 * dy1
-                                            if d1 < bd:
-                                                best_pt_mv[x] = p_prev
-                                                best_d2_mv[x] = d1
-                                                x += 1
-                                                continue
-                                        break
-                                    while wi < n_w and w_list[wi] + 1 <= x:
-                                        wi += 1
-                    np.copyto(p_lr, best_pt)
-                    cand_f[:] = best_d2
-                    np.minimum(f_row, cand_f, out=f_row)
+            bg_flat = bg_mask.ravel()
+            f_flat = f_pixels.ravel()
+            n_diags = height + width - 1
+            max_len = min(height, width)
 
-                    # R->L pass (:342-356)
-                    p0_arr = p_rl
-                    p_diag_arr[width - 1] = NO_POINT
-                    if width > 1:
-                        p_diag_arr[:-1] = p0_arr[1:]
-                    if edges_are_background:
-                        np.minimum(edge_rl, y_d2, out=best_d2)
-                    else:
-                        best_d2.fill(INT_MAX)
-                    np.copyto(best_pt, p0_arr)
-                    m0 = p0_arr != NO_POINT
-                    if m0.any():
-                        np.subtract(xs_arr, p0_arr & 0xffff, out=dx_buf)
-                        np.subtract(y, (p0_arr >> 16) & 0xffff, out=dy_buf)
-                        np.multiply(dx_buf, dx_buf, out=dx_buf)
-                        np.multiply(dy_buf, dy_buf, out=dy_buf)
-                        np.add(dx_buf, dy_buf, out=d_buf)
-                        if m0.all():
-                            np.minimum(best_d2, d_buf, out=best_d2)
-                        else:
-                            np.copyto(best_d2, d_buf, where=m0 & (d_buf < best_d2))
-                    md = (p_diag_arr != p0_arr) & (p_diag_arr != NO_POINT)
-                    if md.any():
-                        np.subtract(xs_arr, p_diag_arr & 0xffff, out=dx_buf)
-                        np.subtract(y, (p_diag_arr >> 16) & 0xffff, out=dy_buf)
-                        np.multiply(dx_buf, dx_buf, out=dx_buf)
-                        np.multiply(dy_buf, dy_buf, out=dy_buf)
-                        np.add(dx_buf, dy_buf, out=d_buf)
-                        wind = md & (d_buf < best_d2)
-                        if wind.any():
-                            np.copyto(best_pt, p_diag_arr, where=wind)
-                            np.copyto(best_d2, d_buf, where=wind)
-                    np.copyto(best_pt, row_pts, where=bg_row_m)
+            pr_d2 = np.full((4, height + 1), no_pt, dtype=dt)
+            pc_d2 = np.full((4, height + 1), no_pt, dtype=dt)
+            pr_d1 = np.full((4, height + 1), no_pt, dtype=dt)
+            pc_d1 = np.full((4, height + 1), no_pt, dtype=dt)
+            pr_cur = np.full((4, height + 1), no_pt, dtype=dt)
+            pc_cur = np.full((4, height + 1), no_pt, dtype=dt)
 
-                    if width > 1:
-                        p_right = best_pt[1:]
-                        cand_m = (~bg_row_m[:-1]) & (p_right != p_diag_arr[:-1]) & (p_right != NO_POINT)
-                        if cand_m.any():
-                            dx_s = xs_arr[:-1] - (p_right & 0xffff)
-                            dy_s = y - ((p_right >> 16) & 0xffff)
-                            d_s = dx_s * dx_s + dy_s * dy_s
-                            wins_1 = cand_m & (d_s < best_d2[:-1])
-                            if wins_1.any():
-                                w_list = np.flatnonzero(wins_1)[::-1].tolist()
-                                n_w = len(w_list)
-                                wi = 0
-                                while wi < n_w:
-                                    x = w_list[wi]
-                                    p_prev = best_pt_mv[x + 1]
-                                    while x >= 0:
-                                        if bg_mv[x]:
-                                            break
-                                        bd = best_d2_mv[x]
-                                        if p_prev != p_diag_mv[x] and p_prev != NO_POINT:
-                                            dx1 = x - (p_prev & 0xffff)
-                                            dy1 = y - ((p_prev >> 16) & 0xffff)
-                                            d1 = dx1 * dx1 + dy1 * dy1
-                                            if d1 < bd:
-                                                best_pt_mv[x] = p_prev
-                                                best_d2_mv[x] = d1
-                                                x -= 1
-                                                continue
-                                        break
-                                    while wi < n_w and w_list[wi] >= x:
-                                        wi += 1
-                    np.copyto(p_rl, best_pt)
-                    cand_f[:] = best_d2
-                    np.minimum(f_row, cand_f, out=f_row)
+            bg_buf = np.empty((4, max_len), dtype=bool)
+            best_d2 = np.empty((4, max_len), dtype=dt)
+            out_r = np.empty((4, max_len), dtype=dt)
+            out_c = np.empty((4, max_len), dtype=dt)
+            dr_buf = np.empty((4, max_len), dtype=dt)
+            dc_buf = np.empty((4, max_len), dtype=dt)
+            cand_d2 = np.empty((4, max_len), dtype=dt)
+            m_buf = np.empty((4, max_len), dtype=bool)
+            w_buf = np.empty((4, max_len), dtype=bool)
+            f_cand = np.empty((4, max_len), dtype=np.float32)
 
-                if y % PROGRESS_INTERVAL == 0:                 # :295 / :307
-                    if _thread_interrupted():                  # :296 / :308
+            rs_all = np.arange(height, dtype=dt)
+            cs_rev = np.arange(width - 1, -1, -1, dtype=dt)
+            if edges_are_background:
+                r1_sq_all = (rs_all + 1) * (rs_all + 1)
+                c1_sq_rev = (cs_rev + 1) * (cs_rev + 1)
+                ed_buf = np.empty(max_len, dtype=dt)
+
+            step0 = width - 1
+            step1 = width + 1
+            hm1_w = (height - 1) * width
+            wm1 = width - 1
+
+            for d in range(n_diags):
+                if ticks_done < n_ticks and d * n_ticks >= ticks_done * n_diags:
+                    if _thread_interrupted():
                         return None
-                    self._add_progress(progress_addendum)      # :297 / :309
+                    self._add_progress(progress_addendum)
+                    ticks_done += 1
+
+                r0 = 0 if d < width else d - width + 1
+                r1 = height if d + 1 >= height else d + 1
+                diag_len = r1 - r0
+                c0 = d - r0
+                c_rev_start = wm1 - c0
+
+                s0 = r0 * width + c0
+                bg_buf[0, :diag_len] = bg_flat[s0:s0 + diag_len * step0:step0]
+                s1 = r0 * width + c_rev_start
+                bg_buf[1, :diag_len] = bg_flat[s1:s1 + diag_len * step1:step1]
+                s2 = hm1_w - r0 * width + c0
+                e2 = s2 - diag_len * step1
+                bg_buf[2, :diag_len] = bg_flat[s2:(None if e2 < 0 else e2):-step1]
+                s3 = hm1_w - r0 * width + c_rev_start
+                e3 = s3 - diag_len * step0
+                bg_buf[3, :diag_len] = bg_flat[s3:(None if e3 < 0 else e3):-step0]
+
+                r_vec = rs_all[r0:r1]
+                c_vec = cs_rev[c_rev_start:c_rev_start + diag_len]
+
+                bd = best_d2[:, :diag_len]
+                or_ = out_r[:, :diag_len]
+                oc_ = out_c[:, :diag_len]
+                dr = dr_buf[:, :diag_len]
+                dc = dc_buf[:, :diag_len]
+                cd = cand_d2[:, :diag_len]
+                m = m_buf[:, :diag_len]
+                w = w_buf[:, :diag_len]
+                bg = bg_buf[:, :diag_len]
+
+                if edges_are_background:
+                    ed = ed_buf[:diag_len]
+                    np.minimum(r1_sq_all[r0:r1], c1_sq_rev[c_rev_start:c_rev_start + diag_len], out=ed)
+                    bd[:] = ed
+                else:
+                    bd.fill(int_max)
+
+                # 1. p0 = North (r - 1, c)
+                p0_r = pr_d1[:, r0:r1]
+                p0_c = pc_d1[:, r0:r1]
+                np.copyto(or_, p0_r)
+                np.copyto(oc_, p0_c)
+                np.subtract(r_vec, p0_r, out=dr)
+                np.subtract(c_vec, p0_c, out=dc)
+                np.multiply(dr, dr, out=dr)
+                np.multiply(dc, dc, out=dc)
+                np.add(dr, dc, out=cd)
+                np.greater_equal(p0_r, 0, out=m)
+                np.less(cd, bd, out=w)
+                w &= m
+                np.copyto(bd, cd, where=w)
+
+                # 2. p_diag = North-West (r - 1, c - 1)
+                pd_r = pr_d2[:, r0:r1]
+                pd_c = pc_d2[:, r0:r1]
+                np.subtract(r_vec, pd_r, out=dr)
+                np.subtract(c_vec, pd_c, out=dc)
+                np.multiply(dr, dr, out=dr)
+                np.multiply(dc, dc, out=dc)
+                np.add(dr, dc, out=cd)
+                np.greater_equal(pd_r, 0, out=m)
+                np.less(cd, bd, out=w)
+                w &= m
+                np.copyto(or_, pd_r, where=w)
+                np.copyto(oc_, pd_c, where=w)
+                np.copyto(bd, cd, where=w)
+
+                # 3. p_prev = West (r, c - 1)
+                pp_r = pr_d1[:, r0 + 1:r1 + 1]
+                pp_c = pc_d1[:, r0 + 1:r1 + 1]
+                np.subtract(r_vec, pp_r, out=dr)
+                np.subtract(c_vec, pp_c, out=dc)
+                np.multiply(dr, dr, out=dr)
+                np.multiply(dc, dc, out=dc)
+                np.add(dr, dc, out=cd)
+                np.greater_equal(pp_r, 0, out=m)
+                np.less(cd, bd, out=w)
+                w &= m
+                np.copyto(or_, pp_r, where=w)
+                np.copyto(oc_, pp_c, where=w)
+                np.copyto(bd, cd, where=w)
+
+                np.copyto(or_, r_vec, where=bg)
+                np.copyto(oc_, c_vec, where=bg)
+
+                if r0 > 0:
+                    pr_cur[:, r0] = no_pt
+                if r1 < height:
+                    pr_cur[:, r1 + 1] = no_pt
+                pr_cur[:, r0 + 1:r1 + 1] = or_
+                pc_cur[:, r0 + 1:r1 + 1] = oc_
+
+                fc = f_cand[:, :diag_len]
+                fc[:] = bd
+                sl0 = f_flat[s0:s0 + diag_len * step0:step0]
+                np.minimum(sl0, fc[0], out=sl0)
+                sl1 = f_flat[s1:s1 + diag_len * step1:step1]
+                np.minimum(sl1, fc[1], out=sl1)
+                sl2 = f_flat[s2:(None if e2 < 0 else e2):-step1]
+                np.minimum(sl2, fc[2], out=sl2)
+                sl3 = f_flat[s3:(None if e3 < 0 else e3):-step0]
+                np.minimum(sl3, fc[3], out=sl3)
+
+                pr_d2, pr_d1, pr_cur = pr_d1, pr_cur, pr_d2
+                pc_d2, pc_d1, pc_cur = pc_d1, pc_cur, pc_d2
+
+            while ticks_done < n_ticks:
+                if _thread_interrupted():
+                    return None
+                self._add_progress(progress_addendum)
+                ticks_done += 1
+
+        del bg_mask
 
         # `fp.sqrt()` (`:313`) is `process(SQRT, 0)`, whose float arm widens to `double`,
-        # calls `Math.sqrt` and narrows once — `float_processor.process` is that, and the
-        # widening is the part numpy would otherwise get subtly wrong.
-        return float_processor.process(f_pixels, image_processor.SQRT, 0).reshape(
-            height, width)
+        # calls `Math.sqrt` and narrows once — chunked by rows to avoid 4x full-frame float64 peak RAM.
+        for y0 in range(0, height, 128):
+            y1 = min(height, y0 + 128)
+            f_pixels[y0:y1] = float_processor.process(
+                f_pixels[y0:y1], image_processor.SQRT, 0
+            ).reshape(y1 - y0, width)
+        return f_pixels
 
     def _add_progress(self, delta_progress):
         """`addProgress`, :435-439. **`nPasses == 0` is the switch that turns the bar off.**
