@@ -107,6 +107,19 @@ def test_release_check_crosschecks_citation_and_conda_versions(
     assert any("CITATION.cff='0.5.0'" in e for e in errs2), errs2
     monkeypatch.undo()
 
+    bad_conda = tmp_path / "meta.yaml"
+    bad_conda.write_text('{% set version = "0.5.0" %}\n', encoding="utf-8")
+    monkeypatch.setattr(rc, "CONDA_META_PATH", bad_conda)
+    errs_conda, _ = rc.check_version_consistency()
+    assert any("conda-recipe/meta.yaml='0.5.0'" in e for e in errs_conda), errs_conda
+
+    monkeypatch.setattr(rc, "CONDA_META_PATH", tmp_path / "missing_meta.yaml")
+    errs_conda_missing, _ = rc.check_version_consistency()
+    assert any("missing packaging/conda-recipe/meta.yaml" in e for e in errs_conda_missing), (
+        errs_conda_missing
+    )
+    monkeypatch.undo()
+
     bad_nf = tmp_path / "nextflow.config"
     bad_nf.write_text("manifest {\n    version = '0.5.0'\n}\n", encoding="utf-8")
     monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", bad_nf)
@@ -121,6 +134,77 @@ def test_release_check_crosschecks_citation_and_conda_versions(
         errs_nf_missing
     )
 
+    # No manifest block at all: params.version must not satisfy manifest version
+    params_only_nf = tmp_path / "nextflow_params_only.config"
+    params_only_nf.write_text("params {\n    version = '0.7.0'\n}\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", params_only_nf)
+    errs_nf_params, _ = rc.check_version_consistency()
+    assert any("nextflow.config missing manifest version" in e for e in errs_nf_params), (
+        errs_nf_params
+    )
+
+    # Block and line comments must not spoof a version; inline comments & URLs must parse
+    comment_spoof_nf = tmp_path / "nextflow_comment_spoof.config"
+    comment_spoof_nf.write_text(
+        "/*\nmanifest {\n    version = '0.7.0'\n}\n*/\n"
+        "manifest {\n    // version = '0.7.0'\n    version = '0.5.0'\n}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", comment_spoof_nf)
+    errs_nf_spoof, _ = rc.check_version_consistency()
+    assert any("examples/hpc/nextflow.config='0.5.0'" in e for e in errs_nf_spoof), errs_nf_spoof
+
+    inline_url_nf = tmp_path / "nextflow_inline_url.config"
+    inline_url_nf.write_text(
+        "manifest {\n"
+        "    homePage = 'https://github.com/aseeber/Fijera'\n"
+        "    version  = '0.7.0' // current release\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", inline_url_nf)
+    errs_nf_inline, _ = rc.check_version_consistency()
+    assert errs_nf_inline == [], errs_nf_inline
+
+    # Nested closure inside manifest {} must not truncate or spoof manifest version
+    nested_nf = tmp_path / "nextflow_nested.config"
+    nested_nf.write_text(
+        "manifest {\n"
+        "    hook = { version = '0.7.0'; println '}' }\n"
+        "    version = '0.5.0'\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", nested_nf)
+    errs_nf_nested, _ = rc.check_version_consistency()
+    assert any("examples/hpc/nextflow.config='0.5.0'" in e for e in errs_nf_nested), errs_nf_nested
+
+    # Dotted manifest.version form & mismatched quotes
+    dotted_bad_nf = tmp_path / "nextflow_dotted_bad.config"
+    dotted_bad_nf.write_text("manifest.version = '0.5.0'\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", dotted_bad_nf)
+    errs_nf_dotted_bad, _ = rc.check_version_consistency()
+    assert any("examples/hpc/nextflow.config='0.5.0'" in e for e in errs_nf_dotted_bad), (
+        errs_nf_dotted_bad
+    )
+
+    dotted_ok_nf = tmp_path / "nextflow_dotted_ok.config"
+    dotted_ok_nf.write_text("manifest.version = '0.7.0'\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", dotted_ok_nf)
+    errs_nf_dotted_ok, _ = rc.check_version_consistency()
+    assert errs_nf_dotted_ok == [], errs_nf_dotted_ok
+
+    bad_quote_nf = tmp_path / "nextflow_bad_quote.config"
+    bad_quote_nf.write_text(
+        'manifest {\n    version = \'0.7.0"\n    name = \'fijera\'\n}\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", bad_quote_nf)
+    errs_nf_quote, _ = rc.check_version_consistency()
+    assert any("nextflow.config missing manifest version" in e for e in errs_nf_quote), (
+        errs_nf_quote
+    )
+
     monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", tmp_path / "missing_nextflow.config")
     errs_nf_file, _ = rc.check_version_consistency()
     assert any("missing examples/hpc/nextflow.config" in e for e in errs_nf_file), errs_nf_file
@@ -131,6 +215,29 @@ def test_release_check_crosschecks_citation_and_conda_versions(
     monkeypatch.setattr(rc, "CHANGELOG_PATH", bad_cl)
     errs_cl, _ = rc.check_version_consistency()
     assert any("CHANGELOG.md missing release heading `## [0.7.0]`" in e for e in errs_cl), errs_cl
+
+    # Newer release heading above [0.7.0] must fail as latest-release mismatch
+    out_of_order_cl = tmp_path / "CHANGELOG_newer.md"
+    out_of_order_cl.write_text(
+        "# Changelog\n\n## [Unreleased]\n\n## [0.8.0] - 2027-01-01\n\n## [0.7.0] - 2026-12-27\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "CHANGELOG_PATH", out_of_order_cl)
+    errs_cl_order, _ = rc.check_version_consistency()
+    assert any("CHANGELOG.md latest release='0.8.0'" in e for e in errs_cl_order), errs_cl_order
+
+    # Fenced code blocks must not spoof a release heading
+    fenced_cl = tmp_path / "CHANGELOG_fenced.md"
+    fenced_cl.write_text(
+        "# Changelog\n\n## [Unreleased]\n\n```markdown\n## [0.7.0] - 2026-12-27\n```\n\n"
+        "## [0.6.0] - 2026-12-18\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(rc, "CHANGELOG_PATH", fenced_cl)
+    errs_cl_fenced, _ = rc.check_version_consistency()
+    assert any("CHANGELOG.md missing release heading `## [0.7.0]`" in e for e in errs_cl_fenced), (
+        errs_cl_fenced
+    )
 
     monkeypatch.setattr(rc, "CHANGELOG_PATH", tmp_path / "missing_CHANGELOG.md")
     errs_cl_file, _ = rc.check_version_consistency()

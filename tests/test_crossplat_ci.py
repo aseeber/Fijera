@@ -445,10 +445,10 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_v070_aboutbox.py",
     "tests/test_v070_transpiler_parity.py",
     "tests/test_v070_docs_consistency.py",
-    # Stage 34 (Wave 2B): 2 fast cross-platform 0-skip suites (`test_p0_core_p1_sprint.py`,
+    # Stage 34 (Wave 2B/2C): 2 fast cross-platform 0-skip suites (`test_p0_core_p1_sprint.py`,
     # `test_recorded_defaults.py`; `test_cause_bounds.py` intentionally stays in Tier-2 because
-    # it fails 15 tests when `build/ij1src` is absent on CI runners) plus 5 Wave 1 suites
-    # (444 -> 451).
+    # it fails 15 tests when `build/ij1src` is absent on CI runners) plus 5 Wave 1 and 2 Wave 2
+    # suites (444 -> 453).
     "tests/test_p0_core_p1_sprint.py",
     "tests/test_recorded_defaults.py",
     "tests/test_wave1_security_and_rgb_ome.py",
@@ -678,6 +678,17 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 34 (Wave 2B/2C) admitted 2 fast cross-platform suites + 7 Wave 1/2 suites (444 -> 453).
     # Stage 35 (batch/boost-waves-1-4 Waves 3A-4D) admitted 8 fast cross-platform suites (453 -> 461).
     assert len(files) >= 461, f"Tier-1 admission shrank to {len(files)} files"
+    assert "test_cause_bounds.py" not in files, (
+        "test_cause_bounds.py depends on build/ij1src and must remain in Tier-2"
+    )
+    tier1_block = re.search(
+        r'-m "not slow"\s*\\\n((?:\s+tests/test_\S+(?:\s*\\)?\n)+)', ci_text
+    )
+    assert tier1_block is not None, "could not locate Tier-1 pytest file list in ci.yml"
+    listed_paths = re.findall(r"tests/test_\S+", tier1_block.group(1))
+    assert len(listed_paths) == len(set(listed_paths)), (
+        "ci.yml Tier-1 pytest file list contains duplicate entries"
+    )
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text
