@@ -29,6 +29,11 @@ import sys
 
 import pytest
 
+# `mr.findings(tree)` inspects live PyFiji command refusals via
+# `command_survey.live_refusals()` -> `pyfiji_tree()` (`PySide6`), so keep this file in
+# the serial Qt shard rather than mixing Qt imports into parallel headless shards.
+pytestmark = pytest.mark.qt
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs
 import mechanism_reach as mr

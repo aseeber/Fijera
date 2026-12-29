@@ -137,3 +137,45 @@ def test_cli_quiet_suppresses_batch_folder_and_pipeline_text_summaries(
     cap_pipe_json = capsys.readouterr()
     assert rc_pipe_json == 0
     assert json.loads(cap_pipe_json.out)["steps"]
+
+
+def test_cli_json_error_envelopes_for_bad_set_scene_and_breakpoints(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    in_dir = tmp_path / "in"
+    in_dir.mkdir()
+    macro_file = tmp_path / "m.ijm"
+    macro_file.write_text("x = 1;\n", encoding="utf-8", newline="\n")
+
+    # --batch --json with malformed --set
+    rc_b_set = cli.main(
+        ["--no-prefs", "--batch", str(macro_file), "--set", "bad_var", "--json"],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap = capsys.readouterr()
+    assert rc_b_set == 1
+    payload = json.loads(cap.out)
+    assert payload["ok"] is False and payload["errors"][0]["kind"] == "ValueError"
+
+    # --batch --json with malformed --break
+    rc_b_bp = cli.main(
+        ["--no-prefs", "--batch", str(macro_file), "--break", "notanint", "--json"],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap = capsys.readouterr()
+    assert rc_b_bp == 1
+    payload = json.loads(cap.out)
+    assert payload["ok"] is False and payload["errors"][0]["kind"] == "ValueError"
+
+    # --batch-folder --json with malformed --set
+    rc_bf_set = cli.main(
+        ["--no-prefs", "--batch-folder", str(in_dir), "--eval", "x=1;", "--set", "bad_var", "--json"],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap = capsys.readouterr()
+    assert rc_bf_set == 1
+    payload = json.loads(cap.out)
+    assert payload["ok"] is False and payload["errors"][0]["kind"] == "ValueError"

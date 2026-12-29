@@ -726,7 +726,13 @@ def _collect_sd_transform_maps(
     scale_out: dict[str, float],
     trans_out: dict[str, float],
 ) -> None:
-    """Recursively extract axis scales and translations from SpatialData transforms."""
+    """Recursively compose axis scales and translations from SpatialData transforms.
+
+    Maintains the exact per-axis affine mapping ``physical = scale * pixel + trans`` as
+    transforms are applied in sequence order:
+    - ``Scale(s)`` updates ``scale *= s`` and ``trans *= s`` (when a prior translation exists).
+    - ``Translation(t)`` updates ``trans += t``.
+    """
     if tr is None:
         return
     if isinstance(tr, Mapping):
@@ -736,10 +742,15 @@ def _collect_sd_transform_maps(
         tr_axes = tr.get("axes")
         if "scale" in tr and tr["scale"] is not None and tr_axes is not None:
             for ax, v in zip(tr_axes, tr["scale"], strict=False):
-                scale_out[str(ax).lower()] = float(v)
+                al = str(ax).lower()
+                sv = float(v)
+                scale_out[al] = scale_out.get(al, 1.0) * sv
+                if al in trans_out:
+                    trans_out[al] = trans_out[al] * sv
         if "translation" in tr and tr["translation"] is not None and tr_axes is not None:
             for ax, v in zip(tr_axes, tr["translation"], strict=False):
-                trans_out[str(ax).lower()] = float(v)
+                al = str(ax).lower()
+                trans_out[al] = trans_out.get(al, 0.0) + float(v)
         return
 
     sub_transforms = getattr(tr, "transformations", None)
@@ -751,11 +762,16 @@ def _collect_sd_transform_maps(
     scale_vals = getattr(tr, "scale", None)
     if scale_vals is not None and tr_axes is not None:
         for ax, v in zip(tr_axes, scale_vals, strict=False):
-            scale_out[str(ax).lower()] = float(v)
+            al = str(ax).lower()
+            sv = float(v)
+            scale_out[al] = scale_out.get(al, 1.0) * sv
+            if al in trans_out:
+                trans_out[al] = trans_out[al] * sv
     trans_vals = getattr(tr, "translation", None)
     if trans_vals is not None and tr_axes is not None:
         for ax, v in zip(tr_axes, trans_vals, strict=False):
-            trans_out[str(ax).lower()] = float(v)
+            al = str(ax).lower()
+            trans_out[al] = trans_out.get(al, 0.0) + float(v)
 
 
 def _extract_transforms_from_sd_element(

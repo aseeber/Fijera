@@ -1238,24 +1238,24 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
         extra_kwargs["quiet"] = True
     if args.pipeline is not None:
         extra_kwargs["pipeline_path"] = args.pipeline
-    if args.scene is not None:
-        extra_kwargs["scene"] = _parse_scene_cli(args.scene)
     if args.all_scenes:
         extra_kwargs["all_scenes"] = True
-    if args.set:
-        from pyfiji.ext.pipeline import parse_cli_variables
-
-        parsed_vars = parse_cli_variables(args.set)
-        if args.pipeline is not None:
-            extra_kwargs["pipeline_vars"] = parsed_vars
-        else:
-            extra_kwargs["params"] = parsed_vars
 
     eval_code = args.eval
     if eval_code == "-":
         eval_code = sys.stdin.read()
 
     try:
+        if args.scene is not None:
+            extra_kwargs["scene"] = _parse_scene_cli(args.scene)
+        if args.set:
+            from pyfiji.ext.pipeline import parse_cli_variables
+
+            parsed_vars = parse_cli_variables(args.set)
+            if args.pipeline is not None:
+                extra_kwargs["pipeline_vars"] = parsed_vars
+            else:
+                extra_kwargs["params"] = parsed_vars
         with (
             contextlib.redirect_stdout(io.StringIO())
             if args.json
@@ -1873,8 +1873,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
 
                     parsed_set = parse_cli_variables(args.set)
             except ValueError as exc:
-                print(f"{prog}: error: {exc}", file=sys.stderr)
-                return 1
+                return _emit_cli_error(
+                    prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+                )
             return _run_batch(
                 args.batch,
                 eval_code=args.eval,

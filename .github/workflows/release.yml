@@ -334,7 +334,7 @@ jobs:
           {
             release_doc="docs/releases/${TAG}.md"
             if [ -f "$release_doc" ]; then
-              python - "$release_doc" <<'PY'
+              python3 - "$release_doc" <<'PY'
           import pathlib
           import sys
 

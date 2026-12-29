@@ -173,7 +173,8 @@ class PathLineEdit(QLineEdit):
 
     The trailing-separator rule is ij1's and it is conditional on the path **existing**
     (`:2012-2013`): a directory gains a `/`, a file does not, and neither does a
-    directory that is not there. `Recorder.fixPath` is skipped — recording is fog.
+    directory that is not there. `Recorder.fixPath` (`:2011`) normalizes backslashes to
+    `/` before the directory check and `setText`.
     """
 
     def dragEnterEvent(self, e):

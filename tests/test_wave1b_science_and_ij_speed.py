@@ -299,3 +299,49 @@ class TestSrcIjFastPixelAndThresholdSync:
         assert imp.isThreshold()
         assert imp.getProcessor().getMinThreshold() == pytest.approx(10.0)
         assert imp.getProcessor().getMaxThreshold() == pytest.approx(50.0)
+
+
+def test_spatialdata_transform_sequence_composes_affine_order():
+    """`Scale(2) o Translation(10)` must scale the prior translation (`2*x + 20`), not overwrite it."""
+    from pyfiji.ext.spatialdata_bridge import _collect_sd_transform_maps
+
+    # Sequence([Translation(5, 10), Scale(2, 2)]) -> y_phys = 2*(y+5) = 2y+10, x_phys = 2*(x+10) = 2x+20
+    tr_t_then_s = {
+        "transformations": [
+            {"axes": ("y", "x"), "translation": (5.0, 10.0)},
+            {"axes": ("y", "x"), "scale": (2.0, 2.0)},
+        ]
+    }
+    sc1: dict[str, float] = {}
+    tr1: dict[str, float] = {}
+    _collect_sd_transform_maps(tr_t_then_s, sc1, tr1)
+    assert sc1 == {"y": 2.0, "x": 2.0}
+    assert tr1 == {"y": 10.0, "x": 20.0}
+
+    # Reverse order: Sequence([Scale(2, 2), Translation(5, 10)]) -> 2y+5, 2x+10
+    tr_s_then_t = {
+        "transformations": [
+            {"axes": ("y", "x"), "scale": (2.0, 2.0)},
+            {"axes": ("y", "x"), "translation": (5.0, 10.0)},
+        ]
+    }
+    sc2: dict[str, float] = {}
+    tr2: dict[str, float] = {}
+    _collect_sd_transform_maps(tr_s_then_t, sc2, tr2)
+    assert sc2 == {"y": 2.0, "x": 2.0}
+    assert tr2 == {"y": 5.0, "x": 10.0}
+
+    # Chained scales & translations accumulate multiplicatively / additively
+    tr_chain = {
+        "transformations": [
+            {"axes": ("x",), "scale": (2.0,)},
+            {"axes": ("x",), "translation": (3.0,)},
+            {"axes": ("x",), "scale": (4.0,)},
+            {"axes": ("x",), "translation": (1.0,)},
+        ]
+    }
+    sc3: dict[str, float] = {}
+    tr3: dict[str, float] = {}
+    _collect_sd_transform_maps(tr_chain, sc3, tr3)
+    assert sc3 == {"x": 8.0}
+    assert tr3 == {"x": 13.0}

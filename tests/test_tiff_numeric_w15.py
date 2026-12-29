@@ -124,14 +124,20 @@ def test_image_type_still_refuses_the_unconverted_dtype(dtype):
 @pytest.mark.parametrize("dtype", [np.float64, np.int64, np.int8, np.uint64])
 def test_unconverted_dtypes_are_still_refused_end_to_end(dtype, tmp_path):
     from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.image_plus import GRAY8
 
     path = tmp_path / "x.tif"
-    tifffile.imwrite(path, np.zeros((2, 3), dtype=dtype), metadata=None)
     if dtype is np.int8:
-        # 8-bit signed still enters `_image_type` and refuses as `NotTranscribed`.
-        with pytest.raises(NotTranscribed):
-            opener.open_image(path)
+        # Wave 3B: IJ1 `TiffDecoder` reads 8-bit signed TIFFs (`SampleFormat=2`) as
+        # raw unsigned `GRAY8` bytes (`0..255`).
+        arr = np.array([[-128, -1, 0], [1, 64, 127]], dtype=np.int8)
+        tifffile.imwrite(path, arr, metadata=None)
+        imp = opener.open_image(path)
+        assert imp is not None
+        assert imp.image_type == GRAY8
+        np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), arr.view(np.uint8))
     else:
+        tifffile.imwrite(path, np.zeros((2, 3), dtype=dtype), metadata=None)
         # 64-bit TIFFs (`BitsPerSample=64`) throw IOException in `TiffDecoder.java:439-440`
         # (`Unsupported BitsPerSample: 64`); `Opener.openTiff` / `openImage` (`Opener.java:940-946`)
         # return None and log via `IJ.error("Opener", ...)`.

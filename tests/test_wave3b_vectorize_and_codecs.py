@@ -252,3 +252,48 @@ def test_int8_tiff_opens_as_gray8_single_and_stack(tmp_path):
     assert imp_s.stack_size() == 2
     np.testing.assert_array_equal(imp_s.plane(1, 1, 1), stk[0].view(np.uint8))
     np.testing.assert_array_equal(imp_s.plane(1, 2, 1), stk[1].view(np.uint8))
+
+
+def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar():
+    """Fast path must match scalar Interpreter bit-for-bit on edge values & non-IJ1 syntax."""
+    f32 = image_processor.Plane(
+        np.array([[0.0, -0.0, float("nan"), -0.5]], dtype=np.float32), image_plus.GRAY32
+    )
+    u16 = image_processor.Plane(np.array([[0, 1, 32767, 65535]], dtype=np.uint16), image_plus.GRAY16)
+
+    for pl, expr in (
+        (f32, "v = round(v)"),
+        (f32, "v = floor(v)"),
+        (f32, "v = round(-0.0)"),
+        (f32, "v = floor(-0.0)"),
+        (f32, "v = round(sqrt(-1))"),
+        (u16, "v = pow(-2, 32767)"),
+        (u16, "v = pow(0, -1)"),
+    ):
+        fast = image_math.ImageMath.apply_macro(pl, expr, False).pixels
+        slow = image_math.ImageMath.apply_macro(pl, "z0 = 0; " + expr, False).pixels
+        if fast.dtype == np.float32:
+            both_nan = np.isnan(fast) & np.isnan(slow)
+            assert np.all((fast.view(np.uint32) == slow.view(np.uint32)) | both_nan), expr
+        else:
+            np.testing.assert_array_equal(fast, slow, err_msg=expr)
+
+    # Python-only syntax invalid in IJ1 macro grammar must match Interpreter (raise MacroError or match pixels)
+    from pyfiji.ij1.interpreter import MacroError
+
+    for bad_expr in ("v = +1", "v = v - -1", "v = 1_000", "v = 0b10", "v = 0o10"):
+        fast_err: str | None = None
+        slow_err: str | None = None
+        fast_px = None
+        slow_px = None
+        try:
+            fast_px = image_math.ImageMath.apply_macro(u16, bad_expr, False).pixels
+        except MacroError:
+            fast_err = "MacroError"
+        try:
+            slow_px = image_math.ImageMath.apply_macro(u16, "z0 = 0; " + bad_expr, False).pixels
+        except MacroError:
+            slow_err = "MacroError"
+        assert fast_err == slow_err, (bad_expr, fast_err, slow_err)
+        if fast_px is not None:
+            np.testing.assert_array_equal(fast_px, slow_px, err_msg=bad_expr)

@@ -213,3 +213,16 @@ def test_non_cardinal_and_opaque_rgb_rotated_text_still_refuse():
     )
     with pytest.raises(NotTranscribed, match="#612"):
         scale_bar.ScaleBar.draw_overlay_on_processor(None, [tr90], plane_rgb)
+
+    # ADR 0001: un-antialiased rotated text has no measured stencil and must refuse honestly
+    rp_no_aa = RasterPainter(80, 80)
+    rp_no_aa.set_font(12, False, "SansSerif")
+    rp_no_aa.set_text_antialias(False)
+    with pytest.raises(NotTranscribed, match="un-antialiased rotated"):
+        rp_no_aa.draw_string("50", 20, 60, angle=90)
+
+    tr90_no_aa = _make_text_roi(40, 100, "50", angle=90.0)
+    tr90_no_aa.anti_alias = False
+    plane8 = image_processor.Plane(np.zeros((120, 120), dtype=np.uint8), image_plus.GRAY8)
+    with pytest.raises(NotTranscribed, match="un-antialiased rotated"):
+        scale_bar.ScaleBar.draw_overlay_on_processor(None, [tr90_no_aa], plane8)

@@ -1097,7 +1097,11 @@ class ImageMath:
 
                 m_expr = _re.fullmatch(r"\s*v\s*=\s*(.+?)\s*;?\s*", macro)
                 rhs_text = m_expr.group(1) if m_expr is not None else ""
-                if rhs_text and ";" not in rhs_text:
+                if (
+                    rhs_text
+                    and ";" not in rhs_text
+                    and not _re.search(r"-\s*-|\d_\d|\b0[bBoO]", rhs_text)
+                ):
                     try:
                         tree = _ast.parse(rhs_text, mode="eval")
                     except SyntaxError:
@@ -1126,7 +1130,7 @@ class ImageMath:
                                     _ok = False
                                     break
                             elif isinstance(_node, _ast.UnaryOp):
-                                if not isinstance(_node.op, (_ast.UAdd, _ast.USub)):
+                                if not isinstance(_node.op, _ast.USub):
                                     _ok = False
                                     break
                             elif isinstance(_node, _ast.Call):
@@ -1165,7 +1169,7 @@ class ImageMath:
                                 _node,
                                 (
                                     _ast.Load, _ast.Add, _ast.Sub, _ast.Mult,
-                                    _ast.Div, _ast.Mod, _ast.UAdd, _ast.USub,
+                                    _ast.Div, _ast.Mod, _ast.USub,
                                 ),
                             ):
                                 continue
@@ -1222,8 +1226,7 @@ class ImageMath:
                                             work_st.append((nd, True))
                                             work_st.append((nd.operand, False))
                                         else:
-                                            opv = val_st.pop()
-                                            val_st.append(-opv if isinstance(nd.op, _ast.USub) else +opv)
+                                            val_st.append(-val_st.pop())
                                     elif isinstance(nd, _ast.BinOp):
                                         if not visited:
                                             work_st.append((nd, True))
@@ -1249,11 +1252,29 @@ class ImageMath:
                                                 work_st.append((arg_n, False))
                                         else:
                                             fname = nd.func.id
-                                            if fname in _fn1:
+                                            if fname == "floor":
+                                                av = np.asarray(val_st.pop(), dtype=np.float64)
+                                                fv = np.floor(av)
+                                                val_st.append(np.where(fv == 0.0, 0.0, fv))
+                                            elif fname in _fn1:
                                                 val_st.append(_fn1[fname](val_st.pop()))
                                             elif fname == "round":
                                                 av = np.asarray(val_st.pop(), dtype=np.float64)
-                                                val_st.append(np.where(np.isnan(av), 0.0, np.floor(av + 0.5)))
+                                                fv = np.floor(av + 0.5)
+                                                val_st.append(np.where(fv == 0.0, 0.0, fv))
+                                            elif fname == "pow":
+                                                a2 = val_st.pop()
+                                                a1 = val_st.pop()
+                                                r_pow = np.power(a1, a2)
+                                                val_st.append(
+                                                    np.where(
+                                                        np.isneginf(r_pow)
+                                                        & np.isfinite(a1)
+                                                        & np.isfinite(a2),
+                                                        np.inf,
+                                                        r_pow,
+                                                    )
+                                                )
                                             else:
                                                 a2 = val_st.pop()
                                                 a1 = val_st.pop()

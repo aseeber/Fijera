@@ -1167,6 +1167,10 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
             snr=float(m.snr),
             chi_squared=float(m.chi_squared),
             detections=int(m.detections),
+            z=float(m.z),
+            uncertainty_z=(
+                float(m.uncertainty_z) if m.uncertainty_z is not None else None
+            ),
         )
 
     weights = [max(float(m.photons), 0.0) for m in members]
@@ -1174,6 +1178,7 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
     if sum_w > 0.0:
         x_val = sum(w * m.x for w, m in zip(weights, members, strict=False)) / sum_w
         y_val = sum(w * m.y for w, m in zip(weights, members, strict=False)) / sum_w
+        z_val = sum(w * float(m.z) for w, m in zip(weights, members, strict=False)) / sum_w
         bg_val = sum(w * m.background for w, m in zip(weights, members, strict=False)) / sum_w
         sx_val = sum(w * m.sigma_x for w, m in zip(weights, members, strict=False)) / sum_w
         sy_val = sum(w * m.sigma_y for w, m in zip(weights, members, strict=False)) / sum_w
@@ -1182,6 +1187,7 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         n_m = float(len(members))
         x_val = sum(m.x for m in members) / n_m
         y_val = sum(m.y for m in members) / n_m
+        z_val = sum(float(m.z) for m in members) / n_m
         bg_val = sum(m.background for m in members) / n_m
         sx_val = sum(m.sigma_x for m in members) / n_m
         sy_val = sum(m.sigma_y for m in members) / n_m
@@ -1193,6 +1199,19 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         unc_comb = float("inf")
     else:
         unc_comb = 1.0 / math.sqrt(max(inv_var, 1e-24))
+
+    uz_vals = [m.uncertainty_z for m in members if m.uncertainty_z is not None]
+    unc_z_comb: float | None
+    if not uz_vals:
+        unc_z_comb = None
+    elif not all(math.isfinite(float(u)) for u in uz_vals):
+        unc_z_comb = float("inf")
+    else:
+        inv_var_z = sum(1.0 / (max(float(u), 1e-12) ** 2) for u in uz_vals)
+        unc_z_comb = (
+            1.0 / math.sqrt(max(inv_var_z, 1e-24)) if inv_var_z > 0.0 else float("inf")
+        )
+
     snr_comb = math.sqrt(sum(float(m.snr) ** 2 for m in members))
     first_frame = min(int(m.frame) for m in members)
     det_count = sum(max(1, int(m.detections)) for m in members)
@@ -1209,6 +1228,8 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         snr=float(snr_comb),
         chi_squared=float(chi2_val),
         detections=det_count,
+        z=float(z_val),
+        uncertainty_z=unc_z_comb,
     )
 
 
@@ -1455,6 +1476,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
             for em in emitters
         ]
@@ -1492,6 +1517,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
             for em in emitters
         ]
@@ -1588,6 +1617,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
         )
 

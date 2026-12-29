@@ -1452,7 +1452,11 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
             fg_idx = inv_lt[fg_lum]
             _, descent, _, font_height = fonts.java_font_metrics(size, family)
             adv = fonts.advances(size, style, family)
-            aa = True if rot != 0 else bool(r.anti_alias)
+            aa = bool(r.anti_alias)
+            if rot != 0 and not aa:
+                raise NotTranscribed(
+                    f"ScaleBar.draw_overlay_on_processor has no un-antialiased rotated "
+                    f"8-bit glyphs for {family} {style} {size}px angle={rot}")
             if aa:
                 table = fonts.glyph_pixels_grey(size, style, family, angle=rot)
             else:

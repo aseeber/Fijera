@@ -15,6 +15,7 @@ import os
 import pathlib
 import threading
 import urllib.parse
+import xml.etree.ElementTree as ET
 from typing import Any
 
 import numpy as np
@@ -1574,10 +1575,11 @@ def open_virtual_tiff(
             ome_pixels_el: Any = None
 
             if idx < len(ome_images) and lsm_pos_pages is None:
-                if getattr(tf, "ome_metadata", None):
+                raw_ome_xml = getattr(tf, "ome_metadata", None)
+                if isinstance(raw_ome_xml, (str, bytes)) and raw_ome_xml:
                     try:
-                        ome_root = readers._safe_parse_xml(tf.ome_metadata)
-                    except Exception:
+                        ome_root = readers._safe_parse_xml(raw_ome_xml)
+                    except ET.ParseError:
                         ome_root = None
                 img_el = ome_images[idx]
                 ome_img_el = img_el

@@ -249,3 +249,20 @@ def test_ui_recorder_hooks_and_accessible_names(app):
         assert cf.close_button.accessibleName()
     finally:
         cf.close()
+
+
+def test_helvetica_family_maps_to_sansserif_for_draw_string_and_gel_analyzer():
+    """OpenJDK 8u322 maps `Helvetica` to `SansSerif`; `GelAnalyzer` relies on it."""
+    assert fonts.advances(12, "PLAIN", "Helvetica") == fonts.advances(12, "PLAIN", "SansSerif")
+    assert fonts.java_font_metrics(12, "Helvetica") == fonts.java_font_metrics(12, "SansSerif")
+
+    p_helv = image_processor.Plane(np.zeros((24, 48), dtype=np.uint8), image_plus.GRAY8)
+    p_sans = image_processor.Plane(np.zeros((24, 48), dtype=np.uint8), image_plus.GRAY8)
+    p_helv, _ = image_processor.draw_string(
+        p_helv, "123", 4, 18, 12, color=(255, 255, 255), family="Helvetica"
+    )
+    p_sans, _ = image_processor.draw_string(
+        p_sans, "123", 4, 18, 12, color=(255, 255, 255), family="SansSerif"
+    )
+    assert np.array_equal(p_helv.pixels, p_sans.pixels)
+    assert int(np.sum(p_helv.pixels > 0)) > 10

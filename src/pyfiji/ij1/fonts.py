@@ -184,7 +184,10 @@ def resolve_family(family):
 #:
 #: Deliberately not a general alias table: `Monospaced` and `Serif` are absent, so asking for
 #: either still returns `None` rather than SansSerif's numbers wearing another name.
-SANS_EQUIVALENT_FAMILIES = ("SansSerif", "Dialog", "SanSerif")
+#: `"Helvetica"` is included because OpenJDK 8u322 maps AWT 1.0 `"Helvetica"` directly to
+#: `"SansSerif"` (`new Font("Helvetica", PLAIN, 12).getFamily() == "SansSerif"`, identical
+#: ascent/descent/height/advances — used by `GelAnalyzer.outlineLanes`).
+SANS_EQUIVALENT_FAMILIES = ("SansSerif", "Dialog", "SanSerif", "Helvetica")
 SERIF_EQUIVALENT_FAMILIES = ("Serif", "Times New Roman")
 
 

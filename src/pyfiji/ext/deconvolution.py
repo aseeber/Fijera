@@ -989,6 +989,8 @@ def _estimate_basic_fields(
     tolerance: float,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, bool]:
     """Estimate `(flatfield, darkfield, baseline, n_iter, converged)` for `(N, H, W)` stack."""
+    if not bool(np.all(np.isfinite(stack))):
+        raise ValueError("Input stack must contain only finite values (no NaN or Inf)")
     n_frames, h, w = stack.shape
     wh = min(h, int(working_size))
     ww = min(w, int(working_size))
@@ -1043,14 +1045,24 @@ def _estimate_basic_fields(
         b_vec = np.array([float(np.mean(work_norm[0])) * scale], dtype=np.float64)
         return ff_full, np.zeros((h, w), dtype=np.float64), b_vec, 1, True
 
-    # Peng et al. (2017): when estimating flatfield only, sorting pixels along the stack axis
-    # converts spatially shifting foreground objects into sparse upper/lower-tail residuals.
-    # When estimating darkfield alongside flatfield, frame-level baseline variation across the
-    # unsorted stack provides unbiased slope-intercept separation (S, D).
+    # Peng et al. (2017): sorting pixels along the stack axis turns shifting foreground
+    # objects into sparse upper/lower-tail residuals when estimating flatfield alone.
+    # Joint multiplicative flatfield (S) and additive darkfield (D) separation is only
+    # identifiable when the global frame-level background baseline varies across frames;
+    # using a 5% CV floor prevents sparse moving foreground or sensor noise from triggering
+    # ill-conditioned slope division.
     frame_b0 = np.percentile(work_norm, 25.0, axis=(1, 2))
-    has_frame_swing = float(np.std(frame_b0)) > 1e-4 * max(float(np.mean(frame_b0)), 1e-3)
+    frame_cv = float(np.std(frame_b0)) / max(abs(float(np.mean(frame_b0))), 1e-3)
+    has_frame_swing = n_frames >= 4 and frame_cv > 0.05
     use_dark_sep = bool(estimate_darkfield) and has_frame_swing
-    data_mat = work_norm if use_dark_sep else np.sort(work_norm, axis=0)
+    if use_dark_sep:
+        data_mat = work_norm
+        b_rank = frame_b0.copy()
+        eps_irls = 0.02
+    else:
+        data_mat = np.sort(work_norm, axis=0)
+        b_rank = np.mean(data_mat, axis=(1, 2))
+        eps_irls = 0.1
 
     # Robust initialization from spatial median frame
     med_work = np.median(data_mat, axis=0)
@@ -1063,12 +1075,10 @@ def _estimate_basic_fields(
         s_field /= float(np.mean(s_field))
 
     z_field = np.zeros((wh, ww), dtype=np.float64)
-    b_rank = np.percentile(data_mat, 25.0, axis=(1, 2)) if use_dark_sep else np.mean(data_mat, axis=(1, 2))
 
     # Initial IRLS weights immediately downweight bright foreground cells
     res0 = data_mat - b_rank[:, None, None] * s_field[None, :, :]
     r0_scale = max(float(np.median(np.abs(res0))), 1e-6)
-    eps_irls = 0.02 if use_dark_sep else 0.1
     weights = 1.0 / (np.abs(res0) / r0_scale + eps_irls)
     weights /= max(float(np.mean(weights)), _EPS)
 
@@ -1087,12 +1097,11 @@ def _estimate_basic_fields(
             db = b_rank[:, None, None] - b_bar_px[None, :, :]
             dy = data_mat - y_bar_px[None, :, :]
             den_s = np.sum(weights * db * db, axis=0)
-            valid_s = den_s > 1e-12 * w0
-            s_raw = np.where(
-                valid_s,
-                np.sum(weights * db * dy, axis=0) / np.where(valid_s, den_s, 1.0),
-                s_field,
-            )
+            # Small ridge damping toward s_field prevents OLS slope blow-up on pixels
+            # whose local rank/frame variance is small after IRLS outlier downweighting.
+            ridge = 1e-3 * w0 * (float(np.var(b_rank)) + 1e-6)
+            num_s = np.sum(weights * db * dy, axis=0)
+            s_raw = (num_s + ridge * s_field) / (den_s + ridge)
             s_field = _dct_smooth_field(s_raw, dct_y, dct_x, freq_weight, lam_flat)
             s_field = np.maximum(s_field, 0.05 * max(float(np.mean(s_field)), 1e-3))
             s_field /= float(np.mean(s_field))

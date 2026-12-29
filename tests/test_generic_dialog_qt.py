@@ -683,13 +683,15 @@ def test_the_string_fields_accept_a_dropped_path_and_the_numeric_ones_do_not(
     plain = tmp_path / "one.tif"
     plain.write_bytes(b"x")
 
+    from pyfiji.ij1 import recorder
+
     dir_field = dlg._widgets[id(d.string_field[0])]
     drop(dir_field, str(folder))
-    assert dir_field.text() == str(folder) + "/"      # :2012-2013
+    assert dir_field.text() == recorder.fix_path(str(folder)) + "/"  # :2011-2013
     drop(dir_field, str(plain))
-    assert dir_field.text() == str(plain)             # a file gets nothing
+    assert dir_field.text() == recorder.fix_path(str(plain))         # a file gets nothing
     drop(dir_field, "Z:/not/there")
-    assert dir_field.text() == "Z:/not/there"         # nor does a missing path
+    assert dir_field.text() == "Z:/not/there"                        # nor does a missing path
 
     # A file-URL drop, which is what Explorer actually delivers to Qt. `toLocalFile`
     # hands back forward slashes where the text form is the native `\` — a difference

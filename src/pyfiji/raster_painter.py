@@ -906,7 +906,13 @@ class RasterPainter(Painter):
         if rot is None:
             raise NotTranscribed(
                 f"PyFiji has no rotated glyph raster for angle={angle} degrees")
-        aa = True if rot != 0 else self.text_antialiased()
+        aa = self.text_antialiased()
+        if rot != 0 and not aa:
+            raise NotTranscribed(
+                f"PyFiji has no un-antialiased rotated glyph stencil for "
+                f"{family} {style} {size} at angle={rot} degrees: "
+                f"src/pyfiji/ij1/glyph_rotated_grey.txt carries antialiased greyscale "
+                f"coverage only")
         adv = fonts.advances(size, style, family)
         if aa:
             table = fonts.glyph_pixels_grey(size, style, family, angle=rot)

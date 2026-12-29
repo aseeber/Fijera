@@ -122,3 +122,13 @@ def test_conftest_runs_zero_qt_tests_without_pyside6_installed_or_noconftest(
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "passed" in proc.stdout
+
+
+def test_mechanism_reach_is_classified_as_qt_and_corpus_display_free_is_resilient() -> None:
+    """`test_mechanism_reach.py` imports PySide6 via `command_survey.live_refusals()`."""
+    assert bgr.classify_test_file_uses_qt(ROOT / "tests" / "test_mechanism_reach.py") is True
+    # `benchmarks.python_script_corpus.display_free()` tracks whether the corpus itself
+    # imported PySide6, not whether another test imported it between collection and call.
+    import benchmarks.python_script_corpus as pc
+
+    assert pc.display_free() is True

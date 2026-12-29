@@ -223,3 +223,98 @@ def test_astigmatism_validation_errors():
         calibrate_astigmatism(dummy, np.linspace(-200.0, 200.0, 5))
     with pytest.raises(ValueError, match="AstigmatismCalibration"):
         localize_emitters_3d(np.zeros((24, 24)), "bad_cal")  # type: ignore[arg-type]
+
+
+def test_basic_darkfield_flag_stays_stable_without_frame_baseline_ramp():
+    """`estimate_darkfield=True` must not blow up on constant-exposure, outlier, or small stacks."""
+    rng = np.random.default_rng(19)
+    h, w = 48, 48
+    yy, xx = np.mgrid[:h, :w]
+    flat_true = 1.0 - 0.35 * (((yy - h / 2) / (h / 2)) ** 2 + ((xx - w / 2) / (w / 2)) ** 2)
+    flat_true /= float(np.mean(flat_true))
+    dark_true = 12.0 + 4.0 * (yy / h)
+
+    # Constant-exposure varying foreground scenes
+    scenes = []
+    for _ in range(15):
+        s = np.full((h, w), 100.0)
+        for _ in range(6):
+            cy, cx = rng.integers(4, h - 4), rng.integers(4, w - 4)
+            s += 220.0 * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / 14.0)
+        scenes.append(flat_true * s + dark_true + rng.normal(0.0, 2.0, (h, w)))
+    res_var = correct_shading_basic(np.stack(scenes), estimate_darkfield=True, working_size=32)
+    assert float(np.corrcoef(res_var.flatfield.ravel(), flat_true.ravel())[0, 1]) > 0.95
+    assert 0.3 < float(res_var.flatfield.min()) and float(res_var.flatfield.max()) < 2.0
+
+    # Heavy salt-and-pepper outliers
+    sp_frames = []
+    for _ in range(8):
+        img = flat_true * (100.0 + rng.normal(0.0, 2.0, (h, w))) + dark_true
+        img[rng.random((h, w)) < 0.03] = 1000.0
+        img[rng.random((h, w)) < 0.03] = 0.0
+        sp_frames.append(img)
+    res_sp = correct_shading_basic(np.stack(sp_frames), estimate_darkfield=True, working_size=32)
+    assert float(np.corrcoef(res_sp.flatfield.ravel(), flat_true.ravel())[0, 1]) > 0.95
+    assert res_sp.converged
+
+    # Very few frames (n=3)
+    small = np.stack([flat_true * (100.0 + rng.normal(0.0, 2.0, (h, w))) + dark_true for _ in range(3)])
+    res_sm = correct_shading_basic(small, estimate_darkfield=True, working_size=32)
+    assert float(np.corrcoef(res_sm.flatfield.ravel(), flat_true.ravel())[0, 1]) > 0.95
+
+    # Non-finite input must raise ValueError instead of silently returning identity
+    bad = small.copy()
+    bad[0, 5, 5] = float("nan")
+    with pytest.raises(ValueError, match="finite"):
+        correct_shading_basic(bad)
+
+
+def test_smlm_merge_and_drift_correction_preserve_3d_z_and_uncertainty_z():
+    """`merge_blinking_emitters` and `correct_smlm_drift` must not drop `z` / `uncertainty_z`."""
+    from pyfiji.ext.smlm import Emitter, correct_smlm_drift, merge_blinking_emitters
+
+    em_a = Emitter(
+        frame=0, x=10.0, y=20.0, photons=1000.0, background=10.0,
+        sigma_x=1.2, sigma_y=1.4, uncertainty_xy=0.05, snr=20.0,
+        chi_squared=1.0, detections=1, z=150.0, uncertainty_z=20.0,
+    )
+    em_b = Emitter(
+        frame=1, x=10.1, y=20.0, photons=3000.0, background=10.0,
+        sigma_x=1.2, sigma_y=1.4, uncertainty_xy=0.04, snr=30.0,
+        chi_squared=1.0, detections=1, z=250.0, uncertainty_z=10.0,
+    )
+    em_solo = Emitter(
+        frame=0, x=40.0, y=40.0, photons=1500.0, background=10.0,
+        sigma_x=1.3, sigma_y=1.3, uncertainty_xy=0.05, snr=25.0,
+        chi_squared=1.0, detections=1, z=-180.0, uncertainty_z=15.0,
+    )
+
+    merged = merge_blinking_emitters([em_a, em_b, em_solo], max_distance=1.0, max_off_frames=1)
+    assert len(merged) == 2
+    m_pair = min(merged, key=lambda e: abs(e.x - 10.0))
+    m_solo = min(merged, key=lambda e: abs(e.x - 40.0))
+    # Photon-weighted mean: (1000*150 + 3000*250) / 4000 = 225.0
+    assert m_pair.z == pytest.approx(225.0)
+    # Inverse-variance combination: 1 / sqrt(1/20^2 + 1/10^2)
+    expected_uz = 1.0 / math.sqrt(1.0 / 400.0 + 1.0 / 100.0)
+    assert m_pair.uncertainty_z == pytest.approx(expected_uz)
+    assert m_solo.z == pytest.approx(-180.0)
+    assert m_solo.uncertainty_z == pytest.approx(15.0)
+
+    # Single-frame early return path of correct_smlm_drift
+    dc_single, _ = correct_smlm_drift([em_a, em_solo], n_bins=2)
+    assert [e.z for e in dc_single] == [pytest.approx(150.0), pytest.approx(-180.0)]
+    assert [e.uncertainty_z for e in dc_single] == [pytest.approx(20.0), pytest.approx(15.0)]
+
+    # Multi-frame drift correction path
+    multi = [
+        Emitter(
+            frame=f, x=15.0 + 0.1 * f, y=15.0, photons=2000.0, background=10.0,
+            sigma_x=1.2, sigma_y=1.2, uncertainty_xy=0.05, snr=20.0,
+            chi_squared=1.0, detections=1, z=-120.0 + 30.0 * f, uncertainty_z=12.5,
+        )
+        for f in range(6)
+    ]
+    dc_multi, _ = correct_smlm_drift(multi, n_bins=3, pixel_size_hist=0.5, max_shift=2.0)
+    assert [e.z for e in dc_multi] == [pytest.approx(-120.0 + 30.0 * f) for f in range(6)]
+    assert all(e.uncertainty_z == pytest.approx(12.5) for e in dc_multi)
