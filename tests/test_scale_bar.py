@@ -520,19 +520,42 @@ def test_draw_overlay_on_processor_partial_refusals():
     sb24.update_scalebar(True)
     assert np.any(sb24.imp.plane() == 255)
 
-    # Vertical rotated label (`angle == 90.0`).
+    # Vertical rotated label (`angle == 90.0`) now burns cleanly on 8-bit via
+    # headless-exact `glyph_rotated_grey.txt`.
     sb_vert = scale_bar.ScaleBar(ss.image("cal8"))
     sb_vert.config.use_overlay = False
     sb_vert.config.show_horizontal = False
     sb_vert.config.show_vertical = True
     sb_vert.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="rotated"):
-        sb_vert.update_scalebar(True)
-
-    # Vertical bar without text has no TextRoi and burns cleanly.
-    sb_vert.config.hide_text = True
     sb_vert.update_scalebar(True)
-    assert np.any(sb_vert.imp.plane() == 255)
+    with_text_px = sb_vert.imp.plane().copy()
+    assert np.any(with_text_px == 255)
+
+    # Vertical bar without text burns strictly fewer bright pixels than with text.
+    sb_vert_notext = scale_bar.ScaleBar(ss.image("cal8"))
+    sb_vert_notext.config.use_overlay = False
+    sb_vert_notext.config.show_horizontal = False
+    sb_vert_notext.config.show_vertical = True
+    sb_vert_notext.config.hide_text = True
+    sb_vert_notext.compute_default_bar_width(False)
+    sb_vert_notext.update_scalebar(True)
+    assert int(np.sum(with_text_px == 255)) > int(np.sum(sb_vert_notext.imp.plane() == 255))
+
+    # Non-cardinal rotated TextRoi (e.g. 45 deg) and opaque RGB rotated TextRoi (#612)
+    # still raise `NotTranscribed`.
+    sb_rgb_vert = scale_bar.ScaleBar(
+        image_plus.ImagePlus(
+            "rgb_v", np.zeros((1, 1, 1, 120, 120), dtype=np.uint32),
+            image_type=image_plus.COLOR_RGB,
+        )
+    )
+    sb_rgb_vert.imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
+    sb_rgb_vert.config.use_overlay = False
+    sb_rgb_vert.config.show_horizontal = False
+    sb_rgb_vert.config.show_vertical = True
+    sb_rgb_vert.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="rotated"):
+        sb_rgb_vert.update_scalebar(True)
 
     # General 24-bit RGB text inks (corner AND intermediate like Gray=(128,128,128)) now burn
     # via OpenJDK 8u322 DrawGlyphListLCD gamma=1.4 MUL8 (`fonts.text_blend_channel`).

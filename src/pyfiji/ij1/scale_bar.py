@@ -1154,7 +1154,7 @@ def _text_roi(x, y, text, family, style, size, stroke, angle=0.0) -> roi_module.
                           width=int(bounds[2]), height=int(bounds[3]),
                           subtype=roi_decoder.SUBTYPE_TEXT, text=text,
                           text_font=(family, style, size), angle=angle,
-                          anti_alias=text_roi.is_antialiased(),   # TextRoi.java:108
+                          anti_alias=True if angle != 0.0 else text_roi.is_antialiased(),  # TextRoi.java:108,704
                           stroke_color=stroke, name=SCALE_BAR)
 
 
@@ -1247,7 +1247,7 @@ def _measured_glyph_sizes(style: str, antialiased: bool) -> tuple[int, ...]:
                         if st == style and aa == bool(antialiased)))
 
 
-def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
+def _validate_text_roi_for_atlas(roi, *, allow_cardinal_vertical: bool = False) -> tuple[str, str, int, int]:
     """Check `TextRoi` capabilities common to both measured glyph atlases.
 
     **The antialiasing flag is no longer one of them.** `TextRoi.init:108` copies the
@@ -1259,10 +1259,13 @@ def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
     """
     if roi.text is None:
         raise NotTranscribed("ScaleBar.draw_overlay_on_processor reached a SUBTYPE_TEXT Roi with no text")
-    if roi.angle != 0.0:
+    rot = fonts.cardinal_vertical_angle(roi.angle)
+    if rot is None or (rot != 0 and not allow_cardinal_vertical):
         raise NotTranscribed(
             f"ScaleBar.draw_overlay_on_processor does not transcribe rotated TextRoi "
-            f"(angle={roi.angle}) — vertical label rotation requires Java2D AffineTransform")
+            f"(angle={roi.angle}) on this surface — cardinal 90/270° rotated greyscale "
+            f"labels are supported on 8/16/32-bit overlays and ImagePlus.flatten(), while "
+            f"opaque RGB ColorProcessor LCD_HRGB requires headful ClearType (#612)")
     family, style, size = (roi.text_font if roi.text_font is not None else
                            (text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE))
     resolved = fonts.resolve_family(family).lower()
@@ -1271,7 +1274,7 @@ def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
             f"ScaleBar.draw_overlay_on_processor has no measured glyphs for font family "
             f"{family!r} — measured atlases cover Arial / SansSerif / Dialog and "
             f"Serif / Times New Roman only")
-    return family, style, size
+    return family, style, size, rot
 
 
 def _text_roi_line_x(roi, line: str, sx: int, sw: int,
@@ -1354,7 +1357,7 @@ def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_proces
             painter, int(r.x), int(r.y), int(r.width), int(r.height),
             1.0, show_handles=False, roi=r)
             continue
-        family, style, size = _validate_text_roi_for_atlas(r)
+        family, style, size, _rot = _validate_text_roi_for_atlas(r, allow_cardinal_vertical=False)
         colour = r.stroke_color if r.stroke_color is not None else roi_module.ROI_COLOR
         if r.fill_color is not None:
             painter.set_color(r.fill_color)
@@ -1430,12 +1433,18 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
 
     for r in overlay:
         if r.subtype == roi_decoder.SUBTYPE_TEXT:
-            family, style, size = _validate_text_roi_for_atlas(r)
+            family, style, size, rot = _validate_text_roi_for_atlas(r, allow_cardinal_vertical=True)
             sx, sy, sw, sh = int(r.x), int(r.y), int(r.width), int(r.height)
             if r.fill_color is not None:
                 flum = _grey_lum(r.fill_color)[0]
-                x0, y0 = max(0, sx), max(0, sy)
-                x1, y1 = min(w, sx + sw), min(h, sy + sh)
+                if rot == 0:
+                    fx0, fy0, fw, fh = sx, sy, sw, sh
+                elif rot == 90:
+                    fx0, fy0, fw, fh = sx, sy - sw, sh, sw
+                else:
+                    fx0, fy0, fw, fh = sx - sh, sy, sh, sw
+                x0, y0 = max(0, fx0), max(0, fy0)
+                x1, y1 = min(w, fx0 + fw), min(h, fy0 + fh)
                 if x0 < x1 and y0 < y1:
                     out[y0:y1, x0:x1] = inv_le[flum]
             ink = r.stroke_color if r.stroke_color is not None else roi_module.ROI_COLOR
@@ -1443,21 +1452,27 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
             fg_idx = inv_lt[fg_lum]
             _, descent, _, font_height = fonts.java_font_metrics(size, family)
             adv = fonts.advances(size, style, family)
-            if r.anti_alias:
-                table = fonts.glyph_pixels_grey(size, style, family)
+            aa = True if rot != 0 else bool(r.anti_alias)
+            if aa:
+                table = fonts.glyph_pixels_grey(size, style, family, angle=rot)
             else:
                 table = fonts.glyph_pixels(size, style, antialiased=False, family=family)
             if table is None or adv is None:
                 raise NotTranscribed(
                     f"ScaleBar.draw_overlay_on_processor has no measured 8-bit glyphs for "
-                    f"{family} {style} {size}px antialiased={r.anti_alias}")
+                    f"{family} {style} {size}px antialiased={aa} angle={rot}")
             first, glyphs = table
             adv_first, widths = adv
             cur_y = sy
             for line in text_roi.split_lines(r.text):
                 px = _text_roi_line_x(r, line, sx, sw, family, style, size)
-                pen = int(px)
                 baseline = cur_y + font_height - descent
+                if rot == 0:
+                    ax, ay = int(px), baseline
+                elif rot == 90:
+                    ax, ay = sx + (baseline - sy), sy - (int(px) - sx)
+                else:
+                    ax, ay = sx - (baseline - sy), sy + (int(px) - sx)
                 for ch in line:
                     gi, wi = ord(ch) - first, ord(ch) - adv_first
                     if not (0 <= gi < len(glyphs) and 0 <= wi < len(widths)):
@@ -1466,9 +1481,9 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
                             f"for {ch!r} in {family} {style} {size}px")
                     glyph = glyphs[gi]
                     if glyph is not None:
-                        if r.anti_alias:
+                        if aa:
                             gx, gy, gw, gh, cov_bytes = glyph
-                            x0, y0 = pen + gx, baseline + gy
+                            x0, y0 = ax + gx, ay + gy
                             sx0, sy0 = max(0, -x0), max(0, -y0)
                             dx0, dy0 = max(0, x0), max(0, y0)
                             dx1, dy1 = min(w, x0 + gw), min(h, y0 + gh)
@@ -1487,7 +1502,7 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
                                     dst_view[partial] = inv_le[blended]
                         else:
                             gx, gy, gw, gh, _grey, levels = glyph
-                            x0, y0 = pen + gx, baseline + gy
+                            x0, y0 = ax + gx, ay + gy
                             sx0, sy0 = max(0, -x0), max(0, -y0)
                             dx0, dy0 = max(0, x0), max(0, y0)
                             dx1, dy1 = min(w, x0 + gw), min(h, y0 + gh)
@@ -1495,7 +1510,13 @@ def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_proce
                                 block = np.frombuffer(levels, dtype=np.uint8).reshape(gh, gw)
                                 mask = block[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)] != 0
                                 out[dy0:dy1, dx0:dx1][mask] = fg_idx
-                    pen += widths[wi]
+                    step = widths[wi]
+                    if rot == 0:
+                        ax += step
+                    elif rot == 90:
+                        ay -= step
+                    else:
+                        ay += step
                 cur_y += font_height
         else:
             fc, sc = r.fill_color, r.stroke_color
@@ -1536,7 +1557,7 @@ def _draw_16_32_overlay(overlay, processor: image_processor.Plane) -> image_proc
 
     for r in overlay:
         if r.subtype == roi_decoder.SUBTYPE_TEXT:
-            _validate_text_roi_for_atlas(r)
+            _validate_text_roi_for_atlas(r, allow_cardinal_vertical=True)
         remapped = replace(
             r,
             fill_color=_remap_8bit_buffer_color(processor, r.fill_color),

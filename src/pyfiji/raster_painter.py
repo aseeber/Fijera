@@ -848,7 +848,7 @@ class RasterPainter(Painter):
                 a, b = -(-xl // _FX), -(-xr // _FX)
                 self._fill(a, py, b - a, 1)
 
-    def draw_string(self, s: str, x: int, y: int) -> None:
+    def draw_string(self, s: str, x: int, y: int, *, angle: int = 0) -> None:
         """`Graphics.drawString(String,int,int)` — `x, y` is the pen at the **baseline**.
 
         All three callers normally arrive here with `text_antialiased()` true, by three
@@ -902,13 +902,18 @@ class RasterPainter(Painter):
                 "it inherits")
         size, bold, family = self._font
         style = "BOLD" if bold else "PLAIN"
-        aa = self.text_antialiased()
+        rot = fonts.cardinal_vertical_angle(angle)
+        if rot is None:
+            raise NotTranscribed(
+                f"PyFiji has no rotated glyph raster for angle={angle} degrees")
+        aa = True if rot != 0 else self.text_antialiased()
         adv = fonts.advances(size, style, family)
         if aa:
-            table = fonts.glyph_pixels_grey(size, style, family)
+            table = fonts.glyph_pixels_grey(size, style, family, angle=rot)
             kind, asset_name, survey = (
                 "greyscale glyph coverage",
-                "src/pyfiji/ij1/glyph_pixels_grey.txt",
+                "src/pyfiji/ij1/glyph_rotated_grey.txt" if rot != 0
+                else "src/pyfiji/ij1/glyph_pixels_grey.txt",
                 "tools/glyph_grey_survey.py --measure",
             )
         else:
@@ -929,7 +934,7 @@ class RasterPainter(Painter):
                 f"it means running {survey} rather than interpolating")
         first, glyphs = table
         adv_first, widths = adv
-        pen = int(x)
+        pen_x, pen_y = int(x), int(y)
         render = self._composite_glyph if aa else self._stamp_glyph
         for ch in s:
             i, j = ord(ch) - first, ord(ch) - adv_first
@@ -940,8 +945,14 @@ class RasterPainter(Painter):
                     f"{first} to {first + len(glyphs) - 1} and {s!r} reaches one outside "
                     f"it")
             if glyphs[i] is not None:
-                render(glyphs[i], pen, int(y))
-            pen += widths[j]
+                render(glyphs[i], pen_x, pen_y)
+            step = widths[j]
+            if rot == 0:
+                pen_x += step
+            elif rot == 90:
+                pen_y -= step
+            else:
+                pen_y += step
 
     def _stamp_glyph(self, glyph, pen: int, baseline: int) -> None:
         """One un-antialiased glyph's binary stencil over the raster, clipped, in the pen colour.

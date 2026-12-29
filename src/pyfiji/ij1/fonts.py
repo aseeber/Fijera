@@ -45,7 +45,10 @@ for *metrics* — `FontMetrics` at a 15 px em reports 16 / 4 / 20 rather than
 14 / 3 / 17. See `java_font_metrics` below (#18), which is where that comes from
 and what to use wherever a dimension is derived rather than drawn.
 """
+import base64
 import pathlib
+import struct
+import zlib
 
 # Arial is proprietary and cannot be bundled. Liberation Sans is metric-compatible
 # with it (SIL OFL 1.1, so redistributable) and is ij1's OWN nominated substitute
@@ -905,9 +908,11 @@ def text_blend_key_background(antialiased=True):
 
 _GREY_ASSET = pathlib.Path(__file__).with_name("glyph_pixels_grey.txt")
 _SERIF_ASSET = pathlib.Path(__file__).with_name("glyph_serif.txt")
+_ROTATED_GREY_ASSET = pathlib.Path(__file__).with_name("glyph_rotated_grey.txt")
 
 _GREY: dict | None = None
 _SERIF: dict | None = None
+_ROTATED_GREY: dict | None = None
 
 
 def _load_serif():
@@ -986,7 +991,48 @@ def _load_grey():
     return _GREY
 
 
-def glyph_pixels_grey(size, style="PLAIN", family="SansSerif"):
+def cardinal_vertical_angle(angle: float) -> int | None:
+    """Normalise an angle in degrees to `0`, `90`, or `270` if cardinal vertical, else `None`."""
+    mod = float(angle) % 360.0
+    if abs(mod) < 1e-9 or abs(mod - 360.0) < 1e-9:
+        return 0
+    if abs(mod - 90.0) < 1e-9:
+        return 90
+    if abs(mod - 270.0) < 1e-9:
+        return 270
+    return None
+
+
+def _load_rotated_grey():
+    """Load headless-exact 90°/270° rotated greyscale coverage from `glyph_rotated_grey.txt`."""
+    global _ROTATED_GREY
+    if _ROTATED_GREY is None:
+        table: dict[tuple[str, str, int, int], tuple[int, tuple]] = {}
+        if _ROTATED_GREY_ASSET.exists():
+            with _ROTATED_GREY_ASSET.open(encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip() or line.startswith("#"):
+                        continue
+                    fam, style, size_s, ang_s, first_s, count_s, b64 = line.split()
+                    raw = zlib.decompress(base64.b64decode(b64))
+                    pos = 0
+                    count = int(count_s)
+                    glyphs = []
+                    for _ in range(count):
+                        gx, gy, gw, gh = struct.unpack_from(">bbBB", raw, pos)
+                        pos += 4
+                        if gw == 0 or gh == 0:
+                            glyphs.append(None)
+                        else:
+                            n = gw * gh
+                            glyphs.append((gx, gy, gw, gh, raw[pos:pos + n]))
+                            pos += n
+                    table[(fam, style, int(size_s), int(ang_s))] = (int(first_s), tuple(glyphs))
+        _ROTATED_GREY = table
+    return _ROTATED_GREY
+
+
+def glyph_pixels_grey(size, style="PLAIN", family="SansSerif", angle=0):
     """`(first_code_point, per-code-point glyph or None)`, or `None` if unmeasured.
 
     A glyph is `(x, y, w, h, coverage)`. `x, y` are the ink box's top-left **relative to the
@@ -999,15 +1045,21 @@ def glyph_pixels_grey(size, style="PLAIN", family="SansSerif"):
     every blend candidate came back wrong by one.
 
     Covers `SansSerif` (`PLAIN` and `BOLD`, sizes 9, 10, 12, 14, 15, 16, 18, 20 and 24) and
-    `Serif` / `Times New Roman` (`glyph_serif.txt`, same 9 sizes), code points 32 to 255.
+    `Serif` / `Times New Roman` (`glyph_serif.txt`, same 9 sizes), code points 32 to 255,
+    plus cardinal vertical rotations `angle=90` and `angle=270` (`glyph_rotated_grey.txt`).
     `None` outside it, and the caller raises — #18's rule that a missing row is not the
     nearest one.
     """
     face = _measured_face(family)
+    if face not in ("SansSerif", "Serif"):
+        return None
+    rot = cardinal_vertical_angle(angle)
+    if rot is None:
+        return None
+    if rot != 0:
+        return _load_rotated_grey().get((face, style, int(size), rot))
     if face == "Serif":
         return _load_serif()["grey"].get((style, int(size)))
-    if face != "SansSerif":
-        return None
     return _load_grey().get((style, int(size)))
 
 
