@@ -105,6 +105,36 @@ def test_release_check_crosschecks_citation_and_conda_versions(
     monkeypatch.setattr(rc, "CITATION_PATH", bad_cff)
     errs2, _ = rc.check_version_consistency()
     assert any("CITATION.cff='0.5.0'" in e for e in errs2), errs2
+    monkeypatch.undo()
+
+    bad_nf = tmp_path / "nextflow.config"
+    bad_nf.write_text("manifest {\n    version = '0.5.0'\n}\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", bad_nf)
+    errs_nf, _ = rc.check_version_consistency()
+    assert any("examples/hpc/nextflow.config='0.5.0'" in e for e in errs_nf), errs_nf
+
+    empty_nf = tmp_path / "nextflow_noversion.config"
+    empty_nf.write_text("manifest {\n    name = 'aseeber/fijera-hpc'\n}\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", empty_nf)
+    errs_nf_missing, _ = rc.check_version_consistency()
+    assert any("nextflow.config missing manifest version" in e for e in errs_nf_missing), (
+        errs_nf_missing
+    )
+
+    monkeypatch.setattr(rc, "NEXTFLOW_CONFIG_PATH", tmp_path / "missing_nextflow.config")
+    errs_nf_file, _ = rc.check_version_consistency()
+    assert any("missing examples/hpc/nextflow.config" in e for e in errs_nf_file), errs_nf_file
+    monkeypatch.undo()
+
+    bad_cl = tmp_path / "CHANGELOG.md"
+    bad_cl.write_text("# Changelog\n\n## [Unreleased]\n\n## [0.6.0] - 2026-12-18\n", encoding="utf-8")
+    monkeypatch.setattr(rc, "CHANGELOG_PATH", bad_cl)
+    errs_cl, _ = rc.check_version_consistency()
+    assert any("CHANGELOG.md missing release heading `## [0.7.0]`" in e for e in errs_cl), errs_cl
+
+    monkeypatch.setattr(rc, "CHANGELOG_PATH", tmp_path / "missing_CHANGELOG.md")
+    errs_cl_file, _ = rc.check_version_consistency()
+    assert any("missing CHANGELOG.md" in e for e in errs_cl_file), errs_cl_file
 
 
 def test_all_example_plugins_use_pep639_setuptools_floor() -> None:
@@ -173,3 +203,13 @@ def test_doc_contradictions_resolved() -> None:
     pkg_readme = (REPO_ROOT / "packaging" / "README.md").read_text(encoding="utf-8")
     assert "pyfiji/CITATION.cff" in pkg_readme
     assert "OME-NGFF v0.4 & v0.5" in pkg_readme
+
+    plugins_doc = (REPO_ROOT / "docs" / "plugins.md").read_text(encoding="utf-8")
+    assert "OME-NGFF v0.4 & v0.5" in plugins_doc
+
+    bio_src = (REPO_ROOT / "src" / "pyfiji" / "ext" / "bioimaging_plugins.py").read_text(
+        encoding="utf-8"
+    )
+    assert '"""PyFiji PlugIn ' not in bio_src
+    assert bio_src.count('"""Fijera PlugIn ') == 11
+    assert "def register_pyfiji_plugin(" in bio_src

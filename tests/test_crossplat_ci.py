@@ -458,6 +458,21 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_wave1d_ui_shiboken.py",
     "tests/test_wave2b_ci_velocity_and_conftest.py",
     "tests/test_wave2c_api_ext_parity_and_common.py",
+    # Stage 35 (batch/boost-waves-1-4 Waves 3A-4D): 8 fast cross-platform 0-skip suites
+    # (src/ij Jython parity, Layer-A vectorization & GA16/RGBA16/int8 codecs, Layer-B
+    # virtual/sharded OME-NGFF v0.5 & sparse tracking, Layer-A rendering & UI polish,
+    # 3D Lee skeletonization & SWC I/O, BaSiC shading & 3D astigmatic SMLM, runnable
+    # YAML pipelines & narrative guides, and cardinal 90/270-deg TextRoi & vertical
+    # ScaleBar; 453 -> 461; test_cause_bounds.py remains in Tier-2 because it depends
+    # on build/ij1src).
+    "tests/test_wave3a_ij_parity.py",
+    "tests/test_wave3b_vectorize_and_codecs.py",
+    "tests/test_wave3c_scale_virtual_sharding.py",
+    "tests/test_wave3d_rendering_and_ui.py",
+    "tests/test_wave4a_skeleton3d_swc.py",
+    "tests/test_wave4b_basic_and_smlm3d.py",
+    "tests/test_wave4c_examples_and_guides.py",
+    "tests/test_wave4d_vertical_scale_bar.py",
 )
 
 
@@ -661,7 +676,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 32 (batch/wave3-improvements) admitted 4 fast cross-platform zero-Qt Wave 3 suites (436 -> 440).
     # Stage 33 (batch/v0.7.0-rc) admitted 4 fast cross-platform v0.7.0 hardening suites under `-m "not slow"` (440 -> 444).
     # Stage 34 (Wave 2B/2C) admitted 2 fast cross-platform suites + 7 Wave 1/2 suites (444 -> 453).
-    assert len(files) >= 453, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 35 (batch/boost-waves-1-4 Waves 3A-4D) admitted 8 fast cross-platform suites (453 -> 461).
+    assert len(files) >= 461, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

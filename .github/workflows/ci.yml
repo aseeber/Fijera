@@ -592,7 +592,15 @@ jobs:
             tests/test_wave1d_hpc_cli.py \
             tests/test_wave1d_ui_shiboken.py \
             tests/test_wave2b_ci_velocity_and_conftest.py \
-            tests/test_wave2c_api_ext_parity_and_common.py
+            tests/test_wave2c_api_ext_parity_and_common.py \
+            tests/test_wave3a_ij_parity.py \
+            tests/test_wave3b_vectorize_and_codecs.py \
+            tests/test_wave3c_scale_virtual_sharding.py \
+            tests/test_wave3d_rendering_and_ui.py \
+            tests/test_wave4a_skeleton3d_swc.py \
+            tests/test_wave4b_basic_and_smlm3d.py \
+            tests/test_wave4c_examples_and_guides.py \
+            tests/test_wave4d_vertical_scale_bar.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

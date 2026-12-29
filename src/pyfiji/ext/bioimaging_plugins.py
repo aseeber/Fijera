@@ -322,7 +322,7 @@ def _resolve_coloc_channel(
 
 
 class DeconvolutionPlugin:
-    """PyFiji PlugIn for 2D/3D Richardson-Lucy (RL-TV) and Wiener deconvolution."""
+    """Fijera PlugIn for 2D/3D Richardson-Lucy (RL-TV) and Wiener deconvolution."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -427,7 +427,7 @@ class DeconvolutionPlugin:
 
 
 class ColocalizationCostesPlugin:
-    """PyFiji PlugIn for 2D/3D colocalization and Costes significance analysis."""
+    """Fijera PlugIn for 2D/3D colocalization and Costes significance analysis."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -563,7 +563,7 @@ class ColocalizationCostesPlugin:
 
 
 class SegmentationMorphology3DPlugin:
-    """PyFiji PlugIn for 3D (and 2D) segmentation, topology cleanup, and morphology."""
+    """Fijera PlugIn for 3D (and 2D) segmentation, topology cleanup, and morphology."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -697,7 +697,7 @@ def _build_lap_track_overlay(tracks: Any) -> list[roi_module.Roi]:
 
 
 class LAPParticleTrackingPlugin:
-    """PyFiji PlugIn for LoG/DoG spot detection and optimal LAP particle tracking."""
+    """Fijera PlugIn for LoG/DoG spot detection and optimal LAP particle tracking."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -771,7 +771,7 @@ class LAPParticleTrackingPlugin:
 
 
 class StainDeconvolutionHScorePlugin:
-    """PyFiji PlugIn for brightfield stain deconvolution and clinical H-score."""
+    """Fijera PlugIn for brightfield stain deconvolution and clinical H-score."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -936,7 +936,7 @@ class StainDeconvolutionHScorePlugin:
 
 
 class StitchingRegistrationPlugin:
-    """PyFiji PlugIn for subpixel stack registration and 2D tile-grid stitching."""
+    """Fijera PlugIn for subpixel stack registration and 2D tile-grid stitching."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -1142,7 +1142,7 @@ def _parse_feature_list(raw: str) -> tuple[str, ...]:
 
 
 class TrainablePixelClassifierPlugin:
-    """PyFiji PlugIn for multi-scale Random Forest pixel classification."""
+    """Fijera PlugIn for multi-scale Random Forest pixel classification."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -1332,7 +1332,7 @@ def _split_variable_assignments(raw: str) -> list[str]:
 
 
 class PipelineRunnerPlugin:
-    """PyFiji PlugIn for declarative JSON/YAML headless pipeline execution."""
+    """Fijera PlugIn for declarative JSON/YAML headless pipeline execution."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -1471,7 +1471,7 @@ def _format_calibration_summary(imp: ImagePlus) -> str:
 
 
 class OpenVirtualOmeTiff:
-    """PyFiji PlugIn opening a TIFF / OME-TIFF lazily via `TiffVirtualStack`."""
+    """Fijera PlugIn opening a TIFF / OME-TIFF lazily via `TiffVirtualStack`."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -1531,7 +1531,7 @@ class OpenVirtualOmeTiff:
 
 
 class SaveOmeTiff:
-    """PyFiji PlugIn saving the active `ImagePlus` as a calibrated OME-TIFF."""
+    """Fijera PlugIn saving the active `ImagePlus` as a calibrated OME-TIFF."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api
@@ -1627,7 +1627,7 @@ def _infer_zarr_axes(imp: ImagePlus) -> str:
 
 
 class SaveOmeZarr:
-    """PyFiji PlugIn saving the active `ImagePlus` as an OME-NGFF `.ome.zarr` store."""
+    """Fijera PlugIn saving the active `ImagePlus` as an OME-NGFF `.ome.zarr` store."""
 
     def run(self, arg: str = "") -> None:
         from pyfiji import api

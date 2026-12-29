@@ -363,7 +363,7 @@ Plugins and scripts that want a stable, Pythonic interface over ImageJ objects c
 | `to_napari_layer(imp, *, hyperstack=False)` / `from_napari_layer(data, metadata=None, *, title=None)` | Zero-dependency Napari `(data, kwargs, "image")` layer-data tuple bridge preserving scale, channels, and contrast limits. |
 | `to_xarray(imp, *, hyperstack=True)` / `from_xarray(da, *, title=None)` | Lazy optional `xarray.DataArray` bridge with calibrated `T/Z/C/Y/X` coordinates. |
 | `active_image()` / `open_image(path, *, virtual=False)` / `run(command, options="", imp=None)` | Session helpers for the current image, eager or O(1)-RAM virtual file opening, and synchronous command execution. |
-| `save_ome_tiff(imp, path, ...)` / `save_ome_zarr(imp, path, ...)` | Calibrated 2D/3D/5D OME-TIFF and OME-NGFF v0.4 `.ome.zarr` export. |
+| `save_ome_tiff(imp, path, ...)` / `save_ome_zarr(imp, path, ...)` | Calibrated 2D/3D/5D OME-TIFF and OME-NGFF v0.4 & v0.5 (including sharding) `.ome.zarr` export. |
 | `batch_process(input_dir, *, macro_path=None, eval_code=None, script_path=None, ...)` | Headless folder batch execution for `.ijm` macros, `--eval` snippets, and `.py` scripts. |
 | `list_samples()` / `sample_image(name, *, show=False)` | Deterministic, zero-network synthetic bioimaging datasets (`blobs`, `nuclei`, `cells_2ch`, `zstack_beads`, `timelapse_spots`). |
 | `session_info()` / `export_report(path, *, images=None, extra=None)` | QUAREP-LiMi-aligned session, dependency, citation, and image metadata JSON reporting. |

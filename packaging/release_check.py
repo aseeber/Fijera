@@ -30,6 +30,8 @@ SRC_DIR = REPO_ROOT / "src"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 CITATION_PATH = REPO_ROOT / "CITATION.cff"
 CONDA_META_PATH = REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml"
+NEXTFLOW_CONFIG_PATH = REPO_ROOT / "examples" / "hpc" / "nextflow.config"
+CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
 RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
@@ -214,6 +216,35 @@ def check_version_consistency() -> tuple[list[str], str]:
                 f"version mismatch: conda-recipe/meta.yaml={conda_version!r}, "
                 f"pyproject.toml={expected_ver!r}"
             )
+
+    if NEXTFLOW_CONFIG_PATH.is_file():
+        nf_text = NEXTFLOW_CONFIG_PATH.read_text(encoding="utf-8")
+        manifest_match = re.search(r"(?s)\bmanifest\s*\{([^}]*)\}", nf_text)
+        manifest_body = manifest_match.group(1) if manifest_match else nf_text
+        nf_match = re.search(
+            r'(?m)^\s*version\s*=\s*["\']([^"\']+)["\']\s*$', manifest_body
+        )
+        nf_version = nf_match.group(1).strip() if nf_match else None
+        if not nf_version:
+            errors.append("examples/hpc/nextflow.config missing manifest version field")
+        elif expected_ver and nf_version != expected_ver:
+            errors.append(
+                f"version mismatch: examples/hpc/nextflow.config={nf_version!r}, "
+                f"pyproject.toml={expected_ver!r}"
+            )
+    else:
+        errors.append("missing examples/hpc/nextflow.config")
+
+    if CHANGELOG_PATH.is_file():
+        cl_text = CHANGELOG_PATH.read_text(encoding="utf-8")
+        if expected_ver and not re.search(
+            rf"(?m)^##\s+\[{re.escape(expected_ver)}\](?:\s|$)", cl_text
+        ):
+            errors.append(
+                f"CHANGELOG.md missing release heading `## [{expected_ver}]`"
+            )
+    else:
+        errors.append("missing CHANGELOG.md")
 
     return errors, str(pkg_version or "")
 
