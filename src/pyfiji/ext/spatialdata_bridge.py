@@ -18,6 +18,7 @@ dependencies (`PySide6`, `spatialdata`, `anndata`, `dask`, `xarray`, `pandas`,
 from __future__ import annotations
 
 import importlib
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -720,23 +721,58 @@ def _materialize_array(obj: Any) -> np.ndarray:
     return np.ascontiguousarray(np.asarray(raw))
 
 
-def _extract_scale_from_sd_element(elem: Any, dims: tuple[str, ...]) -> dict[str, float]:
-    """Read SpatialData `Scale` transformation or coordinate spacing if present."""
+def _collect_sd_transform_maps(
+    tr: Any,
+    scale_out: dict[str, float],
+    trans_out: dict[str, float],
+) -> None:
+    """Recursively extract axis scales and translations from SpatialData transforms."""
+    if tr is None:
+        return
+    if isinstance(tr, Mapping):
+        if "transformations" in tr and isinstance(tr["transformations"], Sequence):
+            for sub in tr["transformations"]:
+                _collect_sd_transform_maps(sub, scale_out, trans_out)
+        tr_axes = tr.get("axes")
+        if "scale" in tr and tr["scale"] is not None and tr_axes is not None:
+            for ax, v in zip(tr_axes, tr["scale"], strict=False):
+                scale_out[str(ax).lower()] = float(v)
+        if "translation" in tr and tr["translation"] is not None and tr_axes is not None:
+            for ax, v in zip(tr_axes, tr["translation"], strict=False):
+                trans_out[str(ax).lower()] = float(v)
+        return
+
+    sub_transforms = getattr(tr, "transformations", None)
+    if isinstance(sub_transforms, Sequence) and not isinstance(sub_transforms, (str, bytes)):
+        for sub in sub_transforms:
+            _collect_sd_transform_maps(sub, scale_out, trans_out)
+
+    tr_axes = getattr(tr, "axes", None)
+    scale_vals = getattr(tr, "scale", None)
+    if scale_vals is not None and tr_axes is not None:
+        for ax, v in zip(tr_axes, scale_vals, strict=False):
+            scale_out[str(ax).lower()] = float(v)
+    trans_vals = getattr(tr, "translation", None)
+    if trans_vals is not None and tr_axes is not None:
+        for ax, v in zip(tr_axes, trans_vals, strict=False):
+            trans_out[str(ax).lower()] = float(v)
+
+
+def _extract_transforms_from_sd_element(
+    elem: Any, dims: tuple[str, ...]
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Read SpatialData `Scale` / `Translation` / `Sequence` transforms and coordinate spacing."""
+    scale_out: dict[str, float] = {}
+    trans_out: dict[str, float] = {}
+
     attrs = getattr(elem, "attrs", None)
     if isinstance(attrs, Mapping):
         transforms = attrs.get("transform") or attrs.get("transformations")
         if isinstance(transforms, Mapping) and transforms:
             tr = transforms.get("global") or next(iter(transforms.values()))
-            scale_vals = getattr(tr, "scale", None)
-            tr_axes = getattr(tr, "axes", None)
-            if scale_vals is not None and tr_axes is not None:
-                return {
-                    str(ax).lower(): float(v)
-                    for ax, v in zip(tr_axes, scale_vals, strict=False)
-                }
+            _collect_sd_transform_maps(tr, scale_out, trans_out)
 
     coords = getattr(elem, "coords", None)
-    out: dict[str, float] = {}
     if coords is not None and (isinstance(coords, Mapping) or hasattr(coords, "get")):
         get_coord = getattr(coords, "get", None)
         for d in dims:
@@ -748,10 +784,72 @@ def _extract_scale_from_sd_element(elem: Any, dims: tuple[str, ...]) -> dict[str
                 continue
             vals = np.asarray(getattr(cobj, "values", cobj))
             if vals.ndim == 1 and vals.size >= 2 and np.issubdtype(vals.dtype, np.number):
-                diffs = np.diff(vals.astype(np.float64))
-                if np.all(np.isfinite(diffs)) and np.all(diffs > 0.0):
-                    out[dl] = float(diffs[0])
-    return out
+                fvals = vals.astype(np.float64)
+                diffs = np.diff(fvals)
+                if dl not in scale_out and np.all(np.isfinite(diffs)) and np.all(diffs > 0.0):
+                    scale_out[dl] = float(diffs[0])
+                if dl not in trans_out and dl in ("x", "y", "z") and math.isfinite(float(fvals[0])) and float(fvals[0]) != 0.0:
+                    trans_out[dl] = float(fvals[0])
+    return scale_out, trans_out
+
+
+def _extract_scale_from_sd_element(elem: Any, dims: tuple[str, ...]) -> dict[str, float]:
+    """Read SpatialData `Scale` transformation or coordinate spacing if present."""
+    scale_out, _ = _extract_transforms_from_sd_element(elem, dims)
+    return scale_out
+
+
+def _extract_sd_channel_names_and_units(
+    elem: Any,
+    dims: tuple[str, ...],
+) -> tuple[list[str] | None, str | None, str | None, dict[str, float]]:
+    """Extract channel names, spatial/time units, and fallback origins from a SpatialData element."""
+    attrs = getattr(elem, "attrs", None)
+    attrs_map = dict(attrs) if isinstance(attrs, Mapping) else {}
+    cal_sub = attrs_map.get("pyfiji_calibration")
+    cal_map = dict(cal_sub) if isinstance(cal_sub, Mapping) else {}
+
+    unit: str | None = None
+    raw_unit = attrs_map.get("unit") or attrs_map.get("units") or cal_map.get("unit")
+    if isinstance(raw_unit, str) and raw_unit.strip():
+        unit = raw_unit.strip()
+
+    time_unit: str | None = None
+    raw_tunit = attrs_map.get("time_unit") or cal_map.get("time_unit")
+    if isinstance(raw_tunit, str) and raw_tunit.strip():
+        time_unit = raw_tunit.strip()
+
+    coords = getattr(elem, "coords", None)
+    get_coord = getattr(coords, "get", None) if coords is not None else None
+    if unit is None and callable(get_coord):
+        for axis_key in ("x", "X", "y", "Y", "z", "Z"):
+            cobj = get_coord(axis_key)
+            cattrs = getattr(cobj, "attrs", None) if cobj is not None else None
+            if isinstance(cattrs, Mapping):
+                u = cattrs.get("units") or cattrs.get("unit")
+                if isinstance(u, str) and u.strip():
+                    unit = u.strip()
+                    break
+
+    channel_names: list[str] | None = None
+    raw_ch = attrs_map.get("channel_names") or cal_map.get("channel_names")
+    if isinstance(raw_ch, (list, tuple)) and raw_ch and all(isinstance(v, str) for v in raw_ch):
+        channel_names = [str(v) for v in raw_ch]
+    if channel_names is None and callable(get_coord):
+        for c_key in ("c", "C"):
+            c_obj = get_coord(c_key)
+            if c_obj is not None:
+                c_vals = np.asarray(getattr(c_obj, "values", c_obj)).tolist()
+                if isinstance(c_vals, list) and c_vals and all(isinstance(v, str) for v in c_vals):
+                    channel_names = [str(v) for v in c_vals]
+                    break
+
+    origins: dict[str, float] = {}
+    for ax in ("x", "y", "z"):
+        k = f"{ax}_origin"
+        if k in cal_map and cal_map[k] is not None:
+            origins[ax] = float(cal_map[k])
+    return channel_names, unit, time_unit, origins
 
 
 def _reconstruct_image_from_entry(entry: Any, key: str) -> ImagePlus:
@@ -804,7 +902,10 @@ def _reconstruct_image_from_entry(entry: Any, key: str) -> ImagePlus:
             raise ValueError(f"Unsupported SpatialData image shape {arr.shape}")
         axes_str = axes_by_ndim[arr.ndim]
 
-    scale_map = _extract_scale_from_sd_element(elem, dims or tuple(axes_str.lower()))
+    eff_dims = dims or tuple(axes_str.lower())
+    scale_map, trans_map = _extract_transforms_from_sd_element(elem, eff_dims)
+    ch_names, unit, time_unit, fallback_origins = _extract_sd_channel_names_and_units(elem, eff_dims)
+
     cal = Calibration()
     if "x" in scale_map and scale_map["x"] > 0:
         cal.pixel_width = scale_map["x"]
@@ -814,6 +915,25 @@ def _reconstruct_image_from_entry(entry: Any, key: str) -> ImagePlus:
         cal.pixel_depth = scale_map["z"]
     if "t" in scale_map and scale_map["t"] >= 0:
         cal.frame_interval = scale_map["t"]
+    if unit is not None:
+        cal.set_unit(unit)
+    if time_unit is not None:
+        cal.set_time_unit(time_unit)
+
+    # SpatialData Translation maps physical = pixel * scale + translation, whereas
+    # ImageJ Calibration maps physical = (pixel - origin) * scale -> origin = -translation / scale.
+    if "x" in trans_map:
+        cal.x_origin = -float(trans_map["x"]) / float(cal.pixel_width)
+    elif "x" in fallback_origins:
+        cal.x_origin = fallback_origins["x"]
+    if "y" in trans_map:
+        cal.y_origin = -float(trans_map["y"]) / float(cal.pixel_height)
+    elif "y" in fallback_origins:
+        cal.y_origin = fallback_origins["y"]
+    if "z" in trans_map:
+        cal.z_origin = -float(trans_map["z"]) / float(cal.pixel_depth)
+    elif "z" in fallback_origins:
+        cal.z_origin = fallback_origins["z"]
 
     return volumes.numpy_to_image_axes(
         arr,
@@ -821,6 +941,7 @@ def _reconstruct_image_from_entry(entry: Any, key: str) -> ImagePlus:
         rgb=False,
         axes=axes_str,
         calibration=cal,
+        channel_names=ch_names,
     )
 
 

@@ -1150,15 +1150,36 @@ def _surface_areas_by_label(
     return unique_labels, counts, areas, zs, ys, xs, inv
 
 
+def _voxel_size_from_image_plus(imp: ImagePlus) -> tuple[float, float, float]:
+    """Extract positive finite `(vz, vy, vx)` spacing from `imp.calibration`."""
+    cal = imp.calibration
+    if cal is None:
+        return (1.0, 1.0, 1.0)
+    raw = (float(cal.pixel_depth), float(cal.pixel_height), float(cal.pixel_width))
+    return (
+        raw[0] if math.isfinite(raw[0]) and raw[0] > 0.0 else 1.0,
+        raw[1] if math.isfinite(raw[1]) and raw[1] > 0.0 else 1.0,
+        raw[2] if math.isfinite(raw[2]) and raw[2] > 0.0 else 1.0,
+    )
+
+
 def surface_area_3d(
     mask_or_labels: np.ndarray | ImagePlus,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ) -> float | dict[int, float]:
-    """Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels."""
+    """Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels.
+
+    When `voxel_size` is omitted (`None`) and `mask_or_labels` is an `ImagePlus`,
+    voxel spacing `(pixel_depth, pixel_height, pixel_width)` is taken from
+    `mask_or_labels.calibration`.
+    """
     if isinstance(mask_or_labels, ImagePlus):
         raw = _extract_single_3d_plane_volume(mask_or_labels)
         is_2d = False
+        effective_voxel_size: tuple[float, ...] | list[float] = (
+            _voxel_size_from_image_plus(mask_or_labels) if voxel_size is None else voxel_size
+        )
     else:
         raw = np.asarray(mask_or_labels)
         if raw.ndim == 2:
@@ -1167,8 +1188,9 @@ def surface_area_3d(
             is_2d = False
         else:
             raise ValueError(f"Expected 2-D or 3-D array; got shape {raw.shape}")
+        effective_voxel_size = (1.0, 1.0, 1.0) if voxel_size is None else voxel_size
 
-    vz, vy, vx = _normalize_voxel_size(voxel_size, is_2d=is_2d)
+    vz, vy, vx = _normalize_voxel_size(effective_voxel_size, is_2d=is_2d)
 
     if raw.dtype == np.dtype(bool):
         fg3d = raw[np.newaxis, :, :] if is_2d else raw
@@ -1223,12 +1245,20 @@ def analyze_morphology_3d(
     labels: np.ndarray | ImagePlus,
     intensity: np.ndarray | ImagePlus | None = None,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ) -> list[Morphology3DMeasurement]:
-    """Compute 3D morphological and intensity descriptors for each positive label."""
+    """Compute 3D morphological and intensity descriptors for each positive label.
+
+    When `voxel_size` is omitted (`None`) and `labels` (or `intensity`) is an
+    `ImagePlus`, voxel spacing `(pixel_depth, pixel_height, pixel_width)` is taken
+    from its `calibration`.
+    """
     if isinstance(labels, ImagePlus):
         raw_lbl = _extract_single_3d_plane_volume(labels)
         is_2d = False
+        effective_voxel_size: tuple[float, ...] | list[float] = (
+            _voxel_size_from_image_plus(labels) if voxel_size is None else voxel_size
+        )
     else:
         raw_lbl = np.asarray(labels)
         if raw_lbl.ndim == 2:
@@ -1237,6 +1267,13 @@ def analyze_morphology_3d(
             is_2d = False
         else:
             raise ValueError(f"labels must be 2-D or 3-D; got shape {raw_lbl.shape}")
+        if voxel_size is not None:
+            effective_voxel_size = voxel_size
+        elif isinstance(intensity, ImagePlus):
+            vz_i, vy_i, vx_i = _voxel_size_from_image_plus(intensity)
+            effective_voxel_size = (vy_i, vx_i) if is_2d else (vz_i, vy_i, vx_i)
+        else:
+            effective_voxel_size = (1.0, 1.0, 1.0)
 
     if raw_lbl.dtype == np.dtype(bool):
         lbl3d = (raw_lbl[np.newaxis, :, :] if is_2d else raw_lbl).astype(np.int32)
@@ -1245,7 +1282,7 @@ def analyze_morphology_3d(
     else:
         raise ValueError(f"labels must have bool or integer dtype; got {raw_lbl.dtype}")
 
-    vz, vy, vx = _normalize_voxel_size(voxel_size, is_2d=is_2d)
+    vz, vy, vx = _normalize_voxel_size(effective_voxel_size, is_2d=is_2d)
 
     int3d: np.ndarray | None = None
     if intensity is not None:

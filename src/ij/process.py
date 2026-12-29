@@ -194,10 +194,19 @@ class ImageProcessor(_Wrapper):
             return self._roi
         return (0, 0, self._inner.width, self._inner.height)
 
+    def _live_threshold(self) -> tuple[float, float]:
+        imp = unwrap(self._imp)
+        if imp is not None:
+            if imp.is_threshold():
+                return float(imp.min_threshold), float(imp.max_threshold)
+            return float(_ij1_imp.NO_THRESHOLD), float(_ij1_imp.NO_THRESHOLD)
+        return float(self._min_threshold), float(self._max_threshold)
+
     def _threshold_pair(self):
-        if self._min_threshold == _ij1_imp.NO_THRESHOLD:
+        lo, hi = self._live_threshold()
+        if lo == _ij1_imp.NO_THRESHOLD:
             return None
-        return (float(self._min_threshold), float(self._max_threshold))
+        return (lo, hi)
 
     # ---------------------------------------------------- geometry and pixels
     def getWidth(self) -> int:
@@ -273,9 +282,17 @@ class ImageProcessor(_Wrapper):
     def getf(self, x, y=None) -> float:
         """`getf(int,int)`/`getf(int)` — the sample as a float, no calibration."""
         x, y = self._xy(x, y)
-        if self._inner.image_type == _ij1_imp.COLOR_RGB:
-            return self.getPixelValue(x, y)
-        return float(self._inner.pixels[y, x])
+        inner = self._inner
+        if inner.image_type == _ij1_imp.COLOR_RGB:
+            if not (0 <= x < inner.width and 0 <= y < inner.height):
+                return 0.0
+            packed = int(inner.pixels[y, x])
+            r = (packed & 0xFF0000) >> 16
+            g = (packed & 0xFF00) >> 8
+            b = packed & 0xFF
+            third = 1.0 / 3.0
+            return float(np.float32(r * third + g * third + b * third))
+        return float(inner.pixels[y, x])
 
     def setf(self, x, y, value=None) -> None:
         """`setf(int,int,float)`/`setf(int,float)`."""
@@ -289,9 +306,24 @@ class ImageProcessor(_Wrapper):
     def getPixelValue(self, x, y) -> float:
         """`getPixelValue(int,int)` — the **calibrated** value, 0 outside the image."""
         x, y = int(x), int(y)
-        if not self._inside(x, y):
+        inner = self._inner
+        if not (0 <= x < inner.width and 0 <= y < inner.height):
             return 0.0
-        return float(_ij1_iproc.pixel_values(self._inner)[y, x])
+        img_type = inner.image_type
+        val = inner.pixels[y, x]
+        if img_type == _ij1_imp.COLOR_RGB:
+            packed = int(val)
+            r = (packed & 0xFF0000) >> 16
+            g = (packed & 0xFF00) >> 8
+            b = packed & 0xFF
+            third = 1.0 / 3.0
+            return float(np.float32(r * third + g * third + b * third))
+        if img_type == _ij1_imp.GRAY32:
+            return float(np.float32(val))
+        c_table = inner.c_table
+        if c_table is None:
+            return float(np.float32(val))
+        return float(np.float32(c_table[int(val)]))
 
     def putPixelValue(self, x, y, value) -> None:
         """`putPixelValue(int,int,double)` — rounds and clamps on the integer types."""
@@ -383,13 +415,13 @@ class ImageProcessor(_Wrapper):
             imp.reset_threshold()
 
     def getMinThreshold(self) -> float:
-        return float(self._min_threshold)
+        return self._live_threshold()[0]
 
     def getMaxThreshold(self) -> float:
-        return float(self._max_threshold)
+        return self._live_threshold()[1]
 
     def isThreshold(self) -> bool:
-        return self._min_threshold != _ij1_imp.NO_THRESHOLD
+        return self._live_threshold()[0] != _ij1_imp.NO_THRESHOLD
 
     def setAutoThreshold(
         self,
@@ -440,7 +472,8 @@ class ImageProcessor(_Wrapper):
             raise ValueError("Non-RGB image required")
         arr = self._inner.pixels.reshape(1, 1, 1, self._inner.height, self._inner.width)
         tmp = _ij1_imp.ImagePlus("", _ij1_imp.ArrayPlanes(arr), image_type=self._inner.image_type)
-        tmp.set_threshold(self._min_threshold, self._max_threshold, self.NO_LUT_UPDATE)
+        lo_t, hi_t = self._live_threshold()
+        tmp.set_threshold(lo_t, hi_t, self.NO_LUT_UPDATE)
         plane = _ij1_thresholder.Thresholder.create_mask(tmp)
         return ByteProcessor(plane)
 

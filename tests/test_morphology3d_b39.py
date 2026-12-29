@@ -530,7 +530,12 @@ def test_imageplus_zstack_calibration_and_metadata_preservation():
     assert cleared_imp.calibration is not None
     assert cleared_imp.calibration.pixel_width == pytest.approx(0.325)
     sa_imp = morphology3d.surface_area_3d(cleared_imp)
-    assert sa_imp == {2: pytest.approx(54.0)}
+    # Calibrated 3x3x3 cube with (vz=0.9, vy=0.325, vx=0.325):
+    # 18*(0.325*0.325) + 18*(0.9*0.325) + 18*(0.9*0.325) = 12.43125
+    assert sa_imp == {2: pytest.approx(18.0 * (0.325 * 0.325 + 2.0 * 0.9 * 0.325))}
+    assert morphology3d.surface_area_3d(cleared_imp, voxel_size=(1.0, 1.0, 1.0)) == {
+        2: pytest.approx(54.0)
+    }
     int_imp = _make_calibrated_zstack(
         np.full((8, 10, 10), 10, dtype=np.uint16), image_type=GRAY16, title="int16"
     )

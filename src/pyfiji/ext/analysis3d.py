@@ -871,7 +871,10 @@ def measure_objects_3d(
     if int3d is not None:
         vals = int3d[zs, ys, xs]
         val_sum = np.bincount(inv, weights=vals, minlength=n_obj)
-        val_sq_sum = np.bincount(inv, weights=vals * vals, minlength=n_obj)
+        val_means = val_sum / counts.astype(np.float64)
+        with np.errstate(invalid="ignore", over="ignore"):
+            diffs = vals - val_means[inv]
+            val_ss = np.bincount(inv, weights=diffs * diffs, minlength=n_obj)
         val_min = np.full(n_obj, np.inf, dtype=np.float64)
         val_max = np.full(n_obj, -np.inf, dtype=np.float64)
         with np.errstate(invalid="ignore", over="ignore"):
@@ -896,6 +899,9 @@ def measure_objects_3d(
             "centroid_z": cz,
             "centroid_y": cy,
             "centroid_x": cx,
+            "centroid_phys_z": float(cz * sz),
+            "centroid_phys_y": float(cy * sy),
+            "centroid_phys_x": float(cx * sx),
             "bbox": (
                 int(min_z[idx]),
                 int(min_y[idx]),
@@ -908,8 +914,8 @@ def measure_objects_3d(
         }
         if int3d is not None:
             s1 = float(val_sum[idx])
-            mean_v = s1 / vc
-            var_v = max(0.0, float(val_sq_sum[idx]) / vc - mean_v * mean_v)
+            mean_v = float(val_means[idx])
+            var_v = max(0.0, float(val_ss[idx]) / vc)
             if s1 != 0.0:
                 with np.errstate(invalid="ignore", over="ignore"):
                     wcz = float(wsum_z[idx] / s1)

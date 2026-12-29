@@ -1812,20 +1812,25 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
         else str(attrs.get("title") or getattr(da, "name", None) or "Untitled")
     )
 
+    norm_dims = tuple(d.upper() for d in raw_dims)
+    if len(set(norm_dims)) != len(norm_dims):
+        raise ValueError(f"Duplicate xarray dimensions after case normalization: {raw_dims!r}")
+    dim_to_raw = dict(zip(norm_dims, raw_dims, strict=True))
+
     is_rgb = bool(attrs.get("rgb", False)) or (
-        "S" in raw_dims and data.shape[raw_dims.index("S")] in (3, 4)
+        "S" in norm_dims and data.shape[norm_dims.index("S")] in (3, 4)
     )
 
-    if raw_dims:
+    if norm_dims:
         canonical = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
-        present = [d for d in canonical if d in raw_dims]
-        extra = [d for d in raw_dims if d not in canonical]
+        present = [d for d in canonical if d in norm_dims]
+        extra = [raw_dims[i] for i, d in enumerate(norm_dims) if d not in canonical]
         if extra:
             raise ValueError(f"Unsupported xarray dimensions for ImagePlus: {extra!r}")
         if "Y" not in present or "X" not in present:
             raise ValueError(f"xarray DataArray must include 'Y' and 'X' dims; got {raw_dims!r}")
 
-        perm = [raw_dims.index(d) for d in present]
+        perm = [norm_dims.index(d) for d in present]
         reordered = np.transpose(data, perm)
         target_shape = [
             reordered.shape[present.index(d)] if d in present else 1
@@ -1845,25 +1850,36 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
 
     imp = from_numpy(arr_for_imp, title=resolved_title, rgb=is_rgb)
 
+    def _coord_ci(axis_upper: str) -> Any:
+        raw_key = dim_to_raw.get(axis_upper)
+        if raw_key is not None:
+            found = _get_coord(coords, raw_key)
+            if found is not None:
+                return found
+        found = _get_coord(coords, axis_upper)
+        if found is not None:
+            return found
+        return _get_coord(coords, axis_upper.lower())
+
     pw = cal_map.get("pixel_width")
     ph = cal_map.get("pixel_height")
     pd = cal_map.get("pixel_depth")
     fi = cal_map.get("frame_interval")
 
     if pw is None:
-        pw = _infer_step_from_coord(_get_coord(coords, "X"))
+        pw = _infer_step_from_coord(_coord_ci("X"))
     if ph is None:
-        ph = _infer_step_from_coord(_get_coord(coords, "Y"))
+        ph = _infer_step_from_coord(_coord_ci("Y"))
     if pd is None:
-        pd = _infer_step_from_coord(_get_coord(coords, "Z"))
+        pd = _infer_step_from_coord(_coord_ci("Z"))
     if fi is None:
-        fi = _infer_step_from_coord(_get_coord(coords, "T"))
+        fi = _infer_step_from_coord(_coord_ci("T"))
 
     unit = attrs.get("unit", cal_map.get("unit"))
     time_unit = attrs.get("time_unit", cal_map.get("time_unit"))
 
     channel_names = cal_map.get("channel_names")
-    c_obj = _get_coord(coords, "C")
+    c_obj = _coord_ci("C")
     if channel_names is None and c_obj is not None:
         c_vals = np.asarray(getattr(c_obj, "values", c_obj)).tolist()
         if isinstance(c_vals, list) and c_vals and all(isinstance(v, str) for v in c_vals):
@@ -3251,7 +3267,7 @@ def analyze_morphology_3d(
     labels: np.ndarray | ImagePlus,
     intensity: np.ndarray | ImagePlus | None = None,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ):
     """Compute 3D morphological and intensity descriptors for each positive label."""
     from pyfiji.ext.morphology3d import (
@@ -3264,7 +3280,7 @@ def analyze_morphology_3d(
 def surface_area_3d(
     mask_or_labels: np.ndarray | ImagePlus,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ) -> float | dict[int, float]:
     """Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels."""
     from pyfiji.ext.morphology3d import surface_area_3d as _surface_area_3d
@@ -4746,6 +4762,7 @@ def extract_roi_traces(
     neuropil_gap: int = 2,
     neuropil_factor: float = 0.7,
     statistic: str = "mean",
+    channel: int | None = None,
 ) -> dict[str, np.ndarray]:
     """Extract raw and optional annular neuropil-corrected fluorescence traces per ROI."""
     from pyfiji.ext.timeseries import extract_roi_traces as _extract_roi_traces
@@ -4757,6 +4774,7 @@ def extract_roi_traces(
         neuropil_gap=neuropil_gap,
         neuropil_factor=neuropil_factor,
         statistic=statistic,
+        channel=channel,
     )
 
 

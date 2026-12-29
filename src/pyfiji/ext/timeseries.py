@@ -522,48 +522,111 @@ def correct_bleaching(
     flat = frames.reshape(n_frames, -1)
     frame_means_before = np.mean(flat, axis=1, dtype=np.float64)
     pedestal = bg_val + off_val
+    is_multichannel = frames.ndim >= 4 and frames.shape[1] > 1
+    n_ch = frames.shape[1] if is_multichannel else 1
 
     if method == "simple_ratio":
-        net_means = frame_means_before - pedestal
-        target_net = float(net_means[0])
-        scale_factors = np.ones(n_frames, dtype=np.float64)
-        for t_idx in range(1, n_frames):
-            denom = float(net_means[t_idx])
-            if abs(denom) > _EPS:
-                scale_factors[t_idx] = target_net / denom
-        broadcast_scale = scale_factors.reshape((n_frames,) + (1,) * (frames.ndim - 1))
-        corrected_f64 = (frames - pedestal) * broadcast_scale + pedestal
-        fit_params: dict[str, float] = {
-            "target_mean": float(frame_means_before[0]),
-            "pedestal": float(pedestal),
-        }
-
-    elif method == "exponential":
-        net_means = frame_means_before - pedestal
-        a_opt, k_opt, c_opt, r_sq = _fit_exponential_varpro(net_means)
-        t_idx = np.arange(n_frames, dtype=np.float64)
-        if k_opt <= 0.0 or a_opt <= 0.0:
+        if not is_multichannel:
+            net_means = frame_means_before - pedestal
+            target_net = float(net_means[0])
             scale_factors = np.ones(n_frames, dtype=np.float64)
-            corrected_f64 = np.array(frames, dtype=np.float64)
-            fit_params = {
-                "a": 0.0,
-                "k": 0.0,
-                "c": float(pedestal + c_opt),
-                "tau": math.inf,
-                "r_squared": float(r_sq),
+            for t_idx in range(1, n_frames):
+                denom = float(net_means[t_idx])
+                if abs(denom) > _EPS:
+                    scale_factors[t_idx] = target_net / denom
+            broadcast_scale = scale_factors.reshape((n_frames,) + (1,) * (frames.ndim - 1))
+            corrected_f64 = (frames - pedestal) * broadcast_scale + pedestal
+            fit_params: dict[str, float] = {
+                "target_mean": float(frame_means_before[0]),
+                "pedestal": float(pedestal),
             }
         else:
-            scale_factors = np.exp(k_opt * t_idx)
-            asymptote = pedestal + c_opt
-            broadcast_scale = scale_factors.reshape((n_frames,) + (1,) * (frames.ndim - 1))
-            corrected_f64 = (frames - asymptote) * broadcast_scale + asymptote
+            corrected_f64 = np.empty_like(frames, dtype=np.float64)
+            scale_factors = np.ones((n_frames, n_ch), dtype=np.float64)
             fit_params = {
-                "a": float(a_opt),
-                "k": float(k_opt),
-                "c": float(asymptote),
-                "tau": 1.0 / float(k_opt),
-                "r_squared": float(r_sq),
+                "target_mean": float(frame_means_before[0]),
+                "pedestal": float(pedestal),
             }
+            sub_bcast = (n_frames,) + (1,) * (frames.ndim - 2)
+            for c_idx in range(n_ch):
+                ch_view = frames[:, c_idx]
+                ch_means = np.mean(ch_view.reshape(n_frames, -1), axis=1, dtype=np.float64)
+                net_means = ch_means - pedestal
+                target_net = float(net_means[0])
+                ch_scale = np.ones(n_frames, dtype=np.float64)
+                for t_idx in range(1, n_frames):
+                    denom = float(net_means[t_idx])
+                    if abs(denom) > _EPS:
+                        ch_scale[t_idx] = target_net / denom
+                scale_factors[:, c_idx] = ch_scale
+                corrected_f64[:, c_idx] = (ch_view - pedestal) * ch_scale.reshape(sub_bcast) + pedestal
+                fit_params[f"ch{c_idx}_target_mean"] = float(ch_means[0])
+
+    elif method == "exponential":
+        t_idx = np.arange(n_frames, dtype=np.float64)
+        if not is_multichannel:
+            net_means = frame_means_before - pedestal
+            a_opt, k_opt, c_opt, r_sq = _fit_exponential_varpro(net_means)
+            if k_opt <= 0.0 or a_opt <= 0.0:
+                scale_factors = np.ones(n_frames, dtype=np.float64)
+                corrected_f64 = np.array(frames, dtype=np.float64)
+                fit_params = {
+                    "a": 0.0,
+                    "k": 0.0,
+                    "c": float(pedestal + c_opt),
+                    "tau": math.inf,
+                    "r_squared": float(r_sq),
+                }
+            else:
+                scale_factors = np.exp(k_opt * t_idx)
+                asymptote = pedestal + c_opt
+                broadcast_scale = scale_factors.reshape((n_frames,) + (1,) * (frames.ndim - 1))
+                corrected_f64 = (frames - asymptote) * broadcast_scale + asymptote
+                fit_params = {
+                    "a": float(a_opt),
+                    "k": float(k_opt),
+                    "c": float(asymptote),
+                    "tau": 1.0 / float(k_opt),
+                    "r_squared": float(r_sq),
+                }
+        else:
+            corrected_f64 = np.empty_like(frames, dtype=np.float64)
+            scale_factors = np.ones((n_frames, n_ch), dtype=np.float64)
+            fit_params = {}
+            sub_bcast = (n_frames,) + (1,) * (frames.ndim - 2)
+            for c_idx in range(n_ch):
+                ch_view = frames[:, c_idx]
+                ch_means = np.mean(ch_view.reshape(n_frames, -1), axis=1, dtype=np.float64)
+                net_means = ch_means - pedestal
+                a_opt, k_opt, c_opt, r_sq = _fit_exponential_varpro(net_means)
+                if k_opt <= 0.0 or a_opt <= 0.0:
+                    ch_scale = np.ones(n_frames, dtype=np.float64)
+                    corrected_f64[:, c_idx] = ch_view
+                    ch_a, ch_k, ch_c, ch_tau = 0.0, 0.0, float(pedestal + c_opt), math.inf
+                else:
+                    ch_scale = np.exp(k_opt * t_idx)
+                    asymptote = pedestal + c_opt
+                    corrected_f64[:, c_idx] = (
+                        (ch_view - asymptote) * ch_scale.reshape(sub_bcast) + asymptote
+                    )
+                    ch_a, ch_k, ch_c, ch_tau = (
+                        float(a_opt),
+                        float(k_opt),
+                        float(asymptote),
+                        1.0 / float(k_opt),
+                    )
+                scale_factors[:, c_idx] = ch_scale
+                fit_params[f"ch{c_idx}_a"] = ch_a
+                fit_params[f"ch{c_idx}_k"] = ch_k
+                fit_params[f"ch{c_idx}_c"] = ch_c
+                fit_params[f"ch{c_idx}_tau"] = ch_tau
+                fit_params[f"ch{c_idx}_r_squared"] = float(r_sq)
+                if c_idx == 0:
+                    fit_params["a"] = ch_a
+                    fit_params["k"] = ch_k
+                    fit_params["c"] = ch_c
+                    fit_params["tau"] = ch_tau
+                    fit_params["r_squared"] = float(r_sq)
 
     else:  # histogram_match
         corrected_f64 = np.array(frames, dtype=np.float64)
@@ -657,28 +720,35 @@ def deflicker_stack(
     n_frames = meta["n_frames"]
     nonneg_input = float(np.min(frames)) >= 0.0
 
-    raw_curve = np.mean(frames.reshape(n_frames, -1), axis=1, dtype=np.float64)
-    smooth_curve = np.empty(n_frames, dtype=np.float64)
     half_left = (win - 1) // 2
     half_right = win // 2
 
-    for t_idx in range(n_frames):
-        lo = max(0, t_idx - half_left)
-        hi = min(n_frames, t_idx + half_right + 1)
-        seg = raw_curve[lo:hi]
-        smooth_curve[t_idx] = float(np.median(seg)) if robust_flag else float(np.mean(seg))
-
-    b_shape = (n_frames,) + (1,) * (frames.ndim - 1)
-    if mode == "multiplicative":
-        factors = np.ones(n_frames, dtype=np.float64)
+    def _deflicker_single(vol: np.ndarray) -> np.ndarray:
+        raw_curve = np.mean(vol.reshape(n_frames, -1), axis=1, dtype=np.float64)
+        smooth_curve = np.empty(n_frames, dtype=np.float64)
         for t_idx in range(n_frames):
-            denom = float(raw_curve[t_idx])
-            if abs(denom) > _EPS:
-                factors[t_idx] = float(smooth_curve[t_idx]) / denom
-        out_f64 = frames * factors.reshape(b_shape)
-    else:
+            lo = max(0, t_idx - half_left)
+            hi = min(n_frames, t_idx + half_right + 1)
+            seg = raw_curve[lo:hi]
+            smooth_curve[t_idx] = float(np.median(seg)) if robust_flag else float(np.mean(seg))
+
+        b_shape = (n_frames,) + (1,) * (vol.ndim - 1)
+        if mode == "multiplicative":
+            factors = np.ones(n_frames, dtype=np.float64)
+            for t_idx in range(n_frames):
+                denom = float(raw_curve[t_idx])
+                if abs(denom) > _EPS:
+                    factors[t_idx] = float(smooth_curve[t_idx]) / denom
+            return vol * factors.reshape(b_shape)
         deltas = smooth_curve - raw_curve
-        out_f64 = frames + deltas.reshape(b_shape)
+        return vol + deltas.reshape(b_shape)
+
+    if frames.ndim >= 4 and frames.shape[1] > 1:
+        out_f64 = np.empty_like(frames, dtype=np.float64)
+        for c_idx in range(frames.shape[1]):
+            out_f64[:, c_idx] = _deflicker_single(frames[:, c_idx])
+    else:
+        out_f64 = _deflicker_single(frames)
 
     return _rebuild_temporal_output(
         out_f64,
@@ -693,13 +763,30 @@ def deflicker_stack(
 # ---------------------------------------------------------------------------
 
 
-def _extract_thw_frames(data: ImagePlus | np.ndarray) -> np.ndarray:
+def _extract_thw_frames(
+    data: ImagePlus | np.ndarray,
+    *,
+    channel: int | None = None,
+) -> np.ndarray:
     """Extract a 3D `(T, H, W)` `float64` intensity stack for ROI trace extraction."""
+    ch_explicit: int | None = None
+    if channel is not None:
+        if isinstance(channel, bool) or not isinstance(channel, (int, np.integer)):
+            raise ValueError(f"channel must be an integer or None; received {channel!r}")
+        ch_explicit = int(channel)
+
     if isinstance(data, ImagePlus):
         n_t, n_z, n_c, h, w = data.planes.shape
         if h <= 0 or w <= 0:
             raise ValueError(f"ImagePlus spatial shape must be non-empty; received {(h, w)}")
-        c_idx = max(0, min(n_c - 1, int(data._position[0]) - 1))
+        if ch_explicit is not None:
+            if ch_explicit < 0 or ch_explicit >= n_c:
+                raise ValueError(
+                    f"channel index {ch_explicit} out of range for ImagePlus with {n_c} channel(s)"
+                )
+            c_idx = ch_explicit
+        else:
+            c_idx = max(0, min(n_c - 1, int(data._position[0]) - 1))
         z_idx = max(0, min(n_z - 1, int(data._position[1]) - 1))
         is_rgb = data.image_type == COLOR_RGB
 
@@ -734,8 +821,23 @@ def _extract_thw_frames(data: ImagePlus | np.ndarray) -> np.ndarray:
         return out
 
     arr = np.asarray(data, dtype=np.float64)
-    if arr.ndim != 3:
-        raise ValueError(f"Expected 3D (T, H, W) array or ImagePlus; received shape {arr.shape}")
+    if arr.ndim == 4:
+        n_c = arr.shape[1]
+        if n_c < 1 or arr.shape[0] < 1 or arr.shape[2] < 1 or arr.shape[3] < 1:
+            raise ValueError(f"Input stack cannot be empty; received shape {arr.shape}")
+        c_idx = 0 if ch_explicit is None else ch_explicit
+        if c_idx < 0 or c_idx >= n_c:
+            raise ValueError(f"channel index {c_idx} out of range for array with {n_c} channel(s)")
+        arr = arr[:, c_idx, :, :]
+    elif arr.ndim == 3:
+        if ch_explicit is not None and ch_explicit != 0:
+            raise ValueError(
+                f"channel index {ch_explicit} out of range for single-channel 3D array"
+            )
+    else:
+        raise ValueError(
+            f"Expected 3D (T, H, W) or 4D (T, C, H, W) array or ImagePlus; received shape {arr.shape}"
+        )
     if arr.shape[0] < 1 or arr.shape[1] < 1 or arr.shape[2] < 1:
         raise ValueError(f"Input stack cannot be empty; received shape {arr.shape}")
     if not np.all(np.isfinite(arr)):
@@ -828,13 +930,14 @@ def extract_roi_traces(
     neuropil_gap: int = 2,
     neuropil_factor: float = 0.7,
     statistic: str = "mean",
+    channel: int | None = None,
 ) -> dict[str, np.ndarray]:
     """Extract raw and optional annular neuropil-corrected fluorescence traces per ROI.
 
     Parameters
     ----------
     data:
-        `(T, H, W)` array or `ImagePlus` time-lapse stack.
+        `(T, H, W)` or `(T, C, H, W)` array, or `ImagePlus` time-lapse stack.
     rois:
         Either a sequence of PyFiji `Roi` objects or a 2D `(H, W)` integer label map
         where `0` denotes background and positive integers denote distinct ROIs.
@@ -847,6 +950,9 @@ def extract_roi_traces(
         Scale factor `alpha` in `corrected = raw - alpha * neuropil`.
     statistic:
         Pixel aggregation statistic per frame: `"mean"` or `"median"`.
+    channel:
+        Optional 0-based channel index for multi-channel `ImagePlus` or 4D `(T, C, H, W)`
+        inputs. When `None`, uses the active channel on `ImagePlus` or channel `0` on 4D arrays.
     """
     if statistic not in _VALID_ROI_STATISTICS:
         raise ValueError(
@@ -856,7 +962,7 @@ def extract_roi_traces(
     np_gap = _validate_int_min(neuropil_gap, "neuropil_gap", 0)
     np_fac = _validate_finite_float(neuropil_factor, "neuropil_factor")
 
-    frames = _extract_thw_frames(data)
+    frames = _extract_thw_frames(data, channel=channel)
     n_t, h, w = frames.shape
 
     masks: list[np.ndarray] = []

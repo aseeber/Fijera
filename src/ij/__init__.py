@@ -60,6 +60,9 @@ def _wrap_processor(plane: Any, imp: Any = None, slice_index: int | None = None)
         if inner_imp is not None and inner_imp.is_threshold():
             proc._min_threshold = float(inner_imp.min_threshold)
             proc._max_threshold = float(inner_imp.max_threshold)
+        else:
+            proc._min_threshold = _ij1_ip.NO_THRESHOLD
+            proc._max_threshold = _ij1_ip.NO_THRESHOLD
     if slice_index is not None:
         proc._slice_index = slice_index
     return proc
@@ -666,11 +669,18 @@ class ImagePlus(_Wrapper):
 
     def setProcessor(self, title_or_ip: Any, ip: Any = None) -> None:
         if ip is None:
-            title, proc = None, unwrap(title_or_ip)
+            title, ip_obj = None, title_or_ip
         else:
-            title, proc = title_or_ip, unwrap(ip)
+            title, ip_obj = title_or_ip, ip
+        proc = unwrap(ip_obj)
         pixels = getattr(proc, "pixels", proc)
         self._inner.set_processor(title, pixels)
+        min_t = getattr(ip_obj, "_min_threshold", _ij1_ip.NO_THRESHOLD)
+        max_t = getattr(ip_obj, "_max_threshold", _ij1_ip.NO_THRESHOLD)
+        if min_t != _ij1_ip.NO_THRESHOLD:
+            self._inner.set_threshold(float(min_t), float(max_t), _ij1_iproc.NO_LUT_UPDATE)
+        if hasattr(ip_obj, "_imp"):
+            ip_obj._imp = self
 
     def getFileInfo(self):
         fi = self._inner.get_file_info()
