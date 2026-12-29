@@ -5,31 +5,31 @@ workflows under `Plugins>Fijera Bioimaging`:
 
   1. `DeconvolutionPlugin` — 2D/3D Richardson-Lucy (with optional TV regularization
      and damping) and FFT Wiener deconvolution with Gaussian or Airy PSFs
-     (`pyfiji.ext.deconvolution`).
+     (`fijera.ext.deconvolution`).
   2. `ColocalizationCostesPlugin` — Pearson, Manders M1/M2/tM1/tM2, Li's ICQ,
      Costes automatic thresholds & spatial block-shuffling P-value, and optional
-     cytofluorogram (`pyfiji.ext.colocalization`).
+     cytofluorogram (`fijera.ext.colocalization`).
   3. `SegmentationMorphology3DPlugin` — 3D connected components or EDT watershed
      with optional hole filling, border clearing, and calibrated surface/sphericity
-     morphometry (`pyfiji.ext.analysis3d` + `pyfiji.ext.morphology3d`).
+     morphometry (`fijera.ext.analysis3d` + `fijera.ext.morphology3d`).
   4. `LAPParticleTrackingPlugin` — LoG/DoG subpixel spot detection and optimal LAP
      frame-to-frame linking + gap closing with optional color-coded `POLYLINE`
-     overlays (`pyfiji.ext.tracking`).
+     overlays (`fijera.ext.tracking`).
   5. `StainDeconvolutionHScorePlugin` — Ruifrok/Macenko brightfield stain unmixing,
      single-stain false-color RGB reconstruction, and clinical H-score quantification
-     (`pyfiji.ext.pathology`).
+     (`fijera.ext.pathology`).
   6. `StitchingRegistrationPlugin` — subpixel stack registration and 2D tile-grid
-     stitching with global least-squares alignment (`pyfiji.ext.registration` +
-     `pyfiji.ext.stitching`).
+     stitching with global least-squares alignment (`fijera.ext.registration` +
+     `fijera.ext.stitching`).
   7. `TrainablePixelClassifierPlugin` — multi-scale Random Forest pixel training,
-     prediction, probability maps, and JSON model save/load (`pyfiji.ext.classify`).
+     prediction, probability maps, and JSON model save/load (`fijera.ext.classify`).
   8. `PipelineRunnerPlugin` — declarative JSON/YAML headless pipeline execution
      with variable overrides, dry-run planning, and provenance reporting
-     (`pyfiji.ext.pipeline`).
+     (`fijera.ext.pipeline`).
 
-Works identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run`, `--batch`,
+Works identically from GUI menu clicks, `IJ.run` / `fijera.api.run`, `--batch`,
 drop-in `<imagej>/plugins/bioimaging_suite/pyfiji.config`, and `pip`
-`pyfiji.plugins` entry points, with zero `PySide6` imports headlessly.
+`fijera.plugins` entry points, with zero `PySide6` imports headlessly.
 """
 from __future__ import annotations
 
@@ -39,13 +39,13 @@ import re
 
 import numpy as np
 
-from pyfiji import api
-from pyfiji.ij1 import analyzer, image_plus, macro, roi as roi_module
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
-from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.window_manager import WindowManager
+from fijera import api
+from fijera.ij1 import analyzer, image_plus, macro, roi as roi_module
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera.ij1.results_table import ResultsTable
+from fijera.ij1.window_manager import WindowManager
 
 MENU_PATH = "Plugins>Fijera Bioimaging"
 
@@ -267,10 +267,10 @@ def _resolve_coloc_channel(
 
 
 class DeconvolutionPlugin:
-    """PyFiji PlugIn for 2D/3D Richardson-Lucy (RL-TV) and Wiener deconvolution."""
+    """Fijera PlugIn for 2D/3D Richardson-Lucy (RL-TV) and Wiener deconvolution."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import deconvolution
+        from fijera.ext import deconvolution
 
         imp = api.active_image()
         if imp is None:
@@ -370,10 +370,10 @@ class DeconvolutionPlugin:
 
 
 class ColocalizationCostesPlugin:
-    """PyFiji PlugIn for 2D/3D colocalization and Costes significance analysis."""
+    """Fijera PlugIn for 2D/3D colocalization and Costes significance analysis."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import colocalization
+        from fijera.ext import colocalization
 
         titles = _list_open_titles()
         active = api.active_image()
@@ -505,10 +505,10 @@ class ColocalizationCostesPlugin:
 
 
 class SegmentationMorphology3DPlugin:
-    """PyFiji PlugIn for 3D (and 2D) segmentation, topology cleanup, and morphology."""
+    """Fijera PlugIn for 3D (and 2D) segmentation, topology cleanup, and morphology."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import analysis3d, morphology3d
+        from fijera.ext import analysis3d, morphology3d
 
         imp = api.active_image()
         if imp is None:
@@ -617,7 +617,7 @@ class SegmentationMorphology3DPlugin:
 
 
 def _build_lap_track_overlay(tracks) -> list[roi_module.Roi]:
-    """Build color-coded `POLYLINE` `PolygonRoi` entries from `pyfiji.ext.tracking` tracks."""
+    """Build color-coded `POLYLINE` `PolygonRoi` entries from `fijera.ext.tracking` tracks."""
     overlay_rois: list[roi_module.Roi] = []
     for idx, track in enumerate(tracks):
         ordered = sorted(track.spots, key=lambda s: s.frame)
@@ -638,10 +638,10 @@ def _build_lap_track_overlay(tracks) -> list[roi_module.Roi]:
 
 
 class LAPParticleTrackingPlugin:
-    """PyFiji PlugIn for LoG/DoG spot detection and optimal LAP particle tracking."""
+    """Fijera PlugIn for LoG/DoG spot detection and optimal LAP particle tracking."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import tracking
+        from fijera.ext import tracking
 
         imp = api.active_image()
         if imp is None:
@@ -711,10 +711,10 @@ class LAPParticleTrackingPlugin:
 
 
 class StainDeconvolutionHScorePlugin:
-    """PyFiji PlugIn for brightfield stain deconvolution and clinical H-score."""
+    """Fijera PlugIn for brightfield stain deconvolution and clinical H-score."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import pathology
+        from fijera.ext import pathology
 
         imp = api.active_image()
         if imp is None:
@@ -875,10 +875,10 @@ class StainDeconvolutionHScorePlugin:
 
 
 class StitchingRegistrationPlugin:
-    """PyFiji PlugIn for subpixel stack registration and 2D tile-grid stitching."""
+    """Fijera PlugIn for subpixel stack registration and 2D tile-grid stitching."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import registration, stitching
+        from fijera.ext import registration, stitching
 
         titles = _list_open_titles()
         active = api.active_image()
@@ -1081,10 +1081,10 @@ def _parse_feature_list(raw: str) -> tuple[str, ...]:
 
 
 class TrainablePixelClassifierPlugin:
-    """PyFiji PlugIn for multi-scale Random Forest pixel classification."""
+    """Fijera PlugIn for multi-scale Random Forest pixel classification."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import classify
+        from fijera.ext import classify
 
         titles = _list_open_titles()
         active = api.active_image()
@@ -1270,10 +1270,10 @@ def _split_variable_assignments(raw: str) -> list[str]:
 
 
 class PipelineRunnerPlugin:
-    """PyFiji PlugIn for declarative JSON/YAML headless pipeline execution."""
+    """Fijera PlugIn for declarative JSON/YAML headless pipeline execution."""
 
     def run(self, arg: str = "") -> None:
-        from pyfiji.ext import pipeline
+        from fijera.ext import pipeline
 
         injected_options = False
         if arg and arg.strip() and macro.get_options() is None:
@@ -1371,7 +1371,7 @@ PLUGIN_SPECS: tuple[tuple[str, type], ...] = (
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for all 8 Bioimaging Suite plugins."""
+    """Return `fijera.plugins` entry-point descriptors for all 8 Bioimaging Suite plugins."""
     return [
         {
             "menu": MENU_PATH,
@@ -1384,5 +1384,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

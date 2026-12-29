@@ -166,11 +166,14 @@ montage_rgb = api.build_channel_montage(
 )
 ```
 
-The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. They
-can ignore singleton extra dimensions, and raise `ValueError` on non-singleton
-excess dimensions or duplicate non-singleton axes. Select a single ND2 position,
-CZI scene, or LIF image or mosaic tile before opening. `virtual=True` is for TIFF
-and OME-TIFF. Formats such as `.vsi`, `.oir`, and `.ims` have no Fijera reader.
+The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. For
+multi-scene/multi-position containers, inspect available scenes with
+`api.list_scenes(path)` and open one directly with `api.open_image(path, scene=...)` or
+`position=...` (non-singleton excess dimensions or duplicate non-singleton axes outside
+the selected scene still raise `ValueError`). `virtual=True` opens TIFF, OME-TIFF, and
+OME-Zarr (`ZarrVirtualStack`) lazily without loading the full cube. `.ims` and `.h5` are
+supported via optional `h5py` in `pip install "fijera[science]"`; formats such as `.vsi`,
+`.oir`, `.ndpi`, and `.sld` have no Fijera reader.
 For NIfTI data with a non-singleton sixth or seventh dimension, select the volume
 before importing. The NIfTI reader takes the first index on axes beyond the fifth.
 

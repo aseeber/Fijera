@@ -146,7 +146,7 @@ def test_fijera_alias_identity_and_live_mutation_roundtrip():
 
 @pytest.mark.parametrize(
     "module_name",
-    ["fijera", "fijera.api", "fijera.ext", "fijera.ext.colocalization", "fijera.ij1"],
+    ["fijera", "fijera.api", "fijera.bench_core", "fijera.ext", "fijera.ext.colocalization", "fijera.ij1"],
 )
 def test_fijera_display_free_imports_never_load_pyside6(module_name: str, request):
     proc = _pooled_probe(request)
@@ -236,6 +236,14 @@ def test_fijera_brand_metadata_and_wordmarks_lf():
         ("CITATION.cff", ('title: "Fijera"', "Fijera")),
         ("docs/images/logo-wordmark-light.svg", ('<title id="title">Fijera</title>', ">Fijera</text>")),
         ("docs/images/logo-wordmark-dark.svg", ('<title id="title">Fijera</title>', ">Fijera</text>")),
+        (
+            "docs/adr/0025-fijera-namespace-and-package-layout.md",
+            ("fijera", "_ALLOWED_ROOTS", "src/pyfiji/", "fijera.__all__"),
+        ),
+        (
+            "docs/adr/0005-fiji-window-target.md",
+            ('WINDOW_TITLE = "Fijera"', "0025-fijera-namespace-and-package-layout.md"),
+        ),
     )
     for rel, tokens in checks:
         path = REPO_ROOT / rel
@@ -245,3 +253,183 @@ def test_fijera_brand_metadata_and_wordmarks_lf():
         text = raw.decode("utf-8")
         for tok in tokens:
             assert tok in text, f"{rel} missing {tok!r}"
+
+
+def test_fijera_selective_proxy_policy_and_display_free_all():
+    """ADR 0025: 8 public roots are proxied; 6 internal Fiji-measurement/raster roots stay internal."""
+    import fijera
+    from fijera import _alias
+
+    assert fijera.__all__ == ["__version__", "api", "ext", "ij1"]
+    assert _alias._ALLOWED_ROOTS == frozenset(
+        {"api", "ext", "ij1", "ui", "plugins", "painter", "demo", "bench_core"}
+    )
+    for internal in (
+        "fiji_bridge",
+        "fiji_hooks",
+        "fiji_menubar",
+        "fiji_status_bar",
+        "fiji_toolset",
+        "raster_painter",
+    ):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(f"fijera.{internal}")
+
+
+def test_fijera_tier1_runtime_aliases_provenance_qc_and_logs(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Verify Tier 1 Fijera aliases, provenance keys, QC defaults, BIDS sidecar, and log prefixes."""
+    import fijera
+    import ij as ij_compat
+    from fijera import api, plugins as dir_plugins
+    from fijera.ext import (
+        batch,
+        doctor,
+        entry_points,
+        pipeline,
+        reporting,
+        reproducibility,
+        scripting,
+    )
+    from fijera.ij1 import about_box, drag_and_drop, executer, imagej, macro_runner
+    from fijera.ij1.ij import IJ
+    from fijera.ij1.shortfall import NotTranscribed
+
+    saved_logs = list(IJ.logs)
+    try:
+        # 1. Version / AboutBox identity strings
+        assert imagej.version().startswith(f"Fijera {fijera.__version__}/")
+        about_lines = about_box.current_text()
+        assert about_lines[0].startswith(f"Fijera {fijera.__version__}/")
+        assert about_lines[6] == "ImageJ is in the public domain"
+
+        # 2. register_python_extensions exposes Fijera/fijera alongside PyFiji/pyfiji + doctor accepts them
+        try:
+            api.register_python_extensions({"double": lambda x: float(x) * 2.0})
+            for alias in ("Fijera", "fijera", "PyFiji", "pyfiji"):
+                res = api.run_macro(
+                    f'Ext.install("{alias}"); out = Ext.double(3.5); return "" + out;'
+                )
+                assert res["return_value"] == "7.0", (alias, res)
+                report = doctor.check_macro_text(f'Ext.install("{alias}");\n')
+                assert report["ok"] is True, (alias, report)
+                assert report["findings"][0]["status"] == "supported"
+        finally:
+            scripting.unregister_python_extensions()
+
+        # 3. Provenance JSON includes both fijera_version and pyfiji_version, and methods text accepts either
+        sinfo = api.session_info()
+        assert sinfo["fijera_version"] == sinfo["pyfiji_version"] == fijera.__version__
+        fijera_only = {k: v for k, v in sinfo.items() if k != "pyfiji_version"}
+        pyfiji_only = {k: v for k, v in sinfo.items() if k != "fijera_version"}
+        with monkeypatch.context() as mp:
+            mp.setattr(reproducibility, "session_info", lambda **_kw: fijera_only)
+            assert f"Fijera (version {fijera.__version__}" in reproducibility.generate_methods_text()
+            mp.setattr(reproducibility, "session_info", lambda **_kw: pyfiji_only)
+            assert f"Fijera (version {fijera.__version__}" in reproducibility.generate_methods_text()
+
+        saved_steps = dict(pipeline._CUSTOM_STEPS)
+        try:
+            pipeline.register_step("brand_noop", lambda value=1: value)
+            pres = pipeline.run_pipeline({"steps": [{"id": "s1", "op": "brand_noop"}]})
+            assert pres.provenance["fijera_version"] == pres.provenance["pyfiji_version"] == fijera.__version__
+            # Pipeline export_qc_report step defaults to "Fijera QC Report - <name>"
+            pipe_qc = tmp_path / "pipe_qc.html"
+            arr = np.zeros((8, 8), dtype=np.uint8)
+            pipeline.register_step("brand_img", lambda: arr)
+            pipeline.run_pipeline(
+                {
+                    "name": "brand_pipe",
+                    "steps": [
+                        {"id": "img", "op": "brand_img"},
+                        {"id": "qc", "op": "export_qc_report", "inputs": "img", "params": {"path": str(pipe_qc)}},
+                    ],
+                }
+            )
+            assert "<h1>Fijera QC Report - brand_pipe</h1>" in pipe_qc.read_text(encoding="utf-8")
+        finally:
+            pipeline._CUSTOM_STEPS.clear()
+            pipeline._CUSTOM_STEPS.update(saved_steps)
+
+        # 4. QC report default title, batch QC title, HTML subtitle, and BIDS Software (normal + empty fallback)
+        qc_out = api.export_qc_report([("img", arr)], tmp_path / "qc.html", include_bids_json=True)
+        qc_html = qc_out.read_text(encoding="utf-8")
+        assert "<h1>Fijera QC Report</h1>" in qc_html
+        assert f"Generated by Fijera {fijera.__version__}" in qc_html
+        bids = json.loads(qc_out.with_suffix(".bids.json").read_text(encoding="utf-8"))
+        assert bids["Software"] == "Fijera"
+
+        empty_qc = reporting.export_qc_report([], tmp_path / "empty_qc.html", include_bids_json=True)
+        empty_bids = json.loads(empty_qc.with_suffix(".bids.json").read_text(encoding="utf-8"))
+        assert empty_bids["Software"] == "Fijera"
+        assert empty_bids["Title"] == "Fijera QC Report"
+
+        batch_in = tmp_path / "batch_sample"
+        batch_in.mkdir()
+        api.save_ome_tiff(api.from_numpy(arr, title="a.tif"), batch_in / "a.ome.tif")
+        batch_qc = tmp_path / "batch_qc.html"
+        batch.run_batch_folder(batch_in, pattern="*.tif*", eval_code="x = 1;", qc_report_path=batch_qc)
+        assert "<h1>Fijera Batch QC Report - batch_sample</h1>" in batch_qc.read_text(encoding="utf-8")
+
+        # 5. ij.ImagePlus invalid-argument TypeError names Fijera ImagePlus, and Macro_Runner uses <fijera-script>
+        with pytest.raises(TypeError, match=r"\(Fijera ImagePlus\)"):
+            ij_compat.ImagePlus(12345)
+        monkeypatch.setattr(macro_runner.Macro_Runner, "file_path", None)
+        assert macro_runner.Macro_Runner.run_python("result = __file__") == "<fijera-script>"
+
+        # 6. <<Fijera: ...>> diagnostic log prefixes across executer (all 3 arms), plugins, entry_points, and DnD
+        IJ.logs.clear()
+        executer.report_shortfall("Synthetic Missing", NotTranscribed("missing method"))
+        assert any(line.startswith("<<Fijera: Synthetic Missing is not transcribed") for line in IJ.logs)
+
+        no_faithful_cmd = next(
+            (k for k, v in executer.COMMANDS.items() if v[0] is executer.NoFaithfulForm),
+            None,
+        )
+        assert no_faithful_cmd is not None
+        IJ.logs.clear()
+        executer.report_shortfall(no_faithful_cmd, NotTranscribed("ruled out"))
+        assert any(line.startswith(f"<<Fijera: {no_faithful_cmd} —") for line in IJ.logs)
+
+        IJ.logs.clear()
+        executer.report_shortfall("Invert", NotTranscribed("inner arm"))
+        assert any(line.startswith("<<Fijera: Invert reached something not transcribed") for line in IJ.logs)
+
+        IJ.logs.clear()
+        fake_plugins_dir = tmp_path / "plugins_probe"
+        fake_plugins_dir.mkdir()
+        (fake_plugins_dir / "pyfiji.config").write_text('"Top", m.C\n', encoding="utf-8")
+        dir_plugins.discover(SimpleNamespace(plugins_path=lambda: str(fake_plugins_dir)))
+        assert any(line.startswith("<<Fijera: pyfiji.config directly in plugins/") for line in IJ.logs)
+
+        def _boom():
+            raise RuntimeError("boom")
+
+        IJ.logs.clear()
+        bad_ep = SimpleNamespace(name="bad_ep", value="bad:ep", load=_boom)
+        entry_points.install(None, entry_points_provider=[bad_ep])
+        assert any(line.startswith("<<Fijera: entry point 'bad_ep' failed to load:") for line in IJ.logs)
+
+        def _raise_url(_u):
+            raise NotTranscribed("url arm")
+
+        IJ.logs.clear()
+        dnd = drag_and_drop.DragAndDrop()
+        monkeypatch.setattr(dnd, "open_url", _raise_url)
+        dnd.open_dropped(["https://example.invalid/sample.tif"])
+        assert any(line.startswith("<<Fijera: ") for line in IJ.logs)
+
+        # 7. Doctor user-facing messages cite fijera.ext.* rather than pyfiji.ext.*
+        ext_report = doctor.check_macro_text('run("Auto Threshold", "method=Otsu");\n')
+        assert "fijera.ext.install()" in ext_report["findings"][0]["message"]
+        assert "pyfiji.ext.install()" not in ext_report["findings"][0]["message"]
+
+        monkeypatch.setattr(doctor, "_backend_available", lambda _ext, _mod: True)
+        vendor_status, vendor_msg = doctor._classify_extension(".nd2", "/tmp/x.nd2")
+        assert vendor_status == "supported" and "fijera.ext.readers" in vendor_msg
+        reg_status, reg_msg = doctor._classify_extension(".custom_probe", "/tmp/x.custom_probe")
+        assert reg_status == "supported" and "fijera.ext.readers" in reg_msg
+    finally:
+        IJ.logs[:] = saved_logs

@@ -501,6 +501,10 @@ def test_help_and_batch_folder_error_text_are_branded_and_current(
     help_pyfiji = " ".join(capsys.readouterr().out.split())
     assert "for PyFiji compatibility and exit" in help_pyfiji
     assert "for Fijera compatibility" not in help_pyfiji
+    assert "to PyFiji Python and exit" in help_pyfiji
+    assert "against PyFiji registries and exit" in help_pyfiji
+    assert "starter PyFiji plugin package and exit" in help_pyfiji
+    assert "FIJERA_OUTPUT_DIR and PYFIJI_OUTPUT_DIR" in help_pyfiji
     assert "milestone 1's fixture" not in help_pyfiji
     assert "--results-csv" in help_pyfiji
 
@@ -509,6 +513,10 @@ def test_help_and_batch_folder_error_text_are_branded_and_current(
     assert exc_fijera.value.code == 0
     help_fijera = " ".join(capsys.readouterr().out.split())
     assert "for Fijera compatibility and exit" in help_fijera
+    assert "to Fijera Python and exit" in help_fijera
+    assert "against Fijera registries and exit" in help_fijera
+    assert "starter Fijera plugin package and exit" in help_fijera
+    assert "FIJERA_OUTPUT_DIR and PYFIJI_OUTPUT_DIR" in help_fijera
 
     with pytest.raises(SystemExit) as exc_bf:
         entry.main(["--no-prefs", "--batch-folder", "."], prog="fijera")

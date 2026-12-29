@@ -1,4 +1,4 @@
-"""NOT A TRANSCRIPTION — stable public Python API for PyFiji (ADR 0023, #102).
+"""NOT A TRANSCRIPTION — stable public Python API for Fijera (formerly PyFiji; ADR 0023, #102).
 
 Provides a clean, Pythonic facade over `pyfiji.ij1` for scripts, notebooks, and Layer-B
 plugins:
@@ -1143,7 +1143,7 @@ def save_ome_zarr(
 
 
 def run(command: str, options: str = "", imp: ImagePlus | None = None):
-    """Run a registered PyFiji / ImageJ command synchronously with macro `options`."""
+    """Run a registered Fijera / ImageJ command synchronously with macro `options`."""
     from pyfiji.ij1 import executer
 
     t0 = time.perf_counter()
@@ -1665,7 +1665,7 @@ def from_napari_layer(
     layer_type: str = "image",
     title: str | None = None,
 ) -> Any:
-    """Reconstruct PyFiji objects from a Napari `(data, metadata, layer_type)` payload."""
+    """Reconstruct Fijera objects from a Napari `(data, metadata, layer_type)` payload."""
     annotations_mod = importlib.import_module("pyfiji.ext.annotations")
     return annotations_mod.annotations_from_napari_layer(
         data,
@@ -2259,7 +2259,7 @@ def session_info(
     *,
     clock: Callable[[], datetime.datetime] | None = None,
 ) -> dict[str, Any]:
-    """Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata.
+    """Return QUAREP-LiMi-aligned Fijera session, package, and citation metadata.
 
     Parameters
     ----------
@@ -3067,7 +3067,7 @@ def export_qc_report(
     ),
     output_path: str | os.PathLike[str],
     *,
-    title: str = "PyFiji QC Report",
+    title: str = "Fijera QC Report",
     include_montage: bool = True,
     include_histograms: bool = True,
     include_bids_json: bool = False,
@@ -3117,7 +3117,7 @@ def run_fiji_python(
 
 
 def macro_to_python(macro_code: str) -> str:
-    """Translate an ImageJ 1.x `.ijm` macro string into executable PyFiji Python code."""
+    """Translate an ImageJ 1.x `.ijm` macro string into executable Fijera Python code."""
     from pyfiji.ext.scripting import macro_to_python as _macro_to_python
 
     return _macro_to_python(macro_code)
@@ -3127,7 +3127,7 @@ def register_python_extensions(
     funcs: Mapping[str, Any] | None = None,
     *,
     plugin_name: str = "PythonExtensions",
-    aliases: Sequence[str] = ("Python", "PyFiji", "pyfiji", "PythonExtension"),
+    aliases: Sequence[str] = ("Python", "Fijera", "fijera", "PyFiji", "pyfiji", "PythonExtension"),
 ):
     """Register Python callables as an IJ1 `MacroExtension` plugin (`Ext.install(...)`)."""
     from pyfiji.ext.scripting import (

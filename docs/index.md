@@ -4,7 +4,7 @@
 
 Fijera (formerly PyFiji) is an independent desktop application and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the core engine inside Fiji — in pure Python on **PySide6** and **NumPy**, with **no Java, no JVM, no `pyimagej`, no `scyjava`, and no Bio-Formats**.
 
-Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom **42-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **241 public API functions**.
+Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` and the `ij.*` compatibility facade), Fijera provides a cleanroom **42-module Layer-B bioimaging suite** (`fijera.api` / `fijera.ext`) exposing **241 public API functions**, plus **`fijera.bench_core`** — the shared, display-free grading and conformance runtime behind the 240-macro corpus, 50-script corpus, and versioned [Benchmark Contracts](bench-contracts.md).
 
 > **Status: Alpha (`v0.7.0`+).** Fijera is an independent source-available project (`MITNC-1.0`) and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Where an ImageJ 1.x command, option, or branch is not yet ported, Fijera raises `NotTranscribed` naming what is missing instead of guessing — see the [Unbuilt Inventory](unbuilt-inventory.md).
 
@@ -31,6 +31,7 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 | [Plugins](plugins.md) | Authoring `pip`-installable (`fijera.plugins` entry points) and directory (`pyfiji.config`) plugins |
 | [HPC & Containers](hpc-containers.md) | Running Fijera headless in Docker, Apptainer, split `fijera-headless` Conda, Snakemake, Nextflow, and Slurm |
 | [Validation](validation.md) | Evidence archive, ImageJ 1.54p conformance results, and analytical Layer-B verification |
+| [Benchmark Contracts](bench-contracts.md) | Normative v1.0 metric, manifest, and result-report contracts implemented in `fijera.bench_core` |
 | [Unbuilt Inventory](unbuilt-inventory.md) | Honest list of deliberate non-goals and remaining `NotTranscribed` surfaces |
 
 ## Validation Snapshot (`v0.7.0` / post-Tiers-1–3 `main`)

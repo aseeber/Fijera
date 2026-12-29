@@ -753,7 +753,7 @@ def test_the_worker_reports_a_refusal_instead_of_dying_on_its_thread(tmp_path):
     before = len(IJ.logs)
     h.open_dropped([jpeg])                       # the Runnable's body, :147-162
     log = "\n".join(IJ.logs[before:])
-    assert "PyFiji" in log and "not transcribed" in log
+    assert "<<Fijera:" in log and "not transcribed" in log
 
 
 def test_a_zip_that_is_not_an_image_gives_ij1s_own_error_and_not_a_refusal(tmp_path):

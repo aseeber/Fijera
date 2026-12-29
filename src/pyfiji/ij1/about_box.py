@@ -316,7 +316,7 @@ def current_text():
     from pyfiji.ij1 import ij, imagej
 
     return about_text(
-        f"PyFiji {__version__}/{imagej.IJ1_VERSION}",       # :21
+        f"Fijera {__version__}/{imagej.IJ1_VERSION}",       # :21
         ij.free_memory(),                                   # :26
         is_64_bit=sys.maxsize > 2 ** 32)                    # :25
 

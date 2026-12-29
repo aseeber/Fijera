@@ -1,6 +1,6 @@
 # Simple Particle Tracker (`particle_tracker`)
 
-Cleanroom pure-NumPy 2D particle detection and tracking plugin for PyFiji. Detects local-maxima spots with intensity-weighted subpixel centroids across every frame of a stack, links particles frame-to-frame via greedy nearest-neighbor matching, populates per-track metrics in the active `ResultsTable`, and attaches color-coded `POLYLINE` trajectory overlays.
+Cleanroom pure-NumPy 2D particle detection and tracking plugin for Fijera. Detects local-maxima spots with intensity-weighted subpixel centroids across every frame of a stack, links particles frame-to-frame via greedy nearest-neighbor matching, populates per-track metrics in the active `ResultsTable`, and attaches color-coded `POLYLINE` trajectory overlays.
 
 ## Metrics Computed
 
@@ -18,9 +18,9 @@ For each linked track meeting `Min_track_length`:
 
 ### 1. Drop-in `<imagej>/plugins/` directory (`pyfiji.config`)
 
-Copy `examples/plugins/particle_tracker` into `<imagej>/plugins/particle_tracker`. On startup, PyFiji reads `pyfiji.config` and installs:
+Copy `examples/plugins/particle_tracker` into `<imagej>/plugins/particle_tracker`. On startup, Fijera reads `pyfiji.config` and installs:
 
-- **Menu path:** `Plugins ▸ PyFiji Examples ▸ Simple Particle Tracker...`
+- **Menu path:** `Plugins ▸ Fijera Examples ▸ Simple Particle Tracker...`
 
 ### 2. `pip`-installable package (`entry_points`)
 
@@ -30,14 +30,14 @@ Install into the active Python environment:
 pip install -e examples/plugins/particle_tracker
 ```
 
-`pyproject.toml` declares `[project.entry-points."pyfiji.plugins"]`, which `pyfiji.ext.entry_points` discovers automatically.
+`pyproject.toml` declares `[project.entry-points."fijera.plugins"]`, which `fijera.ext.entry_points` discovers automatically.
 
 ## Usage
 
 ### From the GUI
 
 1. Open a 2D time-lapse stack (or multi-frame hyperstack).
-2. Click **Plugins ▸ PyFiji Examples ▸ Simple Particle Tracker...**.
+2. Click **Plugins ▸ Fijera Examples ▸ Simple Particle Tracker...**.
 3. Configure:
    - **Min_intensity (0=auto):** minimum peak intensity (`0` computes automatic Otsu / `mean + 3*std` threshold per frame)
    - **Spot_radius (px):** local-maximum neighborhood and centroid patch radius (default `3`)
@@ -48,7 +48,7 @@ pip install -e examples/plugins/particle_tracker
 ### From a macro, Python script, or `--batch`
 
 ```python
-from pyfiji import api
+from fijera import api
 
 api.run(
     "Simple Particle Tracker...",

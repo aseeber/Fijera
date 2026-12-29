@@ -141,7 +141,7 @@ _UNSUPPORTED_SCRIPT_ENGINES = frozenset({"js", "javascript", "bsh", "beanshell",
 
 #: Plugin names registered by `pyfiji.ext.scripting.register_python_extensions()`.
 _KNOWN_PYTHON_EXT_PLUGINS = frozenset(
-    {"PythonExtensions", "Python", "PyFiji", "pyfiji", "PythonExtension"}
+    {"PythonExtensions", "Python", "Fijera", "fijera", "PyFiji", "pyfiji", "PythonExtension"}
 )
 
 #: Bio-Formats importer commands eligible for `rewrite_bioformats()`.
@@ -261,7 +261,7 @@ def _classify_extension(ext: str | None, path: str) -> tuple[str, str]:
                 package = module.partition(".")[0]
                 return (
                     "supported",
-                    f"{ext} is read by pyfiji.ext.readers via the installed {package!r} package",
+                    f"{ext} is read by fijera.ext.readers via the installed {package!r} package",
                 )
         packages = " or ".join(repr(module.partition(".")[0]) for module in backends)
         extra = _VENDOR_EXTRAS.get(ext, "formats")
@@ -280,7 +280,7 @@ def _classify_extension(ext: str | None, path: str) -> tuple[str, str]:
         return ("supported", f"{ext} is read by the core install")
     return (
         "supported",
-        f"{ext} is handled by a registered pyfiji.ext.readers extension",
+        f"{ext} is handled by a registered fijera.ext.readers extension",
     )
 
 
@@ -582,7 +582,7 @@ def _classify_run(
             return (
                 "supported",
                 f"{alias_note}{candidate!r} is a cleanroom Layer-B command registered by "
-                "pyfiji.ext.install()",
+                "fijera.ext.install()",
             )
 
     entry, key = _lookup_command(converted)

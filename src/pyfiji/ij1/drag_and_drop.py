@@ -455,7 +455,7 @@ class DragAndDrop:
                     self.open_file(item)                          # :160
             except NotTranscribed as e:
                 IJ.show_status(f"Not built yet: {_name_of(item)}")
-                IJ.log(f"<<PyFiji: {_name_of(item)} is not transcribed — {e}>>")
+                IJ.log(f"<<Fijera: {_name_of(item)} is not transcribed — {e}>>")
 
     def open_url(self, url: str | None) -> None:
         """openURL, DragAndDrop.java:165-169 — `IJ.open(url)` behind a null test."""

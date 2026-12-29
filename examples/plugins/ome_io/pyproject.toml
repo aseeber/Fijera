@@ -3,18 +3,18 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyfiji-ome-io"
+name = "fijera-ome-io"
 version = "0.1.0"
-description = "Lazy Virtual TIFF / OME-TIFF and OME-TIFF writer GUI plugin for PyFiji"
+description = "Lazy Virtual TIFF / OME-TIFF and OME-TIFF writer GUI plugin for Fijera"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"
 dependencies = ["numpy", "tifffile"]
 
 [project.optional-dependencies]
 codecs = ["imagecodecs"]
 
-[project.entry-points."pyfiji.plugins"]
+[project.entry-points."fijera.plugins"]
 ome_io = "ome_io:get_plugins"
 
 [tool.setuptools]

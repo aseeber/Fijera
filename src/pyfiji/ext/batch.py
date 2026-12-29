@@ -1385,7 +1385,7 @@ def run_batch_folder(
         qc_path = export_qc_report(
             summary,
             qc_report_path,
-            title=f"PyFiji Batch QC Report - {resolved_input.name}",
+            title=f"Fijera Batch QC Report - {resolved_input.name}",
             images=qc_items,
         )
         summary["qc_report"] = str(qc_path)

@@ -214,9 +214,9 @@ def test_overlay_rois_handles_six_line_zero_memory_plan():
 
 
 def test_about_box_branding_and_public_domain_strings_unchanged():
-    """Owner sign-off boundary: `PyFiji` branding and `text[6]` literal are preserved."""
+    """ADR 0005 Fijera addendum: `Fijera` branding is shown and `text[6]` literal is preserved."""
     text = about_box.current_text()
-    assert text[0].startswith("PyFiji ")
+    assert text[0].startswith("Fijera ")
     assert text[6] == "ImageJ is in the public domain"
 
 

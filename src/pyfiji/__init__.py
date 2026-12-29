@@ -1,13 +1,22 @@
-"""PyFiji — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.
+"""Fijera (canonical package `pyfiji`) — pure-Python ImageJ 1.x, headless bioimaging API, and optional Fiji-style GUI.
 
-Two layers, and the split is load-bearing:
+Users import the public namespace `fijera` (`fijera.api`, `fijera.ext`, `fijera.ij1`,
+`fijera.bench_core`, `fijera.ui`, ...) or the Fiji/Jython compatibility package `ij`
+(`from ij import IJ, ImagePlus`). `src/pyfiji/` is the canonical backing tree proxied by
+`src/fijera/_alias.py` (see `docs/adr/0025-fijera-namespace-and-package-layout.md`).
 
-  pyfiji.ij1   TRANSCRIPTION. ij1 behaviour read from ij1 source, cited line by
-               line, importing no GUI toolkit. Testable with no display.
-  pyfiji.ui    Qt widgets (PySide6, per docs/adr/0002-gui-toolkit.md) that
-               consume the transcription and put it on screen.
+The architecture splits cleanly across layers, and the boundaries are load-bearing:
 
-They meet at `pyfiji.painter.Painter`.
+  pyfiji.ij1        Layer A (TRANSCRIPTION). ImageJ 1.54p behaviour read from source,
+                    cited line by line, importing no GUI toolkit and never importing
+                    Layer B (`ext`, `api`, `bench_core`). Testable with no display.
+  pyfiji.ext        Layer B (NOT A TRANSCRIPTION). Cleanroom MITNC-1.0 bioimaging,
+  pyfiji.api        format I/O, and display-free NumPy/ImagePlus API (ADR 0023).
+  pyfiji.bench_core Layer B grading core and v1.0 benchmark contracts (ADR 0024).
+  pyfiji.ui         Optional Qt widgets (PySide6-Essentials, ADR 0002 / ADR 0004)
+                    that consume the transcription and put it on screen.
+
+Layer A and `pyfiji.ui` meet at `pyfiji.painter.Painter`.
 
 **Every module opens its docstring with its provenance, before an em dash** —
 TRANSCRIPTION, SCAFFOLDING, MEASURED, PORT, or the negative NOT A TRANSCRIPTION

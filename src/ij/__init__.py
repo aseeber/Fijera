@@ -330,7 +330,7 @@ class ImagePlus(_Wrapper):
             return
         raise TypeError(
             "ImagePlus takes (title, np.ndarray | ImageProcessor | ImageStack), "
-            "(path_or_url), (pyfiji ImagePlus), or (title, planes, ...)"
+            "(path_or_url), (Fijera ImagePlus), or (title, planes, ...)"
         )
 
     def __enter__(self) -> ImagePlus:

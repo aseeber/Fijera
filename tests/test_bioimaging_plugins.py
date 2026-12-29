@@ -112,7 +112,7 @@ def test_bioimaging_plugins_register_via_directory_config_and_entry_points(
     added = dir_plugins.install(menus)
     assert added == 2
 
-    submenu = menus.find_menu("Plugins > PyFiji Examples")
+    submenu = menus.find_menu("Plugins > Fijera Examples")
     assert submenu is not None
     labels = [item.label for item in submenu.items]
     assert "Colocalization Quantifier..." in labels
@@ -154,7 +154,7 @@ def test_bioimaging_plugins_register_via_directory_config_and_entry_points(
         "Colocalization Quantifier...",
         "Simple Particle Tracker...",
     }
-    ep_submenu = menus.find_menu("Plugins > PyFiji Examples")
+    ep_submenu = menus.find_menu("Plugins > Fijera Examples")
     assert ep_submenu is not None
     assert {item.label for item in ep_submenu.items} == {
         "Colocalization Quantifier...",

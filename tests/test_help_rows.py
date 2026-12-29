@@ -666,7 +666,7 @@ def test_two_of_the_seven_lines_name_the_runtime_and_the_rest_are_ij1_s_literals
     here = about_box.current_text()
     for index in (1, 2, 3, 6):
         assert f'"{here[index]}"' in source, here[index]
-    assert here[0].startswith("PyFiji ")
+    assert here[0].startswith("Fijera ")
     assert here[4].startswith("Python ")
     assert here[4].endswith(" (64-bit)") or here[4].endswith(" (32-bit)")
 
@@ -678,9 +678,9 @@ def test_the_runtime_clause_keeps_ij1_s_parentheses_and_not_the_status_line_s_br
     from pyfiji.ij1 import imagej
 
     assert "[64-bit]" in imagej.version()
-    assert "(64-bit)" in about_box.about_text("PyFiji x", "1MB", is_64_bit=True)[4]
-    assert "[64-bit]" not in about_box.about_text("PyFiji x", "1MB", is_64_bit=True)[4]
-    assert about_box.about_text("PyFiji x", "1MB", is_64_bit=False)[4].endswith(" (32-bit)")
+    assert "(64-bit)" in about_box.about_text("Fijera x", "1MB", is_64_bit=True)[4]
+    assert "[64-bit]" not in about_box.about_text("Fijera x", "1MB", is_64_bit=True)[4]
+    assert about_box.about_text("Fijera x", "1MB", is_64_bit=False)[4].endswith(" (32-bit)")
 
 
 def test_the_licence_line_is_transcribed_unchanged_and_the_question_is_named():

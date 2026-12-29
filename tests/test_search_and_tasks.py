@@ -258,7 +258,7 @@ def test_the_startup_line_keeps_ij1s_shape_with_true_fields():
     # mutation that inverted the test read `[32-bit]` and a `[(64|32)-bit]` pattern
     # accepted it.
     bits = "64" if sys.maxsize > 2 ** 32 else "32"
-    assert re.match(r"^PyFiji \d+\.\d+\.\d+/1\.54p; Python \d+\.\d+\.\d+ "
+    assert re.match(r"^Fijera \d+\.\d+\.\d+/1\.54p; Python \d+\.\d+\.\d+ "
                     r"\[" + bits + r"-bit\]; \d+ commands; 0 macros$", line), line
     assert f"{len(executer.COMMANDS)} commands" in line
     assert "ImageJ" not in line          # it does not claim to be ImageJ 2.14.0
@@ -574,7 +574,7 @@ def test_clicking_the_status_bar_shows_the_version_and_memory(app):
     bar.eventFilter(bar.label, QEvent(QEvent.MouseButtonPress))
     assert IJ.statuses, "the press wrote a status message"
     assert IJ.statuses[-1] == imagej.click_status()
-    assert IJ.statuses[-1].startswith("PyFiji ")
+    assert IJ.statuses[-1].startswith("Fijera ")
     assert "MB" in IJ.statuses[-1] or "K" in IJ.statuses[-1]
 
 

@@ -981,10 +981,10 @@ def test_every_name_docs_plugins_md_tells_a_third_party_to_use_exists():
     import importlib
     import re
 
-    imported = dict(re.findall(r"from (pyfiji[\w.]*) import ([\w, ]+)", text))
+    imported = re.findall(r"from ((?:fijera|pyfiji)[\w.]*) import ([\w, ]+)", text)
     assert imported, "the document should show a third party what to import"
     names = {}                                                # attribute -> module
-    for module_path, targets in imported.items():
+    for module_path, targets in imported:
         module = importlib.import_module(module_path)
         for target in (t.strip() for t in targets.split(",")):
             obj = getattr(module, target, None)
@@ -1024,7 +1024,7 @@ def test_docs_plugins_md_never_calls_a_property():
             ).read_text(encoding="utf-8")
 
     types = {}                                                # imported name -> class
-    for module_path, targets in re.findall(r"from (pyfiji[\w.]*) import ([\w, ]+)", text):
+    for module_path, targets in re.findall(r"from ((?:fijera|pyfiji)[\w.]*) import ([\w, ]+)", text):
         module = importlib.import_module(module_path)
         for target in (t.strip() for t in targets.split(",")):
             types[target] = getattr(module, target, None)

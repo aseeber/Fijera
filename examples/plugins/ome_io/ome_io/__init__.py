@@ -1,19 +1,19 @@
-"""NOT A TRANSCRIPTION — cleanroom Virtual TIFF / OME-TIFF / OME-Zarr I/O GUI plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Virtual TIFF / OME-TIFF / OME-Zarr I/O GUI plugin for Fijera.
 
-Exposes three commands under `Plugins > PyFiji Examples`:
+Exposes three commands under `Plugins > Fijera Examples`:
   * `Open Virtual TIFF / OME-TIFF...` — opens multi-page TIFF / OME-TIFF stacks lazily
-    in O(1) RAM via `pyfiji.api.open_image(..., virtual=True)` with a configurable LRU
+    in O(1) RAM via `fijera.api.open_image(..., virtual=True)` with a configurable LRU
     `cache_size` (default 4) and logs dimensions + calibration to `IJ.log`.
   * `Save as OME-TIFF...` — writes the active 2D/3D/5D `ImagePlus` as a calibrated
-    OME-TIFF via `pyfiji.api.save_ome_tiff(...)` with selectable compression (`None`,
+    OME-TIFF via `fijera.api.save_ome_tiff(...)` with selectable compression (`None`,
     `deflate`, `lzw`) and logs the written file path and axes to `IJ.log`.
   * `Save as OME-Zarr...` — writes the active 2D/3D/5D `ImagePlus` as an OME-NGFF v0.4
-    `.ome.zarr` store via `pyfiji.api.save_ome_zarr(...)` with configurable pyramid
+    `.ome.zarr` store via `fijera.api.save_ome_zarr(...)` with configurable pyramid
     `levels` (default 1) and logs the written store path and axes to `IJ.log`.
 
 Works identically from:
-  * GUI menu click (`Plugins > PyFiji Examples > ...`)
-  * `pyfiji.api.run(...)` / `IJ.run(...)` with macro option strings
+  * GUI menu click (`Plugins > Fijera Examples > ...`)
+  * `fijera.api.run(...)` / `IJ.run(...)` with macro option strings
   * Drop-in `<imagej>/plugins/ome_io/pyfiji.config` OR `pip install` entry points.
 """
 from __future__ import annotations
@@ -21,12 +21,12 @@ from __future__ import annotations
 import math
 import pathlib
 
-from pyfiji import api
-from pyfiji.ij1 import image_plus, macro
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
-from pyfiji.ij1.window_manager import WindowManager
+from fijera import api
+from fijera.ij1 import image_plus, macro
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera.ij1.window_manager import WindowManager
 
 __all__ = [
     "COMPRESSION_CHOICES",
@@ -41,7 +41,7 @@ __all__ = [
     "register_pyfiji_plugin",
 ]
 
-MENU_PATH = "Plugins>PyFiji Examples"
+MENU_PATH = "Plugins>Fijera Examples"
 OPEN_COMMAND_LABEL = "Open Virtual TIFF / OME-TIFF..."
 SAVE_COMMAND_LABEL = "Save as OME-TIFF..."
 SAVE_ZARR_COMMAND_LABEL = "Save as OME-Zarr..."
@@ -106,7 +106,7 @@ def _register_or_show_image(imp: ImagePlus) -> None:
 
 
 class OpenVirtualOmeTiff:
-    """PyFiji PlugIn opening a TIFF / OME-TIFF lazily via `TiffVirtualStack`."""
+    """Fijera PlugIn opening a TIFF / OME-TIFF lazily via `TiffVirtualStack`."""
 
     def run(self, arg: str = "") -> None:
         injected_options = False
@@ -167,7 +167,7 @@ class OpenVirtualOmeTiff:
 
 
 class SaveOmeTiff:
-    """PyFiji PlugIn saving the active `ImagePlus` as a calibrated OME-TIFF."""
+    """Fijera PlugIn saving the active `ImagePlus` as a calibrated OME-TIFF."""
 
     def run(self, arg: str = "") -> None:
         imp = api.active_image()
@@ -247,7 +247,7 @@ def _infer_zarr_axes(imp: ImagePlus) -> str:
 
 
 class SaveOmeZarr:
-    """PyFiji PlugIn saving the active `ImagePlus` as an OME-NGFF v0.4 `.ome.zarr` store."""
+    """Fijera PlugIn saving the active `ImagePlus` as an OME-NGFF v0.4 `.ome.zarr` store."""
 
     def run(self, arg: str = "") -> None:
         imp = api.active_image()
@@ -298,7 +298,7 @@ class SaveOmeZarr:
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for the `ome_io` commands."""
+    """Return `fijera.plugins` entry-point descriptors for the `ome_io` commands."""
     return [
         {
             "menu": MENU_PATH,
@@ -322,5 +322,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

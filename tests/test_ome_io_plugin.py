@@ -105,9 +105,9 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`ome_io` registers via both drop-in `pyfiji.config` and `entry_points(group="pyfiji.plugins")`."""
+    """`ome_io` registers via both drop-in `pyfiji.config` and `entry_points(group="fijera.plugins")`."""
     pyproject_data = tomllib.loads((OME_IO_DIR / "pyproject.toml").read_text(encoding="utf-8"))
-    ep_table = pyproject_data["project"]["entry-points"]["pyfiji.plugins"]
+    ep_table = pyproject_data["project"]["entry-points"]["fijera.plugins"]
     assert ep_table == {"ome_io": "ome_io:get_plugins"}
 
     plugins_dir = tmp_path / "plugins"
@@ -118,7 +118,7 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
     added = dir_plugins.install(menus)
     assert added == 3
 
-    submenu = menus.find_menu("Plugins > PyFiji Examples")
+    submenu = menus.find_menu("Plugins > Fijera Examples")
     assert submenu is not None
     labels = [item.label for item in submenu.items]
     assert "Open Virtual TIFF / OME-TIFF..." in labels
@@ -167,7 +167,7 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
         "Save as OME-TIFF...",
         "Save as OME-Zarr...",
     }
-    ep_submenu = menus.find_menu("Plugins > PyFiji Examples")
+    ep_submenu = menus.find_menu("Plugins > Fijera Examples")
     assert ep_submenu is not None
     assert {item.label for item in ep_submenu.items} == {
         "Open Virtual TIFF / OME-TIFF...",

@@ -32,6 +32,15 @@ REFACTORED_PLUGINS: tuple[tuple[str, str], ...] = (
     ("seg_demo", "fijera_seg_demo"),
 )
 
+ALL_SHIPPED_PLUGINS: tuple[tuple[str, str], ...] = (
+    ("batch_quant", "fijera_batch_quant"),
+    ("bioimaging_suite", "fijera_bioimaging_suite"),
+    ("coloc_quant", "fijera_coloc_quant"),
+    ("ome_io", "ome_io"),
+    ("particle_tracker", "fijera_particle_tracker"),
+    ("seg_demo", "fijera_seg_demo"),
+)
+
 
 @pytest.fixture(autouse=True)
 def _isolated_state(tmp_path: pathlib.Path):
@@ -141,6 +150,7 @@ def test_five_plugins_metadata_unique_packages_and_ome_io_untouched() -> None:
         pyproject_path = pdir / "pyproject.toml"
         data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
 
+        assert data["project"]["name"] == f"fijera-{dir_name.replace('_', '-')}"
         assert data["project"]["requires-python"] == ">=3.10"
         eps = data["project"]["entry-points"]["fijera.plugins"]
         assert eps == {dir_name: f"{pkg_name}:get_plugins"}
@@ -163,21 +173,35 @@ def test_five_plugins_metadata_unique_packages_and_ome_io_untouched() -> None:
             if check_path.suffix == ".py":
                 assert raw.decode("utf-8").startswith('"""NOT A TRANSCRIPTION — ')
 
-    # `examples/plugins/ome_io/pyproject.toml` remains untouched.
-    ome_data = tomllib.loads((PLUGINS_ROOT / "ome_io" / "pyproject.toml").read_text(encoding="utf-8"))
-    assert ome_data["project"]["entry-points"]["pyfiji.plugins"] == {"ome_io": "ome_io:get_plugins"}
+    # `examples/plugins/ome_io/pyproject.toml` now targets `fijera.plugins`, `>=3.10`, and `fijera-ome-io`.
+    ome_dir = PLUGINS_ROOT / "ome_io"
+    ome_data = tomllib.loads((ome_dir / "pyproject.toml").read_text(encoding="utf-8"))
+    assert ome_data["project"]["name"] == "fijera-ome-io"
+    assert ome_data["project"]["requires-python"] == ">=3.10"
+    assert ome_data["project"]["entry-points"]["fijera.plugins"] == {"ome_io": "ome_io:get_plugins"}
+    assert "pyfiji.plugins" not in ome_data["project"]["entry-points"]
     assert ome_data["tool"]["setuptools"]["packages"] == ["ome_io"]
+    for check_path in (
+        ome_dir / "pyproject.toml",
+        ome_dir / "pyfiji.config",
+        ome_dir / "README.md",
+        ome_dir / "ome_io" / "__init__.py",
+    ):
+        raw = check_path.read_bytes()
+        assert b"\r\n" not in raw, f"CRLF found in {check_path}"
+        if check_path.suffix == ".py":
+            assert raw.decode("utf-8").startswith('"""NOT A TRANSCRIPTION — ')
 
 
 def test_coinstall_all_five_plugins_into_single_target_dir_without_collisions(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Co-installing all 5 packages into one site-packages dir has zero file collisions and discovers all 12 rows."""
+    """Co-installing all 6 shipped plugins into one site-packages dir has zero collisions and discovers all 15 rows."""
     target_dir = tmp_path / "site_packages"
     target_dir.mkdir()
 
     all_installed: list[str] = []
-    for dir_name, _pkg_name in REFACTORED_PLUGINS:
+    for dir_name, _pkg_name in ALL_SHIPPED_PLUGINS:
         all_installed.extend(_install_package_into_target(PLUGINS_ROOT / dir_name, target_dir))
 
     assert len(all_installed) == len(set(all_installed))
@@ -207,16 +231,17 @@ assert [e.name for e in eps] == [
     "batch_quant",
     "bioimaging_suite",
     "coloc_quant",
+    "ome_io",
     "particle_tracker",
     "seg_demo",
 ], [e.name for e in eps]
 
-for dir_name, pkg_name in {REFACTORED_PLUGINS!r}:
+for dir_name, pkg_name in {ALL_SHIPPED_PLUGINS!r}:
     mod = importlib.import_module(pkg_name)
     assert pathlib.Path(mod.__file__).resolve().is_relative_to(target)
 
 installed = entry_points.install(menus)
-assert len(installed) == 12, installed
+assert len(installed) == 15, installed
 for expected in (
     "Batch Folder Quantifier...",
     "Deconvolution (RL-TV / Wiener)...",
@@ -228,10 +253,20 @@ for expected in (
     "Trainable Pixel Classifier...",
     "Declarative Pipeline Runner...",
     "Colocalization Quantifier...",
+    "Open Virtual TIFF / OME-TIFF...",
+    "Save as OME-TIFF...",
+    "Save as OME-Zarr...",
     "Simple Particle Tracker...",
     "Nuclei Segmentation Demo...",
 ):
     assert expected in executer.COMMANDS, expected
+
+examples_menu = menus.find_menu("Plugins > Fijera Examples")
+assert examples_menu is not None
+assert len(examples_menu.items) == 7
+bio_menu = menus.find_menu("Plugins > Fijera Bioimaging")
+assert bio_menu is not None
+assert len(bio_menu.items) == 8
 
 # Smoke-run one command loaded from the co-installed packages
 import numpy as np

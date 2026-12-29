@@ -186,7 +186,7 @@ def test_entry_points_discovery_both_hooks_and_idempotency():
 def test_pyproject_metadata_and_lf_only_line_endings():
     """Verify `pyproject.toml` metadata, provenance header, and LF-only endings on all new files."""
     pyproject_text = (SUITE_DIR / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'name = "pyfiji-bioimaging-suite"' in pyproject_text
+    assert 'name = "fijera-bioimaging-suite"' in pyproject_text
     assert 'license = "LicenseRef-MITNC-1.0"' in pyproject_text
     assert '[project.entry-points."fijera.plugins"]' in pyproject_text
     assert 'bioimaging_suite = "fijera_bioimaging_suite:get_plugins"' in pyproject_text

@@ -139,16 +139,21 @@ methods decide.
 
 ## 3. What the host gives you
 
-Import from `pyfiji.ij1` directly. There is no facade:
+Import from `fijera.ij1` (a live alias over the canonical `pyfiji.ij1` transcription) for
+direct ImageJ 1.54p primitives, from `fijera.api` for the display-free Pythonic facade
+([§6](#6-pip-installable-plugins-entry_points-and-fijeraapi)), or from `ij` for Fiji/Jython
+camelCase compatibility (`from ij import IJ, ImagePlus`; see
+[the Scripting Guide](scripting.md)):
 
 ```python
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import ImagePlus
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import ImagePlus
 ```
 
 **A name that transcribes an ImageJ name is one you can rely on.** `add_numeric_field`
-*is* `addNumericField`; Fijera cannot rename it, because every name in `pyfiji.ij1` cites
+*is* `addNumericField`; Fijera cannot rename it, because every name in `fijera.ij1` /
+`pyfiji.ij1` cites
 the ImageJ source it came from and a renamed method would break its own citation. So the
 surface only ever grows, and it grows toward an API that has been fixed for twenty years.
 
@@ -195,7 +200,7 @@ There is no headless mode and no key to declare one, but there **is** a display-
 and it is ImageJ's own mechanism rather than a Fijera feature:
 
 ```python
-from pyfiji.ij1 import executer, macro
+from fijera.ij1 import executer, macro
 
 macro.batch_mode = True                     # ImagePlus.show() registers, opens no window
 macro.set_options("spot=7 ")                # GenericDialog reads its fields from this
@@ -254,9 +259,9 @@ Image>Adjust, "Blob Threshold...", count.CountBlobs("threshold")
 `plugins/Blobs/count.py`:
 
 ```python
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.window_manager import WindowManager
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.window_manager import WindowManager
 
 from . import scoring
 
@@ -284,28 +289,29 @@ were absent the rows would still appear and the click would say so in `numpy`'s 
 
 ---
 
-## 6. `pip`-installable plugins (`entry_points`) and `pyfiji.api`
+## 6. `pip`-installable plugins (`entry_points`) and `fijera.api`
 
 Alongside `<imagej dir>/plugins/` directories, Fijera discovers installed Python packages
-that declare entry points in the **`pyfiji.plugins`** group
-([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
+that declare entry points in the **`fijera.plugins`** group (legacy **`pyfiji.plugins`**
+remains supported; see
+[ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
 and its menu rows appear on the bar and in `IJ.run` / macros automatically.
 
 ### Declaring an entry point in `pyproject.toml`
 
 ```toml
-[project.entry-points."pyfiji.plugins"]
+[project.entry-points."fijera.plugins"]
 blobs = "my_blobs_pkg.plugin:get_plugins"
 ```
 
-An entry point in `pyfiji.plugins` may supply any of three payload shapes:
+An entry point in `fijera.plugins` (or `pyfiji.plugins`) may supply any of three payload shapes:
 
 1. **Command descriptors** (a dict, a `(menu, label, command[, arg])` tuple, a list of
    descriptors, or a zero-argument callable returning them):
 
    ```python
    # my_blobs_pkg/plugin.py
-   from pyfiji.api import active_image, to_numpy
+   from fijera.api import active_image, to_numpy
 
 
    class InvertCurrent:
@@ -338,10 +344,10 @@ An entry point in `pyfiji.plugins` may supply any of three payload shapes:
    which receives `menus` when the GUI builds the menu bar and `None` in headless `--batch`
    runs.
 
-### The public Python API (`pyfiji.api`)
+### The public Python API (`fijera.api`)
 
 Plugins and scripts that want a stable, Pythonic interface over ImageJ objects can import
-`pyfiji.api` ([ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md),
+`fijera.api` (legacy alias: `pyfiji.api`; [ADR 0023](https://github.com/aseeber/Fijera/blob/main/docs/adr/0023-layer-b-extensions.md),
 [#102](https://github.com/aseeber/Fijera/issues/102)):
 
 | Function | Purpose |

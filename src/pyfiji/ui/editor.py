@@ -1520,7 +1520,7 @@ class Editor(PlugInFrame):
                         from pyfiji.ext import scripting as _scripting
 
                         return _scripting._run_macro_runner_python(
-                            text, "", Macro_Runner.file_path or "<pyfiji-script>",
+                            text, "", Macro_Runner.file_path or "<fijera-script>",
                         )
                     except ImportError:
                         pass

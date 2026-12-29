@@ -1,6 +1,6 @@
 # Dual-Channel Colocalization Quantifier (`coloc_quant`)
 
-Cleanroom pure-NumPy bioimaging plugin for PyFiji that quantifies dual-channel fluorescence colocalization from two open images or two channels of the active multi-channel / RGB image.
+Cleanroom pure-NumPy bioimaging plugin for Fijera that quantifies dual-channel fluorescence colocalization from two open images or two channels of the active multi-channel / RGB image.
 
 ## Metrics Computed
 
@@ -15,9 +15,9 @@ Cleanroom pure-NumPy bioimaging plugin for PyFiji that quantifies dual-channel f
 
 ### 1. Drop-in `<imagej>/plugins/` directory (`pyfiji.config`)
 
-Copy `examples/plugins/coloc_quant` into `<imagej>/plugins/coloc_quant`. On startup, PyFiji reads `pyfiji.config` and installs:
+Copy `examples/plugins/coloc_quant` into `<imagej>/plugins/coloc_quant`. On startup, Fijera reads `pyfiji.config` and installs:
 
-- **Menu path:** `Plugins ▸ PyFiji Examples ▸ Colocalization Quantifier...`
+- **Menu path:** `Plugins ▸ Fijera Examples ▸ Colocalization Quantifier...`
 
 ### 2. `pip`-installable package (`entry_points`)
 
@@ -27,14 +27,14 @@ Install into the active Python environment:
 pip install -e examples/plugins/coloc_quant
 ```
 
-`pyproject.toml` declares `[project.entry-points."pyfiji.plugins"]`, which `pyfiji.ext.entry_points` discovers automatically.
+`pyproject.toml` declares `[project.entry-points."fijera.plugins"]`, which `fijera.ext.entry_points` discovers automatically.
 
 ## Usage
 
 ### From the GUI
 
 1. Open two single-channel images of matching dimensions, or one multi-channel / RGB image.
-2. Click **Plugins ▸ PyFiji Examples ▸ Colocalization Quantifier...**.
+2. Click **Plugins ▸ Fijera Examples ▸ Colocalization Quantifier...**.
 3. Configure:
    - **Channel_1:** open image title or `Active C1`
    - **Channel_2:** open image title or `Active C2`
@@ -45,7 +45,7 @@ pip install -e examples/plugins/coloc_quant
 ### From a macro, Python script, or `--batch`
 
 ```python
-from pyfiji import api
+from fijera import api
 
 api.run(
     "Colocalization Quantifier...",

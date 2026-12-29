@@ -1303,11 +1303,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     diag_group.add_argument("--doctor", nargs="+", metavar="MACRO",
                             help=f"statically check .ijm macro file(s) for {brand} compatibility and exit")
     diag_group.add_argument("--to-python", metavar="MACRO",
-                            help="transpile an .ijm macro file to PyFiji Python and exit")
+                            help=f"transpile an .ijm macro file to {brand} Python and exit")
     diag_group.add_argument("--check-plugins", action="store_true",
-                            help="validate discovered plugins against PyFiji registries and exit")
+                            help=f"validate discovered plugins against {brand} registries and exit")
     diag_group.add_argument("--init-plugin", metavar="NAME",
-                            help="scaffold a starter PyFiji plugin package and exit")
+                            help=f"scaffold a starter {brand} plugin package and exit")
     diag_group.add_argument("--cite", nargs="?", const="bibtex", default=None,
                             choices=("bibtex", "text"), metavar="STYLE",
                             help="print a software citation (bibtex or text) and exit")
@@ -1350,7 +1350,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     ap.add_argument("--recursive", action="store_true",
                     help="recurse into subdirectories with --batch-folder")
     ap.add_argument("--out-dir", metavar="DIR",
-                    help="output directory for --batch-folder (sets PYFIJI_OUTPUT_DIR)")
+                    help="output directory for --batch-folder (sets FIJERA_OUTPUT_DIR and PYFIJI_OUTPUT_DIR)")
     ap.add_argument("--virtual", action="store_true",
                     help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
     ap.add_argument("--scene", default=None, metavar="SCENE",

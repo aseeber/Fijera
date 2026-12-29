@@ -1,12 +1,12 @@
-"""NOT A TRANSCRIPTION — cleanroom Simple 2D Particle Tracker plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Simple 2D Particle Tracker plugin for Fijera.
 
 Detects bright 2D spots across all frames of an image stack via pure-NumPy local-maxima
 detection with intensity-weighted subpixel centroiding, links detections frame-to-frame
 with a greedy nearest-neighbor linker, reports per-track kinematic metrics into the
 active `ResultsTable`, and attaches color-coded `POLYLINE` track overlays to the stack.
 
-Works identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run` macro options,
-drop-in `<imagej>/plugins/particle_tracker/pyfiji.config`, and `pip` `pyfiji.plugins`
+Works identically from GUI menu clicks, `IJ.run` / `fijera.api.run` macro options,
+drop-in `<imagej>/plugins/particle_tracker/pyfiji.config`, and `pip` `fijera.plugins`
 entry points.
 """
 from __future__ import annotations
@@ -15,13 +15,13 @@ import math
 
 import numpy as np
 
-from pyfiji import api
-from pyfiji.ij1 import analyzer, macro, roi as roi_module
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera import api
+from fijera.ij1 import analyzer, macro, roi as roi_module
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
 
-MENU_PATH = "Plugins>PyFiji Examples"
+MENU_PATH = "Plugins>Fijera Examples"
 COMMAND_LABEL = "Simple Particle Tracker..."
 
 TRACK_COLORS: tuple[tuple[int, int, int], ...] = (
@@ -309,7 +309,7 @@ def build_track_overlay(
 
 
 def _extract_frames(imp: ImagePlus) -> np.ndarray:
-    """Extract a 3D `(N, H, W)` float64 frame stack from `imp` via `pyfiji.api.to_numpy`."""
+    """Extract a 3D `(N, H, W)` float64 frame stack from `imp` via `fijera.api.to_numpy`."""
     arr5d = api.to_numpy(imp, hyperstack=True)
     if imp.image_type == COLOR_RGB:
         arr5d = np.asarray(arr5d, dtype=np.float64).mean(axis=-1)
@@ -329,7 +329,7 @@ def _extract_frames(imp: ImagePlus) -> np.ndarray:
 
 
 class SimpleParticleTracker:
-    """PyFiji PlugIn performing 2D spot detection, nearest-neighbor tracking, and overlay rendering."""
+    """Fijera PlugIn performing 2D spot detection, nearest-neighbor tracking, and overlay rendering."""
 
     def run(self, arg: str = "") -> None:
         imp = api.active_image()
@@ -416,7 +416,7 @@ class SimpleParticleTracker:
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for `SimpleParticleTracker`."""
+    """Return `fijera.plugins` entry-point descriptors for `SimpleParticleTracker`."""
     return [
         {
             "menu": MENU_PATH,
@@ -428,5 +428,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

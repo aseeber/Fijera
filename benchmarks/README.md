@@ -1,13 +1,18 @@
-# PyFiji Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
+# Fijera Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
 
 `benchmarks/macro_corpus.py` exercises **240 realistic in-repo regression bioimaging macros** written in
 ImageJ's macro language (`.ijm`) against deterministically generated synthetic microscopy images
 in temporary directories (no binary fixtures committed to git, no GUI windows opened, isolated prefs).
+Both `benchmarks/macro_corpus.py` and `benchmarks/python_script_corpus.py` (50 scripts) import their
+deterministic generators, isolated runtime, metric/result parsers, differential oracle, and
+`CONTRACT_SCHEMA_VERSION = "1.0"` validators from the shared grading core **`fijera.bench_core`**
+([ADR 0024](../docs/adr/0024-bench-core-and-contracts.md),
+[`docs/bench-contracts.md`](../docs/bench-contracts.md)).
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
 **22-benchmark** Python API & I/O benchmark suite (`5` core + `17` Layer-B bioimaging) covering
 `to_numpy`, `TiffVirtualStack`, `labels_to_rois` / `rois_to_labels`, `save_ome_tiff`,
 `run_batch_folder`, and the cleanroom Layer-B bioimaging workflows, plus separate opt-in
-`--suite layerb2` (`4` rows) and `--suite layerb3` (`4` rows) suites.
+`--suite layerb2` (`4` rows), `--suite layerb3` (`4` rows), and `--suite scale` (`7` rows) suites.
 
 ## Coverage (12 Bioimaging Categories, 240 Macros)
 
@@ -101,7 +106,7 @@ Run these from the repository root with the virtual environment active. (Inside 
 
 For the patched ImageJ comparison, see [Headless Dual-Engine Conformance](#headless-dual-engine-conformance).
 
-Run the full 240-macro PyFiji benchmark:
+Run the full 240-macro Fijera benchmark:
 
 ```bash
 python benchmarks/macro_corpus.py

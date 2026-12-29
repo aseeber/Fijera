@@ -171,3 +171,22 @@ which was already the map's rule.
 - **Fixing Fiji's defects.** Rejected — see above.
 - **Titling the window `(Fiji Is Just) ImageJ`.** The strictly faithful answer,
   rejected on the Alt-Tab collision during rollout.
+
+## Addendum (2026-12-28): renaming the desktop identity strings to `Fijera`
+
+With the project renamed to **Fijera** (see
+[ADR 0025](0025-fijera-namespace-and-package-layout.md)), the single deliberate
+identity divergence defined above moves from `"PyFiji"` to `"Fijera"` everywhere
+that identity appears on screen:
+
+- **Main window title:** `pyfiji.ui.main_window.WINDOW_TITLE = "Fijera"` (was `"PyFiji"`).
+- **Status-bar version string:** `pyfiji.ij1.imagej.version()` returns
+  `f"Fijera {__version__}/{IJ1_VERSION}; Python {_python_version()}{bits}"`
+  (also shown on startup status, status-bar click, and `Image ▸ Show Info...`).
+- **About box version line:** `pyfiji.ij1.about_box.current_text()[0]` reads
+  `f"Fijera {__version__}/{imagej.IJ1_VERSION}"` while keeping the transcribed
+  `"ImageJ is in the public domain"` line (`text[6]`) unchanged.
+
+Every other decision in ADR 0005 — the Fiji 2.14.0 / ij1 1.54p target, status bar
+and toolbar geometry, six custom tool icons, and faithful reproduction of Fiji's
+layout quirks — stands unchanged.

@@ -491,7 +491,7 @@ def test_qc_preview_sidecar_and_tile_size_passthrough() -> None:
     side = reporting.build_bids_sidecar(prev, extra={"Label": "s"})
     assert side["Label"] == "s"
     assert side["ImageShape"] == [40, 50]
-    assert reporting.build_bids_sidecar(prev)["Software"] == "PyFiji"
+    assert reporting.build_bids_sidecar(prev)["Software"] == "Fijera"
     # Montage resamples the stored thumbnail without re-stretching its values.
     tile = reporting.build_qc_montage([prev], tile_size=(16, 24), pad=0)
     assert np.array_equal(tile, prev.thumbnail_rgb_u8)

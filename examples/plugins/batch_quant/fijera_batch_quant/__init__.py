@@ -1,9 +1,9 @@
-"""NOT A TRANSCRIPTION — cleanroom Batch Multi-Channel Folder Quantifier reference plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Batch Multi-Channel Folder Quantifier reference plugin for Fijera.
 
-Iterates matching image files in a folder via `pyfiji.api.open_image` (supporting TIFF,
-OME-TIFF, `.npy`, `.npz`, `.png`, `.bmp`, `.webp`, etc. through `pyfiji.ext.readers`),
+Iterates matching image files in a folder via `fijera.api.open_image` (supporting TIFF,
+OME-TIFF, `.npy`, `.npz`, `.png`, `.bmp`, `.webp`, etc. through `fijera.ext.readers`),
 computes per-file/per-channel intensity and foreground-fraction summary statistics using
-`pyfiji.api.to_numpy`, populates a `ResultsTable` via `pyfiji.api.dicts_to_results`, and
+`fijera.api.to_numpy`, populates a `ResultsTable` via `fijera.api.dicts_to_results`, and
 writes a clean UTF-8 CSV file.
 """
 from __future__ import annotations
@@ -15,14 +15,14 @@ import re
 
 import numpy as np
 
-from pyfiji import api
-from pyfiji.ext import readers
-from pyfiji.ij1 import analyzer, macro
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera import api
+from fijera.ext import readers
+from fijera.ij1 import analyzer, macro
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
 
-MENU_PATH = "Plugins>PyFiji Examples"
+MENU_PATH = "Plugins>Fijera Examples"
 COMMAND_LABEL = "Batch Folder Quantifier..."
 
 THRESHOLD_METHODS: tuple[str, ...] = ("Otsu", "Mean", "Median", "Triangle")
@@ -178,7 +178,7 @@ def _is_supported_image_file(path: pathlib.Path, out_csv: pathlib.Path) -> bool:
 
 
 def _extract_channels(imp: ImagePlus) -> list[np.ndarray]:
-    """Extract per-channel pixel arrays from `imp` via `pyfiji.api.to_numpy`."""
+    """Extract per-channel pixel arrays from `imp` via `fijera.api.to_numpy`."""
     if imp.image_type == COLOR_RGB:
         rgb = api.to_numpy(imp)
         return [np.asarray(rgb[..., c], dtype=np.float64) for c in range(3)]
@@ -204,7 +204,7 @@ def _extract_channels(imp: ImagePlus) -> list[np.ndarray]:
 
 
 class BatchFolderQuantifier:
-    """PyFiji PlugIn quantifying multi-channel image folders into a ResultsTable and CSV."""
+    """Fijera PlugIn quantifying multi-channel image folders into a ResultsTable and CSV."""
 
     def run(self, arg: str = "") -> None:
         readers.install()
@@ -329,7 +329,7 @@ class BatchFolderQuantifier:
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for `BatchFolderQuantifier`."""
+    """Return `fijera.plugins` entry-point descriptors for `BatchFolderQuantifier`."""
     return [
         {
             "menu": MENU_PATH,
@@ -341,5 +341,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

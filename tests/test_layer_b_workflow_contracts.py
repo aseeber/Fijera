@@ -269,7 +269,7 @@ def test_qc_report_html_escaping_and_bids_sidecar(tmp_path: pathlib.Path) -> Non
     assert bids_path.is_file()
     bids_data = json.loads(bids_path.read_text(encoding="utf-8"))
     assert isinstance(bids_data, dict)
-    assert bids_data["Software"] == "PyFiji" and bids_data["ImageShape"] == [8, 8]
+    assert bids_data["Software"] == "Fijera" and bids_data["ImageShape"] == [8, 8]
     with pytest.raises(TypeError):
         reporting.export_qc_report({"unrelated": 1}, tmp_path / "bad.html")
 
@@ -277,7 +277,7 @@ def test_qc_report_html_escaping_and_bids_sidecar(tmp_path: pathlib.Path) -> Non
 def test_bids_sidecar_from_array_and_metadata() -> None:
     side = reporting.build_bids_sidecar(np.zeros((4, 5), dtype=np.uint16), extra={"Note": "n"})
     assert side["ImageShape"] == [4, 5] and side["Dtype"] == "uint16"
-    assert side["Format"] == "NUMPY" and side["Software"] == "PyFiji" and side["Note"] == "n"
+    assert side["Format"] == "NUMPY" and side["Software"] == "Fijera" and side["Note"] == "n"
     meta = reporting.build_bids_sidecar(
         {"dims": {"x": 5, "y": 4}, "voxel_size": {"x": 0.5, "y": 0.5}, "unit": "um", "name": "m"}
     )

@@ -1,4 +1,4 @@
-"""NOT A TRANSCRIPTION — cleanroom Dual-Channel Colocalization Quantifier plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Dual-Channel Colocalization Quantifier plugin for Fijera.
 
 Computes analytical fluorescence colocalization metrics in pure NumPy over two open images
 or two channels of the active multi-channel / RGB image:
@@ -9,8 +9,8 @@ or two channels of the active multi-channel / RGB image:
   * Evaluated pixel count (N_pixels)
   * Optional 256x256 log-scaled 2D histogram cytofluorogram ImagePlus
 
-Works identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run` macro options,
-drop-in `<imagej>/plugins/coloc_quant/pyfiji.config`, and `pip` `pyfiji.plugins`
+Works identically from GUI menu clicks, `IJ.run` / `fijera.api.run` macro options,
+drop-in `<imagej>/plugins/coloc_quant/pyfiji.config`, and `pip` `fijera.plugins`
 entry points.
 """
 from __future__ import annotations
@@ -20,14 +20,14 @@ import re
 
 import numpy as np
 
-from pyfiji import api
-from pyfiji.ij1 import analyzer, macro
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
-from pyfiji.ij1.window_manager import WindowManager
+from fijera import api
+from fijera.ij1 import analyzer, macro
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera.ij1.window_manager import WindowManager
 
-MENU_PATH = "Plugins>PyFiji Examples"
+MENU_PATH = "Plugins>Fijera Examples"
 COMMAND_LABEL = "Colocalization Quantifier..."
 
 THRESHOLD_METHODS: tuple[str, ...] = ("None", "Otsu", "Mean")
@@ -325,7 +325,7 @@ def _resolve_channel(
 
 
 class ColocalizationQuantifier:
-    """PyFiji PlugIn computing dual-channel fluorescence colocalization metrics."""
+    """Fijera PlugIn computing dual-channel fluorescence colocalization metrics."""
 
     def run(self, arg: str = "") -> None:
         titles = _list_open_titles()
@@ -462,7 +462,7 @@ class ColocalizationQuantifier:
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for `ColocalizationQuantifier`."""
+    """Return `fijera.plugins` entry-point descriptors for `ColocalizationQuantifier`."""
     return [
         {
             "menu": MENU_PATH,
@@ -474,5 +474,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

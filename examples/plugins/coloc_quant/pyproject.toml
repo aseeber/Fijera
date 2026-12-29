@@ -3,9 +3,9 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyfiji-coloc-quant"
+name = "fijera-coloc-quant"
 version = "0.1.0"
-description = "Dual-Channel Colocalization Quantifier reference plugin for PyFiji"
+description = "Dual-Channel Colocalization Quantifier reference plugin for Fijera"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "LicenseRef-MITNC-1.0"

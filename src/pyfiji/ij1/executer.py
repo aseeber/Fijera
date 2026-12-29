@@ -583,14 +583,14 @@ def report_shortfall(command, exc):
     # log line drops *"is not transcribed"* for the same reason: the row is not waiting to be.
     if entry is not None and entry[0] is NoFaithfulForm:
         IJ.show_status(f"No faithful form: {command}")
-        IJ.log(f"<<PyFiji: {command} — {exc}>>")
+        IJ.log(f"<<Fijera: {command} — {exc}>>")
         return None
     if entry is None or entry[0] in REFUSALS:
         IJ.show_status(f"Not built yet: {command}")
-        IJ.log(f"<<PyFiji: {command} is not transcribed — {exc}>>")
+        IJ.log(f"<<Fijera: {command} is not transcribed — {exc}>>")
         return None
     IJ.show_status(f"{command}: {exc}")
-    IJ.log(f"<<PyFiji: {command} reached something not transcribed — {exc}>>")
+    IJ.log(f"<<Fijera: {command} reached something not transcribed — {exc}>>")
     return None
 
 

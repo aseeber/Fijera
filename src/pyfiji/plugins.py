@@ -176,7 +176,7 @@ def discover(menus) -> list[tuple[str, str]]:
     found = []
     for name in listing:
         if name == CONFIG_NAME:
-            IJ.log(f"<<PyFiji: {CONFIG_NAME} directly in plugins/ declares nothing — "
+            IJ.log(f"<<Fijera: {CONFIG_NAME} directly in plugins/ declares nothing — "
                    f"one declaration per plugin, inside the plugin's own directory>>")
             continue
         directory = os.path.join(path, name)
@@ -186,7 +186,7 @@ def discover(menus) -> list[tuple[str, str]]:
         if not os.path.isfile(config):
             continue
         if "." in name:
-            IJ.log(f"<<PyFiji: the plugin directory {name!r} has a '.' in its name, which "
+            IJ.log(f"<<Fijera: the plugin directory {name!r} has a '.' in its name, which "
                    f"Python reads as a package boundary, so its modules cannot be "
                    f"imported. Rename it and its rows appear.>>")
             continue
@@ -194,7 +194,7 @@ def discover(menus) -> list[tuple[str, str]]:
             with open(config, encoding="utf-8", errors="replace") as f:
                 found.append((name, f.read()))
         except OSError as exc:
-            IJ.log(f"<<PyFiji: {name}/{CONFIG_NAME}: {exc}>>")
+            IJ.log(f"<<Fijera: {name}/{CONFIG_NAME}: {exc}>>")
     return found
 
 
@@ -286,7 +286,7 @@ def _install_row(menus, directory, s) -> int:
         # every host row wins and a plugin cannot shadow `File ▸ Open...`. One log line,
         # because unlike ij1's case there is a third-party author to tell and §4 means
         # this is the only moment PyFiji can tell them.
-        IJ.log(f"<<PyFiji: {directory}/{CONFIG_NAME} declares {label!r}, which is already "
+        IJ.log(f"<<Fijera: {directory}/{CONFIG_NAME} declares {label!r}, which is already "
                f"a command — the first claimant keeps it, so this row is not added>>")
         return 0
     menus.add_plugin_separator_if_needed(menu)                   # :798

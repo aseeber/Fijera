@@ -63,6 +63,22 @@ On Windows:
 
 ---
 
+## Package Layout (`src/fijera`, `src/pyfiji`, `src/ij`)
+
+The `fijera` wheel ships three top-level packages (see [ADR 0025](docs/adr/0025-fijera-namespace-and-package-layout.md)):
+
+- **`src/fijera/`** — Public top-level namespace and `fijera` CLI entry point (`__main__.py`). `src/fijera/_alias.py` installs a live `sys.meta_path` proxy selectively exposing 8 of the 14 top-level `src/pyfiji/` roots (`api`, `ext`, `ij1`, `ui`, `plugins`, `painter`, `demo`, `bench_core`) while keeping `fijera.__all__` (`["__version__", "api", "ext", "ij1"]`) strictly display-free so `import fijera` never eagerly imports `PySide6`.
+- **`src/pyfiji/`** — Canonical implementation tree walked by `tests/test_provenance.py`, `tools/port_barrier.py`, and the `--check` verification sweeps:
+  - `src/pyfiji/ij1/` — Layer A: public-domain ImageJ 1.54p transcription.
+  - `src/pyfiji/ext/`, `src/pyfiji/api.py`, and `src/pyfiji/bench_core.py` — Layer B: cleanroom MITNC-1.0 bioimaging/format extensions ([ADR 0023](docs/adr/0023-layer-b-extensions.md)) and the shared grading/conformance core ([ADR 0024](docs/adr/0024-bench-core-and-contracts.md), [`docs/bench-contracts.md`](docs/bench-contracts.md)).
+  - `src/pyfiji/ui/`, `painter.py`, `demo.py` — optional `PySide6-Essentials` desktop GUI.
+  - `fiji_bridge.py` (`fiji_bridge_rows.tsv`), `fiji_hooks.py`, `fiji_menubar.py`, `fiji_status_bar.py`, `fiji_toolset.py`, and `raster_painter.py` — internal Fiji 2.14.0 measurement and rasterization modules intentionally kept out of `fijera.*`.
+- **`src/ij/`** — Fiji/Jython camelCase compatibility facade (`from ij import IJ, ImagePlus`, `ij.process`, `ij.gui`, `ij.io`, `ij.measure`, `ij.plugin`, `ij.text`, ...) backed directly by `pyfiji.ij1` with zero-copy NumPy interop.
+
+All new implementation code lands in `src/pyfiji/` (or `src/ij/` for Jython facade parity); `src/fijera/` stays a thin alias and CLI front door.
+
+---
+
 ## 2. Layer A vs Layer B & Cleanroom Licensing Policy
 
 Fijera separates public-domain ImageJ 1.x transcription from cleanroom Python extensions:

@@ -93,7 +93,7 @@ def test_example_plugins_register_via_directory_config_and_entry_points(tmp_path
     added = dir_plugins.install(menus)
     assert added == 2
 
-    submenu = menus.find_menu("Plugins > PyFiji Examples")
+    submenu = menus.find_menu("Plugins > Fijera Examples")
     assert submenu is not None
     labels = [item.label for item in submenu.items]
     assert "Nuclei Segmentation Demo..." in labels
@@ -117,7 +117,7 @@ def test_example_plugins_register_via_directory_config_and_entry_points(tmp_path
     ]
     ep_added = entry_points.install(menus, entry_points_provider=eps)
     assert set(ep_added) == {"Nuclei Segmentation Demo...", "Batch Folder Quantifier..."}
-    ep_submenu = menus.find_menu("Plugins > PyFiji Examples")
+    ep_submenu = menus.find_menu("Plugins > Fijera Examples")
     assert ep_submenu is not None
     assert {item.label for item in ep_submenu.items} == {
         "Nuclei Segmentation Demo...",

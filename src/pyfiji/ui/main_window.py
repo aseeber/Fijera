@@ -86,15 +86,16 @@ from pyfiji.ui.menu_style import Ij1MenuStyle
 from pyfiji.ui.status_bar import StatusBar
 from pyfiji.ui.toolbar import Toolbar
 
-# ADR 0005: the title is the single deliberate divergence from Fiji's window.
-# Fiji's reads "(Fiji Is Just) ImageJ"; PyFiji names itself, so that the two stay
-# distinguishable in the taskbar while both are installed during a swap.
+# ADR 0005 (and its 2026-12-28 Fijera addendum / ADR 0025): the title is the single
+# deliberate divergence from Fiji's window. Fiji's reads "(Fiji Is Just) ImageJ"; Fijera
+# names itself, so that the two stay distinguishable in the taskbar while both are
+# installed during a swap.
 #
 # **That same string turns up in a second place (#15).** Fiji patches
 # `ImageJ.version()` to return `(Fiji Is Just) ImageJ 2.14.0/1.54p; …`, so the status
-# line carries the window title's text — which makes `imagej.version()`'s `PyFiji`
+# line carries the window title's text — which makes `imagej.version()`'s `Fijera`
 # the same divergence applied a second time rather than a new one.
-WINDOW_TITLE = "PyFiji"
+WINDOW_TITLE = "Fijera"
 
 # Qt's default QMenuBar item padding is far wider than Win32's — about 34.6 px
 # per item. With the correct Arial-at-15-px font (ADR 0003) the default gives a

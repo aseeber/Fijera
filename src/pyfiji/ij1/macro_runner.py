@@ -396,7 +396,7 @@ class Macro_Runner:
 
         if arg is None:                                           # :316-317
             arg = ""
-        filename = Macro_Runner.file_path or "<pyfiji-script>"
+        filename = Macro_Runner.file_path or "<fijera-script>"
         if python_runner_listener is not None:
             try:
                 return python_runner_listener(script, arg, filename)

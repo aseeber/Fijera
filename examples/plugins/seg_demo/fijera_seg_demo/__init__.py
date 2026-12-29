@@ -1,7 +1,7 @@
-"""NOT A TRANSCRIPTION — cleanroom Nuclei / Cell Segmentation reference plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Nuclei / Cell Segmentation reference plugin for Fijera.
 
 Demonstrates a flagship Python/ML segmentation workflow that runs identically from:
-  * GUI menu click (`Plugins > PyFiji Examples > Nuclei Segmentation Demo...`)
+  * GUI menu click (`Plugins > Fijera Examples > Nuclei Segmentation Demo...`)
   * `IJ.run("Nuclei Segmentation Demo...", "method=otsu min_area=25 add_rois measure")`
   * Headless `--batch` scripts
   * Drop-in `<imagej>/plugins/seg_demo/pyfiji.config` OR `pip install` entry points.
@@ -14,13 +14,13 @@ import math
 
 import numpy as np
 
-from pyfiji import api
-from pyfiji.ij1 import analyzer, macro, roi_manager
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from fijera import api
+from fijera.ij1 import analyzer, macro, roi_manager
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
+from fijera.ij1.image_plus import COLOR_RGB, ImagePlus
 
-MENU_PATH = "Plugins>PyFiji Examples"
+MENU_PATH = "Plugins>Fijera Examples"
 COMMAND_LABEL = "Nuclei Segmentation Demo..."
 
 METHODS: tuple[str, ...] = (
@@ -97,7 +97,7 @@ def connected_components(binary_mask: np.ndarray) -> tuple[np.ndarray, int]:
 
 
 def _extract_2d_plane(imp: ImagePlus) -> np.ndarray:
-    """Extract a 2D `(H, W)` float64 grayscale array from `imp` via `pyfiji.api.to_numpy`."""
+    """Extract a 2D `(H, W)` float64 grayscale array from `imp` via `fijera.api.to_numpy`."""
     arr = api.to_numpy(imp)
     if imp.image_type == COLOR_RGB:
         if arr.ndim == 3 and arr.shape[-1] == 3:
@@ -157,7 +157,7 @@ def _segment_plane(plane: np.ndarray, method: str) -> np.ndarray:
 
 
 class NucleiSegmentationDemo:
-    """PyFiji PlugIn performing nuclei/cell segmentation, ROI conversion, and measurement."""
+    """Fijera PlugIn performing nuclei/cell segmentation, ROI conversion, and measurement."""
 
     def run(self, arg: str = "") -> None:
         imp = api.active_image()
@@ -243,7 +243,7 @@ class NucleiSegmentationDemo:
 
 
 def get_plugins() -> list[dict[str, object]]:
-    """Return `pyfiji.plugins` entry-point descriptors for `NucleiSegmentationDemo`."""
+    """Return `fijera.plugins` entry-point descriptors for `NucleiSegmentationDemo`."""
     return [
         {
             "menu": MENU_PATH,
@@ -255,5 +255,5 @@ def get_plugins() -> list[dict[str, object]]:
 
 
 def register_pyfiji_plugin(menus) -> list[dict[str, object]]:
-    """Entry-point hook compatible with `pyfiji.ext.entry_points`."""
+    """Entry-point hook compatible with `fijera.ext.entry_points`."""
     return get_plugins()

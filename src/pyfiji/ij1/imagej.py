@@ -63,9 +63,10 @@ def version():
     shows. Reconstructing from either was wrong: once on the count, once on the
     `(Fiji Is Just) ` prefix, which is the same string as the window title.
 
-    PyFiji keeps the shape and every field is true (ADR 0013):
+    Fijera (formerly PyFiji) keeps the shape and every field is true (ADR 0013;
+    ADR 0005 Fijera addendum / ADR 0025):
 
-        PyFiji 0.0.1/1.54p; Python 3.10.11 [64-bit];
+        Fijera 0.7.0/1.54p; Python 3.10.11 [64-bit];
 
     Two substitutions, both deliberate. The application's own name replaces ij1's
     literal `"ImageJ "`, which is **the window-title divergence appearing a second
@@ -80,7 +81,7 @@ def version():
     from pyfiji import __version__
 
     bits = " [64-bit]; " if sys.maxsize > 2 ** 32 else " [32-bit]; "
-    return f"PyFiji {__version__}/{IJ1_VERSION}; Python {_python_version()}{bits}"
+    return f"Fijera {__version__}/{IJ1_VERSION}; Python {_python_version()}{bits}"
 
 
 def _python_version():

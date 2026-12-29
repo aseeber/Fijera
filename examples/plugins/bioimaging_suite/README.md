@@ -2,26 +2,26 @@
 
 Optional, cleanroom MITNC-1.0-licensed Layer-B GUI plugin pack exposing Fijera's pure-NumPy bioimaging algorithms under **`Plugins ▸ Fijera Bioimaging`**.
 
-All eight commands use standard ImageJ `GenericDialog` dialogs with underscore-joined macro keys and `macro.get_options()` injection, so they work identically from GUI menu clicks, `IJ.run` / `pyfiji.api.run`, and `--batch` headlessly with **zero `PySide6` imports**.
+All eight commands use standard ImageJ `GenericDialog` dialogs with underscore-joined macro keys and `macro.get_options()` injection, so they work identically from GUI menu clicks, `IJ.run` / `fijera.api.run`, and `--batch` headlessly with **zero `PySide6` imports**.
 
 ## Included Commands
 
 | Menu Command | Plugin Class | Layer-B Module(s) |
 | --- | --- | --- |
-| `Deconvolution (RL-TV / Wiener)...` | `DeconvolutionPlugin` | `pyfiji.ext.deconvolution` |
-| `Colocalization & Costes...` | `ColocalizationCostesPlugin` | `pyfiji.ext.colocalization` |
-| `3D Segmentation & Morphology...` | `SegmentationMorphology3DPlugin` | `pyfiji.ext.analysis3d`, `pyfiji.ext.morphology3d` |
-| `LAP Particle Tracking...` | `LAPParticleTrackingPlugin` | `pyfiji.ext.tracking` |
-| `Stain Deconvolution & H-Score...` | `StainDeconvolutionHScorePlugin` | `pyfiji.ext.pathology` |
-| `2D Grid Stitching & Registration...` | `StitchingRegistrationPlugin` | `pyfiji.ext.registration`, `pyfiji.ext.stitching` |
-| `Trainable Pixel Classifier...` | `TrainablePixelClassifierPlugin` | `pyfiji.ext.classify` |
-| `Declarative Pipeline Runner...` | `PipelineRunnerPlugin` | `pyfiji.ext.pipeline` |
+| `Deconvolution (RL-TV / Wiener)...` | `DeconvolutionPlugin` | `fijera.ext.deconvolution` |
+| `Colocalization & Costes...` | `ColocalizationCostesPlugin` | `fijera.ext.colocalization` |
+| `3D Segmentation & Morphology...` | `SegmentationMorphology3DPlugin` | `fijera.ext.analysis3d`, `fijera.ext.morphology3d` |
+| `LAP Particle Tracking...` | `LAPParticleTrackingPlugin` | `fijera.ext.tracking` |
+| `Stain Deconvolution & H-Score...` | `StainDeconvolutionHScorePlugin` | `fijera.ext.pathology` |
+| `2D Grid Stitching & Registration...` | `StitchingRegistrationPlugin` | `fijera.ext.registration`, `fijera.ext.stitching` |
+| `Trainable Pixel Classifier...` | `TrainablePixelClassifierPlugin` | `fijera.ext.classify` |
+| `Declarative Pipeline Runner...` | `PipelineRunnerPlugin` | `fijera.ext.pipeline` |
 
 ## Installation
 
 ### 1. Drop-in `<imagej>/plugins/` directory (`pyfiji.config`)
 
-Copy `examples/plugins/bioimaging_suite` into `<imagej>/plugins/bioimaging_suite`. On startup, `pyfiji.plugins.install(menus)` parses `pyfiji.config` and installs all 8 commands under **`Plugins ▸ Fijera Bioimaging`**.
+Copy `examples/plugins/bioimaging_suite` into `<imagej>/plugins/bioimaging_suite`. On startup, `fijera.plugins.install(menus)` parses `pyfiji.config` and installs all 8 commands under **`Plugins ▸ Fijera Bioimaging`**.
 
 ### 2. `pip`-installable package (`entry_points`)
 
@@ -31,14 +31,14 @@ Install into the active Python environment:
 pip install -e examples/plugins/bioimaging_suite
 ```
 
-`pyproject.toml` declares `[project.entry-points."pyfiji.plugins"]` pointing to `plugin:get_plugins`, and `plugin.py` also exports `register_pyfiji_plugin(menus)` for hook-style registration via `pyfiji.ext.entry_points`.
+`pyproject.toml` declares `[project.entry-points."fijera.plugins"]` pointing to `fijera_bioimaging_suite:get_plugins`, and `plugin.py` also exports `register_pyfiji_plugin(menus)` for hook-style registration via `fijera.ext.entry_points`.
 
 > Because this pack is optional (ADR 0023), a bare Fijera install adds zero invented menu rows (`invented == 0`).
 
 ## Headless / Macro Usage Examples
 
 ```python
-from pyfiji import api
+from fijera import api
 
 # 1. Deconvolution (Richardson-Lucy with TV regularization or Wiener)
 api.run(

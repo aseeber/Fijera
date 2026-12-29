@@ -90,7 +90,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--batch-folder DIR` | Input directory containing images to process. |
 | `--pattern GLOB` | Comma-separated glob pattern(s) (default: `*.tif*`). |
 | `--recursive` | Recurse into subdirectories. |
-| `--out-dir DIR` | Output directory (sets `PYFIJI_OUTPUT_DIR` for macros). |
+| `--out-dir DIR` | Output directory (sets `FIJERA_OUTPUT_DIR` and `PYFIJI_OUTPUT_DIR` for macros). |
 | `--output-format`, `--out-format FMT` | Optional export format: `ome-zarr`, `ome-tiff`, `tiff`, or `png` (with `--convert`, also `jpeg`, `nifti`, `mrc`, `nrrd`). |
 | `--pyramid-levels N` | Multiscale pyramid levels for OME-Zarr output (default: `1`; valid with `--batch-folder` or `--convert`). |
 | `--zarr-format {2,3}` | Zarr format version for OME-Zarr output: `2` (OME-NGFF v0.4) or `3` (OME-NGFF v0.5). Default: `2` (valid with `--batch-folder` or `--convert`). |
@@ -135,7 +135,8 @@ All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--vir
 | `FIJERA_THEME` | Default UI theme mode (`light`, `dark`, or `system`) when `--theme` is not supplied. |
 | `FIJERA_CRASH_LOG` | Override the default desktop crash log path (`~/Fijera/crash.log`). |
 | `FIJERA_BIOIMAGING_SUITE` | Opt-in (`1`) to register the built-in Layer-B bioimaging GUI plugin suite (`pyfiji.ext.bioimaging_plugins`). |
-| `PYFIJI_OUTPUT_DIR` | Set automatically by `--batch-folder --out-dir DIR` for macro scripts. |
+| `FIJERA_OUTPUT_DIR` / `PYFIJI_OUTPUT_DIR` | Set automatically by `--batch-folder --out-dir DIR` for macro and Python scripts. |
+| `FIJERA_INPUT_FILE` / `PYFIJI_INPUT_FILE` | Set automatically by `--batch-folder` to the active input image path. |
 | `PYFIJI_SCENE` / `FIJERA_SCENE` | Set automatically by `--batch-folder` when `--scene` or `--all-scenes` selects a scene. |
 | `PYFIJI_LIVE_FIJI` | Test-suite opt-in (`1`) for live-Fiji retake tests in `tests/test_launch_provenance.py`. |
 

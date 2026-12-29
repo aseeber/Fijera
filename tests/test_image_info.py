@@ -461,7 +461,7 @@ def test_show_info_with_text_window_listener_and_sizes(app, monkeypatch):
     win1, w1, h1 = opened[-1]
     assert (w1, h1) == image_info.WINDOW_SHORT
     panel_lines = win1.get_text_panel().get_text().splitlines()
-    assert panel_lines[0].startswith("PyFiji ")
+    assert panel_lines[0].startswith("Fijera ")
     assert "Title: s.tif" in panel_lines
     assert panel_lines[-1] == "No selection"
 

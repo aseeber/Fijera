@@ -149,7 +149,7 @@ Run a macro, `--eval` snippet, `.py` script, pipeline, or callable headlessly ac
 api.run(command: str, options: str = '', imp: ImagePlus | None = None)
 ```
 
-Run a registered PyFiji / ImageJ command synchronously with macro `options`.
+Run a registered Fijera / ImageJ command synchronously with macro `options`.
 
 ## NumPy Bridge, Hyperstacks & Calibration
 
@@ -309,7 +309,7 @@ Return a Napari-compatible `(data, kwargs, layer_type)` tuple.
 api.from_napari_layer(data: Any, metadata: Mapping[str, Any] | None = None, *, layer_type: str = 'image', title: str | None = None) -> Any
 ```
 
-Reconstruct PyFiji objects from a Napari `(data, metadata, layer_type)` payload.
+Reconstruct Fijera objects from a Napari `(data, metadata, layer_type)` payload.
 
 ### `to_xarray`
 
@@ -502,7 +502,7 @@ Build a `(H, W, 3)` `uint8` RGB contact sheet from `ImagePlus` or NumPy arrays.
 ### `export_qc_report`
 
 ```python
-api.export_qc_report(images_or_summary: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any], output_path: str | os.PathLike[str], *, title: str = 'PyFiji QC Report', include_montage: bool = True, include_histograms: bool = True, include_bids_json: bool = False, images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None, metadata: Mapping[str, Any] | None = None, plate_values: Mapping[str, float] | None = None) -> pathlib.Path
+api.export_qc_report(images_or_summary: ImagePlus | np.ndarray | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | Mapping[str, Any], output_path: str | os.PathLike[str], *, title: str = 'Fijera QC Report', include_montage: bool = True, include_histograms: bool = True, include_bids_json: bool = False, images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None, metadata: Mapping[str, Any] | None = None, plate_values: Mapping[str, float] | None = None) -> pathlib.Path
 ```
 
 Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar).
@@ -545,7 +545,7 @@ Context-managed provenance recorder for QUAREP-LiMi steps and images.
 api.session_info(*, clock: Callable[[], datetime.datetime] | None = None) -> dict[str, Any]
 ```
 
-Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata.
+Return QUAREP-LiMi-aligned Fijera session, package, and citation metadata.
 
 ### `export_report`
 
@@ -605,12 +605,12 @@ Execute a Fiji-style Python/Jython script with an isolated `ij` module shim.
 api.macro_to_python(macro_code: str) -> str
 ```
 
-Translate an ImageJ 1.x `.ijm` macro string into executable PyFiji Python code.
+Translate an ImageJ 1.x `.ijm` macro string into executable Fijera Python code.
 
 ### `register_python_extensions`
 
 ```python
-api.register_python_extensions(funcs: Mapping[str, Any] | None = None, *, plugin_name: str = 'PythonExtensions', aliases: Sequence[str] = ('Python', 'PyFiji', 'pyfiji', 'PythonExtension'))
+api.register_python_extensions(funcs: Mapping[str, Any] | None = None, *, plugin_name: str = 'PythonExtensions', aliases: Sequence[str] = ('Python', 'Fijera', 'fijera', 'PyFiji', 'pyfiji', 'PythonExtension'))
 ```
 
 Register Python callables as an IJ1 `MacroExtension` plugin (`Ext.install(...)`).

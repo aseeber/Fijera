@@ -1466,7 +1466,7 @@ def register_python_extensions(
     funcs: Mapping[str, Any] | None = None,
     *,
     plugin_name: str = "PythonExtensions",
-    aliases: Sequence[str] = ("Python", "PyFiji", "pyfiji", "PythonExtension"),
+    aliases: Sequence[str] = ("Python", "Fijera", "fijera", "PyFiji", "pyfiji", "PythonExtension"),
 ) -> PythonMacroExtension:
     """Register Python callables as an IJ1 `MacroExtension` plugin (`Ext.install(...)`).
 

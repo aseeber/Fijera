@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyfiji-bioimaging-suite"
+name = "fijera-bioimaging-suite"
 version = "0.1.0"
 description = "Optional cleanroom Layer-B Bioimaging GUI Plugin Pack for Fijera"
 readme = "README.md"

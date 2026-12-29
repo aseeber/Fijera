@@ -80,7 +80,7 @@ def test_run_python_namespace_and_get_argument(tmp_path):
     direct_none = Macro_Runner.run_python(
         "result = f'{getArgument()!r}|{__name__}|{__file__}'"
     )
-    assert direct_none == "''|__main__|<pyfiji-script>"
+    assert direct_none == "''|__main__|<fijera-script>"
 
     via_instance = Macro_Runner().run_python("result = getArgument()", "via-instance")
     assert via_instance == "via-instance"

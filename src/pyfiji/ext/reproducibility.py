@@ -237,8 +237,10 @@ def session_info(
         now = now.astimezone(datetime.timezone.utc)
     timestamp_utc = now.isoformat().replace("+00:00", "Z")
 
+    version_str = str(getattr(pyfiji, "__version__", "unknown"))
     return {
-        "pyfiji_version": str(getattr(pyfiji, "__version__", "unknown")),
+        "fijera_version": version_str,
+        "pyfiji_version": version_str,
         "python_version": _platform.python_version(),
         "platform": _platform.platform(),
         "timestamp_utc": timestamp_utc,
@@ -692,7 +694,7 @@ def generate_methods_text(
     repo_url = str(
         citation.get("repository-code") or citation.get("url") or _DEFAULT_CITATION_URL
     ).strip()
-    pyfiji_version = info["pyfiji_version"]
+    fijera_version = info.get("fijera_version") or info["pyfiji_version"]
     python_version = info["python_version"]
     platform_str = info["platform"]
     timestamp_utc = info["timestamp_utc"]
@@ -700,7 +702,7 @@ def generate_methods_text(
 
     sentences: list[str] = [
         (
-            f"Image analysis was performed using Fijera (version {pyfiji_version}; "
+            f"Image analysis was performed using Fijera (version {fijera_version}; "
             f"{repo_url}) under Python {python_version} on {platform_str} "
             f"({timestamp_utc})."
         )

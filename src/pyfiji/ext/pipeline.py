@@ -1439,7 +1439,7 @@ def _op_export_qc_report(
     return api.export_qc_report(
         collected,
         pathlib.Path(out_path),
-        title=str(params.get("title", f"PyFiji QC Report - {ctx['name']}")),
+        title=str(params.get("title", f"Fijera QC Report - {ctx['name']}")),
         include_montage=bool(params.get("include_montage", True)),
         include_histograms=bool(params.get("include_histograms", True)),
         include_bids_json=bool(params.get("include_bids_json", False)),
@@ -1502,7 +1502,7 @@ def _invoke_callable(
 
     if unwrap_images is None:
         mod_name = str(getattr(fn, "__module__", ""))
-        should_unwrap = mod_name.startswith(("pyfiji.api", "fijera.api", "pyfiji.ext."))
+        should_unwrap = mod_name.startswith(("pyfiji.api", "fijera.api", "pyfiji.ext.", "fijera.ext."))
     else:
         should_unwrap = bool(unwrap_images)
 
@@ -2067,6 +2067,7 @@ def _build_provenance(
         "pipeline_name": name,
         "dry_run": bool(dry_run),
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "fijera_version": session.get("fijera_version", session["pyfiji_version"]),
         "pyfiji_version": session["pyfiji_version"],
         "python_version": session["python_version"],
         "platform": session["platform"],

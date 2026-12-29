@@ -111,11 +111,11 @@ def test_the_task_monitor_is_empty_when_idle(app):
 
 # -- the window ---------------------------------------------------------
 def test_the_window_names_itself_rather_than_claiming_to_be_fiji(app):
-    """ADR 0005's single deliberate divergence: Fiji's title is
+    """ADR 0005 (and its Fijera addendum) single deliberate divergence: Fiji's title is
     "(Fiji Is Just) ImageJ", but two identically-titled windows are
     indistinguishable in the taskbar while both are installed."""
-    assert WINDOW_TITLE == "PyFiji"
-    assert MainWindow().windowTitle() == "PyFiji"
+    assert WINDOW_TITLE == "Fijera"
+    assert MainWindow().windowTitle() == "Fijera"
 
 
 def test_the_main_window_uses_the_measured_status_height(app):
