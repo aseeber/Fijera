@@ -67,6 +67,10 @@ class BandPlot(QWidget):
             for i in range(self.WIDTH):                          # :1541-1547
                 if h_colors is not None:
                     r, g, b = h_colors[i]
+                    if is_dark:
+                        r, g, b = theme.ensure_contrast(
+                            (r, g, b), spec.hist_plot_bg, theme.TEXT_CONTRAST
+                        )
                     painter.setPen(QColor(r, g, b))
                 h_hist = self.HEIGHT - int(self.HEIGHT * int(hist[i]) / hmax) - 6
                 painter.drawLine(i, self.HEIGHT, i, h_hist)
@@ -105,8 +109,11 @@ class ColorThresholderPanel(QWidget):
         root.setSpacing(4)
 
         self.plot = BandPlot(self.model.plot, self)
+        self.plot.setAccessibleName("Hue histogram")
         self.splot = BandPlot(self.model.splot, self)
+        self.splot.setAccessibleName("Saturation histogram")
         self.bplot = BandPlot(self.model.bplot, self)
+        self.bplot.setAccessibleName("Brightness histogram")
 
         self.labelh = QLabel("Hue", self)
         self.labelh.setAlignment(Qt.AlignCenter)
@@ -116,18 +123,27 @@ class ColorThresholderPanel(QWidget):
         self.labelb.setAlignment(Qt.AlignCenter)
 
         self.band_pass_h = QCheckBox("Pass", self)
+        self.band_pass_h.setAccessibleName("Pass Hue band")
         self.band_pass_s = QCheckBox("Pass", self)
+        self.band_pass_s.setAccessibleName("Pass Saturation band")
         self.band_pass_b = QCheckBox("Pass", self)
+        self.band_pass_b.setAccessibleName("Pass Brightness band")
         for cb in (self.band_pass_h, self.band_pass_s, self.band_pass_b):
             cb.setChecked(True)
             cb.setFont(font12)
 
         self.min_slider = self._make_slider()
+        self.min_slider.setAccessibleName("Hue minimum")
         self.max_slider = self._make_slider()
+        self.max_slider.setAccessibleName("Hue maximum")
         self.min_slider2 = self._make_slider()
+        self.min_slider2.setAccessibleName("Saturation minimum")
         self.max_slider2 = self._make_slider()
+        self.max_slider2.setAccessibleName("Saturation maximum")
         self.min_slider3 = self._make_slider()
+        self.min_slider3.setAccessibleName("Brightness minimum")
         self.max_slider3 = self._make_slider()
+        self.max_slider3.setAccessibleName("Brightness maximum")
 
         self.label1 = self._make_value_label(font10)
         self.label2 = self._make_value_label(font10)
@@ -164,18 +180,21 @@ class ColorThresholderPanel(QWidget):
         choices_grid = QGridLayout()
         choices_grid.addWidget(QLabel("Thresholding method:", self), 0, 0, Qt.AlignRight)
         self.method_choice = QComboBox(self)
+        self.method_choice.setAccessibleName("Thresholding method")
         self.method_choice.addItems(list(color_thresholder.METHOD_NAMES))
         self.method_choice.setCurrentText(color_thresholder.method)
         choices_grid.addWidget(self.method_choice, 0, 1)
 
         choices_grid.addWidget(QLabel("Threshold color:", self), 1, 0, Qt.AlignRight)
         self.mode_choice = QComboBox(self)
+        self.mode_choice.setAccessibleName("Threshold color")
         self.mode_choice.addItems(list(color_thresholder.MODES))
         self.mode_choice.setCurrentIndex(color_thresholder.mode)
         choices_grid.addWidget(self.mode_choice, 1, 1)
 
         choices_grid.addWidget(QLabel("Color space:", self), 2, 0, Qt.AlignRight)
         self.color_space_choice = QComboBox(self)
+        self.color_space_choice.setAccessibleName("Color space")
         self.color_space_choice.addItems(list(color_thresholder.COLOR_SPACES))
         self.color_space_choice.setCurrentIndex(self.model.color_space)
         choices_grid.addWidget(self.color_space_choice, 2, 1)

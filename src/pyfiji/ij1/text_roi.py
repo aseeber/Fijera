@@ -655,13 +655,13 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     if mag != 1.0 and not roi.non_scalable:                      # :200, :284, getScaledFont
         scaled = float(size) * float(mag)                        # :203, deriveFont(size*mag)
         font_size = int(math.floor(scaled + 0.5))
-        if abs(scaled - font_size) > 1e-6 or fonts.glyph_pixels_grey(font_size, style) is None:
+        if (abs(scaled - font_size) > 1e-6
+                or fonts.glyph_pixels_grey(font_size, style, family) is None):
             raise NotTranscribed(
                 f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
                 f"(TextRoi.java:196-204) derives the font at size*mag = {size}*{mag} = "
-                f"{scaled}, and src/pyfiji/ij1/glyph_pixels_grey.txt carries {family} "
-                f"PLAIN and BOLD at sizes 9, 12, 14, 15 and 18 only -- it has no row for "
-                f"{style} {font_size}. Widening it means running "
+                f"{scaled}, and src/pyfiji/ij1/glyph_pixels_grey.txt has no row for "
+                f"{family} {style} {font_size}. Widening it means running "
                 f"tools/glyph_grey_survey.py --measure rather than interpolating. "
                 f"ImagePlus.flatten builds its canvas at 1.0 (ImagePlus.java:3219), so no "
                 f"flatten reaches this")
@@ -670,7 +670,10 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     # which at mag 1.0 is the ROI's own.
     metrics = fonts.java_font_metrics(font_size, family)
     descent, font_height = metrics[1], metrics[3]                # :286-287
-    p.set_font(font_size, style == "BOLD")                       # :288, g.setFont
+    try:
+        p.set_font(font_size, style == "BOLD", family)           # :288, g.setFont
+    except TypeError:
+        p.set_font(font_size, style == "BOLD")
 
     if roi.angle != 0.0:                                         # :295
         raise NotTranscribed(

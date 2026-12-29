@@ -98,6 +98,7 @@ class CommandFinderWindow(QWidget):
         self._search_label.setFont(ij_font(imagej.UI_FONT_SIZE))
         north.addWidget(self._search_label)
         self.prompt = QLineEdit()
+        self.prompt.setAccessibleName("Search commands")
         self.prompt.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.prompt.setClearButtonEnabled(True)
         self.prompt.textChanged.connect(self._repopulate)   # PromptDocumentListener
@@ -105,6 +106,7 @@ class CommandFinderWindow(QWidget):
         outer.addLayout(north)
 
         self.table = QTableWidget(0, len(command_finder.COLUMNS))
+        self.table.setAccessibleName("Matching commands")
         self.table.setHorizontalHeaderLabels(list(command_finder.COLUMNS))
         self.table.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.table.verticalHeader().setVisible(False)
@@ -124,9 +126,11 @@ class CommandFinderWindow(QWidget):
 
         buttons = QHBoxLayout()
         self.run_button = QPushButton("Run")               # :570
+        self.run_button.setAccessibleName("Run selected command")
         self.run_button.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.run_button.clicked.connect(self._run_selected)
         self.close_button = QPushButton("Close")           # :573
+        self.close_button.setAccessibleName("Close Command Finder")
         self.close_button.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.close_button.clicked.connect(self.close)
         self.match_label = QLabel("")

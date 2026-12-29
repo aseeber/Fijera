@@ -217,6 +217,10 @@ class PlugInFrame(QWidget):
         is what must run, and Qt hides the widget itself once the event is accepted.
         """
         self.close()                                           # :32
+        from pyfiji.ij1 import recorder
+        from pyfiji.ij1.ij import IJ
+        if IJ.recording():                                     # :33
+            recorder.record("run", "Close")                    # :34
         super().closeEvent(event)
 
     # -- the FocusListener half and the activation path, :45-51 ------------

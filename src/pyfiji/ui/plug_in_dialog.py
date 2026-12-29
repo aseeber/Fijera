@@ -229,6 +229,10 @@ class PlugInDialog(QWidget):
         no macro line.
         """
         self.close()                                           # :34
+        from pyfiji.ij1 import recorder
+        from pyfiji.ij1.ij import IJ
+        if IJ.recording():                                     # :35
+            recorder.record("run", "Close")                    # :36
         super().closeEvent(event)
 
     # -- the FocusListener half and the activation path, :47-53 ------------

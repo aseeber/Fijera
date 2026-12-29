@@ -119,6 +119,7 @@ class HistogramWindow(ImageWindow):
         self.buttons = []
         for label in self.window.labels:                      # :199-217
             button = QPushButton(label, panel)                # TrimmedButton(label, 0)
+            button.setAccessibleName(f"Histogram {label.strip()}")
             button.clicked.connect(                           # :200, addActionListener
                 lambda _checked=False, name=label: self._pressed(name))
             row.addWidget(button)

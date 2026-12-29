@@ -68,6 +68,7 @@ class PlotWindowWidget(QWidget):
         self.buttons: list[QPushButton] = []
 
         self.list_button = QPushButton(" List ", self)        # :228
+        self.list_button.setAccessibleName("List plot values")
         self.list_button.clicked.connect(
             lambda _checked=False: self._pressed(" List ")
         )
@@ -75,6 +76,7 @@ class PlotWindowWidget(QWidget):
         self.buttons.append(self.list_button)
 
         self.data_button = QPushButton("Data >>", self)       # :232
+        self.data_button.setAccessibleName("Plot data menu")
         self.data_menu = self._build_data_menu()              # :248
         self.data_menu.aboutToShow.connect(self._sync_menu_states)
         self.data_button.setMenu(self.data_menu)
@@ -82,6 +84,7 @@ class PlotWindowWidget(QWidget):
         self.buttons.append(self.data_button)
 
         self.more_button = QPushButton("More \u00bb", self)   # :235
+        self.more_button.setAccessibleName("More plot options")
         self.more_menu = self._build_more_menu()              # :249
         self.more_menu.aboutToShow.connect(self._sync_menu_states)
         self.more_button.setMenu(self.more_menu)
@@ -94,6 +97,7 @@ class PlotWindowWidget(QWidget):
             and getattr(self.window.plot, "plot_maker", None) is not None
         ):                                                    # :238-242
             self.live_button = QPushButton("Live", self)
+            self.live_button.setAccessibleName("Toggle live plot")
             self.live_button.clicked.connect(
                 lambda _checked=False: self._pressed("Live")
             )

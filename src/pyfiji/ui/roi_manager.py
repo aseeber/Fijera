@@ -119,6 +119,7 @@ class RoiManagerWindow(PlugInFrame):
         WindowManager.add_window(self)                           # :119
 
         self.list = QListWidget(self)                            # :100, new JList()
+        self.list.setAccessibleName("ROI list")
         self.list.setFont(ij_font(imagej.UI_FONT_SIZE))          # :124, GUI.scale(list)
         # `:125`'s `setPrototypeCellValue` is Swing measuring its preferred width from a
         # string. Qt has no prototype; the same arithmetic is the advance of that string in
@@ -151,11 +152,13 @@ class RoiManagerWindow(PlugInFrame):
             column.addWidget(button)
 
         self.show_all_checkbox = QCheckBox("Show All", self)     # :53
+        self.show_all_checkbox.setAccessibleName("Show all ROIs")
         self.show_all_checkbox.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.show_all_checkbox.toggled.connect(self._show_all_toggled)   # :145
         column.addWidget(self.show_all_checkbox)                 # :146
 
         self.labels_checkbox = QCheckBox("Labels", self)         # :54
+        self.labels_checkbox.setAccessibleName("Show ROI labels")
         self.labels_checkbox.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.labels_checkbox.toggled.connect(self._labels_toggled)       # :147
         column.addWidget(self.labels_checkbox)                   # :148

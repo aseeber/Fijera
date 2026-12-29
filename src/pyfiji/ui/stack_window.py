@@ -160,9 +160,14 @@ class ScrollbarWithLabel(QWidget):
                  block_increment=1):
         super().__init__()
         self.stack_window = stack_window
+        dim_name = {"c": "Channel", "z": "Slice", "t": "Frame"}.get(
+            str(label).lower(), str(label)
+        )
         self.icon = PlayPauseIcon(stack_window, label)     # :28
+        self.icon.setAccessibleName(f"{dim_name} play/pause")
         self.icon.setParent(self)
         self.bar = QScrollBar(Qt.Horizontal, self)         # :26
+        self.bar.setAccessibleName(f"{dim_name} slider")
         self.bar.setRange(minimum, maximum)
         self.bar.setValue(value)
         self.bar.setSingleStep(1)                          # setUnitIncrement(1)

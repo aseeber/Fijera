@@ -278,10 +278,18 @@ class ContrastPlot(QWidget):
         if self.histogram is not None:                             # :1312
             painter.fillRect(0, 0, width, height, bg)              # :1316-1317
             if self.hmax != 0:                                     # :1313
-                # Only the default grey is chrome; a channel's R/G/B is data.
-                painter.setPen(QColor(*spec.hist_plot_bar)
-                               if self.color == QColor(128, 128, 128)
-                               else self.color)                    # :1318
+                if self.color == QColor(128, 128, 128):
+                    pen_color = QColor(*spec.hist_plot_bar)
+                elif spec.name == "dark":
+                    c = self.color
+                    pen_color = QColor(*theme.ensure_contrast(
+                        (c.red(), c.green(), c.blue()),
+                        spec.hist_plot_bg,
+                        theme.TEXT_CONTRAST,
+                    ))
+                else:
+                    pen_color = self.color
+                painter.setPen(pen_color)                          # :1318
                 scale2 = width / 256.0                             # :1319
                 for i in range(256):                               # :1320-1323
                     x = contrast_adjuster.to_int(i * scale2)
@@ -455,6 +463,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         if self.balance:                                           # :195
             self.choice = QComboBox()                              # :198
             self.choice.setFont(font)
+            self.choice.setAccessibleName("Color balance channel")
             self._add_balance_choices()                            # :199
             self.choice.currentIndexChanged.connect(self._item_state_changed)   # :201
             top, left, bottom, right = INSETS["choice"]            # :197
@@ -471,6 +480,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         for index, name in enumerate(contrast_adjuster.BUTTONS):   # :217-232
             button = QPushButton(name)
             button.setFont(font)
+            button.setAccessibleName(name)
             button.clicked.connect(lambda _checked=False, n=name: self._action_performed(n))
             grid.addWidget(button, index // 2, index % 2)
             self.buttons[name] = button
@@ -494,6 +504,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         is `scale_down`'s `sliderRange-1.0` arriving from the widget's end.
         """
         slider = QScrollBar(Qt.Horizontal)                         # :132
+        slider.setAccessibleName(caption.rstrip(": "))
         slider.setRange(0, self.slider_range - 1)
         slider.setPageStep(1)                                      # visibleAmount = 1
         slider.setValue(self.slider_range // 2)

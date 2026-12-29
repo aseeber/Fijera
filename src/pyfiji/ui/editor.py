@@ -544,8 +544,10 @@ class _FindReplaceBar(QWidget):
         layout.setSpacing(4)
 
         self.find_input = QLineEdit(self)
+        self.find_input.setAccessibleName("Find text")
         self.find_input.setPlaceholderText("Find...")
         self.replace_input = QLineEdit(self)
+        self.replace_input.setAccessibleName("Replace text")
         self.replace_input.setPlaceholderText("Replace...")
         self.case_checkbox = QCheckBox("Match case", self)
         self.find_prev_btn = QPushButton("Find Previous", self)
@@ -951,6 +953,7 @@ class Editor(PlugInFrame):
         #: kept, because eleven methods of the Java class read it and a reader following one
         #: of them here needs the same name to land on.
         self.ta = QPlainTextEdit(self)
+        self.ta.setAccessibleName("Script editor")
         self.ta.setFont(ij_font(editor.SIZES[self.font_size_index]))
         self._highlighter = _ScriptHighlighter(self.ta.document())
         self._line_number_area = _LineNumberArea(self)
@@ -2007,7 +2010,10 @@ class Editor(PlugInFrame):
             self.set_window_title(name2)                          # :1336
             editor.set_default_directory(directory)               # :1337
             # `:1338-1339` Prefs.set(DEFAULT_DIR, defaultDir) — see the docstring.
-            # `:1340-1341` Recorder.record("saveAs", "Text", path) — no recorder here.
+            from pyfiji.ij1 import recorder
+            from pyfiji.ij1.ij import IJ
+            if IJ.recording():                                    # :1340
+                recorder.record("saveAs", "Text", self.path)      # :1341
 
     def update_class_name(self, old_name, new_name):
         """updateClassName(String,String), Editor.java:1361-1375 — **it edits the source.**

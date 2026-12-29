@@ -95,6 +95,7 @@ class LineWidthAdjusterWindow(PlugInFrame):
         width = line.get_width()
 
         self.slider = QScrollBar(Qt.Horizontal, self)      # :37
+        self.slider.setAccessibleName("Line width slider")
         # `new Scrollbar(HORIZONTAL, Line.getWidth(), 1, 1, sliderRange+1)` — value,
         # visibleAmount, minimum, maximum, so the reachable values are 1..300.
         # `ui/stack_window.ScrollbarWithLabel` carries the whole account of why
@@ -109,6 +110,7 @@ class LineWidthAdjusterWindow(PlugInFrame):
         self.slider.valueChanged.connect(self._adjustment_value_changed)   # :68
 
         self.text = QLineEdit(str(width), self)            # :56
+        self.text.setAccessibleName("Line width value")
         self.text.setFont(ij_font(imagej.UI_FONT_SIZE))
         advance = self.text.fontMetrics().horizontalAdvance("0")
         self.text.setFixedWidth(advance * TEXT_FIELD_COLUMNS
@@ -117,6 +119,7 @@ class LineWidthAdjusterWindow(PlugInFrame):
         self.text.textChanged.connect(self._text_value_changed)      # :57
 
         self.checkbox = QCheckBox("Spline fit", self)      # :63
+        self.checkbox.setAccessibleName("Spline fit")
         self.checkbox.setFont(ij_font(imagej.UI_FONT_SIZE))
         self.checkbox.setChecked(line_width_adjuster.is_spline_fit())
         self.checkbox.toggled.connect(self._item_state_changed)      # :64

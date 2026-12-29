@@ -674,14 +674,16 @@ class ScaleBar:
         """
         family, style, size = self.font_of()
         plane = self.imp.processor()
-        if family == SERIF_FACE:
-            raise NotTranscribed(
-                "Serif Font ticked: ij1 measures the label through java.awt.Font(\"Serif\"), "
-                "which resolves to Times New Roman, and src/pyfiji/ij1/font_advances.txt and "
-                "glyph_ink.txt carry SansSerif alone (ADR 0003 pins the family ij1's chrome "
-                "asks for). Untick it, or run tools/glyph_ink_reference.js for a second face")
         antialiased = image_processor.antialiased_text(plane, size, True)   # :419
-        return image_processor.get_string_width(plane, text, size, style, antialiased)
+        if (fonts.advances(size, style, family) is None
+                or fonts.glyph_ink(size, style, antialiased, family) is None):
+            raise NotTranscribed(
+                f"ScaleBar.string_width has no measured advances/ink for "
+                f"{family} {style} {size}px antialiased={antialiased} — "
+                f"glyph_serif.txt covers headless-exact Serif (aa=False); "
+                f"antialiased LCD_HRGB Serif requires headful Windows GDI ClearType")
+        return image_processor.get_string_width(
+            plane, text, size, style, antialiased, family)
 
     # -- the six rectangles -------------------------------------------------
     def get_h_box_width_in_pixels(self) -> int:
@@ -1263,10 +1265,12 @@ def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
             f"(angle={roi.angle}) — vertical label rotation requires Java2D AffineTransform")
     family, style, size = (roi.text_font if roi.text_font is not None else
                            (text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE))
-    if fonts.resolve_family(family).lower() not in ("dialog", "sansserif", "arial"):
+    resolved = fonts.resolve_family(family).lower()
+    if resolved not in ("dialog", "sansserif", "arial", "serif", "times new roman"):
         raise NotTranscribed(
             f"ScaleBar.draw_overlay_on_processor has no measured glyphs for font family "
-            f"{family!r} — measured atlases cover Arial / SansSerif / Dialog only")
+            f"{family!r} — measured atlases cover Arial / SansSerif / Dialog and "
+            f"Serif / Times New Roman only")
     return family, style, size
 
 
@@ -1319,33 +1323,15 @@ def _rgb_text_blend_table(colour, antialiased: bool):
     blend = fonts.text_blend(antialiased, fg)
     if blend is not None:
         return np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
-    t_zero = fonts.text_blend(antialiased, 0)
-    t_full = fonts.text_blend(antialiased, 0xFFFFFF)
-    if t_zero is None or t_full is None:
-        return None
     rgb_vals = tuple(int(v) for v in colour)
-    if antialiased:
-        if len(rgb_vals) != 3 or not all(v in (0, 255) for v in rgb_vals):
-            return None
-        return np.stack([
-            np.frombuffer(b"".join(t_zero if v == 0 else t_full),
-                          dtype=np.uint8).reshape(len(t_zero), 256)
-            for v in rgb_vals
-        ])
-    if len(rgb_vals) != 3 or len(t_zero) != 2 or len(t_full) != 2:
+    if len(rgb_vals) != 3:
         return None
-    identity = np.frombuffer(t_zero[0], dtype=np.uint8)
-    if not np.array_equal(identity, np.frombuffer(t_full[0], dtype=np.uint8)):
-        return None
-    if set(t_zero[1]) != {0} or set(t_full[1]) != {255}:
-        return None
-    channels = []
-    for v in rgb_vals:
-        table = np.empty((2, 256), dtype=np.uint8)
-        table[0] = identity
-        table[1] = np.uint8(v)
-        channels.append(table)
-    return np.stack(channels)
+    n_levels = 8 if antialiased else 2
+    return np.stack([
+        np.frombuffer(b"".join(fonts.text_blend_channel(antialiased, v)),
+                      dtype=np.uint8).reshape(n_levels, 256)
+        for v in rgb_vals
+    ])
 
 
 def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
@@ -1390,13 +1376,13 @@ def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_proces
         sx, sy, sw = int(r.x), int(r.y), int(r.width)
         for line in text_roi.split_lines(r.text):
             px = _text_roi_line_x(r, line, sx, sw, family, style, size)
-            placed = image_processor._text_glyphs(line, size, style, r.anti_alias)
+            placed = image_processor._text_glyphs(line, size, style, r.anti_alias, family)
             if placed is None:
                 sizes = _measured_glyph_sizes(style, r.anti_alias)
                 raise NotTranscribed(
                     f"ScaleBar.draw_overlay_on_processor has no measured RGB glyphs for "
-                    f"{style} {size}px antialiased={r.anti_alias} or a code point in "
-                    f"{line!r} — glyph_pixels.txt covers "
+                    f"{family} {style} {size}px antialiased={r.anti_alias} or a code point in "
+                    f"{line!r} — glyph_pixels.txt covers SansSerif "
                     f"sizes {', '.join(str(s) for s in sizes)}")
             glyphs, _ = placed
             shifted = [(px + pen, glyph) for pen, glyph in glyphs]
@@ -1411,64 +1397,125 @@ def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_proces
 
 
 def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
-    """`ByteProcessor.drawOverlay`, greyscale Java2D text (`glyph_pixels_grey.txt`)."""
+    """`ByteProcessor.drawOverlay`, greyscale Java2D text (`glyph_pixels_grey.txt` / `glyph_serif.txt`).
+
+    Supports any 24-bit RGB ROI/text ink on the default greyscale ramp and on custom
+    greyscale 8-bit LUTs (e.g. inverted or gamma LUTs), matching Java2D's `IndexColorModel`
+    BT.601 luminance + `initInverseGrayLut` (`<=` tie-break for fills/strokes/partial AA
+    coverage, `<` tie-break for full-coverage text `a == 255` and `aa=False` stencils).
+    Non-greyscale 8-bit LUTs still raise `NotTranscribed` (`ByteIndexed` 8x8 dithering).
+    """
     h, w = processor.height, processor.width
     palette = processor.palette
-    pal = None
     if palette is not None:
         arr = np.asarray(palette, dtype=np.int64)
         if not np.all((arr[:, 0] == arr[:, 1]) & (arr[:, 1] == arr[:, 2])):
             raise NotTranscribed(
                 "ScaleBar.draw_overlay_on_processor does not transcribe Java2D "
                 "ByteIndexed dithering for non-greyscale 8-bit LUTs")
-        ramp = np.arange(256, dtype=np.int64)
-        if not (len(arr) == 256 and np.array_equal(arr[:, 0], ramp)):
-            pal = arr
+        pal_g = arr[:, 0]
+    else:
+        pal_g = np.arange(256, dtype=np.int64)
 
-    init_argb = image_processor.convert_to_rgb(processor).pixels.copy()
-    painter = RasterPainter(w, h, buffer=init_argb.copy())
+    ramp = np.arange(256, dtype=np.int64)
+    if len(pal_g) == 256 and np.array_equal(pal_g, ramp):
+        inv_lt = ramp.astype(np.uint8)
+        inv_le = inv_lt
+    else:
+        dist = np.abs(ramp[:, None] - pal_g[None, :])
+        inv_lt = np.argmin(dist, axis=1).astype(np.uint8)
+        inv_le = (len(pal_g) - 1 - np.argmin(dist[:, ::-1], axis=1)).astype(np.uint8)
+
+    out = processor.pixels.copy()
 
     for r in overlay:
         if r.subtype == roi_decoder.SUBTYPE_TEXT:
-            _validate_text_roi_for_atlas(r)
+            family, style, size = _validate_text_roi_for_atlas(r)
+            sx, sy, sw, sh = int(r.x), int(r.y), int(r.width), int(r.height)
+            if r.fill_color is not None:
+                flum = _grey_lum(r.fill_color)[0]
+                x0, y0 = max(0, sx), max(0, sy)
+                x1, y1 = min(w, sx + sw), min(h, sy + sh)
+                if x0 < x1 and y0 < y1:
+                    out[y0:y1, x0:x1] = inv_le[flum]
             ink = r.stroke_color if r.stroke_color is not None else roi_module.ROI_COLOR
-            if not _is_grey_triple(ink):
+            fg_lum = _grey_lum(ink)[0]
+            fg_idx = inv_lt[fg_lum]
+            _, descent, _, font_height = fonts.java_font_metrics(size, family)
+            adv = fonts.advances(size, style, family)
+            if r.anti_alias:
+                table = fonts.glyph_pixels_grey(size, style, family)
+            else:
+                table = fonts.glyph_pixels(size, style, antialiased=False, family=family)
+            if table is None or adv is None:
                 raise NotTranscribed(
-                    f"ScaleBar.draw_overlay_on_processor does not transcribe Java2D "
-                    f"ByteIndexed dithering for non-greyscale 8-bit text ink {ink!r}")
-            if r.fill_color is not None and not _is_grey_triple(r.fill_color):
-                if pal is not None:
-                    raise NotTranscribed(
-                        f"ScaleBar.draw_overlay_on_processor does not map non-greyscale fill "
-                        f"{r.fill_color!r} against a custom 8-bit LUT")
-                r = replace(r, fill_color=_grey_lum(r.fill_color))
+                    f"ScaleBar.draw_overlay_on_processor has no measured 8-bit glyphs for "
+                    f"{family} {style} {size}px antialiased={r.anti_alias}")
+            first, glyphs = table
+            adv_first, widths = adv
+            cur_y = sy
+            for line in text_roi.split_lines(r.text):
+                px = _text_roi_line_x(r, line, sx, sw, family, style, size)
+                pen = int(px)
+                baseline = cur_y + font_height - descent
+                for ch in line:
+                    gi, wi = ord(ch) - first, ord(ch) - adv_first
+                    if not (0 <= gi < len(glyphs) and 0 <= wi < len(widths)):
+                        raise NotTranscribed(
+                            f"ScaleBar.draw_overlay_on_processor has no measured 8-bit glyph "
+                            f"for {ch!r} in {family} {style} {size}px")
+                    glyph = glyphs[gi]
+                    if glyph is not None:
+                        if r.anti_alias:
+                            gx, gy, gw, gh, cov_bytes = glyph
+                            x0, y0 = pen + gx, baseline + gy
+                            sx0, sy0 = max(0, -x0), max(0, -y0)
+                            dx0, dy0 = max(0, x0), max(0, y0)
+                            dx1, dy1 = min(w, x0 + gw), min(h, y0 + gh)
+                            if dx1 > dx0 and dy1 > dy0:
+                                block = np.frombuffer(cov_bytes, dtype=np.uint8).reshape(gh, gw)
+                                cov = block[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)]
+                                dst_view = out[dy0:dy1, dx0:dx1]
+                                full = cov == 255
+                                if full.any():
+                                    dst_view[full] = fg_idx
+                                partial = (cov > 0) & (~full)
+                                if partial.any():
+                                    a = cov[partial].astype(np.int64)
+                                    bg_lum = pal_g[dst_view[partial]]
+                                    blended = fonts.grey_blend(a, bg_lum, fg_lum)
+                                    dst_view[partial] = inv_le[blended]
+                        else:
+                            gx, gy, gw, gh, _grey, levels = glyph
+                            x0, y0 = pen + gx, baseline + gy
+                            sx0, sy0 = max(0, -x0), max(0, -y0)
+                            dx0, dy0 = max(0, x0), max(0, y0)
+                            dx1, dy1 = min(w, x0 + gw), min(h, y0 + gh)
+                            if dx1 > dx0 and dy1 > dy0:
+                                block = np.frombuffer(levels, dtype=np.uint8).reshape(gh, gw)
+                                mask = block[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)] != 0
+                                out[dy0:dy1, dx0:dx1][mask] = fg_idx
+                    pen += widths[wi]
+                cur_y += font_height
         else:
             fc, sc = r.fill_color, r.stroke_color
-            fc_non_grey = fc is not None and not _is_grey_triple(fc)
-            sc_non_grey = sc is not None and not _is_grey_triple(sc)
-            if fc_non_grey or sc_non_grey:
-                if pal is not None:
-                    raise NotTranscribed(
-                        "ScaleBar.draw_overlay_on_processor does not map non-greyscale ROI "
-                        "colors against a custom 8-bit LUT")
-                r = replace(
-                    r,
-                    fill_color=_grey_lum(fc) if fc_non_grey else fc,
-                    stroke_color=_grey_lum(sc) if sc_non_grey else sc,
-                )
-        roi_module.draw_roi(
-            painter, int(r.x), int(r.y), int(r.width), int(r.height),
-            1.0, show_handles=False, roi=r)
+            if fc is None and sc is None:
+                sc = roi_module.ROI_COLOR
+            remapped = replace(
+                r,
+                fill_color=_grey_lum(fc) if fc is not None else None,
+                stroke_color=_grey_lum(sc) if sc is not None else None,
+            )
+            painter = RasterPainter(w, h)
+            roi_module.draw_roi(
+                painter, int(remapped.x), int(remapped.y),
+                int(remapped.width), int(remapped.height),
+                1.0, show_handles=False, roi=remapped)
+            touched = (painter.buffer & np.uint32(0xFF000000)) != 0
+            if touched.any():
+                grey = (painter.buffer[touched] & np.uint32(0xFF)).astype(np.int64)
+                out[touched] = inv_le[grey]
 
-    if pal is None:
-        out = (painter.buffer & 0xFF).astype(np.uint8)
-    else:
-        out = processor.pixels.copy()
-        changed = painter.buffer != init_argb
-        if changed.any():
-            grey = (painter.buffer[changed] & 0xFF).astype(np.int64)
-            pal_g = pal[:, 0]
-            out[changed] = np.argmin(np.abs(grey[:, None] - pal_g[None, :]), axis=1).astype(np.uint8)
     return processor.like(out)
 
 

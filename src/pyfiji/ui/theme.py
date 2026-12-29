@@ -73,6 +73,29 @@ def _brightest_red(background: RGB, ratio: float = TEXT_CONTRAST) -> RGB:
                key=lambda rgb: rgb[0])
 
 
+def ensure_contrast(rgb: RGB, background: RGB, ratio: float = TEXT_CONTRAST) -> RGB:
+    """Adjust `rgb` toward white (dark bg) or black (light bg) until contrast >= `ratio`."""
+    c = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+    if contrast_ratio(c, background) >= ratio:
+        return c
+    target = (255, 255, 255) if relative_luminance(background) < 0.5 else (0, 0, 0)
+    lo, hi = 0, 256
+    best = target
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        cand = (
+            round(c[0] + (target[0] - c[0]) * mid / 256),
+            round(c[1] + (target[1] - c[1]) * mid / 256),
+            round(c[2] + (target[2] - c[2]) * mid / 256),
+        )
+        if contrast_ratio(cand, background) >= ratio:
+            best = cand
+            hi = mid - 1
+        else:
+            lo = mid + 1
+    return best
+
+
 # ---------------------------------------------------------------------------
 # The spec
 # ---------------------------------------------------------------------------
@@ -121,6 +144,9 @@ class ThemeSpec:
     hist_plot_bg: RGB
     hist_plot_fg: RGB
     hist_plot_bar: RGB
+    hist_plot_red: RGB
+    hist_plot_under: RGB
+    hist_plot_over: RGB
     dialog_text: RGB
     arranger_border: RGB
     arranger_badge_bg: RGB
@@ -193,6 +219,9 @@ LIGHT_THEME = ThemeSpec(
     hist_plot_bg=(255, 255, 255),
     hist_plot_fg=(0, 0, 0),
     hist_plot_bar=(128, 128, 128),
+    hist_plot_red=(255, 0, 0),
+    hist_plot_under=(0, 0, 255),
+    hist_plot_over=(0, 255, 0),
     dialog_text=(0, 0, 0),
     arranger_border=(192, 192, 192),
     arranger_badge_bg=(192, 192, 192),
@@ -261,6 +290,9 @@ DARK_THEME = ThemeSpec(
     hist_plot_bg=(30, 31, 34),
     hist_plot_fg=(226, 228, 232),
     hist_plot_bar=(165, 170, 178),
+    hist_plot_red=(255, 118, 118),
+    hist_plot_under=(122, 178, 255),
+    hist_plot_over=(88, 232, 120),
     dialog_text=(230, 232, 236),
     arranger_border=(95, 99, 108),
     arranger_badge_bg=(68, 72, 79),
@@ -336,6 +368,10 @@ def contrast_pairs(spec: ThemeSpec) -> tuple[tuple[str, RGB, RGB], ...]:
         pairs.extend([
             ("search_prompt_fg/search_bg", s.search_prompt_fg, s.search_bg),
             ("live_active_fg/button", s.live_active_fg, s.palette_button),
+            ("hist_plot_bar/hist_plot_bg", s.hist_plot_bar, s.hist_plot_bg),
+            ("hist_plot_red/hist_plot_bg", s.hist_plot_red, s.hist_plot_bg),
+            ("hist_plot_under/hist_plot_bg", s.hist_plot_under, s.hist_plot_bg),
+            ("hist_plot_over/hist_plot_bg", s.hist_plot_over, s.hist_plot_bg),
         ])
     return tuple(pairs)
 

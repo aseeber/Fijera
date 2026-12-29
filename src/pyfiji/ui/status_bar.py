@@ -59,6 +59,7 @@ class ProgressBar(QWidget):
         super().__init__(parent)
         self.progress = None
         self.setFixedSize(progress_bar.PROGRESS_W, progress_bar.PROGRESS_H)
+        self.setAccessibleName("Progress")
 
     def paintEvent(self, _):
         qp = QPainter(self)
@@ -101,6 +102,7 @@ class SearchBar(QLineEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFont(ij_font(fsb.SEARCH_FONT_SIZE, fsb.SEARCH_FONT_FAMILIES))
+        self.setAccessibleName("Search commands")
         self.setGeometry(fsb.SEARCH_X, fsb.SEARCH_Y, fsb.SEARCH_W, fsb.SEARCH_H)
         top, left, bottom, right = fsb.SEARCH_BORDER_INSETS
         self.setTextMargins(left, top, right, bottom)
@@ -188,6 +190,7 @@ class TaskMonitor(QProgressBar):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setTextVisible(False)
+        self.setAccessibleName("Background tasks")
         self.setRange(0, 100)
         self.setValue(0)
         self.apply_theme(theme.current_theme())
@@ -208,6 +211,7 @@ class StatusBar(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(toolbar.TOOLBAR_W, fsb.STATUS_H)
+        self.setAccessibleName("Status bar")
 
         # Added first so the three right-hand widgets paint over its overhang,
         # which is what AWT's z-order does with Fiji's 870 px label.

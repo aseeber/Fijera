@@ -128,11 +128,20 @@ def test_a_default_text_roi_on_rgb_no_longer_refuses_and_draws_yellow():
 
 
 def test_an_intermediate_channel_value_still_refuses_on_the_antialiased_arm():
-    """`:1285`'s narrowing: the corners are covered, the interior is not."""
-    with pytest.raises(NotTranscribed, match="intermediate channel value"):
-        _burn(_rgb(), _label((255, 128, 0), aa=True))
-    with pytest.raises(NotTranscribed, match="intermediate channel value"):
-        _burn(_rgb(), _label((128, 128, 128), aa=True))
+    """General 24-bit RGB LCD blending (`fonts.text_blend_channel`, OpenJDK 8u322 gamma=1.4
+    MUL8) now renders arbitrary intermediate channel inks cleanly with opaque alpha."""
+    for ink in ((255, 128, 0), (128, 128, 128)):
+        out = _burn(_rgb(), _label(ink, aa=True))
+        assert (out != BG).any()
+        assert np.all((out >> 24) == 0xFF)
+    # Channel independence: orange (255, 128, 0) shares R with white, B with black, G with gray.
+    orange = _burn(_rgb(), _label((255, 128, 0), aa=True))
+    white = _burn(_rgb(), _label((255, 255, 255), aa=True))
+    black = _burn(_rgb(), _label((0, 0, 0), aa=True))
+    gray = _burn(_rgb(), _label((128, 128, 128), aa=True))
+    assert np.array_equal((orange >> 16) & 0xFF, (white >> 16) & 0xFF)
+    assert np.array_equal((orange >> 8) & 0xFF, (gray >> 8) & 0xFF)
+    assert np.array_equal(orange & 0xFF, black & 0xFF)
 
 
 def test_the_unmeasured_size_refusal_names_the_sizes_the_atlas_actually_has():

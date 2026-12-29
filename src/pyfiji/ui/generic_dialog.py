@@ -198,7 +198,8 @@ class PathLineEdit(QLineEdit):
         else:
             super().dropEvent(e)
             return
-        path = path.strip()
+        from pyfiji.ij1 import recorder
+        path = recorder.fix_path(path.strip())                   # :2011
         if not path.endswith("/") and os.path.isdir(path):       # :2012-2013
             path += "/"
         self.setText(path)                                       # :2014
@@ -288,9 +289,14 @@ class Ij1Dialog(QDialog):
             # `PathLineEdit` on the string fields, a plain one on the numeric fields —
             # the split ij1 makes by putting the `DropTarget` in `addStringField`.
             cls = PathLineEdit if cell.drop_target else QLineEdit
-            return cls(cell.text, parent)
+            field = cls(cell.text, parent)
+            field.setAccessibleName(
+                getattr(cell, "label", "") or ("Path field" if cell.drop_target else "Text field")
+            )
+            return field
         if cell.kind == "Choice":
             box = QComboBox(parent)
+            box.setAccessibleName(getattr(cell, "label", "") or "Choice")
             box.addItems(cell.items)
             box.setCurrentIndex(cell.selected)
             if cell.item_listener is not None:
@@ -303,6 +309,7 @@ class Ij1Dialog(QDialog):
             return box
         if cell.kind == "Checkbox":
             cb = QCheckBox(cell.text, parent)
+            cb.setAccessibleName(cell.text)
             cb.setChecked(cell.state)
             return cb
         if cell.kind == "RadioButton":
@@ -315,6 +322,7 @@ class Ij1Dialog(QDialog):
             # scope as the `CheckboxGroup`, because `addRadioButtonGroup` builds exactly
             # one panel per group and puts nothing else in it.
             rb = QRadioButton(cell.text, parent)
+            rb.setAccessibleName(cell.text)
             rb.setChecked(cell.state)
             return rb
         if cell.kind == "TextArea":
@@ -324,6 +332,7 @@ class Ij1Dialog(QDialog):
             # are read back with `getText()` and split on whitespace, so a rich-text
             # widget would be a document model nothing in the port can observe.
             ta = QPlainTextEdit(cell.text, parent)
+            ta.setAccessibleName(getattr(cell, "label", "") or "Text area")
             # `SCROLLBARS_NONE` is what every reachable `addTextAreas` caller asks for,
             # and `ij1/generic_dialog.add_text_areas` refuses the other three by name —
             # so these two lines are that constant and not a layout opinion. AWT also
@@ -348,6 +357,7 @@ class Ij1Dialog(QDialog):
         same three-way choice, keyed on the object instead of its text).
         """
         b = QPushButton(cell.text, parent)
+        b.setAccessibleName(cell.text.strip())
         if cell.action is not None:
             b.clicked.connect(lambda: self._caller_action(cell))
             return b
