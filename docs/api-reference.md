@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **241** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **244** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -23,7 +23,7 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 - [Spectral Unmixing, FRET & Kinetics](#spectral-unmixing-fret-kinetics) (6)
 - [Stitching & Rigid/Affine Registration](#stitching-rigidaffine-registration) (11)
 - [Optical Flow, PIV & Elastic Registration](#optical-flow-piv-elastic-registration) (7)
-- [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (5)
+- [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (8)
 - [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (16)
 - [High-Content Assay QC & Dose-Response](#high-content-assay-qc-dose-response) (6)
 - [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (6)
@@ -1363,21 +1363,45 @@ api.skeletonize_2d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray
 
 Thin a 2D binary mask to a 1-pixel-thin 8-connected boolean skeleton via Zhang-Suen.
 
+### `skeletonize_3d`
+
+```python
+api.skeletonize_3d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray
+```
+
+Thin a 3D binary volume to a 1-voxel-thin 26-connected boolean skeleton via Lee (1994).
+
 ### `analyze_skeleton`
 
 ```python
-api.analyze_skeleton(skeleton_mask: np.ndarray | ImagePlus, *, pixel_size: float = 1.0)
+api.analyze_skeleton(skeleton_mask: np.ndarray | ImagePlus, *, pixel_size: float = 1.0, voxel_size: tuple[float, float, float] | None = None)
 ```
 
-Analyze a 2D 8-connected skeleton into endpoints, junctions, trees, and branches.
+Analyze a 2D (8-connected) or 3D (26-connected) skeleton into endpoints, junctions, trees, and branches.
 
 ### `trace_filament`
 
 ```python
-api.trace_filament(image: np.ndarray | ImagePlus, start: tuple[int, int], end: tuple[int, int], *, ridge_sigma: float = 1.5, cost_power: float = 2.0) -> tuple[np.ndarray, float]
+api.trace_filament(image: np.ndarray | ImagePlus, start: tuple[int, int] | tuple[int, int, int], end: tuple[int, int] | tuple[int, int, int], *, ridge_sigma: float = 1.5, cost_power: float = 2.0, voxel_size: tuple[float, float, float] | None = None) -> tuple[np.ndarray, float]
 ```
 
-Trace an 8-connected shortest path along a bright filament using `heapq` Dijkstra.
+Trace an 8-connected (2D) or 26-connected (3D) shortest path along a bright filament.
+
+### `read_swc`
+
+```python
+api.read_swc(path: str | os.PathLike[str], *, strict: bool = True)
+```
+
+Read a standard 7-column neuromorphology `.swc` file into an `SWCReconstruction`.
+
+### `write_swc`
+
+```python
+api.write_swc(data: Any, path: str | os.PathLike[str], *, structure_type: int = 3, default_radius: float = 1.0, voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0), header: Sequence[str] | None = None) -> pathlib.Path
+```
+
+Write an `SWCReconstruction`, `SkeletonGraph`, or sequence of `SWCNode`s to `.swc`.
 
 ## Cell Segmentation, Texture & Spatial Statistics
 

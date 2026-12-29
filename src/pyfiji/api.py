@@ -335,6 +335,7 @@ __all__ = [
     "project_volume_3d",
     "quantify_stain_hscore",
     "radial_profile",
+    "read_swc",
     "reconstruct_stain_rgb",
     "record_provenance",
     "register_elastic_stack",
@@ -384,6 +385,7 @@ __all__ = [
     "show_notebook",
     "show_overlay",
     "skeletonize_2d",
+    "skeletonize_3d",
     "slice_hyperstack",
     "sphericity_3d",
     "split_channels",
@@ -416,6 +418,7 @@ __all__ = [
     "warp_flow_2d",
     "watershed_3d",
     "wavelet_denoise_2d",
+    "write_swc",
     "z_prime_factor",
 ]
 
@@ -3745,26 +3748,39 @@ def skeletonize_2d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray:
     return _skeletonize_2d(binary_mask)
 
 
+def skeletonize_3d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray:
+    """Thin a 3D binary volume to a 1-voxel-thin 26-connected boolean skeleton via Lee (1994)."""
+    from pyfiji.ext.filaments import skeletonize_3d as _skeletonize_3d
+
+    return _skeletonize_3d(binary_mask)
+
+
 def analyze_skeleton(
     skeleton_mask: np.ndarray | ImagePlus,
     *,
     pixel_size: float = 1.0,
+    voxel_size: tuple[float, float, float] | None = None,
 ):
-    """Analyze a 2D 8-connected skeleton into endpoints, junctions, trees, and branches."""
+    """Analyze a 2D (8-connected) or 3D (26-connected) skeleton into endpoints, junctions, trees, and branches."""
     from pyfiji.ext.filaments import analyze_skeleton as _analyze_skeleton
 
-    return _analyze_skeleton(skeleton_mask, pixel_size=pixel_size)
+    return _analyze_skeleton(
+        skeleton_mask,
+        pixel_size=pixel_size,
+        voxel_size=voxel_size,
+    )
 
 
 def trace_filament(
     image: np.ndarray | ImagePlus,
-    start: tuple[int, int],
-    end: tuple[int, int],
+    start: tuple[int, int] | tuple[int, int, int],
+    end: tuple[int, int] | tuple[int, int, int],
     *,
     ridge_sigma: float = 1.5,
     cost_power: float = 2.0,
+    voxel_size: tuple[float, float, float] | None = None,
 ) -> tuple[np.ndarray, float]:
-    """Trace an 8-connected shortest path along a bright filament using `heapq` Dijkstra."""
+    """Trace an 8-connected (2D) or 26-connected (3D) shortest path along a bright filament."""
     from pyfiji.ext.filaments import trace_filament as _trace_filament
 
     return _trace_filament(
@@ -3773,6 +3789,40 @@ def trace_filament(
         end,
         ridge_sigma=ridge_sigma,
         cost_power=cost_power,
+        voxel_size=voxel_size,
+    )
+
+
+def read_swc(
+    path: str | os.PathLike[str],
+    *,
+    strict: bool = True,
+):
+    """Read a standard 7-column neuromorphology `.swc` file into an `SWCReconstruction`."""
+    from pyfiji.ext.filaments import read_swc as _read_swc
+
+    return _read_swc(path, strict=strict)
+
+
+def write_swc(
+    data: Any,
+    path: str | os.PathLike[str],
+    *,
+    structure_type: int = 3,
+    default_radius: float = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    header: Sequence[str] | None = None,
+) -> pathlib.Path:
+    """Write an `SWCReconstruction`, `SkeletonGraph`, or sequence of `SWCNode`s to `.swc`."""
+    from pyfiji.ext.filaments import write_swc as _write_swc
+
+    return _write_swc(
+        data,
+        path,
+        structure_type=structure_type,
+        default_radius=default_radius,
+        voxel_size=voxel_size,
+        header=header,
     )
 
 
