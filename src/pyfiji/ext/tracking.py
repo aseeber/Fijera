@@ -16,10 +16,11 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import csv
+import importlib
 import itertools
 import math
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -621,8 +622,27 @@ def detect_spots(
 # ---------------------------------------------------------------------------
 
 
+def _scipy_linear_sum_assignment() -> Any | None:
+    try:
+        opt = importlib.import_module("scipy.optimize")
+    except ImportError:
+        return None
+    return getattr(opt, "linear_sum_assignment", None)
+
+
+def _scipy_ckdtree() -> Any | None:
+    try:
+        spatial = importlib.import_module("scipy.spatial")
+    except ImportError:
+        return None
+    return getattr(spatial, "cKDTree", None)
+
+
 def _hungarian_rectangular(cost: np.ndarray) -> np.ndarray:
     """Solve min-cost rectangular linear assignment (`n <= m`) via potentials (`O(n^2 m)`).
+
+    Uses `scipy.optimize.linear_sum_assignment` when SciPy is installed, falling back to
+    the exact pure-NumPy/Python potentials solver otherwise.
 
     Returns an integer array `assign` of length `n` mapping row `i -> column assign[i]`.
     """
@@ -631,6 +651,13 @@ def _hungarian_rectangular(cost: np.ndarray) -> np.ndarray:
         return np.empty(0, dtype=np.intp)
     if n > m:
         raise ValueError(f"Expected n <= m for rectangular LAP, got shape {cost.shape}")
+
+    lsa = _scipy_linear_sum_assignment()
+    if lsa is not None and np.all(np.isfinite(cost)):
+        row_ind, col_ind = lsa(cost)
+        assign = np.full(n, -1, dtype=np.intp)
+        assign[np.asarray(row_ind, dtype=np.intp)] = np.asarray(col_ind, dtype=np.intp)
+        return assign
 
     u = [0.0] * (n + 1)
     v = [0.0] * (m + 1)
@@ -698,6 +725,80 @@ def _spot_dist_sq(
     return dx * dx + dy * dy + dz * dz
 
 
+def _solve_gated_lap_sparse(
+    n: int,
+    m: int,
+    pairs: list[tuple[int, int, float]],
+    dummy_cost: float,
+) -> list[tuple[int, int]]:
+    """Solve gated bipartite matching on sparse valid `(row, col, cost)` pairs via components."""
+    if n == 0 or m == 0 or not pairs:
+        return []
+
+    forbidden = (n + 2) * dummy_cost + 1000.0
+    if not (math.isfinite(forbidden) and math.isfinite(forbidden * float(n + 2))):
+        raise ValueError("linking cost overflows float64; reduce max_distance or max_gap_distance")
+
+    row_adj: dict[int, list[tuple[int, float]]] = {}
+    col_adj: dict[int, list[int]] = {}
+    for i, j, c_val in pairs:
+        row_adj.setdefault(i, []).append((j, c_val))
+        col_adj.setdefault(j, []).append(i)
+
+    visited_r: set[int] = set()
+    visited_c: set[int] = set()
+    links: list[tuple[int, int]] = []
+
+    for start_r in sorted(row_adj):
+        if start_r in visited_r:
+            continue
+        comp_r: list[int] = []
+        comp_c: list[int] = []
+        stack_r = [start_r]
+        visited_r.add(start_r)
+        while stack_r:
+            r = stack_r.pop()
+            comp_r.append(r)
+            for c, _ in row_adj[r]:
+                if c not in visited_c:
+                    visited_c.add(c)
+                    comp_c.append(c)
+                    for nr in col_adj[c]:
+                        if nr not in visited_r:
+                            visited_r.add(nr)
+                            stack_r.append(nr)
+
+        if len(comp_r) == 1 and len(comp_c) == 1:
+            r0 = comp_r[0]
+            c0, d2_0 = row_adj[r0][0]
+            if d2_0 < dummy_cost:
+                links.append((r0, c0))
+            continue
+
+        comp_r.sort()
+        comp_c.sort()
+        kr = len(comp_r)
+        kc = len(comp_c)
+        c_to_local = {c: idx for idx, c in enumerate(comp_c)}
+        local_forb = (kr + 2) * dummy_cost + 1000.0
+        cost = np.full((kr, kc + kr), local_forb, dtype=np.float64)
+        valid_local = np.zeros((kr, kc), dtype=bool)
+        for lr, gr in enumerate(comp_r):
+            cost[lr, kc + lr] = dummy_cost
+            for gc, d2 in row_adj[gr]:
+                lc = c_to_local[gc]
+                cost[lr, lc] = d2
+                valid_local[lr, lc] = True
+        assign = _hungarian_rectangular(cost)
+        for lr in range(kr):
+            lc = int(assign[lr])
+            if 0 <= lc < kc and bool(valid_local[lr, lc]):
+                links.append((comp_r[lr], comp_c[lc]))
+
+    links.sort()
+    return links
+
+
 def _solve_gated_lap(
     dist_sq: np.ndarray,
     gate_sq: np.ndarray | float,
@@ -719,6 +820,19 @@ def _solve_gated_lap(
     forbidden = (n + 2) * dummy_cost + 1000.0
     if not (math.isfinite(forbidden) and math.isfinite(forbidden * float(n + 2))):
         raise ValueError("linking cost overflows float64; reduce max_distance or max_gap_distance")
+
+    if n * m > 256:
+        rows, cols = np.nonzero(valid)
+        pairs = list(
+            zip(
+                rows.tolist(),
+                cols.tolist(),
+                dist_sq[rows, cols].tolist(),
+                strict=True,
+            )
+        )
+        return _solve_gated_lap_sparse(n, m, pairs, dummy_cost)
+
     cost = np.full((n, m + n), forbidden, dtype=np.float64)
     cost[:, :m] = np.where(valid, dist_sq, forbidden)
     for i in range(n):
@@ -731,6 +845,121 @@ def _solve_gated_lap(
         if 0 <= j < m and bool(valid[i, j]):
             links.append((i, j))
     return links
+
+
+def _gated_pairs_from_coords(
+    src_xyz: np.ndarray,
+    dst_xyz: np.ndarray,
+    max_dist: float,
+    *,
+    exclude: Callable[[int, int], bool] | None = None,
+) -> list[tuple[int, int, float]] | None:
+    """Find all `(i, j, dist_sq)` pairs with `dist <= max_dist` using `cKDTree` or spatial hashing.
+
+    Returns `None` when the problem is small enough for dense evaluation or coordinates are
+    non-finite/degenerate.
+    """
+    n = int(src_xyz.shape[0])
+    m = int(dst_xyz.shape[0])
+    if n == 0 or m == 0:
+        return []
+    if not (math.isfinite(max_dist) and max_dist >= 0.0):
+        return None
+    if not (np.all(np.isfinite(src_xyz)) and np.all(np.isfinite(dst_xyz))):
+        return None
+
+    max_d_sq = max_dist * max_dist
+    ckdtree_cls = _scipy_ckdtree()
+    if ckdtree_cls is not None and n * m > 256:
+        tree_src = ckdtree_cls(src_xyz)
+        tree_dst = ckdtree_cls(dst_xyz)
+        nbr_lists = tree_src.query_ball_tree(tree_dst, r=max_dist)
+        pairs: list[tuple[int, int, float]] = []
+        for i, js in enumerate(nbr_lists):
+            if not js:
+                continue
+            sx, sy, sz = float(src_xyz[i, 0]), float(src_xyz[i, 1]), float(src_xyz[i, 2])
+            for j in js:
+                j_int = int(j)
+                if exclude is not None and exclude(i, j_int):
+                    continue
+                dx = sx - float(dst_xyz[j_int, 0])
+                dy = sy - float(dst_xyz[j_int, 1])
+                dz = sz - float(dst_xyz[j_int, 2])
+                d2 = dx * dx + dy * dy + dz * dz
+                if d2 <= max_d_sq:
+                    pairs.append((i, j_int, d2))
+        return pairs
+
+    if n * m <= 4096 or max_dist <= 0.0:
+        return None
+
+    # Pure-NumPy O(N) spatial hash grid fallback for large frames without SciPy.
+    inv_h = 1.0 / max_dist
+    max_coord_cells = max(
+        float(np.max(np.abs(dst_xyz))),
+        float(np.max(np.abs(src_xyz))),
+    ) * inv_h
+    if not math.isfinite(max_coord_cells) or max_coord_cells > 1e15:
+        return None
+    z_active = bool(np.any(src_xyz[:, 2] != dst_xyz[0, 2]) or np.any(dst_xyz[:, 2] != dst_xyz[0, 2]))
+    dst_cells = np.floor(dst_xyz * inv_h).astype(np.int64)
+    src_cells = np.floor(src_xyz * inv_h).astype(np.int64)
+    buckets: dict[tuple[int, int, int], list[int]] = {}
+    for j in range(m):
+        key = (int(dst_cells[j, 0]), int(dst_cells[j, 1]), int(dst_cells[j, 2]) if z_active else 0)
+        buckets.setdefault(key, []).append(j)
+    z_offsets = (-1, 0, 1) if z_active else (0,)
+    pairs_grid: list[tuple[int, int, float]] = []
+    for i in range(n):
+        cx = int(src_cells[i, 0])
+        cy = int(src_cells[i, 1])
+        cz = int(src_cells[i, 2]) if z_active else 0
+        sx, sy, sz = float(src_xyz[i, 0]), float(src_xyz[i, 1]), float(src_xyz[i, 2])
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                for oz in z_offsets:
+                    cand = buckets.get((cx + ox, cy + oy, cz + oz))
+                    if cand is None:
+                        continue
+                    for j in cand:
+                        if exclude is not None and exclude(i, j):
+                            continue
+                        dx = sx - float(dst_xyz[j, 0])
+                        dy = sy - float(dst_xyz[j, 1])
+                        dz = sz - float(dst_xyz[j, 2])
+                        d2 = dx * dx + dy * dy + dz * dz
+                        if d2 <= max_d_sq:
+                            pairs_grid.append((i, j, d2))
+    return pairs_grid
+
+
+def _solve_gated_lap_coords(
+    src_xyz: np.ndarray,
+    dst_xyz: np.ndarray,
+    max_dist: float,
+    dummy_cost: float,
+    *,
+    exclude: Callable[[int, int], bool] | None = None,
+) -> list[tuple[int, int]]:
+    """Solve gated LAP directly from 3D coordinates, avoiding dense O(N*M) matrices when large."""
+    pairs = _gated_pairs_from_coords(src_xyz, dst_xyz, max_dist, exclude=exclude)
+    if pairs is not None:
+        return _solve_gated_lap_sparse(
+            int(src_xyz.shape[0]),
+            int(dst_xyz.shape[0]),
+            pairs,
+            dummy_cost,
+        )
+    with np.errstate(invalid="ignore", over="ignore"):
+        diff = src_xyz[:, None, :] - dst_xyz[None, :, :]
+        d_sq = np.sum(diff * diff, axis=2)
+    if exclude is not None:
+        for i in range(src_xyz.shape[0]):
+            for j in range(dst_xyz.shape[0]):
+                if exclude(i, j):
+                    d_sq[i, j] = math.inf
+    return _solve_gated_lap(d_sq, max_dist * max_dist, dummy_cost)
 
 
 _MSD_DENSE_BIN_LIMIT = 1_000_000
@@ -1054,10 +1283,7 @@ def link_tracks(
         nxt_spots = by_frame[f + 1]
         cur_xyz = np.array([[s.x, s.y, s.z] for s in cur_spots], dtype=np.float64) * sp_scale
         nxt_xyz = np.array([[s.x, s.y, s.z] for s in nxt_spots], dtype=np.float64) * sp_scale
-        with np.errstate(invalid="ignore", over="ignore"):
-            diff = cur_xyz[:, None, :] - nxt_xyz[None, :, :]
-            d_sq = np.sum(diff * diff, axis=2)
-        links = _solve_gated_lap(d_sq, max_d_sq, dummy_cost)
+        links = _solve_gated_lap_coords(cur_xyz, nxt_xyz, max_d, dummy_cost)
         for i, j in links:
             seg_a = spot_to_seg[(f, i)]
             seg_b = spot_to_seg[(f + 1, j)]
@@ -1161,14 +1387,21 @@ def link_tracks(
                     np.array([[sp_p.x, sp_p.y, sp_p.z] for _, sp_p in cand_parents], dtype=np.float64)
                     * sp_scale
                 )
-                with np.errstate(invalid="ignore", over="ignore"):
-                    diff = c_xyz[:, None, :] - p_xyz[None, :, :]
-                    d_sq = np.sum(diff * diff, axis=2)
-                for row_i, cid in enumerate(child_tids):
-                    for col_j, (ptid, _) in enumerate(cand_parents):
-                        if cid == ptid:
-                            d_sq[row_i, col_j] = math.inf
-                links = _solve_gated_lap(d_sq, split_sq, split_sq + 1.0)
+                def _excl_split(
+                    r_i: int,
+                    c_j: int,
+                    _ct: list[int] = child_tids,
+                    _cp: list[tuple[int, Spot]] = cand_parents,
+                ) -> bool:
+                    return _ct[r_i] == _cp[c_j][0]
+
+                links = _solve_gated_lap_coords(
+                    c_xyz,
+                    p_xyz,
+                    max_sd,
+                    split_sq + 1.0,
+                    exclude=_excl_split,
+                )
                 for row_i, col_j in links:
                     cid = child_tids[row_i]
                     ptid = cand_parents[col_j][0]
@@ -1198,14 +1431,21 @@ def link_tracks(
                     np.array([[sp_t.x, sp_t.y, sp_t.z] for _, sp_t in cand_targets], dtype=np.float64)
                     * sp_scale
                 )
-                with np.errstate(invalid="ignore", over="ignore"):
-                    diff = m_xyz[:, None, :] - t_xyz[None, :, :]
-                    d_sq = np.sum(diff * diff, axis=2)
-                for row_i, mid in enumerate(merge_tids):
-                    for col_j, (ttid, _) in enumerate(cand_targets):
-                        if mid == ttid:
-                            d_sq[row_i, col_j] = math.inf
-                links = _solve_gated_lap(d_sq, merge_sq, merge_sq + 1.0)
+                def _excl_merge(
+                    r_i: int,
+                    c_j: int,
+                    _mt: list[int] = merge_tids,
+                    _ct: list[tuple[int, Spot]] = cand_targets,
+                ) -> bool:
+                    return _mt[r_i] == _ct[c_j][0]
+
+                links = _solve_gated_lap_coords(
+                    m_xyz,
+                    t_xyz,
+                    max_md,
+                    merge_sq + 1.0,
+                    exclude=_excl_merge,
+                )
                 for row_i, col_j in links:
                     mid = merge_tids[row_i]
                     ttid = cand_targets[col_j][0]

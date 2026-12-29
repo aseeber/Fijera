@@ -367,6 +367,65 @@ def extract_pixel_features_2d(
     return stack, tuple(names)
 
 
+def _eigvalsh_sym3x3(
+    a00: np.ndarray,
+    a11: np.ndarray,
+    a22: np.ndarray,
+    a01: np.ndarray,
+    a02: np.ndarray,
+    a12: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Closed-form Cardano/Smith eigenvalues `(lam_min, lam_mid, lam_max)` of 3x3 symmetric arrays."""
+    a00_f = np.asarray(a00, dtype=np.float64)
+    a11_f = np.asarray(a11, dtype=np.float64)
+    a22_f = np.asarray(a22, dtype=np.float64)
+    a01_f = np.asarray(a01, dtype=np.float64)
+    a02_f = np.asarray(a02, dtype=np.float64)
+    a12_f = np.asarray(a12, dtype=np.float64)
+
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        p1 = a01_f * a01_f + a02_f * a02_f + a12_f * a12_f
+        trace = a00_f + a11_f + a22_f
+        q = trace * (1.0 / 3.0)
+        d00 = a00_f - q
+        d11 = a11_f - q
+        d22 = a22_f - q
+        p2 = d00 * d00 + d11 * d11 + d22 * d22 + 2.0 * p1
+        p = np.sqrt(np.maximum(p2 * (1.0 / 6.0), 0.0))
+
+        scale2 = a00_f * a00_f + a11_f * a11_f + a22_f * a22_f
+        is_diag = (p1 <= 1e-30 * scale2) | (p <= 1e-300)
+
+        inv_p = 1.0 / np.where(is_diag, 1.0, p)
+        b00 = d00 * inv_p
+        b11 = d11 * inv_p
+        b22 = d22 * inv_p
+        b01 = a01_f * inv_p
+        b02 = a02_f * inv_p
+        b12 = a12_f * inv_p
+
+        det_b = (
+            b00 * (b11 * b22 - b12 * b12)
+            - b01 * (b01 * b22 - b12 * b02)
+            + b02 * (b01 * b12 - b11 * b02)
+        )
+        r = np.clip(0.5 * det_b, -1.0, 1.0)
+        phi = np.arccos(r) * (1.0 / 3.0)
+
+        eig_max = q + 2.0 * p * np.cos(phi)
+        eig_min = q + 2.0 * p * np.cos(phi + (2.0 * math.pi / 3.0))
+        eig_mid = trace - eig_min - eig_max
+
+        diag_min = np.minimum(np.minimum(a00_f, a11_f), a22_f)
+        diag_max = np.maximum(np.maximum(a00_f, a11_f), a22_f)
+        diag_mid = trace - diag_min - diag_max
+
+        lam_min = np.where(is_diag, diag_min, eig_min)
+        lam_mid = np.where(is_diag, diag_mid, eig_mid)
+        lam_max = np.where(is_diag, diag_max, eig_max)
+    return lam_min, lam_mid, lam_max
+
+
 def extract_pixel_features_3d(
     volume: ImagePlus | np.ndarray,
     *,
@@ -387,7 +446,6 @@ def extract_pixel_features_3d(
     depth, height, width = vol.shape
     if depth < 1 or height < 1 or width < 1:
         raise ValueError(f"Volume dimensions must be >= 1; got {vol.shape}")
-    n_vox = depth * height * width
 
     vols: list[np.ndarray] = []
     names: list[str] = []
@@ -429,19 +487,9 @@ def extract_pixel_features_3d(
                 hzy = s2 * _central_diff_axis(_central_diff_axis(g_s, 1), 0)
                 hzx = s2 * _central_diff_axis(_central_diff_axis(g_s, 2), 0)
                 hyx = s2 * _central_diff_axis(_central_diff_axis(g_s, 2), 1)
-                mats = np.empty((n_vox, 3, 3), dtype=np.float64)
-                mats[:, 0, 0] = hzz.ravel()
-                mats[:, 1, 1] = hyy.ravel()
-                mats[:, 2, 2] = hxx.ravel()
-                mats[:, 0, 1] = hzy.ravel()
-                mats[:, 1, 0] = mats[:, 0, 1]
-                mats[:, 0, 2] = hzx.ravel()
-                mats[:, 2, 0] = mats[:, 0, 2]
-                mats[:, 1, 2] = hyx.ravel()
-                mats[:, 2, 1] = mats[:, 1, 2]
-                eigs = np.linalg.eigvalsh(mats)[:, ::-1]
-                for idx_l in range(3):
-                    vols.append(eigs[:, idx_l].reshape(depth, height, width).astype(np.float32))
+                lam_min, lam_mid, lam_max = _eigvalsh_sym3x3(hzz, hyy, hxx, hzy, hzx, hyx)
+                for idx_l, lam in enumerate((lam_max, lam_mid, lam_min)):
+                    vols.append(lam.astype(np.float32))
                     names.append(f"hessian_l{idx_l + 1}_s{s_tag}")
             elif feat_name == "structure":
                 if grad_xyz is None:
@@ -459,19 +507,7 @@ def extract_pixel_features_3d(
                 jzx = _gaussian_blur_nd(gz * gx, rho)
                 jyx = _gaussian_blur_nd(gy * gx, rho)
                 energy = jzz + jyy + jxx
-                jmats = np.empty((n_vox, 3, 3), dtype=np.float64)
-                jmats[:, 0, 0] = jzz.ravel()
-                jmats[:, 1, 1] = jyy.ravel()
-                jmats[:, 2, 2] = jxx.ravel()
-                jmats[:, 0, 1] = jzy.ravel()
-                jmats[:, 1, 0] = jmats[:, 0, 1]
-                jmats[:, 0, 2] = jzx.ravel()
-                jmats[:, 2, 0] = jmats[:, 0, 2]
-                jmats[:, 1, 2] = jyx.ravel()
-                jmats[:, 2, 1] = jmats[:, 1, 2]
-                mu = np.linalg.eigvalsh(jmats)
-                mu1 = mu[:, 2].reshape(depth, height, width)
-                mu3 = mu[:, 0].reshape(depth, height, width)
+                mu3, _mu2, mu1 = _eigvalsh_sym3x3(jzz, jyy, jxx, jzy, jzx, jyx)
                 coherency = np.where(energy > 0.0, (mu1 - mu3) / (energy + 1e-12), 0.0)
                 vols.append(energy.astype(np.float32))
                 names.append(f"structure_energy_s{s_tag}")

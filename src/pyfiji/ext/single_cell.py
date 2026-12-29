@@ -18,6 +18,8 @@ optional `pandas` and `anndata` are lazy-imported only when requested):
 """
 from __future__ import annotations
 
+import importlib
+import itertools
 import math
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -606,15 +608,10 @@ def _object_centroids_and_sizes(lbl: np.ndarray) -> tuple[np.ndarray, np.ndarray
     return uniq.astype(np.int64), sizes, centroids
 
 
-def _pairwise_nn_distances(src_pts: np.ndarray, dst_pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Compute nearest-neighbor `(min_dists, nn_indices)` from `src_pts` to `dst_pts`."""
+def _pairwise_nn_brute(src_pts: np.ndarray, dst_pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Tiled exact brute-force nearest-neighbor distances `(min_dists, nn_indices)`."""
     n_src = int(src_pts.shape[0])
     n_dst = int(dst_pts.shape[0])
-    if n_src == 0:
-        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.int64)
-    if n_dst == 0:
-        return np.full(n_src, math.inf, dtype=np.float64), np.full(n_src, -1, dtype=np.int64)
-
     best_d2 = np.full(n_src, np.inf, dtype=np.float64)
     best_idx = np.full(n_src, -1, dtype=np.int64)
     tile = 256
@@ -630,8 +627,141 @@ def _pairwise_nn_distances(src_pts: np.ndarray, dst_pts: np.ndarray) -> tuple[np
             better = loc_d2 < best_d2[i0:i1]
             best_d2[i0:i1] = np.where(better, loc_d2, best_d2[i0:i1])
             best_idx[i0:i1] = np.where(better, j0 + loc_idx, best_idx[i0:i1])
+    return np.sqrt(np.maximum(best_d2, 0.0)), best_idx
+
+
+def _pairwise_nn_grid(src_pts: np.ndarray, dst_pts: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """Pure-NumPy O(N) exact Euclidean NN search for 2D/3D point clouds via uniform grid hashing."""
+    n_src, ndim = src_pts.shape
+    n_dst = int(dst_pts.shape[0])
+    if ndim not in (2, 3):
+        return None
+    lo = np.min(dst_pts, axis=0)
+    hi = np.max(dst_pts, axis=0)
+    span = hi - lo
+    active_axes = span > 0.0
+    d_act = int(np.sum(active_axes))
+    if d_act == 0:
+        diff = src_pts - dst_pts[0:1]
+        return np.sqrt(np.sum(diff * diff, axis=1)), np.zeros(n_src, dtype=np.int64)
+
+    vol = float(np.prod(span[active_axes]))
+    h = (4.0 * vol / float(max(n_dst, 1))) ** (1.0 / float(d_act))
+    if not (math.isfinite(h) and h > 0.0):
+        return None
+    if float(np.max(span)) / h > 1e6:
+        return None
+
+    inv_h = 1.0 / h
+    g_shape = np.where(active_axes, np.floor(span * inv_h).astype(np.int64) + 1, 1)
+    total_cells = 1
+    for g in g_shape.tolist():
+        total_cells *= int(g)
+        if total_cells > 10**14:
+            return None
+
+    strides = np.ones(ndim, dtype=np.int64)
+    for ax in range(1, ndim):
+        strides[ax] = strides[ax - 1] * g_shape[ax - 1]
+
+    dst_cell = np.where(active_axes, np.floor((dst_pts - lo) * inv_h).astype(np.int64), 0)
+    dst_cell = np.clip(dst_cell, 0, g_shape - 1)
+    dst_keys = dst_cell @ strides
+    order = np.argsort(dst_keys, kind="stable")
+    sorted_keys = dst_keys[order]
+    uniq_keys, starts, counts = np.unique(sorted_keys, return_index=True, return_counts=True)
+    if int(np.max(counts)) > max(64, n_dst // 4):
+        return None
+
+    best_d2 = np.full(n_src, np.inf, dtype=np.float64)
+    best_idx = np.full(n_src, -1, dtype=np.int64)
+
+    src_cell_raw = np.where(active_axes, np.floor((src_pts - lo) * inv_h).astype(np.int64), 0)
+    in_search_box = np.all((src_cell_raw >= -2) & (src_cell_raw <= g_shape + 1), axis=1)
+
+    axis_ranges_1 = [(-1, 0, 1) if bool(active_axes[a]) else (0,) for a in range(ndim)]
+    axis_ranges_2 = [(-2, -1, 0, 1, 2) if bool(active_axes[a]) else (0,) for a in range(ndim)]
+    offsets_1 = list(itertools.product(*axis_ranges_1))
+    offsets_2 = [off for off in itertools.product(*axis_ranges_2) if max(abs(v) for v in off) == 2]
+
+    def _scan_shell(q_indices: np.ndarray, offsets: list[tuple[int, ...]]) -> None:
+        if q_indices.size == 0:
+            return
+        q_cells = src_cell_raw[q_indices]
+        n_uniq = int(uniq_keys.size)
+        for off in offsets:
+            nb = q_cells + np.asarray(off, dtype=np.int64)
+            in_b = np.all((nb >= 0) & (nb < g_shape), axis=1)
+            if not np.any(in_b):
+                continue
+            q_in = q_indices[in_b]
+            nb_keys = nb[in_b] @ strides
+            pos = np.searchsorted(uniq_keys, nb_keys)
+            pos_safe = np.minimum(pos, n_uniq - 1)
+            hit = (pos < n_uniq) & (uniq_keys[pos_safe] == nb_keys)
+            if not np.any(hit):
+                continue
+            q_hit = q_in[hit]
+            p_hit = pos_safe[hit]
+            c_starts = starts[p_hit]
+            c_counts = counts[p_hit]
+            max_cnt = int(np.max(c_counts))
+            for slot in range(max_cnt):
+                m_slot = slot < c_counts
+                qs = q_hit[m_slot]
+                cand = order[c_starts[m_slot] + slot]
+                diff = src_pts[qs] - dst_pts[cand]
+                d2 = np.sum(diff * diff, axis=1)
+                cur_d2 = best_d2[qs]
+                cur_idx = best_idx[qs]
+                better = (d2 < cur_d2) | ((d2 == cur_d2) & (cand < cur_idx))
+                if np.any(better):
+                    upd_q = qs[better]
+                    best_d2[upd_q] = d2[better]
+                    best_idx[upd_q] = cand[better]
+
+    active_q = np.nonzero(in_search_box)[0]
+    _scan_shell(active_q, offsets_1)
+
+    # Strict `< (R * h)^2` guarantees no point outside the searched `(2R+1)^d` box can be closer.
+    need_r2 = active_q[best_d2[active_q] >= (h * h)]
+    _scan_shell(need_r2, offsets_2)
+
+    # Remaining outliers (outside search box or `best_d2 >= (2*h)^2`) fall back to exact brute force.
+    unresolved = np.nonzero((~in_search_box) | (best_d2 >= (4.0 * h * h)))[0]
+    if unresolved.size > 0:
+        u_dists, u_idx = _pairwise_nn_brute(src_pts[unresolved], dst_pts)
+        best_d2[unresolved] = u_dists * u_dists
+        best_idx[unresolved] = u_idx
 
     return np.sqrt(np.maximum(best_d2, 0.0)), best_idx
+
+
+def _pairwise_nn_distances(src_pts: np.ndarray, dst_pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Compute nearest-neighbor `(min_dists, nn_indices)` from `src_pts` to `dst_pts`."""
+    n_src = int(src_pts.shape[0])
+    n_dst = int(dst_pts.shape[0])
+    if n_src == 0:
+        return np.empty(0, dtype=np.float64), np.empty(0, dtype=np.int64)
+    if n_dst == 0:
+        return np.full(n_src, math.inf, dtype=np.float64), np.full(n_src, -1, dtype=np.int64)
+
+    if n_src * n_dst > 256 and np.all(np.isfinite(src_pts)) and np.all(np.isfinite(dst_pts)):
+        try:
+            spatial = importlib.import_module("scipy.spatial")
+            ckdtree_cls = getattr(spatial, "cKDTree", None)
+        except ImportError:
+            ckdtree_cls = None
+        if ckdtree_cls is not None:
+            dists, idxs = ckdtree_cls(dst_pts).query(src_pts, k=1)
+            return np.asarray(dists, dtype=np.float64), np.asarray(idxs, dtype=np.int64)
+
+        if n_src * n_dst > 4096:
+            grid_res = _pairwise_nn_grid(src_pts, dst_pts)
+            if grid_res is not None:
+                return grid_res
+
+    return _pairwise_nn_brute(src_pts, dst_pts)
 
 
 def object_colocalize(

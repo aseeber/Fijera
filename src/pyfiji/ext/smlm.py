@@ -334,6 +334,250 @@ def _clamp_theta(
     return out
 
 
+def _clamp_theta_batch(
+    theta: np.ndarray,
+    w: int,
+    h: int,
+    max_sigma: float,
+    allow_negative_bg: bool,
+) -> np.ndarray:
+    out = theta.copy()
+    out[:, 0] = np.clip(out[:, 0], 0.0, float(w) - 1e-6)
+    out[:, 1] = np.clip(out[:, 1], 0.0, float(h) - 1e-6)
+    out[:, 2] = np.maximum(out[:, 2], 1e-6)
+    if not allow_negative_bg:
+        out[:, 3] = np.maximum(out[:, 3], 0.0)
+    out[:, 4] = np.clip(out[:, 4], 0.3, max_sigma)
+    out[:, 5] = np.clip(out[:, 5], 0.3, max_sigma)
+    return out
+
+
+def _estimate_patch_init_batch(
+    patches: np.ndarray,
+    initial_sigma: float,
+    max_sigma: float,
+    allow_negative_bg: bool,
+) -> np.ndarray:
+    """Vectorized initial `(x0, y0, photons, background, sx, sy)` for `(N, H, W)` photon patches."""
+    n, h, w = patches.shape
+    if h >= 3 and w >= 3:
+        border = np.concatenate(
+            [patches[:, 0, :], patches[:, -1, :], patches[:, 1:-1, 0], patches[:, 1:-1, -1]],
+            axis=1,
+        )
+        bg = np.median(border, axis=1)
+    else:
+        bg = np.min(patches, axis=(1, 2))
+
+    net = np.maximum(patches - bg[:, None, None], 0.0)
+    flat_idx = np.argmax(net.reshape(n, -1), axis=1)
+    py = flat_idx // w
+    px = flat_idx % w
+
+    yy_grid, xx_grid = np.mgrid[0:h, 0:w]
+    win = (
+        (np.abs(yy_grid[None, :, :] - py[:, None, None]) <= 2)
+        & (np.abs(xx_grid[None, :, :] - px[:, None, None]) <= 2)
+    )
+    sub = np.where(win, net, 0.0)
+    sub_sum = np.sum(sub, axis=(1, 2))
+    has_sub = sub_sum > 0.0
+    safe_sum = np.where(has_sub, sub_sum, 1.0)
+    x0 = np.where(
+        has_sub,
+        np.sum(sub * xx_grid[None, :, :], axis=(1, 2)) / safe_sum,
+        px.astype(np.float64),
+    )
+    y0 = np.where(
+        has_sub,
+        np.sum(sub * yy_grid[None, :, :], axis=(1, 2)) / safe_sum,
+        py.astype(np.float64),
+    )
+    n_tot = np.maximum(np.sum(net, axis=(1, 2)), 1.0)
+    bg = np.maximum(bg, 0.0)
+
+    theta = np.empty((n, 6), dtype=np.float64)
+    theta[:, 0] = x0
+    theta[:, 1] = y0
+    theta[:, 2] = n_tot
+    theta[:, 3] = bg
+    theta[:, 4] = float(initial_sigma)
+    theta[:, 5] = float(initial_sigma)
+    return _clamp_theta_batch(theta, w, h, max_sigma, allow_negative_bg)
+
+
+def _eval_gaussian_and_jac_batch(
+    xx: np.ndarray,
+    yy: np.ndarray,
+    theta: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Evaluate batched 2D Gaussian models `(K, M)` and Jacobians `(K, M, 6)`."""
+    k = theta.shape[0]
+    m = xx.size
+    dx = xx[None, :] - theta[:, 0:1]
+    dy = yy[None, :] - theta[:, 1:2]
+    photons = theta[:, 2:3]
+    bg = theta[:, 3:4]
+    sx = theta[:, 4:5]
+    sy = theta[:, 5:6]
+    ux = dx / sx
+    uy = dy / sy
+    gauss = (1.0 / (2.0 * math.pi * sx * sy)) * np.exp(-0.5 * (ux * ux + uy * uy))
+    sig = photons * gauss
+    model = bg + sig
+
+    jac = np.empty((k, m, 6), dtype=np.float64)
+    jac[:, :, 0] = sig * (dx / (sx * sx))
+    jac[:, :, 1] = sig * (dy / (sy * sy))
+    jac[:, :, 2] = gauss
+    jac[:, :, 3] = 1.0
+    jac[:, :, 4] = sig * ((ux * ux - 1.0) / sx)
+    jac[:, :, 5] = sig * ((uy * uy - 1.0) / sy)
+    return model, jac
+
+
+def _fit_lm_2d_batch(
+    patches: np.ndarray,
+    initial_sigma: float,
+    method: str,
+    max_iter: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Batched vectorized LM fitter for `(N, H, W)` uniform-shape photon patches.
+
+    Returns `(theta_arr (N, 6), chi2_red (N,), singular_mask (N,))`.
+    """
+    n, h, w = patches.shape
+    yy_grid, xx_grid = np.mgrid[0:h, 0:w]
+    xx = xx_grid.ravel().astype(np.float64)
+    yy = yy_grid.ravel().astype(np.float64)
+    y_obs = patches.reshape(n, h * w).astype(np.float64, copy=False)
+    y_pos = np.maximum(y_obs, 0.0)
+
+    max_sigma = max(float(max(h, w)), 5.0 * float(initial_sigma))
+    allow_neg_bg = method == "lsq"
+    theta = _estimate_patch_init_batch(patches, initial_sigma, max_sigma, allow_neg_bg)
+
+    if method == "wlsq":
+        w_fixed = 1.0 / np.maximum(y_obs, 1.0)
+    else:
+        w_fixed = np.ones_like(y_obs)
+
+    def _objective_batch(th: np.ndarray, idx: np.ndarray) -> np.ndarray:
+        m_val, _ = _eval_gaussian_and_jac_batch(xx, yy, th)
+        if method == "mle":
+            m_safe = np.maximum(m_val, 1e-9)
+            yp = y_pos[idx]
+            pos = yp > 0.0
+            dev = np.where(
+                pos,
+                m_safe - yp - yp * np.log(m_safe / np.maximum(yp, 1e-12)),
+                m_safe,
+            )
+            return 2.0 * np.sum(dev, axis=1)
+        res = m_val - y_obs[idx]
+        return 0.5 * np.sum(w_fixed[idx] * res * res, axis=1)
+
+    all_idx = np.arange(n, dtype=np.intp)
+    cur_obj = _objective_batch(theta, all_idx)
+    lam = np.full(n, 1e-3, dtype=np.float64)
+    active = all_idx.copy()
+    diag_idx = np.arange(6)
+
+    for _ in range(max_iter):
+        if active.size == 0:
+            break
+        model, jac = _eval_gaussian_and_jac_batch(xx, yy, theta[active])
+        if method == "mle":
+            m_safe = np.maximum(model, 1e-9)
+            weights = 1.0 / m_safe
+            res = m_safe - y_pos[active]
+        else:
+            weights = w_fixed[active]
+            res = model - y_obs[active]
+
+        jw = jac * weights[:, :, None]
+        hess = np.einsum("kmi,kmj->kij", jac, jw)
+        grad = np.einsum("kmi,km->ki", jw, res)
+        diag_h = np.maximum(np.diagonal(hess, axis1=1, axis2=2), 1e-6)
+
+        k_act = active.size
+        still_active = np.zeros(k_act, dtype=bool)
+        pend = np.arange(k_act, dtype=np.intp)
+
+        for _attempt in range(12):
+            if pend.size == 0:
+                break
+            g_idx = active[pend]
+            lhs = hess[pend].copy()
+            lhs[:, diag_idx, diag_idx] += lam[g_idx, None] * diag_h[pend]
+            rhs = grad[pend]
+            try:
+                step = -np.linalg.solve(lhs, rhs[:, :, None])[:, :, 0]
+            except np.linalg.LinAlgError:
+                step = np.full((pend.size, 6), np.nan, dtype=np.float64)
+                for loc_i in range(pend.size):
+                    try:
+                        step[loc_i] = -np.linalg.solve(lhs[loc_i], rhs[loc_i])
+                    except np.linalg.LinAlgError:
+                        pass
+
+            finite = np.all(np.isfinite(step), axis=1)
+            safe_step = np.where(finite[:, None], step, 0.0)
+            cand = _clamp_theta_batch(theta[g_idx] + safe_step, w, h, max_sigma, allow_neg_bg)
+            cand_obj = _objective_batch(cand, g_idx)
+            improved = finite & (cand_obj < cur_obj[g_idx])
+
+            if np.any(improved):
+                imp_pend = pend[improved]
+                imp_g = g_idx[improved]
+                imp_cand = cand[improved]
+                imp_obj = cand_obj[improved]
+                old_obj = cur_obj[imp_g]
+                rel_imp = (old_obj - imp_obj) / np.maximum(old_obj, 1.0)
+                step_norm = np.max(np.abs(imp_cand - theta[imp_g]), axis=1)
+                theta[imp_g] = imp_cand
+                cur_obj[imp_g] = imp_obj
+                lam[imp_g] = np.maximum(lam[imp_g] * 0.3, 1e-9)
+                converged = (step_norm < 1e-6) | (rel_imp < 1e-9)
+                still_active[imp_pend] = ~converged
+
+            rejected = ~improved
+            if np.any(rejected):
+                rej_g = g_idx[rejected]
+                lam[rej_g] = np.minimum(lam[rej_g] * 10.0, 1e12)
+                pend = pend[rejected]
+            else:
+                pend = np.empty(0, dtype=np.intp)
+
+        active = active[still_active]
+
+    # Final chi2_red and batched J^T J identifiability check
+    model_final, _ = _eval_gaussian_and_jac_batch(xx, yy, theta)
+    dof = float(max(h * w - 6, 1))
+    chi2_red = np.sum(((y_obs - model_final) ** 2) / np.maximum(model_final, 1.0), axis=1) / dof
+
+    theta_id = theta.copy()
+    theta_id[:, 2] = np.maximum(theta_id[:, 2], 1e-6)
+    theta_id[:, 3] = np.maximum(theta_id[:, 3], 0.0)
+    theta_id[:, 4] = np.maximum(theta_id[:, 4], 1e-3)
+    theta_id[:, 5] = np.maximum(theta_id[:, 5], 1e-3)
+    _, jac_id = _eval_gaussian_and_jac_batch(xx, yy, theta_id)
+    jtj = np.einsum("nmi,nmj->nij", jac_id, jac_id)
+    try:
+        conds = np.linalg.cond(jtj)
+        singular = (~np.isfinite(conds)) | (conds > 1e12)
+    except np.linalg.LinAlgError:
+        singular = np.ones(n, dtype=bool)
+        for i in range(n):
+            try:
+                c_val = float(np.linalg.cond(jtj[i]))
+                singular[i] = (not math.isfinite(c_val)) or (c_val > 1e12)
+            except np.linalg.LinAlgError:
+                singular[i] = True
+
+    return theta, chi2_red, singular
+
+
 def _fit_lm_2d(
     img: np.ndarray,
     initial_sigma: float,
@@ -709,7 +953,7 @@ def _localize_frame(
 
     min_sep_sq = max(1.0, float(sigma_psf)) ** 2
     kept_peaks: list[tuple[int, int]] = []
-    emitters: list[Emitter] = []
+    boxes: list[tuple[int, int, int, int]] = []
 
     for _resp, cy, cx in candidates:
         too_close = False
@@ -733,32 +977,80 @@ def _localize_frame(
         if x1 - x0 < 3:
             x0 = max(0, min(w - 3, x0))
             x1 = x0 + 3
+        boxes.append((y0, y1, x0, x1))
 
-        patch = frame_arr[y0:y1, x0:x1]
-        em = fit_gaussian_emitter_2d(
-            patch,
-            initial_sigma=sigma_psf,
-            method=method,
-            pixel_size=pixel_size,
-            gain=gain,
-            offset=offset,
-            frame=frame_idx,
-        )
-        emitters.append(
-            Emitter(
+    emitters: list[Emitter] = []
+    by_shape: dict[tuple[int, int], list[tuple[int, int, int, int]]] = {}
+    for box in boxes:
+        y0, y1, x0, x1 = box
+        by_shape.setdefault((y1 - y0, x1 - x0), []).append(box)
+
+    for (ph, pw), shape_boxes in by_shape.items():
+        if method in ("lsq", "wlsq", "mle") and len(shape_boxes) >= 2:
+            patches = np.empty((len(shape_boxes), ph, pw), dtype=np.float64)
+            for idx_b, (y0, y1, x0, x1) in enumerate(shape_boxes):
+                patches[idx_b] = phot_img[y0:y1, x0:x1]
+            if np.all(np.isfinite(patches)):
+                theta_b, chi2_b, singular_b = _fit_lm_2d_batch(patches, sigma_psf, method, 30)
+                for idx_b, (y0, _y1, x0, _x1) in enumerate(shape_boxes):
+                    x_loc = float(theta_b[idx_b, 0])
+                    y_loc = float(theta_b[idx_b, 1])
+                    photons = float(theta_b[idx_b, 2])
+                    bg = float(theta_b[idx_b, 3])
+                    sx = float(theta_b[idx_b, 4])
+                    sy = float(theta_b[idx_b, 5])
+                    chi2_red = float(chi2_b[idx_b])
+                    if bool(singular_b[idx_b]):
+                        uncertainty = float("inf")
+                    else:
+                        uncertainty = _compute_crlb_uncertainty(
+                            photons, bg, sx, sy, pixel_size, method=method
+                        )
+                    peak_amp = photons / (2.0 * math.pi * sx * sy)
+                    snr = peak_amp / math.sqrt(max(bg, 1.0))
+                    emitters.append(
+                        Emitter(
+                            frame=frame_idx,
+                            x=float(x0) + x_loc,
+                            y=float(y0) + y_loc,
+                            photons=photons,
+                            background=bg,
+                            sigma_x=sx,
+                            sigma_y=sy,
+                            uncertainty_xy=float(uncertainty),
+                            snr=float(snr),
+                            chi_squared=chi2_red,
+                            detections=1,
+                        )
+                    )
+                continue
+
+        for y0, y1, x0, x1 in shape_boxes:
+            patch = frame_arr[y0:y1, x0:x1]
+            em = fit_gaussian_emitter_2d(
+                patch,
+                initial_sigma=sigma_psf,
+                method=method,
+                pixel_size=pixel_size,
+                gain=gain,
+                offset=offset,
                 frame=frame_idx,
-                x=float(x0) + em.x,
-                y=float(y0) + em.y,
-                photons=em.photons,
-                background=em.background,
-                sigma_x=em.sigma_x,
-                sigma_y=em.sigma_y,
-                uncertainty_xy=em.uncertainty_xy,
-                snr=em.snr,
-                chi_squared=em.chi_squared,
-                detections=1,
             )
-        )
+            emitters.append(
+                Emitter(
+                    frame=frame_idx,
+                    x=float(x0) + em.x,
+                    y=float(y0) + em.y,
+                    photons=em.photons,
+                    background=em.background,
+                    sigma_x=em.sigma_x,
+                    sigma_y=em.sigma_y,
+                    uncertainty_xy=em.uncertainty_xy,
+                    snr=em.snr,
+                    chi_squared=em.chi_squared,
+                    detections=1,
+                )
+            )
 
     emitters.sort(key=lambda e: (e.frame, e.y, e.x))
     return emitters

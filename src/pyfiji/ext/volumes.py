@@ -2929,6 +2929,11 @@ class _TiledPlaneSink:
         shape5d: tuple[int, int, int, int, int],
         is_rgb: bool,
         out_dtype: np.dtype | None,
+        zarr_format: int = 2,
+        pyramid_levels: int = 1,
+        downsample_mode: str = "mean",
+        chunks: tuple[int, ...] | None = None,
+        shards: tuple[int, ...] | None = None,
     ) -> None:
         self._out_path = out_path
         self._sink_kind = sink_kind
@@ -2936,6 +2941,11 @@ class _TiledPlaneSink:
         self._shape5d = shape5d
         self._is_rgb = is_rgb
         self._out_dtype = out_dtype
+        self._zarr_format = int(zarr_format)
+        self._pyramid_levels = int(pyramid_levels)
+        self._downsample_mode = str(downsample_mode)
+        self._zarr_chunks_req = chunks
+        self._zarr_shards_req = shards
         self._storage_dtype: np.dtype | None = None
         self._image_type: int | None = None
         self._meta_imp: ImagePlus | None = None
@@ -2948,7 +2958,13 @@ class _TiledPlaneSink:
         self._zarr_staged_path: pathlib.Path | None = None
         self._zarr_root: Any = None
         self._zarr_arr: Any = None
+        self._zarr_level_arrays: list[Any] = []
+        self._zarr_level_specs: list[tuple[int, int, int]] = []
         self._zarr_axes: list[str] = []
+        self._zarr_target_dtype: np.dtype | None = None
+        self._zarr_buf_z: int = 1
+        self._zarr_slab_key: tuple[int, int] | None = None
+        self._zarr_slab_bufs: dict[tuple[int, int], np.ndarray] = {}
         self._zarr_is_external: bool = False
         self._ch_mins: list[float] = []
         self._ch_maxs: list[float] = []
@@ -3062,7 +3078,7 @@ class _TiledPlaneSink:
             )
             return
 
-        # Zarr sink (OME-NGFF v0.4 / Zarr v2)
+        # Zarr sink (OME-NGFF v0.4 / Zarr v2 or OME-NGFF v0.5 / Zarr v3, optional pyramids & shards)
         import importlib
 
         from pyfiji.ext import zarr_writer
@@ -3070,7 +3086,17 @@ class _TiledPlaneSink:
         axes_names, base_shape = zarr_writer._resolve_axes(meta_imp)
         self._zarr_axes = axes_names
         target_dtype = zarr_writer._target_dtype_for_image_type(image_type, storage_dtype)
-        chunks = zarr_writer._default_chunks(base_shape, axes_names)
+        self._zarr_target_dtype = target_dtype
+        if self._zarr_chunks_req is not None:
+            zarr_writer._clamp_chunks(self._zarr_chunks_req, base_shape)
+        validated_shards = zarr_writer._validate_shards(
+            self._zarr_shards_req,
+            self._zarr_chunks_req,
+            base_shape,
+            self._zarr_format,
+        )
+        level_specs = zarr_writer._pyramid_level_shapes(h, w, self._pyramid_levels)
+        self._zarr_level_specs = level_specs
 
         self._zarr_staging_dir = pathlib.Path(
             tempfile.mkdtemp(dir=self._out_path.parent, prefix=zarr_writer._STAGING_PREFIX)
@@ -3079,33 +3105,92 @@ class _TiledPlaneSink:
 
         zarr_mod: Any = None
         try:
-            zarr_mod = importlib.import_module("zarr")
+            cand_mod = importlib.import_module("zarr")
         except ImportError:
-            zarr_mod = None
+            cand_mod = None
+        if (
+            cand_mod is not None
+            and validated_shards is None
+            and (self._zarr_format == 2 or zarr_writer._zarr_supports_v3(cand_mod))
+        ):
+            zarr_mod = cand_mod
 
+        dim_names = axes_names if self._zarr_format == 3 else None
+        self._zarr_level_arrays = []
+        lvl0_unit_shape: tuple[int, ...] | None = None
         if zarr_mod is not None:
             self._zarr_is_external = True
             self._zarr_root = zarr_writer._open_zarr_group(
-                zarr_mod, self._zarr_staged_path, overwrite=True, zarr_format=2
-            )
-            self._zarr_arr = zarr_writer._create_zarr_array(
-                self._zarr_root,
-                "0",
-                shape=base_shape,
-                dtype=target_dtype,
-                chunks=chunks,
+                zarr_mod,
+                self._zarr_staged_path,
                 overwrite=True,
+                zarr_format=self._zarr_format,
             )
+            for lvl, h_k, w_k in level_specs:
+                lvl_shape = tuple(
+                    h_k if ax == "y" else (w_k if ax == "x" else dim)
+                    for ax, dim in zip(axes_names, base_shape, strict=False)
+                )
+                lvl_chunks, _ = zarr_writer._resolve_level_chunks_and_shards(
+                    self._zarr_chunks_req, None, lvl_shape, axes_names
+                )
+                if lvl == 0:
+                    lvl0_unit_shape = lvl_chunks
+                arr_lvl = zarr_writer._create_zarr_array(
+                    self._zarr_root,
+                    str(lvl),
+                    shape=lvl_shape,
+                    dtype=target_dtype,
+                    chunks=lvl_chunks,
+                    overwrite=True,
+                    dimension_names=dim_names,
+                )
+                self._zarr_level_arrays.append(arr_lvl)
         else:
             self._zarr_is_external = False
-            self._zarr_root = zarr_writer._PureZarrGroup(self._zarr_staged_path, zarr_format=2)
-            self._zarr_arr = self._zarr_root.create_array(
-                "0",
-                shape=base_shape,
-                dtype=target_dtype,
-                chunks=chunks,
-                overwrite=True,
+            self._zarr_root = zarr_writer._PureZarrGroup(
+                self._zarr_staged_path, zarr_format=self._zarr_format
             )
+            for lvl, h_k, w_k in level_specs:
+                lvl_shape = tuple(
+                    h_k if ax == "y" else (w_k if ax == "x" else dim)
+                    for ax, dim in zip(axes_names, base_shape, strict=False)
+                )
+                lvl_chunks, lvl_shards = zarr_writer._resolve_level_chunks_and_shards(
+                    self._zarr_chunks_req, validated_shards, lvl_shape, axes_names
+                )
+                if lvl == 0:
+                    lvl0_unit_shape = lvl_shards if lvl_shards is not None else lvl_chunks
+                arr_lvl = self._zarr_root.create_array(
+                    str(lvl),
+                    shape=lvl_shape,
+                    dtype=target_dtype,
+                    chunks=lvl_chunks,
+                    shards=lvl_shards,
+                    overwrite=True,
+                    dimension_names=dim_names,
+                )
+                self._zarr_level_arrays.append(arr_lvl)
+        self._zarr_arr = self._zarr_level_arrays[0]
+        if "z" in axes_names and n_z > 1 and lvl0_unit_shape is not None:
+            z_ax = axes_names.index("z")
+            self._zarr_buf_z = max(1, min(n_z, int(lvl0_unit_shape[z_ax])))
+        else:
+            self._zarr_buf_z = 1
+
+    def _flush_zarr_slab(self) -> None:
+        if self._zarr_slab_key is None or not self._zarr_slab_bufs:
+            return
+        from pyfiji.ext import zarr_writer
+
+        t_key, z0 = self._zarr_slab_key
+        n_z = self._shape5d[1]
+        z1 = min(n_z, z0 + self._zarr_buf_z)
+        for (out_c, idx_lvl), slab in self._zarr_slab_bufs.items():
+            sl_idx = zarr_writer._slab_slice_index(self._zarr_axes, t_key, out_c, z0, z1)
+            self._zarr_level_arrays[idx_lvl][sl_idx] = slab
+        self._zarr_slab_bufs.clear()
+        self._zarr_slab_key = None
 
     def _tiled_write_plane(self, t: int, z: int, c: int, plane: np.ndarray) -> None:
         if self._storage_dtype is None or self._image_type is None:
@@ -3144,15 +3229,50 @@ class _TiledPlaneSink:
 
         from pyfiji.ext import zarr_writer
 
-        assert self._zarr_arr is not None
+        assert self._zarr_level_arrays
+        assert self._zarr_target_dtype is not None
         if self._image_type == COLOR_RGB:
             rgb = _unpack_rgb_view(coerced)
-            for sub in range(3):
-                idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c * 3 + sub, z)
-                self._zarr_arr[idx] = np.ascontiguousarray(rgb[..., sub])
+            sub_planes = [
+                (c * 3 + sub, np.ascontiguousarray(rgb[..., sub], dtype=self._zarr_target_dtype))
+                for sub in range(3)
+            ]
         else:
-            idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c, z)
-            self._zarr_arr[idx] = coerced
+            sub_planes = [(c, np.ascontiguousarray(coerced, dtype=self._zarr_target_dtype))]
+
+        if self._zarr_buf_z > 1:
+            z0 = (z // self._zarr_buf_z) * self._zarr_buf_z
+            slab_key = (t, z0)
+            if self._zarr_slab_key is not None and self._zarr_slab_key != slab_key:
+                self._flush_zarr_slab()
+            self._zarr_slab_key = slab_key
+            n_z = self._shape5d[1]
+            slab_len = min(n_z, z0 + self._zarr_buf_z) - z0
+            dz = z - z0
+            for out_c, plane_2d in sub_planes:
+                cur_plane = plane_2d
+                for idx_lvl, (_, h_k, w_k) in enumerate(self._zarr_level_specs):
+                    buf_k = (out_c, idx_lvl)
+                    slab = self._zarr_slab_bufs.get(buf_k)
+                    if slab is None:
+                        slab = np.empty((slab_len, h_k, w_k), dtype=self._zarr_target_dtype)
+                        self._zarr_slab_bufs[buf_k] = slab
+                    slab[dz] = cur_plane
+                    if idx_lvl + 1 < len(self._zarr_level_specs):
+                        cur_plane = zarr_writer._downsample_2x_plane(
+                            cur_plane, self._downsample_mode
+                        )
+            return
+
+        for out_c, plane_2d in sub_planes:
+            cur_plane = plane_2d
+            for idx_lvl in range(len(self._zarr_level_arrays)):
+                idx = zarr_writer._plane_slice_index(self._zarr_axes, t, out_c, z)
+                self._zarr_level_arrays[idx_lvl][idx] = cur_plane
+                if idx_lvl + 1 < len(self._zarr_level_arrays):
+                    cur_plane = zarr_writer._downsample_2x_plane(
+                        cur_plane, self._downsample_mode
+                    )
 
     def _tiled_commit_and_open(self) -> ImagePlus:
         """Finalize the written file/store and reopen it lazily as a `VirtualStack`-backed `ImagePlus`."""
@@ -3170,6 +3290,7 @@ class _TiledPlaneSink:
 
         from pyfiji.ext import zarr_writer
 
+        self._flush_zarr_slab()
         assert self._meta_imp is not None
         assert self._zarr_staged_path is not None
         assert self._zarr_root is not None
@@ -3185,11 +3306,20 @@ class _TiledPlaneSink:
                     lut.min = self._ch_mins[c_i]
                     lut.max = self._ch_maxs[c_i]
         multiscale_meta, omero_meta = zarr_writer.build_ome_ngff_metadata(
-            self._meta_imp, levels=1, zarr_format=2
+            self._meta_imp,
+            levels=max(1, len(self._zarr_level_specs)),
+            zarr_format=self._zarr_format,
         )
         if self._zarr_is_external:
-            self._zarr_root.attrs["multiscales"] = [multiscale_meta]
-            self._zarr_root.attrs["omero"] = omero_meta
+            if self._zarr_format == 3:
+                self._zarr_root.attrs["ome"] = {
+                    "version": "0.5",
+                    "multiscales": [multiscale_meta],
+                    "omero": omero_meta,
+                }
+            else:
+                self._zarr_root.attrs["multiscales"] = [multiscale_meta]
+                self._zarr_root.attrs["omero"] = omero_meta
         else:
             self._zarr_root.finalize_metadata(multiscale_meta, omero_meta)
         zarr_writer._commit_staged_store(self._zarr_staged_path, self._out_path, overwrite=True)
@@ -3514,6 +3644,11 @@ def apply_tiled(
     blend: str = "crop",
     dtype: Any = None,
     out_path: str | os.PathLike[str] | None = None,
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    downsample_mode: str = "mean",
+    chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
 ) -> np.ndarray | ImagePlus:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
 
@@ -3553,6 +3688,27 @@ def apply_tiled(
     blend_mode = raw_blend.lower()
     out_dtype = np.dtype(dtype) if dtype is not None else None
     parsed_out = _parse_tiled_out_path(out_path) if out_path is not None else None
+    from pyfiji.ext import zarr_writer as _zw
+
+    zarr_fmt = _zw._validate_zarr_format(zarr_format)
+    ds_mode = _zw._validate_downsample_mode(downsample_mode)
+    raw_pyr: Any = pyramid_levels
+    if (
+        isinstance(raw_pyr, (bool, np.bool_))
+        or not isinstance(raw_pyr, (int, np.integer))
+        or int(raw_pyr) < 1
+    ):
+        raise ValueError(f"pyramid_levels must be an integer >= 1; got {pyramid_levels!r}")
+    pyr_int = int(raw_pyr)
+    if shards is not None and zarr_fmt != 3:
+        raise ValueError(f"shards requires zarr_format=3 (OME-NGFF v0.5); got zarr_format={zarr_fmt}")
+    sink_zarr_kw: dict[str, Any] = {
+        "zarr_format": zarr_fmt,
+        "pyramid_levels": pyr_int,
+        "downsample_mode": ds_mode,
+        "chunks": chunks,
+        "shards": shards,
+    }
 
     if not isinstance(image, ImagePlus):
         arr = np.asarray(image)
@@ -3573,6 +3729,7 @@ def apply_tiled(
                 shape5d=(1, 1, 1, h, w),
                 is_rgb=False,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
             try:
                 res_2d = _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
@@ -3590,6 +3747,7 @@ def apply_tiled(
             shape5d=(1, n_z, 1, h, w),
             is_rgb=False,
             out_dtype=out_dtype,
+            **sink_zarr_kw,
         )
         try:
             _stream_tiled_3d_channels(
@@ -3639,6 +3797,7 @@ def apply_tiled(
                 shape5d=(n_t, n_z, n_c, h, w),
                 is_rgb=is_rgb,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
 
             def _mk_sink_emit(t_idx: int) -> Callable[[int, int, np.ndarray], None]:
@@ -3710,6 +3869,7 @@ def apply_tiled(
                 shape5d=(n_t, n_z, n_c, h, w),
                 is_rgb=is_rgb,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
         out_planes = None
         out_storage_dt = None

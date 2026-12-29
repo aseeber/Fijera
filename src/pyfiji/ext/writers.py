@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import gzip
 import importlib
+import json
 import math
 import os
 import pathlib
 import re
 import struct
+import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from typing import Any
 
@@ -480,6 +482,196 @@ def _build_ome_metadata(
     return meta
 
 
+_OME_CHANNEL_RICH_ATTRS: tuple[str, ...] = (
+    "AcquisitionMode",
+    "ContrastMethod",
+    "EmissionWavelength",
+    "EmissionWavelengthUnit",
+    "ExcitationWavelength",
+    "ExcitationWavelengthUnit",
+    "Fluor",
+    "IlluminationType",
+    "NDFilter",
+    "PinholeSize",
+    "PinholeSizeUnit",
+    "PockelCellSetting",
+)
+_OME_PLANE_ATTRS: tuple[str, ...] = (
+    "DeltaT",
+    "DeltaTUnit",
+    "ExposureTime",
+    "ExposureTimeUnit",
+    "PositionX",
+    "PositionXUnit",
+    "PositionY",
+    "PositionYUnit",
+    "PositionZ",
+    "PositionZUnit",
+)
+_OME_OBJECTIVE_ATTRS: tuple[str, ...] = (
+    "Model",
+    "Manufacturer",
+    "NominalMagnification",
+    "CalibratedMagnification",
+    "LensNA",
+    "Immersion",
+    "Correction",
+    "WorkingDistance",
+    "WorkingDistanceUnit",
+    "SerialNumber",
+    "LotNumber",
+    "Iris",
+)
+
+
+def _load_json_prop(imp: ImagePlus, key: str) -> Any:
+    raw = imp.get_prop(key)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+
+
+def _has_ome_rich_props(imp: ImagePlus) -> bool:
+    return any(
+        isinstance(imp.get_prop(k), str) and bool(str(imp.get_prop(k)).strip())
+        for k in ("OME.Channels", "OME.Planes", "OME.Objective")
+    )
+
+
+def _format_xml_attr(val: Any) -> str | None:
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    if isinstance(val, float):
+        if not math.isfinite(val):
+            return None
+        return repr(val)
+    text = str(val).strip()
+    return text if text else None
+
+
+def _augment_ome_xml(ome_xml: str, imp: ImagePlus) -> str:
+    """Enrich generated OME-XML with `<Channel>`, `<Plane>`, and `<Instrument>/<Objective>` props."""
+    ch_meta = _load_json_prop(imp, "OME.Channels")
+    plane_meta = _load_json_prop(imp, "OME.Planes")
+    obj_meta = _load_json_prop(imp, "OME.Objective")
+    if not (
+        (isinstance(ch_meta, list) and any(isinstance(c, dict) for c in ch_meta))
+        or (isinstance(plane_meta, list) and any(isinstance(p, dict) for p in plane_meta))
+        or (isinstance(obj_meta, dict) and bool(obj_meta))
+    ):
+        return ome_xml
+
+    try:
+        root = readers._safe_parse_xml(ome_xml)
+    except ET.ParseError:
+        return ome_xml
+
+    ns = ""
+    if root.tag.startswith("{") and "}" in root.tag:
+        ns = root.tag[1 : root.tag.index("}")]
+    prefix = f"{{{ns}}}" if ns else ""
+    if ns:
+        ET.register_namespace("", ns)
+
+    image_el = next((el for el in root if readers._local_tag(el.tag) == "Image"), None)
+    pixels_el = (
+        next((el for el in image_el if readers._local_tag(el.tag) == "Pixels"), None)
+        if image_el is not None
+        else None
+    )
+    if image_el is None or pixels_el is None:
+        return ome_xml
+
+    # 1. Enrich <Channel> elements with fluorescence/wavelength/pinhole/mode attributes.
+    if isinstance(ch_meta, list):
+        ch_elems = [el for el in pixels_el if readers._local_tag(el.tag) == "Channel"]
+        for c_idx, ch_el in enumerate(ch_elems):
+            if c_idx >= len(ch_meta) or not isinstance(ch_meta[c_idx], dict):
+                continue
+            entry = ch_meta[c_idx]
+            for attr_name in _OME_CHANNEL_RICH_ATTRS:
+                if attr_name in entry:
+                    fmt = _format_xml_attr(entry[attr_name])
+                    if fmt is not None:
+                        ch_el.set(attr_name, fmt)
+            for fallback_key in ("Name", "Color"):
+                if fallback_key not in ch_el.attrib and fallback_key in entry:
+                    fmt = _format_xml_attr(entry[fallback_key])
+                    if fmt is not None:
+                        ch_el.set(fallback_key, fmt)
+
+    # 2. Emit <Plane> elements after <TiffData> for per-plane timestamps/positions/exposures.
+    if isinstance(plane_meta, list):
+        valid_planes: list[dict[str, str]] = []
+        n_c = max(1, int(imp.n_channels))
+        n_z = max(1, int(imp.n_slices))
+        n_t = max(1, int(imp.n_frames))
+        for p_entry in plane_meta:
+            if not isinstance(p_entry, dict):
+                continue
+            try:
+                the_c = int(p_entry.get("TheC", 0))
+                the_z = int(p_entry.get("TheZ", 0))
+                the_t = int(p_entry.get("TheT", 0))
+            except (TypeError, ValueError):
+                continue
+            if not (0 <= the_c < n_c and 0 <= the_z < n_z and 0 <= the_t < n_t):
+                continue
+            attrs: dict[str, str] = {
+                "TheC": str(the_c),
+                "TheZ": str(the_z),
+                "TheT": str(the_t),
+            }
+            for attr_name in _OME_PLANE_ATTRS:
+                if attr_name in p_entry:
+                    fmt = _format_xml_attr(p_entry[attr_name])
+                    if fmt is not None:
+                        attrs[attr_name] = fmt
+            if len(attrs) > 3:
+                valid_planes.append(attrs)
+        if valid_planes:
+            for existing in list(pixels_el):
+                if readers._local_tag(existing.tag) == "Plane":
+                    pixels_el.remove(existing)
+            for attrs in valid_planes:
+                ET.SubElement(pixels_el, f"{prefix}Plane", attrs)
+
+    # 3. Emit <Instrument><Objective .../></Instrument> + <InstrumentRef>/<ObjectiveSettings>.
+    if isinstance(obj_meta, dict) and obj_meta:
+        obj_id = _format_xml_attr(obj_meta.get("ID")) or "Objective:0"
+        obj_attrs: dict[str, str] = {"ID": obj_id}
+        for attr_name in _OME_OBJECTIVE_ATTRS:
+            if attr_name in obj_meta:
+                fmt = _format_xml_attr(obj_meta[attr_name])
+                if fmt is not None:
+                    obj_attrs[attr_name] = fmt
+        settings_attrs: dict[str, str] = {"ID": obj_id}
+        for s_key in ("RefractiveIndex", "Medium"):
+            if s_key in obj_meta:
+                fmt = _format_xml_attr(obj_meta[s_key])
+                if fmt is not None:
+                    settings_attrs[s_key] = fmt
+
+        if len(obj_attrs) > 1 or len(settings_attrs) > 1:
+            inst_el = ET.Element(f"{prefix}Instrument", {"ID": "Instrument:0"})
+            ET.SubElement(inst_el, f"{prefix}Objective", obj_attrs)
+            root_children = list(root)
+            img_pos = root_children.index(image_el)
+            root.insert(img_pos, inst_el)
+
+            img_children = list(image_el)
+            pix_pos = img_children.index(pixels_el)
+            image_el.insert(pix_pos, ET.Element(f"{prefix}InstrumentRef", {"ID": "Instrument:0"}))
+            image_el.insert(pix_pos + 1, ET.Element(f"{prefix}ObjectiveSettings", settings_attrs))
+
+    return ET.tostring(root, encoding="unicode", xml_declaration=True)
+
+
 def _stream_ome_tiff(
     imp: ImagePlus,
     out_path: pathlib.Path,
@@ -546,7 +738,7 @@ def _stream_ome_tiff(
 
     ox = tifffile.OmeXml()
     ox.addimage(np_dtype, shape, storedshape, **metadata)
-    ome_xml_bytes = ox.tostring(declaration=True).encode("utf-8")
+    ome_xml_bytes = _augment_ome_xml(ox.tostring(declaration=True), imp).encode("utf-8")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     first_plane = True
@@ -635,15 +827,44 @@ def save_ome_tiff(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        tifffile.imwrite(
-            str(out_path),
-            data,
-            ome=True,
-            bigtiff=use_bigtiff,
-            photometric=photometric,
-            compression=comp,
-            metadata=metadata,
-        )
+        if _has_ome_rich_props(imp):
+            is_rgb = imp.image_type == COLOR_RGB
+            samples = 3 if is_rgb else 1
+            h = int(imp.height)
+            w = int(imp.width)
+            n_pages = (
+                math.prod(data.shape[:-3]) if is_rgb else math.prod(data.shape[:-2])
+            )
+            ox = tifffile.OmeXml()
+            ox.addimage(
+                data.dtype,
+                data.shape,
+                (int(n_pages), 1, 1, h, w, samples),
+                **metadata,
+            )
+            ome_xml_bytes = _augment_ome_xml(
+                ox.tostring(declaration=True), imp
+            ).encode("utf-8")
+            tifffile.imwrite(
+                str(out_path),
+                data,
+                ome=False,
+                bigtiff=use_bigtiff,
+                photometric=photometric,
+                compression=comp,
+                description=ome_xml_bytes,
+                metadata=None,
+            )
+        else:
+            tifffile.imwrite(
+                str(out_path),
+                data,
+                ome=True,
+                bigtiff=use_bigtiff,
+                photometric=photometric,
+                compression=comp,
+                metadata=metadata,
+            )
     except (KeyError, ValueError, ImportError) as exc:
         if comp is not None and "imagecodecs" in str(exc).lower():
             raise _missing_codecs_error(comp) from exc

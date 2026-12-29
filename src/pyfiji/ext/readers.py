@@ -81,6 +81,7 @@ VENDOR_EXTENSIONS: tuple[str, ...] = (
     ".zarr",
     ".ims",
     ".h5",
+    ".hdf5",
 )
 
 _OME_UNIT_ALIASES: dict[str, str] = {
@@ -455,6 +456,181 @@ def _safe_parse_xml_file(
     return _safe_parse_xml(p.read_bytes(), max_bytes=max_bytes)
 
 
+_OME_CHANNEL_STR_ATTRS: tuple[str, ...] = (
+    "Name",
+    "AcquisitionMode",
+    "ContrastMethod",
+    "EmissionWavelengthUnit",
+    "ExcitationWavelengthUnit",
+    "Fluor",
+    "IlluminationType",
+    "PinholeSizeUnit",
+)
+_OME_CHANNEL_FLOAT_ATTRS: tuple[str, ...] = (
+    "EmissionWavelength",
+    "ExcitationWavelength",
+    "NDFilter",
+    "PinholeSize",
+)
+_OME_CHANNEL_INT_ATTRS: tuple[str, ...] = (
+    "Color",
+    "PockelCellSetting",
+    "SamplesPerPixel",
+)
+_OME_PLANE_INT_ATTRS: tuple[str, ...] = ("TheC", "TheZ", "TheT")
+_OME_PLANE_FLOAT_ATTRS: tuple[str, ...] = (
+    "DeltaT",
+    "ExposureTime",
+    "PositionX",
+    "PositionY",
+    "PositionZ",
+)
+_OME_PLANE_UNIT_ATTRS: tuple[str, ...] = (
+    "DeltaTUnit",
+    "ExposureTimeUnit",
+    "PositionXUnit",
+    "PositionYUnit",
+    "PositionZUnit",
+)
+_OME_OBJECTIVE_STR_ATTRS: tuple[str, ...] = (
+    "ID",
+    "Model",
+    "Manufacturer",
+    "Immersion",
+    "Correction",
+    "WorkingDistanceUnit",
+    "SerialNumber",
+    "LotNumber",
+)
+_OME_OBJECTIVE_FLOAT_ATTRS: tuple[str, ...] = (
+    "NominalMagnification",
+    "CalibratedMagnification",
+    "LensNA",
+    "WorkingDistance",
+)
+
+
+def _extract_ome_rich_metadata(
+    root: ET.Element | None,
+    image_el: ET.Element | None,
+    pixels_el: ET.Element,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Extract rich `<Channel>`, `<Plane>`, and `<Instrument>/<Objective>` metadata from OME-XML."""
+    channels: list[dict[str, Any]] = []
+    for child in pixels_el:
+        if _local_tag(child.tag) != "Channel":
+            continue
+        attr = child.attrib
+        entry: dict[str, Any] = {}
+        for k in _OME_CHANNEL_STR_ATTRS:
+            val = attr.get(k)
+            if val is not None and val != "":
+                entry[k] = val
+        for k in _OME_CHANNEL_FLOAT_ATTRS:
+            fval = _parse_finite_float(attr.get(k))
+            if fval is not None:
+                entry[k] = fval
+        for k in _OME_CHANNEL_INT_ATTRS:
+            raw = attr.get(k)
+            if raw is not None:
+                try:
+                    entry[k] = int(raw.strip())
+                except ValueError:
+                    pass
+        channels.append(entry)
+
+    planes: list[dict[str, Any]] = []
+    for child in pixels_el:
+        if _local_tag(child.tag) != "Plane":
+            continue
+        attr = child.attrib
+        p_entry: dict[str, Any] = {}
+        for k in _OME_PLANE_INT_ATTRS:
+            raw = attr.get(k)
+            if raw is not None:
+                try:
+                    p_entry[k] = int(raw.strip())
+                except ValueError:
+                    pass
+        for k in _OME_PLANE_FLOAT_ATTRS:
+            fval = _parse_finite_float(attr.get(k))
+            if fval is not None:
+                p_entry[k] = fval
+        for k in _OME_PLANE_UNIT_ATTRS:
+            val = attr.get(k)
+            if val is not None and val != "":
+                p_entry[k] = val
+        if p_entry:
+            planes.append(p_entry)
+
+    objective: dict[str, Any] | None = None
+    if root is not None:
+        img_target = image_el
+        if img_target is None:
+            for elem in root.iter():
+                if _local_tag(elem.tag) == "Image":
+                    img_target = elem
+                    break
+        obj_settings: ET.Element | None = None
+        if img_target is not None:
+            obj_settings = next(
+                (el for el in img_target if _local_tag(el.tag) == "ObjectiveSettings"),
+                None,
+            )
+        target_obj_id = obj_settings.attrib.get("ID") if obj_settings is not None else None
+        all_objectives = [el for el in root.iter() if _local_tag(el.tag) == "Objective"]
+        chosen_obj: ET.Element | None = None
+        if target_obj_id:
+            chosen_obj = next(
+                (el for el in all_objectives if el.attrib.get("ID") == target_obj_id),
+                None,
+            )
+        if chosen_obj is None and all_objectives:
+            chosen_obj = all_objectives[0]
+        if chosen_obj is not None or obj_settings is not None:
+            obj_dict: dict[str, Any] = {}
+            if chosen_obj is not None:
+                oattr = chosen_obj.attrib
+                for k in _OME_OBJECTIVE_STR_ATTRS:
+                    val = oattr.get(k)
+                    if val is not None and val != "":
+                        obj_dict[k] = val
+                for k in _OME_OBJECTIVE_FLOAT_ATTRS:
+                    fval = _parse_finite_float(oattr.get(k))
+                    if fval is not None:
+                        obj_dict[k] = fval
+                raw_iris = oattr.get("Iris")
+                if isinstance(raw_iris, str) and raw_iris.strip().lower() in ("true", "false"):
+                    obj_dict["Iris"] = raw_iris.strip().lower() == "true"
+            if obj_settings is not None:
+                ri = _parse_finite_float(obj_settings.attrib.get("RefractiveIndex"))
+                if ri is not None:
+                    obj_dict["RefractiveIndex"] = ri
+                med = obj_settings.attrib.get("Medium")
+                if med:
+                    obj_dict["Medium"] = med
+            if obj_dict:
+                objective = obj_dict
+
+    return channels, planes, objective
+
+
+def _apply_ome_rich_metadata(
+    imp: ImagePlus,
+    root: ET.Element | None,
+    image_el: ET.Element | None,
+    pixels_el: ET.Element,
+) -> None:
+    """Attach structured `OME.Channels`, `OME.Planes`, and `OME.Objective` JSON properties."""
+    channels, planes, objective = _extract_ome_rich_metadata(root, image_el, pixels_el)
+    if any(channels):
+        imp.set_prop("OME.Channels", json.dumps(channels, ensure_ascii=False))
+    if planes:
+        imp.set_prop("OME.Planes", json.dumps(planes, ensure_ascii=False))
+    if objective:
+        imp.set_prop("OME.Objective", json.dumps(objective, ensure_ascii=False))
+
+
 # --------------------------------------------------------------------------
 # OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
 # --------------------------------------------------------------------------
@@ -480,8 +656,12 @@ def enrich_ome_tiff(
         return None
 
     pixels = None
+    image_el = None
     for elem in root.iter():
-        if _local_tag(elem.tag) == "Pixels":
+        tag_name = _local_tag(elem.tag)
+        if tag_name == "Image" and image_el is None:
+            image_el = elem
+        elif tag_name == "Pixels":
             pixels = elem
             break
     if pixels is None:
@@ -627,6 +807,7 @@ def enrich_ome_tiff(
                 imp.luts[c] = lut
             imp.custom_luts = True
 
+    _apply_ome_rich_metadata(imp, root, image_el, pixels)
     return imp
 
 
@@ -1567,18 +1748,66 @@ def open_nd2(
             if selected is not None:
                 selected_idx = _select_scene_index(scenes, selected)
 
-            arr = np.asarray(f.asarray())
-            if sizes is not None:
-                if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
-                    raise ValueError(
-                        f"ND2 axis sizes {sizes!r} do not match array shape {arr.shape}. "
-                        "Check the ND2 dimension metadata."
-                    )
-                axes = list(sizes)
-                if has_p and selected_idx is not None:
-                    p_axis = axes.index("P")
-                    arr = np.take(arr, selected_idx, axis=p_axis)
-                    axes.pop(p_axis)
+            arr: np.ndarray | None = None
+            if has_p and selected_idx is not None and isinstance(sizes, Mapping):
+                axes_all = list(sizes)
+                p_axis = axes_all.index("P")
+                to_dask = getattr(f, "to_dask", None)
+                if callable(to_dask):
+                    try:
+                        darr = to_dask()
+                        if tuple(getattr(darr, "shape", ())) == tuple(sizes.values()):
+                            sl: list[Any] = [slice(None)] * len(axes_all)
+                            sl[p_axis] = selected_idx
+                            arr = np.asarray(darr[tuple(sl)])
+                            axes = [ax for ax in axes_all if ax != "P"]
+                    except Exception:
+                        arr = None
+                if arr is None:
+                    read_frame = getattr(f, "read_frame", None)
+                    if callable(read_frame) and "Y" in sizes and "X" in sizes:
+                        loop_axes = [ax for ax in axes_all if ax not in ("C", "Y", "X", "S")]
+                        frame_axes = [ax for ax in axes_all if ax in ("C", "Y", "X", "S")]
+                        expected_frame_shape = tuple(int(sizes[ax]) for ax in frame_axes)
+                        loop_dims = [int(sizes[ax]) for ax in loop_axes]
+                        p_loop_pos = loop_axes.index("P")
+                        other_ranges = [
+                            range(int(sizes[ax])) if i != p_loop_pos else (selected_idx,)
+                            for i, ax in enumerate(loop_axes)
+                        ]
+                        strides = [1] * len(loop_dims)
+                        for i in range(len(loop_dims) - 2, -1, -1):
+                            strides[i] = strides[i + 1] * loop_dims[i + 1]
+                        out_loop_shape = tuple(
+                            int(sizes[ax]) for ax in loop_axes if ax != "P"
+                        )
+                        frames_list: list[np.ndarray] = []
+                        ok_lazy = True
+                        for coords in itertools.product(*other_ranges):
+                            seq_idx = sum(c * st for c, st in zip(coords, strides, strict=True))
+                            fr = np.asarray(read_frame(seq_idx))
+                            if fr.shape != expected_frame_shape:
+                                ok_lazy = False
+                                break
+                            frames_list.append(fr)
+                        if ok_lazy and frames_list:
+                            stacked = np.stack(frames_list, axis=0)
+                            arr = stacked.reshape(out_loop_shape + expected_frame_shape)
+                            axes = [ax for ax in loop_axes if ax != "P"] + frame_axes
+
+            if arr is None:
+                arr = np.asarray(f.asarray())
+                if sizes is not None:
+                    if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
+                        raise ValueError(
+                            f"ND2 axis sizes {sizes!r} do not match array shape {arr.shape}. "
+                            "Check the ND2 dimension metadata."
+                        )
+                    axes = list(sizes)
+                    if has_p and selected_idx is not None:
+                        p_axis = axes.index("P")
+                        arr = np.take(arr, selected_idx, axis=p_axis)
+                        axes.pop(p_axis)
 
             voxel_fn = getattr(f, "voxel_size", None)
             if callable(voxel_fn):
@@ -2147,20 +2376,81 @@ def _read_czifile(
             target_idx = _select_scene_index(scenes_meta, selected_scene)
             target_s = s_values[target_idx]
         ranges = _czi_tzc_ranges(cf, scene_value=target_s)
-        arr = np.asarray(cf.asarray())
-        axes_raw = getattr(cf, "axes", None)
-        if axes_raw is None:
-            if arr.ndim != 2:
-                raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
-            axes_raw = "YX"
-        axes = list(axes_raw)
-        s_upper = [ax.upper() for ax in axes]
-        if target_idx is not None and "S" in s_upper:
-            s_pos = s_upper.index("S")
-            arr = np.take(arr, target_idx, axis=s_pos)
-            axes.pop(s_pos)
-        else:
-            axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+        arr_czi: np.ndarray | None = None
+        axes = []
+        # Lazy per-scene subblock slicing when multiple scenes exist and subblocks expose `.data()`
+        raw_dir = getattr(cf, "filtered_subblock_directory", None)
+        if target_s is not None and len(s_values) > 1 and raw_dir is not None:
+            try:
+                times, slices_r, channels = ranges
+                matching: list[tuple[Any, dict[str, int]]] = []
+                for entry in raw_dir:
+                    if not callable(getattr(entry, "data", None)):
+                        matching.clear()
+                        break
+                    coords, _rect, is_pyr = _czi_subblock(entry)
+                    if is_pyr:
+                        continue
+                    if coords.get("S") != target_s:
+                        continue
+                    if _czi_mosaic_index(entry) is not None or "M" in coords:
+                        matching.clear()
+                        break
+                    matching.append((entry, coords))
+                if len(matching) == len(times) * len(slices_r) * len(channels) and matching:
+                    t_map = {v: i for i, v in enumerate(times)}
+                    z_map = {v: i for i, v in enumerate(slices_r)}
+                    c_map = {v: i for i, v in enumerate(channels)}
+                    first_data = np.asarray(matching[0][0].data())
+                    if first_data.ndim >= 2:
+                        has_s = first_data.ndim >= 3 and first_data.shape[-1] in (3, 4)
+                        yx_shape = first_data.shape[-3:] if has_s else first_data.shape[-2:]
+                        cube = np.empty(
+                            (len(times), len(slices_r), len(channels), *yx_shape),
+                            dtype=first_data.dtype,
+                        )
+                        seen_tzc: set[tuple[int, int, int]] = set()
+                        ok_sbs = True
+                        for idx_sb, (entry, coords) in enumerate(matching):
+                            t_v = coords.get("T", times.start)
+                            z_v = coords.get("Z", slices_r.start)
+                            c_v = coords.get("C", channels.start)
+                            if t_v not in t_map or z_v not in z_map or c_v not in c_map:
+                                ok_sbs = False
+                                break
+                            key_tzc = (t_map[t_v], z_map[z_v], c_map[c_v])
+                            if key_tzc in seen_tzc:
+                                ok_sbs = False
+                                break
+                            seen_tzc.add(key_tzc)
+                            plane = first_data if idx_sb == 0 else np.asarray(entry.data())
+                            plane_s = plane.reshape(yx_shape) if plane.size == math.prod(yx_shape) else None
+                            if plane_s is None:
+                                ok_sbs = False
+                                break
+                            cube[key_tzc] = plane_s
+                        if ok_sbs and len(seen_tzc) == len(matching):
+                            arr_czi = cube
+                            axes = list("TZCYX0" if has_s else "TZCYX")
+            except Exception:
+                arr_czi = None
+
+        if arr_czi is None:
+            arr_czi = np.asarray(cf.asarray())
+            axes_raw = getattr(cf, "axes", None)
+            if axes_raw is None:
+                if arr_czi.ndim != 2:
+                    raise ValueError(f"Missing CZI axes for shape {arr_czi.shape}. Check the file metadata.")
+                axes_raw = "YX"
+            axes = list(axes_raw)
+            s_upper = [ax.upper() for ax in axes]
+            if target_idx is not None and "S" in s_upper:
+                s_pos = s_upper.index("S")
+                arr_czi = np.take(arr_czi, target_idx, axis=s_pos)
+                axes.pop(s_pos)
+            else:
+                axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+        arr = arr_czi
     for ax, axis_range in zip("TZC", ranges, strict=True):
         size = arr.shape[axes.index(ax)] if ax in axes else 1
         if size != len(axis_range):
@@ -2588,9 +2878,19 @@ def open_ome_tiff_series(
         channel_names: list[str | None] | None = None
         channel_rgbs: list[tuple[int, int, int] | None] = []
 
+        ome_root: ET.Element | None = None
+        ome_img_el: ET.Element | None = None
+        ome_pixels_el: ET.Element | None = None
         if idx < len(ome_images):
+            if getattr(tif, "ome_metadata", None):
+                try:
+                    ome_root = _safe_parse_xml(tif.ome_metadata)
+                except ET.ParseError:
+                    ome_root = None
             img_el = ome_images[idx]
+            ome_img_el = img_el
             pixels = next((el for el in img_el if _local_tag(el.tag) == "Pixels"), None)
+            ome_pixels_el = pixels
             if pixels is not None:
                 attr = pixels.attrib
                 px = _parse_positive_float(attr.get("PhysicalSizeX"))
@@ -2670,6 +2970,8 @@ def open_ome_tiff_series(
                 imp.calibration.set_time_unit(time_unit)
         if scenes[idx].get("name"):
             imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+        if ome_pixels_el is not None:
+            _apply_ome_rich_metadata(imp, ome_root, ome_img_el, ome_pixels_el)
         if imp.image_type != COLOR_RGB and any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
             n_c = max(1, int(imp.n_channels))
             if n_c == 1 and channel_rgbs[0] is not None:
@@ -2719,9 +3021,46 @@ def open_lsm(
                 for i in range(n_pos)
             ]
             pos_idx = 0 if selected is None else _select_scene_index(pos_scenes, selected)
-            full_arr = np.asarray(series0.asarray())
-            arr = np.take(full_arr, pos_idx, axis=p_axis)
+            arr_pos: np.ndarray | None = None
             raw_axes = raw_axes0[:p_axis] + raw_axes0[p_axis + 1 :]
+            # Lazy multi-position page slicing: read only the TIFF pages for `P == pos_idx`.
+            series_pages = [pg for pg in (getattr(series0, "pages", None) or ()) if pg is not None]
+            if series_pages and len(raw_axes0) == len(series0.shape):
+                prod = 1
+                split_at = -1
+                for k_ax in range(len(series0.shape)):
+                    prod *= int(series0.shape[k_ax])
+                    if prod == len(series_pages) and k_ax >= p_axis:
+                        split_at = k_ax + 1
+                        break
+                if split_at > p_axis:
+                    lead_shape = tuple(int(d) for d in series0.shape[:split_at])
+                    tail_shape = tuple(int(d) for d in series0.shape[split_at:])
+                    lead_strides = [1] * len(lead_shape)
+                    for i_s in range(len(lead_shape) - 2, -1, -1):
+                        lead_strides[i_s] = lead_strides[i_s + 1] * lead_shape[i_s + 1]
+                    coord_ranges = [
+                        (pos_idx,) if i_s == p_axis else range(lead_shape[i_s])
+                        for i_s in range(len(lead_shape))
+                    ]
+                    sel_pages = [
+                        series_pages[sum(c * st for c, st in zip(coords, lead_strides, strict=True))]
+                        for coords in itertools.product(*coord_ranges)
+                    ]
+                    first_pg_arr = np.asarray(sel_pages[0].asarray())
+                    if first_pg_arr.shape == tail_shape:
+                        out_lead = tuple(
+                            lead_shape[i_s] for i_s in range(len(lead_shape)) if i_s != p_axis
+                        )
+                        buf = np.empty((len(sel_pages), *tail_shape), dtype=first_pg_arr.dtype)
+                        buf[0] = first_pg_arr
+                        for i_pg in range(1, len(sel_pages)):
+                            buf[i_pg] = np.asarray(sel_pages[i_pg].asarray())
+                        arr_pos = buf.reshape(out_lead + tail_shape)
+            if arr_pos is None:
+                full_arr = np.asarray(series0.asarray())
+                arr_pos = np.take(full_arr, pos_idx, axis=p_axis)
+            arr = arr_pos
             scene_name = pos_scenes[pos_idx]["name"]
         else:
             idx = 0 if selected is None else _select_scene_index(scenes, selected)
@@ -5209,7 +5548,7 @@ def open_extra(
         return open_czi(p, scene=selected)
     if lower.endswith(".lif"):
         return open_lif(p, scene=selected)
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return open_h5(p, level=level, scene=selected)
     if lower.endswith((".ome.zarr", ".zarr")):
         return open_zarr(p, level=level, scene=selected)
@@ -6532,7 +6871,7 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
         return _inspect_czi_metadata(p)["scenes"]
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)["scenes"]
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return _inspect_h5_metadata(p)["scenes"]
     if lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff", ".svs", ".qptiff", ".lsm")):
         return _inspect_tiff_metadata(p)["scenes"]
@@ -6579,7 +6918,7 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
         return _inspect_czi_metadata(p)
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return _inspect_h5_metadata(p)
 
     if lower.endswith((".npy", ".npz")):

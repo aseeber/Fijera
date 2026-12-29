@@ -1004,22 +1004,28 @@ def open_image(
         return imp
 
     is_pyramidal_slide = lower.endswith((".svs", ".qptiff"))
-    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")) or is_pyramidal_slide
-    is_h5 = lower.endswith((".ims", ".h5"))
+    is_lsm = lower.endswith(".lsm")
+    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")) or is_pyramidal_slide or is_lsm
+    is_h5 = lower.endswith((".ims", ".h5", ".hdf5"))
 
-    if level_int != 0 and not (is_tiff or (is_h5 and not virtual)):
+    if level_int != 0 and not (is_tiff or is_h5):
         if virtual:
             raise ValueError(
-                f"virtual=True with level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs/SVS/QPTIFF; got {path_str!r}"
+                f"virtual=True with level={level_int} is only supported for OME-Zarr stores, pyramidal TIFFs/SVS/QPTIFF, and Imaris (.ims) files; got {path_str!r}"
             )
         raise ValueError(
             f"level={level_int} is only supported for OME-Zarr stores, pyramidal TIFFs/SVS/QPTIFF, and Imaris (.ims) files; got {path_str!r}"
         )
 
     if virtual:
-        from pyfiji.ext.virtual_stack import open_virtual_tiff
+        if is_h5:
+            from pyfiji.ext.virtual_stack import open_virtual_hdf5
 
-        imp = open_virtual_tiff(path, scene=selected, level=level_int)
+            imp = open_virtual_hdf5(path, level=level_int, scene=selected)
+        else:
+            from pyfiji.ext.virtual_stack import open_virtual_tiff
+
+            imp = open_virtual_tiff(path, scene=selected, level=level_int)
         _maybe_record_provenance(
             "open_image",
             params={"path": path_str, "virtual": True, "level": level_int, "scene": selected},
@@ -1033,6 +1039,8 @@ def open_image(
     extra_imp: ImagePlus | None
     if is_h5:
         extra_imp = readers.open_h5(p, level=level_int, scene=selected)
+    elif is_lsm:
+        extra_imp = readers.open_lsm(p, scene=selected)
     elif is_pyramidal_slide or (is_tiff and (selected is not None or level_int != 0)):
         extra_imp = readers.open_ome_tiff_series(p, scene=selected, level=level_int)
     else:
@@ -1095,6 +1103,7 @@ def save_ome_zarr(
     levels: int | None = None,
     pyramid_levels: int | None = None,
     chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     downsample_mode: str = "mean",
     zarr_format: int = 2,
@@ -1103,8 +1112,8 @@ def save_ome_zarr(
     """Save `imp` as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store preserving calibration & channels.
 
     Delegates to `pyfiji.ext.zarr_writer.save_ome_zarr` using pure-Python chunk
-    encoding (`zarr_format=2` or `3`; optional `zarr` from `pip install "fijera[formats]"`
-    is used when available for `zarr_format=2`).
+    encoding (`zarr_format=2` or `3`, with optional Zarr v3 `shards` via `sharding_indexed`;
+    optional `zarr` from `pip install "fijera[formats]"` is used when available for `zarr_format=2`).
     """
     from pyfiji.ext.zarr_writer import save_ome_zarr as _save_ome_zarr
 
@@ -1128,6 +1137,7 @@ def save_ome_zarr(
         downsample_mode=downsample_mode,
         zarr_format=zarr_format,
         chunks=chunks,
+        shards=shards,
         channel_names=channel_names,
         overwrite=overwrite,
     )
@@ -5607,6 +5617,11 @@ def apply_tiled(
     blend: str = "crop",
     dtype: Any = None,
     out_path: str | os.PathLike[str] | None = None,
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    downsample_mode: str = "mean",
+    chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
 ) -> np.ndarray | ImagePlus | pathlib.Path:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`."""
     from pyfiji.ext.volumes import apply_tiled as _apply_tiled
@@ -5621,6 +5636,11 @@ def apply_tiled(
         overlap=overlap,
         blend=blend,
         dtype=dtype,
+        zarr_format=zarr_format,
+        pyramid_levels=pyramid_levels,
+        downsample_mode=downsample_mode,
+        chunks=chunks,
+        shards=shards,
         **extra_kwargs,
     )
 
