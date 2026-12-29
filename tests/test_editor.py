@@ -2901,7 +2901,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch 2026-12-19 (batch/daytime-finish, Wave 116): 72 -> 69 (-3 refusing defs: arrange_grid column-growth, SaveDialog._replace_file_dialog, Recorder.create_macro Java mode).
     # Batch 2026-12-27 (batch/retire-refusals): 69 -> 64 (-5 refusing defs: DirectoryChooser._get_directory_using_file_dialog, ThresholdToSelection._values COLOR_RGB, ColorProcessor.filter_ fallback, ImageWriter.write default arm, Opener.open_image UNKNOWN/CUSTOM).
     # Batch 2026-12-27 (batch/unattended-r1-r4): 64 -> 62 (-2 refusing defs: GaussianBlur.run L868 AttributeError per GaussianBlur.java:132-133, opener._file_type L665 OSError per TiffDecoder.java:439-440).
-    assert port_barrier.REFUSING_DEFS == 62
+    # Batch 2026-12-29 (batch/boost-waves-1-4, Waves 3D & 4D): 62 -> 60 (-2 refusing defs: slanted RasterPainter.fill_polygon and wide-stroke miter RasterPainter.draw_polyline).
+    assert port_barrier.REFUSING_DEFS == 60
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
