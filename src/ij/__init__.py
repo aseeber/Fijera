@@ -1426,6 +1426,84 @@ class _IJ:
         return _ij1_ij_mod.IJ.is_64_bit()
 
 
+class Macro:
+    """camelCase facade over ``pyfiji.ij1.macro`` matching ``ij.Macro``."""
+
+    MACRO_CANCELED = _ij1_macro.MACRO_CANCELED
+
+    @staticmethod
+    def open(path: str | os.PathLike[str] | None) -> bool:
+        if path is None or os.fspath(path) == "":
+            return True
+        imp = IJ.openImage(path)
+        if imp is None:
+            return False
+        imp.show()
+        return True
+
+    @staticmethod
+    def saveAs(path: str | os.PathLike[str] | None) -> bool:
+        imp = WindowManager.getCurrentImage()
+        if imp is None:
+            return False
+        from ij.io import FileSaver
+
+        fs = FileSaver(imp)
+        if path is None or os.fspath(path) == "":
+            return bool(fs.saveAsTiff())
+        p = os.fspath(path)
+        if imp.getStackSize() > 1:
+            return bool(fs.saveAsTiffStack(p))
+        return bool(fs.saveAsTiff(p))
+
+    @staticmethod
+    def getName(path: str) -> str:
+        s = str(path)
+        i = s.rfind("/")
+        if i == -1:
+            i = s.rfind("\\")
+        return s[i + 1 :] if i > 0 else s
+
+    @staticmethod
+    def getDir(path: str) -> str:
+        s = str(path)
+        i = s.rfind("/")
+        if i == -1:
+            i = s.rfind("\\")
+        return s[: i + 1] if i > 0 else ""
+
+    @staticmethod
+    def abort() -> None:
+        _ij1_macro.abort()
+
+    @staticmethod
+    def getOptions() -> str | None:
+        return _ij1_macro.get_options()
+
+    @staticmethod
+    def setOptions(*args: Any) -> None:
+        if len(args) == 1:
+            _ij1_macro.set_options(args[0])
+        elif len(args) == 2:
+            _ij1_macro.set_options(args[1], thread=args[0])
+        else:
+            raise TypeError(f"Macro.setOptions takes 1 or 2 arguments, got {len(args)}")
+
+    @staticmethod
+    def getValue(options: str | None, key: str, defaultValue: str | None = None) -> str | None:
+        if options is None:
+            return defaultValue
+        return _ij1_macro.get_value(options, key, defaultValue)
+
+    @staticmethod
+    def trimKey(key: str) -> str:
+        return _ij1_macro.trim_key(key)
+
+    @staticmethod
+    def eval(code: str) -> str | None:
+        return _ij1_interp.Interpreter().eval(str(code))
+
+
 IJ = _IJ()
 
 __all__ = [
@@ -1433,6 +1511,7 @@ __all__ = [
     "CompositeImage",
     "ImagePlus",
     "ImageStack",
+    "Macro",
     "Prefs",
     "VirtualStack",
     "WindowManager",

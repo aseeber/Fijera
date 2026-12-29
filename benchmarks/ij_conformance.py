@@ -466,6 +466,9 @@ if (job.patch) {
     if (job.fix_headless_clipboard !== false || job.fix_headless_histogram !== false) {
         useCallback = true;
     }
+    if (job.fix_headless_text_windows !== false) {
+        useCallback = true;
+    }
     if (useCallback) {
         var applying = false;
         try {
@@ -488,6 +491,8 @@ if (job.patch) {
                 : (patchTables ? "clip=FAILED-callback-not-run" : "clip=skipped-no-tables");
             var histNote = job.fix_headless_histogram === false ? "hist=skipped"
                 : (patchTables ? "hist=FAILED-callback-not-run" : "hist=skipped-no-tables");
+            var twNote = job.fix_headless_text_windows === false ? "tw=skipped"
+                : (patchTables ? "tw=FAILED-callback-not-run" : "tw=skipped-no-tables");
             // LegacyInjector$Callback is package-private, which Nashorn cannot implement;
             // a java.lang.reflect.Proxy can.
             var callbackIface = java.lang.Class.forName("net.imagej.patcher.LegacyInjector$Callback", false, loader);
@@ -744,6 +749,74 @@ if (job.patch) {
                     } catch (e) {
                         tablesNote = (patchTables ? "tables=" : "callback=") + "FAILED " + String(e).replace(/\r?\n/g, " ");
                     }
+                    // Headless TextWindow emulation for print("[Title]", ...) and getList("window.titles")
+                    // (Functions.java:3693-3762, 4933-4938). Own try/catch and note; guarded on isHeadless().
+                    if (job.fix_headless_text_windows !== false) {
+                        try {
+                            var twFld = Java.type("javassist.CtField");
+                            rt.addField(twFld.make(
+                                "public static java.util.LinkedHashMap _headlessTextWindows = new java.util.LinkedHashMap();", rt));
+                            funcs.getDeclaredMethod("printToWindow", one).insertBefore(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  String title = $1.substring(1, $1.length()-1);" +
+                                "  java.util.Map tables = ij.measure.ResultsTable._headlessTables;" +
+                                "  java.util.Map tws = ij.measure.ResultsTable._headlessTextWindows;" +
+                                "  if (tables.containsKey(title) || tws.containsKey(title)) {" +
+                                "    String s2 = getLastString();" +
+                                "    java.util.ArrayList lines = (java.util.ArrayList)tws.get(title);" +
+                                "    if (lines==null) { lines = new java.util.ArrayList(); tws.put(title, lines); }" +
+                                "    if (s2.startsWith(\"\\\\Headings:\")) {" +
+                                "      Object rt0 = tables.get(title);" +
+                                "      if (rt0!=null) ij.measure.ResultsTable._headlessHeadings.put(rt0, s2.substring(10));" +
+                                "    } else if (s2.startsWith(\"\\\\Update:\")) {" +
+                                "      String v = s2.substring(8);" +
+                                "      if (lines.isEmpty()) lines.add(v); else lines.set(lines.size()-1, v);" +
+                                "    } else if (s2.startsWith(\"\\\\Update\")) {" +
+                                "      int ci = s2.indexOf(':');" +
+                                "      if (ci==-1) lines.add(s2);" +
+                                "      else {" +
+                                "        int ln = (int)ij.util.Tools.parseDouble(s2.substring(7, ci), -1.0);" +
+                                "        if (ln<0) interp.error(\"Row index<0 or NaN\");" +
+                                "        while (ln>=lines.size()) lines.add(\"\");" +
+                                "        lines.set(ln, s2.substring(ci+1));" +
+                                "      }" +
+                                "    } else if (s2.equals(\"\\\\Clear\")) {" +
+                                "      lines.clear();" +
+                                "      Object rt0 = tables.get(title);" +
+                                "      if (rt0!=null) ((ij.measure.ResultsTable)rt0)._headlessClearPanel();" +
+                                "    } else if (s2.equals(\"\\\\Close\")) {" +
+                                "      tws.remove(title);" +
+                                "      Object rt0 = tables.remove(title);" +
+                                "      if (rt0!=null) {" +
+                                "        if (rt0==ij.measure.ResultsTable._headlessFront) { ij.measure.ResultsTable._headlessFront = null; currentTable = null; }" +
+                                "        if (rt0==currentTable) currentTable = null;" +
+                                "        if (rt0==unUpdatedTable) unUpdatedTable = null;" +
+                                "        if (title.equals(\"Results\")) { resultsPending = false; ij.plugin.filter.Analyzer.resetCounter(); }" +
+                                "        ij.measure.ResultsTable._headlessPanels.remove(rt0);" +
+                                "        ij.measure.ResultsTable._headlessHeadings.remove(rt0);" +
+                                "      }" +
+                                "    } else {" +
+                                "      lines.add(s2);" +
+                                "    }" +
+                                "    return;" +
+                                "  }" +
+                                "}");
+                            var wmCt = getCt.invoke(hacker, "ij.WindowManager");
+                            wmCt.getDeclaredMethod("getNonImageTitles").insertAfter(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  java.util.LinkedHashSet seen = new java.util.LinkedHashSet();" +
+                                "  if ($_!=null) { for (int i=0; i<$_.length; i++) seen.add($_[i]); }" +
+                                "  java.util.Iterator it1 = ij.measure.ResultsTable._headlessTextWindows.keySet().iterator();" +
+                                "  while (it1.hasNext()) seen.add(it1.next());" +
+                                "  java.util.Iterator it2 = ij.measure.ResultsTable._headlessTables.keySet().iterator();" +
+                                "  while (it2.hasNext()) seen.add(it2.next());" +
+                                "  $_ = (String[])seen.toArray(new String[seen.size()]);" +
+                                "}");
+                            twNote = "tw=headless-ok";
+                        } catch (e) {
+                            twNote = "tw=FAILED " + String(e).replace(/\r?\n/g, " ");
+                        }
+                    }
                     // Headless String.copy / String.paste / List.copyResults (Functions.java:5059-5085):
                     // the system clipboard throws HeadlessException, so it becomes an in-JVM string.
                     // Own try/catch and note; every rewrite is guarded on isHeadless().
@@ -966,6 +1039,7 @@ if (job.patch) {
             if (rmNote) hgdNote += " " + rmNote;
             if (clipNote) hgdNote += " " + clipNote;
             if (histNote) hgdNote += " " + histNote;
+            if (twNote) hgdNote += " " + twNote;
         } catch (e) {
             // Before applyPatches nothing is defined yet, so plain preinit is still safe.
             if (applying) {
@@ -1353,6 +1427,62 @@ if (job.patch) {
             }
         } catch (e) {
             hgdNote += " bp=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
+    // ImageInfo ("Show Info...") and ThreadLister ("Threads") open non-image TextWindows
+    // on desktop IJ1 (ImageInfo.java:521-526, ThreadLister.java:20). Record their titles
+    // in ResultsTable._headlessTextWindows when running headlessly.
+    if (job.fix_headless_text_windows !== false && patchTables) {
+        try {
+            var CL5 = Java.type("java.lang.ClassLoader");
+            var flc5 = CL5.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc5.setAccessible(true);
+            if (flc5.invoke(loader, "ij.plugin.ImageInfo") !== null ||
+                flc5.invoke(loader, "ij.plugin.ThreadLister") !== null) {
+                hgdNote += " twp=FAILED-already-loaded";
+            } else {
+                var twPool = tablePool;
+                if (twPool==null) {
+                    twPool = new (Java.type("javassist.ClassPool"))(true);
+                    twPool.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                }
+                var CtInt = Java.type("javassist.CtClass").intType;
+                var infoCt = twPool.get("ij.plugin.ImageInfo");
+                infoCt.getDeclaredMethod("showInfo",
+                    Java.to([twPool.get("ij.ImagePlus"), twPool.get("java.lang.String"), CtInt, CtInt],
+                            "javassist.CtClass[]")).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                    "  String t = \"Info for \" + $1.getTitle();" +
+                    "  java.util.ArrayList lines = new java.util.ArrayList();" +
+                    "  lines.add($2);" +
+                    "  ij.measure.ResultsTable._headlessTextWindows.put(t, lines);" +
+                    "  return;" +
+                    "}");
+                var tlCt = twPool.get("ij.plugin.ThreadLister");
+                var TlNew = Java.type("javassist.expr.NewExpr");
+                var TlEditor = Java.extend(Java.type("javassist.expr.ExprEditor"));
+                var tlHits = {n: 0};
+                tlCt.getDeclaredMethod("run", Java.to([twPool.get("java.lang.String")], "javassist.CtClass[]")).instrument(new TlEditor({
+                    edit: function (e) {
+                        if (e instanceof TlNew && e.getClassName() === "ij.text.TextWindow") {
+                            e.replace(
+                                "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
+                                "  java.util.ArrayList lines = new java.util.ArrayList();" +
+                                "  lines.add($2);" +
+                                "  ij.measure.ResultsTable._headlessTextWindows.put($1, lines);" +
+                                "  $_ = null;" +
+                                "} else $_ = $proceed($$);");
+                            tlHits.n++;
+                        }
+                    }
+                }));
+                if (tlHits.n == 0) throw new Error("ThreadLister.run has no TextWindow construction");
+                infoCt.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                tlCt.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " twp=text-window-plugins-ok";
+            }
+        } catch (e) {
+            hgdNote += " twp=FAILED " + String(e).replace(/\r?\n/g, " ");
         }
     }
 }
@@ -2004,6 +2134,13 @@ _ABSENT_PAT = re.compile(
     re.I,
 )
 _FIJI_EXT_TRACE_PAT = re.compile(r"\bloci\.plugins\.")
+#: Fijera-only non-Python macro extensions (nested local/global #include, custom .mb4 extra reader)
+#: on specs explicitly marked ``fiji_compatible=False``.
+_FIJERA_EXT_ERR_PAT = re.compile(
+    r"Include file not found:|"
+    r"Unsupported format or file not found:[\s\S]{0,400}\.mb4\b",
+    re.I,
+)
 
 
 def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
@@ -2064,7 +2201,11 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         if _AWT_PAT.search(blob):
             cls = "HEADLESS_STILL_BLOCKED"
         elif _ABSENT_PAT.search(blob) or (
-            not spec.fiji_compatible and _FIJI_EXT_TRACE_PAT.search(f"{blob}\n{stdout_blob}")
+            not spec.fiji_compatible
+            and (
+                _FIJI_EXT_TRACE_PAT.search(f"{blob}\n{stdout_blob}")
+                or _FIJERA_EXT_ERR_PAT.search(f"{blob}\n{stdout_blob}")
+            )
         ):
             cls = "LAYER_B_OR_FIJI_EXT"
         else:
