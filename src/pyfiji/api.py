@@ -202,6 +202,7 @@ __all__ = [
     "build_kymograph",
     "build_plate_heatmap_svg",
     "build_qc_montage",
+    "calibrate_astigmatism",
     "calibrate_chromatic_shift",
     "clark_evans_index",
     "classifier_from_json",
@@ -220,6 +221,7 @@ __all__ = [
     "compute_phasor",
     "correct_bleaching",
     "correct_bleedthrough",
+    "correct_shading_basic",
     "correct_smlm_drift",
     "correct_z_attenuation",
     "correlate_traces",
@@ -300,6 +302,7 @@ __all__ = [
     "local_thickness_2d",
     "local_thickness_3d",
     "localize_emitters",
+    "localize_emitters_3d",
     "macro_to_python",
     "make_isotropic_3d",
     "manders_coefficients",
@@ -3006,6 +3009,32 @@ def estimate_shading(
     )
 
 
+def correct_shading_basic(
+    stack: np.ndarray | ImagePlus,
+    *,
+    estimate_darkfield: bool = False,
+    smoothness_flatfield: float | None = None,
+    smoothness_darkfield: float | None = None,
+    working_size: int = 128,
+    max_reweight_iter: int = 10,
+    tolerance: float = 1e-3,
+    preserve_mean: bool = False,
+):
+    """Retrospective BaSiC flatfield/darkfield illumination correction (Peng et al. 2017)."""
+    from pyfiji.ext.deconvolution import correct_shading_basic as _correct_shading_basic
+
+    return _correct_shading_basic(
+        stack,
+        estimate_darkfield=estimate_darkfield,
+        smoothness_flatfield=smoothness_flatfield,
+        smoothness_darkfield=smoothness_darkfield,
+        working_size=working_size,
+        max_reweight_iter=max_reweight_iter,
+        tolerance=tolerance,
+        preserve_mean=preserve_mean,
+    )
+
+
 def save_nifti(
     imp_or_arr: ImagePlus | np.ndarray,
     path: str | os.PathLike[str],
@@ -4324,6 +4353,70 @@ def localize_emitters(
         elapsed_ms=(time.perf_counter() - t0) * 1000.0,
     )
     return res
+
+
+def calibrate_astigmatism(
+    bead_stack: np.ndarray | ImagePlus,
+    z_positions: Sequence[float] | np.ndarray,
+    *,
+    sigma_psf: float = 1.3,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    threshold: float | None = None,
+    threshold_factor: float = 4.0,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    z_unit: str = "nm",
+    fit_higher_order: bool = True,
+):
+    """Calibrate 3D astigmatic PSF defocus curves `sigma_x(z), sigma_y(z)` from a bead z-stack."""
+    from pyfiji.ext.smlm import calibrate_astigmatism as _calibrate_astigmatism
+
+    return _calibrate_astigmatism(
+        bead_stack,
+        z_positions,
+        sigma_psf=sigma_psf,
+        fit_radius=fit_radius,
+        method=method,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        gain=gain,
+        offset=offset,
+        z_unit=z_unit,
+        fit_higher_order=fit_higher_order,
+    )
+
+
+def localize_emitters_3d(
+    data: np.ndarray | ImagePlus,
+    calibration: Any,
+    *,
+    sigma_psf: float = 1.3,
+    threshold: float | None = None,
+    threshold_factor: float = 3.0,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    pixel_size: float | None = None,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    max_z_residual: float | None = None,
+) -> list[Any]:
+    """Localize 3D astigmatic emitters and populate `z` and `uncertainty_z` via Huang (2008)."""
+    from pyfiji.ext.smlm import localize_emitters_3d as _localize_emitters_3d
+
+    return _localize_emitters_3d(
+        data,
+        calibration,
+        sigma_psf=sigma_psf,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        fit_radius=fit_radius,
+        method=method,
+        pixel_size=pixel_size,
+        gain=gain,
+        offset=offset,
+        max_z_residual=max_z_residual,
+    )
 
 
 def merge_blinking_emitters(

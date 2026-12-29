@@ -1,6 +1,6 @@
 # API Reference (`fijera.api`)
 
-Complete reference for all **244** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
+Complete reference for all **247** public exports in `fijera.api.__all__` (legacy alias: `pyfiji.api`). Every signature and summary below is generated directly from live `inspect.signature` and docstrings, and verified against `fijera.api.__all__` by `tests/test_api_docs_coverage.py`.
 
 ```python
 from fijera import api
@@ -16,7 +16,7 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 - [Quantitative Measurements, Reporting & Citations](#quantitative-measurements-reporting-citations) (18)
 - [Scripting, Translation & Pipelines](#scripting-translation-pipelines) (8)
 - [Colocalization](#colocalization) (9)
-- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (12)
+- [Deconvolution & Shading Correction](#deconvolution-shading-correction) (13)
 - [Spot Detection & Tracking](#spot-detection-tracking) (12)
 - [3D Morphology, Filtering & Object Analysis](#3d-morphology-filtering-object-analysis) (17)
 - [3D Volumes, Resampling & Projections](#3d-volumes-resampling-projections) (7)
@@ -26,7 +26,7 @@ For narrative walkthroughs of NumPy memory sharing, virtual stacks, OME-Zarr, ec
 - [Filaments, Vesselness & Skeletons](#filaments-vesselness-skeletons) (8)
 - [Cell Segmentation, Texture & Spatial Statistics](#cell-segmentation-texture-spatial-statistics) (16)
 - [High-Content Assay QC & Dose-Response](#high-content-assay-qc-dose-response) (6)
-- [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (6)
+- [Single-Molecule Localization Microscopy (SMLM)](#single-molecule-localization-microscopy-smlm) (8)
 - [Kymographs, Profiling & Fiber Orientation](#kymographs-profiling-fiber-orientation) (6)
 - [Denoising & Extended Depth of Field](#denoising-extended-depth-of-field) (5)
 - [Time-Series, Bleaching & Calcium Analysis](#time-series-bleaching-calcium-analysis) (7)
@@ -782,6 +782,14 @@ api.estimate_shading(stack_or_image: np.ndarray | ImagePlus, *, poly_order: int 
 ```
 
 Estimate `(flatfield, darkfield)` from a 2D image, 3D stack, or `ImagePlus`.
+
+### `correct_shading_basic`
+
+```python
+api.correct_shading_basic(stack: np.ndarray | ImagePlus, *, estimate_darkfield: bool = False, smoothness_flatfield: float | None = None, smoothness_darkfield: float | None = None, working_size: int = 128, max_reweight_iter: int = 10, tolerance: float = 1e-3, preserve_mean: bool = False)
+```
+
+Retrospective BaSiC flatfield/darkfield illumination correction (Peng et al. 2017).
 
 ### `OpticalQCResult`
 
@@ -1606,6 +1614,22 @@ api.localize_emitters(data: np.ndarray | ImagePlus, *, sigma_psf: float = 1.3, t
 ```
 
 Detect and fit sub-pixel emitters across a 2D image, 3D stack, or `ImagePlus`.
+
+### `calibrate_astigmatism`
+
+```python
+api.calibrate_astigmatism(bead_stack: np.ndarray | ImagePlus, z_positions: Sequence[float] | np.ndarray, *, sigma_psf: float = 1.3, fit_radius: int = 4, method: str = 'lsq', threshold: float | None = None, threshold_factor: float = 4.0, gain: float = 1.0, offset: float = 0.0, z_unit: str = 'nm', fit_higher_order: bool = True)
+```
+
+Calibrate 3D astigmatic PSF defocus curves `sigma_x(z), sigma_y(z)` from a bead z-stack.
+
+### `localize_emitters_3d`
+
+```python
+api.localize_emitters_3d(data: np.ndarray | ImagePlus, calibration: Any, *, sigma_psf: float = 1.3, threshold: float | None = None, threshold_factor: float = 3.0, fit_radius: int = 4, method: str = 'lsq', pixel_size: float | None = None, gain: float = 1.0, offset: float = 0.0, max_z_residual: float | None = None) -> list[Any]
+```
+
+Localize 3D astigmatic emitters and populate `z` and `uncertainty_z` via Huang (2008).
 
 ### `merge_blinking_emitters`
 
