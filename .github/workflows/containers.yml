@@ -47,6 +47,31 @@ jobs:
           docker run --rm --entrypoint python fijera:headless -c \
             "import importlib.util; assert importlib.util.find_spec('PySide6') is None; import fijera.api; print('zero-qt ok')"
 
+  build-gui-offscreen:
+    name: Build & Smoke-Test GUI Offscreen Container (dry-run)
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.ENABLE_CONTAINER_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build gui-offscreen Docker image
+        run: |
+          docker build \
+            -f packaging/docker/Dockerfile \
+            --target gui-offscreen \
+            -t fijera:gui-offscreen \
+            .
+
+      - name: Smoke-test gui-offscreen Docker image
+        run: |
+          docker run --rm -e QT_QPA_PLATFORM=offscreen fijera:gui-offscreen --version
+          docker run --rm -e QT_QPA_PLATFORM=offscreen fijera:gui-offscreen --no-prefs --info --json
+          docker run --rm -e QT_QPA_PLATFORM=offscreen --entrypoint python fijera:gui-offscreen -c \
+            "import PySide6.QtWidgets, fijera.api; app = PySide6.QtWidgets.QApplication.instance() or PySide6.QtWidgets.QApplication([]); print('gui-offscreen ok')"
+
   publish-headless:
     name: Publish Headless Container (GHCR)
     needs: build-headless

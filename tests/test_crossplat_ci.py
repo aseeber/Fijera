@@ -445,6 +445,18 @@ EXPECTED_TIER1_FAST_TESTS = (
     "tests/test_v070_aboutbox.py",
     "tests/test_v070_transpiler_parity.py",
     "tests/test_v070_docs_consistency.py",
+    # Stage 34 (Wave 2B): 2 fast cross-platform 0-skip suites (`test_p0_core_p1_sprint.py`,
+    # `test_recorded_defaults.py`; `test_cause_bounds.py` intentionally stays in Tier-2 because
+    # it fails 15 tests when `build/ij1src` is absent on CI runners) plus 5 Wave 1 suites
+    # (444 -> 451).
+    "tests/test_p0_core_p1_sprint.py",
+    "tests/test_recorded_defaults.py",
+    "tests/test_wave1_security_and_rgb_ome.py",
+    "tests/test_wave1b_science_and_ij_speed.py",
+    "tests/test_wave1c_release_and_plugins.py",
+    "tests/test_wave1d_hpc_cli.py",
+    "tests/test_wave1d_ui_shiboken.py",
+    "tests/test_wave2b_ci_velocity_and_conftest.py",
 )
 
 
@@ -647,7 +659,8 @@ def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
     # Stage 31 (batch/wave2-improvements) admitted 4 fast cross-platform Wave 2 suites (432 -> 436).
     # Stage 32 (batch/wave3-improvements) admitted 4 fast cross-platform zero-Qt Wave 3 suites (436 -> 440).
     # Stage 33 (batch/v0.7.0-rc) admitted 4 fast cross-platform v0.7.0 hardening suites under `-m "not slow"` (440 -> 444).
-    assert len(files) >= 444, f"Tier-1 admission shrank to {len(files)} files"
+    # Stage 34 (Wave 2B) admitted 2 fast cross-platform suites + 6 Wave 1/2B suites (444 -> 452).
+    assert len(files) >= 452, f"Tier-1 admission shrank to {len(files)} files"
     for name in files:
         assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
         assert f"tests/{name}" in ci_text

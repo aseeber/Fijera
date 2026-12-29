@@ -73,6 +73,7 @@ def test_corpus_has_120_unique_macros_across_all_categories():
     }
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("spec", MACROS, ids=[m.id for m in MACROS])
 def test_real_world_macro_passes_in_pyfiji(spec):
     result = run_single_macro(spec, measure_memory=False)

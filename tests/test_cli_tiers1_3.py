@@ -531,6 +531,7 @@ def test_cli_trace_and_batch_folder_scale_flags(
     assert quarep_p.is_file()
 
 
+@pytest.mark.slow
 def test_scale_benchmark_suite_smoke() -> None:
     import benchmarks.api_bench as api_bench
 
