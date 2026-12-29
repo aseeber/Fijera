@@ -48,7 +48,7 @@ def test_find_citation_cff_discovers_bundled_wheel_path(
     bundled_cff = fake_pkg / "CITATION.cff"
     bundled_cff.write_text(
         'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n'
-        'authors:\n  - family-names: "Seeber"\n    given-names: "Andrew"\n',
+        'authors:\n  - family-names: "Seeber"\n    given-names: "A."\n',
         encoding="utf-8",
     )
     fake_repro = fake_ext / "reproducibility.py"

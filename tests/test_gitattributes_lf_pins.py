@@ -10,6 +10,18 @@ PIN_LINES = (
     "docs/wayfinder/command-effects*.tsv -text",
 )
 
+CRLF_PIN_LINES = (
+    "docs/wayfinder/slice-showinfo.txt text eol=crlf",
+    "docs/wayfinder/smfret-reference/hel1_spotf_spots.csv text eol=crlf",
+    "docs/wayfinder/smfret-reference/output-manifest.tsv text eol=crlf",
+)
+
+CRLF_PIN_PATHS = (
+    "slice-showinfo.txt",
+    "smfret-reference/hel1_spotf_spots.csv",
+    "smfret-reference/output-manifest.tsv",
+)
+
 TSV_NAMES = (
     "command-effects.tsv",
     "command-effects.a.tsv",
@@ -35,3 +47,13 @@ def test_pinned_files_exist_and_hold_no_cr_bytes():
     for path in paths:
         assert path.is_file(), path
         assert b"\r" not in path.read_bytes(), path
+
+
+def test_crlf_hashed_wayfinder_files_are_pinned_and_hold_crlf():
+    lines = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    for pin in CRLF_PIN_LINES:
+        assert pin in lines, pin
+    for rel in CRLF_PIN_PATHS:
+        path = WAYFINDER / rel
+        assert path.is_file(), path
+        assert b"\r\n" in path.read_bytes(), path

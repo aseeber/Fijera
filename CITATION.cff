@@ -10,7 +10,7 @@ abstract: >-
   PySide6 and NumPy with no JVM.
 authors:
   - family-names: "Seeber"
-    given-names: "Andrew"
+    given-names: "A."
 url: "https://aseeber.github.io/Fijera/"
 repository-code: "https://github.com/aseeber/Fijera"
 license-url: "https://github.com/aseeber/Fijera/blob/main/LICENSE"

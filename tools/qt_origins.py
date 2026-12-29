@@ -725,27 +725,37 @@ def report(rows=None, out=sys.stdout):
     return not bad
 
 
+def findings(fresh, old, missed=()):
+    """Diff a fresh round against the committed mapping `(why, key) -> row` offline."""
+    remaining = dict(old)
+    bad = []
+    for msg in missed:
+        bad.append(f"missed: {msg}")
+    for row in fresh:
+        was = remaining.pop((row["why"], row["key"]), None)
+        if was is None:
+            bad.append(f"new-reading: {row['why']}:{row['path']}")
+            continue
+        for column in COLUMNS:
+            if str(row[column]) != str(was[column]):
+                bad.append(f"changed: {row['why']}:{row['path']} {column} "
+                           f"{was[column]} -> {row[column]}")
+    for why, key in remaining:
+        bad.append(f"gone: {why}:{key}")
+    return bad
+
+
 def check(ijpath, out=sys.stdout):
     """Re-take the round and diff it against the committed file, row for row."""
     fresh, _, missed = sweep(ijpath, out=out)
     old = {(r["why"], r["key"]): r for r in read()}
-    findings = list(missed)
-    for row in fresh:
-        was = old.pop((row["why"], row["key"]), None)
-        if was is None:
-            findings.append(f"new reading {row['why']}:{row['path']}")
-            continue
-        for column in COLUMNS:
-            if str(row[column]) != was[column]:
-                findings.append(f"{row['why']}:{row['path']} {column} "
-                                f"{was[column]} -> {row[column]}")
-    findings += [f"gone: {why}:{key}" for why, key in old]
-    print(f"CHECK {len(fresh)} readings, {len(findings)} findings", file=out)
-    for line in findings[:40]:
+    found = findings(fresh, old, missed)
+    print(f"CHECK {len(fresh)} readings, {len(found)} findings", file=out)
+    for line in found[:40]:
         print(f"  {line}", file=out)
-    if len(findings) > 40:
-        print(f"  ... {len(findings) - 40} more", file=out)
-    return not findings
+    if len(found) > 40:
+        print(f"  ... {len(found) - 40} more", file=out)
+    return not found
 
 
 def main(argv=None):

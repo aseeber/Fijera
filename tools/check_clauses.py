@@ -290,7 +290,9 @@ CLAUSE_DEBT = {
     # synthetic corpus is always under an absolute floor over the real tree, which is the
     # lesson `scijava_index` below records in the other direction.
     "prose_pins": 0,
-    "qt_origins": 2,
+    # 2 -> 0 in Wave 2A: pure offline findings() seam + synthetic-fault tests in test_qt_origins.py
+    # fire all 4 clauses (RED_ON_PURPOSE remains for #201 live-install expiry).
+    "qt_origins": 0,
     # 0 from the first run (#235). Its verdict KINDS -- OFF THE END, SITE, METHOD, REFUSAL and,
     # since #230, NO SUCH MEMBER -- share one append, so this proxy counts them as one clause
     # and cannot tell them apart; `tests/test_range_citations.py` plants a fault per kind and

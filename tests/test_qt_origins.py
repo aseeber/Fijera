@@ -366,6 +366,32 @@ def test_the_tool_and_this_file_agree_over_the_committed_reference():
     assert "441 of them where the window landed on our answer" in out.getvalue()
 
 
+def test_findings_fires_every_diff_clause_offline():
+    """Pure offline seam for `--check`: one fault per tagged clause, zero findings on identity."""
+    rows = reference()[:2]
+    old = {(r["why"], r["key"]): dict(r) for r in rows}
+
+    assert qo.findings(rows, old) == []
+
+    missed_out = qo.findings(rows, old, missed=["popup did not open"])
+    assert [m.split(":", 1)[0] for m in missed_out] == ["missed"]
+    assert "popup did not open" in missed_out[0]
+
+    extra = dict(rows[0], key="extra/key", path="Plugins > Synthetic")
+    new_out = qo.findings([*rows, extra], old)
+    assert [m.split(":", 1)[0] for m in new_out] == ["new-reading"]
+    assert "Plugins > Synthetic" in new_out[0]
+
+    mutated = [dict(rows[0], win_l=str(int(rows[0]["win_l"]) + 5)), rows[1]]
+    changed_out = qo.findings(mutated, old)
+    assert [m.split(":", 1)[0] for m in changed_out] == ["changed"]
+    assert "win_l" in changed_out[0]
+
+    gone_out = qo.findings(rows[:1], old)
+    assert [m.split(":", 1)[0] for m in gone_out] == ["gone"]
+    assert rows[1]["key"] in gone_out[0]
+
+
 # ===========================================================================
 # 4. The half the quiet suite can still hold: that the move happens at all
 # ===========================================================================

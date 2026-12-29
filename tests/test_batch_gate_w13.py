@@ -656,6 +656,9 @@ def _undeclared(tool: str, outcome: str = "red") -> str:
             "BARE_CHECK -- boom")
 
 
+_SYNTHETIC_WORKTREE_KNOWN = "# `--check` tools red in a worktree:\n#   session_witness\n"
+
+
 def _reconcile_sweep(tmp_path, log_text, rc=1, known_text=None):
     out = tmp_path / "out"
     out.mkdir()
@@ -676,17 +679,14 @@ def _reconcile_sweep(tmp_path, log_text, rc=1, known_text=None):
         "completed_node_count": 1, "failed_count": 0, "error_count": 0}),
         encoding="utf-8", newline="\n")
     known = tmp_path / "known.txt"
-    known.write_text(known_text if known_text is not None
-                     else WORKTREE_KNOWN_RED.read_text(encoding="utf-8"),
+    known.write_text(known_text if known_text is not None else _SYNTHETIC_WORKTREE_KNOWN,
                      encoding="utf-8", newline="\n")
     return bgr.reconcile(out, [known])
 
 
 def test_known_check_sweep_reds_parse_real_file_and_structured_lines(tmp_path):
-    assert bgr.read_known_check_sweep_reds([WORKTREE_KNOWN_RED]) == ["session_witness"]
-    known = bgr.read_known_reds([WORKTREE_KNOWN_RED])
-    assert "session_witness" not in known
-    assert not any(k.startswith("check_sweep") for k in known)
+    assert bgr.read_known_check_sweep_reds([WORKTREE_KNOWN_RED]) == []
+    assert bgr.read_known_reds([WORKTREE_KNOWN_RED]) == []
     multi = tmp_path / "multi.txt"
     multi.write_text("# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n",
                      encoding="utf-8", newline="\n")
