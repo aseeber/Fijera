@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import threading
 
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -273,7 +274,8 @@ def _open(payload):
     """
     d, box = payload
     try:
-        dlg = Ij1YesNoCancelDialog(d, _parent)
+        parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+        dlg = Ij1YesNoCancelDialog(d, parent)
         # ij1's order: `pack()`, then `centerOnImageJScreen(this)`, then `show()`
         # (`:62-65`). Placing after the modal run would be placing after dismissal.
         center_on_imagej_screen(dlg)

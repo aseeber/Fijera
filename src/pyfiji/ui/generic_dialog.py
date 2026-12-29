@@ -709,6 +709,11 @@ def _every_cell(cells):
 #: mechanism rather than transcription, and the position no longer comes from it.
 _parent = None
 
+#: The `Marshal` instance `_open` is currently connected to, so repeated `install`
+#: calls (e.g. multiple `MainWindow` builds in tests or sessions) never register
+#: duplicate slots on `marshal().dialog`.
+_connected_to = None
+
 
 def install(main_window=None):
     """Point `ij1/generic_dialog.show_listener` at this module.
@@ -717,7 +722,7 @@ def install(main_window=None):
     wants no dialog on screen simply never calls it, and `show_dialog` then says so
     by name instead of failing inside Qt.
     """
-    global _parent
+    global _parent, _connected_to
     _parent = main_window
     generic_dialog.show_listener = _show
     # The measurer, which #37 left to callers and no *command* is one: `layout` runs
@@ -726,7 +731,10 @@ def install(main_window=None):
     # `layout` runs on the command's thread and Qt's metrics are reentrant per
     # instance, not shared.
     generic_dialog.measurer = measurer
-    marshal().dialog.connect(_open)
+    current = marshal()
+    if _connected_to is not current:
+        current.dialog.connect(_open)
+        _connected_to = current
 
 
 def _show(gd):

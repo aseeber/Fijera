@@ -28,6 +28,7 @@ class subtracts a trim from its minimum width, `setup:198` computes that trim as
 `IJ.isMacOSX()?6:0`, and ADR 0001 pins the platform at Windows — so the trim is 0 and the
 class is an AWT `Button`.
 """
+import shiboken6
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
@@ -136,7 +137,9 @@ class HistogramWindow(ImageWindow):
 
     def _update_live_button(self, active: bool) -> None:
         """`createListeners:708-712` / `removeListeners:720-724` — bold + red when live."""
-        if self.live_button is None:
+        if not shiboken6.isValid(self):
+            return
+        if self.live_button is None or not shiboken6.isValid(self.live_button):
             return
         font = self.live_button.font()
         font.setBold(bool(active))
@@ -145,12 +148,14 @@ class HistogramWindow(ImageWindow):
         self._style_live_button(theme.current_theme())
 
     def _style_live_button(self, spec) -> None:
-        if self.live_button is not None:
+        if self.live_button is not None and shiboken6.isValid(self.live_button):
             self.live_button.setStyleSheet(
                 spec.live_active_css if self._live_active else spec.live_inactive_css)
 
     def apply_theme(self, spec):
         """`ImageWindow`'s, plus the `Live` button's red/black, which is a stylesheet."""
+        if not shiboken6.isValid(self):
+            return
         super().apply_theme(spec)
         self._style_live_button(spec)
 
@@ -158,21 +163,33 @@ class HistogramWindow(ImageWindow):
         """`actionPerformed`, `:566-582` — dispatch button click to ij1 window."""
         self.window.action_performed(label)
 
+    def _cleanup_live(self):
+        if getattr(self, "_live_connected", False):
+            self._live_connected = False
+            if shiboken6.isValid(self):
+                try:
+                    self.live_state_changed.disconnect(self._update_live_button)
+                except (RuntimeError, TypeError):
+                    pass
+        if getattr(self, "window", None) is not None:
+            self.window.live_state_listener = None
+
+    def closeEvent(self, event):
+        self._cleanup_live()
+        if getattr(self, "window", None) is not None:
+            self.window.close()
+        super().closeEvent(event)
+
     def close(self):
         """Stop live tracking and close the histogram window."""
+        self._cleanup_live()
         self.window.close()
         return super().close()
 
     def _dispose(self):
         """Stop live tracking, disconnect signals, and dispose of the widget."""
-        if getattr(self, "_live_connected", False):
-            self._live_connected = False
-            try:
-                self.live_state_changed.disconnect(self._update_live_button)
-            except (RuntimeError, TypeError):
-                pass
+        self._cleanup_live()
         if getattr(self, "window", None) is not None:
-            self.window.live_state_listener = None
             self.window.close()
         super()._dispose()
 

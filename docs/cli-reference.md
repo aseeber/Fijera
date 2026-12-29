@@ -32,7 +32,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | Flag | Description |
 | --- | --- |
 | `-V`, `--version` | Print `<brand> <version>` and exit. |
-| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, optional scientific package (`scipy`, `dask`, `xarray`, `anndata`, `h5py`), supported-extension, and plugin diagnostics. |
+| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, optional scientific package (`scipy`, `dask`, `xarray`, `pandas`, `anndata`, `h5py`), supported-extension, and plugin diagnostics. |
 | `--list-plugins` | List discovered `<ijpath>/plugins/*/pyfiji.config` directory plugins and `fijera.plugins` / `pyfiji.plugins` entry-point plugins without executing them. |
 | `--list-steps` | List all declarative `--pipeline` built-in (and registered) step operations and exit (supports `--json`). |
 | `--inspect PATH` | Inspect metadata (format, shape, axes, dtype, dims, voxel size, channels, pyramid levels, OME-Zarr version, series, compression, endianness) for an image file or OME-Zarr store. Pair with `--qc-report PATH` for an HTML QC report. |

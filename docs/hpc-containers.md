@@ -19,9 +19,9 @@ docker build -f packaging/docker/Dockerfile -t fijera:headless .
 docker run --rm fijera:headless --version
 docker run --rm fijera:headless --no-prefs --info --json
 
-# Process a host folder headlessly:
+# Process a host folder headlessly (convert to OME-Zarr, or pass --pipeline / --macro / --eval):
 docker run --rm -v "$PWD/data:/data" fijera:headless \
-  --no-prefs --batch-folder /data/raw --out-dir /data/out --workers 4 --resume
+  --no-prefs --batch-folder /data/raw --out-dir /data/out --output-format ome-zarr --workers 4 --resume
 ```
 
 Build the optional offscreen-Qt image when Qt widget rendering is required in CI:
@@ -39,9 +39,9 @@ Cluster environments without Docker daemon access can build an immutable `.sif` 
 apptainer build fijera.sif packaging/apptainer/fijera.def
 apptainer test fijera.sif
 
-# Run headlessly against a bound data directory:
+# Run headlessly against a bound data directory (convert to OME-TIFF, or pass --pipeline / --macro / --eval):
 apptainer run --cleanenv --bind "$PWD/data:/data" fijera.sif \
-  --no-prefs --batch-folder /data/raw --out-dir /data/out --workers 4
+  --no-prefs --batch-folder /data/raw --out-dir /data/out --output-format ome-tiff --workers 4
 ```
 
 ## Split Conda Recipe (`packaging/conda-recipe/meta.yaml`)
@@ -81,7 +81,7 @@ nextflow run examples/hpc/main.nf -c examples/hpc/nextflow.config -profile slurm
 
 ### Slurm (`submit_fijera.sbatch`)
 
-Submit a multi-core batch job using `--workers "${SLURM_CPUS_PER_TASK:-4}"` (either with a local environment or an Apptainer `.sif` image):
+Submit a multi-core batch job using `--workers "${SLURM_CPUS_PER_TASK:-4}"` (either with a local environment or an Apptainer `.sif` image). Pass a YAML pipeline as argument 3, or leave it `""` to default to `--output-format ome-tiff` (configurable via `OUTPUT_FORMAT`, `MACRO_PATH`, or `EVAL_CODE`):
 
 ```bash
 sbatch examples/hpc/submit_fijera.sbatch /scratch/raw /scratch/out "" /scratch/fijera.sif

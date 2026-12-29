@@ -1,0 +1,139 @@
+"""Zero-Qt HPC command fixes and CLI --json/--quiet/--help/--info tests (Wave 1D)."""
+from __future__ import annotations
+
+import json
+import pathlib
+import shutil
+import subprocess
+
+import numpy as np
+import pytest
+import tifffile
+
+from pyfiji import __main__ as cli
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def test_hpc_sbatch_and_docs_supply_valid_batch_folder_actions() -> None:
+    sbatch = (REPO_ROOT / "examples" / "hpc" / "submit_fijera.sbatch").read_text(encoding="utf-8")
+    assert "--output-format" in sbatch
+    assert "MACRO_PATH" in sbatch
+    assert "EVAL_CODE" in sbatch
+
+    docs = (REPO_ROOT / "docs" / "hpc-containers.md").read_text(encoding="utf-8")
+    # Every --batch-folder example in docs/hpc-containers.md must include an action flag
+    for line in docs.splitlines():
+        if "--batch-folder" in line:
+            assert any(
+                flag in line
+                for flag in ("--output-format", "--pipeline", "--macro", "--eval", "--run", "--dry-run")
+            ), f"docs/hpc-containers.md --batch-folder example lacks action flag: {line!r}"
+
+    # Verify sbatch builds a valid fijera argv when PIPELINE_PATH="" (no exit 2!)
+    git_bash = pathlib.Path(r"C:\Program Files\Git\bin\bash.exe")
+    bash_exe = str(git_bash) if git_bash.is_file() else shutil.which("bash")
+    if bash_exe is not None:
+        sbatch_path = REPO_ROOT / "examples" / "hpc" / "submit_fijera.sbatch"
+        proc = subprocess.run(
+            [bash_exe, "-n", str(sbatch_path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert proc.returncode == 0, proc.stderr
+
+
+def test_cli_help_groups_flags_and_info_includes_pandas(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["--help"], prog="fijera", brand="Fijera")
+    assert exc_info.value.code == 0
+    help_text = capsys.readouterr().out
+    for section in (
+        "Diagnostics, Conversion & Info:",
+        "Output & Strictness Modifiers:",
+        "GUI Startup & Preferences:",
+        "Macro, Script & Command Execution:",
+        "Headless Folder Batch & Pipeline Processing:",
+    ):
+        assert section in help_text, f"missing help group {section!r}"
+
+    assert cli.main(["--no-prefs", "--info", "--json"], prog="fijera", brand="Fijera") == 0
+    info = json.loads(capsys.readouterr().out)
+    assert "pandas" in info["optional_packages"]
+    assert "DataFrame" in info["optional_packages"]["pandas"]["purpose"]
+
+
+def test_cli_json_error_envelopes_unified_across_modes(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [
+        ["--no-prefs", "--inspect", str(tmp_path / "missing.tif"), "--json"],
+        ["--no-prefs", "--doctor", str(tmp_path / "missing.ijm"), "--json"],
+        ["--no-prefs", "--doctor", str(tmp_path / "missing.ijm"), "--rewrite-bioformats", "--json"],
+        ["--no-prefs", "--convert", str(tmp_path / "missing.tif"), "-o", str(tmp_path / "out.tif"), "--json"],
+        ["--no-prefs", "--batch-folder", str(tmp_path / "missing_dir"), "--eval", "1;", "--json"],
+        ["--no-prefs", "--pipeline", str(tmp_path / "missing.yaml"), "--json"],
+    ]
+    for argv in cases:
+        rc = cli.main(argv, prog="fijera", brand="Fijera")
+        cap = capsys.readouterr()
+        assert rc == 1, (argv, cap)
+        assert "fijera: error:" in cap.err, (argv, cap.err)
+        payload = json.loads(cap.out)
+        assert payload["ok"] is False, (argv, payload)
+        assert payload["exit_code"] == 1
+        assert isinstance(payload["error"], str) and payload["error"]
+        assert isinstance(payload["errors"], list) and len(payload["errors"]) >= 1
+
+
+def test_cli_quiet_suppresses_batch_folder_and_pipeline_text_summaries(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    in_dir = tmp_path / "in"
+    in_dir.mkdir()
+    img_path = in_dir / "a.tif"
+    tifffile.imwrite(img_path, np.full((8, 8), 10, dtype=np.uint8))
+
+    rc_bf = cli.main(
+        [
+            "--no-prefs",
+            "--batch-folder",
+            str(in_dir),
+            "--eval",
+            "x = 1;",
+            "--quiet",
+        ],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap_bf = capsys.readouterr()
+    assert rc_bf == 0
+    assert cap_bf.out == ""
+
+    pipe_path = tmp_path / "pipe.yaml"
+    pipe_path.write_text(
+        f'version: 1\nsteps:\n  - id: load\n    op: open\n    params:\n      path: "{img_path.as_posix()}"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    rc_pipe = cli.main(
+        ["--no-prefs", "--pipeline", str(pipe_path), "--quiet"],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap_pipe = capsys.readouterr()
+    assert rc_pipe == 0
+    assert cap_pipe.out == ""
+
+    # --json + --quiet still emits JSON (structured output wins)
+    rc_pipe_json = cli.main(
+        ["--no-prefs", "--pipeline", str(pipe_path), "--quiet", "--json"],
+        prog="fijera",
+        brand="Fijera",
+    )
+    cap_pipe_json = capsys.readouterr()
+    assert rc_pipe_json == 0
+    assert json.loads(cap_pipe_json.out)["steps"]

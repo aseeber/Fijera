@@ -29,6 +29,7 @@ from __future__ import annotations
 import threading
 
 import numpy as np
+import shiboken6
 from PySide6.QtCore import QObject, QRect, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter, QPen
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
@@ -67,7 +68,7 @@ def install(main_window=None):
     """Point `ij1/printer.print_listener` at this module's marshalled Qt printer hook."""
     global _parent, _bridge
     _parent = main_window
-    if _bridge is None:
+    if _bridge is None or not shiboken6.isValid(_bridge):
         _bridge = _PrintBridge()
         app = QApplication.instance()
         if app is not None and _bridge.thread() is not app.thread():
@@ -76,12 +77,16 @@ def install(main_window=None):
     printer_ij1.print_listener = _show
 
 
+def _valid_parent():
+    return _parent if _parent is not None and shiboken6.isValid(_parent) else None
+
+
 def _on_requested(payload):
     """GUI-thread slot for `_PrintBridge.requested`."""
     imp, macro_running, box = payload
     try:
         box["printed"] = show_print_dialog_and_paint(
-            imp, parent=_parent, macro_running=macro_running
+            imp, parent=_valid_parent(), macro_running=macro_running
         )
     except BaseException as exc:
         box["error"] = exc
@@ -91,9 +96,9 @@ def _on_requested(payload):
 
 def _show(imp, *, macro_running: bool = False) -> bool:
     """Marshal-safe `print_listener` target installed by `install()`."""
-    if _bridge is None:
+    if _bridge is None or not shiboken6.isValid(_bridge):
         return show_print_dialog_and_paint(
-            imp, parent=_parent, macro_running=macro_running
+            imp, parent=_valid_parent(), macro_running=macro_running
         )
     box: dict = {"done": threading.Event(), "printed": False, "error": None}
     _bridge.requested.emit((imp, macro_running, box))

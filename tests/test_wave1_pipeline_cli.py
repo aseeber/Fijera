@@ -902,13 +902,13 @@ def test_batch_folder_scene_and_all_scenes_api_and_cli(
 def test_cli_info_reports_optional_scientific_packages(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    expected_pkgs = {"scipy", "dask", "xarray", "anndata", "h5py"}
+    expected_pkgs = {"scipy", "dask", "xarray", "pandas", "anndata", "h5py"}
     real_version = importlib.metadata.version
 
     def _fake_version(name: str) -> str:
         if name == "scipy":
             return "1.14.0"
-        if name in {"dask", "xarray", "anndata", "h5py"}:
+        if name in {"dask", "xarray", "pandas", "anndata", "h5py"}:
             raise importlib.metadata.PackageNotFoundError(name)
         return real_version(name)
 
@@ -918,7 +918,7 @@ def test_cli_info_reports_optional_scientific_packages(
     text = capsys.readouterr().out
     assert "Optional packages (fijera[science] / fijera[fast]):" in text
     assert "scipy" in text and "1.14.0" in text
-    for missing_pkg in ("dask", "xarray", "anndata", "h5py"):
+    for missing_pkg in ("dask", "xarray", "pandas", "anndata", "h5py"):
         assert missing_pkg in text
 
     assert cli.main(["--no-prefs", "--info", "--json"], prog="fijera", brand="Fijera") == 0
