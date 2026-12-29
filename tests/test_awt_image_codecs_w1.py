@@ -112,8 +112,8 @@ def test_the_png_specimens_carry_the_header_they_are_evidence_for(label):
 
 
 # ---------------------------------------------------------------- 3. the pixel digests
-#: The two 16-bit alpha rows are section 5's.
-DECODES = [r["label"] for r in ROWS if r["label"] not in ("w-ga16", "w-rgba16")]
+#: Every W1 row now decodes against `jdk-decoders-w1.tsv` (GA16/RGBA16 included).
+DECODES = [r["label"] for r in ROWS]
 
 
 def decoded(row):
@@ -491,27 +491,24 @@ def test_the_srgb_transfer_is_an_eight_bit_identity_at_its_two_ends():
     assert srgb.tolist() == [0, 255]
 
 
-# ----------------------------------------------------------- 5. what still refuses
+# ----------------------------------------------------------- 5. GA16/RGBA16 + refusals
 @pytest.mark.parametrize("label", ["w-ga16", "w-rgba16"])
 def test_a_sixteen_bit_alpha_png_refuses_because_of_the_measurement(label):
-    """Measured and still refused, which is a different state from unmeasured.
-
-    `io.dt=1` says the JDK keeps ushort samples; Pillow has no 16-bit colour mode and
-    hands back eight-bit RGB/RGBA. Admitting these would lose the low byte of every
-    sample before compositing.
-    """
+    """Retired refusal: GA16 and RGBA16 now decode from IDAT and match `jdk-decoders-w1.tsv`."""
     row = BY_LABEL[label]
     assert row["io.dt"] == "1" and row["io.type"] == "0"
-    with pytest.raises(NotTranscribed) as exc:
-        awt_image.read(spec(label + ".png"))
-    assert "measured" in str(exc.value)
-    assert "16 bits per sample" in str(exc.value)
+    awt = awt_image.read(spec(label + ".png"))
+    assert awt.data_type == awt_image.DATA_TYPE_USHORT
+    assert awt.has_alpha is True
+    out = awt_image.composite_onto_white(awt)
+    assert out.bi_type == awt_image.TYPE_INT_ARGB
+    assert jd.ij_px_digest(out.pixels, packed=True) == row["ijio.px"]
 
 
 def test_the_refused_pairs_are_named_apart_from_the_unmeasured_ones():
-    """Two tables, two sentences: a pair absent from both is simply unmeasured."""
-    assert set(awt_image._PNG_MEASURED_LOSS) == {(4, 16), (6, 16)}
+    """Two tables, two sentences: GA16/RGBA16 moved into `_PNG_BI_TYPE`; unmeasured still refuses."""
     assert not set(awt_image._PNG_MEASURED_LOSS) & set(awt_image._PNG_BI_TYPE)
+    assert (4, 16) in awt_image._PNG_BI_TYPE and (6, 16) in awt_image._PNG_BI_TYPE
     assert (2, 7) not in awt_image._PNG_BI_TYPE
 
 

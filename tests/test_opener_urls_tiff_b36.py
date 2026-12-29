@@ -211,8 +211,11 @@ def test_open_png_using_url_error_branches_and_interlaced_png(monkeypatch):
     assert imp_il is not None and (imp_il.width, imp_il.height) == (7, 5)
 
     monkeypatch.setattr(opener, "url_bytes", lambda _u: (SPEC_DIR / "w-rgba16.png").read_bytes())
-    with pytest.raises(NotTranscribed, match="16-bit"):
-        opener.open_url("http://x/rgba16.png")
+    imp_rgba16 = opener.open_url("http://x/rgba16.png")
+    # Opener.openPngUsingURL skips openUsingImageIO's white-composite step (Opener.java:685-693),
+    # so ImagePlus.setImage splits the 4-band TYPE_CUSTOM ushort raster into 4 16-bit slices.
+    assert imp_rgba16 is not None and imp_rgba16.image_type == GRAY16
+    assert (imp_rgba16.width, imp_rgba16.height, imp_rgba16.stack_size()) == (7, 5, 4)
 
 
 # ---------------------------------------------------------------------------
