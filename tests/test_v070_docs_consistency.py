@@ -33,7 +33,7 @@ def test_scripting_doc_matches_live_api_count_and_ij_text() -> None:
 
     text = _read_lf("docs/scripting.md")
     live_count = len(api.__all__)
-    assert live_count == 241
+    assert live_count == 247
     assert f"all {live_count} `fijera.api` exports" in text
     assert "all 169 `fijera.api` exports" not in text
     assert "| `ij.text` |" in text

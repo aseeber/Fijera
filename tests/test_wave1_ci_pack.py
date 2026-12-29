@@ -104,20 +104,20 @@ def test_pyproject_mypy_and_fast_science_extras() -> None:
         f"[science] must not declare upper caps: {opt_deps['science']!r}"
     )
 
-    # [tool.mypy] covers core + non-#693 clean modules and never encroaches on src/pyfiji/ext/
+    # [tool.mypy] covers core + #693 Layer-B ext/ + packaging/ (expanded in Wave 2C)
     mypy_files = data["tool"]["mypy"]["files"]
     for mod_path in (
         "src/fijera",
         "src/ij",
+        "src/pyfiji/__init__.py",
         "src/pyfiji/__main__.py",
         "src/pyfiji/api.py",
         "src/pyfiji/bench_core.py",
+        "src/pyfiji/ext",
         "src/pyfiji/plugins.py",
+        "packaging",
     ):
         assert mod_path in mypy_files, f"[tool.mypy] files missing {mod_path!r}"
-    assert not any("src/pyfiji/ext" in entry for entry in mypy_files), (
-        f"newcomer issue #693 owns src/pyfiji/ext/ typing: {mypy_files!r}"
-    )
 
 
 def test_ci_workflow_has_blocking_sha_pinned_typecheck_job() -> None:

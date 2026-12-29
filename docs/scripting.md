@@ -219,7 +219,7 @@ macro options, `api.register_python_extensions({...})` exposes Python callables 
 
 ## 5. Plugins & Further Reading
 
-- [`api-reference.md`](api-reference.md) — complete signature reference for all 241 `fijera.api` exports.
+- [`api-reference.md`](api-reference.md) — complete signature reference for all 247 `fijera.api` exports.
 - [`cookbook.md`](cookbook.md) — seven runnable display-free bioimaging scripts under `examples/workflows/`.
 - [`cli-reference.md`](cli-reference.md) — complete CLI flag reference (including `--cite`, `--doctor`, `--batch-folder`, `--pipeline`).
 - [`python-api.md`](python-api.md) — the `fijera.api` / `fijera.ext` narrative guide and headless workflows.
