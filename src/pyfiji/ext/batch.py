@@ -699,7 +699,7 @@ def _execute_single_item(
                 if params:
                     for k, v in params.items():
                         py_ns.setdefault(k, v)
-                exec(py_code_obj, py_ns)
+                exec(py_code_obj, py_ns)  # noqa: S102  # intentional batch Python script execution
                 _check_ij_abort_or_error()
 
         if pipeline_spec is not None:

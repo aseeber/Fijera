@@ -959,7 +959,7 @@ def _rolling_stat_1d(arr2d: np.ndarray, window: int, stat: str, percentile: floa
         else:
             interior_vals = np.percentile(interior_wins, percentile, axis=-1)
         out[:, half_left : n_t - half_right] = interior_vals
-        edge_indices = list(range(0, half_left)) + list(range(n_t - half_right, n_t))
+        edge_indices = list(range(half_left)) + list(range(n_t - half_right, n_t))
     else:
         edge_indices = list(range(n_t))
 

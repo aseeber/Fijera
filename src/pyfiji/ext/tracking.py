@@ -1938,9 +1938,10 @@ def classify_track_motion(
 
 def import_trackmate_xml(path: str | Path) -> tuple[list[Track], dict[str, Any]]:
     """Import tracks and calibration metadata from a TrackMate XML file."""
+    from pyfiji.ext import readers
+
     in_path = Path(path)
-    tree = ET.parse(in_path)
-    root = tree.getroot()
+    root = readers._safe_parse_xml_file(in_path)
 
     model_el = root.find("Model")
     if model_el is None:

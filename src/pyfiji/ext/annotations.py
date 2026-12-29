@@ -22,11 +22,14 @@ fallbacks when needed):
 """
 from __future__ import annotations
 
+import builtins
+import collections
 import importlib
 import json
 import math
 import os
 import pathlib
+import pickle
 import re
 import shutil
 import tempfile
@@ -126,7 +129,7 @@ def _parse_roi_properties(props_str: str | None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for raw_line in props_str.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("#") or line.startswith("!"):
+        if not line or line.startswith(("#", "!")):
             continue
         sep_idx = -1
         for i, ch in enumerate(line):
@@ -1514,12 +1517,85 @@ def open_ome_zarr_labels(
 
 _CELLPOSE_KNOWN_KEYS = frozenset({"masks", "outlines", "flows", "img"})
 
+_CELLPOSE_SAFE_BUILTINS: frozenset[str] = frozenset(
+    {
+        "bool",
+        "bytearray",
+        "bytes",
+        "complex",
+        "dict",
+        "float",
+        "frozenset",
+        "int",
+        "list",
+        "range",
+        "set",
+        "slice",
+        "str",
+        "tuple",
+    }
+)
+
+
+def _safe_codecs_encode(obj: Any, encoding: str = "latin1") -> bytes:
+    """Safe subset of `_codecs.encode` used by pickle protocol <=2 for raw byte buffers."""
+    if not isinstance(obj, str) or not isinstance(encoding, str):
+        raise pickle.UnpicklingError("Invalid arguments to _codecs.encode in Cellpose *_seg.npy")
+    if encoding.lower() not in ("latin1", "latin-1", "ascii", "utf-8", "utf8"):
+        raise pickle.UnpicklingError(f"Disallowed codec {encoding!r} in Cellpose *_seg.npy")
+    return obj.encode(encoding)
+
+
+class _RestrictedCellposeUnpickler(pickle.Unpickler):
+    """Restricted `pickle.Unpickler` allowing only NumPy arrays and basic data containers."""
+
+    def persistent_load(self, pid: Any) -> Any:
+        raise pickle.UnpicklingError(f"Persistent IDs are disallowed in Cellpose *_seg.npy: {pid!r}")
+
+    def find_class(self, module: str, name: str) -> Any:
+        if module == "_codecs" and name == "encode":
+            return _safe_codecs_encode
+        if module == "builtins" and name in _CELLPOSE_SAFE_BUILTINS:
+            return getattr(builtins, name)
+        if module == "collections" and name == "OrderedDict":
+            return collections.OrderedDict
+        if module == "pathlib":
+            if name in ("PosixPath", "PurePosixPath"):
+                return pathlib.PurePosixPath
+            if name in ("WindowsPath", "PureWindowsPath"):
+                return pathlib.PureWindowsPath
+        if module == "numpy" and name in ("ndarray", "dtype"):
+            return getattr(np, name)
+        if module in ("numpy._core.multiarray", "numpy.core.multiarray") and name in (
+            "_reconstruct",
+            "scalar",
+        ):
+            mod = getattr(np, "_core", None)
+            target = getattr(mod, "multiarray", None) if mod is not None else None
+            if target is None:
+                target = np.core.multiarray  # type: ignore[attr-defined]
+            return getattr(target, name)
+        if module in ("numpy._core.numeric", "numpy.core.numeric") and name == "_frombuffer":
+            mod = getattr(np, "_core", None)
+            target = getattr(mod, "numeric", None) if mod is not None else None
+            if target is None:
+                target = np.core.numeric  # type: ignore[attr-defined]
+            return target._frombuffer
+        if module == "numpy.dtypes" and name.endswith("DType"):
+            dtypes_mod = getattr(np, "dtypes", None)
+            cls = getattr(dtypes_mod, name, None) if dtypes_mod is not None else None
+            if isinstance(cls, type) and issubclass(cls, np.dtype):
+                return cls
+        raise pickle.UnpicklingError(
+            f"Disallowed pickle global {module}.{name} in Cellpose *_seg.npy"
+        )
+
 
 def load_cellpose_seg(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Load a Cellpose `*_seg.npy` dictionary without requiring `cellpose` installed.
 
     Validates `.npy` suffix, NPY header structure, and Cellpose dict payload keys
-    before extracting `masks`, `outlines`, `rois`, and scalar/shape `metadata`.
+    while restricting pickle deserialization to NumPy arrays and basic containers.
     """
     p = pathlib.Path(path)
     if p.suffix.lower() != ".npy":
@@ -1527,21 +1603,36 @@ def load_cellpose_seg(path: str | os.PathLike[str]) -> dict[str, Any]:
     if not p.is_file():
         raise FileNotFoundError(f"Cellpose segmentation file not found: {p}")
 
-    # Inspect the NPY header first before allowing pickle deserialization.
+    # Inspect the NPY header first and deserialize the object stream through an allowlist.
     with open(p, "rb") as fh:
         raw_shape, descr_name = readers._read_npy_header_info(fh)
 
-    if descr_name == "object":
+        if descr_name != "object":
+            raise ValueError(
+                f"{p.name}: Cellpose *_seg.npy must contain a pickled dict payload, got dtype {descr_name!r}"
+            )
         if raw_shape not in ([], [1]):
             raise ValueError(
                 f"{p.name}: expected 0-D or 1-element object array for Cellpose dict; got shape {raw_shape}"
             )
-        raw = np.load(str(p), allow_pickle=True)
-        payload = raw.item() if raw.ndim == 0 else raw.flat[0]
+        try:
+            raw = _RestrictedCellposeUnpickler(fh).load()
+        except (pickle.UnpicklingError, EOFError, AttributeError, IndexError, ValueError) as exc:
+            raise ValueError(
+                f"{p.name}: unsafe or invalid Cellpose *_seg.npy pickle payload: {exc}"
+            ) from exc
+
+    if isinstance(raw, np.ndarray):
+        if raw.ndim == 0:
+            payload = raw.item()
+        elif raw.size == 1:
+            payload = raw.flat[0]
+        else:
+            raise ValueError(
+                f"{p.name}: expected 0-D or 1-element object array for Cellpose dict; got shape {raw.shape}"
+            )
     else:
-        raise ValueError(
-            f"{p.name}: Cellpose *_seg.npy must contain a pickled dict payload, got dtype {descr_name!r}"
-        )
+        payload = raw
 
     if not isinstance(payload, Mapping):
         raise ValueError(f"{p.name}: Cellpose *_seg.npy payload must be a dict, got {type(payload).__name__}")

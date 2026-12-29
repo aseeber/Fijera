@@ -35,6 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import xml.parsers.expat as _expat
 import zipfile
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -373,6 +374,84 @@ def array_to_image_plus(
 
 
 # --------------------------------------------------------------------------
+# Safe stdlib XML parser (forbids DOCTYPE / ENTITY expansion & size bombs)
+# --------------------------------------------------------------------------
+_MAX_XML_BYTES = 64 * 1024 * 1024  # 64 MiB safety ceiling for untrusted XML
+
+
+def _safe_parse_xml(
+    xml_source: str | bytes,
+    *,
+    max_bytes: int = _MAX_XML_BYTES,
+) -> ET.Element:
+    """Parse XML text or bytes while rejecting DOCTYPE/ENTITY declarations and oversized inputs."""
+    raw = xml_source.encode("utf-8") if isinstance(xml_source, str) else bytes(xml_source)
+    if len(raw) > max_bytes:
+        raise ValueError(f"XML payload size ({len(raw)} bytes) exceeds {max_bytes}-byte limit")
+
+    builder = ET.TreeBuilder()
+    parser = _expat.ParserCreate(None, "}")
+    parser.buffer_text = True
+    parser.ordered_attributes = True
+    names: dict[str, str] = {}
+
+    def _fixname(key: str) -> str:
+        cached = names.get(key)
+        if cached is None:
+            cached = f"{{{key}" if "}" in key else key
+            names[key] = cached
+        return cached
+
+    def _forbid_dtd(*_args: Any, **_kwargs: Any) -> None:
+        raise ValueError("XML DOCTYPE/ENTITY declarations are forbidden for security")
+
+    def _start(tag: str, attrib_in: list[str]) -> None:
+        tag = _fixname(tag)
+        attrib: dict[str, str] = {}
+        if attrib_in:
+            for i in range(0, len(attrib_in), 2):
+                attrib[_fixname(attrib_in[i])] = attrib_in[i + 1]
+        builder.start(tag, attrib)
+
+    def _end(tag: str) -> None:
+        builder.end(_fixname(tag))
+
+    parser.StartDoctypeDeclHandler = _forbid_dtd
+    parser.EntityDeclHandler = _forbid_dtd
+    parser.UnparsedEntityDeclHandler = _forbid_dtd
+    parser.ExternalEntityRefHandler = _forbid_dtd
+    parser.StartElementHandler = _start
+    parser.EndElementHandler = _end
+    parser.CharacterDataHandler = builder.data
+
+    try:
+        parser.Parse(raw, True)
+    except _expat.ExpatError as exc:
+        err = ET.ParseError(str(exc))
+        err.code = exc.code
+        err.position = (exc.lineno, exc.offset)
+        raise err from exc
+
+    root = builder.close()
+    if root is None:
+        raise ET.ParseError("XML document is empty")
+    return root
+
+
+def _safe_parse_xml_file(
+    path: str | os.PathLike[str],
+    *,
+    max_bytes: int = _MAX_XML_BYTES,
+) -> ET.Element:
+    """Read and safely parse an XML file with size and DOCTYPE/ENTITY guards."""
+    p = pathlib.Path(path)
+    size = p.stat().st_size
+    if size > max_bytes:
+        raise ValueError(f"XML file {p.name!r} size ({size} bytes) exceeds {max_bytes}-byte limit")
+    return _safe_parse_xml(p.read_bytes(), max_bytes=max_bytes)
+
+
+# --------------------------------------------------------------------------
 # OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
 # --------------------------------------------------------------------------
 def enrich_ome_tiff(
@@ -392,7 +471,7 @@ def enrich_ome_tiff(
         return None
 
     try:
-        root = ET.fromstring(ome_xml)
+        root = _safe_parse_xml(ome_xml)
     except ET.ParseError:
         return None
 
@@ -405,12 +484,23 @@ def enrich_ome_tiff(
         return None
 
     attrib = pixels.attrib
+    channel_elems = [child for child in pixels if _local_tag(child.tag) == "Channel"]
 
     # 1. Hyperstack dimensions & DimensionOrder (only when product matches stack size).
     size_c = _parse_positive_int(attrib.get("SizeC"), 1)
     size_z = _parse_positive_int(attrib.get("SizeZ"), 1)
     size_t = _parse_positive_int(attrib.get("SizeT"), 1)
-    total = size_c * size_z * size_t
+    eff_c = size_c
+    if imp.image_type == COLOR_RGB:
+        spps = [_parse_positive_int(ch.attrib.get("SamplesPerPixel"), 1) for ch in channel_elems]
+        if channel_elems and sum(spps) == size_c and any(s > 1 for s in spps):
+            eff_c = len(channel_elems)
+        elif size_c * size_z * size_t != imp.stack_size():
+            if size_c % 3 == 0 and (size_c // 3) * size_z * size_t == imp.stack_size():
+                eff_c = size_c // 3
+            elif size_c % 4 == 0 and (size_c // 4) * size_z * size_t == imp.stack_size():
+                eff_c = size_c // 4
+    total = eff_c * size_z * size_t
     if imp.stack_size() > 1 and total == imp.stack_size():
         dim_order = attrib.get("DimensionOrder", "XYCZT").upper()
         if len(dim_order) == 5 and dim_order.startswith("XY") and set(dim_order[2:]) == {"C", "Z", "T"}:
@@ -418,7 +508,7 @@ def enrich_ome_tiff(
             # sequence, slowest axis is outer (axis 0) and fastest is inner (axis 2).
             outer_to_inner = list(reversed(dim_order[2:]))
             if outer_to_inner != ["T", "Z", "C"]:
-                size_map = {"T": size_t, "Z": size_z, "C": size_c}
+                size_map = {"T": size_t, "Z": size_z, "C": eff_c}
                 if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
                     indexes = [
                         (
@@ -428,7 +518,7 @@ def enrich_ome_tiff(
                         + {"T": t, "Z": z, "C": c}[outer_to_inner[2]]
                         for t in range(size_t)
                         for z in range(size_z)
-                        for c in range(size_c)
+                        for c in range(eff_c)
                     ]
                     imp.planes.set_indexes(indexes)
                 else:
@@ -448,9 +538,9 @@ def enrich_ome_tiff(
                     ]
                     reordered = np.ascontiguousarray(np.transpose(flat, perm))
                     imp.planes = ArrayPlanes(reordered)
-        if (size_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
-            imp.set_dimensions(size_c, size_z, size_t)
-        if size_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
+        if (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
+            imp.set_dimensions(eff_c, size_z, size_t)
+        if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
             imp.open_as_hyperstack = True
 
     # 2. Spatial & temporal calibration from Pixels attributes.
@@ -1517,7 +1607,7 @@ def _czi_pixel_sizes_from_xml(meta_xml: str | None) -> tuple[float | None, float
     if not meta_xml or not isinstance(meta_xml, str):
         return None
     try:
-        root = ET.fromstring(meta_xml)
+        root = _safe_parse_xml(meta_xml)
     except ET.ParseError:
         return None
     scales: dict[str, float] = {}
@@ -1541,7 +1631,7 @@ def _czi_xml_details(meta_xml: str | None) -> tuple[dict[int, str], list[str | N
     if not meta_xml or not isinstance(meta_xml, str):
         return {}, None, None
     try:
-        root = ET.fromstring(meta_xml)
+        root = _safe_parse_xml(meta_xml)
     except ET.ParseError:
         return {}, None, None
 
@@ -2273,7 +2363,7 @@ def _extract_qptiff_channel_names(series: Any) -> list[str | None] | None:
             continue
         found_qpi = True
         try:
-            root = ET.fromstring(desc)
+            root = _safe_parse_xml(desc)
         except ET.ParseError:
             names.append(None)
             continue
@@ -2370,7 +2460,7 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
     ome_images: list[ET.Element] = []
     if bool(getattr(tif, "is_ome", False)) and getattr(tif, "ome_metadata", None):
         try:
-            root = ET.fromstring(tif.ome_metadata)
+            root = _safe_parse_xml(tif.ome_metadata)
             ome_images = [el for el in root if _local_tag(el.tag) == "Image"]
         except ET.ParseError:
             ome_images = []
@@ -4154,16 +4244,113 @@ class _ZarrStore:
         return []
 
 
+_HTTP_ZARR_MAX_BYTES = 256 * 1024 * 1024  # 256 MiB per remote Zarr object/chunk
+_HTTP_ZARR_MAX_REDIRECTS = 5
+
+
+def _validate_zarr_rel_path(rel_path: str) -> list[str]:
+    """Validate a Zarr store relative path and reject traversal (`..`), backslashes, or control chars."""
+    if not isinstance(rel_path, str):
+        raise ValueError(f"Zarr relative path must be a str, got {type(rel_path).__name__}")
+    if any(ch in rel_path for ch in ("\x00", "\r", "\n", "\\")):
+        raise ValueError(f"Invalid control character or backslash in Zarr path: {rel_path!r}")
+    trimmed = rel_path.lstrip("/")
+    if not trimmed:
+        return []
+    parts: list[str] = []
+    for raw_seg in trimmed.split("/"):
+        if not raw_seg or raw_seg == ".":
+            continue
+        decoded = urllib.parse.unquote(raw_seg)
+        if (
+            raw_seg == ".."
+            or decoded == ".."
+            or "/" in decoded
+            or "\\" in decoded
+            or any(ch in decoded for ch in ("\x00", "\r", "\n"))
+        ):
+            raise ValueError(f"Path traversal ('..') is not allowed in Zarr store path: {rel_path!r}")
+        parts.append(raw_seg)
+    return parts
+
+
+class _SafeHttpRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """HTTP redirect handler enforcing http/https-only schemes and a bounded redirect count."""
+
+    def __init__(self, *, max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS) -> None:
+        super().__init__()
+        self._max_redirects = max(0, int(max_redirects))
+        self.max_redirections = self._max_redirects
+
+    def http_error_302(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+    ) -> Any:
+        location = headers.get("location") or headers.get("uri")
+        if location is not None:
+            if any(ch in location for ch in ("\x00", "\r", "\n")):
+                raise ValueError(f"Unsafe redirect target URL: {location!r}")
+            loc_parts = urllib.parse.urlparse(location)
+            if loc_parts.scheme and loc_parts.scheme.lower() not in ("http", "https"):
+                raise ValueError(
+                    f"Disallowed redirect target scheme {loc_parts.scheme!r}; "
+                    "only 'http' and 'https' are permitted"
+                )
+        return super().http_error_302(req, fp, code, msg, headers)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        if any(ch in newurl for ch in ("\x00", "\r", "\n")):
+            raise ValueError(f"Unsafe redirect target URL: {newurl!r}")
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValueError(
+                f"Disallowed redirect target scheme {parsed.scheme!r}; only 'http' and 'https' are permitted"
+            )
+        count = int(getattr(req, "_fijera_redirect_count", 0)) + 1
+        if count > self._max_redirects:
+            raise urllib.error.HTTPError(
+                newurl,
+                code,
+                f"Exceeded maximum HTTP redirect limit ({self._max_redirects})",
+                headers,
+                fp,
+            )
+        next_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if next_req is not None:
+            next_req._fijera_redirect_count = count  # type: ignore[attr-defined]
+        return next_req
+
+
 class _LocalZarrStore(_ZarrStore):
     def __init__(self, root: pathlib.Path) -> None:
         self.root_path = pathlib.Path(root)
+        self._resolved_root = self.root_path.resolve()
         self.label = str(self.root_path)
         self.is_remote = False
 
     def _resolve(self, rel_path: str) -> pathlib.Path:
-        if not rel_path:
+        parts = _validate_zarr_rel_path(rel_path)
+        if not parts:
             return self.root_path
-        return self.root_path.joinpath(*rel_path.split("/"))
+        target = self.root_path.joinpath(*parts)
+        resolved = target.resolve()
+        if not resolved.is_relative_to(self._resolved_root):
+            raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
+        return target
 
     def read_bytes(self, rel_path: str) -> bytes | None:
         target = self._resolve(rel_path)
@@ -4182,27 +4369,75 @@ class _LocalZarrStore(_ZarrStore):
 
 
 class _HttpZarrStore(_ZarrStore):
-    def __init__(self, base_url: str, *, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 30.0,
+        max_bytes: int = _HTTP_ZARR_MAX_BYTES,
+        max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS,
+    ) -> None:
+        if not isinstance(base_url, str) or any(ch in base_url for ch in ("\x00", "\r", "\n")):
+            raise ValueError(f"Invalid HTTP Zarr base URL: {base_url!r}")
+        parsed = urllib.parse.urlparse(base_url)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValueError(
+                f"Unsupported Zarr URL scheme {parsed.scheme!r}; only 'http' and 'https' are allowed"
+            )
         self.base_url = base_url.rstrip("/")
+        self._parsed_base = urllib.parse.urlparse(self.base_url)
         self.label = base_url
         self.root_path = None
         self.is_remote = True
-        self._timeout = timeout
+        self._timeout = float(timeout)
+        self._max_bytes = max(1, int(max_bytes))
+        self._max_redirects = max(0, int(max_redirects))
+        opener_dir = urllib.request.OpenerDirector()
+        opener_dir.add_handler(urllib.request.HTTPHandler())
+        opener_dir.add_handler(urllib.request.HTTPSHandler())
+        opener_dir.add_handler(_SafeHttpRedirectHandler(max_redirects=self._max_redirects))
+        opener_dir.add_handler(urllib.request.HTTPErrorProcessor())
+        opener_dir.add_handler(urllib.request.HTTPDefaultErrorHandler())
+        self._opener = opener_dir
 
     def _url_for(self, rel_path: str) -> str:
-        rel = rel_path.lstrip("/")
-        if not rel:
+        if "?" in rel_path or "#" in rel_path:
+            raise ValueError(f"Query or fragment characters are not allowed in Zarr store path: {rel_path!r}")
+        parts = _validate_zarr_rel_path(rel_path)
+        if not parts:
             return self.base_url
-        parsed = urllib.parse.urlparse(self.base_url)
-        joined_path = f"{parsed.path.rstrip('/')}/{rel}"
-        return urllib.parse.urlunparse(parsed._replace(path=joined_path))
+        rel = "/".join(parts)
+        joined_path = f"{self._parsed_base.path.rstrip('/')}/{rel}"
+        url = urllib.parse.urlunparse(self._parsed_base._replace(path=joined_path))
+        reparsed = urllib.parse.urlparse(url)
+        if reparsed.scheme.lower() not in ("http", "https") or reparsed.netloc != self._parsed_base.netloc:
+            raise ValueError(f"Resolved Zarr URL escaped base origin: {url!r}")
+        return url
 
     def read_bytes(self, rel_path: str) -> bytes | None:
         url = self._url_for(rel_path)
-        req = urllib.request.Request(url, method="GET")
+        # URL scheme is validated as http/https in __init__ and _url_for, and self._opener
+        # omits FileHandler/FTPHandler while enforcing redirect count & scheme checks.
+        req = urllib.request.Request(url, method="GET")  # noqa: S310
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                return resp.read()
+            with self._opener.open(req, timeout=self._timeout) as resp:
+                content_len = resp.headers.get("Content-Length") if resp.headers is not None else None
+                if content_len is not None:
+                    try:
+                        declared = int(content_len)
+                    except ValueError:
+                        declared = -1
+                    if declared > self._max_bytes:
+                        raise ValueError(
+                            f"Remote Zarr object {rel_path!r} Content-Length ({declared} bytes) "
+                            f"exceeds {self._max_bytes}-byte limit"
+                        )
+                data = resp.read(self._max_bytes + 1)
+                if len(data) > self._max_bytes:
+                    raise ValueError(
+                        f"Remote Zarr object {rel_path!r} response exceeds {self._max_bytes}-byte limit"
+                    )
+                return bytes(data)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return None
@@ -5355,7 +5590,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
 
         if is_ome and tif.ome_metadata:
             try:
-                root = ET.fromstring(tif.ome_metadata)
+                root = _safe_parse_xml(tif.ome_metadata)
                 pixels = next((el for el in root.iter() if _local_tag(el.tag) == "Pixels"), None)
                 if pixels is not None:
                     attr = pixels.attrib

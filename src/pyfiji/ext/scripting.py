@@ -831,7 +831,7 @@ def run_fiji_python(
                 ns[name] = None
 
         compiled = compile(code, str(ns.get("__file__", "<fiji-script>")), "exec")
-        exec(compiled, ns)
+        exec(compiled, ns)  # noqa: S102  # intentional user script execution engine
     finally:
         for key in [k for k in sys.modules if k == "java" or k.startswith("java.")]:
             sys.modules.pop(key, None)
@@ -1553,15 +1553,15 @@ class _BioFormatsExtState:
         if not p.is_file() or not p.name.lower().endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")):
             return
         try:
-            import xml.etree.ElementTree as ET
-
             import tifffile
+
+            from pyfiji.ext import readers
 
             with tifffile.TiffFile(str(p)) as tif:
                 ome_xml = tif.ome_metadata
             if not ome_xml:
                 return
-            root = ET.fromstring(ome_xml)
+            root = readers._safe_parse_xml(ome_xml)
             idx = 0
             for el in root:
                 tag = el.tag.rsplit("}", 1)[-1]
@@ -5059,7 +5059,7 @@ def _translate_single_statement(stmt: str) -> list[str]:
             is_measure = cmd_lower in ("measure", "analyze particles...")
             if len(args) >= 2:
                 out = [f"api.run({cmd_arg}, {args[1]})"]
-            elif cmd_lower.endswith("...") or cmd_lower.endswith("... "):
+            elif cmd_lower.endswith(("...", "... ")):
                 out = [f"api.run({cmd_arg}, '')"]
             else:
                 out = [f"api.run({cmd_arg})"]

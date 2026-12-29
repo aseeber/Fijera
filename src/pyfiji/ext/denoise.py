@@ -553,7 +553,7 @@ def _non_local_means_2d_array(
 
     sr2 = sr * sr
     with np.errstate(over="ignore", invalid="ignore"):
-        for dy in range(0, sr + 1):
+        for dy in range(sr + 1):
             dx_start = 1 if dy == 0 else -sr
             dy2 = dy * dy
             for dx in range(dx_start, sr + 1):
