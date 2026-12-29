@@ -1,4 +1,4 @@
-"""Shared internal helpers for Layer-B cleanroom extension modules (`pyfiji.ext`).
+"""NOT A TRANSCRIPTION — Shared internal helpers for Layer-B cleanroom extension modules (`pyfiji.ext`).
 
 Consolidates duplicated zero-Qt utilities across `pyfiji.ext`:
 - Packed `0xFFRRGGBB` RGB unpacking (`uint8`, `float64`, and BT.601 luminance)
