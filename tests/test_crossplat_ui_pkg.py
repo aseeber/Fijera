@@ -50,6 +50,9 @@ def _make_synthetic_bundle(
 
     if not omit_top_license:
         (internal / "LICENSE").write_text("MIT + NO CLAUDE License (MITNC-1.0)\n", encoding="utf-8")
+    (internal / "pyfiji" / "CITATION.cff").write_text(
+        'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n', encoding="utf-8"
+    )
 
     for fname in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
         if fname != omit_license:

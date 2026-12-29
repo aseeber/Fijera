@@ -1,24 +1,24 @@
-"""Entry point.
+"""Fijera CLI entry point (`fijera` / legacy `pyfiji`).
 
-    python -m pyfiji                  the main window alone, as ij1 opens
-    python -m pyfiji FILE [FILE ...]  plus those image(s) opened on startup
-    python -m pyfiji --open FILE      plus that image, then Image > Type > 8-bit
-    python -m pyfiji --demo           plus one window on a synthetic image
-    python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
-    python -m pyfiji --ijpath DIR     say where the ImageJ directory is
-    python -m pyfiji --version        print PyFiji version and exit
-    python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
-    python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
-    python -m pyfiji --list-steps [--json]    list declarative --pipeline steps and exit
-    python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
-    python -m pyfiji --convert IN -o OUT      convert a single image headlessly and exit
-    python -m pyfiji --doctor MACRO [--json]  statically check .ijm compatibility and exit
-    python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
-    python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
-    python -m pyfiji --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
-    python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
-    python -m pyfiji --eval CODE      evaluate a macro string and print any return value
-    python -m pyfiji --run COMMAND    run a menu command
+    fijera                            the main window alone, as ij1 opens
+    fijera FILE [FILE ...]            plus those image(s) opened on startup
+    fijera --open FILE                plus that image, then Image > Type > 8-bit
+    fijera --demo                     plus one window on a synthetic image
+    fijera --no-prefs                 ignore IJ_Prefs.txt, run on ij1's defaults
+    fijera --ijpath DIR               say where the ImageJ directory is
+    fijera --version                  print Fijera version and exit
+    fijera --info [--json]            print environment and extension diagnostics and exit
+    fijera --list-plugins [--json]    list discovered plugins and exit
+    fijera --list-steps [--json]      list declarative --pipeline steps and exit
+    fijera --inspect PATH [--json]    inspect image or Zarr metadata and exit
+    fijera --convert IN -o OUT        convert a single image headlessly and exit
+    fijera --doctor MACRO [--json]    statically check .ijm compatibility and exit
+    fijera --batch [SCRIPT [ARG]]     run a macro, --eval, or --run headless and exit
+    fijera --batch-folder DIR         run a macro, --eval, or --run across a folder headless
+    fijera --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
+    fijera --macro SCRIPT [ARG]       run a macro or script after startup
+    fijera --eval CODE                evaluate a macro string and print any return value
+    fijera --run COMMAND              run a menu command
 
 The default is deliberately faithful: ij1 opens with no image, and a project whose
 premise is that visible deviation from Fiji is a bug should not open one either.
@@ -1321,6 +1321,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     help="output path for --convert, --to-python, or --doctor --rewrite-bioformats")
     ap.add_argument("--dir", metavar="DIR",
                     help="parent directory for --init-plugin scaffold creation")
+    ap.add_argument("--license", metavar="SPDX", default=None,
+                    help="SPDX license expression for --init-plugin (default: MIT)")
     ap.add_argument("--rewrite-bioformats", action="store_true",
                     help="rewrite Bio-Formats Importer run() calls to open() when used with --doctor")
     ap.add_argument("--in-place", action="store_true",
@@ -1454,6 +1456,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         ap.error("--scene cannot be combined with --all-scenes")
     if args.dir is not None and args.init_plugin is None:
         ap.error("--dir requires --init-plugin")
+    if args.license is not None and args.init_plugin is None:
+        ap.error("--license requires --init-plugin")
     if (
         args.trace or args.breakpoints or args.watch or args.trace_json is not None
     ) and args.batch is None:
@@ -1600,7 +1604,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         from pyfiji.ext.plugin_scaffold import init_plugin
 
         try:
-            created = init_plugin(args.init_plugin, parent_dir=args.dir)
+            created = init_plugin(
+                args.init_plugin,
+                parent_dir=args.dir,
+                license=args.license if args.license is not None else "MIT",
+            )
         except (OSError, ValueError) as exc:
             print(f"{prog}: error: {exc}", file=sys.stderr)
             return 1

@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 from typing import Any
@@ -27,6 +28,8 @@ except ImportError:  # Python 3.10
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "src"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+CITATION_PATH = REPO_ROOT / "CITATION.cff"
+CONDA_META_PATH = REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
 RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
@@ -41,6 +44,7 @@ REQUIRED_RELEASE_WORKFLOW_TOKENS = (
 
 REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
     "LICENSE",
+    "CITATION.cff",
     "licenses/NOTICE.md",
     "licenses/LGPL-3.0.txt",
     "licenses/GPL-3.0.txt",
@@ -182,6 +186,35 @@ def check_version_consistency() -> tuple[list[str], str]:
             f"version mismatch: pyproject.toml={pyproject_version!r}, "
             f"fijera.__version__={fijera_version!r}, pyfiji.__version__={pkg_version!r}"
         )
+
+    expected_ver = str(pyproject_version or pkg_version or "")
+    if CITATION_PATH.is_file():
+        cff_text = CITATION_PATH.read_text(encoding="utf-8")
+        cff_match = re.search(r'(?m)^version:\s*["\']?([^"\'\r\n#]+?)["\']?\s*$', cff_text)
+        cff_version = cff_match.group(1).strip() if cff_match else None
+        if not cff_version:
+            errors.append("CITATION.cff missing version field")
+        elif expected_ver and cff_version != expected_ver:
+            errors.append(
+                f"version mismatch: CITATION.cff={cff_version!r}, pyproject.toml={expected_ver!r}"
+            )
+    else:
+        errors.append("missing CITATION.cff")
+
+    if CONDA_META_PATH.is_file():
+        meta_text = CONDA_META_PATH.read_text(encoding="utf-8")
+        meta_match = re.search(
+            r'(?m)^\{%\s*set\s+version\s*=\s*["\']([^"\']+)["\']\s*%\}\s*$', meta_text
+        )
+        conda_version = meta_match.group(1).strip() if meta_match else None
+        if not conda_version:
+            errors.append("packaging/conda-recipe/meta.yaml missing `set version` macro")
+        elif expected_ver and conda_version != expected_ver:
+            errors.append(
+                f"version mismatch: conda-recipe/meta.yaml={conda_version!r}, "
+                f"pyproject.toml={expected_ver!r}"
+            )
+
     return errors, str(pkg_version or "")
 
 
@@ -394,6 +427,25 @@ def check_cli_smoke(expected_version: str) -> list[str]:
             errors.append(f"`--info --json` stdout is not valid JSON: {exc}")
         else:
             errors.extend(validate_info_payload(payload, expected_version))
+
+    cite_proc = subprocess.run(
+        [sys.executable, "-m", "fijera", "--no-prefs", "--cite", "bibtex"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if cite_proc.returncode != 0:
+        errors.append(
+            f"`python -m fijera --no-prefs --cite bibtex` exited "
+            f"{cite_proc.returncode}: {cite_proc.stderr.strip()}"
+        )
+    elif expected_version and expected_version not in cite_proc.stdout:
+        errors.append(
+            f"`--cite bibtex` output did not contain version {expected_version!r}: "
+            f"stdout={cite_proc.stdout!r}"
+        )
 
     return errors
 

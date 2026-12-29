@@ -679,7 +679,7 @@ python -m fijera --no-prefs --batch --run "Nuclei Segmentation Demo..."
 fijera --theme dark
 ```
 
-`--strict` is accepted only with `--doctor` or `--batch`, and `--results-csv PATH` is accepted only with `--batch-folder` (orphan flags exit non-zero). Missing `--batch` script files and unreadable or invalid `--open` images also report errors cleanly and exit `1`.
+`--strict` is accepted only with `--doctor` or `--batch`, and `--results-csv PATH` is accepted with `--batch` or `--batch-folder` (orphan flags exit non-zero). Missing `--batch` script files and unreadable or invalid `--open` images also report errors cleanly and exit `1`.
 
 `--doctor` reads one or more `.ijm` files and reports literal `run("command", "options")`
 and `open("path")` calls by line number. It skips comments and treats computed

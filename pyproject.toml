@@ -25,7 +25,9 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Image Processing",
 ]
@@ -178,7 +180,8 @@ fijera = "pyfiji.ext:napari.yaml"
 packages = ["src/fijera", "src/pyfiji", "src/ij"]
 # LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
 # artifact, so licences/ is not optional packaging metadata — see ADR 0004.
-force-include = { "licenses" = "pyfiji/licenses" }
+# CITATION.cff is also bundled so `fijera --cite` and `api.session_info()` work in wheels.
+force-include = { "licenses" = "pyfiji/licenses", "CITATION.cff" = "pyfiji/CITATION.cff" }
 
 [tool.hatch.build.targets.sdist]
 # Keep the sdist lean without overriding Hatchling's default inclusions

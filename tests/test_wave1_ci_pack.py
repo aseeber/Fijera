@@ -314,6 +314,9 @@ def _make_bundle(
     licenses_dir.mkdir(parents=True, exist_ok=True)
     (bundle_dir / ("fijera.exe" if platform == "win32" else "fijera")).write_bytes(b"exe")
     (internal / "LICENSE").write_text("MITNC-1.0\n", encoding="utf-8")
+    (internal / "pyfiji" / "CITATION.cff").write_text(
+        'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n', encoding="utf-8"
+    )
     for fname in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
         (licenses_dir / fname).write_text(f"{fname}\n", encoding="utf-8")
 

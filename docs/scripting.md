@@ -35,10 +35,11 @@ Before running someone else's macro, ask Fijera what it would refuse:
 fijera --doctor segment_nuclei.ijm
 ```
 
-`fijera --doctor` reports the interpreter and Fijera versions, which optional extras
-(`gui`, `codecs`, `formats`) are installed, and — when given a script — every command in it
-that would raise `NotTranscribed`, so an unported command surfaces in a second rather than
-halfway through a batch run.
+`fijera --doctor` statically scans the macro for every `run(...)`, `open(...)`, `eval(...)`,
+and `Ext.*(...)` call that would raise `NotTranscribed` or require an uninstalled optional
+format reader, so compatibility gaps surface in a second rather than halfway through a batch
+run. (Use `fijera --info` to report Python/Fijera versions and installed optional extras such
+as `gui`, `codecs`, `formats`, `fast`, and `science`.)
 
 ```ijm
 // segment_nuclei.ijm
