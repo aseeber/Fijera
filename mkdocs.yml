@@ -76,6 +76,9 @@ nav:
   - Guides:
       - Python API Guide: python-api.md
       - Scripting Guide: scripting.md
+      - Jupyter Workflows: guides/jupyter.md
+      - Napari & SpatialData: guides/napari-spatialdata.md
+      - 3D Bioimaging & SMLM: guides/3d-bioimaging.md
       - Plugins: plugins.md
       - HPC & Containers: hpc-containers.md
   - Validation & Scope:

@@ -26,7 +26,7 @@ import pathlib
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, is_dataclass
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any
 
 import numpy as np
@@ -1237,7 +1237,9 @@ def _op_measure_objects_3d(
     from pyfiji.ext.analysis3d import measure_objects_3d as _measure_objects_3d
 
     pos, kw = _coerce_inputs(inputs, params)
-    labels = kw.get("labels") or kw.get("mask")
+    labels = kw.get("labels")
+    if labels is None:
+        labels = kw.get("mask")
     if labels is None and pos:
         labels = pos[0]
     labels = _unwrap_image_value(labels)
@@ -1248,7 +1250,9 @@ def _op_measure_objects_3d(
     else:
         labels_arr = np.asarray(labels)
 
-    intensity = kw.get("intensity") or kw.get("image")
+    intensity = kw.get("intensity")
+    if intensity is None:
+        intensity = kw.get("image")
     if intensity is None and len(pos) > 1:
         intensity = pos[1]
     intensity = _unwrap_image_value(intensity)
@@ -1296,7 +1300,10 @@ def _op_colocalize(
     if ch1 is not None and ch2 is None:
         src = ch1
     elif ch1 is None and ch2 is None:
-        src = _unwrap_image_value(kw.get("image") or kw.get("imp"))
+        raw_src = kw.get("image")
+        if raw_src is None:
+            raw_src = kw.get("imp")
+        src = _unwrap_image_value(raw_src)
     else:
         src = None
 
@@ -1988,7 +1995,10 @@ def _summarize_value_json(val: Any, *, truncate: bool = True) -> Any:
             "dtype": str(val.dtype),
         }
     if is_dataclass(val) and not isinstance(val, type):
-        return _summarize_value_json(asdict(val), truncate=truncate)
+        return {
+            f.name: _summarize_value_json(getattr(val, f.name), truncate=truncate)
+            for f in fields(val)
+        }
     if isinstance(val, Mapping):
         return {str(k): _summarize_value_json(v, truncate=truncate) for k, v in val.items()}
     if isinstance(val, (list, tuple)):

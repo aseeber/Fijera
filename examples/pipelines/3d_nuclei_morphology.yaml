@@ -1,0 +1,47 @@
+# 3D volumetric object labeling, morphology quantification, and OME-Zarr export
+# Run via CLI:
+#   fijera --pipeline examples/pipelines/3d_nuclei_morphology.yaml \
+#          --set input_path=volume3d.tif --set zarr_out=volume3d.ome.zarr \
+#          --set report_out=objects3d_report.json
+name: 3d_nuclei_morphology
+version: 1
+variables:
+  input_path: volume3d.tif
+  zarr_out: volume3d.ome.zarr
+  report_out: objects3d_report.json
+  threshold: 50.0
+  connectivity: 26
+
+steps:
+  - id: load
+    op: open
+    params:
+      path: ${input_path}
+      virtual: false
+  - id: label3d
+    op: label_objects_3d
+    inputs:
+      image: ${load}
+    params:
+      threshold: ${threshold}
+      connectivity: ${connectivity}
+  - id: measure3d
+    op: measure_objects_3d
+    inputs:
+      labels: ${label3d.0}
+      intensity: ${load}
+  - id: export_table
+    op: api.export_report
+    inputs:
+      images: ${load}
+    params:
+      path: ${report_out}
+      extra:
+        objects_3d: ${measure3d}
+  - id: write_zarr
+    op: save_ome_zarr
+    inputs:
+      image: ${load}
+    params:
+      path: ${zarr_out}
+      pyramid_levels: 2
