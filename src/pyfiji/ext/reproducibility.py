@@ -910,9 +910,10 @@ class ProvenanceRecorder:
 
     def add_image(self, imp: ImagePlus) -> None:
         """Register an `ImagePlus` once in order of appearance."""
-        if isinstance(imp, ImagePlus) and id(imp) not in self._image_ids:
-            self._image_ids.add(id(imp))
-            self.images.append(imp)
+        raw_imp: Any = imp
+        if isinstance(raw_imp, ImagePlus) and id(raw_imp) not in self._image_ids:
+            self._image_ids.add(id(raw_imp))
+            self.images.append(raw_imp)
 
     def _collect_images(self, obj: Any, *, _depth: int = 0) -> None:
         if obj is None or _depth > 3:

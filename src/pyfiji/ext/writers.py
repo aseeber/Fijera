@@ -18,7 +18,6 @@ import os
 import pathlib
 import re
 import struct
-import sys
 from collections.abc import Iterable
 from typing import Any
 
@@ -26,6 +25,7 @@ import numpy as np
 import tifffile
 
 from pyfiji.ext import readers
+from pyfiji.ext._common import unpack_rgb_uint8 as _unpack_rgb
 from pyfiji.ij1 import colors, composite_image, executer, macro
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
@@ -129,20 +129,6 @@ def _normalize_time_unit(unit: str | None) -> str:
     if not trimmed:
         return "s"
     return _OME_TIME_UNIT_ALIASES.get(trimmed.lower(), trimmed)
-
-
-def _unpack_rgb(arr: np.ndarray) -> np.ndarray:
-    """Unpack `0xFFRRGGBB` `uint32` pixel buffer to contiguous `(..., 3)` `uint8` RGB."""
-    if arr.dtype == np.uint32 and arr.strides[-1] == arr.itemsize:
-        bytes_view = arr.view(np.uint8).reshape(*arr.shape, 4)
-        if sys.byteorder == "little":
-            return np.ascontiguousarray(bytes_view[..., 2::-1])
-        return np.ascontiguousarray(bytes_view[..., 1:4])
-    packed = np.asarray(arr, dtype=np.uint32)
-    r = ((packed >> 16) & 0xFF).astype(np.uint8)
-    g = ((packed >> 8) & 0xFF).astype(np.uint8)
-    b = (packed & 0xFF).astype(np.uint8)
-    return np.ascontiguousarray(np.stack((r, g, b), axis=-1))
 
 
 def _extract_5d_planes(imp: ImagePlus) -> np.ndarray:
@@ -312,9 +298,10 @@ def _parse_channel_color(color: str | tuple[int, int, int]) -> tuple[int, int, i
             return named
         raise ValueError(f"Invalid channel color: {color!r}")
 
-    if isinstance(color, (tuple, list)) and len(color) == 3:
+    raw_color: Any = color
+    if isinstance(raw_color, (tuple, list)) and len(raw_color) == 3:
         out: list[int] = []
-        for comp in color:
+        for comp in raw_color:
             if isinstance(comp, bool) or not isinstance(comp, (int, np.integer)):
                 raise ValueError(f"Invalid RGB channel component {comp!r} in {color!r}")
             ival = int(comp)
@@ -352,9 +339,10 @@ def set_channel_display(
 
     parsed_range: tuple[float, float] | None = None
     if display_range is not None:
-        if not isinstance(display_range, (tuple, list)) or len(display_range) != 2:
+        raw_dr: Any = display_range
+        if not isinstance(raw_dr, (tuple, list)) or len(raw_dr) != 2:
             raise ValueError(f"display_range must be a (min, max) pair, got {display_range!r}")
-        raw_lo, raw_hi = display_range
+        raw_lo, raw_hi = raw_dr
         if isinstance(raw_lo, (bool, np.bool_)) or isinstance(raw_hi, (bool, np.bool_)):
             raise ValueError(f"display_range values must be finite numbers, got {display_range!r}")
         try:
@@ -508,6 +496,7 @@ def _stream_ome_tiff(
     w = int(imp.width)
     is_rgb = imp.image_type == COLOR_RGB
 
+    np_dtype: np.dtype[Any]
     if is_rgb:
         np_dtype = np.dtype(np.uint8)
         photometric = "rgb"
@@ -686,8 +675,9 @@ class OmeTiffWriter:
             return
 
         opts = macro.get_options()
-        if opts is None and isinstance(arg, str) and arg.strip():
-            save_ome_tiff(imp, arg.strip())
+        raw_arg: Any = arg
+        if opts is None and isinstance(raw_arg, str) and raw_arg.strip():
+            save_ome_tiff(imp, raw_arg.strip())
             return
 
         gd = GenericDialog("Save as OME-TIFF")

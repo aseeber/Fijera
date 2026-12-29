@@ -416,10 +416,14 @@ def _safe_parse_xml(
     def _end(tag: str) -> None:
         builder.end(_fixname(tag))
 
+    def _forbid_ext_entity(*_args: Any, **_kwargs: Any) -> int:
+        _forbid_dtd()
+        return 0
+
     parser.StartDoctypeDeclHandler = _forbid_dtd
     parser.EntityDeclHandler = _forbid_dtd
     parser.UnparsedEntityDeclHandler = _forbid_dtd
-    parser.ExternalEntityRefHandler = _forbid_dtd
+    parser.ExternalEntityRefHandler = _forbid_ext_entity
     parser.StartElementHandler = _start
     parser.EndElementHandler = _end
     parser.CharacterDataHandler = builder.data
@@ -1185,7 +1189,7 @@ def _parse_nrrd_header(fh: Any, name: str) -> dict[str, Any]:
     endian_raw = fields.get("endian", "little").strip().lower()
     if endian_raw not in ("little", "big"):
         raise ValueError(f"{name}: unsupported NRRD endianness {endian_raw!r}")
-    endian_char = "<" if endian_raw == "little" else ">"
+    endian_char: Any = "<" if endian_raw == "little" else ">"
     dt = base_dtype.newbyteorder(endian_char) if base_dtype.itemsize > 1 else base_dtype
 
     encoding = fields.get("encoding", "raw").strip().lower()
@@ -1417,7 +1421,8 @@ def is_ome_zarr_url(path_or_url: str | os.PathLike[str]) -> bool:
 
 
 def _is_remote_url(path_or_url: str | os.PathLike[str]) -> bool:
-    raw = os.fspath(path_or_url).strip() if isinstance(path_or_url, (str, os.PathLike)) else ""
+    raw_in: Any = path_or_url
+    raw = os.fspath(raw_in).strip() if isinstance(raw_in, (str, os.PathLike)) else ""
     parsed = urllib.parse.urlparse(raw)
     return parsed.scheme.lower() in ("s3", "gs", "https", "http")
 
@@ -1432,8 +1437,10 @@ def _resolve_scene_arg(
     if isinstance(position, bool):
         raise ValueError(f"position must be an integer index or scene name string, got {position!r}")
     if scene is not None and position is not None:
-        s_cmp = int(scene) if isinstance(scene, np.integer) else scene
-        p_cmp = int(position) if isinstance(position, np.integer) else position
+        raw_s: Any = scene
+        raw_p: Any = position
+        s_cmp = int(raw_s) if isinstance(raw_s, np.integer) else raw_s
+        p_cmp = int(raw_p) if isinstance(raw_p, np.integer) else raw_p
         if s_cmp != p_cmp:
             raise ValueError(
                 f"Conflicting scene={scene!r} and position={position!r}; pass only one or matching values."
@@ -1492,7 +1499,8 @@ def _nd2_scenes_from_file(nd2_file: Any) -> tuple[list[dict[str, Any]], bool]:
     sizes = getattr(nd2_file, "sizes", None)
     raw_shape = getattr(nd2_file, "shape", None)
     has_p = isinstance(sizes, Mapping) and "P" in sizes
-    if has_p:
+    scene_shape: list[int] | None
+    if isinstance(sizes, Mapping) and "P" in sizes:
         n_pos = max(1, int(sizes["P"]))
         scene_axes_list = [str(ax) for ax in sizes if ax != "P"]
         scene_shape = [int(v) for ax, v in sizes.items() if ax != "P"]
@@ -1767,6 +1775,8 @@ def _czi_subblock(entry: Any) -> _CziBlock:
         shape = list(_czi_field(entry, "shape", default=[1] * len(axes)))
         stored = list(_czi_field(entry, "stored_shape", default=shape))
         dims = list(zip(axes, map(int, starts), map(int, shape), map(int, stored), strict=True))
+    rect: tuple[int, ...]
+    stored_xy: tuple[int, ...]
     if dims is not None:
         coords = {ax: start for ax, start, _, _ in dims}
         sizes = {ax: (size, stored) for ax, _, size, stored in dims}
@@ -1832,6 +1842,7 @@ def _czi_tzc_ranges(
     precomputed_subblocks: list[_CziBlock] | None = None,
 ) -> tuple[range, range, range]:
     """Enumerate and validate full-resolution subblocks before any pixels are decoded."""
+    subblocks: list[_CziBlock] | None
     if precomputed_subblocks is not None:
         subblocks = precomputed_subblocks
     else:
@@ -1872,14 +1883,14 @@ def _czi_tzc_ranges(
 
     seen: set[tuple[int, int, int]] = set()
     for coords, _ in blocks:
-        key = tuple(coords.get(ax, 0) for ax in "TZC")
+        key = (coords.get("T", 0), coords.get("Z", 0), coords.get("C", 0))
         if key in seen:
             raise ValueError(f"CZI has duplicate subblocks at T, Z, C = {key}. The file may be corrupt.")
         seen.add(key)
     ranges = []
     for i, ax in enumerate("TZC"):
-        values = [key[i] for key in seen]
-        axis_range = range(min(values), max(values) + 1)
+        axis_vals = [key[i] for key in seen]
+        axis_range = range(min(axis_vals), max(axis_vals) + 1)
         if bounds and ax in bounds and tuple(bounds[ax]) != (axis_range.start, axis_range.stop):
             raise ValueError(f"CZI {ax} bounds {tuple(bounds[ax])} disagree with acquired subblocks {axis_range}.")
         ranges.append(axis_range)
@@ -1967,6 +1978,7 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
             raw_dims = getattr(sc, "dims", None)
             axes_str = "".join(str(d) for d in raw_dims) if raw_dims is not None else None
             raw_shape = getattr(sc, "shape", None)
+            shape: list[int] | None
             if raw_shape is not None:
                 shape = [int(v) for v in raw_shape]
             else:
@@ -2005,8 +2017,10 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
     scenes = []
     for idx, s_val in enumerate(s_values):
         s_blocks = [b for b in full_blocks if b[0].get("S", 0) == s_val] if full_blocks else []
+        s_shape: list[int] | None
+        s_axes_str: str | None
         if s_blocks:
-            shape, axes_str = _czi_shape_axes_from_blocks(s_blocks)
+            s_shape, s_axes_str = _czi_shape_axes_from_blocks(s_blocks)
         elif raw_shape is not None and raw_axes is not None:
             ax_list = [ax for ax in str(raw_axes)]
             sh_list = [int(v) for v in raw_shape]
@@ -2014,18 +2028,18 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
                 s_idx = [a.upper() for a in ax_list].index("S")
                 ax_list.pop(s_idx)
                 sh_list.pop(s_idx)
-            shape = sh_list
-            axes_str = "".join(ax_list)
+            s_shape = sh_list
+            s_axes_str = "".join(ax_list)
         else:
-            shape, axes_str = None, None
+            s_shape, s_axes_str = None, None
         scenes.append(
             {
                 "index": idx,
                 "id": str(s_val),
                 "name": scene_names.get(s_val, f"Scene {s_val}"),
-                "shape": shape,
-                "axes": axes_str,
-                "dims": _dims_from_shape_axes(shape, axes_str),
+                "shape": s_shape,
+                "axes": s_axes_str,
+                "dims": _dims_from_shape_axes(s_shape, s_axes_str),
             }
         )
     return scenes, s_values
@@ -2237,7 +2251,7 @@ def _lif_scenes_from_file(lif: Any) -> list[dict[str, Any]]:
             name = str(entry.get("name") or f"Image {idx}")
             entry_dims = entry.get("dims")
             if dims is None and isinstance(entry_dims, Mapping):
-                dims = type("_D", (), entry_dims)()
+                dims = type("_D", (), {str(k): v for k, v in entry_dims.items()})()
             n_c = int(entry.get("channels", getattr(img, "channels", 1) if img is not None else 1))
         else:
             name = str(getattr(img, "name", None) or f"Image {idx}")
@@ -2291,8 +2305,9 @@ def open_lif(
     idx = 0 if selected is None else _select_scene_index(scenes, selected)
     img = lif.get_image(idx)
     dims = getattr(img, "dims", None)
-    if getattr(dims, "m", 1) != 1:
-        raise ValueError(f"LIF contains {dims.m} mosaic tiles. Select a single tile before opening.")
+    m_tiles = getattr(dims, "m", 1)
+    if m_tiles != 1:
+        raise ValueError(f"LIF contains {m_tiles} mosaic tiles. Select a single tile before opening.")
     # readlif.get_frame addresses X/Y, Z and time (dimension IDs 1..4).
     for dim, size in getattr(img, "dims_n", {}).items():
         if dim not in (1, 2, 3, 4) and size != 1:
@@ -2895,12 +2910,13 @@ def _imaris_info_calibration(
                 parts = color_str.split()
                 if len(parts) >= 3:
                     rgb_floats = [_parse_finite_float(parts[k]) for k in range(3)]
-                    if all(v is not None for v in rgb_floats):
-                        scale = 255.0 if max(float(v) for v in rgb_floats if v is not None) <= 1.0 else 1.0
+                    if rgb_floats[0] is not None and rgb_floats[1] is not None and rgb_floats[2] is not None:
+                        r_f, g_f, b_f = float(rgb_floats[0]), float(rgb_floats[1]), float(rgb_floats[2])
+                        scale = 255.0 if max(r_f, g_f, b_f) <= 1.0 else 1.0
                         rgb_val = (
-                            max(0, min(255, int(round(float(rgb_floats[0]) * scale)))),
-                            max(0, min(255, int(round(float(rgb_floats[1]) * scale)))),
-                            max(0, min(255, int(round(float(rgb_floats[2]) * scale)))),
+                            max(0, min(255, int(round(r_f * scale)))),
+                            max(0, min(255, int(round(g_f * scale)))),
+                            max(0, min(255, int(round(b_f * scale)))),
                         )
             channel_rgbs.append(rgb_val)
         else:
@@ -3752,7 +3768,8 @@ def _zarr_chunk_array(
             f"Zarr chunk {where or '?'} decodes to {len(buf)} bytes, expected {expected} "
             f"for shape {shape} of {dtype}. The store may be corrupt."
         )
-    return np.frombuffer(buf, dtype=dtype).reshape(shape, order=order)
+    order_any: Any = order
+    return np.frombuffer(buf, dtype=dtype).reshape(shape, order=order_any)
 
 
 def _preflight_v2_codecs(meta: Mapping[str, Any]) -> str | None:
@@ -4073,8 +4090,10 @@ def _decode_v3_chunk(
         missing_sentinel = 0xFFFFFFFFFFFFFFFF
         shard_len = len(data)
         for inner_idx in itertools.product(*(range(g) for g in grid_shape)):
-            offset = int(idx_arr[(*inner_idx, 0)])
-            nbytes = int(idx_arr[(*inner_idx, 1)])
+            off_key = (*inner_idx, 0)
+            len_key = (*inner_idx, 1)
+            offset = int(idx_arr[off_key])
+            nbytes = int(idx_arr[len_key])
             if offset == missing_sentinel and nbytes == missing_sentinel:
                 continue
             if offset < 0 or nbytes < 0 or offset + nbytes > shard_len:
@@ -4104,7 +4123,7 @@ def _decode_v3_chunk(
         arr = _zarr_chunk_array(data, array_dtype, encoded_shape, where=where)
 
     for perm in reversed(transposes):
-        arr = np.transpose(arr, np.argsort(perm))
+        arr = np.transpose(arr, tuple(int(a) for a in np.argsort(perm)))
     return arr
 
 
@@ -4280,7 +4299,8 @@ class _SafeHttpRedirectHandler(urllib.request.HTTPRedirectHandler):
     def __init__(self, *, max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS) -> None:
         super().__init__()
         self._max_redirects = max(0, int(max_redirects))
-        self.max_redirections = self._max_redirects
+        self_any: Any = self
+        self_any.max_redirections = self._max_redirects
 
     def http_error_302(
         self,
@@ -4337,16 +4357,17 @@ class _SafeHttpRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 class _LocalZarrStore(_ZarrStore):
     def __init__(self, root: pathlib.Path) -> None:
-        self.root_path = pathlib.Path(root)
-        self._resolved_root = self.root_path.resolve()
-        self.label = str(self.root_path)
+        self._root = pathlib.Path(root)
+        self.root_path = self._root
+        self._resolved_root = self._root.resolve()
+        self.label = str(self._root)
         self.is_remote = False
 
     def _resolve(self, rel_path: str) -> pathlib.Path:
         parts = _validate_zarr_rel_path(rel_path)
         if not parts:
-            return self.root_path
-        target = self.root_path.joinpath(*parts)
+            return self._root
+        target = self._root.joinpath(*parts)
         resolved = target.resolve()
         if not resolved.is_relative_to(self._resolved_root):
             raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
@@ -4377,7 +4398,8 @@ class _HttpZarrStore(_ZarrStore):
         max_bytes: int = _HTTP_ZARR_MAX_BYTES,
         max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS,
     ) -> None:
-        if not isinstance(base_url, str) or any(ch in base_url for ch in ("\x00", "\r", "\n")):
+        raw_base: Any = base_url
+        if not isinstance(raw_base, str) or any(ch in raw_base for ch in ("\x00", "\r", "\n")):
             raise ValueError(f"Invalid HTTP Zarr base URL: {base_url!r}")
         parsed = urllib.parse.urlparse(base_url)
         if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
@@ -4549,10 +4571,11 @@ def _apply_omero_display(imp: ImagePlus, omero_meta: dict[str, Any] | None) -> I
     if has_custom:
         imp.custom_luts = True
 
-    for c in range(min(len(ch_entries), len(imp.active_channels))):
+    active_channels = composite_image.get_active_channels(imp)
+    for c in range(min(len(ch_entries), len(active_channels))):
         active = ch_entries[c].get("active")
         if active is not None:
-            imp.active_channels[c] = bool(active)
+            active_channels[c] = bool(active)
 
     return imp
 
@@ -5041,12 +5064,12 @@ def open_zarr(
                     f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
                 )
             try:
-                imp = _open_pure_zarr_from_store(http_store, store_name, raw_str, level_int)
+                pure_imp = _open_pure_zarr_from_store(http_store, store_name, raw_str, level_int)
             except _UnsupportedPureZarrCodec as exc:
                 unsupported = exc
             else:
-                if imp is not None:
-                    return imp
+                if pure_imp is not None:
+                    return pure_imp
 
         try:
             root = _open_external_zarr_root(raw_str)
@@ -5095,12 +5118,12 @@ def open_zarr(
 
     unsupported = None
     try:
-        imp = _open_pure_zarr(local_path, level_int)
+        local_imp = _open_pure_zarr(local_path, level_int)
     except _UnsupportedPureZarrCodec as exc:
         unsupported = exc
     else:
-        if imp is not None:
-            return imp
+        if local_imp is not None:
+            return local_imp
 
     try:
         zarr = importlib.import_module("zarr")
@@ -6347,7 +6370,7 @@ def _inspect_czi_metadata(p: pathlib.Path) -> dict[str, Any]:
             raw_dtype = getattr(cf, "dtype", None)
             dtype = str(np.dtype(raw_dtype).name) if raw_dtype is not None else xml_dtype
 
-    first = scenes[0] if scenes else {"shape": None, "axes": None, "dims": _dims_from_shape_axes(None, None)}
+    first: dict[str, Any] = scenes[0] if scenes else {"shape": None, "axes": None, "dims": _dims_from_shape_axes(None, None)}
     pixel_sizes = _czi_pixel_sizes_from_xml(meta_xml)
     px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
     channels = (
@@ -6487,11 +6510,11 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
         or (p / ".zarray").is_file()
         or lower.endswith((".ome.zarr", ".zarr"))
     ):
-        store = _LocalZarrStore(p)
-        plate_scenes = _zarr_plate_scenes_from_store(store, p.name)
+        local_store = _LocalZarrStore(p)
+        plate_scenes = _zarr_plate_scenes_from_store(local_store, p.name)
         if plate_scenes:
             return plate_scenes
-        meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix="")
+        meta = _inspect_zarr_store_metadata(local_store, p.name, str(p), prefix="")
         return [
             {
                 "index": 0,

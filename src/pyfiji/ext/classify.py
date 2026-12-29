@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_float as _unpack_rgb_float
 from pyfiji.ij1 import image_processor, roi as roi_module
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
@@ -131,12 +132,13 @@ def _validate_features(features: Sequence[str]) -> tuple[str, ...]:
         raise ValueError("features must be a sequence of feature family names")
     out: list[str] = []
     for name in features:
-        if not isinstance(name, str) or name not in _VALID_FEATURES:
+        raw_name: Any = name
+        if not isinstance(raw_name, str) or raw_name not in _VALID_FEATURES:
             raise ValueError(
                 f"Unknown feature family {name!r}; expected one of {_VALID_FEATURES}"
             )
-        if name not in out:
-            out.append(name)
+        if raw_name not in out:
+            out.append(raw_name)
     if not out:
         raise ValueError("features must contain at least one feature family")
     return tuple(out)
@@ -230,11 +232,7 @@ def _sobel_2d(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def _unpack_rgb_u32(plane: np.ndarray) -> np.ndarray:
     """Unpack packed `0xFFRRGGBB` uint32 plane into `(3, H, W)` float64."""
-    u32 = np.asarray(plane, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return np.stack((r, g, b), axis=0)
+    return np.moveaxis(_unpack_rgb_float(plane), -1, 0)
 
 
 def _extract_channels_2d(image: ImagePlus | np.ndarray) -> np.ndarray:
@@ -1106,6 +1104,7 @@ def predict_pixel_probabilities(
     else:
         batch_rows_v = None
 
+    spatial_shape: tuple[int, ...]
     if model.ndim == 2:
         feat_stack, feat_names = extract_pixel_features_2d(
             image, sigmas=model.sigmas, features=model.features

@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_luminance as _rgb_plane_to_gray
 from pyfiji.ij1 import roi as roi_mod
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
@@ -399,15 +400,6 @@ def _detect_frame_spots(
     return results
 
 
-def _rgb_plane_to_gray(plane: np.ndarray) -> np.ndarray:
-    """Convert packed `uint32` `0xFFRRGGBB` plane to `float64` luminance."""
-    u32 = np.asarray(plane, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
-
-
 def _validate_channel_1based(channel: int | None) -> int | None:
     if channel is None:
         return None
@@ -427,9 +419,10 @@ def _resolve_voxel_spacing(
 ) -> tuple[float, float, float]:
     """Return `(sz, sy, sx)` voxel spacing (unit `(1.0, 1.0, 1.0)` when uncalibrated)."""
     if voxel_size is not None:
-        if isinstance(voxel_size, (str, bytes)) or not isinstance(voxel_size, (tuple, list, np.ndarray)):
+        raw_vs: Any = voxel_size
+        if isinstance(raw_vs, (str, bytes)) or not isinstance(raw_vs, (tuple, list, np.ndarray)):
             raise ValueError(f"voxel_size must be a 3-tuple (sz, sy, sx); got {voxel_size!r}")
-        vals = [float(v) for v in voxel_size]
+        vals = [float(v) for v in raw_vs]
         if len(vals) == 2:
             vals = [1.0, vals[0], vals[1]]
         elif len(vals) != 3:
@@ -2182,7 +2175,7 @@ def render_tracks_rgb(
     colors = _track_colors(tracks, "track")
     tail = int(tail_length) if tail_length is not None else None
 
-    for trk, rgb in zip(tracks, colors, strict=True):
+    for trk, trk_rgb in zip(tracks, colors, strict=True):
         ordered = sorted(trk.spots, key=lambda s: s.frame)
         if frame_t is not None:
             pts = [s for s in ordered if s.frame <= t_idx]
@@ -2196,7 +2189,7 @@ def render_tracks_rgb(
         for k in range(len(pts) - 1):
             x0, y0 = int(round(pts[k].x)), int(round(pts[k].y))
             x1, y1 = int(round(pts[k + 1].x)), int(round(pts[k + 1].y))
-            _draw_line_rgb(canvas, x0, y0, x1, y1, rgb)
+            _draw_line_rgb(canvas, x0, y0, x1, y1, trk_rgb)
 
         head = pts[-1]
         hx, hy = int(round(head.x)), int(round(head.y))
@@ -2204,7 +2197,7 @@ def render_tracks_rgb(
             for dx in (-1, 0, 1):
                 py, px = hy + dy, hx + dx
                 if 0 <= px < w and 0 <= py < h:
-                    canvas[py, px] = rgb
+                    canvas[py, px] = trk_rgb
 
     return canvas
 

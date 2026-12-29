@@ -24,9 +24,11 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_luminance as _rgb_plane_to_gray
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
@@ -109,14 +111,6 @@ def _validate_fit_method(method: str) -> str:
     if norm not in _VALID_FIT_METHODS:
         raise ValueError(f"method must be one of {_VALID_FIT_METHODS}; got {method!r}")
     return norm
-
-
-def _rgb_plane_to_gray(plane: np.ndarray) -> np.ndarray:
-    u32 = np.asarray(plane, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def _extract_frames_2d(data: np.ndarray | ImagePlus) -> list[np.ndarray]:
@@ -916,7 +910,7 @@ def merge_blinking_emitters(
     max_dist_sq = max_dist * max_dist
 
     # Each cluster: [last_frame, cx, cy, total_weight, list_of_members]
-    clusters: list[list[object]] = []
+    clusters: list[list[Any]] = []
     active_indices: list[int] = []
 
     for frame_idx in sorted(by_frame):
@@ -1255,12 +1249,12 @@ def correct_smlm_drift(
 
     corrected: list[Emitter] = []
     for em in emitters:
-        f = int(em.frame)
+        fr = int(em.frame)
         corrected.append(
             Emitter(
-                frame=f,
-                x=float(em.x) - float(drift_xy[f, 0]),
-                y=float(em.y) - float(drift_xy[f, 1]),
+                frame=fr,
+                x=float(em.x) - float(drift_xy[fr, 0]),
+                y=float(em.y) - float(drift_xy[fr, 1]),
                 photons=float(em.photons),
                 background=float(em.background),
                 sigma_x=float(em.sigma_x),
@@ -1286,9 +1280,10 @@ def _resolve_render_shape(
     pixel_size: float,
 ) -> tuple[int, int]:
     if shape is not None:
-        if not isinstance(shape, (tuple, list)) or len(shape) != 2:
+        raw_shape: Any = shape
+        if not isinstance(raw_shape, (tuple, list)) or len(raw_shape) != 2:
             raise ValueError(f"shape must be a 2-tuple (H, W); got {shape!r}")
-        h, w = int(shape[0]), int(shape[1])
+        h, w = int(raw_shape[0]), int(raw_shape[1])
         if h <= 0 or w <= 0:
             raise ValueError(f"shape dimensions must be > 0; got {shape!r}")
         return h, w

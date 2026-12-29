@@ -118,7 +118,7 @@ class VirtualStack(PlaneSource):
         #: ADR 0007 carries the type tag instead and `None` is the same state, which is
         #: `image_stack.Stack`'s own convention (`:197`, *"`image_type=None` is ij1's
         #: `bitDepth == 0`"*).
-        self.image_type = None                                # :19
+        self.image_type: int | None = None                    # :19
         self.delay = 0                                        # :20
         self.properties = None                                # :21
         self.generate_data = False                            # :22
@@ -135,10 +135,10 @@ class VirtualStack(PlaneSource):
         #: answers one, and `None` is *"nobody has declared them"* — which `shape` resolves
         #: with ij1's own rule for an unlabelled stack, `nSlices=stackSize, nChannels=1,
         #: nFrames=1` (`ImagePlus.java:1358-1362`). `reshaped` is what sets it.
-        self._dims = None
+        self._dims: tuple[int, int, int] | None = None
         #: Not ij1's either, and the only thing this class remembers — a *type tag*, never
         #: a plane. See `image_type_tag`, which is where the one read happens and why.
-        self._derived_type = None
+        self._derived_type: int | None = None
         self._last_overlay = None
 
     # -- the PlaneSource contract -----------------------------------------

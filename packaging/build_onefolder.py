@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import zipfile
+from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGING_DIR = REPO_ROOT / "packaging"
@@ -318,7 +319,7 @@ def find_missing_dependency_licenses(bundle_dir: pathlib.Path) -> list[str]:
     notice is required too; a bundle without any ``imagecodecs`` file is not failed for it.
     """
     errors: list[str] = []
-    distributions = BUNDLED_DISTRIBUTIONS
+    distributions: tuple[str, ...] = BUNDLED_DISTRIBUTIONS
     if bundle_has_imagecodecs(bundle_dir):
         distributions = BUNDLED_DISTRIBUTIONS + OPTIONAL_BUNDLED_DISTRIBUTIONS
     for dist, files in dependency_licence_files(bundle_dir, distributions).items():
@@ -341,7 +342,8 @@ def _current_package_version() -> str:
 def _entry_point_errors(text: str, entry_points: str) -> list[str]:
     """Check `[console_scripts]` and `[napari.manifest]` sections in `entry_points.txt`."""
     parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
-    parser.optionxform = str  # entry-point names are case-sensitive
+    parser_any: Any = parser
+    parser_any.optionxform = str  # entry-point names are case-sensitive
     try:
         parser.read_string(text)
     except configparser.Error as exc:

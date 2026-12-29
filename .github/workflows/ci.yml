@@ -591,7 +591,8 @@ jobs:
             tests/test_wave1c_release_and_plugins.py \
             tests/test_wave1d_hpc_cli.py \
             tests/test_wave1d_ui_shiboken.py \
-            tests/test_wave2b_ci_velocity_and_conftest.py
+            tests/test_wave2b_ci_velocity_and_conftest.py \
+            tests/test_wave2c_api_ext_parity_and_common.py
 
   formats-zarr:
     name: Zarr reader/writer (${{ matrix.zarr-spec }})

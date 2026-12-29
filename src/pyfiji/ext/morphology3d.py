@@ -12,9 +12,7 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
-import importlib
 import math
-import sys
 from collections import deque
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +20,13 @@ from typing import Any
 import numpy as np
 
 from pyfiji.ext import analysis3d
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype_common,
+    copy_image_metadata as _copy_image_metadata,
+    scipy_ndimage as _scipy_ndimage,
+    unpack_rgb_uint8 as _unpack_rgb_planes,
+    validate_voxel_size as _validate_voxel_size,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut, grayscale
@@ -54,19 +59,9 @@ __all__ = [
 _VALID_CONNECTIVITIES = (6, 18, 26)
 
 
-def _scipy_ndimage() -> Any | None:
-    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
-    if "scipy" in sys.modules and sys.modules["scipy"] is None:
-        return None
-    cached = sys.modules.get("scipy.ndimage")
-    if cached is not None:
-        return cached
-    if "scipy.ndimage" in sys.modules:
-        return None
-    try:
-        return importlib.import_module("scipy.ndimage")
-    except Exception:
-        return None
+def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
+    """Cast floating-point or numeric values cleanly to `dtype`."""
+    return _cast_to_dtype_common(arr, dtype, bool_threshold=None)
 
 
 def _require_int(value: Any, name: str, *, minimum: int = 0) -> int:
@@ -86,63 +81,12 @@ def _normalize_voxel_size(
 ) -> tuple[float, float, float]:
     """Validate and normalize physical voxel size to `(vz, vy, vx)`."""
     if len(voxel_size) == 2 and is_2d:
-        vz, vy, vx = 1.0, float(voxel_size[0]), float(voxel_size[1])
-    elif len(voxel_size) == 3:
-        vz, vy, vx = float(voxel_size[0]), float(voxel_size[1]), float(voxel_size[2])
-    else:
-        raise ValueError(
-            f"voxel_size must have 3 elements (or 2 for 2-D inputs); got {voxel_size!r}"
-        )
-    for val, name in ((vz, "vz"), (vy, "vy"), (vx, "vx")):
-        if not math.isfinite(val) or val <= 0.0:
-            raise ValueError(f"voxel_size {name} must be finite and > 0; got {val!r}")
-    return (vz, vy, vx)
-
-
-def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
+        return _validate_voxel_size((1.0, float(voxel_size[0]), float(voxel_size[1])))
+    if len(voxel_size) == 3:
+        return _validate_voxel_size(voxel_size)
+    raise ValueError(
+        f"voxel_size must have 3 elements (or 2 for 2-D inputs); got {voxel_size!r}"
     )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
-
-
-def _unpack_rgb_planes(arr: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` planes `(..., H, W)` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(arr, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast floating-point or numeric values cleanly to `dtype`."""
-    if dtype == np.dtype(bool):
-        return arr != 0
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
 
 
 def _wrap_image_plus(

@@ -21,6 +21,11 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _copy_image_metadata,
+    unpack_rgb_uint8 as _unpack_rgb_planes,
+)
 from pyfiji.ext.optics import (
     OpticalQCResult,
     correct_z_attenuation,
@@ -29,7 +34,6 @@ from pyfiji.ext.optics import (
 )
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "OpticalQCResult",
@@ -51,9 +55,10 @@ _EPS = 1e-12
 
 def _validate_shape_2d_3d(shape: tuple[int, ...] | list[int]) -> tuple[int, ...]:
     """Validate a 2D or 3D positive integer shape."""
-    if not isinstance(shape, (tuple, list)) or len(shape) not in (2, 3):
+    raw_shape: Any = shape
+    if not isinstance(raw_shape, (tuple, list)) or len(raw_shape) not in (2, 3):
         raise ValueError(f"Expected 2-D or 3-D shape; got {shape!r}")
-    dims = tuple(int(d) for d in shape)
+    dims = tuple(int(d) for d in raw_shape)
     for d in dims:
         if d <= 0:
             raise ValueError(f"Shape dimensions must be > 0; got {shape!r}")
@@ -127,14 +132,14 @@ def gaussian_psf(
 ) -> np.ndarray:
     """Build a centered 2D or 3D `float64` Gaussian PSF normalized to sum `1.0`."""
     dims = _validate_shape_2d_3d(shape)
-    if np.ndim(sigma) == 0:
+    if isinstance(sigma, (int, float, np.number)):
         sigmas = tuple(float(sigma) for _ in dims)
     else:
-        if len(sigma) != len(dims):  # type: ignore[arg-type]
+        if len(sigma) != len(dims):
             raise ValueError(
-                f"sigma length {len(sigma)} does not match shape ndim {len(dims)}"  # type: ignore[arg-type]
+                f"sigma length {len(sigma)} does not match shape ndim {len(dims)}"
             )
-        sigmas = tuple(float(s) for s in sigma)  # type: ignore[union-attr]
+        sigmas = tuple(float(s) for s in sigma)
 
     for s in sigmas:
         if not math.isfinite(s) or s < 0.0:
@@ -295,7 +300,8 @@ def _pad_array(
     pad_width = tuple((b, a) for b, a in zip(pad_before, pad_after, strict=False))
     if boundary == "constant":
         return np.pad(arr, pad_width, mode="constant", constant_values=0.0)
-    return np.pad(arr, pad_width, mode=boundary)
+    pad_mode: Any = boundary
+    return np.pad(arr, pad_width, mode=pad_mode)
 
 
 def _convolve_with_fft(
@@ -534,50 +540,6 @@ def _deconvolve_wiener_array(
     out_full = np.fft.irfftn(img_fft * np.conj(psf_fft) / denom, s=fft_shape, axes=axes)
     crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape, strict=False))
     return out_full[crop]
-
-
-def _unpack_rgb_planes(arr: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` planes `(..., H, W)` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(arr, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast floating-point result cleanly to target `ImagePlus` dtype."""
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-    )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
 
 
 def _apply_to_image_plus(

@@ -24,7 +24,6 @@ import math
 import os
 import pathlib
 import shutil
-import sys
 import tempfile
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
@@ -32,6 +31,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_uint8 as _unpack_rgb
 from pyfiji.ij1 import float_processor
 from pyfiji.ij1.image_plus import (
     COLOR_256,
@@ -187,20 +187,6 @@ def _normalize_ngff_time_unit(unit: str | None) -> str:
     if not trimmed:
         return "second"
     return _NGFF_TIME_UNITS.get(trimmed.lower(), _NGFF_TIME_UNITS.get(trimmed, trimmed))
-
-
-def _unpack_rgb(arr: np.ndarray) -> np.ndarray:
-    """Unpack `0xFFRRGGBB` `uint32` pixel buffer to `(..., 3)` `uint8` RGB."""
-    if arr.dtype == np.uint32 and arr.strides[-1] == arr.itemsize:
-        bytes_view = arr.view(np.uint8).reshape(*arr.shape, 4)
-        if sys.byteorder == "little":
-            return np.ascontiguousarray(bytes_view[..., 2::-1])
-        return np.ascontiguousarray(bytes_view[..., 1:4])
-    packed = np.asarray(arr, dtype=np.uint32)
-    r = ((packed >> 16) & 0xFF).astype(np.uint8)
-    g = ((packed >> 8) & 0xFF).astype(np.uint8)
-    b = (packed & 0xFF).astype(np.uint8)
-    return np.ascontiguousarray(np.stack((r, g, b), axis=-1))
 
 
 def _target_dtype_for_image_type(image_type: int, fallback_dtype: np.dtype) -> np.dtype:
@@ -1467,7 +1453,8 @@ def save_ome_zarr_plate(
     overwrite: bool = True,
 ) -> pathlib.Path:
     """Save an HCS multi-well/multi-field plate as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store."""
-    if not isinstance(wells, Mapping) or not wells:
+    raw_wells: Any = wells
+    if not isinstance(raw_wells, Mapping) or not raw_wells:
         raise ValueError("`wells` must be a non-empty mapping of {(row, column): ImagePlus | fields}")
 
     zarr_fmt = _validate_zarr_format(zarr_format)

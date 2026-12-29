@@ -196,8 +196,9 @@ class TiffVirtualStack(VirtualStack):
         self._file_name = resolved.name
         self.n_slices = final_n
         self.n_images = final_n
-        self.image_type = final_type
-        self._derived_type = final_type
+        self.image_type: int | None = final_type
+        self._derived_type: int | None = final_type
+        self._dims: tuple[int, int, int] | None = None
         self._palette = p_palette if palette is None else palette
         self._pages: list[Any] | None = list(pages) if pages is not None else None
         self._page_indices: list[int] = (
@@ -640,13 +641,14 @@ def _inspect_zarr_array_descriptor(
             )
         raw_attrs = zarr_json.get("attributes")
         if raw_attrs is None:
-            attrs: dict[str, Any] = {}
+            attrs = {}
         elif isinstance(raw_attrs, dict):
             attrs = raw_attrs
         else:
             raise ValueError(
                 f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
+        arr_meta: Any
         if zarr_json.get("node_type") == "array":
             if level != 0:
                 raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
@@ -1035,9 +1037,9 @@ class ZarrVirtualStack(VirtualStack):
         self._plate_well = plate_well
         self.n_slices = n_total
         self.n_images = n_total
-        self.image_type = image_type
-        self._derived_type = image_type
-        self._dims = (n_t, n_z, n_c)
+        self.image_type: int | None = image_type
+        self._derived_type: int | None = image_type
+        self._dims: tuple[int, int, int] | None = (n_t, n_z, n_c)
         self._raw_dims = (n_t, n_z, n_c)
         self._raw_roles = raw_roles
         self._is_rgb = is_rgb
@@ -1642,7 +1644,7 @@ def open_virtual_tiff(
     else:
         luts = [grayscale()]
 
-    imp: ImagePlus = VirtualImagePlus(
+    imp = VirtualImagePlus(
         resolved.name,
         stack,
         image_type=image_type,
@@ -1687,10 +1689,10 @@ def open_virtual_tiff(
         white_is_zero=header.white_is_zero,
         lut_size=0 if header.colormap is None else len(header.colormap),
         palette=header.colormap,
-        slice_labels=header.slice_labels or None,
+        slice_labels=header.slice_labels or (),
         info=header.info,
         roi=header.roi,
-        overlay=header.overlay or None,
+        overlay=header.overlay or (),
     )
     imp.file_info = fi
 

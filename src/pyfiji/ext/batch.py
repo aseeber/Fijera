@@ -313,9 +313,10 @@ def _close_all_session_images(opened_imp: Any) -> None:
     """Close `opened_imp` and any auxiliary images created during a batch item."""
     seen_ids: set[int] = set()
     candidates: list[Any] = []
+    img_table: Any = getattr(Interpreter, "imageTable", None)
     for imp in (
         list(WindowManager.images)
-        + list(Interpreter.imageTable or ())
+        + list(img_table or ())
         + ([opened_imp] if opened_imp is not None else [])
     ):
         if imp is not None and id(imp) not in seen_ids:
@@ -968,7 +969,10 @@ def run_batch_folder(
     all_scenes_bool = bool(all_scenes)
     if scene is not None and all_scenes_bool:
         raise ValueError("Cannot specify both scene and all_scenes")
-    resolved_scene: int | str | None = int(scene) if isinstance(scene, np.integer) else scene
+    scene_val: Any = scene
+    resolved_scene: int | str | None = (
+        int(scene_val) if isinstance(scene_val, np.integer) else scene
+    )
 
     workers_int = _resolve_workers(workers)
     max_tasks_int = _resolve_positive_int_opt(max_tasks_per_child, "max_tasks_per_child")

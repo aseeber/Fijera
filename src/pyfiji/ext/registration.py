@@ -16,6 +16,10 @@ import math
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    copy_image_metadata as _copy_image_metadata,
+    unpack_rgb_uint8 as _unpack_rgb_plane,
+)
 from pyfiji.ext.optics import (
     apply_chromatic_correction,
     calibrate_chromatic_shift,
@@ -23,7 +27,6 @@ from pyfiji.ext.optics import (
 )
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "apply_chromatic_correction",
@@ -259,15 +262,6 @@ def apply_shift(
     return out.astype(src.dtype)
 
 
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(H, W)` `uint32` `0xFFRRGGBB` plane into `(H, W, 3)` `uint8`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
 def _plane_for_registration(plane: np.ndarray, is_rgb: bool) -> np.ndarray:
     """Return a 2D `float64` plane suitable for shift estimation."""
     if not is_rgb:
@@ -295,26 +289,7 @@ def _shift_plane(
     return color_processor.pack_rgb(np.stack(shifted_ch, axis=-1))
 
 
-def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max)
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
+
 
 
 def register_stack(

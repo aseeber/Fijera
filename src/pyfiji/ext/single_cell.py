@@ -940,7 +940,7 @@ def _resolve_multichannel_planes(
                 auto_names = [None] * raw.shape[0]
             elif raw.ndim == 3 and raw.shape[:2] == (h, w) and raw.shape[2] in (3, 4):
                 all_arrays = [np.ascontiguousarray(raw[..., c]) for c in range(raw.shape[2])]
-                auto_names = ["R", "G", "B", "A"][: raw.shape[2]]
+                auto_names = list(["R", "G", "B", "A"][: raw.shape[2]])
             else:
                 raise ValueError(
                     f"image shape {raw.shape} is incompatible with 2D labels shape {lbl_shape}"
@@ -978,10 +978,11 @@ def _resolve_multichannel_planes(
                 raise IndexError(f"channel {ci} out of range [0, {total_c})")
             sel.append(ci)
 
+    raw_names: list[str | None]
     if channel_names is not None:
         if isinstance(channel_names, (str, bytes)):
             raise ValueError("channel_names must be a sequence of strings")
-        names_list = list(channel_names)
+        names_list: list[Any] = list(channel_names)
         if len(names_list) == len(sel):
             raw_names = [str(n) if n is not None else None for n in names_list]
         elif len(names_list) == total_c:

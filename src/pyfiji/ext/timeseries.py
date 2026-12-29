@@ -31,6 +31,10 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    unpack_rgb_float as _unpack_rgb,
+    unpack_rgb_luminance as _unpack_rgb_luminance,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
@@ -185,21 +189,6 @@ def _validate_traces_2d(
 # ---------------------------------------------------------------------------
 # ImagePlus & stack marshaling helpers (preserving Calibration without forbidden names)
 # ---------------------------------------------------------------------------
-
-
-def _unpack_rgb(packed: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` array `(..., H, W)` into `(..., H, W, 3)` `float64`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _unpack_rgb_luminance(packed: np.ndarray) -> np.ndarray:
-    """Convert `uint32` `0xFFRRGGBB` array to BT.601 luminance `float64`."""
-    rgb = _unpack_rgb(packed)
-    return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
 
 
 def _planes_to_5d_raw(imp: ImagePlus) -> np.ndarray:
@@ -563,7 +552,7 @@ def correct_bleaching(
                 fit_params[f"ch{c_idx}_target_mean"] = float(ch_means[0])
 
     elif method == "exponential":
-        t_idx = np.arange(n_frames, dtype=np.float64)
+        t_vec = np.arange(n_frames, dtype=np.float64)
         if not is_multichannel:
             net_means = frame_means_before - pedestal
             a_opt, k_opt, c_opt, r_sq = _fit_exponential_varpro(net_means)
@@ -578,14 +567,14 @@ def correct_bleaching(
                     "r_squared": float(r_sq),
                 }
             else:
-                scale_factors = np.exp(k_opt * t_idx)
-                asymptote = pedestal + c_opt
+                scale_factors = np.exp(k_opt * t_vec)
+                asymptote = float(pedestal + c_opt)
                 broadcast_scale = scale_factors.reshape((n_frames,) + (1,) * (frames.ndim - 1))
                 corrected_f64 = (frames - asymptote) * broadcast_scale + asymptote
                 fit_params = {
                     "a": float(a_opt),
                     "k": float(k_opt),
-                    "c": float(asymptote),
+                    "c": asymptote,
                     "tau": 1.0 / float(k_opt),
                     "r_squared": float(r_sq),
                 }
@@ -604,15 +593,15 @@ def correct_bleaching(
                     corrected_f64[:, c_idx] = ch_view
                     ch_a, ch_k, ch_c, ch_tau = 0.0, 0.0, float(pedestal + c_opt), math.inf
                 else:
-                    ch_scale = np.exp(k_opt * t_idx)
-                    asymptote = pedestal + c_opt
+                    ch_scale = np.exp(k_opt * t_vec)
+                    ch_asymptote = float(pedestal + c_opt)
                     corrected_f64[:, c_idx] = (
-                        (ch_view - asymptote) * ch_scale.reshape(sub_bcast) + asymptote
+                        (ch_view - ch_asymptote) * ch_scale.reshape(sub_bcast) + ch_asymptote
                     )
                     ch_a, ch_k, ch_c, ch_tau = (
                         float(a_opt),
                         float(k_opt),
-                        float(asymptote),
+                        ch_asymptote,
                         1.0 / float(k_opt),
                     )
                 scale_factors[:, c_idx] = ch_scale
@@ -1196,13 +1185,13 @@ def compute_dff(
 
     if zscore_flag:
         zscore = np.zeros((n_rois, n_t), dtype=np.float64)
-        for idx in range(n_rois):
-            row = dff[idx]
+        for r_idx in range(n_rois):
+            row = dff[r_idx]
             med = float(np.median(row))
             mad = _MAD_SCALE * float(np.median(np.abs(row - med)))
             scale = mad if mad > eps_val else float(np.std(row))
             if scale > eps_val:
-                zscore[idx] = (row - med) / scale
+                zscore[r_idx] = (row - med) / scale
         out["zscore"] = zscore[0] if was_1d else zscore
 
     return out
@@ -1552,6 +1541,7 @@ def deconvolve_calcium_ar1(
 
     # Vectorized AR(1) operator: dense BLAS Gram matrix for moderate T (<= 1024),
     # exact padded FFT convolution for long traces (T > 1024).
+    _fwd_final: Any
     if n_t <= 1024:
         idx = np.arange(n_t, dtype=np.intp)
         lag_mat = idx[:, None] - idx[None, :]

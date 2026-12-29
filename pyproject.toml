@@ -230,10 +230,13 @@ python_version = "3.10"
 files = [
     "src/fijera",
     "src/ij",
+    "src/pyfiji/__init__.py",
     "src/pyfiji/__main__.py",
     "src/pyfiji/api.py",
     "src/pyfiji/bench_core.py",
+    "src/pyfiji/ext",
     "src/pyfiji/plugins.py",
+    "packaging",
 ]
 follow_imports = "silent"
 ignore_missing_imports = true

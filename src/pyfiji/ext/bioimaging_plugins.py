@@ -414,6 +414,7 @@ class DeconvolutionPlugin:
                 boundary=boundary,
             )
 
+        assert isinstance(out_imp, ImagePlus)
         _display_image(out_imp)
         IJ.show_status(
             f"Deconvolution ({method}, {psf_type} {psf_shape}) -> {out_imp.title}"
@@ -627,9 +628,9 @@ class SegmentationMorphology3DPlugin:
                 mask = vol > otsu
 
         if fill_holes:
-            mask = morphology3d.fill_holes_3d(mask, connectivity=connectivity)
+            mask = np.asarray(morphology3d.fill_holes_3d(mask, connectivity=connectivity), dtype=bool)
         if clear_border:
-            mask = morphology3d.clear_border_3d(mask)
+            mask = np.asarray(morphology3d.clear_border_3d(mask), dtype=bool)
 
         if method.lower().startswith("watershed"):
             labels, n_obj = analysis3d.watershed_3d(

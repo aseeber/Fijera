@@ -754,7 +754,8 @@ def radial_profile(
             profile[uniq_bins] = np.maximum.reduceat(v_sorted, start_pos)
         else:
             for b_id, start_i, cnt in zip(uniq_bins, start_pos, bin_counts, strict=False):
-                profile[int(b_id)] = float(np.median(v_sorted[start_i : start_i + cnt]))
+                s_idx = int(start_i)
+                profile[int(b_id)] = float(np.median(v_sorted[s_idx : s_idx + int(cnt)]))
 
     return RadialProfileResult(
         radii=radii,

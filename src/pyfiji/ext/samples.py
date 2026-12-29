@@ -69,12 +69,13 @@ def list_samples() -> tuple[str, ...]:
 
 def _resolve_sample_name(name: str) -> str:
     """Resolve a case-insensitive or alias sample name to its canonical identifier."""
-    if not isinstance(name, str) or not name.strip():
+    raw_name: Any = name
+    if not isinstance(raw_name, str) or not raw_name.strip():
         raise ValueError(
             f"Sample name must be a non-empty string. "
             f"Available samples from list_samples(): {list_samples()}"
         )
-    cleaned = name.strip().lower()
+    cleaned = raw_name.strip().lower()
     for suffix in (".ome.tiff", ".ome.tif", ".tiff", ".tif"):
         if cleaned.endswith(suffix):
             cleaned = cleaned[: -len(suffix)]

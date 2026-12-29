@@ -526,16 +526,20 @@ def _audit_ep_payload(
 
     # Iterable of descriptors
     if isinstance(payload, Iterable) and not isinstance(payload, (bytes, bytearray)):
-        cmds: list[dict[str, Any]] = []
-        errs: list[str] = []
+        desc_cmds: list[dict[str, Any]] = []
+        desc_errs: list[str] = []
         for item in payload:
             cmd, err = _validate_descriptor(ep_name, item)
             if err is not None:
-                errs.append(err)
+                desc_errs.append(err)
             if cmd is not None and not cmd.get("separator"):
-                cmds.append(cmd)
-        warns = ["entry point returned 0 command descriptors"] if not cmds and not errs else []
-        return "descriptors", cmds, errs, warns
+                desc_cmds.append(cmd)
+        warns = (
+            ["entry point returned 0 command descriptors"]
+            if not desc_cmds and not desc_errs
+            else []
+        )
+        return "descriptors", desc_cmds, desc_errs, warns
 
     return (
         "error",
@@ -830,17 +834,19 @@ def init_plugin(
     files with UTF-8 encoding and LF (`\\n`) line endings, using PEP 639 license
     metadata (`setuptools>=77.0.3`) and a matching `LICENSE` file.
     """
-    if not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name):
+    raw_name: Any = name
+    if not isinstance(raw_name, str) or not raw_name.isidentifier() or keyword.iskeyword(raw_name):
         raise ValueError(
             f"Invalid plugin name {name!r}: must be a valid non-keyword Python identifier"
         )
-    if not isinstance(license, str) or not license.strip() or any(
-        ch in license for ch in ('"', "\n", "\r", "\x00")
+    raw_lic: Any = license
+    if not isinstance(raw_lic, str) or not raw_lic.strip() or any(
+        ch in raw_lic for ch in ('"', "\n", "\r", "\x00")
     ):
         raise ValueError(
             f"Invalid license expression {license!r}: must be a non-empty SPDX string"
         )
-    license_expr = license.strip()
+    license_expr = raw_lic.strip()
 
     base = pathlib.Path(parent_dir) if parent_dir is not None else pathlib.Path.cwd()
     target_dir = base / name

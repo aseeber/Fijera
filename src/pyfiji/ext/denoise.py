@@ -16,17 +16,20 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
-import importlib
 import math
-import sys
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _copy_image_metadata,
+    scipy_ndimage as _scipy_ndimage,
+    unpack_rgb_uint8 as _unpack_rgb_plane,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "anisotropic_diffusion_2d",
@@ -41,21 +44,6 @@ _IMMERKAER_MAD_SCALE = 1.482602218505602 / 6.0
 _ANSCOMBE_MIN_D = 2.0 * math.sqrt(3.0 / 8.0)
 _VALID_ANSCOMBE_METHODS = ("nlm", "bilateral", "gaussian")
 _VALID_EDOF_METHODS = ("laplacian", "sobel", "tenengrad", "variance")
-
-
-def _scipy_ndimage() -> Any | None:
-    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
-    if "scipy" in sys.modules and sys.modules["scipy"] is None:
-        return None
-    cached = sys.modules.get("scipy.ndimage")
-    if cached is not None:
-        return cached
-    if "scipy.ndimage" in sys.modules:
-        return None
-    try:
-        return importlib.import_module("scipy.ndimage")
-    except Exception:
-        return None
 
 
 def _validate_positive_float(value: float, name: str) -> float:
@@ -108,59 +96,12 @@ def _extract_2d_array(image: Any) -> np.ndarray:
     return arr
 
 
-def _reflect_pad_mode(shape: tuple[int, ...]) -> str:
+def _reflect_pad_mode(shape: tuple[int, ...]) -> Literal["edge", "reflect"]:
     """Return `'reflect'` when all axes exceed 1 pixel, otherwise `'edge'`."""
     return "edge" if min(shape) <= 1 else "reflect"
 
 
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(..., H, W)` `uint32` `0xFFRRGGBB` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
 
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast floating-point result cleanly to target `ImagePlus` pixel dtype."""
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _copy_image_metadata(
-    src: ImagePlus,
-    dst: ImagePlus,
-    *,
-    preserve_slice_labels: bool = True,
-) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    if src.luts:
-        dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-        dst._color_model = Lut(
-            dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-        )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if preserve_slice_labels and src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
 
 
 def _apply_2d_to_image_plus(
@@ -860,6 +801,7 @@ def _fuse_with_selection(
     """Fuse a `(Z, H, W)` volume using precomputed softmax weights or hard indices."""
     if weights is not None:
         return np.sum(weights * vol, axis=0)
+    assert best is not None
     return np.take_along_axis(vol, best[None, :, :], axis=0)[0]
 
 

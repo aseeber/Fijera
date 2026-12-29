@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_luminance as _unpack_rgb_to_luma
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 
@@ -72,14 +73,6 @@ def _validate_nonneg_float(val: float, name: str) -> float:
     if not math.isfinite(out) or out < 0.0:
         raise ValueError(f"{name} must be finite and >= 0; got {val!r}")
     return out
-
-
-def _unpack_rgb_to_luma(packed: np.ndarray) -> np.ndarray:
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def _extract_2d_or_3d_array(image: ImagePlus | np.ndarray, *, channel: int = 0) -> np.ndarray:
@@ -389,10 +382,10 @@ def estimate_psf_from_beads(
         # Estimate local background from patch border shell
         border_mask = np.zeros(patch_shape, dtype=bool)
         for ax in range(ndim):
-            sl0 = [slice(None)] * ndim
+            sl0: list[slice | int] = [slice(None)] * ndim
             sl0[ax] = 0
             border_mask[tuple(sl0)] = True
-            sl1 = [slice(None)] * ndim
+            sl1: list[slice | int] = [slice(None)] * ndim
             sl1[ax] = -1
             border_mask[tuple(sl1)] = True
         local_bg = float(np.median(patch[border_mask]))
@@ -739,29 +732,29 @@ def _warp_array_by_transform(
         return deconvolution._cast_to_dtype(out, arr.dtype)
 
     d, h, w = arr.shape
-    sz = src_pts[:, 0].reshape(d, h, w)
-    sy = src_pts[:, 1].reshape(d, h, w)
-    sx = src_pts[:, 2].reshape(d, h, w)
-    z0 = np.floor(sz).astype(np.intp)
-    y0 = np.floor(sy).astype(np.intp)
-    x0 = np.floor(sx).astype(np.intp)
-    wz = sz - z0
-    wy = sy - y0
-    wx = sx - x0
+    sz3 = src_pts[:, 0].reshape(d, h, w)
+    sy3 = src_pts[:, 1].reshape(d, h, w)
+    sx3 = src_pts[:, 2].reshape(d, h, w)
+    z0 = np.floor(sz3).astype(np.intp)
+    y0 = np.floor(sy3).astype(np.intp)
+    x0 = np.floor(sx3).astype(np.intp)
+    wz = sz3 - z0
+    wy = sy3 - y0
+    wx = sx3 - x0
     z1, y1, x1 = z0 + 1, y0 + 1, x0 + 1
 
     vz0, vz1 = (z0 >= 0) & (z0 < d), (z1 >= 0) & (z1 < d)
-    vy0, vy1 = (y0 >= 0) & (y0 < h), (y1 >= 0) & (y1 < h)
-    vx0, vx1 = (x0 >= 0) & (x0 < w), (x1 >= 0) & (x1 < w)
+    vy0_3, vy1_3 = (y0 >= 0) & (y0 < h), (y1 >= 0) & (y1 < h)
+    vx0_3, vx1_3 = (x0 >= 0) & (x0 < w), (x1 >= 0) & (x1 < w)
 
     z0c, z1c = np.clip(z0, 0, d - 1), np.clip(z1, 0, d - 1)
-    y0c, y1c = np.clip(y0, 0, h - 1), np.clip(y1, 0, h - 1)
-    x0c, x1c = np.clip(x0, 0, w - 1), np.clip(x1, 0, w - 1)
+    y0c_3, y1c_3 = np.clip(y0, 0, h - 1), np.clip(y1, 0, h - 1)
+    x0c_3, x1c_3 = np.clip(x0, 0, w - 1), np.clip(x1, 0, w - 1)
 
     out = np.zeros((d, h, w), dtype=np.float64)
     for zi, vz, fz in ((z0c, vz0, 1.0 - wz), (z1c, vz1, wz)):
-        for yi, vy, fy in ((y0c, vy0, 1.0 - wy), (y1c, vy1, wy)):
-            for xi, vx, fx in ((x0c, vx0, 1.0 - wx), (x1c, vx1, wx)):
+        for yi, vy, fy in ((y0c_3, vy0_3, 1.0 - wy), (y1c_3, vy1_3, wy)):
+            for xi, vx, fx in ((x0c_3, vx0_3, 1.0 - wx), (x1c_3, vx1_3, wx)):
                 sample = np.where(vz & vy & vx, src_f[zi, yi, xi], 0.0)
                 out += fz * fy * fx * sample
     return deconvolution._cast_to_dtype(out, arr.dtype)
@@ -776,7 +769,8 @@ def apply_chromatic_correction(
     """Apply a chromatic shift transform to an `ImagePlus`, `np.ndarray`, or `Emitter`/`Spot` sequence."""
     from pyfiji.ext import deconvolution
 
-    if not isinstance(transform, Mapping) or "model" not in transform or "coeffs" not in transform:
+    raw_tr: Any = transform
+    if not isinstance(raw_tr, Mapping) or "model" not in raw_tr or "coeffs" not in raw_tr:
         raise ValueError("transform must be a mapping produced by calibrate_chromatic_shift")
 
     model = str(transform["model"]).lower()
@@ -1059,8 +1053,8 @@ def deconvolve_hyperstack(
 
     def _run_deconv(arr: np.ndarray, ker: np.ndarray) -> np.ndarray:
         if method_norm == "rl":
-            return deconvolution.deconvolve_rl(arr, ker, iterations=iterations, **kwargs)
-        return deconvolution.deconvolve_wiener(arr, ker, balance=balance, **kwargs)
+            return np.asarray(deconvolution.deconvolve_rl(arr, ker, iterations=iterations, **kwargs))
+        return np.asarray(deconvolution.deconvolve_wiener(arr, ker, balance=balance, **kwargs))
 
     for t in range(n_t):
         for c in range(n_c):
@@ -1107,10 +1101,7 @@ def _compute_z_gains(vol: np.ndarray, method: str, reference_slice: int) -> np.n
     if n_z <= 1:
         return np.ones(n_z, dtype=np.float64)
 
-    if method == "median":
-        stat_fn = np.median
-    else:
-        stat_fn = np.mean
+    stat_fn: Any = np.median if method == "median" else np.mean
 
     levels = np.empty(n_z, dtype=np.float64)
     for z in range(n_z):

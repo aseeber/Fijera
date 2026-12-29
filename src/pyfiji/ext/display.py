@@ -906,12 +906,16 @@ def render_roi_svg(
                     f'{fill_attr} stroke="{stroke}" stroke-width="{sw:.2f}">{title_el}</rect>'
                 )
         elif roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
-            pts_x = roi.x_spline if roi.x_spline is not None else roi.xs
-            pts_y = roi.y_spline if roi.y_spline is not None else roi.ys
-            if pts_x and pts_y:
+            poly_x: tuple[float, ...] | tuple[int, ...] = (
+                roi.x_spline if roi.x_spline is not None else roi.xs
+            )
+            poly_y: tuple[float, ...] | tuple[int, ...] = (
+                roi.y_spline if roi.y_spline is not None else roi.ys
+            )
+            if poly_x and poly_y:
                 pts_str = " ".join(
                     f"{map_x(float(px)):.2f},{map_y(float(py)):.2f}"
-                    for px, py in zip(pts_x, pts_y, strict=False)
+                    for px, py in zip(poly_x, poly_y, strict=False)
                 )
                 if roi.type in (POLYGON, FREEROI, TRACED_ROI):
                     parts.append(
@@ -1056,9 +1060,9 @@ def register_ipython_display(ip: Any = None) -> bool:
         ij_gui = sys.modules.get("ij.gui")
         if ij_gui is not None:
             for name in ("Roi", "Overlay", "Plot"):
-                cls = getattr(ij_gui, name, None)
-                if cls is not None:
-                    svg_fmt.for_type(cls, lambda obj: render_roi_svg(obj))
+                ij_cls: Any = getattr(ij_gui, name, None)
+                if ij_cls is not None:
+                    svg_fmt.for_type(ij_cls, lambda obj: render_roi_svg(obj))
         ij_frame = sys.modules.get("ij.plugin.frame")
         if ij_frame is not None and hasattr(ij_frame, "RoiManager"):
             svg_fmt.for_type(ij_frame.RoiManager, lambda obj: render_roi_svg(obj))

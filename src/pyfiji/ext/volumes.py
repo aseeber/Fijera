@@ -33,6 +33,12 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _duplicate_image_metadata,
+    unpack_rgb_luminance as _rgb_to_luminance,
+    unpack_rgb_uint8 as _unpack_rgb_stack,
+)
 from pyfiji.ext.readers import (
     _apply_channel_names,
     _coerce_pixel_array,
@@ -264,63 +270,6 @@ def _resolve_spacing(
     return (1.0, 1.0, 1.0)
 
 
-def _unpack_rgb_stack(arr: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` array `(..., H, W)` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(arr, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _rgb_to_luminance(arr: np.ndarray) -> np.ndarray:
-    """Convert `uint32` packed RGB array `(..., H, W)` to BT.601 float64 luminance."""
-    rgb = _unpack_rgb_stack(arr).astype(np.float64)
-    return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast numeric values back to `dtype` with rounding and clipping for integers."""
-    if dtype == np.dtype(bool):
-        return arr >= 0.5
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _duplicate_image_metadata(
-    src: ImagePlus,
-    dst: ImagePlus,
-    *,
-    preserve_slice_labels: bool = True,
-) -> None:
-    """Preserve calibration, LUTs, composite flags, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-    )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if preserve_slice_labels and src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
-
-
 def _build_output_image_plus(
     src: ImagePlus,
     out_arr: np.ndarray,
@@ -484,8 +433,7 @@ def resample_volume_3d(
             "Specify exactly one of scale_factors, output_shape, or target_spacing"
         )
 
-    is_imp = isinstance(volume, ImagePlus)
-    if is_imp:
+    if isinstance(volume, ImagePlus):
         nT, nZ, nC, h, w = volume.planes.shape
         if nZ == 0 or h == 0 or w == 0:
             raise ValueError(f"ImagePlus has empty spatial dimensions: {volume.planes.shape}")
@@ -523,7 +471,7 @@ def resample_volume_3d(
         out_shape = (oz, oy, ox)
         new_spacing = (tz, ty, tx)
 
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         return _resample_3d_array(
             arr, out_shape, order=interp_order, mode=border_mode, cval=fill_cval
         )
@@ -705,21 +653,21 @@ def _resolve_crosshair_value(vol: np.ndarray, *, is_rgb: bool) -> Any:
     if is_rgb:
         return np.uint32(0xFFFFFF00)
     if vol.dtype == np.dtype(bool):
-        vmin = bool(np.min(vol))
-        vmax = bool(np.max(vol))
-        return (not vmin) if vmin == vmax else True
+        bmin = bool(np.min(vol))
+        bmax = bool(np.max(vol))
+        return (not bmin) if bmin == bmax else True
     if vol.dtype == np.dtype(np.uint8):
-        vmin = int(np.min(vol))
-        vmax = int(np.max(vol))
-        return 0 if (vmin == 255 and vmax == 255) else 255
+        u_min = int(np.min(vol))
+        u_max = int(np.max(vol))
+        return 0 if (u_min == 255 and u_max == 255) else 255
     if np.issubdtype(vol.dtype, np.integer):
         info = np.iinfo(vol.dtype)
-        vmin = int(np.min(vol))
-        vmax = int(np.max(vol))
-        if vmax == vmin:
-            return 1 if vmin == 0 else 0
-        if vmax > 0:
-            return min(info.max, max(1, int(round(vmax * 1.25))))
+        i_min = int(np.min(vol))
+        i_max = int(np.max(vol))
+        if i_max == i_min:
+            return 1 if i_min == 0 else 0
+        if i_max > 0:
+            return min(info.max, max(1, int(round(i_max * 1.25))))
         return info.max
     vmin_f = float(np.min(vol))
     vmax_f = float(np.max(vol))
@@ -1043,9 +991,11 @@ def project_volume_3d(
 ) -> np.ndarray | ImagePlus:
     """3D angled volume rotation and ray projection around `axis` (`"x"`, `"y"`, or `"z"`)."""
     ang = _validate_float_scalar(angle_deg, "angle_deg")
-    if not isinstance(axis, str) or axis not in _VALID_AXES:
+    raw_axis: Any = axis
+    if not isinstance(raw_axis, str) or raw_axis not in _VALID_AXES:
         raise ValueError(f"axis must be one of {_VALID_AXES}; got {axis!r}")
-    if not isinstance(mode, str) or mode not in _VALID_PROJ_MODES:
+    raw_mode: Any = mode
+    if not isinstance(raw_mode, str) or raw_mode not in _VALID_PROJ_MODES:
         raise ValueError(f"mode must be one of {_VALID_PROJ_MODES}; got {mode!r}")
     interp_order = _validate_order(order)
     spacing = _resolve_spacing(volume, voxel_size)
@@ -1155,17 +1105,18 @@ def depth_coded_projection(
     mode: str = "max",
 ) -> np.ndarray | ImagePlus:
     """Create a Z-depth color-coded `(H, W, 3)` `uint8` RGB (or `COLOR_RGB` `ImagePlus`) projection."""
-    if not isinstance(colormap, str) or colormap not in _COLORMAP_STOPS:
+    raw_cmap: Any = colormap
+    if not isinstance(raw_cmap, str) or raw_cmap not in _COLORMAP_STOPS:
         raise ValueError(
             f"colormap must be one of {tuple(_COLORMAP_STOPS)}; got {colormap!r}"
         )
-    if not isinstance(mode, str) or mode not in _VALID_DEPTH_MODES:
+    raw_dmode: Any = mode
+    if not isinstance(raw_dmode, str) or raw_dmode not in _VALID_DEPTH_MODES:
         raise ValueError(
             f"mode must be one of {_VALID_DEPTH_MODES}; got {mode!r}"
         )
 
-    is_imp = isinstance(volume, ImagePlus)
-    if is_imp:
+    if isinstance(volume, ImagePlus):
         raw_vol, is_rgb = _extract_scalar_or_rgb_stack(volume)
         vol_f = _rgb_to_luminance(raw_vol) if is_rgb else raw_vol.astype(np.float64)
     else:
@@ -1252,7 +1203,7 @@ def depth_coded_projection(
         with np.errstate(invalid="ignore", over="ignore"):
             rgb_f = np.nan_to_num(rgb_f, nan=0.0, posinf=255.0, neginf=0.0)
             rgb_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         return rgb_u8
 
     packed = color_processor.pack_rgb(rgb_u8)
@@ -1318,14 +1269,15 @@ def reslice_oblique_3d(
     """Extract an arbitrary oblique 2D plane through `origin` perpendicular to `normal`."""
     orig = np.array(_validate_triplet_floats(origin, "origin"), dtype=np.float64)
     norm_t = _validate_triplet_floats(normal, "normal")
+    raw_os: Any = output_shape
     if (
-        isinstance(output_shape, (str, bytes))
-        or not hasattr(output_shape, "__len__")
-        or len(output_shape) != 2
+        isinstance(raw_os, (str, bytes))
+        or not hasattr(raw_os, "__len__")
+        or len(raw_os) != 2
     ):
         raise ValueError(f"output_shape must be a 2-element (H, W) tuple; got {output_shape!r}")
-    out_h = _validate_int_scalar(output_shape[0], "output_shape[0]", minimum=1)
-    out_w = _validate_int_scalar(output_shape[1], "output_shape[1]", minimum=1)
+    out_h = _validate_int_scalar(raw_os[0], "output_shape[0]", minimum=1)
+    out_w = _validate_int_scalar(raw_os[1], "output_shape[1]", minimum=1)
     step = _validate_float_scalar(spacing, "spacing", strictly_positive=True)
     interp_order = _validate_order(order)
     fill_cval = _validate_float_scalar(cval, "cval")
@@ -1340,8 +1292,7 @@ def reslice_oblique_3d(
     yc = orig[1] + rr * u_row[1] + cc * u_col[1]
     xc = orig[2] + rr * u_row[2] + cc * u_col[2]
 
-    is_imp = isinstance(volume, ImagePlus)
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         arr = _validate_3d_array(volume)
         vals, _ = _sample_volume_points(
             arr.astype(np.float64, copy=False),
@@ -1987,49 +1938,55 @@ def merge_channels(
     title: str = "Merged",
 ) -> ImagePlus:
     """Merge single-channel `ImagePlus` or 2D/3D/4D arrays into a calibrated `CompositeImage`."""
-    if isinstance(channels, (str, bytes)) or not isinstance(channels, Sequence):
+    raw_channels: Any = channels
+    if isinstance(raw_channels, (str, bytes)) or not isinstance(raw_channels, Sequence):
         raise ValueError("channels must be a non-empty sequence of ImagePlus or arrays")
-    if len(channels) == 0:
+    if len(raw_channels) == 0:
         raise ValueError("channels must not be empty")
-    if not isinstance(mode, str) or mode.lower() not in _COMPOSITE_MODES:
+    raw_cmode: Any = mode
+    if not isinstance(raw_cmode, str) or raw_cmode.lower() not in _COMPOSITE_MODES:
         raise ValueError(
             f"mode must be one of {tuple(_COMPOSITE_MODES)}; got {mode!r}"
         )
-    cm_mode = _COMPOSITE_MODES[mode.lower()]
-    n_c = len(channels)
+    cm_mode = _COMPOSITE_MODES[raw_cmode.lower()]
+    n_c = len(raw_channels)
 
     if channel_names is not None:
-        if isinstance(channel_names, (str, bytes)) or not isinstance(channel_names, Sequence):
+        raw_cnames: Any = channel_names
+        if isinstance(raw_cnames, (str, bytes)) or not isinstance(raw_cnames, Sequence):
             raise ValueError("channel_names must be a sequence")
-        if len(channel_names) != n_c:
+        if len(raw_cnames) != n_c:
             raise ValueError(
-                f"channel_names has {len(channel_names)} entries; expected {n_c}"
+                f"channel_names has {len(raw_cnames)} entries; expected {n_c}"
             )
 
     parsed_colors: list[tuple[int, int, int]] | None = None
     if colors is not None:
-        if isinstance(colors, (str, bytes)) or not isinstance(colors, Sequence):
+        raw_colors: Any = colors
+        if isinstance(raw_colors, (str, bytes)) or not isinstance(raw_colors, Sequence):
             raise ValueError("colors must be a sequence of color specifications")
-        if len(colors) != n_c:
-            raise ValueError(f"colors has {len(colors)} entries; expected {n_c}")
-        parsed_colors = [_parse_color_rgb(spec) for spec in colors]
+        if len(raw_colors) != n_c:
+            raise ValueError(f"colors has {len(raw_colors)} entries; expected {n_c}")
+        parsed_colors = [_parse_color_rgb(spec) for spec in raw_colors]
 
     parsed_ranges: list[tuple[float, float]] | None = None
     if display_ranges is not None:
-        if isinstance(display_ranges, (str, bytes)) or not isinstance(display_ranges, Sequence):
+        raw_dranges: Any = display_ranges
+        if isinstance(raw_dranges, (str, bytes)) or not isinstance(raw_dranges, Sequence):
             raise ValueError("display_ranges must be a sequence of (min, max) pairs")
-        if len(display_ranges) != n_c:
+        if len(raw_dranges) != n_c:
             raise ValueError(
-                f"display_ranges has {len(display_ranges)} entries; expected {n_c}"
+                f"display_ranges has {len(raw_dranges)} entries; expected {n_c}"
             )
         parsed_ranges = []
-        for idx, rng in enumerate(display_ranges):
-            if isinstance(rng, (str, bytes)) or not hasattr(rng, "__len__") or len(rng) != 2:
+        for idx, rng in enumerate(raw_dranges):
+            raw_rng: Any = rng
+            if isinstance(raw_rng, (str, bytes)) or not hasattr(raw_rng, "__len__") or len(raw_rng) != 2:
                 raise ValueError(
                     f"display_ranges[{idx}] must be a (min, max) pair; got {rng!r}"
                 )
-            lo = _validate_float_scalar(rng[0], f"display_ranges[{idx}][0]")
-            hi = _validate_float_scalar(rng[1], f"display_ranges[{idx}][1]")
+            lo = _validate_float_scalar(raw_rng[0], f"display_ranges[{idx}][0]")
+            hi = _validate_float_scalar(raw_rng[1], f"display_ranges[{idx}][1]")
             if lo > hi:
                 raise ValueError(
                     f"display_ranges[{idx}] must satisfy lo <= hi; got ({lo}, {hi})"
@@ -2594,15 +2551,17 @@ def project_hyperstack(
 ) -> ImagePlus:
     """Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`."""
     _require_image_plus(imp)
-    if not isinstance(axis, str) or axis.lower() not in ("z", "t"):
+    raw_ax: Any = axis
+    if not isinstance(raw_ax, str) or raw_ax.lower() not in ("z", "t"):
         raise ValueError(f"axis must be 'z' or 't'; got {axis!r}")
-    ax_lower = axis.lower()
+    ax_lower = raw_ax.lower()
 
-    if not isinstance(method, str) or method.lower() not in _HYPERSTACK_PROJ_METHODS:
+    raw_meth: Any = method
+    if not isinstance(raw_meth, str) or raw_meth.lower() not in _HYPERSTACK_PROJ_METHODS:
         raise ValueError(
             f"method must be one of {tuple(sorted(_HYPERSTACK_PROJ_METHODS))}; got {method!r}"
         )
-    meth_lower = method.lower()
+    meth_lower = raw_meth.lower()
 
     for b_name, b_val in (("start", start), ("stop", stop)):
         if b_val is not None and (
@@ -2774,11 +2733,12 @@ def _tile_blend_1d_weights(
 
 def _parse_tiled_out_path(out_path: str | os.PathLike[str]) -> tuple[pathlib.Path, str]:
     """Validate `out_path` and classify sink format as `'tiff'` or `'zarr'`."""
-    if isinstance(out_path, (bool, bytes)) or not isinstance(out_path, (str, os.PathLike)):
+    raw_in: Any = out_path
+    if isinstance(raw_in, (bool, bytes)) or not isinstance(raw_in, (str, os.PathLike)):
         raise TypeError(
             f"out_path must be a path-like string or Path; got {type(out_path).__name__}"
         )
-    raw = os.fspath(out_path)
+    raw = os.fspath(raw_in)
     if isinstance(raw, bytes) or not raw.strip():
         raise ValueError(f"out_path must be a non-empty file or directory path; got {out_path!r}")
     lower = raw.lower()
@@ -3587,9 +3547,10 @@ def apply_tiled(
     """
     if not callable(fn):
         raise TypeError(f"fn must be callable; got {type(fn).__name__}")
-    if not isinstance(blend, str) or blend.lower() not in ("crop", "linear"):
+    raw_blend: Any = blend
+    if not isinstance(raw_blend, str) or raw_blend.lower() not in ("crop", "linear"):
         raise ValueError(f"blend must be 'crop' or 'linear'; got {blend!r}")
-    blend_mode = blend.lower()
+    blend_mode = raw_blend.lower()
     out_dtype = np.dtype(dtype) if dtype is not None else None
     parsed_out = _parse_tiled_out_path(out_path) if out_path is not None else None
 
@@ -3654,13 +3615,17 @@ def apply_tiled(
     if h == 0 or w == 0 or n_z == 0 or n_t == 0 or n_c == 0:
         raise ValueError(f"ImagePlus has empty dimensions: {image.planes.shape}")
 
+    raw_ts: Any = tile_size
     is_3d_tiling = (
-        not isinstance(tile_size, (int, np.integer, bool, np.bool_))
-        and isinstance(tile_size, Sequence)
-        and not isinstance(tile_size, (str, bytes))
-        and len(tile_size) == 3
+        not isinstance(raw_ts, (int, np.integer, bool, np.bool_))
+        and isinstance(raw_ts, Sequence)
+        and not isinstance(raw_ts, (str, bytes))
+        and len(raw_ts) == 3
     )
     is_rgb = image.image_type == COLOR_RGB
+
+    def _mk_read_plane(t_idx: int) -> Callable[[int, int], np.ndarray]:
+        return lambda z_i, c_i: image.planes.plane(t_idx, z_i, c_i)
 
     if is_3d_tiling:
         t_shape_3d = _normalize_tile_spec(tile_size, 3, "tile_size", minimum=1)
@@ -3675,6 +3640,10 @@ def apply_tiled(
                 is_rgb=is_rgb,
                 out_dtype=out_dtype,
             )
+
+            def _mk_sink_emit(t_idx: int) -> Callable[[int, int, np.ndarray], None]:
+                return lambda z_i, c_i, p: sink._tiled_write_plane(t_idx, z_i, c_i, p)
+
             try:
                 for t_i in range(n_t):
                     _stream_tiled_3d_channels(
@@ -3683,10 +3652,8 @@ def apply_tiled(
                         h,
                         w,
                         is_rgb=is_rgb,
-                        read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
-                        emit_plane=lambda z_i, c_i, p, _t=t_i: sink._tiled_write_plane(
-                            _t, z_i, c_i, p
-                        ),
+                        read_plane=_mk_read_plane(t_i),
+                        emit_plane=_mk_sink_emit(t_i),
                         fn=fn,
                         tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
                         ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),
@@ -3712,6 +3679,9 @@ def apply_tiled(
             assert out_storage_dt is not None and out_type is not None
             out_planes[t_i, z_i, c_i] = _coerce_single_plane(plane_out, out_storage_dt, out_type)
 
+        def _mk_mem_emit(t_idx: int) -> Callable[[int, int, np.ndarray], None]:
+            return lambda z_i, c_i, p: _emit_in_memory(t_idx, z_i, c_i, p)
+
         for t_i in range(n_t):
             _stream_tiled_3d_channels(
                 n_z,
@@ -3719,8 +3689,8 @@ def apply_tiled(
                 h,
                 w,
                 is_rgb=is_rgb,
-                read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
-                emit_plane=lambda z_i, c_i, p, _t=t_i: _emit_in_memory(_t, z_i, c_i, p),
+                read_plane=_mk_read_plane(t_i),
+                emit_plane=_mk_mem_emit(t_i),
                 fn=fn,
                 tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
                 ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),

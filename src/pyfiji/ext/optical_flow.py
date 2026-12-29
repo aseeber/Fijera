@@ -28,6 +28,10 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    unpack_rgb_uint8 as _unpack_rgb_plane,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
@@ -73,15 +77,6 @@ class FlowKinematics:
     strain_rate: np.ndarray
     mean_speed: float
     max_speed: float
-
-
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(H, W)` `uint32` `0xFFRRGGBB` plane into `(H, W, 3)` `uint8`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
 
 
 def _plane_to_luminance(plane: np.ndarray, is_rgb: bool) -> np.ndarray:
@@ -479,15 +474,7 @@ def _bilinear_sample_2d(
     return out
 
 
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast a `float64` array back to `dtype` with rounding and clipping for integers."""
-    dt = np.dtype(dtype)
-    if dt == np.bool_:
-        return arr >= 0.5
-    if np.issubdtype(dt, np.integer):
-        info = np.iinfo(dt)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dt)
-    return arr.astype(dt)
+
 
 
 def _normalize_flow_2d(flow: Any, expected_hw: tuple[int, int]) -> tuple[np.ndarray, np.ndarray]:
@@ -1027,8 +1014,7 @@ def register_elastic_stack(
         raise ValueError(f"reference_index must be an int; got {reference_index!r}")
     ref_idx = int(reference_index)
 
-    is_imp = isinstance(stack, ImagePlus)
-    if is_imp:
+    if isinstance(stack, ImagePlus):
         nT, nZ, nC, h, w = stack.planes.shape
         n_frames = nT * nZ
         if n_frames == 0 or h == 0 or w == 0:
@@ -1094,8 +1080,9 @@ def register_elastic_stack(
                 alpha=alpha,
             )
             flows[idx] = _compose_pullback_flows(prev_flow, df)
-            aligned_luma[idx] = warp_flow_2d(
-                luma_frames[idx], flows[idx], order=1, mode="edge"
+            aligned_luma[idx] = np.asarray(
+                warp_flow_2d(luma_frames[idx], flows[idx], order=1, mode="edge"),
+                dtype=np.float64,
             )
 
         for idx in range(ref_idx - 1, -1, -1):
@@ -1112,13 +1099,14 @@ def register_elastic_stack(
                 alpha=alpha,
             )
             flows[idx] = _compose_pullback_flows(next_flow, df)
-            aligned_luma[idx] = warp_flow_2d(
-                luma_frames[idx], flows[idx], order=1, mode="edge"
+            aligned_luma[idx] = np.asarray(
+                warp_flow_2d(luma_frames[idx], flows[idx], order=1, mode="edge"),
+                dtype=np.float64,
             )
 
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
-    if is_imp:
-        out_arr = np.empty((nT, nZ, nC, h, w), dtype=np.dtype(stack.planes.dtype))
+    if isinstance(stack, ImagePlus):
+        out_arr = np.empty((int(nT), int(nZ), int(nC), int(h), int(w)), dtype=np.dtype(stack.planes.dtype))
         frame_idx = 0
         for t in range(nT):
             for z in range(nZ):

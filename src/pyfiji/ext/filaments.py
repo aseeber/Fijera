@@ -29,6 +29,10 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    copy_image_metadata as _copy_image_metadata_common,
+    unpack_rgb_luminance as _unpack_rgb_luminance,
+)
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
@@ -148,7 +152,7 @@ def _convolve_1d_axis(
 
     pad_widths = [(0, 0)] * arr.ndim
     pad_widths[axis] = (radius, radius)
-    mode = "edge" if arr.shape[axis] <= 1 else "reflect"
+    mode: Any = "edge" if arr.shape[axis] <= 1 else "reflect"
     padded = np.pad(arr, pad_widths, mode=mode)
 
     dim_len = arr.shape[axis]
@@ -405,32 +409,9 @@ def _tubeness_3d_array(arr: np.ndarray, *, sigma: float) -> np.ndarray:
     return np.where(valid, np.sqrt(np.maximum(0.0, l2 * l3)), 0.0)
 
 
-def _unpack_rgb_luminance(plane_or_vol: np.ndarray) -> np.ndarray:
-    """Convert packed `0xFFRRGGBB` RGB array to Rec. 601 `float64` luminance."""
-    u32 = np.asarray(plane_or_vol, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
-
-
 def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
     """Preserve calibration, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
+    _copy_image_metadata_common(src, dst, copy_luts=False)
 
 
 def _apply_filter_to_image_plus(
@@ -866,18 +847,18 @@ def analyze_skeleton(
             prev, cur = cur, nxt
 
     # 2. Trace junction-to-junction branches (including self-loops / lassos on a junction).
-    for cid, comp in enumerate(junc_clusters):
+    for cid, junc_comp in enumerate(junc_clusters):
         rep = junc_reps[cid]
-        for q_px in sorted(comp):
+        for q_px in sorted(junc_comp):
             for nbr in _neighbors_8(q_px[0], q_px[1], sk):
                 if (
-                    nbr in comp
+                    nbr in junc_comp
                     or nbr in ep_set
                     or nbr in junc_cluster_id
                     or nbr in deg2_visited
                 ):
                     continue
-                head = _shortest_path_in_cluster(comp, rep, q_px, sk)
+                head = _shortest_path_in_cluster(junc_comp, rep, q_px, sk)
                 path = [*head, nbr]
                 deg2_visited.add(nbr)
                 prev, cur = q_px, nbr

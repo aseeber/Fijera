@@ -1590,7 +1590,8 @@ def _invoke_callable(
 
 def register_step(name: str, fn: Callable[..., Any], *, overwrite: bool = True) -> None:
     """Register a custom pipeline step callable under `name`."""
-    if not isinstance(name, str) or not name.strip():
+    raw_name: Any = name
+    if not isinstance(raw_name, str) or not raw_name.strip():
         raise ValueError("Step name must be a non-empty string")
     if not callable(fn):
         raise TypeError(f"Step handler for {name!r} must be callable")
@@ -1986,7 +1987,7 @@ def _summarize_value_json(val: Any, *, truncate: bool = True) -> Any:
             "shape": [int(d) for d in val.shape],
             "dtype": str(val.dtype),
         }
-    if is_dataclass(val):
+    if is_dataclass(val) and not isinstance(val, type):
         return _summarize_value_json(asdict(val), truncate=truncate)
     if isinstance(val, Mapping):
         return {str(k): _summarize_value_json(v, truncate=truncate) for k, v in val.items()}

@@ -6213,11 +6213,17 @@ def to_anndata(
     *,
     feature_cols: Sequence[str] | None = None,
     obs_cols: Sequence[str] | None = None,
+    exclude_spatial_from_x: bool = False,
 ) -> Any:
     """Convert single-cell measurement rows to an `anndata.AnnData` (optional dependency)."""
     from pyfiji.ext.single_cell import to_anndata as _to_anndata
 
-    return _to_anndata(rows, feature_cols=feature_cols, obs_cols=obs_cols)
+    return _to_anndata(
+        rows,
+        feature_cols=feature_cols,
+        obs_cols=obs_cols,
+        exclude_spatial_from_x=exclude_spatial_from_x,
+    )
 
 
 def from_anndata(

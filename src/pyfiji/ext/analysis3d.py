@@ -13,14 +13,13 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import heapq
-import importlib
 import math
-import sys
 from collections import deque
 from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import scipy_ndimage as _scipy_ndimage
 from pyfiji.ij1 import analyzer
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.results_table import ResultsTable
@@ -34,21 +33,6 @@ __all__ = [
 ]
 
 _VALID_CONNECTIVITIES = (6, 18, 26)
-
-
-def _scipy_ndimage() -> Any | None:
-    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
-    if "scipy" in sys.modules and sys.modules["scipy"] is None:
-        return None
-    cached = sys.modules.get("scipy.ndimage")
-    if cached is not None:
-        return cached
-    if "scipy.ndimage" in sys.modules:
-        return None
-    try:
-        return importlib.import_module("scipy.ndimage")
-    except Exception:
-        return None
 
 
 def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
@@ -201,6 +185,7 @@ def label_objects_3d(
                 parent[ra] = rb
 
     # Backward half-neighborhood `(dz, dy, allow_corner_touch)`.
+    nbr_rules: tuple[tuple[int, int, bool], ...]
     if conn == 6:
         nbr_rules = ((-1, 0, False), (0, -1, False))
     elif conn == 18:
@@ -504,9 +489,9 @@ def _local_maxima_mask_3d(edt: np.ndarray, fg: np.ndarray, min_distance: float) 
     if cz.size == 0:
         return np.zeros(edt.shape, dtype=bool)
 
-    bz0, bz1 = int(cz.min()), int(cz.max()) + 1
-    by0, by1 = int(cy.min()), int(cy.max()) + 1
-    bx0, bx1 = int(cx.min()), int(cx.max()) + 1
+    bz0, bz1 = int(np.min(cz)), int(np.max(cz)) + 1
+    by0, by1 = int(np.min(cy)), int(np.max(cy)) + 1
+    bx0, bx1 = int(np.min(cx)), int(np.max(cx)) + 1
     sub_edt = edt[bz0:bz1, by0:by1, bx0:bx1]
     padded_sub = np.pad(sub_edt, 1, mode="constant", constant_values=-np.inf)
 

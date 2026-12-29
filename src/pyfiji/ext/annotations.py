@@ -838,7 +838,7 @@ def geojson_to_rois(geojson_or_path: Mapping[str, Any] | str | os.PathLike[str])
     if isinstance(geojson_or_path, Mapping):
         doc: Any = geojson_or_path
     else:
-        raw_str = os.fspath(geojson_or_path)
+        raw_str: Any = os.fspath(geojson_or_path)
         if isinstance(raw_str, str) and raw_str.lstrip().startswith("{"):
             p_maybe = pathlib.Path(raw_str) if len(raw_str) < 260 else None
             if p_maybe is not None and p_maybe.is_file():
@@ -1004,9 +1004,10 @@ def labels_to_geojson(
 
 
 def _validate_label_name(name: str) -> str:
-    if not isinstance(name, str) or not name.strip():
+    raw_name: Any = name
+    if not isinstance(raw_name, str) or not raw_name.strip():
         raise ValueError(f"Label name must be a non-empty string; got {name!r}")
-    cleaned = name.strip()
+    cleaned = raw_name.strip()
     if "/" in cleaned or "\\" in cleaned or cleaned in (".", ".."):
         raise ValueError(f"Label name {name!r} must be a single relative directory name")
     return cleaned
@@ -1034,8 +1035,9 @@ def _normalize_label_rgba(
                 int(trimmed[6:8], 16),
             ]
         raise ValueError(f"Invalid hex RGBA color string: {raw_color!r}")
-    if isinstance(raw_color, Sequence) and len(raw_color) in (3, 4):
-        vals = [int(v) for v in raw_color]
+    raw_seq: Any = raw_color
+    if isinstance(raw_seq, Sequence) and len(raw_seq) in (3, 4):
+        vals = [int(v) for v in raw_seq]
         if len(vals) == 3:
             vals.append(255)
         if any(v < 0 or v > 255 for v in vals):
@@ -1384,7 +1386,8 @@ def _resolve_label_group_dir(
 
     # Direct `labels/<name>` group?
     attrs_here, _ = _read_group_attrs(store)
-    ome_here = attrs_here.get("ome") if isinstance(attrs_here.get("ome"), dict) else {}
+    _raw_ome_here = attrs_here.get("ome")
+    ome_here: dict[str, Any] = _raw_ome_here if isinstance(_raw_ome_here, dict) else {}
     if "image-label" in attrs_here or "image-label" in ome_here:
         return store, store.name
 
@@ -1395,7 +1398,8 @@ def _resolve_label_group_dir(
         labels_dir = store
 
     labels_attrs, _ = _read_group_attrs(labels_dir)
-    ome_labels = labels_attrs.get("ome") if isinstance(labels_attrs.get("ome"), dict) else {}
+    _raw_ome_labels = labels_attrs.get("ome")
+    ome_labels: dict[str, Any] = _raw_ome_labels if isinstance(_raw_ome_labels, dict) else {}
     declared = labels_attrs.get("labels") or ome_labels.get("labels") or []
     declared_names = [str(x) for x in declared] if isinstance(declared, list) else []
 
@@ -1435,7 +1439,8 @@ def open_ome_zarr_labels(
 
     label_dir, resolved_name = _resolve_label_group_dir(pathlib.Path(zarr_path), name)
     attrs, zarr_fmt = _read_group_attrs(label_dir)
-    ome_root = attrs.get("ome") if isinstance(attrs.get("ome"), dict) else {}
+    _raw_ome_root = attrs.get("ome")
+    ome_root: dict[str, Any] = _raw_ome_root if isinstance(_raw_ome_root, dict) else {}
 
     image_label = attrs.get("image-label") or ome_root.get("image-label") or {}
     if not isinstance(image_label, dict):
@@ -3053,7 +3058,7 @@ def _napari_to_shapes(data: Any, metadata: Mapping[str, Any] | None) -> list[Roi
             if all(v.is_integer() for v in (x0, y0, w, h)):
                 roi = Roi(int(x0), int(y0), max(1, int(w)), max(1, int(h)), type=RECTANGLE)
             else:
-                roi = roi_module.of_doubles(x0, y0, max(w, 1e-6), max(h, 1e-6), type=RECTANGLE)
+                roi = roi_module.of_doubles(x0, y0, max(w, 1e-6), max(h, 1e-6))
         elif stype == "ellipse":
             if len(pts) == 2:
                 cy, cx = float(ys[0]), float(xs[0])
@@ -3065,7 +3070,8 @@ def _napari_to_shapes(data: Any, metadata: Mapping[str, Any] | None) -> list[Roi
             if all(v.is_integer() for v in (x0, y0, w, h)):
                 roi = Roi(int(x0), int(y0), max(1, int(w)), max(1, int(h)), type=OVAL)
             else:
-                roi = roi_module.of_doubles(x0, y0, max(w, 1e-6), max(h, 1e-6), type=OVAL)
+                roi = roi_module.of_doubles(x0, y0, max(w, 1e-6), max(h, 1e-6))
+                roi.type = OVAL
         elif stype == "line" and len(pts) >= 2:
             roi = roi_module.line_roi(float(xs[0]), float(ys[0]), float(xs[1]), float(ys[1]))
         elif stype == "path":
