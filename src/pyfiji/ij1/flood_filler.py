@@ -63,11 +63,17 @@ three of the four types and calibrated on none.
 """
 from __future__ import annotations
 
+import os
 import struct
 
 import numpy as np
 
 from pyfiji.ij1 import java_math
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 _CANONICAL_NAN_BITS = 0x7FC00000
 
@@ -252,6 +258,24 @@ class FloodFiller:
         boundary.
         """
         width, height = self.width, self.height                # :29-30
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and self.pixels.flags.c_contiguous
+            and (
+                self.pixels.dtype == np.float32
+                or (self.pixels.dtype == np.uint8 and 0 <= color <= 255)
+                or (self.pixels.dtype == np.uint16 and 0 <= color <= 65535)
+                or (self.pixels.dtype == np.uint32 and 0 <= color <= 0xFFFFFFFF)
+                or (self.pixels.dtype == np.int32 and -0x80000000 <= color <= 0x7FFFFFFF)
+            )
+        ):
+            changed = bool(
+                _fijera_accel.flood_fill_4(self.pixels, int(x), int(y), float(color))
+            )
+            if changed:
+                self.stack_size = 0
+            return changed
         seed_color = self.get_pixel(x, y)                      # :31
         self.fill_line(x, x, y, color)                         # :32
         new_color = self.get_pixel(x, y)                       # :33
@@ -344,6 +368,24 @@ class FloodFiller:
         macro interpreter (ADR 0008), so neither exists here.
         """
         width, height = self.width, self.height                # :69-70
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and self.pixels.flags.c_contiguous
+            and (
+                self.pixels.dtype == np.float32
+                or (self.pixels.dtype == np.uint8 and 0 <= color <= 255)
+                or (self.pixels.dtype == np.uint16 and 0 <= color <= 65535)
+                or (self.pixels.dtype == np.uint32 and 0 <= color <= 0xFFFFFFFF)
+                or (self.pixels.dtype == np.int32 and -0x80000000 <= color <= 0x7FFFFFFF)
+            )
+        ):
+            changed = bool(
+                _fijera_accel.flood_fill_8(self.pixels, int(x), int(y), float(color))
+            )
+            if changed:
+                self.stack_size = 0
+            return changed
         seed_color = self.get_pixel(x, y)                      # :71
         wm1 = width - 1                                        # :72
         hm1 = height - 1                                       # :73
@@ -455,6 +497,26 @@ class FloodFiller:
         """
         width, height = self.width, self.height                # :137-138
         bx, by = bounds[0], bounds[1]
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and self.pixels.flags.c_contiguous
+            and mask.flags.c_contiguous
+            and mask.dtype == np.uint8
+            and (
+                self.pixels.dtype == np.float32
+                or (self.pixels.dtype == np.uint8 and 0 <= color <= 255)
+                or (self.pixels.dtype == np.uint16 and 0 <= color <= 65535)
+                or (self.pixels.dtype == np.uint32 and 0 <= color <= 0xFFFFFFFF)
+                or (self.pixels.dtype == np.int32 and -0x80000000 <= color <= 0x7FFFFFFF)
+            )
+        ):
+            _fijera_accel.flood_fill_particle(
+                self.pixels, int(x), int(y), float(level1), float(level2),
+                mask, int(bx), int(by), float(color),
+            )
+            self.stack_size = 0
+            return
         if (x == 0 and y == 0 and level1 == 0.0 and level2 == 255.0   # :140
                 and self.bit_depth == 8):
             self.pixels[:, :] = color                          # :141

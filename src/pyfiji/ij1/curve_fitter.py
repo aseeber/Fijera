@@ -73,6 +73,7 @@ looking (`:391`). None of that survives a "just use the polynomial" simplificati
 from __future__ import annotations
 
 import math
+import os
 import time
 
 import numpy as np
@@ -570,6 +571,10 @@ class CurveFitter:
         self._user_function = None                        # :142
         self.macro = None                                 # :143
         self.macro_start_program_counter = 0              # :144
+        self._compiled_custom_scalar = None
+        self._compiled_custom_vec = None
+        self._compiled_macro_ref = None
+        self._compiled_start_pc = 0
         self.num_regression_params = 0                    # :145
         self.offset_param = -1                            # :146
         self.factor_param = -1                            # :147
@@ -647,6 +652,10 @@ class CurveFitter:
         self.custom_formula = None                            # :277
         self.macro = None
         self._user_function = None
+        self._compiled_custom_scalar = None
+        self._compiled_custom_vec = None
+        self._compiled_macro_ref = None
+        self._compiled_start_pc = 0
         self.custom_param_count = get_num_params(equation)    # :278
         if self.custom_param_count == 0:                      # :279
             return 0                                          # :280
@@ -668,6 +677,16 @@ class CurveFitter:
             return 0
         if self.macro.was_error():                            # :294
             return 0                                          # :295
+        if os.environ.get("FIJERA_NO_MACRO_JIT") != "1":
+            compiled = _compile_custom_equation(
+                self.macro.pgm,
+                self.macro_start_program_counter,
+                self.custom_param_count,
+            )
+            if compiled is not None:
+                self._compiled_custom_scalar, self._compiled_custom_vec = compiled
+                self._compiled_macro_ref = self.macro
+                self._compiled_start_pc = self.macro_start_program_counter
         self.initial_params = initial_params                  # :296
         self.do_fit(CUSTOM, show_settings)                    # :297
         return self.custom_param_count                        # :298
@@ -678,6 +697,10 @@ class CurveFitter:
     ) -> None:
         """`doCustomFit(UserFunction, int, String, double[], double[], boolean)`, `CurveFitter.java:327-335`."""
         self.macro = None
+        self._compiled_custom_scalar = None
+        self._compiled_custom_vec = None
+        self._compiled_macro_ref = None
+        self._compiled_start_pc = 0
         self._user_function = user_function                   # :329
         self.custom_param_count = int(num_params)             # :330
         self.initial_params = initial_params                  # :331
@@ -741,6 +764,21 @@ class CurveFitter:
         p = p_or_x
         if self.fit_type != CUSTOM:                           # :452
             return f(self.fit_type, p, x)                     # :453
+        if (
+            self.macro is not None
+            and self.macro is self._compiled_macro_ref
+            and self.macro_start_program_counter == self._compiled_start_pc
+            and self._compiled_custom_scalar is not None
+            and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
+        ):
+            if isinstance(x, (int, float, np.floating, np.integer)):
+                return float(self._compiled_custom_scalar(p, float(x)))
+            xa = np.asarray(x, dtype=np.float64)
+            if xa.ndim == 0:
+                return float(self._compiled_custom_scalar(p, float(xa)))
+            if xa.ndim == 1:
+                with np.errstate(all="ignore"):
+                    return self._compiled_custom_vec(p, xa)
         xa = np.asarray(x, dtype=np.float64)
         scalar = xa.ndim == 0
         xs = np.atleast_1d(xa)
@@ -989,6 +1027,25 @@ class CurveFitter:
         """`userFunction(double[], double)`, `:812-829`."""
         sum_residuals_sqr = 0.0                               # :813
         if self.num_regression_params == 0:                   # :814
+            if (
+                self.fit_type == CUSTOM
+                and self.macro is not None
+                and self.macro is self._compiled_macro_ref
+                and self.macro_start_program_counter == self._compiled_start_pc
+                and self._compiled_custom_vec is not None
+                and (self.weights is None or len(self.weights) >= self.num_points)
+                and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
+            ):
+                n = self.num_points
+                if n == 0:
+                    return 0.0
+                with np.errstate(all="ignore"):
+                    fv = self._compiled_custom_vec(params, self.x_data[:n])
+                    diff = fv - self.y_data[:n]
+                    sq = diff * diff
+                    if self.weights is not None:
+                        sq = sq * self.weights[:n]
+                return float(sum(sq.tolist(), 0.0))
             for i in range(self.num_points):                  # :815
                 f_value = float(self.f(params, float(self.x_data[i])))  # :816
                 res_sqr = _sqr(f_value - float(self.y_data[i]))  # :817
@@ -1620,6 +1677,788 @@ class CurveFitter:
             self.minimizer.set_max_restarts(int(n))           # :1368
         n = gd.get_next_number()                              # :1369
         self.set_max_error(math.pow(10.0, -n))                # :1370
+
+
+# ---------------------------------------------------------------------------
+# Compiled Numeric Custom-Equation Evaluator for `CurveFitter.do_custom_fit`
+# ---------------------------------------------------------------------------
+
+_CF_NAN = float("nan")
+_CF_INF = float("inf")
+_CF_NINF = float("-inf")
+_CF_LONG_MIN = -9223372036854775808
+_CF_LONG_MAX = 9223372036854775807
+_CF_IS_NAN = 1037
+_CF_PARAM_NAMES = ("a", "b", "c", "d", "e", "f")
+_CF_ALLOWED_VARS = frozenset(("x", "a", "b", "c", "d", "e", "f"))
+_CF_MATH1_NAMES = frozenset((
+    "ceil", "abs", "cos", "exp", "floor", "log", "log10", "round",
+    "sin", "sqr", "sqrt", "tan", "atan", "asin", "acos", "erf",
+    "toRadians", "toDegrees",
+))
+_CF_MATH2_NAMES = frozenset(("min", "max", "pow", "atan2"))
+
+
+class _CfCompileBailout(Exception):
+    """Internal compile-time signal to fall back to `self.macro`."""
+
+
+def _cf_sin(v: float) -> float:
+    return _CF_NAN if math.isinf(v) else math.sin(v)
+
+
+def _cf_cos(v: float) -> float:
+    return _CF_NAN if math.isinf(v) else math.cos(v)
+
+
+def _cf_tan(v: float) -> float:
+    return _CF_NAN if math.isinf(v) else math.tan(v)
+
+
+def _cf_exp(v: float) -> float:
+    try:
+        return math.exp(v)
+    except OverflowError:
+        return _CF_INF
+
+
+def _cf_log(v: float) -> float:
+    if v > 0.0:
+        return math.log(v)
+    if v == 0.0:
+        return _CF_NINF
+    return _CF_NAN
+
+
+def _cf_log10(v: float) -> float:
+    if v > 0.0:
+        return math.log10(v)
+    if v == 0.0:
+        return _CF_NINF
+    return _CF_NAN
+
+
+def _cf_sqrt(v: float) -> float:
+    return math.sqrt(v) if v >= 0.0 else _CF_NAN
+
+
+def _cf_asin(v: float) -> float:
+    return math.asin(v) if -1.0 <= v <= 1.0 else _CF_NAN
+
+
+def _cf_acos(v: float) -> float:
+    return math.acos(v) if -1.0 <= v <= 1.0 else _CF_NAN
+
+
+def _cf_floor(v: float) -> float:
+    return v if (math.isnan(v) or math.isinf(v)) else float(math.floor(v))
+
+
+def _cf_ceil(v: float) -> float:
+    return v if (math.isnan(v) or math.isinf(v)) else float(math.ceil(v))
+
+
+def _cf_round(v: float) -> float:
+    return _cf_floor(v + 0.5)
+
+
+def _cf_math_round(v: float) -> float:
+    if math.isnan(v):
+        return 0.0
+    if v >= _CF_LONG_MAX:
+        return float(_CF_LONG_MAX)
+    if v <= _CF_LONG_MIN:
+        return float(_CF_LONG_MIN)
+    if v == 0.49999999999999994:
+        return 0.0
+    return float(math.floor(v + 0.5))
+
+
+def _cf_pow(a: float, b: float) -> float:
+    try:
+        return math.pow(a, b)
+    except (ValueError, OverflowError):
+        if a < 0 and not float(b).is_integer() and not math.isinf(b):
+            return _CF_NAN
+        return _CF_INF
+
+
+def _cf_min(a: float, b: float) -> float:
+    if math.isnan(a) or math.isnan(b):
+        return _CF_NAN
+    return min(a, b)
+
+
+def _cf_max(a: float, b: float) -> float:
+    if math.isnan(a) or math.isnan(b):
+        return _CF_NAN
+    return max(a, b)
+
+
+def _cf_isnan(v: float) -> float:
+    return 1.0 if math.isnan(v) else 0.0
+
+
+def _cf_erf_scalar(v: float) -> float:
+    from pyfiji.ij1.macro_builtins_str_math import _ij_erf
+
+    return _ij_erf(v)
+
+
+def _cf_constrain(a: float, lo: float, hi: float) -> float:
+    return _cf_min(_cf_max(a, lo), hi)
+
+
+def _cf_map(value: float, fl: float, fh: float, tl: float, th: float) -> float:
+    from pyfiji.ij1 import java_math
+
+    return java_math.divide((value - fl) * (th - tl), fh - fl) + tl
+
+
+def _cf_np_cast_i32(val) -> np.ndarray:
+    a = np.asarray(val, dtype=np.float64)
+    return np.clip(
+        np.trunc(np.where(np.isnan(a), 0.0, a)),
+        -2147483648.0,
+        2147483647.0,
+    ).astype(np.int32)
+
+
+def _cf_np_pow(a, b):
+    r = np.power(a, b)
+    if isinstance(r, np.ndarray):
+        return np.where(np.isneginf(r) & np.isfinite(a) & np.isfinite(b), np.inf, r)
+    if math.isinf(r) and r < 0.0 and math.isfinite(a) and math.isfinite(b):
+        return _CF_INF
+    return r
+
+
+def _cf_np_math_round(a):
+    arr = np.asarray(a, dtype=np.float64)
+    out = np.floor(arr + 0.5)
+    out = np.where(arr == 0.49999999999999994, 0.0, out)
+    out = np.where(arr >= _CF_LONG_MAX, float(_CF_LONG_MAX), out)
+    out = np.where(arr <= _CF_LONG_MIN, float(_CF_LONG_MIN), out)
+    return np.where(np.isnan(arr), 0.0, out)
+
+
+def _cf_np_shl(a, b):
+    sh = (_cf_np_cast_i32(b) & np.int32(31)).astype(np.uint32)
+    return (_cf_np_cast_i32(a).view(np.uint32) << sh).view(np.int32).astype(np.float64)
+
+
+def _cf_np_shr(a, b):
+    sh = _cf_np_cast_i32(b) & np.int32(31)
+    return (_cf_np_cast_i32(a) >> sh).astype(np.float64)
+
+
+def _cf_np_bnot(a):
+    return (~_cf_np_cast_i32(a)).astype(np.float64)
+
+
+def _cf_np_band(a, b):
+    return (_cf_np_cast_i32(a) & _cf_np_cast_i32(b)).astype(np.float64)
+
+
+def _cf_np_bor(a, b):
+    return (_cf_np_cast_i32(a) | _cf_np_cast_i32(b)).astype(np.float64)
+
+
+def _cf_np_bxor(a, b):
+    return (_cf_np_cast_i32(a) ^ _cf_np_cast_i32(b)).astype(np.float64)
+
+
+def _cf_np_isnan(a):
+    return np.where(np.isnan(a), 1.0, 0.0)
+
+
+def _cf_np_min(a, b):
+    return np.where(np.isnan(a) | np.isnan(b), np.nan, np.where(b < a, b, a))
+
+
+def _cf_np_max(a, b):
+    return np.where(np.isnan(a) | np.isnan(b), np.nan, np.where(b > a, b, a))
+
+
+def _cf_np_constrain(a, lo, hi):
+    return _cf_np_min(_cf_np_max(a, lo), hi)
+
+
+def _cf_np_map(value, fl, fh, tl, th):
+    return np.true_divide((value - fl) * (th - tl), fh - fl) + tl
+
+
+def _cf_np_erf(a):
+    return _ij_erf_array(np.asarray(a, dtype=np.float64))
+
+
+def _cf_num_lit(val: float) -> str:
+    if math.isnan(val):
+        return "_NAN"
+    if math.isinf(val):
+        return "_INF" if val > 0.0 else "_NINF"
+    return repr(val)
+
+
+def _compile_custom_equation(pgm, start_pc: int, num_params: int):
+    """Compile a pure numeric `y = <expr>` macro equation to `(scalar_fn, vec_fn)`, or `None`."""
+    from pyfiji.ij1 import java_math, macro_constants as mc
+
+    if pgm is None:
+        return None
+    code = pgm.code
+    table = pgm.table
+    pos = start_pc
+
+    tok_mask = mc.TOK_MASK
+    tok_shift = mc.TOK_SHIFT
+    lparen = ord("(")
+    rparen = ord(")")
+    semi = ord(";")
+    comma = ord(",")
+    dot = ord(".")
+    assign = ord("=")
+    plus = ord("+")
+    minus = ord("-")
+    star = ord("*")
+    slash = ord("/")
+    percent = ord("%")
+    amp = ord("&")
+    pipe = ord("|")
+    caret = ord("^")
+    bang = ord("!")
+    tilde = ord("~")
+
+    term_map = {
+        star: "*",
+        slash: "/",
+        percent: "%",
+        amp: "&",
+        pipe: "|",
+        caret: "^",
+        mc.SHIFT_LEFT: "<<",
+        mc.SHIFT_RIGHT: ">>",
+    }
+    cmp_map = {
+        mc.EQ: "==",
+        mc.NEQ: "!=",
+        mc.GT: ">",
+        mc.GTE: ">=",
+        mc.LT: "<",
+        mc.LTE: "<=",
+    }
+    fn1_ids = {
+        mc.ABS: "abs",
+        mc.COS: "cos",
+        mc.EXP: "exp",
+        mc.FLOOR: "floor",
+        mc.LOG: "log",
+        mc.ROUND: "round",
+        mc.SIN: "sin",
+        mc.SQRT: "sqrt",
+        mc.TAN: "tan",
+        mc.ATAN: "atan",
+        mc.ASIN: "asin",
+        mc.ACOS: "acos",
+        _CF_IS_NAN: "isNaN",
+    }
+    fn2_ids = {
+        mc.MAX_OF: "maxOf",
+        mc.MIN_OF: "minOf",
+        mc.POW: "pow",
+        mc.ATAN2: "atan2",
+    }
+
+    def peek() -> int:
+        return code[pos] & tok_mask
+
+    def expect(tok: int) -> None:
+        nonlocal pos
+        if (code[pos] & tok_mask) != tok:
+            raise _CfCompileBailout
+        pos += 1
+
+    def is_bool_node(n) -> bool:
+        return n[0] in ("bool_lit", "cmp", "logic") or (n[0] == "unop" and n[1] == "!")
+
+    def parse_factor():
+        nonlocal pos
+        raw = code[pos]
+        tok = raw & tok_mask
+        addr = raw >> tok_shift
+        if tok == mc.NUMBER:
+            pos += 1
+            return ("num", float(table[addr].value))
+        if tok == mc.PI:
+            pos += 1
+            return ("num", math.pi)
+        if tok == mc.NaN:
+            pos += 1
+            return ("num", _CF_NAN)
+        if tok == mc.TRUE:
+            pos += 1
+            return ("bool_lit", 1.0)
+        if tok == mc.FALSE:
+            pos += 1
+            return ("bool_lit", 0.0)
+        if tok == lparen:
+            pos += 1
+            e = parse_logical()
+            expect(rparen)
+            return e
+        if tok == minus:
+            pos += 1
+            return ("unop", "-", parse_factor())
+        if tok == tilde:
+            pos += 1
+            return ("unop", "~", parse_factor())
+        if tok == bang:
+            pos += 1
+            sub = parse_factor()
+            if not is_bool_node(sub):
+                raise _CfCompileBailout
+            return ("unop", "!", sub)
+        if tok == mc.WORD:
+            name = table[addr].str
+            if name not in _CF_ALLOWED_VARS:
+                raise _CfCompileBailout
+            pos += 1
+            if peek() in (mc.PLUS_PLUS, mc.MINUS_MINUS, ord("["), dot):
+                raise _CfCompileBailout
+            return ("var", name)
+        if tok == mc.NUMERIC_FUNCTION:
+            ftype = table[addr].type
+            pos += 1
+            if ftype in fn1_ids:
+                expect(lparen)
+                a1 = parse_expr()
+                expect(rparen)
+                return ("call1", fn1_ids[ftype], a1)
+            if ftype in fn2_ids:
+                expect(lparen)
+                a1 = parse_expr()
+                expect(comma)
+                a2 = parse_expr()
+                expect(rparen)
+                return ("call2", fn2_ids[ftype], a1, a2)
+            if ftype == mc.MATH:
+                expect(dot)
+                if peek() not in (mc.WORD, mc.NUMERIC_FUNCTION):
+                    raise _CfCompileBailout
+                mname = table[code[pos] >> tok_shift].str
+                pos += 1
+                if mname in _CF_MATH1_NAMES:
+                    expect(lparen)
+                    a1 = parse_expr()
+                    expect(rparen)
+                    return ("call1", "math_" + mname, a1)
+                if mname in _CF_MATH2_NAMES:
+                    expect(lparen)
+                    a1 = parse_expr()
+                    expect(comma)
+                    a2 = parse_expr()
+                    expect(rparen)
+                    return ("call2", "math_" + mname, a1, a2)
+                if mname == "constrain":
+                    expect(lparen)
+                    a1 = parse_expr()
+                    expect(comma)
+                    a2 = parse_expr()
+                    expect(comma)
+                    a3 = parse_expr()
+                    expect(rparen)
+                    return ("call_n", "constrain", (a1, a2, a3))
+                if mname == "map":
+                    expect(lparen)
+                    args = [parse_expr()]
+                    for _ in range(4):
+                        expect(comma)
+                        args.append(parse_expr())
+                    expect(rparen)
+                    return ("call_n", "map", tuple(args))
+                raise _CfCompileBailout
+            raise _CfCompileBailout
+        raise _CfCompileBailout
+
+    def parse_term():
+        nonlocal pos
+        left = parse_factor()
+        while True:
+            op = term_map.get(peek())
+            if op is None:
+                return left
+            pos += 1
+            left = ("binop", op, left, parse_factor())
+
+    def parse_expr():
+        nonlocal pos
+        left = parse_term()
+        while True:
+            nxt = peek()
+            if nxt == plus:
+                pos += 1
+                left = ("binop", "+", left, parse_term())
+            elif nxt == minus:
+                pos += 1
+                left = ("binop", "-", left, parse_term())
+            else:
+                return left
+
+    def parse_boolean():
+        nonlocal pos
+        left = parse_expr()
+        op = cmp_map.get(peek())
+        if op is not None:
+            pos += 1
+            return ("cmp", op, left, parse_expr())
+        return left
+
+    def parse_logical():
+        nonlocal pos
+        left = parse_boolean()
+        nxt = peek()
+        if nxt != mc.LOGICAL_AND and nxt != mc.LOGICAL_OR:
+            return left
+        if not is_bool_node(left):
+            raise _CfCompileBailout
+        op = "&&" if nxt == mc.LOGICAL_AND else "||"
+        pos += 1
+        right = parse_logical()
+        if not is_bool_node(right):
+            raise _CfCompileBailout
+        return ("logic", op, left, right)
+
+    try:
+        while peek() == semi:
+            pos += 1
+        if peek() != mc.WORD:
+            raise _CfCompileBailout
+        lhs_name = table[code[pos] >> tok_shift].str
+        if lhs_name != "y":
+            raise _CfCompileBailout
+        pos += 1
+        expect(assign)
+        rhs = parse_logical()
+        while peek() == semi:
+            pos += 1
+        if peek() != mc.EOF:
+            raise _CfCompileBailout
+    except (_CfCompileBailout, IndexError):
+        return None
+
+    used_params: set[str] = set()
+
+    def collect_vars(n) -> None:
+        tag = n[0]
+        if tag == "var" and n[1] != "x":
+            used_params.add(n[1])
+        elif tag in ("unop", "call1"):
+            collect_vars(n[2])
+        elif tag in ("binop", "cmp", "logic", "call2"):
+            collect_vars(n[2])
+            collect_vars(n[3])
+        elif tag == "call_n":
+            for a in n[2]:
+                collect_vars(a)
+
+    collect_vars(rhs)
+
+    def emit_scalar(n) -> str:
+        tag = n[0]
+        if tag == "num":
+            return _cf_num_lit(n[1])
+        if tag == "bool_lit":
+            return repr(n[1])
+        if tag == "var":
+            return n[1]
+        if tag == "unop":
+            sc = emit_scalar(n[2])
+            if n[1] == "-":
+                return f"(-({sc}))"
+            if n[1] == "~":
+                return f"_bnot({sc})"
+            return f"(1.0 if ({sc}) == 0.0 else 0.0)"
+        if tag == "binop":
+            op, lc, rc = n[1], emit_scalar(n[2]), emit_scalar(n[3])
+            if op == "+":
+                return f"({lc} + {rc})"
+            if op == "-":
+                return f"({lc} - {rc})"
+            if op == "*":
+                return f"({lc} * {rc})"
+            if op == "/":
+                if n[3][0] == "num" and n[3][1] != 0.0 and not math.isnan(n[3][1]) and not math.isinf(n[3][1]):
+                    return f"({lc} / {rc})"
+                return f"_div({lc}, {rc})"
+            if op == "%":
+                return f"_rem({lc}, {rc})"
+            if op == "&":
+                return f"_band({lc}, {rc})"
+            if op == "|":
+                return f"_bor({lc}, {rc})"
+            if op == "^":
+                return f"_bxor({lc}, {rc})"
+            if op == "<<":
+                return f"_shl({lc}, {rc})"
+            return f"_shr({lc}, {rc})"
+        if tag == "cmp":
+            return f"(1.0 if ({emit_scalar(n[2])} {n[1]} {emit_scalar(n[3])}) else 0.0)"
+        if tag == "logic":
+            lc, rc = emit_scalar(n[2]), emit_scalar(n[3])
+            if n[1] == "&&":
+                return f"(1.0 if (({lc}) != 0.0 and ({rc}) != 0.0) else 0.0)"
+            return f"(1.0 if (({lc}) != 0.0 or ({rc}) != 0.0) else 0.0)"
+        if tag == "call1":
+            fn, c1 = n[1], emit_scalar(n[2])
+            if fn in ("abs", "math_abs"):
+                return f"abs({c1})"
+            if fn in ("sin", "math_sin"):
+                return f"_sin({c1})"
+            if fn in ("cos", "math_cos"):
+                return f"_cos({c1})"
+            if fn in ("tan", "math_tan"):
+                return f"_tan({c1})"
+            if fn in ("atan", "math_atan"):
+                return f"_atan({c1})"
+            if fn in ("asin", "math_asin"):
+                return f"_asin({c1})"
+            if fn in ("acos", "math_acos"):
+                return f"_acos({c1})"
+            if fn in ("exp", "math_exp"):
+                return f"_exp({c1})"
+            if fn in ("log", "math_log"):
+                return f"_log({c1})"
+            if fn == "math_log10":
+                return f"_log10({c1})"
+            if fn in ("sqrt", "math_sqrt"):
+                return f"_sqrt({c1})"
+            if fn in ("floor", "math_floor"):
+                return f"_floor({c1})"
+            if fn == "math_ceil":
+                return f"_ceil({c1})"
+            if fn == "round":
+                return f"_round({c1})"
+            if fn == "math_round":
+                return f"_mround({c1})"
+            if fn == "isNaN":
+                return f"_isnan({c1})"
+            if fn == "math_sqr":
+                return f"_sqr({c1})"
+            if fn == "math_erf":
+                return f"_erf({c1})"
+            if fn == "math_toRadians":
+                return f"_rad({c1})"
+            if fn == "math_toDegrees":
+                return f"_deg({c1})"
+        if tag == "call2":
+            fn, c1, c2 = n[1], emit_scalar(n[2]), emit_scalar(n[3])
+            if fn in ("pow", "math_pow"):
+                return f"_pow({c1}, {c2})"
+            if fn in ("atan2", "math_atan2"):
+                return f"_atan2({c1}, {c2})"
+            if fn in ("minOf", "math_min"):
+                return f"_min({c1}, {c2})"
+            if fn in ("maxOf", "math_max"):
+                return f"_max({c1}, {c2})"
+        if tag == "call_n":
+            cs = [emit_scalar(a) for a in n[2]]
+            if n[1] == "constrain":
+                return f"_constrain({cs[0]}, {cs[1]}, {cs[2]})"
+            return f"_map({', '.join(cs)})"
+        raise _CfCompileBailout
+
+    def emit_vec(n) -> str:
+        tag = n[0]
+        if tag == "num":
+            return _cf_num_lit(n[1])
+        if tag == "bool_lit":
+            return repr(n[1])
+        if tag == "var":
+            return n[1]
+        if tag == "unop":
+            vc = emit_vec(n[2])
+            if n[1] == "-":
+                return f"(-({vc}))"
+            if n[1] == "~":
+                return f"_bnot({vc})"
+            return f"np.where(({vc}) == 0.0, 1.0, 0.0)"
+        if tag == "binop":
+            op, lc, rc = n[1], emit_vec(n[2]), emit_vec(n[3])
+            if op == "+":
+                return f"({lc} + {rc})"
+            if op == "-":
+                return f"({lc} - {rc})"
+            if op == "*":
+                return f"({lc} * {rc})"
+            if op == "/":
+                return f"np.true_divide({lc}, {rc})"
+            if op == "%":
+                return f"np.fmod({lc}, {rc})"
+            if op == "&":
+                return f"_band({lc}, {rc})"
+            if op == "|":
+                return f"_bor({lc}, {rc})"
+            if op == "^":
+                return f"_bxor({lc}, {rc})"
+            if op == "<<":
+                return f"_shl({lc}, {rc})"
+            return f"_shr({lc}, {rc})"
+        if tag == "cmp":
+            return f"np.where(({emit_vec(n[2])} {n[1]} {emit_vec(n[3])}), 1.0, 0.0)"
+        if tag == "logic":
+            lc, rc = emit_vec(n[2]), emit_vec(n[3])
+            if n[1] == "&&":
+                return f"np.where((({lc}) != 0.0) & (({rc}) != 0.0), 1.0, 0.0)"
+            return f"np.where((({lc}) != 0.0) | (({rc}) != 0.0), 1.0, 0.0)"
+        if tag == "call1":
+            fn, c1 = n[1], emit_vec(n[2])
+            if fn in ("abs", "math_abs"):
+                return f"np.abs({c1})"
+            if fn in ("sin", "math_sin"):
+                return f"np.sin({c1})"
+            if fn in ("cos", "math_cos"):
+                return f"np.cos({c1})"
+            if fn in ("tan", "math_tan"):
+                return f"np.tan({c1})"
+            if fn in ("atan", "math_atan"):
+                return f"np.arctan({c1})"
+            if fn in ("asin", "math_asin"):
+                return f"np.arcsin({c1})"
+            if fn in ("acos", "math_acos"):
+                return f"np.arccos({c1})"
+            if fn in ("exp", "math_exp"):
+                return f"np.exp({c1})"
+            if fn in ("log", "math_log"):
+                return f"np.log({c1})"
+            if fn == "math_log10":
+                return f"np.log10({c1})"
+            if fn in ("sqrt", "math_sqrt"):
+                return f"np.sqrt({c1})"
+            if fn in ("floor", "math_floor"):
+                return f"(np.floor({c1}) + 0.0)"
+            if fn == "math_ceil":
+                return f"(np.ceil({c1}) + 0.0)"
+            if fn == "round":
+                return f"(np.floor(({c1}) + 0.5) + 0.0)"
+            if fn == "math_round":
+                return f"_mround({c1})"
+            if fn == "isNaN":
+                return f"_isnan({c1})"
+            if fn == "math_sqr":
+                return f"np.square({c1})"
+            if fn == "math_erf":
+                return f"_erf({c1})"
+            if fn == "math_toRadians":
+                return f"np.deg2rad({c1})"
+            if fn == "math_toDegrees":
+                return f"np.rad2deg({c1})"
+        if tag == "call2":
+            fn, c1, c2 = n[1], emit_vec(n[2]), emit_vec(n[3])
+            if fn in ("pow", "math_pow"):
+                return f"_pow({c1}, {c2})"
+            if fn in ("atan2", "math_atan2"):
+                return f"np.arctan2({c1}, {c2})"
+            if fn in ("minOf", "math_min"):
+                return f"_min({c1}, {c2})"
+            if fn in ("maxOf", "math_max"):
+                return f"_max({c1}, {c2})"
+        if tag == "call_n":
+            cs = [emit_vec(a) for a in n[2]]
+            if n[1] == "constrain":
+                return f"_constrain({cs[0]}, {cs[1]}, {cs[2]})"
+            return f"_map({', '.join(cs)})"
+        raise _CfCompileBailout
+
+    try:
+        sc_expr = emit_scalar(rhs)
+        vc_expr = emit_vec(rhs)
+    except _CfCompileBailout:
+        return None
+
+    bind_lines = []
+    for idx, pname in enumerate(_CF_PARAM_NAMES):
+        if pname in used_params:
+            if idx < num_params:
+                bind_lines.append(f"    {pname} = float(p[{idx}])")
+            else:
+                bind_lines.append(f"    {pname} = 0.0")
+    binds = "\n".join(bind_lines)
+
+    sc_src = f"def _cf_scalar(p, x):\n{binds}\n    return float({sc_expr})\n"
+    vc_src = (
+        f"def _cf_vec(p, x):\n{binds}\n"
+        f"    _r = {vc_expr}\n"
+        f"    if not isinstance(_r, np.ndarray) or _r.shape != x.shape:\n"
+        f"        return np.broadcast_to(np.asarray(_r, dtype=np.float64), x.shape).copy()\n"
+        f"    if _r.dtype != np.float64:\n"
+        f"        return _r.astype(np.float64)\n"
+        f"    return _r\n"
+    )
+
+    sc_ns = {
+        "__builtins__": {"abs": abs, "float": float},
+        "_NAN": _CF_NAN,
+        "_INF": _CF_INF,
+        "_NINF": _CF_NINF,
+        "_sin": _cf_sin,
+        "_cos": _cf_cos,
+        "_tan": _cf_tan,
+        "_atan": math.atan,
+        "_atan2": math.atan2,
+        "_asin": _cf_asin,
+        "_acos": _cf_acos,
+        "_exp": _cf_exp,
+        "_log": _cf_log,
+        "_log10": _cf_log10,
+        "_sqrt": _cf_sqrt,
+        "_floor": _cf_floor,
+        "_ceil": _cf_ceil,
+        "_round": _cf_round,
+        "_mround": _cf_math_round,
+        "_pow": _cf_pow,
+        "_min": _cf_min,
+        "_max": _cf_max,
+        "_isnan": _cf_isnan,
+        "_sqr": _sqr,
+        "_erf": _cf_erf_scalar,
+        "_rad": math.radians,
+        "_deg": math.degrees,
+        "_constrain": _cf_constrain,
+        "_map": _cf_map,
+        "_div": java_math.divide,
+        "_rem": java_math.remainder,
+        "_band": java_math.band,
+        "_bor": java_math.bor,
+        "_bxor": java_math.bxor,
+        "_bnot": java_math.bnot,
+        "_shl": java_math.shift_left,
+        "_shr": java_math.shift_right,
+    }
+    vc_ns = {
+        "__builtins__": {"float": float, "isinstance": isinstance},
+        "np": np,
+        "_NAN": _CF_NAN,
+        "_INF": _CF_INF,
+        "_NINF": _CF_NINF,
+        "_pow": _cf_np_pow,
+        "_min": _cf_np_min,
+        "_max": _cf_np_max,
+        "_mround": _cf_np_math_round,
+        "_isnan": _cf_np_isnan,
+        "_erf": _cf_np_erf,
+        "_constrain": _cf_np_constrain,
+        "_map": _cf_np_map,
+        "_band": _cf_np_band,
+        "_bor": _cf_np_bor,
+        "_bxor": _cf_np_bxor,
+        "_bnot": _cf_np_bnot,
+        "_shl": _cf_np_shl,
+        "_shr": _cf_np_shr,
+    }
+    exec(compile(sc_src, "<cf-custom-scalar>", "exec"), sc_ns)
+    exec(compile(vc_src, "<cf-custom-vec>", "exec"), vc_ns)
+    return sc_ns["_cf_scalar"], vc_ns["_cf_vec"]
+
 
 
 

@@ -101,12 +101,18 @@ NOT TRANSCRIBED, and each is named rather than approximated:
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
 from pyfiji.ij1 import image_processor, macro, plugin_filter, prefs
 from pyfiji.ij1.float_processor import java_float, java_int
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `Float.MAX_VALUE`, the sentinel `rollBall` fills unprocessed pixels with (`:616`) and the
 #: one `lineSlideParabola` starts its minimum at (`:404`).
@@ -496,6 +502,24 @@ def line_slide_parabola(pixels: np.ndarray, start: int, inc: int, length: int,
     `double` one picks a different second point.
     """
     coeff2 = np.float32(coeff2)
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and pixels.ndim == 1
+        and pixels.dtype == np.float32
+        and pixels.flags.c_contiguous
+        and length >= 1
+    ):
+        want_edges = corrected_edges is not None
+        edges = _fijera_accel.line_slide_parabola(
+            pixels, int(start), int(inc), int(length),
+            float(coeff2), float(np.float32(CURVATURE_SLACK)),
+            int(SEARCH_LIMIT_DELAY), want_edges,
+        )
+        if want_edges:
+            corrected_edges[0] = np.float32(edges[0])
+            corrected_edges[1] = np.float32(edges[1])
+        return corrected_edges
     first_corner = length - 1                                # :406
     last_corner = 0                                          # :407
     curvature_test = CURVATURE_SLACK * coeff2                # :410
@@ -671,6 +695,21 @@ def filter_1d(pixels: np.ndarray, width: int, height: int, direction: int, coeff
     no progress bar here, so the counter lives on the plugin object and `show_progress` reads
     it.
     """
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and pixels.ndim == 1
+        and pixels.dtype == np.float32
+        and pixels.flags.c_contiguous
+        and direction in (X_DIRECTION, Y_DIRECTION, DIAGONAL_1A, DIAGONAL_1B,
+                          DIAGONAL_2A, DIAGONAL_2B)
+    ):
+        _fijera_accel.filter1d_parabola(
+            pixels, int(width), int(height), int(direction),
+            float(np.float32(coeff2)), float(np.float32(CURVATURE_SLACK)),
+            int(SEARCH_LIMIT_DELAY),
+        )
+        return
     start_line = 0                                           # :324
     n_lines = 0                                              # :325
     line_inc = 0                                             # :326

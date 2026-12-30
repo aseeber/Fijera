@@ -160,6 +160,8 @@ selection a `Cell` cannot hold; and the dialog's **picture**, which reaches
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from pyfiji.ij1 import generic_dialog, gui, image_plus, image_processor, macro, plugin_filter
@@ -167,6 +169,11 @@ from pyfiji.ij1.ij import d2s
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.text_reader import TextReader, default_charset
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 # ~~`from pyfiji.ij1.shortfall import NotTranscribed`~~ — **this module imports no
 # shortfall as of [#562](https://github.com/aseeber/PyFiji/issues/562)**, and that is the
@@ -680,6 +687,23 @@ class Convolver:
                     i += 1
             out[y1:y2, x1:x2] = (total * scale).astype(np.float32)
             return plane.like(out)
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and kw >= 1
+            and kh >= 1
+            and (kw & 1) == 1
+            and (kh & 1) == 1
+            and kern.size == kw * kh
+        ):
+            src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
+            kern_c = np.ascontiguousarray(kern, dtype=np.float32).ravel()
+            out_c = np.ascontiguousarray(out, dtype=np.float32)
+            _fijera_accel.convolve_float_2d(
+                src_c, out_c, kern_c, int(kw), int(kh), float(scale),
+                int(x1), int(y1), int(x2), int(y2),
+            )
+            return plane.like(out_c)
         padded = np.pad(
             pixels2.astype(np.float32, copy=False),
             ((vc, vc), (uc, uc)),
@@ -772,6 +796,27 @@ class Convolver:
             pixels2 = np.array(pixels2, copy=True)           # :318
         vertical = kw == 1                                   # :319
         kern = np.asarray(kernel, dtype=np.float32)
+        if (
+            _tap is _ORIG_TAP
+            and _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and (kw == 1 or kh == 1)
+            and kw >= 1
+            and kh >= 1
+            and (kw & 1) == 1
+            and (kh & 1) == 1
+            and kern.size == kw * kh
+            and y2 > y1
+            and x2 > x1
+        ):
+            src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
+            kern_c = np.ascontiguousarray(kern, dtype=np.float32).ravel()
+            out_c = np.array(plane.pixels, dtype=np.float32, copy=True, order="C")
+            _fijera_accel.convolve_float_2d(
+                src_c, out_c, kern_c, int(kw), int(kh), float(scale),
+                int(x1), int(y1), int(x2), int(y2),
+            )
+            return plane.like(out_c)
         total = np.zeros((y2 - y1, x2 - x1), dtype=np.float64)
         i = 0
         if vertical:                                         # :330

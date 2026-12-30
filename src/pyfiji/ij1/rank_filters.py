@@ -104,12 +104,18 @@ not_recomputed` exists to refuse.
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
 from pyfiji.ij1 import image_processor, plugin_filter, shortfall
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.image_processor import Plane
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 
 def _get_scipy_ndimage():
@@ -777,6 +783,30 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     roi_x, roi_y, roi_w, roi_h = roi
     num_threads = min(roi_h, 1)                              # :324, one worker
     if num_threads == 0:                                     # :325-326
+        return
+
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and _add_side_sums is _ORIG_ADD_SIDE_SUMS
+        and roi_w > 0
+        and roi_h > 0
+        and pixels.flags.c_contiguous
+        and filter_type in (MEAN, MIN, MAX, VARIANCE, MEDIAN, OUTLIERS, REMOVE_NAN)
+        and (
+            (image_type in (GRAY8, COLOR_256) and pixels.dtype == np.uint8)
+            or (image_type == GRAY16 and pixels.dtype == np.uint16)
+            or (image_type == GRAY32 and pixels.dtype == np.float32)
+            or (image_type == COLOR_RGB and pixels.dtype == np.uint32)
+        )
+    ):
+        max_val = math.nan if image_type == GRAY32 else float(_max_value(image_type))
+        _fijera_accel.rank_filter_2d(
+            pixels, image_type == COLOR_RGB, int(width), int(height),
+            int(roi_x), int(roi_y), int(roi_w), int(roi_h),
+            np.asarray(line_radii, dtype=np.int32), int(filter_type),
+            float(sign), float(threshold), max_val, int(color_channel),
+        )
         return
 
     kh = k_height(line_radii)                                # :328

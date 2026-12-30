@@ -66,9 +66,17 @@ position across `COMPOSITE` (Sum, Max, Min and Invert projections over `active[]
 """
 from __future__ import annotations
 
+import math
+import os
+
 import numpy as np
 
 from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, grayscale
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 # CompositeImage.java:13 — the four display modes, and `:12`'s own comment says
 # TRANSPARENT *"has not yet been implemented"*. It is still a legal argument, because
@@ -981,9 +989,47 @@ def _lut_rgb(palette: np.ndarray, indices: np.ndarray) -> tuple[np.ndarray, np.n
 def _make_inverted_composite(imp, z: int, t: int, active: list[bool]) -> np.ndarray:
     """CompositeImage.makeInvertedComposite, CompositeImage.java:343-418."""
     from pyfiji.ij1 import color_processor, float_processor
+    from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY16
 
     n_channels = imp.n_channels
     h, w = imp.height, imp.width
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and imp.image_type in (GRAY8, COLOR_256, GRAY16)
+    ):
+        is_u16 = imp.image_type == GRAY16
+        planes_a = []
+        dluts_a = []
+        pals_a = []
+        ok_a = True
+        ramp = np.arange(65536 if is_u16 else 256, dtype=np.float64)
+        for c in range(n_channels):
+            if not active[c]:
+                continue
+            pal = imp.luts[c].palette
+            if pal.shape != (256, 3) or pal.dtype != np.uint8:
+                ok_a = False
+                break
+            plane = imp.plane(c + 1, z, t)
+            want_dt = np.uint16 if is_u16 else np.uint8
+            if plane.dtype != want_dt:
+                ok_a = False
+                break
+            lo, hi = _channel_range(imp, c, plane)
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                scale = np.float64(255.0) / np.float64(hi - lo)
+                v = float_processor.java_int(np.floor((ramp - np.float64(lo)) * scale))
+            dluts_a.append(np.ascontiguousarray(np.clip(v, 0, 255).astype(np.uint8)))
+            planes_a.append(np.ascontiguousarray(plane))
+            pals_a.append(np.ascontiguousarray(pal))
+        if ok_a:
+            out_u32 = np.empty((h, w), dtype=np.uint32)
+            if is_u16:
+                _fijera_accel.composite_render_u16(planes_a, dluts_a, pals_a, 3, out_u32)
+            else:
+                _fijera_accel.composite_render_u8(planes_a, dluts_a, pals_a, 3, out_u32)
+            return out_u32
     n_chn_active = sum(1 for c in range(n_channels) if active[c])
     sum_r = np.zeros((h, w), dtype=np.int32)
     sum_g = np.zeros((h, w), dtype=np.int32)
@@ -1185,11 +1231,10 @@ def update_image(imp) -> np.ndarray:
       `SUM` (default, additive RGB clamped to `[0, 255]`), `MAX`, `MIN`, or `INVERT`
       (selected via the `"CompositeProjection"` image property).
     """
-    import os
     import sys
     from concurrent.futures import ThreadPoolExecutor
 
-    from pyfiji.ij1.image_plus import COLOR_RGB
+    from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16
 
     c, z, t = imp.position
     n_channels = imp.n_channels
@@ -1252,6 +1297,55 @@ def update_image(imp) -> np.ndarray:
         lo_i, hi_i = _channel_range(imp, i, plane_i)
         pal_i = imp.luts[i].palette
         active_specs.append((plane_i, lo_i, hi_i, pal_i, _classify_composite_palette(pal_i)))
+
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and imp.image_type in (GRAY8, COLOR_256, GRAY16)
+        and all(
+            pal_i.shape == (256, 3)
+            and pal_i.dtype == np.uint8
+            and p_i.dtype == (np.uint16 if imp.image_type == GRAY16 else np.uint8)
+            for p_i, _lo, _hi, pal_i, _info in active_specs
+        )
+    ):
+        is_u16 = imp.image_type == GRAY16
+        mode_int = 0 if projection == "SUM" else (1 if projection == "MAX" else 2)
+        planes_a = []
+        dluts_a = []
+        pals_a = []
+        ok_a = True
+        if is_u16:
+            from pyfiji.ij1 import short_processor
+            for plane_i, lo_i, hi_i, pal_i, _info in active_specs:
+                fmin, fmax = float(lo_i), float(hi_i)
+                denom = fmax - fmin + 1.0
+                if not (math.isfinite(fmin) and math.isfinite(fmax) and denom != 0.0
+                        and abs(fmin) < 2147418112.0):
+                    ok_a = False
+                    break
+                key = (fmin, fmax)
+                dlut = short_processor._DISPLAY_LUT_CACHE.get(key)
+                if dlut is None:
+                    ramp_u16 = np.arange(65536, dtype=np.uint16)
+                    dlut = short_processor.to_display(ramp_u16, lo_i, hi_i)
+                planes_a.append(np.ascontiguousarray(plane_i))
+                dluts_a.append(np.ascontiguousarray(dlut, dtype=np.uint8))
+                pals_a.append(np.ascontiguousarray(pal_i))
+        else:
+            from pyfiji.ij1 import byte_processor
+            for plane_i, lo_i, hi_i, pal_i, _info in active_specs:
+                planes_a.append(np.ascontiguousarray(plane_i))
+                dluts_a.append(np.ascontiguousarray(byte_processor.ramp(lo_i, hi_i), dtype=np.uint8))
+                pals_a.append(np.ascontiguousarray(pal_i))
+        if ok_a:
+            out_u32 = np.empty((h, w), dtype=np.uint32)
+            if is_u16:
+                _fijera_accel.composite_render_u16(planes_a, dluts_a, pals_a, mode_int, out_u32)
+            else:
+                _fijera_accel.composite_render_u8(planes_a, dluts_a, pals_a, mode_int, out_u32)
+            imp._composite_rgb = out_u32
+            return out_u32
 
     if sys.byteorder == "little":
         out_bgra = np.empty((h, w, 4), dtype=np.uint8)

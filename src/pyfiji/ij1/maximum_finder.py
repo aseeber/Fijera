@@ -151,6 +151,8 @@ NOT TRANSCRIBED, each named rather than dropped
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from . import plugin_filter
@@ -159,6 +161,11 @@ from .ij import IJ
 from .polygon_filler import traced_polygon_mask
 from .shortfall import NotTranscribed as CommandNotTranscribed
 from .wand import Wand
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `IJ.URL2+"/docs/menus/process.html#find-maxima"`, `:146`. Spelled out for the reason
 #: `folder_opener.HELP_URL` is: `IJ.URL2` is a constant and joining it here would put a
@@ -983,7 +990,7 @@ class MaximumFinder:
                    if is_edm else None)                                 # `:648`
         edm_pixels = memoryview(edm_arr) if edm_arr is not None else None
         n_max = len(max_points)
-        mp_arr = np.asarray(max_points, dtype=np.int64)
+        mp_arr = np.ascontiguousarray(max_points, dtype=np.int64)
         mp_mv = memoryview(mp_arr)
         total_px = width * height
         p_dt = np.uint32 if total_px <= 0xFFFFFFFF else np.int64
@@ -997,129 +1004,142 @@ class MaximumFinder:
         roi = self.imp.roi if self.imp is not None else None            # `:656-657`
 
         tolerance_f = java_float(tolerance)          # `:701`'s `(float)tolerance`
-        dir_triples = tuple(zip(self.dir_offset, DIR_X_OFFSET, DIR_Y_OFFSET, strict=True))
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            cands = _fijera_accel.maxfinder_analyze_and_mark(
+                heights_arr, edm_arr, types, mp_arr, width, height,
+                bool(is_edm), bool(exclude_edges_now), bool(EXCLUDE_ON_EDGES),
+                float(tolerance_f), bool(strict), float(max_sorting_error),
+                bool(display_or_count),
+            )
+            if display_or_count:
+                self.xy_coordinates = (
+                    [(x, y) for x, y in cands if roi.contains(x, y)]
+                    if roi is not None else cands
+                )
+        else:
+            dir_triples = tuple(zip(self.dir_offset, DIR_X_OFFSET, DIR_Y_OFFSET, strict=True))
 
-        for i_max in range(n_max - 1, -1, -1):                          # `:659`
-            offset0 = mp_mv[i_max] & 0xFFFFFFFF                         # `:661`
-            if types[offset0] & PROCESSED:                              # `:663-664`
-                continue
-            x0 = offset0 % width                                        # `:666`
-            y0 = offset0 // width                                       # `:667`
-            v0 = heights[offset0]                                       # `:668`
-            while True:                                                 # `:670`
-                p_list[0] = offset0                                     # `:671`
-                types[offset0] |= (EQUAL | LISTED)                      # `:672`
-                list_len = 1                                            # `:673`
-                list_i = 0                                              # `:674`
-                is_edge_maximum = (x0 == 0 or x0 == w1                  # `:675`
-                                   or y0 == 0 or y0 == h1)
-                sorting_error = False                                   # `:676`
-                max_possible = True                                     # `:677`
-                x_equal = float(x0)                                     # `:678`
-                y_equal = float(y0)                                     # `:679`
-                n_equal = 1                                             # `:680`
-                v0_f = np.float32(v0)
-                v0_hi = float(v0_f + max_sorting_error)
-                v0_lo = float(v0_f - tolerance_f)
-                while True:                                             # `:681`
-                    offset = p_list[list_i]                             # `:682`
-                    x = offset % width                                  # `:683`
-                    y = offset // width                                 # `:684`
-                    interior = 0 < x < w1 and 0 < y < h1
-                    for d_off, dx, dy in dir_triples:                   # `:686`
-                        x2 = x + dx                                     # `:695`
-                        y2 = y + dy                                     # `:696`
-                        if not interior and (x2 < 0 or x2 >= width or y2 < 0 or y2 >= height):
-                            continue                                    # `:688`
-                        offset2 = offset + d_off                        # `:687`
-                        t2 = types[offset2]
-                        if t2 & LISTED:
-                            continue
-                        if is_edm and edm_pixels[offset2] <= 0.0:       # `:689-690`
-                            continue
-                        if t2 & PROCESSED:                              # `:691-694`
-                            max_possible = False
+            for i_max in range(n_max - 1, -1, -1):                          # `:659`
+                offset0 = mp_mv[i_max] & 0xFFFFFFFF                         # `:661`
+                if types[offset0] & PROCESSED:                              # `:663-664`
+                    continue
+                x0 = offset0 % width                                        # `:666`
+                y0 = offset0 // width                                       # `:667`
+                v0 = heights[offset0]                                       # `:668`
+                while True:                                                 # `:670`
+                    p_list[0] = offset0                                     # `:671`
+                    types[offset0] |= (EQUAL | LISTED)                      # `:672`
+                    list_len = 1                                            # `:673`
+                    list_i = 0                                              # `:674`
+                    is_edge_maximum = (x0 == 0 or x0 == w1                  # `:675`
+                                       or y0 == 0 or y0 == h1)
+                    sorting_error = False                                   # `:676`
+                    max_possible = True                                     # `:677`
+                    x_equal = float(x0)                                     # `:678`
+                    y_equal = float(y0)                                     # `:679`
+                    n_equal = 1                                             # `:680`
+                    v0_f = np.float32(v0)
+                    v0_hi = float(v0_f + max_sorting_error)
+                    v0_lo = float(v0_f - tolerance_f)
+                    while True:                                             # `:681`
+                        offset = p_list[list_i]                             # `:682`
+                        x = offset % width                                  # `:683`
+                        y = offset // width                                 # `:684`
+                        interior = 0 < x < w1 and 0 < y < h1
+                        for d_off, dx, dy in dir_triples:                   # `:686`
+                            x2 = x + dx                                     # `:695`
+                            y2 = y + dy                                     # `:696`
+                            if not interior and (x2 < 0 or x2 >= width or y2 < 0 or y2 >= height):
+                                continue                                    # `:688`
+                            offset2 = offset + d_off                        # `:687`
+                            t2 = types[offset2]
+                            if t2 & LISTED:
+                                continue
+                            if is_edm and edm_pixels[offset2] <= 0.0:       # `:689-690`
+                                continue
+                            if t2 & PROCESSED:                              # `:691-694`
+                                max_possible = False
+                                break
+                            v2 = heights[offset2]                           # `:697`
+                            if v2 > v0_hi:                                  # `:698-700`
+                                max_possible = False
+                                break
+                            if v2 >= v0_lo:                                 # `:701`
+                                if v2 > v0:                                 # `:702-708`
+                                    sorting_error = True
+                                    offset0 = offset2
+                                    v0 = v2
+                                    v0_f = np.float32(v0)
+                                    v0_hi = float(v0_f + max_sorting_error)
+                                    v0_lo = float(v0_f - tolerance_f)
+                                    x0 = x2
+                                    y0 = y2
+                                if list_len == p_cap:
+                                    new_cap = min(total_px, p_cap * 2)
+                                    new_buf = np.empty(new_cap, dtype=p_dt)
+                                    new_buf[:p_cap] = p_buf
+                                    p_buf = new_buf
+                                    p_list = memoryview(p_buf)
+                                    p_cap = new_cap
+                                p_list[list_len] = offset2                  # `:710`
+                                list_len += 1                               # `:711`
+                                types[offset2] = t2 | LISTED                # `:712`
+                                if ((x2 == 0 or x2 == w1                    # `:713`
+                                     or y2 == 0 or y2 == h1)
+                                        and (strict or v2 >= v0)):
+                                    is_edge_maximum = True                  # `:714`
+                                    if exclude_edges_now:                   # `:715-718`
+                                        max_possible = False
+                                        break
+                                if v2 == v0:                                # `:720-725`
+                                    types[offset2] |= EQUAL
+                                    x_equal += x2
+                                    y_equal += y2
+                                    n_equal += 1
+                        list_i += 1                                         # `:729`
+                        if not list_i < list_len:                           # `:730`
                             break
-                        v2 = heights[offset2]                           # `:697`
-                        if v2 > v0_hi:                                  # `:698-700`
-                            max_possible = False
-                            break
-                        if v2 >= v0_lo:                                 # `:701`
-                            if v2 > v0:                                 # `:702-708`
-                                sorting_error = True
-                                offset0 = offset2
-                                v0 = v2
-                                v0_f = np.float32(v0)
-                                v0_hi = float(v0_f + max_sorting_error)
-                                v0_lo = float(v0_f - tolerance_f)
-                                x0 = x2
-                                y0 = y2
-                            if list_len == p_cap:
-                                new_cap = min(total_px, p_cap * 2)
-                                new_buf = np.empty(new_cap, dtype=p_dt)
-                                new_buf[:p_cap] = p_buf
-                                p_buf = new_buf
-                                p_list = memoryview(p_buf)
-                                p_cap = new_cap
-                            p_list[list_len] = offset2                  # `:710`
-                            list_len += 1                               # `:711`
-                            types[offset2] = t2 | LISTED                # `:712`
-                            if ((x2 == 0 or x2 == w1                    # `:713`
-                                 or y2 == 0 or y2 == h1)
-                                    and (strict or v2 >= v0)):
-                                is_edge_maximum = True                  # `:714`
-                                if exclude_edges_now:                   # `:715-718`
-                                    max_possible = False
-                                    break
-                            if v2 == v0:                                # `:720-725`
-                                types[offset2] |= EQUAL
-                                x_equal += x2
-                                y_equal += y2
-                                n_equal += 1
-                    list_i += 1                                         # `:729`
-                    if not list_i < list_len:                           # `:730`
+
+                    if sorting_error:                                       # `:732-734`
+                        for list_i in range(list_len):
+                            types[p_list[list_i]] = 0
+                    else:
+                        reset_mask = ~(LISTED if max_possible               # `:736`
+                                       else (LISTED | EQUAL)) & 0xFF
+                        x_equal /= n_equal                                  # `:737`
+                        y_equal /= n_equal                                  # `:738`
+                        min_dist2 = 1e20                                    # `:739`
+                        nearest_i = 0                                       # `:740`
+                        for list_i in range(list_len):                      # `:741`
+                            offset = p_list[list_i]                         # `:742`
+                            x = offset % width                              # `:743`
+                            y = offset // width                             # `:744`
+                            types[offset] &= reset_mask                     # `:745`
+                            types[offset] |= PROCESSED                      # `:746`
+                            if max_possible:                                # `:747`
+                                types[offset] |= MAX_AREA                   # `:748`
+                                if types[offset] & EQUAL:                   # `:749`
+                                    dist2 = ((x_equal - x) * (x_equal - x)  # `:750`
+                                             + (y_equal - y) * (y_equal - y))
+                                    if dist2 < min_dist2:                   # `:751-754`
+                                        min_dist2 = dist2
+                                        nearest_i = list_i
+                        if max_possible:                                    # `:758`
+                            offset = p_list[nearest_i]                      # `:759`
+                            types[offset] |= MAX_POINT                       # `:760`
+                            # `:761` reads the **static**, not `exclude_edges_now`.
+                            if display_or_count and not (EXCLUDE_ON_EDGES
+                                                         and is_edge_maximum):
+                                x = offset % width                          # `:762`
+                                y = offset // width                         # `:763`
+                                if roi is None or roi.contains(x, y):       # `:764`
+                                    self.xy_coordinates.append((x, y))      # `:765`
+                    if not sorting_error:                                   # `:769`
                         break
 
-                if sorting_error:                                       # `:732-734`
-                    for list_i in range(list_len):
-                        types[p_list[list_i]] = 0
-                else:
-                    reset_mask = ~(LISTED if max_possible               # `:736`
-                                   else (LISTED | EQUAL)) & 0xFF
-                    x_equal /= n_equal                                  # `:737`
-                    y_equal /= n_equal                                  # `:738`
-                    min_dist2 = 1e20                                    # `:739`
-                    nearest_i = 0                                       # `:740`
-                    for list_i in range(list_len):                      # `:741`
-                        offset = p_list[list_i]                         # `:742`
-                        x = offset % width                              # `:743`
-                        y = offset // width                             # `:744`
-                        types[offset] &= reset_mask                     # `:745`
-                        types[offset] |= PROCESSED                      # `:746`
-                        if max_possible:                                # `:747`
-                            types[offset] |= MAX_AREA                   # `:748`
-                            if types[offset] & EQUAL:                   # `:749`
-                                dist2 = ((x_equal - x) * (x_equal - x)  # `:750`
-                                         + (y_equal - y) * (y_equal - y))
-                                if dist2 < min_dist2:                   # `:751-754`
-                                    min_dist2 = dist2
-                                    nearest_i = list_i
-                    if max_possible:                                    # `:758`
-                        offset = p_list[nearest_i]                      # `:759`
-                        types[offset] |= MAX_POINT                       # `:760`
-                        # `:761` reads the **static**, not `exclude_edges_now`.
-                        if display_or_count and not (EXCLUDE_ON_EDGES
-                                                     and is_edge_maximum):
-                            x = offset % width                          # `:762`
-                            y = offset // width                         # `:763`
-                            if roi is None or roi.contains(x, y):       # `:764`
-                                self.xy_coordinates.append((x, y))      # `:765`
-                if not sorting_error:                                   # `:769`
-                    break
-
-        if n_max == 0:                                                  # `:771-772`
-            fill = PROCESSED | MAX_AREA
-            types[:] = bytes([fill]) * len(types)
+            if n_max == 0:                                                  # `:771-772`
+                fill = PROCESSED | MAX_AREA
+                types[:] = bytes([fill]) * len(types)
 
         if display_or_count and self.xy_coordinates is None:            # `:775-776`
             self.xy_coordinates = []
@@ -1281,6 +1301,12 @@ class MaximumFinder:
         gets `ELIMINATED`, so it is never revisited.
         """
         width, height = self.width, self.height
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            _fijera_accel.maxfinder_cleanup_maxima(
+                pixels, types, np.ascontiguousarray(max_points, dtype=np.int64),
+                width, height,
+            )
+            return
         w1, h1 = width - 1, height - 1
         dir_offset = self.dir_offset
         dir_triples = tuple(zip(dir_offset, DIR_X_OFFSET, DIR_Y_OFFSET, strict=True))
@@ -1406,6 +1432,13 @@ class MaximumFinder:
         a diagnostic for a state ij1 believes impossible.
         """
         width, height = self.width, self.height
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            table = np.asarray(self._make_fate_table(), dtype=np.uint8)
+            return bool(_fijera_accel.maxfinder_watershed_segment(
+                pixels, table, width, height,
+                int(self.int_encode_x_mask), int(self.int_encode_y_mask),
+                int(self.int_encode_shift),
+            ))
         dir_offset = self.dir_offset
         # A writable numpy view of the same bytes, so `_process_level` can gather
         # neighbourhoods without copying and its writes land in the caller's bytearray.
@@ -1582,6 +1615,13 @@ class MaximumFinder:
         ymax = self.height - 1                                          # `:1244`
         if level_n_points == 0:
             return 0
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            return int(_fijera_accel.maxfinder_process_level(
+                int(a_pass), pixels, fate_table, int(level_start), int(level_n_points),
+                coordinates, set_point_list, width, self.height,
+                int(self.int_encode_x_mask), int(self.int_encode_y_mask),
+                int(self.int_encode_shift),
+            ))
         mask = 1 << a_pass                                              # `:1272`
         if level_n_points <= 32:
             pix_mv = memoryview(pixels)
@@ -1726,6 +1766,9 @@ class MaximumFinder:
         principle, which is the module's note above.
         """
         width, height = self.width, self.height
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            _fijera_accel.maxfinder_cleanup_extra_lines(pixels, width, height)
+            return
         i = 0
         for y in range(height):                                        # `:978-979`
             for x in range(width):

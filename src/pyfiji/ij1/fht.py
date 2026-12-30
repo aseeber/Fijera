@@ -88,11 +88,17 @@ every pixel ends up at `(byte)(0f+1f)` — **1, not 0**. That is the difference 
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
 from pyfiji.ij1 import float_processor, image_processor, image_stack
 from pyfiji.ij1.image_plus import GRAY8, GRAY32
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `NO_WINDOW`, `HAMMING`, `HANN`, `FLATTOP` — `:76`, the `fourier1D` window types.
 #: Declared `public static int` and not `final`, so ij1 lets a caller reassign them; nothing
@@ -556,6 +562,22 @@ class FHT:
           `gpSize-bfNum`, reading the sine and cosine tables at `bfNum*numGps`.
         * `:346-349` the inverse scaling, one division by `maxN`.
         """
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and rows.dtype == np.float32
+            and rows.flags.c_contiguous
+            and rows.ndim == 2
+            and max_n >= 4
+        ):
+            _fijera_accel.fht_dfht3_rows(
+                rows,
+                np.ascontiguousarray(self.bitrev),
+                np.ascontiguousarray(self.C, dtype=np.float32),
+                np.ascontiguousarray(self.S, dtype=np.float32),
+                bool(inverse),
+            )
+            return
         n_log2 = _log2(max_n)                                   # :285
         n_rows = rows.shape[0]
         tile_rows = 32 if n_rows > 32 else n_rows

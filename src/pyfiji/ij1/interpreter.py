@@ -100,6 +100,8 @@ ij1's own answers for 132 expressions, 22 string cases and 8 programs.
 from __future__ import annotations
 
 import math
+import os
+import sys
 
 from pyfiji.ij1 import java_math, macro_constants as mc, variable as variable_module
 from pyfiji.ij1.macro_exception import MacroException, ReturnException
@@ -966,6 +968,10 @@ class Interpreter:
         handler and control reaches `pc = incPC` below, which is why `continue` runs the
         increment — see `macro_exception.py`.
         """
+        if (self.debugger is None and not self.evaluating and not self.ignoreErrors
+                and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"):
+            if _try_run_jit_loop(self, self.pc, True):
+                return
         save_loose_syntax = self.looseSyntax
         self.looseSyntax = False
         self.loopDepth += 1
@@ -1036,6 +1042,10 @@ class Interpreter:
         is parsed strictly. Transcribed as ij1 has it, because a macro whose last statement
         lacks a `;` runs before a `while` and errors after one.
         """
+        if (self.debugger is None and not self.evaluating and not self.ignoreErrors
+                and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"):
+            if _try_run_jit_loop(self, self.pc, False):
+                return
         self.looseSyntax = False
         self.loopDepth += 1
         self.inLoop = True
@@ -2861,3 +2871,2087 @@ def _compare_ignore_case(s1: str, s2: str) -> int:
         if c1 != c2:
             return ord(c1[0]) - ord(c2[0])
     return len(s1) - len(s2)
+
+
+# ---------------------------------------------------------------------------
+# Transparent Macro Loop JIT (pure-Python bytecode compiler for numeric/array/pixel loops)
+# ---------------------------------------------------------------------------
+
+_JIT_UNDEF = object()
+_JIT_UNSUPPORTED = object()
+_JIT_NAN = float("nan")
+_JIT_INF = float("inf")
+_JIT_NINF = float("-inf")
+_JIT_IS_NAN = 1037
+_JIT_LONG_MIN = -9223372036854775808
+_JIT_LONG_MAX = 9223372036854775807
+
+_JIT_CMP_OPS = {
+    _EQ: "==",
+    _NEQ: "!=",
+    _GT: ">",
+    _GTE: ">=",
+    _LT: "<",
+    _LTE: "<=",
+}
+
+_JIT_TERM_MAP = {
+    _STAR: "*",
+    _SLASH: "/",
+    _PERCENT: "%",
+    _AMP: "&",
+    _PIPE: "|",
+    _CARET: "^",
+    _SHIFT_LEFT: "<<",
+    _SHIFT_RIGHT: ">>",
+}
+
+_JIT_FUNC1_IDS = {
+    mc.ABS: "abs",
+    mc.COS: "cos",
+    mc.EXP: "exp",
+    mc.FLOOR: "floor",
+    mc.LOG: "log",
+    mc.ROUND: "round",
+    mc.SIN: "sin",
+    mc.SQRT: "sqrt",
+    mc.TAN: "tan",
+    mc.ATAN: "atan",
+    mc.ASIN: "asin",
+    mc.ACOS: "acos",
+    _JIT_IS_NAN: "isNaN",
+}
+
+_JIT_FUNC2_IDS = {
+    mc.MAX_OF: "maxOf",
+    mc.MIN_OF: "minOf",
+    mc.POW: "pow",
+    mc.ATAN2: "atan2",
+}
+
+_JIT_MATH1_NAMES = frozenset((
+    "ceil", "abs", "cos", "exp", "floor", "log", "log10", "round",
+    "sin", "sqr", "sqrt", "tan", "atan", "asin", "acos", "erf",
+    "toRadians", "toDegrees",
+))
+
+_JIT_MATH2_NAMES = frozenset(("min", "max", "pow", "atan2"))
+
+
+class _JitBailout(Exception):
+    """Internal compile-time signal to fall back to the standard interpreter loop."""
+
+
+def _jit_floor(v: float) -> float:
+    if math.isnan(v) or math.isinf(v):
+        return v
+    return float(math.floor(v))
+
+
+def _jit_ceil(v: float) -> float:
+    if math.isnan(v) or math.isinf(v):
+        return v
+    return float(math.ceil(v))
+
+
+def _jit_round(v: float) -> float:
+    return _jit_floor(v + 0.5)
+
+
+def _jit_math_round(v: float) -> float:
+    if math.isnan(v):
+        return 0.0
+    if v >= _JIT_LONG_MAX:
+        return float(_JIT_LONG_MAX)
+    if v <= _JIT_LONG_MIN:
+        return float(_JIT_LONG_MIN)
+    if v == 0.49999999999999994:
+        return 0.0
+    return float(math.floor(v + 0.5))
+
+
+def _jit_exp(v: float) -> float:
+    try:
+        return math.exp(v)
+    except OverflowError:
+        return math.inf
+
+
+def _jit_log(v: float) -> float:
+    if v > 0.0:
+        return math.log(v)
+    if v == 0.0:
+        return -math.inf
+    return float("nan")
+
+
+def _jit_log10(v: float) -> float:
+    if v > 0.0:
+        return math.log10(v)
+    if v == 0.0:
+        return -math.inf
+    return float("nan")
+
+
+def _jit_sqrt(v: float) -> float:
+    if v >= 0.0:
+        return math.sqrt(v)
+    return float("nan")
+
+
+def _jit_asin(v: float) -> float:
+    return math.asin(v) if -1.0 <= v <= 1.0 else float("nan")
+
+
+def _jit_acos(v: float) -> float:
+    return math.acos(v) if -1.0 <= v <= 1.0 else float("nan")
+
+
+def _jit_pow(a: float, b: float) -> float:
+    try:
+        return math.pow(a, b)
+    except (ValueError, OverflowError):
+        if a < 0 and not float(b).is_integer() and not math.isinf(b):
+            return float("nan")
+        return math.inf
+
+
+def _jit_min(a: float, b: float) -> float:
+    if math.isnan(a) or math.isnan(b):
+        return float("nan")
+    return float(min(a, b))
+
+
+def _jit_max(a: float, b: float) -> float:
+    if math.isnan(a) or math.isnan(b):
+        return float("nan")
+    return float(max(a, b))
+
+
+def _jit_isnan(v: float) -> float:
+    return 1.0 if math.isnan(v) else 0.0
+
+
+def _jit_erf(v: float) -> float:
+    from pyfiji.ij1.macro_builtins_str_math import _ij_erf
+
+    return _ij_erf(v)
+
+
+def _jit_constrain(a: float, lo: float, hi: float) -> float:
+    return _jit_min(_jit_max(a, lo), hi)
+
+
+def _jit_map(value: float, fl: float, fh: float, tl: float, th: float) -> float:
+    return java_math.divide((value - fl) * (th - tl), fh - fl) + tl
+
+
+def _jit_chk_bool(interp: Interpreter, pc: int, v: float) -> float:
+    if v != 0.0 and v != 1.0:
+        interp.pc = pc
+        interp.error("Boolean expression expected: " + java_math.double_string(v))
+    return v
+
+
+def _jit_not(interp: Interpreter, pc: int, v: float) -> float:
+    if v == 0.0:
+        return 1.0
+    if v == 1.0:
+        return 0.0
+    interp.pc = pc
+    interp.error("Boolean expected")
+    return 0.0
+
+
+def _jit_and(a: float, b: float) -> float:
+    return 1.0 if (a != 0.0 and b != 0.0) else 0.0
+
+
+def _jit_or(a: float, b: float) -> float:
+    return 1.0 if (a != 0.0 or b != 0.0) else 0.0
+
+
+def _jit_abort(interp: Interpreter) -> None:
+    interp.abort_macro()
+    raise MacroCanceled()
+
+
+def _jit_return(interp: Interpreter, value: float) -> None:
+    if interp.returnException is None:
+        interp.returnException = ReturnException()
+    interp.returnException.value = float(value)
+    interp.returnException.str = None
+    interp.returnException.array = None
+    interp.returnException.arraySize = 0
+    raise interp.returnException
+
+
+def _jit_arr_oob(interp: Interpreter, pc: int, arr: list, idx: int) -> float:
+    interp.pc = pc
+    if len(arr) == 0:
+        interp.error("Empty array")
+    else:
+        interp.error(f"Index ({idx}) out of 0-{len(arr) - 1} range")
+    return 0.0
+
+
+def _jit_arr_ensure(interp: Interpreter, pc: int, var: Variable, idx: int) -> tuple[list, int]:
+    arr = var._array
+    if arr is None:
+        interp.pc = pc
+        interp.error("Array expected")
+    if idx < 0:
+        interp.pc = pc
+        interp.error("Negative index")
+    if idx >= len(arr):
+        if interp.func is None or not interp.func.expandableArrays:
+            interp.pc = pc
+            interp.error(f"Index ({idx}) out of range")
+        new_length = idx + len(arr) // 2 + 1
+        strings = len(arr) > 0 and arr[0].get_string() is not None
+        arr2 = list(arr)
+        for _ in range(len(arr), new_length):
+            filler = Variable(0, float("nan"), None)
+            if strings:
+                filler.set_string("undefined")
+            arr2.append(filler)
+        var.set_array(arr2)
+        var.set_array_size(idx + 1)
+        arr = var._array
+    size = var.get_array_size()
+    if idx + 1 > size:
+        var.set_array_size(idx + 1)
+        size = var.get_array_size()
+    return arr, size
+
+
+def _jit_arr_inc(
+    interp: Interpreter, pc: int, arr: list, idx: int, step: float
+) -> float:
+    if idx < 0 or idx >= len(arr):
+        _jit_arr_oob(interp, pc, arr, idx)
+    el = arr[idx]
+    old = float(el._value)
+    el._value = old + step
+    el._str = None
+    el._array = None
+    return old
+
+
+def _jit_get_pixel_gen(plane, mv, w: int, h: int, x: float, y: float) -> float:
+    ix = java_math.cast_int(x)
+    iy = java_math.cast_int(y)
+    if x == ix and y == iy:
+        if 0 <= ix < w and 0 <= iy < h:
+            return float(mv[iy * w + ix])
+        return 0.0
+    from dataclasses import replace
+
+    from pyfiji.ij1 import image_plus, image_processor
+
+    if plane.image_type == image_plus.COLOR_RGB:
+        res = image_processor.get_pixel_interpolated(
+            plane, x, y, image_processor.BILINEAR, 0.0
+        )
+        return float(java_math.int32(int(res.item())))
+    uncal = replace(plane, c_table=None) if plane.c_table is not None else plane
+    return float(image_processor.get_interpolated_value(uncal, x, y).item())
+
+
+def _jit_get_pixel_1arg(mv, w: int, h: int, idx_f: float) -> float:
+    idx = java_math.cast_int(idx_f)
+    total = w * h
+    if idx < 0 or idx >= total:
+        raise IndexError(f"Index {idx} out of bounds for length {total}")
+    return float(mv[idx])
+
+
+def _jit_set_pixel_1arg(mv, w: int, h: int, mode: int, idx_f: float, val: float) -> None:
+    import numpy as np
+
+    idx = java_math.cast_int(idx_f)
+    if 0 <= idx < w * h:
+        if mode == 2:
+            mv[idx] = val
+        elif mode == 4:
+            mv[idx] = java_math.cast_int(val)
+        elif mode == 1:
+            mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFFFF
+        else:
+            mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFF
+
+
+_JIT_GLOBALS: dict[str, object] = {
+    "__builtins__": {
+        "abs": abs,
+        "float": float,
+        "int": int,
+        "len": len,
+        "range": range,
+    },
+    "_UNDEF": _JIT_UNDEF,
+    "_NAN": _JIT_NAN,
+    "_INF": _JIT_INF,
+    "_NINF": _JIT_NINF,
+    "_copysign": math.copysign,
+    "_ceil": math.ceil,
+    "_floor": math.floor,
+    "_sin": math.sin,
+    "_cos": math.cos,
+    "_tan": math.tan,
+    "_atan": math.atan,
+    "_atan2": math.atan2,
+    "_radians": math.radians,
+    "_degrees": math.degrees,
+    "_jdiv": java_math.divide,
+    "_jrem": java_math.remainder,
+    "_jband": java_math.band,
+    "_jbor": java_math.bor,
+    "_jbxor": java_math.bxor,
+    "_jbnot": java_math.bnot,
+    "_jshl": java_math.shift_left,
+    "_jshr": java_math.shift_right,
+    "_cast_int": java_math.cast_int,
+    "_jfloor": _jit_floor,
+    "_jceil": _jit_ceil,
+    "_jround": _jit_round,
+    "_jmround": _jit_math_round,
+    "_jexp": _jit_exp,
+    "_jlog": _jit_log,
+    "_jlog10": _jit_log10,
+    "_jsqrt": _jit_sqrt,
+    "_jasin": _jit_asin,
+    "_jacos": _jit_acos,
+    "_jpow": _jit_pow,
+    "_jmin": _jit_min,
+    "_jmax": _jit_max,
+    "_jisnan": _jit_isnan,
+    "_jerf": _jit_erf,
+    "_jconstrain": _jit_constrain,
+    "_jmap": _jit_map,
+    "_chk_b": _jit_chk_bool,
+    "_jnot": _jit_not,
+    "_jand": _jit_and,
+    "_jor": _jit_or,
+    "_jit_abort": _jit_abort,
+    "_jit_return": _jit_return,
+    "_arr_oob": _jit_arr_oob,
+    "_arr_ensure": _jit_arr_ensure,
+    "_arr_inc": _jit_arr_inc,
+    "_gp_gen": _jit_get_pixel_gen,
+    "_gp_1": _jit_get_pixel_1arg,
+    "_sp_1": _jit_set_pixel_1arg,
+}
+
+
+class _CompiledLoopPlan:
+    """Cached AST, variable metadata, and specialized bytecode variants for one loop site."""
+
+    __slots__ = (
+        "array_addrs",
+        "array_read_addrs",
+        "array_write_addrs",
+        "ast",
+        "end_pc",
+        "has_return",
+        "scalar_addrs",
+        "scalar_read_before_def",
+        "scalar_write_order",
+        "uses_pixels",
+        "uses_set_pixel",
+        "variants",
+    )
+
+    def __init__(
+        self,
+        ast,
+        end_pc: int,
+        scalar_addrs: tuple[int, ...],
+        scalar_write_order: tuple[int, ...],
+        scalar_read_before_def: frozenset[int],
+        array_addrs: tuple[int, ...],
+        array_read_addrs: frozenset[int],
+        array_write_addrs: frozenset[int],
+        uses_pixels: bool,
+        uses_set_pixel: bool,
+        has_return: bool,
+    ) -> None:
+        self.ast = ast
+        self.end_pc = end_pc
+        self.scalar_addrs = scalar_addrs
+        self.scalar_write_order = scalar_write_order
+        self.scalar_read_before_def = scalar_read_before_def
+        self.array_addrs = array_addrs
+        self.array_read_addrs = array_read_addrs
+        self.array_write_addrs = array_write_addrs
+        self.uses_pixels = uses_pixels
+        self.uses_set_pixel = uses_set_pixel
+        self.has_return = has_return
+        self.variants: dict[int, object] = {}
+
+
+def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
+    """Parse a `for` or `while` loop at `loop_pc` into a `_CompiledLoopPlan`, or `None`."""
+    code = pgm.code
+    table = pgm.table
+    pos = loop_pc
+
+    def peek() -> int:
+        return code[pos] & _TOK_MASK
+
+    def expect(tok: int) -> None:
+        nonlocal pos
+        if (code[pos] & _TOK_MASK) != tok:
+            raise _JitBailout
+        pos += 1
+
+    def parse_factor():
+        nonlocal pos
+        raw = code[pos]
+        tok = raw & _TOK_MASK
+        addr = raw >> _TOK_SHIFT
+        if tok == _NUMBER:
+            pos += 1
+            return ("num", float(table[addr].value))
+        if tok == mc.PI:
+            pos += 1
+            return ("num", math.pi)
+        if tok == mc.NaN:
+            pos += 1
+            return ("num", _JIT_NAN)
+        if tok == mc.TRUE:
+            pos += 1
+            return ("bool_lit", 1.0)
+        if tok == mc.FALSE:
+            pos += 1
+            return ("bool_lit", 0.0)
+        if tok == _LPAREN:
+            pos += 1
+            expr = parse_logical()
+            expect(_RPAREN)
+            return expr
+        if tok == _MINUS:
+            pos += 1
+            operand = parse_factor()
+            return ("unop", "-", operand, pos - 1)
+        if tok == _TILDE:
+            pos += 1
+            operand = parse_factor()
+            return ("unop", "~", operand, pos - 1)
+        if tok == _BANG:
+            pos += 1
+            operand = parse_factor()
+            return ("unop", "!", operand, pos - 1)
+        if tok in (_PLUS_PLUS, _MINUS_MINUS):
+            step = 1.0 if tok == _PLUS_PLUS else -1.0
+            pos += 1
+            if peek() != _WORD:
+                raise _JitBailout
+            vaddr = code[pos] >> _TOK_SHIFT
+            pos += 1
+            if peek() in (_LBRACKET, _DOT, _PLUS_PLUS, _MINUS_MINUS):
+                raise _JitBailout
+            return ("inc_expr", vaddr, step, True)
+        if tok == _WORD:
+            pos += 1
+            nxt = peek()
+            if nxt == _LBRACKET:
+                pos += 1
+                idx = parse_expr()
+                expect(_RBRACKET)
+                rpc = pos - 1
+                nxt2 = peek()
+                if nxt2 == _DOT:
+                    raise _JitBailout
+                if nxt2 in (_PLUS_PLUS, _MINUS_MINUS):
+                    step = 1.0 if nxt2 == _PLUS_PLUS else -1.0
+                    pos += 1
+                    return ("arr_inc_expr", addr, idx, step, rpc)
+                return ("arr_get", addr, idx, rpc)
+            if nxt == _DOT:
+                pos += 1
+                if peek() != _WORD:
+                    raise _JitBailout
+                if table[code[pos] >> _TOK_SHIFT].str != "length":
+                    raise _JitBailout
+                pos += 1
+                if peek() in (_LPAREN, _PLUS_PLUS, _MINUS_MINUS):
+                    raise _JitBailout
+                return ("arr_len", addr)
+            if nxt in (_PLUS_PLUS, _MINUS_MINUS):
+                step = 1.0 if nxt == _PLUS_PLUS else -1.0
+                pos += 1
+                return ("inc_expr", addr, step, False)
+            return ("var", addr)
+        if tok == _NUMERIC_FUNCTION:
+            fpc = pos
+            ftype = table[addr].type
+            pos += 1
+            if ftype in _JIT_FUNC1_IDS:
+                expect(_LPAREN)
+                a1 = parse_expr()
+                expect(_RPAREN)
+                return ("call1", _JIT_FUNC1_IDS[ftype], a1)
+            if ftype in _JIT_FUNC2_IDS:
+                expect(_LPAREN)
+                a1 = parse_expr()
+                expect(_COMMA)
+                a2 = parse_expr()
+                expect(_RPAREN)
+                return ("call2", _JIT_FUNC2_IDS[ftype], a1, a2)
+            if ftype == mc.LENGTH_OF:
+                expect(_LPAREN)
+                if peek() != _WORD or (code[pos + 1] & _TOK_MASK) != _RPAREN:
+                    raise _JitBailout
+                vaddr = code[pos] >> _TOK_SHIFT
+                pos += 2
+                return ("arr_len", vaddr)
+            if ftype == mc.GET_PIXEL:
+                expect(_LPAREN)
+                a1 = parse_expr()
+                if peek() == _COMMA:
+                    pos += 1
+                    a2 = parse_expr()
+                    expect(_RPAREN)
+                    return ("get_pixel", (a1, a2), fpc)
+                expect(_RPAREN)
+                return ("get_pixel", (a1,), fpc)
+            if ftype in (mc.GET_WIDTH, mc.GET_HEIGHT):
+                if peek() == _LPAREN:
+                    pos += 1
+                    expect(_RPAREN)
+                return ("img_dim", "w" if ftype == mc.GET_WIDTH else "h")
+            if ftype == mc.MATH:
+                expect(_DOT)
+                if peek() not in (_WORD, _NUMERIC_FUNCTION):
+                    raise _JitBailout
+                mname = table[code[pos] >> _TOK_SHIFT].str
+                pos += 1
+                if mname in _JIT_MATH1_NAMES:
+                    expect(_LPAREN)
+                    a1 = parse_expr()
+                    expect(_RPAREN)
+                    return ("call1", "math_" + mname, a1)
+                if mname in _JIT_MATH2_NAMES:
+                    expect(_LPAREN)
+                    a1 = parse_expr()
+                    expect(_COMMA)
+                    a2 = parse_expr()
+                    expect(_RPAREN)
+                    return ("call2", "math_" + mname, a1, a2)
+                if mname == "constrain":
+                    expect(_LPAREN)
+                    a1 = parse_expr()
+                    expect(_COMMA)
+                    a2 = parse_expr()
+                    expect(_COMMA)
+                    a3 = parse_expr()
+                    expect(_RPAREN)
+                    return ("call_n", "constrain", (a1, a2, a3))
+                if mname == "map":
+                    expect(_LPAREN)
+                    args = [parse_expr()]
+                    for _ in range(4):
+                        expect(_COMMA)
+                        args.append(parse_expr())
+                    expect(_RPAREN)
+                    return ("call_n", "map", tuple(args))
+                raise _JitBailout
+            raise _JitBailout
+        raise _JitBailout
+
+    def parse_term():
+        nonlocal pos
+        left = parse_factor()
+        while True:
+            op = _JIT_TERM_MAP.get(peek())
+            if op is None:
+                return left
+            pos += 1
+            right = parse_factor()
+            left = ("binop", op, left, right)
+
+    def parse_expr():
+        nonlocal pos
+        left = parse_term()
+        while True:
+            nxt = peek()
+            if nxt == _PLUS:
+                pos += 1
+                left = ("binop", "+", left, parse_term())
+            elif nxt == _MINUS:
+                pos += 1
+                left = ("binop", "-", left, parse_term())
+            else:
+                return left
+
+    def parse_boolean():
+        nonlocal pos
+        left = parse_expr()
+        op = _JIT_CMP_OPS.get(peek())
+        if op is not None:
+            pos += 1
+            right = parse_expr()
+            return ("cmp", op, left, right)
+        return left
+
+    def parse_logical():
+        nonlocal pos
+        left = parse_boolean()
+        nxt = peek()
+        if nxt != _LOGICAL_AND and nxt != _LOGICAL_OR:
+            return left
+        lpc = pos - 1
+        op = "&&" if nxt == _LOGICAL_AND else "||"
+        pos += 1
+        right = parse_logical()
+        rpc = pos - 1
+        return ("logic", op, left, right, lpc, rpc)
+
+    def parse_assignment_expr():
+        nonlocal pos
+        if peek() == _WORD and (code[pos + 1] & _TOK_MASK) in _ASSIGN_OPS:
+            addr = code[pos] >> _TOK_SHIFT
+            op = code[pos + 1] & _TOK_MASK
+            pos += 2
+            rhs = parse_assignment_expr()
+            return ("assign_expr", addr, op, rhs)
+        return parse_logical()
+
+    def parse_for():
+        nonlocal pos
+        expect(mc.FOR)
+        expect(_LPAREN)
+        if peek() == mc.VAR:
+            pos += 1
+        inits = []
+        while True:
+            if peek() != _SEMI:
+                inits.append(parse_assignment_expr())
+            if peek() == _COMMA:
+                pos += 1
+            else:
+                break
+        expect(_SEMI)
+        if peek() != _SEMI:
+            cond = parse_logical()
+            cond_pc = pos - 1
+        else:
+            cond = None
+            cond_pc = pos
+        expect(_SEMI)
+        # IJ1's first-pass scan to ')' rejects '{', ';', '(' inside the increment clause.
+        scan = pos
+        while True:
+            st = code[scan] & _TOK_MASK
+            if st == _RPAREN:
+                break
+            if st in (_LBRACE, _SEMI, _LPAREN, _EOF):
+                raise _JitBailout
+            scan += 1
+        incs = []
+        while True:
+            if peek() != _RPAREN:
+                incs.append(parse_assignment_expr())
+            if peek() == _COMMA:
+                pos += 1
+            else:
+                break
+        expect(_RPAREN)
+        body = parse_statement()
+        return ("for", tuple(inits), cond, cond_pc, tuple(incs), body)
+
+    def parse_while():
+        nonlocal pos
+        expect(mc.WHILE)
+        expect(_LPAREN)
+        cond = parse_logical()
+        cond_pc = pos - 1
+        expect(_RPAREN)
+        body = parse_statement()
+        return ("while", cond, cond_pc, body)
+
+    def parse_statement():
+        nonlocal pos
+        tok = peek()
+        if tok == _SEMI:
+            pos += 1
+            return ("nop",)
+        if tok == _LBRACE:
+            pos += 1
+            stmts = []
+            while peek() != _RBRACE:
+                if peek() == _EOF:
+                    raise _JitBailout
+                stmts.append(parse_statement())
+            pos += 1
+            return ("block", tuple(stmts))
+        if tok == mc.IF:
+            pos += 1
+            expect(_LPAREN)
+            cond = parse_logical()
+            cond_pc = pos - 1
+            expect(_RPAREN)
+            then_stmt = parse_statement()
+            if peek() == _SEMI:
+                raise _JitBailout
+            else_stmt = None
+            if peek() == mc.ELSE:
+                pos += 1
+                else_stmt = parse_statement()
+            return ("if", cond, cond_pc, then_stmt, else_stmt)
+        if tok == mc.FOR:
+            return parse_for()
+        if tok == mc.WHILE:
+            return parse_while()
+        if tok == mc.BREAK:
+            pos += 1
+            expect(_SEMI)
+            return ("break",)
+        if tok == mc.CONTINUE:
+            pos += 1
+            expect(_SEMI)
+            return ("continue",)
+        if tok == mc.RETURN:
+            ret_pc = pos
+            pos += 1
+            if peek() == _SEMI:
+                pos += 1
+                return ("return", None, ret_pc)
+            expr = parse_expr()
+            expect(_SEMI)
+            return ("return", expr, ret_pc)
+        if tok == mc.VAR:
+            pos += 1
+            items = []
+            if peek() != _WORD:
+                raise _JitBailout
+            while peek() == _WORD:
+                vaddr = code[pos] >> _TOK_SHIFT
+                if (code[pos + 1] & _TOK_MASK) == _ASSIGN:
+                    ae = parse_assignment_expr()
+                    items.append((vaddr, ae))
+                else:
+                    pos += 1
+                    items.append((vaddr, None))
+                if peek() == _COMMA:
+                    pos += 1
+                    if peek() != _WORD:
+                        raise _JitBailout
+                else:
+                    break
+            expect(_SEMI)
+            return ("var", tuple(items))
+        if tok == _PREDEFINED_FUNCTION:
+            fpc = pos
+            ftype = table[code[pos] >> _TOK_SHIFT].type
+            if ftype not in (mc.SET_PIXEL, mc.PUT_PIXEL):
+                raise _JitBailout
+            pos += 1
+            expect(_LPAREN)
+            a1 = parse_expr()
+            expect(_COMMA)
+            a2 = parse_expr()
+            if peek() == _COMMA:
+                pos += 1
+                a3 = parse_expr()
+                expect(_RPAREN)
+                expect(_SEMI)
+                return ("set_pixel", (a1, a2, a3), fpc)
+            expect(_RPAREN)
+            expect(_SEMI)
+            return ("set_pixel", (a1, a2), fpc)
+        if tok == _WORD:
+            wpc = pos
+            addr = code[pos] >> _TOK_SHIFT
+            nxt = code[pos + 1] & _TOK_MASK
+            if nxt == _LBRACKET:
+                # Single-token `a[i]++;` / `a[i]--;` matches IJ1 `doArrayElementAssignment:932`.
+                if (
+                    (code[wpc + 3] & _TOK_MASK) == _RBRACKET
+                    and (code[wpc + 4] & _TOK_MASK) in (_PLUS_PLUS, _MINUS_MINUS)
+                    and (code[wpc + 5] & _TOK_MASK) == _SEMI
+                ):
+                    pos += 2
+                    idx = parse_expr()
+                    expect(_RBRACKET)
+                    step = 1.0 if peek() == _PLUS_PLUS else -1.0
+                    pos += 2  # ++/-- and ;
+                    return ("arr_inc_stmt", addr, idx, step, wpc + 3)
+                pos += 2
+                idx = parse_expr()
+                expect(_RBRACKET)
+                op = peek()
+                if op not in _ASSIGN_OPS:
+                    raise _JitBailout
+                op_pc = pos
+                pos += 1
+                rhs = parse_expr()
+                expect(_SEMI)
+                return ("arr_assign", addr, idx, op, rhs, op_pc)
+            if nxt in _ASSIGN_OPS:
+                ae = parse_assignment_expr()
+                expect(_SEMI)
+                return ("assign_stmt", ae)
+            if nxt in (_PLUS_PLUS, _MINUS_MINUS) and (code[pos + 2] & _TOK_MASK) == _SEMI:
+                step = 1.0 if nxt == _PLUS_PLUS else -1.0
+                pos += 3
+                return ("inc_stmt", addr, step)
+            raise _JitBailout
+        raise _JitBailout
+
+    try:
+        top_tok = peek()
+        if top_tok == mc.FOR:
+            ast = parse_for()
+        elif top_tok == mc.WHILE:
+            ast = parse_while()
+        else:
+            return None
+    except (_JitBailout, IndexError):
+        return None
+
+    end_pc = pos - 1
+    return _jit_analyze(ast, end_pc)
+
+
+def _jit_analyze(ast, end_pc: int) -> _CompiledLoopPlan | None:
+    """Collect variable/array/pixel metadata and verify loop purity."""
+    scalar_addrs: set[int] = set()
+    scalar_write_order: list[int] = []
+    scalar_write_seen: set[int] = set()
+    scalar_read_before_def: set[int] = set()
+    array_addrs: set[int] = set()
+    array_read_addrs: set[int] = set()
+    array_write_addrs: set[int] = set()
+    uses_pixels = False
+    uses_set_pixel = False
+    has_return = False
+
+    def mark_write(addr: int) -> None:
+        scalar_addrs.add(addr)
+        if addr not in scalar_write_seen:
+            scalar_write_seen.add(addr)
+            scalar_write_order.append(addr)
+
+    def mark_read(addr: int, defs: set[int]) -> None:
+        scalar_addrs.add(addr)
+        if addr not in defs:
+            scalar_read_before_def.add(addr)
+
+    def walk_expr(node, defs: set[int]) -> None:
+        nonlocal uses_pixels
+        tag = node[0]
+        if tag in ("num", "bool_lit"):
+            return
+        if tag == "var":
+            mark_read(node[1], defs)
+        elif tag == "inc_expr":
+            mark_read(node[1], defs)
+            mark_write(node[1])
+            defs.add(node[1])
+        elif tag == "assign_expr":
+            _, addr, op, rhs = node
+            if op != _ASSIGN:
+                mark_read(addr, defs)
+            walk_expr(rhs, defs)
+            mark_write(addr)
+            defs.add(addr)
+        elif tag == "arr_get":
+            _, addr, idx, _ = node
+            array_addrs.add(addr)
+            array_read_addrs.add(addr)
+            walk_expr(idx, defs)
+        elif tag == "arr_inc_expr":
+            _, addr, idx, _, _ = node
+            array_addrs.add(addr)
+            array_read_addrs.add(addr)
+            array_write_addrs.add(addr)
+            walk_expr(idx, defs)
+        elif tag == "arr_len":
+            array_addrs.add(node[1])
+        elif tag == "unop":
+            walk_expr(node[2], defs)
+        elif tag in ("binop", "cmp"):
+            walk_expr(node[2], defs)
+            walk_expr(node[3], defs)
+        elif tag == "logic":
+            walk_expr(node[2], defs)
+            walk_expr(node[3], defs)
+        elif tag == "call1":
+            walk_expr(node[2], defs)
+        elif tag == "call2":
+            walk_expr(node[2], defs)
+            walk_expr(node[3], defs)
+        elif tag == "call_n":
+            for arg in node[2]:
+                walk_expr(arg, defs)
+        elif tag == "get_pixel":
+            uses_pixels = True
+            for arg in node[1]:
+                walk_expr(arg, defs)
+        elif tag == "img_dim":
+            uses_pixels = True
+
+    def walk_stmt(node, defs: set[int]) -> None:
+        nonlocal uses_pixels, uses_set_pixel, has_return
+        tag = node[0]
+        if tag in ("nop", "break", "continue"):
+            return
+        if tag == "block":
+            for st in node[1]:
+                walk_stmt(st, defs)
+        elif tag == "assign_stmt":
+            walk_expr(node[1], defs)
+        elif tag == "inc_stmt":
+            mark_read(node[1], defs)
+            mark_write(node[1])
+            defs.add(node[1])
+        elif tag == "arr_assign":
+            _, addr, idx, op, rhs, _ = node
+            array_addrs.add(addr)
+            array_write_addrs.add(addr)
+            if op != _ASSIGN:
+                array_read_addrs.add(addr)
+            walk_expr(idx, defs)
+            walk_expr(rhs, defs)
+        elif tag == "arr_inc_stmt":
+            _, addr, idx, _, _ = node
+            array_addrs.add(addr)
+            array_read_addrs.add(addr)
+            array_write_addrs.add(addr)
+            walk_expr(idx, defs)
+        elif tag == "var":
+            for addr, ae in node[1]:
+                if ae is not None:
+                    walk_expr(ae, defs)
+                else:
+                    mark_write(addr)
+                    defs.add(addr)
+        elif tag == "set_pixel":
+            uses_pixels = True
+            uses_set_pixel = True
+            for arg in node[1]:
+                walk_expr(arg, defs)
+        elif tag == "return":
+            has_return = True
+            if node[1] is not None:
+                walk_expr(node[1], defs)
+        elif tag == "if":
+            _, cond, _, then_s, else_s = node
+            walk_expr(cond, defs)
+            d_then = set(defs)
+            walk_stmt(then_s, d_then)
+            if else_s is not None:
+                d_else = set(defs)
+                walk_stmt(else_s, d_else)
+                defs.clear()
+                defs.update(d_then & d_else)
+        elif tag == "for":
+            _, inits, cond, _, incs, body = node
+            for init in inits:
+                walk_expr(init, defs)
+            if cond is not None:
+                walk_expr(cond, defs)
+            d_body = set(defs)
+            walk_stmt(body, d_body)
+            for inc in incs:
+                walk_expr(inc, set(defs))
+        elif tag == "while":
+            _, cond, _, body = node
+            walk_expr(cond, defs)
+            walk_stmt(body, set(defs))
+
+    walk_stmt(ast, set())
+    if scalar_addrs & array_addrs:
+        return None
+    return _CompiledLoopPlan(
+        ast=ast,
+        end_pc=end_pc,
+        scalar_addrs=tuple(sorted(scalar_addrs)),
+        scalar_write_order=tuple(scalar_write_order),
+        scalar_read_before_def=frozenset(scalar_read_before_def),
+        array_addrs=tuple(sorted(array_addrs)),
+        array_read_addrs=frozenset(array_read_addrs),
+        array_write_addrs=frozenset(array_write_addrs),
+        uses_pixels=uses_pixels,
+        uses_set_pixel=uses_set_pixel,
+        has_return=has_return,
+    )
+
+
+def _jit_expr_info(node):
+    """Return `(reads_scalars, reads_arrays, reads_pixels, has_side_effects)` for an expr."""
+    r_sc: set[int] = set()
+    r_ar: set[int] = set()
+    r_px = False
+    side = False
+
+    def visit(n) -> None:
+        nonlocal r_px, side
+        tag = n[0]
+        if tag in ("num", "bool_lit", "img_dim"):
+            return
+        if tag == "var":
+            r_sc.add(n[1])
+        elif tag in ("inc_expr", "assign_expr"):
+            side = True
+            r_sc.add(n[1])
+            if tag == "assign_expr":
+                visit(n[3])
+        elif tag == "arr_get":
+            r_ar.add(n[1])
+            visit(n[2])
+        elif tag == "arr_inc_expr":
+            side = True
+            r_ar.add(n[1])
+            visit(n[2])
+        elif tag == "arr_len":
+            r_ar.add(n[1])
+        elif tag == "unop":
+            visit(n[2])
+        elif tag in ("binop", "cmp", "logic"):
+            visit(n[2])
+            visit(n[3])
+        elif tag == "call1":
+            visit(n[2])
+        elif tag == "call2":
+            visit(n[2])
+            visit(n[3])
+        elif tag == "call_n":
+            for a in n[2]:
+                visit(a)
+        elif tag == "get_pixel":
+            r_px = True
+            for a in n[1]:
+                visit(a)
+
+    visit(node)
+    return r_sc, r_ar, r_px, side
+
+
+def _jit_stmt_writes(node):
+    """Return `(writes_scalars, writes_arrays, writes_pixels, has_break, has_inner_loop)`."""
+    w_sc: set[int] = set()
+    w_ar: set[int] = set()
+    w_px = False
+    has_brk = False
+    has_loop = False
+
+    def visit_expr(n) -> None:
+        tag = n[0]
+        if tag in ("inc_expr", "assign_expr"):
+            w_sc.add(n[1])
+            if tag == "assign_expr":
+                visit_expr(n[3])
+        elif tag == "arr_inc_expr":
+            w_ar.add(n[1])
+            visit_expr(n[2])
+        elif tag == "arr_get":
+            visit_expr(n[2])
+        elif tag == "unop":
+            visit_expr(n[2])
+        elif tag in ("binop", "cmp", "logic"):
+            visit_expr(n[2])
+            visit_expr(n[3])
+        elif tag == "call1":
+            visit_expr(n[2])
+        elif tag == "call2":
+            visit_expr(n[2])
+            visit_expr(n[3])
+        elif tag == "call_n":
+            for a in n[2]:
+                visit_expr(a)
+        elif tag == "get_pixel":
+            for a in n[1]:
+                visit_expr(a)
+
+    def visit(n, top: bool) -> None:
+        nonlocal w_px, has_brk, has_loop
+        tag = n[0]
+        if tag == "block":
+            for st in n[1]:
+                visit(st, top)
+        elif tag == "assign_stmt":
+            visit_expr(n[1])
+        elif tag == "inc_stmt":
+            w_sc.add(n[1])
+        elif tag == "arr_assign":
+            w_ar.add(n[1])
+            visit_expr(n[2])
+            visit_expr(n[4])
+        elif tag == "arr_inc_stmt":
+            w_ar.add(n[1])
+            visit_expr(n[2])
+        elif tag == "var":
+            for addr, ae in n[1]:
+                w_sc.add(addr)
+                if ae is not None:
+                    visit_expr(ae)
+        elif tag == "set_pixel":
+            w_px = True
+            for a in n[1]:
+                visit_expr(a)
+        elif tag == "return":
+            if n[1] is not None:
+                visit_expr(n[1])
+        elif tag == "break":
+            if top:
+                has_brk = True
+        elif tag == "if":
+            visit_expr(n[1])
+            visit(n[3], top)
+            if n[4] is not None:
+                visit(n[4], top)
+        elif tag == "for":
+            has_loop = True
+            for i_e in n[1]:
+                visit_expr(i_e)
+            if n[2] is not None:
+                visit_expr(n[2])
+            for inc_e in n[4]:
+                visit_expr(inc_e)
+            visit(n[5], False)
+        elif tag == "while":
+            has_loop = True
+            visit_expr(n[1])
+            visit(n[3], False)
+
+    visit(node, True)
+    return w_sc, w_ar, w_px, has_brk, has_loop
+
+
+def _jit_has_direct_continue(node) -> bool:
+    tag = node[0]
+    if tag == "continue":
+        return True
+    if tag == "block":
+        return any(_jit_has_direct_continue(s) for s in node[1])
+    if tag == "if":
+        if _jit_has_direct_continue(node[3]):
+            return True
+        return node[4] is not None and _jit_has_direct_continue(node[4])
+    return False
+
+
+def _jit_has_direct_break(node) -> bool:
+    tag = node[0]
+    if tag == "break":
+        return True
+    if tag == "block":
+        return any(_jit_has_direct_break(s) for s in node[1])
+    if tag == "if":
+        if _jit_has_direct_break(node[3]):
+            return True
+        return node[4] is not None and _jit_has_direct_break(node[4])
+    return False
+
+
+def _jit_collect_pixel_var_coords(node, int_vars: set[int]):
+    """If every pixel op in `node` uses 2-arg `(x_var, y_var)` from `int_vars`, return `(x_addrs, y_addrs)`."""
+    xs: set[int] = set()
+    ys: set[int] = set()
+    ok = True
+    found = False
+
+    def visit_expr(n) -> None:
+        nonlocal ok, found
+        if not ok:
+            return
+        tag = n[0]
+        if tag == "get_pixel":
+            found = True
+            args = n[1]
+            if len(args) != 2 or args[0][0] != "var" or args[1][0] != "var":
+                ok = False
+                return
+            if args[0][1] not in int_vars or args[1][1] not in int_vars:
+                ok = False
+                return
+            xs.add(args[0][1])
+            ys.add(args[1][1])
+        elif tag in ("unop", "call1"):
+            visit_expr(n[2])
+        elif tag in ("binop", "cmp", "logic", "call2"):
+            visit_expr(n[2])
+            visit_expr(n[3])
+        elif tag == "call_n":
+            for a in n[2]:
+                visit_expr(a)
+        elif tag == "assign_expr":
+            visit_expr(n[3])
+        elif tag in ("arr_get", "arr_inc_expr"):
+            visit_expr(n[2])
+
+    def visit(n) -> None:
+        nonlocal ok, found
+        if not ok:
+            return
+        tag = n[0]
+        if tag == "block":
+            for st in n[1]:
+                visit(st)
+        elif tag == "assign_stmt":
+            visit_expr(n[1])
+        elif tag == "arr_assign":
+            visit_expr(n[2])
+            visit_expr(n[4])
+        elif tag == "arr_inc_stmt":
+            visit_expr(n[2])
+        elif tag == "var":
+            for _, ae in n[1]:
+                if ae is not None:
+                    visit_expr(ae)
+        elif tag == "set_pixel":
+            found = True
+            args = n[1]
+            if len(args) != 3 or args[0][0] != "var" or args[1][0] != "var":
+                ok = False
+                return
+            if args[0][1] not in int_vars or args[1][1] not in int_vars:
+                ok = False
+                return
+            xs.add(args[0][1])
+            ys.add(args[1][1])
+            visit_expr(args[2])
+        elif tag == "return":
+            if n[1] is not None:
+                visit_expr(n[1])
+        elif tag == "if":
+            visit_expr(n[1])
+            visit(n[3])
+            if n[4] is not None:
+                visit(n[4])
+        elif tag in ("for", "while"):
+            ok = False
+
+    visit(node)
+    if ok and found:
+        return xs, ys
+    return None
+
+
+def _jit_is_bool_expr(node) -> bool:
+    tag = node[0]
+    if tag in ("bool_lit", "cmp", "logic"):
+        return True
+    return tag == "unop" and node[1] == "!"
+
+
+def _jit_num_lit(val: float) -> str:
+    if math.isnan(val):
+        return "_NAN"
+    if math.isinf(val):
+        return "_INF" if val > 0.0 else "_NINF"
+    return repr(val)
+
+
+def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
+    """Compile `plan.ast` to a Python callable specialized for `pixel_mode`."""
+    sc_name = {addr: f"v{i}" for i, addr in enumerate(plan.scalar_addrs)}
+    ar_idx = {addr: i for i, addr in enumerate(plan.array_addrs)}
+    lines: list[str] = []
+    tmp_id = 0
+
+    def new_tmp(prefix: str = "_t") -> str:
+        nonlocal tmp_id
+        tmp_id += 1
+        return f"{prefix}{tmp_id}"
+
+    def emit(indent: int, text: str) -> None:
+        lines.append("    " * indent + text)
+
+    def clamp_expr(v_expr: str) -> str:
+        if pixel_mode == 0:
+            return f"(int({v_expr}) if 0.0 < {v_expr} < 255.0 else (255 if {v_expr} >= 255.0 else 0))"
+        if pixel_mode == 1:
+            return f"(int({v_expr}) if 0.0 < {v_expr} < 65535.0 else (65535 if {v_expr} >= 65535.0 else 0))"
+        if pixel_mode == 2:
+            return v_expr
+        return (
+            f"(int({v_expr}) if -2147483648.0 < {v_expr} < 2147483647.0 "
+            f"else (2147483647 if {v_expr} >= 2147483647.0 "
+            f"else (-2147483648 if {v_expr} <= -2147483648.0 else 0)))"
+        )
+
+    def emit_expr(node, int_vars: set[int], row_map: dict[int, str], in_bounds_px: bool) -> tuple[str, bool]:
+        """Return `(python_expr_str, is_exact_int)`."""
+        tag = node[0]
+        if tag == "num":
+            return _jit_num_lit(node[1]), False
+        if tag == "bool_lit":
+            return repr(node[1]), False
+        if tag == "var":
+            addr = node[1]
+            return sc_name[addr], (addr in int_vars)
+        if tag == "inc_expr":
+            _, addr, step, is_prefix = node
+            vn = sc_name[addr]
+            if is_prefix:
+                return f"({vn} := {vn} + {step!r})", False
+            tn = new_tmp()
+            return f"({tn} := {vn}, {vn} := {vn} + {step!r})[0]", False
+        if tag == "arr_len":
+            k = ar_idx[node[1]]
+            return f"float(_as{k})", False
+        if tag == "arr_get":
+            _, addr, idx_node, pc = node
+            k = ar_idx[addr]
+            ic, i_is_int = emit_expr(idx_node, int_vars, row_map, in_bounds_px)
+            if i_is_int:
+                if addr in plan.array_write_addrs:
+                    return f"(_al{k}[{ic}]._value if 0 <= {ic} < len(_al{k}) else _arr_oob(_interp, {pc}, _al{k}, {ic}))", False
+                return f"(_al{k}[{ic}]._value if 0 <= {ic} < _len{k} else _arr_oob(_interp, {pc}, _al{k}, {ic}))", False
+            ti = new_tmp("_ai")
+            if addr in plan.array_write_addrs:
+                return f"(_al{k}[{ti}]._value if 0 <= ({ti} := _cast_int({ic})) < len(_al{k}) else _arr_oob(_interp, {pc}, _al{k}, {ti}))", False
+            return f"(_al{k}[{ti}]._value if 0 <= ({ti} := _cast_int({ic})) < _len{k} else _arr_oob(_interp, {pc}, _al{k}, {ti}))", False
+        if tag == "arr_inc_expr":
+            _, addr, idx_node, step, pc = node
+            k = ar_idx[addr]
+            ic, i_is_int = emit_expr(idx_node, int_vars, row_map, in_bounds_px)
+            ix = ic if i_is_int else f"_cast_int({ic})"
+            return f"_arr_inc(_interp, {pc}, _al{k}, {ix}, {step!r})", False
+        if tag == "unop":
+            _, op, sub, pc = node
+            sc, s_int = emit_expr(sub, int_vars, row_map, in_bounds_px)
+            if op == "-":
+                if s_int:
+                    return f"(-float({sc}))", False
+                return f"(-({sc}))", False
+            if op == "~":
+                return f"_jbnot({sc})", False
+            if op == "!":
+                return f"_jnot(_interp, {pc}, {sc})", False
+        if tag == "binop":
+            _, op, l_node, r_node = node
+            lc, l_int = emit_expr(l_node, int_vars, row_map, in_bounds_px)
+            rc, r_int = emit_expr(r_node, int_vars, row_map, in_bounds_px)
+            if op == "+":
+                if l_int and r_int:
+                    return f"(float({lc}) + float({rc}))", False
+                return f"({lc} + {rc})", False
+            if op == "-":
+                if l_int and r_int:
+                    return f"(float({lc}) - float({rc}))", False
+                return f"({lc} - {rc})", False
+            if op == "*":
+                if l_int and r_int:
+                    return f"(float({lc}) * float({rc}))", False
+                return f"({lc} * {rc})", False
+            if op == "/":
+                if r_node[0] == "num" and r_node[1] != 0.0 and not math.isnan(r_node[1]) and not math.isinf(r_node[1]):
+                    return f"({lc} / {rc})", False
+                return f"_jdiv({lc}, {rc})", False
+            if op == "%":
+                if l_int:
+                    return f"_jrem(float({lc}), {rc})", False
+                return f"_jrem({lc}, {rc})", False
+            if op == "&":
+                return f"_jband({lc}, {rc})", False
+            if op == "|":
+                return f"_jbor({lc}, {rc})", False
+            if op == "^":
+                return f"_jbxor({lc}, {rc})", False
+            if op == "<<":
+                return f"_jshl({lc}, {rc})", False
+            if op == ">>":
+                return f"_jshr({lc}, {rc})", False
+        if tag == "cmp":
+            _, op, l_node, r_node = node
+            lc, _ = emit_expr(l_node, int_vars, row_map, in_bounds_px)
+            rc, _ = emit_expr(r_node, int_vars, row_map, in_bounds_px)
+            return f"(1.0 if ({lc} {op} {rc}) else 0.0)", False
+        if tag == "logic":
+            _, op, l_node, r_node, lpc, rpc = node
+            lc, _ = emit_expr(l_node, int_vars, row_map, in_bounds_px)
+            rc, _ = emit_expr(r_node, int_vars, row_map, in_bounds_px)
+            if not _jit_is_bool_expr(l_node):
+                lc = f"_chk_b(_interp, {lpc}, {lc})"
+            if not _jit_is_bool_expr(r_node):
+                rc = f"_chk_b(_interp, {rpc}, {rc})"
+            fn = "_jand" if op == "&&" else "_jor"
+            return f"{fn}({lc}, {rc})", False
+        if tag == "call1":
+            _, fn, a1 = node
+            c1, _ = emit_expr(a1, int_vars, row_map, in_bounds_px)
+            if fn in ("abs", "math_abs"):
+                return f"abs(float({c1}))", False
+            if fn in ("sin", "math_sin"):
+                return f"_sin({c1})", False
+            if fn in ("cos", "math_cos"):
+                return f"_cos({c1})", False
+            if fn in ("tan", "math_tan"):
+                return f"_tan({c1})", False
+            if fn in ("atan", "math_atan"):
+                return f"_atan({c1})", False
+            if fn in ("asin", "math_asin"):
+                return f"_jasin({c1})", False
+            if fn in ("acos", "math_acos"):
+                return f"_jacos({c1})", False
+            if fn in ("exp", "math_exp"):
+                return f"_jexp({c1})", False
+            if fn in ("log", "math_log"):
+                return f"_jlog({c1})", False
+            if fn == "math_log10":
+                return f"_jlog10({c1})", False
+            if fn in ("sqrt", "math_sqrt"):
+                return f"_jsqrt({c1})", False
+            if fn in ("floor", "math_floor"):
+                return f"_jfloor({c1})", False
+            if fn == "math_ceil":
+                return f"_jceil({c1})", False
+            if fn == "round":
+                return f"_jround({c1})", False
+            if fn == "math_round":
+                return f"_jmround({c1})", False
+            if fn == "isNaN":
+                return f"_jisnan({c1})", False
+            if fn == "math_sqr":
+                ts = new_tmp("_sq")
+                return f"(({ts} := float({c1})) * {ts})", False
+            if fn == "math_erf":
+                return f"_jerf({c1})", False
+            if fn == "math_toRadians":
+                return f"_radians({c1})", False
+            if fn == "math_toDegrees":
+                return f"_degrees({c1})", False
+        if tag == "call2":
+            _, fn, a1, a2 = node
+            c1, _ = emit_expr(a1, int_vars, row_map, in_bounds_px)
+            c2, _ = emit_expr(a2, int_vars, row_map, in_bounds_px)
+            if fn in ("pow", "math_pow"):
+                return f"_jpow({c1}, {c2})", False
+            if fn in ("atan2", "math_atan2"):
+                return f"_atan2({c1}, {c2})", False
+            if fn in ("minOf", "math_min"):
+                return f"_jmin({c1}, {c2})", False
+            if fn in ("maxOf", "math_max"):
+                return f"_jmax({c1}, {c2})", False
+        if tag == "call_n":
+            _, fn, args = node
+            cs = [emit_expr(a, int_vars, row_map, in_bounds_px)[0] for a in args]
+            if fn == "constrain":
+                return f"_jconstrain({cs[0]}, {cs[1]}, {cs[2]})", False
+            if fn == "map":
+                return f"_jmap({', '.join(cs)})", False
+        if tag == "img_dim":
+            return ("float(_w)" if node[1] == "w" else "float(_h)"), False
+        if tag == "get_pixel":
+            _, args, _ = node
+            if len(args) == 1:
+                c1, _ = emit_expr(args[0], int_vars, row_map, in_bounds_px)
+                return f"_gp_1(_mv, _w, _h, {c1})", False
+            cx, x_int = emit_expr(args[0], int_vars, row_map, in_bounds_px)
+            cy, y_int = emit_expr(args[1], int_vars, row_map, in_bounds_px)
+            if in_bounds_px and x_int and y_int:
+                y_addr = args[1][1]
+                row_expr = row_map.get(y_addr)
+                idx_expr = f"{row_expr} + {cx}" if row_expr is not None else f"{cy} * _w + {cx}"
+                return (f"_mv[{idx_expr}]" if pixel_mode == 2 else f"float(_mv[{idx_expr}])"), False
+            if x_int and y_int:
+                read_expr = f"_mv[{cy} * _w + {cx}]" if pixel_mode == 2 else f"float(_mv[{cy} * _w + {cx}])"
+                return f"({read_expr} if (0 <= {cx} < _w and 0 <= {cy} < _h) else 0.0)", False
+            return f"_gp_gen(_plane, _mv, _w, _h, {cx}, {cy})", False
+        raise _JitBailout
+
+    def emit_cond_expr(node, cond_pc: int, int_vars: set[int], row_map: dict[int, str], in_bounds_px: bool) -> str:
+        """Emit a Python boolean condition expression with exact IJ1 `checkBoolean` semantics."""
+        if node[0] == "cmp":
+            lc, _ = emit_expr(node[2], int_vars, row_map, in_bounds_px)
+            rc, _ = emit_expr(node[3], int_vars, row_map, in_bounds_px)
+            return f"({lc} {node[1]} {rc})"
+        if node[0] == "bool_lit":
+            return "True" if node[1] == 1.0 else "False"
+        ec, _ = emit_expr(node, int_vars, row_map, in_bounds_px)
+        if _jit_is_bool_expr(node):
+            return f"({ec} != 0.0)"
+        return f"(_chk_b(_interp, {cond_pc}, {ec}) != 0.0)"
+
+    def emit_assign_expr_stmt(indent: int, node, int_vars: set[int], row_map: dict[int, str], in_bounds_px: bool) -> str:
+        """Emit statements for an `assign_expr` chain and return the resulting value expression."""
+        if node[0] != "assign_expr":
+            ec, e_int = emit_expr(node, int_vars, row_map, in_bounds_px)
+            if node[0] not in ("num", "bool_lit", "var", "arr_len", "img_dim"):
+                emit(indent, ec)
+            return f"float({ec})" if e_int else ec
+        _, addr, op, rhs = node
+        vn = sc_name[addr]
+        if op == _ASSIGN:
+            if rhs[0] == "assign_expr":
+                rval = emit_assign_expr_stmt(indent, rhs, int_vars, row_map, in_bounds_px)
+                emit(indent, f"{vn} = {rval}")
+            else:
+                rc, r_int = emit_expr(rhs, int_vars, row_map, in_bounds_px)
+                emit(indent, f"{vn} = float({rc})" if r_int else f"{vn} = {rc}")
+            return vn
+        # Compound assignment: read old LHS value BEFORE evaluating RHS (matches IJ1).
+        if rhs[0] == "assign_expr":
+            old_t = new_tmp("_old")
+            emit(indent, f"{old_t} = {vn}")
+            rc = emit_assign_expr_stmt(indent, rhs, int_vars, row_map, in_bounds_px)
+            lhs_ref = old_t
+        else:
+            rc, _ = emit_expr(rhs, int_vars, row_map, in_bounds_px)
+            # Guard self-mutation in RHS (e.g. `v += v++`).
+            _, _, _, rhs_side = _jit_expr_info(rhs)
+            if rhs_side:
+                old_t = new_tmp("_old")
+                emit(indent, f"{old_t} = {vn}")
+                lhs_ref = old_t
+            else:
+                lhs_ref = vn
+        if op == mc.PLUS_EQUAL:
+            emit(indent, f"{vn} = {lhs_ref} + ({rc})")
+        elif op == mc.MINUS_EQUAL:
+            emit(indent, f"{vn} = {lhs_ref} - ({rc})")
+        elif op == mc.MUL_EQUAL:
+            emit(indent, f"{vn} = {lhs_ref} * ({rc})")
+        elif op == mc.DIV_EQUAL:
+            if rhs[0] == "num" and rhs[1] != 0.0 and not math.isnan(rhs[1]) and not math.isinf(rhs[1]):
+                emit(indent, f"{vn} = {lhs_ref} / ({rc})")
+            else:
+                emit(indent, f"{vn} = _jdiv({lhs_ref}, {rc})")
+        return vn
+
+    def emit_general_for(
+        indent: int,
+        inits,
+        cond,
+        cond_pc: int,
+        incs,
+        body,
+        int_vars: set[int],
+        row_map: dict[int, str],
+        in_bounds_px: bool,
+        skip_init: bool = False,
+    ) -> None:
+        if not skip_init:
+            for init in inits:
+                emit_assign_expr_stmt(indent, init, int_vars, row_map, in_bounds_px)
+        needs_first_chk = cond is not None and not _jit_is_bool_expr(cond)
+        use_pattern_b = bool(incs) and _jit_has_direct_continue(body)
+        if needs_first_chk:
+            fc = new_tmp("_fc")
+            emit(indent, f"{fc} = True")
+        if use_pattern_b:
+            f0 = new_tmp("_f0")
+            emit(indent, f"{f0} = True")
+            emit(indent, "while True:")
+            emit(indent + 1, f"if {f0}:")
+            emit(indent + 2, f"{f0} = False")
+            emit(indent + 1, "else:")
+            for inc in incs:
+                emit_assign_expr_stmt(indent + 2, inc, int_vars, row_map, in_bounds_px)
+            if cond is not None:
+                if needs_first_chk:
+                    cv = new_tmp("_cv")
+                    ec, _ = emit_expr(cond, int_vars, row_map, in_bounds_px)
+                    emit(indent + 1, f"{cv} = {ec}")
+                    emit(indent + 1, f"if {fc}:")
+                    emit(indent + 2, f"{fc} = False")
+                    emit(indent + 2, f"_chk_b(_interp, {cond_pc}, {cv})")
+                    emit(indent + 1, f"if {cv} != 1.0:")
+                    emit(indent + 2, "break")
+                else:
+                    cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
+                    emit(indent + 1, f"if not {cc}:")
+                    emit(indent + 2, "break")
+            emit(indent + 1, "_ec = (_ec + 1) & 8191")
+            emit(indent + 1, "if not _ec and _ij.escape_pressed():")
+            emit(indent + 2, "_jit_abort(_interp)")
+            emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
+        else:
+            if cond is None:
+                emit(indent, "while True:")
+            elif needs_first_chk:
+                emit(indent, "while True:")
+                cv = new_tmp("_cv")
+                ec, _ = emit_expr(cond, int_vars, row_map, in_bounds_px)
+                emit(indent + 1, f"{cv} = {ec}")
+                emit(indent + 1, f"if {fc}:")
+                emit(indent + 2, f"{fc} = False")
+                emit(indent + 2, f"_chk_b(_interp, {cond_pc}, {cv})")
+                emit(indent + 1, f"if {cv} != 1.0:")
+                emit(indent + 2, "break")
+            else:
+                cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
+                emit(indent, f"while {cc}:")
+            emit(indent + 1, "_ec = (_ec + 1) & 8191")
+            emit(indent + 1, "if not _ec and _ij.escape_pressed():")
+            emit(indent + 2, "_jit_abort(_interp)")
+            emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
+            for inc in incs:
+                emit_assign_expr_stmt(indent + 1, inc, int_vars, row_map, in_bounds_px)
+
+    def try_canonical_for(inits, cond, incs, body):
+        if len(inits) != 1 or len(incs) != 1 or cond is None:
+            return None
+        init0 = inits[0]
+        if init0[0] != "assign_expr" or init0[2] != _ASSIGN:
+            return None
+        iv = init0[1]
+        start_expr = init0[3]
+        if _jit_expr_info(start_expr)[3]:
+            return None
+        if cond[0] != "cmp" or cond[1] not in ("<", "<=", ">", ">="):
+            return None
+        if cond[2] != ("var", iv):
+            return None
+        cmp_op = cond[1]
+        lim_expr = cond[3]
+        lim_sc, lim_ar, lim_px, lim_side = _jit_expr_info(lim_expr)
+        if lim_side or iv in lim_sc:
+            return None
+        inc0 = incs[0]
+        step = 0
+        if cmp_op in ("<", "<="):
+            if inc0[0] == "inc_expr" and inc0[1] == iv and inc0[2] == 1.0:
+                step = 1
+            elif inc0[0] == "assign_expr" and inc0[1] == iv:
+                if inc0[2] == mc.PLUS_EQUAL and inc0[3] == ("num", 1.0):
+                    step = 1
+                elif inc0[2] == _ASSIGN and inc0[3] == ("binop", "+", ("var", iv), ("num", 1.0)):
+                    step = 1
+        else:
+            if inc0[0] == "inc_expr" and inc0[1] == iv and inc0[2] == -1.0:
+                step = -1
+            elif inc0[0] == "assign_expr" and inc0[1] == iv:
+                if inc0[2] == mc.MINUS_EQUAL and inc0[3] == ("num", 1.0):
+                    step = -1
+                elif inc0[2] == _ASSIGN and inc0[3] == ("binop", "-", ("var", iv), ("num", 1.0)):
+                    step = -1
+        if step == 0:
+            return None
+        w_sc, w_ar, w_px, has_brk, has_inner_loop = _jit_stmt_writes(body)
+        if iv in w_sc:
+            return None
+        if (lim_sc & w_sc) or (lim_ar and w_ar) or (lim_px and w_px):
+            return None
+        return iv, start_expr, cmp_op, lim_expr, step, has_brk, has_inner_loop
+
+    def emit_range_loop_body(
+        indent: int,
+        iv: int,
+        si: str,
+        ei: str,
+        step: int,
+        body,
+        has_brk: bool,
+        has_inner_loop: bool,
+        int_vars: set[int],
+        row_map: dict[int, str],
+    ) -> None:
+        vn = sc_name[iv]
+        inner_ints = set(int_vars)
+        inner_ints.add(iv)
+        rng = f"range({si}, {ei})" if step == 1 else f"range({si}, {ei}, -1)"
+        px_coords = (
+            _jit_collect_pixel_var_coords(body, inner_ints)
+            if (pixel_mode >= 0 and not has_inner_loop)
+            else None
+        )
+        if px_coords is not None:
+            xs, ys = px_coords
+            checks: list[str] = []
+            lo_expr = si if step == 1 else f"({ei} + 1)"
+            hi_expr = f"({ei} - 1)" if step == 1 else si
+            for xa in sorted(xs):
+                if xa == iv:
+                    checks.append(f"0 <= {lo_expr} and {hi_expr} < _w")
+                else:
+                    checks.append(f"0 <= {sc_name[xa]} < _w")
+            for ya in sorted(ys):
+                if ya == iv:
+                    checks.append(f"0 <= {lo_expr} and {hi_expr} < _h")
+                else:
+                    checks.append(f"0 <= {sc_name[ya]} < _h")
+            emit(indent, f"if {' and '.join(checks)}:")
+            fast_rows = dict(row_map)
+            for ya in sorted(ys):
+                if ya != iv and ya not in fast_rows:
+                    rv = new_tmp("_row")
+                    emit(indent + 1, f"{rv} = {sc_name[ya]} * _w")
+                    fast_rows[ya] = rv
+            emit(indent + 1, f"for {vn} in {rng}:")
+            emit(indent + 2, f"if ({vn} & 8191) == 8191 and _ij.escape_pressed():")
+            emit(indent + 3, "_jit_abort(_interp)")
+            emit_stmt(indent + 2, body, inner_ints, fast_rows, True)
+            emit(indent + 1, "else:")
+            emit(indent + 2, f"{vn} = float({ei})")
+            emit(indent, "else:")
+            emit(indent + 1, f"for {vn} in {rng}:")
+            emit(indent + 2, f"if ({vn} & 8191) == 8191 and _ij.escape_pressed():")
+            emit(indent + 3, "_jit_abort(_interp)")
+            emit_stmt(indent + 2, body, inner_ints, row_map, False)
+            emit(indent + 1, "else:")
+            emit(indent + 2, f"{vn} = float({ei})")
+        else:
+            esc_mask = 15 if has_inner_loop else 8191
+            emit(indent, f"for {vn} in {rng}:")
+            emit(indent + 1, f"if ({vn} & {esc_mask}) == {esc_mask} and _ij.escape_pressed():")
+            emit(indent + 2, "_jit_abort(_interp)")
+            emit_stmt(indent + 1, body, inner_ints, row_map, False)
+            emit(indent, "else:")
+            emit(indent + 1, f"{vn} = float({ei})")
+        if has_brk:
+            emit(indent, f"{vn} = float({vn})")
+
+    def emit_stmt(indent: int, node, int_vars: set[int], row_map: dict[int, str], in_bounds_px: bool) -> None:
+        tag = node[0]
+        if tag == "nop":
+            emit(indent, "pass")
+        elif tag == "block":
+            if not node[1]:
+                emit(indent, "pass")
+            else:
+                for st in node[1]:
+                    emit_stmt(indent, st, int_vars, row_map, in_bounds_px)
+        elif tag == "assign_stmt":
+            emit_assign_expr_stmt(indent, node[1], int_vars, row_map, in_bounds_px)
+        elif tag == "inc_stmt":
+            vn = sc_name[node[1]]
+            emit(indent, f"{vn} = {vn} + {node[2]!r}")
+        elif tag == "arr_assign":
+            _, addr, idx_node, op, rhs, pc = node
+            k = ar_idx[addr]
+            ic, i_int = emit_expr(idx_node, int_vars, row_map, in_bounds_px)
+            ti = new_tmp("_ai")
+            emit(indent, f"{ti} = {ic}" if i_int else f"{ti} = _cast_int({ic})")
+            emit(indent, f"if not (0 <= {ti} < _as{k}):")
+            emit(indent + 1, f"_al{k}, _as{k} = _arr_ensure(_interp, {pc}, _av{k}, {ti})")
+            rc, r_int = emit_expr(rhs, int_vars, row_map, in_bounds_px)
+            emit(indent, f"_el = _al{k}[{ti}]")
+            if op == _ASSIGN:
+                emit(indent, f"_el._value = float({rc})" if r_int else f"_el._value = {rc}")
+            elif op == mc.PLUS_EQUAL:
+                emit(indent, f"_el._value = _el._value + ({rc})")
+            elif op == mc.MINUS_EQUAL:
+                emit(indent, f"_el._value = _el._value - ({rc})")
+            elif op == mc.MUL_EQUAL:
+                emit(indent, f"_el._value = _el._value * ({rc})")
+            elif op == mc.DIV_EQUAL:
+                emit(indent, f"_el._value = _jdiv(_el._value, {rc})")
+            emit(indent, "_el._str = None")
+            emit(indent, "_el._array = None")
+        elif tag == "arr_inc_stmt":
+            _, addr, idx_node, step, pc = node
+            k = ar_idx[addr]
+            ic, i_int = emit_expr(idx_node, int_vars, row_map, in_bounds_px)
+            ix = ic if i_int else f"_cast_int({ic})"
+            emit(indent, f"_arr_inc(_interp, {pc}, _al{k}, {ix}, {step!r})")
+        elif tag == "var":
+            for addr, ae in node[1]:
+                if ae is not None:
+                    emit_assign_expr_stmt(indent, ae, int_vars, row_map, in_bounds_px)
+                else:
+                    vn = sc_name[addr]
+                    emit(indent, f"if {vn} is _UNDEF:")
+                    emit(indent + 1, f"{vn} = 0.0")
+        elif tag == "set_pixel":
+            _, args, _ = node
+            emit(indent, "_pix_dirty = True")
+            if len(args) == 2:
+                c1, _ = emit_expr(args[0], int_vars, row_map, in_bounds_px)
+                c2, _ = emit_expr(args[1], int_vars, row_map, in_bounds_px)
+                emit(indent, f"_sp_1(_mv, _w, _h, {pixel_mode}, {c1}, {c2})")
+            else:
+                cx, x_int = emit_expr(args[0], int_vars, row_map, in_bounds_px)
+                cy, y_int = emit_expr(args[1], int_vars, row_map, in_bounds_px)
+                cv, _ = emit_expr(args[2], int_vars, row_map, in_bounds_px)
+                if in_bounds_px and x_int and y_int:
+                    y_addr = args[1][1]
+                    row_expr = row_map.get(y_addr)
+                    idx_expr = f"{row_expr} + {cx}" if row_expr is not None else f"{cy} * _w + {cx}"
+                    if pixel_mode == 2:
+                        emit(indent, f"_mv[{idx_expr}] = {cv}")
+                    else:
+                        pv = new_tmp("_pv")
+                        emit(indent, f"{pv} = {cv}")
+                        emit(indent, f"_mv[{idx_expr}] = {clamp_expr(pv)}")
+                elif x_int and y_int:
+                    pv = new_tmp("_pv")
+                    emit(indent, f"{pv} = {cv}")
+                    emit(indent, f"if 0 <= {cx} < _w and 0 <= {cy} < _h:")
+                    emit(indent + 1, f"_mv[{cy} * _w + {cx}] = {clamp_expr(pv)}")
+                else:
+                    px = new_tmp("_px")
+                    py = new_tmp("_py")
+                    pv = new_tmp("_pv")
+                    emit(indent, f"{px} = _cast_int({cx})")
+                    emit(indent, f"{py} = _cast_int({cy})")
+                    emit(indent, f"{pv} = {cv}")
+                    emit(indent, f"if 0 <= {px} < _w and 0 <= {py} < _h:")
+                    emit(indent + 1, f"_mv[{py} * _w + {px}] = {clamp_expr(pv)}")
+        elif tag == "break":
+            emit(indent, "break")
+        elif tag == "continue":
+            emit(indent, "continue")
+        elif tag == "return":
+            if node[1] is None:
+                emit(indent, "_jit_return(_interp, 0.0)")
+            else:
+                rc, _ = emit_expr(node[1], int_vars, row_map, in_bounds_px)
+                emit(indent, f"_jit_return(_interp, {rc})")
+        elif tag == "if":
+            _, cond, cond_pc, then_s, else_s = node
+            cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
+            emit(indent, f"if {cc}:")
+            emit_stmt(indent + 1, then_s, int_vars, row_map, in_bounds_px)
+            if else_s is not None:
+                emit(indent, "else:")
+                emit_stmt(indent + 1, else_s, int_vars, row_map, in_bounds_px)
+        elif tag == "while":
+            _, cond, cond_pc, body = node
+            cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
+            # IJ1's `do_while` re-evaluates `get_boolean()` on `break` before skipping the body.
+            recheck_on_break = cond[0] != "bool_lit" and _jit_has_direct_break(body)
+            if recheck_on_break:
+                wb = new_tmp("_wb")
+                emit(indent, f"{wb} = True")
+            emit(indent, f"while {cc}:")
+            emit(indent + 1, "_ec = (_ec + 1) & 8191")
+            emit(indent + 1, "if not _ec and _ij.escape_pressed():")
+            emit(indent + 2, "_jit_abort(_interp)")
+            emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
+            if recheck_on_break:
+                emit(indent, "else:")
+                emit(indent + 1, f"{wb} = False")
+                cc2 = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
+                emit(indent, f"if {wb}:")
+                emit(indent + 1, cc2)
+        elif tag == "for":
+            _, inits, cond, cond_pc, incs, body = node
+            canon = try_canonical_for(inits, cond, incs, body)
+            if canon is not None:
+                iv, start_expr, cmp_op, lim_expr, step, has_brk, has_inner_loop = canon
+                vn = sc_name[iv]
+                rs = new_tmp("_rs")
+                rl = new_tmp("_rl")
+                si = new_tmp("_si")
+                ei = new_tmp("_ei")
+                sc_start, _ = emit_expr(start_expr, int_vars, row_map, in_bounds_px)
+                sc_lim, _ = emit_expr(lim_expr, int_vars, row_map, in_bounds_px)
+                emit(indent, f"{rs} = float({sc_start})")
+                emit(indent, f"{vn} = {rs}")
+                emit(indent, f"{rl} = float({sc_lim})")
+                emit(
+                    indent,
+                    f"if (-1073741824.0 < {rs} < 1073741824.0 and {rs} == int({rs}) "
+                    f"and not ({rs} == 0.0 and _copysign(1.0, {rs}) < 0.0) "
+                    f"and -1073741824.0 < {rl} < 1073741824.0):",
+                )
+                emit(indent + 1, f"{si} = int({rs})")
+                if cmp_op == "<":
+                    emit(indent + 1, f"{ei} = _ceil({rl})")
+                    emit(indent + 1, f"if {si} < {ei}:")
+                elif cmp_op == "<=":
+                    emit(indent + 1, f"{ei} = _floor({rl}) + 1")
+                    emit(indent + 1, f"if {si} < {ei}:")
+                elif cmp_op == ">":
+                    emit(indent + 1, f"{ei} = _floor({rl})")
+                    emit(indent + 1, f"if {si} > {ei}:")
+                else:  # >=
+                    emit(indent + 1, f"{ei} = _ceil({rl}) - 1")
+                    emit(indent + 1, f"if {si} > {ei}:")
+                emit_range_loop_body(
+                    indent + 2, iv, si, ei, step, body, has_brk, has_inner_loop, int_vars, row_map
+                )
+                emit(indent, "else:")
+                emit_general_for(
+                    indent + 1, inits, cond, cond_pc, incs, body,
+                    int_vars, row_map, in_bounds_px, skip_init=True,
+                )
+            else:
+                emit_general_for(
+                    indent, inits, cond, cond_pc, incs, body,
+                    int_vars, row_map, in_bounds_px, skip_init=False,
+                )
+
+    emit(0, "def _jit_loop(_interp, _ij, _s_in, _wvars, _avars, _plane, _mv, _w, _h):")
+    for i, addr in enumerate(plan.scalar_addrs):
+        emit(1, f"{sc_name[addr]} = _s_in[{i}]")
+    for k, addr in enumerate(plan.array_addrs):
+        emit(1, f"_av{k} = _avars[{k}]")
+        emit(1, f"_al{k} = _av{k}._array")
+        emit(1, f"_as{k} = _av{k}.get_array_size()")
+        if addr not in plan.array_write_addrs:
+            emit(1, f"_len{k} = len(_al{k})")
+    emit(1, "_ec = 0")
+    if plan.uses_set_pixel:
+        emit(1, "_pix_dirty = False")
+    emit(1, "try:")
+    emit_stmt(2, plan.ast, set(), {}, False)
+    emit(1, "finally:")
+    if not plan.scalar_write_order and not plan.uses_set_pixel:
+        emit(2, "pass")
+    else:
+        for wi, addr in enumerate(plan.scalar_write_order):
+            vn = sc_name[addr]
+            emit(2, f"if {vn} is not _UNDEF:")
+            emit(3, f"_lv = _wvars[{wi}]")
+            emit(3, "if _lv is not None:")
+            emit(4, f"_lv._value = float({vn})")
+            emit(3, "else:")
+            emit(4, f"_interp.push({addr}, float({vn}), None)")
+        if plan.uses_set_pixel:
+            emit(2, "if _pix_dirty:")
+            emit(3, "_interp.func.updateNeeded = True")
+
+    src = "\n".join(lines) + "\n"
+    ns = dict(_JIT_GLOBALS)
+    exec(compile(src, "<ijm-loop-jit>", "exec"), ns)
+    return ns["_jit_loop"]
+
+
+def _try_run_jit_loop(interp: Interpreter, loop_pc: int, is_for: bool) -> bool:
+    """Attempt to compile (cached per `(pgm, loop_pc)`) and execute a loop via Python bytecode.
+
+    Returns `True` if the loop ran via JIT (leaving `interp` state identical to the standard
+    interpreter), or `False` to fall back cleanly before executing iteration 0.
+    """
+    pgm = interp.pgm
+    if pgm is None:
+        return False
+    try:
+        cache = pgm._jit_cache
+    except AttributeError:
+        cache = {}
+        pgm._jit_cache = cache
+
+    plan = cache.get(loop_pc)
+    if plan is _JIT_UNSUPPORTED:
+        return False
+    if plan is None:
+        plan = _jit_parse_loop(pgm, loop_pc)
+        if plan is None:
+            cache[loop_pc] = _JIT_UNSUPPORTED
+            return False
+        cache[loop_pc] = plan
+
+    # Top-level `return` finishes the macro and validates string-only returns; delegate to interpreter.
+    if plan.has_return and not interp.inFunction:
+        return False
+
+    # Sync scope maps once before runtime pre-checks.
+    if (interp._idx_tos != interp.topOfStack
+            or interp._idx_sol != interp.startOfLocals
+            or interp._idx_tog != interp.topOfGlobals):
+        _sync_var_maps(interp)
+    lmap = interp._local_map
+    vmap = interp._var_map
+
+    # Pre-check scalar variables (no caller-frame shadowing, no string/array scalars,
+    # no undefined read-before-write).
+    s_in: list[object] = []
+    addr_to_lv: dict[int, Variable | None] = {}
+    for addr in plan.scalar_addrs:
+        lv = lmap.get(addr)
+        av = vmap.get(addr)
+        if lv is not av:
+            return False
+        if lv is None:
+            if addr in plan.scalar_read_before_def:
+                return False
+            s_in.append(_JIT_UNDEF)
+        else:
+            if lv._array is not None or lv._str is not None:
+                return False
+            s_in.append(float(lv._value))
+        addr_to_lv[addr] = lv
+
+    wvars = [addr_to_lv[addr] for addr in plan.scalar_write_order]
+
+    # Pre-check array variables (must exist, be arrays, and numeric-only if read).
+    avars: list[Variable] = []
+    for addr in plan.array_addrs:
+        lv = lmap.get(addr)
+        av = vmap.get(addr)
+        if lv is not av or lv is None or lv._array is None:
+            return False
+        arr = lv._array
+        if addr in plan.array_read_addrs:
+            for el in arr:
+                if el._str is not None or el._array is not None:
+                    return False
+        avars.append(lv)
+
+    # Pre-check pixel plane if the loop reads/writes pixels or queries image dimensions.
+    pixel_mode = -1
+    plane = None
+    mv = None
+    w = 0
+    h = 0
+    if plan.uses_pixels:
+        if interp.func is None or interp.func._default_ip is not None:
+            return False
+        import numpy as np
+
+        from pyfiji.ij1 import image_plus
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = WindowManager.temp_current_image
+        if imp is None:
+            imp = WindowManager.current_image
+        if imp is None:
+            return False
+        if imp.calibration.calibrated() or imp.planes.is_virtual():
+            return False
+        plane = imp.processor()
+        if plane.c_table is not None:
+            return False
+        pixels = plane.pixels
+        if (
+            pixels.ndim != 2
+            or not pixels.flags.c_contiguous
+            or not pixels.flags.writeable
+            or pixels.dtype.byteorder not in ("=", "|", "<" if sys.byteorder == "little" else ">")
+        ):
+            return False
+        img_type = plane.image_type
+        if img_type in (image_plus.GRAY8, image_plus.COLOR_256) and pixels.dtype == np.uint8:
+            pixel_mode = 0
+            mv = memoryview(pixels.reshape(-1))
+        elif img_type == image_plus.GRAY16 and pixels.dtype == np.uint16:
+            pixel_mode = 1
+            mv = memoryview(pixels.reshape(-1))
+        elif img_type == image_plus.GRAY32 and pixels.dtype == np.float32:
+            pixel_mode = 2
+            mv = memoryview(pixels.reshape(-1))
+        elif img_type == image_plus.COLOR_RGB and pixels.dtype == np.uint32:
+            pixel_mode = 4
+            mv = memoryview(pixels.view(np.int32).reshape(-1))
+        else:
+            return False
+        h, w = int(pixels.shape[0]), int(pixels.shape[1])
+
+    fn = plan.variants.get(pixel_mode)
+    if fn is None:
+        try:
+            fn = _jit_compile_variant(plan, pixel_mode)
+        except _JitBailout:
+            if mv is not None:
+                mv.release()
+            cache[loop_pc] = _JIT_UNSUPPORTED
+            return False
+        plan.variants[pixel_mode] = fn
+
+    from pyfiji.ij1.ij import IJ
+
+    save_loose_syntax = interp.looseSyntax
+    interp.looseSyntax = False
+    interp.loopDepth += 1
+    interp.inLoop = True
+    try:
+        fn(interp, IJ, s_in, wvars, avars, plane, mv, w, h)
+    finally:
+        if mv is not None:
+            mv.release()
+
+    interp.pc = plan.end_pc
+    if is_for:
+        interp.looseSyntax = save_loose_syntax
+    interp.loopDepth -= 1
+    if interp.loopDepth == 0:
+        interp.inLoop = False
+    return True

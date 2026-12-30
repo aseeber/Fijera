@@ -117,6 +117,8 @@ below, a named false test rather than a deleted branch, so the `interrupted` fie
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from pyfiji.ij1 import (
@@ -129,6 +131,11 @@ from pyfiji.ij1 import (
     prefs,
 )
 from pyfiji.ij1.image_processor import Plane
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `:57-63` — the four output types, and the first is *"overwrite current 8-bit image"*.
 BYTE_OVERWRITE, BYTE, SHORT, FLOAT = 0, 1, 2, 3
@@ -226,6 +233,9 @@ def _thread_interrupted():
     `test_an_interrupted_pass_abandons_the_row_and_the_output`.
     """
     return False
+
+
+_ORIG_THREAD_INTERRUPTED = _thread_interrupted
 
 
 class EDM:
@@ -610,6 +620,19 @@ class EDM:
 
         n_ticks = 2 * ((height - 1) // PROGRESS_INTERVAL + 1)
         ticks_done = 0
+
+        if (
+            _fijera_accel is not None
+            and os.environ.get("FIJERA_NO_ACCEL") != "1"
+            and _thread_interrupted is _ORIG_THREAD_INTERRUPTED
+            and values.dtype == np.uint8
+        ):
+            _fijera_accel.edm_float(
+                values, f_pixels, int(background_value), bool(edges_are_background)
+            )
+            for _ in range(n_ticks):
+                self._add_progress(progress_addendum)
+            return f_pixels
 
         bg_mask = values == background_value
         has_bg = bool(bg_mask.any())

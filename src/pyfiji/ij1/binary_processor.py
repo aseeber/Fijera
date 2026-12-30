@@ -39,7 +39,14 @@ passes as `0` (`:253`). Absent here for `edm.EDM.__init__`'s reason.
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `:19` — `static final int OUTLINE=0`. The only member of a switch with one case; ij1
 #: kept the shape of `ByteProcessor.filter`'s dispatch without keeping its arms.
@@ -244,6 +251,21 @@ def thin(pixels, pass_, table, foreground):
     interior — and `skeletonize2` has already painted the border background, so no border
     pixel is a deletion candidate and none is ever read as a foreground neighbour.
     """
+    bg = 255 - foreground
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and 0 <= bg <= 255
+    ):
+        src = np.ascontiguousarray(pixels, dtype=np.uint8)
+        height, width = src.shape
+        out = np.empty_like(src)
+        if height < 3 or width < 3:
+            np.copyto(out, src)
+            return out, 0
+        lut = np.ascontiguousarray(_thin_lut(table, pass_), dtype=np.uint8)
+        removed = int(_fijera_accel.binary_thin_pass(src, out, lut, int(bg)))
+        return out, removed
     out = np.array(pixels, dtype=np.uint8, copy=True)          # :205
     height, width = out.shape
     if height < 3 or width < 3:
@@ -344,6 +366,17 @@ def _skeletonize2(pixels, foreground):
     out[-1, :] = background                                    # :130
     height, width = out.shape
     if height < 3 or width < 3:
+        return out
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and 0 <= background <= 255
+    ):
+        _fijera_accel.binary_skeletonize_loop(
+            out, int(background),
+            _TABLE_LUTS[0], _TABLE_LUTS[1],
+            _TABLE2_LUTS[0], _TABLE2_LUTS[1],
+        )
         return out
     fg = out != background
     fg_u8 = fg.view(np.uint8)

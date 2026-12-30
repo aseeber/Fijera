@@ -75,11 +75,17 @@ WHAT IS NOT BUILT, AND SAYS SO
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
 
 from pyfiji.ij1.shortfall import NotTranscribed
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 # ---------------------------------------------------------------------------
 # The two BufferedImage types JpegWriter.java:48 and :52 can produce
@@ -282,6 +288,16 @@ def _derived(bits, vals) -> dict:
 
 
 _DERIVED = {tc_th: _derived(bits, vals) for tc_th, bits, vals in HUFFMAN_TABLES}
+
+_HUFF_FLAT = {}
+for _tc_th, _tbl in _DERIVED.items():
+    _sz = 12 if (_tc_th & 0xF0) == 0 else 256
+    _codes = np.zeros(_sz, dtype=np.uint32)
+    _sizes = np.zeros(_sz, dtype=np.uint8)
+    for _sym, (_c, _s) in _tbl.items():
+        _codes[_sym] = _c
+        _sizes[_sym] = _s
+    _HUFF_FLAT[_tc_th] = (_codes, _sizes)
 
 
 # ---------------------------------------------------------------------------
@@ -646,6 +662,7 @@ def write(bi: BufferedImage, quality: int, subsampling: str = YUV420) -> bytes:
     # of an odd-height image averages the final image row with itself.
     group_rows = _ceil_div(height, max_v) * max_v
 
+    use_accel = _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1"
     tables = [quant_table(quality, q) for q in quant_of]
     coefficients = []
     blocks_across = []
@@ -676,37 +693,51 @@ def write(bi: BufferedImage, quality: int, subsampling: str = YUV420) -> bytes:
 
         grid = samples.reshape(bh_, 8, bw_, 8).swapaxes(1, 2).reshape(bh_ * bw_, 8, 8)
         dct_blocks = _forward_dct(grid, tables[ci]).reshape(bh_, bw_, 64)
-        coefficients.append(dct_blocks[:, :, _NATURAL_ORDER_ARR].tolist())
+        if use_accel:
+            coefficients.append(np.ascontiguousarray(dct_blocks, dtype=np.int64))
+        else:
+            coefficients.append(dct_blocks[:, :, _NATURAL_ORDER_ARR].tolist())
 
-    bw = _BitWriter()
-    last_dc = [0] * len(planes)
-    zero_block = [0] * 64
-    for my in range(mcu_rows):
-        for mx in range(mcus_across):
-            for ci, (h_samp, v_samp) in enumerate(sampling):
-                dc_tbl = _DERIVED[huff_of[ci][0]]
-                ac_tbl = _DERIVED[huff_of[ci][1]]
-                comp_rows = coefficients[ci]
-                bd = blocks_down[ci]
-                ba = blocks_across[ci]
-                for by in range(v_samp):
-                    row = my * v_samp + by
-                    if row >= bd:
-                        for _ in range(h_samp):
-                            _encode_block(bw, zero_block, 0, dc_tbl, ac_tbl)
-                        continue
-                    comp_row = comp_rows[row]
-                    for bx in range(h_samp):
-                        col = mx * h_samp + bx
-                        if col < ba:
-                            last_dc[ci] = _encode_block(bw, comp_row[col], last_dc[ci],
-                                                        dc_tbl, ac_tbl)
-                        else:
-                            # `compress_data`'s dummy blocks: all-zero AC with the DC copied
-                            # from the block before, so the difference emitted is zero and the
-                            # predictor does not move.
-                            _encode_block(bw, zero_block, 0, dc_tbl, ac_tbl)
-    bw.flush()
+    if use_accel:
+        huff_args = tuple(
+            (_HUFF_FLAT[dc_id][0], _HUFF_FLAT[dc_id][1],
+             _HUFF_FLAT[ac_id][0], _HUFF_FLAT[ac_id][1])
+            for dc_id, ac_id in huff_of
+        )
+        scan_bytes = _fijera_accel.jpeg_encode_scan(
+            coefficients, sampling, huff_args, mcu_rows, mcus_across
+        )
+    else:
+        bw = _BitWriter()
+        last_dc = [0] * len(planes)
+        zero_block = [0] * 64
+        for my in range(mcu_rows):
+            for mx in range(mcus_across):
+                for ci, (h_samp, v_samp) in enumerate(sampling):
+                    dc_tbl = _DERIVED[huff_of[ci][0]]
+                    ac_tbl = _DERIVED[huff_of[ci][1]]
+                    comp_rows = coefficients[ci]
+                    bd = blocks_down[ci]
+                    ba = blocks_across[ci]
+                    for by in range(v_samp):
+                        row = my * v_samp + by
+                        if row >= bd:
+                            for _ in range(h_samp):
+                                _encode_block(bw, zero_block, 0, dc_tbl, ac_tbl)
+                            continue
+                        comp_row = comp_rows[row]
+                        for bx in range(h_samp):
+                            col = mx * h_samp + bx
+                            if col < ba:
+                                last_dc[ci] = _encode_block(bw, comp_row[col], last_dc[ci],
+                                                            dc_tbl, ac_tbl)
+                            else:
+                                # `compress_data`'s dummy blocks: all-zero AC with the DC copied
+                                # from the block before, so the difference emitted is zero and the
+                                # predictor does not move.
+                                _encode_block(bw, zero_block, 0, dc_tbl, ac_tbl)
+        bw.flush()
+        scan_bytes = bw.out
 
     sof = bytes([8]) + height.to_bytes(2, "big") + width.to_bytes(2, "big")
     sof += bytes([len(planes)])
@@ -728,6 +759,6 @@ def write(bi: BufferedImage, quality: int, subsampling: str = YUV420) -> bytes:
         if any(tc_th in pair for pair in huff_of):                 # one DHT per table
             out += _segment(0xC4, bytes([tc_th]) + bytes(bits) + bytes(vals))
     out += _segment(0xDA, sos)                                     # SOS
-    out += bw.out
+    out += scan_bytes
     out += b"\xff\xd9"                                             # EOI
     return bytes(out)

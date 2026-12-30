@@ -135,12 +135,18 @@ WHAT IS NOT HERE
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, NO_THRESHOLD
 from pyfiji.ij1.shortfall import NotTranscribed as _CommandNotTranscribed
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: `Double.MAX_VALUE`, `makeGaussianKernel`'s seed for the edge-correction slope
 #: (`:527`). A sentinel rather than a bound: the first candidate always beats it.
@@ -454,6 +460,25 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
     """
     n_lines, length = inp.shape                                     # :450
     kern, kern_sum = kernel                                         # :453, :456
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and inp.dtype == np.float32
+        and out.dtype == np.float32
+        and inp.ndim == 2
+        and out.ndim == 2
+        and inp.strides[0] % 4 == 0
+        and inp.strides[1] % 4 == 0
+        and out.strides[0] % 4 == 0
+        and out.strides[1] % 4 == 0
+    ):
+        _fijera_accel.gaussian_blur_lines(
+            inp, out,
+            np.ascontiguousarray(kern, dtype=np.float32),
+            np.ascontiguousarray(kern_sum, dtype=np.float32),
+            int(write_from), int(write_to),
+        )
+        return
     kern0 = kern[0]                                                 # :454
     k_radius = len(kern)                                            # :457
     first_part = k_radius if k_radius < length else length          # :458

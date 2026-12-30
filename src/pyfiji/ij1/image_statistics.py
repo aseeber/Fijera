@@ -144,6 +144,7 @@ NOT TRANSCRIBED, each named rather than dropped
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
@@ -162,6 +163,11 @@ from pyfiji.ij1.measurements import (
     SHAPE_DESCRIPTORS,
     SKEWNESS,
 )
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 #: **The base class and not a subclass of it** — `rank_filters`' ruling, for its reason:
 #: `tests/test_refusal_hierarchy.py` keeps a closed list of the modules that narrow the
@@ -391,18 +397,29 @@ class ImageStatistics:
         whatever its pixels are.
         """
         h = self.histogram
-        total = 0
-        acc = 0.0
-        acc2 = 0.0
-        max_count = 0
-        for i in range(min_threshold, max_threshold + 1):
-            count = int(h[i])
-            total += count
-            acc += float(i) * count                     # :126
-            acc2 += (float(i) * float(i)) * count       # :128
-            if count > max_count:                       # :129-132
-                max_count = count
-                self.mode = i
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            total, acc, acc2, _i_acc, max_count, mode_bin = (
+                _fijera_accel.stats_histogram_ordered(
+                    np.ascontiguousarray(h, dtype=np.int64),
+                    int(min_threshold), int(max_threshold),
+                    None, None, 0.0, 0, False,
+                )
+            )
+            if max_count > 0:
+                self.mode = mode_bin
+        else:
+            total = 0
+            acc = 0.0
+            acc2 = 0.0
+            max_count = 0
+            for i in range(min_threshold, max_threshold + 1):
+                count = int(h[i])
+                total += count
+                acc += float(i) * count                     # :126
+                acc2 += (float(i) * float(i)) * count       # :128
+                if count > max_count:                       # :129-132
+                    max_count = count
+                    self.mode = i
         self.long_pixel_count = total
         self.max_count = max_count
         self.pixel_count = total                        # :134
@@ -418,22 +435,36 @@ class ImageStatistics:
                                    c_table) -> None:
         """`ByteStatistics.getCalibratedStatistics`, `ByteStatistics.java:58-86`."""
         h = self.histogram
-        total = 0
-        acc = 0.0
-        acc2 = 0.0
-        i_acc = 0.0
-        max_count = 0
-        for i in range(min_threshold, max_threshold + 1):  # :65
-            count = int(h[i])                              # :66
-            value = float(c_table[i])                      # :67
-            if count > 0 and not math.isnan(value):        # :68
-                total += count                             # :69
-                acc += value * count                       # :70
-                i_acc += float(i) * count                  # :71
-                acc2 += (value * value) * count            # :72
-                if count > max_count:                      # :73-76
-                    max_count = count
-                    self.mode = i
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            ct_arr = np.ascontiguousarray(c_table)
+            if ct_arr.dtype not in (np.float32, np.float64):
+                ct_arr = ct_arr.astype(np.float64)
+            total, acc, acc2, i_acc, max_count, mode_bin = (
+                _fijera_accel.stats_histogram_ordered(
+                    np.ascontiguousarray(h, dtype=np.int64),
+                    int(min_threshold), int(max_threshold),
+                    ct_arr, None, 0.0, 0, True,
+                )
+            )
+            if max_count > 0:
+                self.mode = mode_bin
+        else:
+            total = 0
+            acc = 0.0
+            acc2 = 0.0
+            i_acc = 0.0
+            max_count = 0
+            for i in range(min_threshold, max_threshold + 1):  # :65
+                count = int(h[i])                              # :66
+                value = float(c_table[i])                      # :67
+                if count > 0 and not math.isnan(value):        # :68
+                    total += count                             # :69
+                    acc += value * count                       # :70
+                    i_acc += float(i) * count                  # :71
+                    acc2 += (value * value) * count            # :72
+                    if count > max_count:                      # :73-76
+                        max_count = count
+                        self.mode = i
         self.pixel_count = total
         self.long_pixel_count = total
         self.max_count = max_count
@@ -810,47 +841,63 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     # computed in one vectorised cast instead of one `java_int` call per bin: with
     # 65,536 bins that call was ~93% of a ContrastEnhancer pass.
     if hi_i >= lo_i:
-        sub = np.asarray(hist)[lo_i:hi_i + 1]
-        if c_table is None or np.all(np.isfinite(np.asarray(c_table[lo_i:hi_i + 1],
-                                                             dtype=np.float64))):
-            visit = np.flatnonzero(sub)
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            ct_arr = None
+            if c_table is not None:
+                ct_arr = np.ascontiguousarray(c_table)
+                if ct_arr.dtype not in (np.float32, np.float64):
+                    ct_arr = ct_arr.astype(np.float64)
+            total, acc, acc2, _i_acc, local_max_count, mode_bin = (
+                _fijera_accel.stats_histogram_ordered(
+                    np.ascontiguousarray(hist, dtype=np.int64),
+                    int(lo_i), int(hi_i), ct_arr,
+                    st.histogram, float(scale), int(h_min), False,
+                )
+            )
+            if local_max_count > 0:
+                st.dmode = float(mode_bin)
         else:
-            visit = np.arange(sub.size)
-        bins = visit + lo_i
-        with np.errstate(invalid="ignore", over="ignore"):
-            indices = float_processor.java_int(scale * (bins - h_min))    # :111
-        indices = np.where(indices >= st.n_bins, st.n_bins - 1, indices)  # :112-113
-        counts = sub[visit]
-        np.add.at(st.histogram, indices, counts)                          # :114
-        used_exact_int = False
-        if c_table is None and counts.size > 0:
-            total_i = int(counts.sum())
-            if total_i < (1 << 31):
-                bins_i64 = bins.astype(np.int64, copy=False)
-                cnt_i64 = counts.astype(np.int64, copy=False)
-                max_b = int(bins_i64[-1])
-                if max_b * max_b * total_i < (1 << 53):
-                    acc_i = int(np.dot(bins_i64, cnt_i64))
-                    acc2_i = int(np.dot(bins_i64 * bins_i64, cnt_i64))
-                    if acc2_i < (1 << 53):
-                        best_pos = int(np.argmax(counts))
-                        local_max_count = int(counts[best_pos])
-                        st.dmode = float(int(bins[best_pos]))
-                        total = total_i
-                        acc = float(acc_i)
-                        acc2 = float(acc2_i)
-                        used_exact_int = True
-        if not used_exact_int:
-            for i, count in zip(bins, counts, strict=True):
-                i = int(i)
-                count = int(count)
-                if count > local_max_count:                  # :103-106
-                    local_max_count = count
-                    st.dmode = float(i)
-                total += count
-                value = float(i) if c_table is None else float(c_table[i])    # :108
-                acc += value * count                                          # :109
-                acc2 += (value * value) * count                               # :110
+            sub = np.asarray(hist)[lo_i:hi_i + 1]
+            if c_table is None or np.all(np.isfinite(np.asarray(c_table[lo_i:hi_i + 1],
+                                                                 dtype=np.float64))):
+                visit = np.flatnonzero(sub)
+            else:
+                visit = np.arange(sub.size)
+            bins = visit + lo_i
+            with np.errstate(invalid="ignore", over="ignore"):
+                indices = float_processor.java_int(scale * (bins - h_min))    # :111
+            indices = np.where(indices >= st.n_bins, st.n_bins - 1, indices)  # :112-113
+            counts = sub[visit]
+            np.add.at(st.histogram, indices, counts)                          # :114
+            used_exact_int = False
+            if c_table is None and counts.size > 0:
+                total_i = int(counts.sum())
+                if total_i < (1 << 31):
+                    bins_i64 = bins.astype(np.int64, copy=False)
+                    cnt_i64 = counts.astype(np.int64, copy=False)
+                    max_b = int(bins_i64[-1])
+                    if max_b * max_b * total_i < (1 << 53):
+                        acc_i = int(np.dot(bins_i64, cnt_i64))
+                        acc2_i = int(np.dot(bins_i64 * bins_i64, cnt_i64))
+                        if acc2_i < (1 << 53):
+                            best_pos = int(np.argmax(counts))
+                            local_max_count = int(counts[best_pos])
+                            st.dmode = float(int(bins[best_pos]))
+                            total = total_i
+                            acc = float(acc_i)
+                            acc2 = float(acc2_i)
+                            used_exact_int = True
+            if not used_exact_int:
+                for i, count in zip(bins, counts, strict=True):
+                    i = int(i)
+                    count = int(count)
+                    if count > local_max_count:                  # :103-106
+                        local_max_count = count
+                        st.dmode = float(i)
+                    total += count
+                    value = float(i) if c_table is None else float(c_table[i])    # :108
+                    acc += value * count                                          # :109
+                    acc2 += (value * value) * count                               # :110
     st.pixel_count = total
     st.long_pixel_count = total
     st.area = total * st.pw * st.ph                      # :116
@@ -1657,18 +1704,29 @@ def _raw_statistics_long(st: ImageStatistics, min_threshold: int,
     twin does.
     """
     h = st.long_histogram
-    total = 0
-    acc = 0.0
-    acc2 = 0.0
-    max_count = 0
-    for i in range(min_threshold, max_threshold + 1):
-        count = int(h[i])
-        total += count
-        acc += float(i) * count
-        acc2 += (float(i) * float(i)) * count
-        if count > max_count:                            # :217-220
-            max_count = count
-            st.mode = i
+    if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+        total, acc, acc2, _i_acc, max_count, mode_bin = (
+            _fijera_accel.stats_histogram_ordered(
+                np.ascontiguousarray(h, dtype=np.int64),
+                int(min_threshold), int(max_threshold),
+                None, None, 0.0, 0, False,
+            )
+        )
+        if max_count > 0:
+            st.mode = mode_bin
+    else:
+        total = 0
+        acc = 0.0
+        acc2 = 0.0
+        max_count = 0
+        for i in range(min_threshold, max_threshold + 1):
+            count = int(h[i])
+            total += count
+            acc += float(i) * count
+            acc2 += (float(i) * float(i)) * count
+            if count > max_count:                            # :217-220
+                max_count = count
+                st.mode = i
     st.max_count = max_count
     st.long_pixel_count = total
     st.pixel_count = total
@@ -1747,18 +1805,26 @@ def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
     acc = 0.0
     acc2 = 0.0
     st.max_count = 0                                     # :307
-    span = hist16[lo_i:hi_i + 1] if lo_i <= hi_i else hist16[:0]
-    nz = np.flatnonzero(span)
-    if nz.size:                                          # :308-318
-        counts = span[nz]                                # zero bins add +0.0 / +0: skipped
-        counts_f = counts.astype(np.float64)
-        vals = (nz + lo_i).astype(np.float64)
-        total = int(counts.sum())
-        # sequential left-to-right float64 sums, as Java's loop (np.sum is pairwise)
-        acc = float(np.add.accumulate(vals * counts_f)[-1])
-        acc2 = float(np.add.accumulate((vals * vals) * counts_f)[-1])
-        idx = np.minimum((scale * (vals - h_min)).astype(np.int64), st.n_bins - 1)
-        np.add.at(st.long_histogram, idx, counts)
+    if lo_i <= hi_i:
+        if _fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            total, acc, acc2, _i_acc, _mc, _mb = _fijera_accel.stats_histogram_ordered(
+                np.ascontiguousarray(hist16, dtype=np.int64),
+                int(lo_i), int(hi_i), None,
+                st.long_histogram, float(scale), int(h_min), False,
+            )
+        else:
+            span = hist16[lo_i:hi_i + 1]
+            nz = np.flatnonzero(span)
+            if nz.size:                                          # :308-318
+                counts = span[nz]                                # zero bins add +0.0 / +0: skipped
+                counts_f = counts.astype(np.float64)
+                vals = (nz + lo_i).astype(np.float64)
+                total = int(counts.sum())
+                # sequential left-to-right float64 sums, as Java's loop (np.sum is pairwise)
+                acc = float(np.add.accumulate(vals * counts_f)[-1])
+                acc2 = float(np.add.accumulate((vals * vals) * counts_f)[-1])
+                idx = np.minimum((scale * (vals - h_min)).astype(np.int64), st.n_bins - 1)
+                np.add.at(st.long_histogram, idx, counts)
     _copy_histogram(st, st.n_bins)                       # :319
     st.pixel_count = total                               # :320
     st.long_pixel_count = total

@@ -40,6 +40,7 @@ lines `docs/wayfinder/image-calculator.md` §1 is about.
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -47,6 +48,11 @@ import numpy as np
 
 from pyfiji.ij1 import image_plus, shortfall
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+
+try:
+    import fijera_accel as _fijera_accel
+except ImportError:
+    _fijera_accel = None
 
 
 @dataclass(frozen=True)
@@ -1749,6 +1755,9 @@ def _gather_samples(plane: Plane) -> np.ndarray:
     return plane.pixels.astype(np.float64)
 
 
+_ORIG_GATHER_SAMPLES = _gather_samples
+
+
 def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
                                     background: float) -> np.ndarray:
     """`getBilinearInterpolatedPixel(double,double)`, ImageProcessor.java:2050-2059.
@@ -1830,9 +1839,48 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
     `background` is the edge arm's, and the three grey `rotate` arms do not all set it — see
     `rotate`'s third section, which is the one asymmetry between them.
     """
+    low = _BICUBIC_EDGE_LOW
+    if (
+        _fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and low == 0
+        and plane.width >= 4
+        and plane.height >= 4
+        and plane.image_type != COLOR_RGB
+    ):
+        xs_arr = np.asarray(xs, dtype=np.float64)
+        ys_arr = np.asarray(ys, dtype=np.float64)
+        out_shape = np.broadcast(xs_arr, ys_arr).shape
+        values = _gather_samples(plane)
+        src_c = np.ascontiguousarray(values, dtype=np.float64)
+        raw_c = (
+            None if _gather_samples is _ORIG_GATHER_SAMPLES
+            else np.ascontiguousarray(plane.pixels, dtype=np.float64)
+        )
+        is_f32 = plane.image_type == GRAY32
+        if (
+            xs_arr.ndim == 2 and ys_arr.ndim == 2
+            and xs_arr.shape[0] == 1 and ys_arr.shape[1] == 1
+        ):
+            out_arr = np.empty((ys_arr.shape[0], xs_arr.shape[1]), dtype=np.float64)
+            _fijera_accel.bicubic_resample(
+                src_c, raw_c, is_f32,
+                np.ascontiguousarray(xs_arr.ravel(), dtype=np.float64),
+                np.ascontiguousarray(ys_arr.ravel(), dtype=np.float64),
+                out_arr, float(background), float(CUBIC_A), True,
+            )
+            return out_arr
+        if xs_arr.shape == out_shape and ys_arr.shape == out_shape:
+            out_arr = np.empty(out_shape, dtype=np.float64)
+            _fijera_accel.bicubic_resample(
+                src_c, raw_c, is_f32,
+                np.ascontiguousarray(xs_arr, dtype=np.float64),
+                np.ascontiguousarray(ys_arr, dtype=np.float64),
+                out_arr, float(background), float(CUBIC_A), False,
+            )
+            return out_arr
     u0 = np.floor(xs).astype(np.int64)                          # :2033
     v0 = np.floor(ys).astype(np.int64)                          # :2034
-    low = _BICUBIC_EDGE_LOW
     edge = ((u0 <= low) | (u0 >= plane.width - 2)               # :2035
             | (v0 <= low) | (v0 >= plane.height - 2))
     if plane.width < 4 or plane.height < 4 or edge.all():
