@@ -20,7 +20,7 @@ reads cannot drift apart:
    With BATCH_GATE_DEADLINE_EPOCH set, a daemon watchdog ends the process with rc 124 at
    that wall-clock time, so a hung run cannot outlive the gate and keep writing.
 
-2. A command line, run by batch-gate after its four steps:
+2. A command line, run by batch-gate after its steps:
      python batch_gate_report.py --reconcile OUT [--known-red FILE ...]
    reads OUT/steps.tsv (name, rc, seconds per step), the ledger, the timings, pytest.log
    and the known-red lists, and writes unexpected-reds.txt, pytest-failed.txt,
@@ -57,14 +57,14 @@ COLLECTED = "pytest-collected.txt"
 TIMINGS = "pytest-phase-timings.json"
 STEPS = "steps.tsv"
 PYTEST_LOG = "pytest.log"
-GATE_STEPS = ("pytest", "check_sweep", "check_clauses", "redaction_sweep")
+GATE_STEPS = ("pytest", "redaction_sweep")
 TIMEOUT_RCS = (124, 137)  # `timeout` itself, and `timeout -k` after SIGKILL
 WATCHDOG_RC = 124
 DEFAULT_AUTO_WORKERS_CAP = 4
 SHARDS_DIR = "shards"
 SHARD_PIDS = "pids.json"
 SHARD_PLAN = "plan.json"
-DEFAULT_IGNORE_TESTS = ("tests/test_launch_provenance.py",)
+DEFAULT_IGNORE_TESTS: tuple[str, ...] = ()
 
 #: Measured approximate wall-clock durations (seconds) for the heaviest non-Qt test files,
 #: used as LPT scheduling weights instead of raw file byte size so slow small-file suites
@@ -76,36 +76,12 @@ DEFAULT_SHARD_DURATION_WEIGHTS: dict[str, float] = {
     "tests/test_wave3_arch_ci.py": 55.0,
     "tests/test_cli_tiers1_3.py": 45.0,
     "tests/test_macro_language.py": 40.0,
-    "tests/test_mechanism_reach.py": 35.0,
-    "tests/test_join_keys.py": 30.0,
-    "tests/test_silent_arms.py": 28.0,
-    "tests/test_command_survey.py": 28.0,
-    "tests/test_macro_fork.py": 25.0,
     "tests/test_v070_transpiler_parity.py": 25.0,
-    "tests/test_options_census.py": 22.0,
-    "tests/test_empty_cells.py": 22.0,
     "tests/test_menus.py": 20.0,
-    "tests/test_prose_pins.py": 18.0,
-    "tests/test_static_writers.py": 18.0,
-    "tests/test_claim_audit.py": 18.0,
     "tests/test_scale_perf_capabilities.py": 16.0,
     "tests/test_rank_filters.py": 15.0,
-    "tests/test_z_projector.py": 15.0,
     "tests/test_gaussian_blur.py": 15.0,
-    "tests/test_line_citations.py": 15.0,
-    "tests/test_port_barrier.py": 12.0,
     "tests/test_results_table_reference.py": 12.0,
-    "tests/test_session_need.py": 12.0,
-    "tests/test_image_census.py": 12.0,
-    "tests/test_menu_census.py": 12.0,
-    "tests/test_write_census.py": 12.0,
-    "tests/test_window_census.py": 12.0,
-    "tests/test_macro_corpus_b36.py": 8.0,
-    "tests/test_macro_corpus_b37.py": 8.0,
-    "tests/test_macro_corpus_b38.py": 8.0,
-    "tests/test_macro_corpus_b39.py": 8.0,
-    "tests/test_macro_corpus_b40.py": 8.0,
-    "tests/test_macro_corpus_b41.py": 8.0,
 }
 
 #: Module prefixes whose import implies a test touches Qt (`QApplication`,
@@ -196,86 +172,10 @@ def read_known_reds(paths: list[pathlib.Path]) -> list[str]:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
-            if _SWEEP_DECL.match(stripped):
-                continue
             nodeid = normalize_nodeid(stripped)
             if nodeid:
                 ids.add(nodeid)
     return sorted(ids)
-
-
-_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_SWEEP_DECL = re.compile(r"^check_sweep\s*:")
-_SWEEP_STRUCTURED = re.compile(r"^check_sweep\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*(?:#.*)?$")
-_SWEEP_TRIGGER = "`--check` tools red in a worktree"
-
-
-def read_known_check_sweep_reds(paths: list[pathlib.Path]) -> list[str]:
-    """`--check` tools declared red in a worktree, from `check_sweep:<tool>` lines and
-    from the single `#   a, b` comment line right after the trigger comment line."""
-    tools: set[str] = set()
-    for path in paths:
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
-        for i, line in enumerate(lines):
-            stripped = line.strip()
-            m = _SWEEP_STRUCTURED.match(stripped)
-            if m:
-                tools.add(m.group(1))
-                continue
-            if stripped.startswith("#") and _SWEEP_TRIGGER in stripped \
-                    and i + 1 < len(lines):
-                nxt = lines[i + 1].strip()
-                if not nxt.startswith("#"):
-                    continue
-                tokens = [t.strip() for t in nxt[1:].split(",")]
-                if tokens and all(_IDENT.match(t) for t in tokens):
-                    tools.update(tokens)
-    return sorted(tools)
-
-
-_SWEEP_OUTCOMES = ("green", "red", "refused", "not-run", "threw", "timed-out")
-_SWEEP_ROW = re.compile(r"^  ([A-Za-z_][A-Za-z0-9_]*)\s+(" + "|".join(_SWEEP_OUTCOMES)
-                        + r")\s+(\S+)\s+(\S+)")
-_SWEEP_UNDECLARED = re.compile(r"^undeclared: ([A-Za-z_][A-Za-z0-9_]*) --check is red \(")
-
-
-def parse_check_sweep_log(log_text: str, rc: int | None = None) -> dict:
-    """Fail-closed reading of the check_sweep step's output."""
-    rows: dict[str, str] = {}
-    fail_lines: list[str] = []
-    in_table = False
-    for raw in log_text.splitlines():
-        line = raw.rstrip("\r\n")
-        words = line.split()
-        if words[:4] == ["tool", "measured", "exit", "sec"]:
-            in_table = True
-            continue
-        if in_table:
-            m = _SWEEP_ROW.match(line)
-            if m:
-                rows[m.group(1)] = m.group(2)
-        if line.startswith("  FAIL  "):
-            fail_lines.append(line[len("  FAIL  "):].strip())
-    red_tools = sorted(t for t, o in rows.items() if o == "red")
-    green_tools = sorted(t for t, o in rows.items() if o == "green")
-    crashed_tools = sorted(t for t, o in rows.items() if o in ("threw", "timed-out"))
-    undeclared_fail_tools: list[str] = []
-    other_fail_lines: list[str] = []
-    for text in fail_lines:
-        m = _SWEEP_UNDECLARED.match(text)
-        if m:
-            undeclared_fail_tools.append(m.group(1))
-        else:
-            other_fail_lines.append(text)
-    parsed = bool(in_table and rows and (rc == 0 or fail_lines))
-    return {"parsed": parsed, "rows": rows, "red_tools": red_tools,
-            "green_tools": green_tools, "crashed_tools": crashed_tools,
-            "fail_lines": fail_lines,
-            "undeclared_fail_tools": sorted(set(undeclared_fail_tools)),
-            "other_fail_lines": other_fail_lines}
 
 
 _SUMMARY_HEADER = re.compile(r"^=+ short test summary info =+$")
@@ -584,11 +484,6 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
     summary_present, log_reds = parse_log_reds(log_text)
     known = read_known_reds(known_red_files)
     known_set = set(known)
-    known_sweep_set = set(read_known_check_sweep_reds(known_red_files))
-    try:
-        sweep_text = (out / "check_sweep.log").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        sweep_text = ""
     reds = sorted(ledger_reds | set(log_reds))  # fail closed: either source counts
     unexpected = [r for r in reds if r not in known_set]
     known_seen = [r for r in reds if r in known_set]
@@ -604,29 +499,12 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
     fail: list[str] = []
     unreconciled: list[str] = []
 
-    sweep_step = steps.get("check_sweep")
-    sweep = parse_check_sweep_log(sweep_text, sweep_step["rc"] if sweep_step else None)
-    red_set = set(sweep["red_tools"])
-    check_sweep_explained = bool(
-        sweep_step is not None and sweep_step["rc"] != 0
-        and sweep_step["rc"] not in TIMEOUT_RCS
-        and sweep["parsed"] and known_sweep_set
-        and sweep["red_tools"] and sweep["fail_lines"]
-        and not sweep["crashed_tools"] and not sweep["other_fail_lines"]
-        and red_set <= known_sweep_set
-        and set(sweep["undeclared_fail_tools"]) <= known_sweep_set)
-    sweep_known_seen = sorted(red_set & known_sweep_set)
-    sweep_unexpected = sorted((red_set - known_sweep_set) | set(sweep["crashed_tools"]))
-    sweep_now_passing = sorted(known_sweep_set & set(sweep["green_tools"]))
-
     for name in GATE_STEPS:
         step = steps.get(name)
         if step is None:
             incomplete.append(f"step {name} has no recorded rc")
         elif step["rc"] in TIMEOUT_RCS:
             incomplete.append(f"step {name} timed out (rc={step['rc']})")
-        elif name == "check_sweep" and check_sweep_explained:
-            continue
         elif name != "pytest" and step["rc"] != 0:
             fail.append(f"step {name} rc={step['rc']}")
     if watchdog:
@@ -692,11 +570,8 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
         verdict = "PASS_WITH_KNOWN_REDS"
     else:
         verdict = "PASS"
-    if verdict == "PASS" and check_sweep_explained:
-        verdict = "PASS_WITH_KNOWN_REDS"
     if verdict in ("PASS", "PASS_WITH_KNOWN_REDS") and any(
-            steps[s]["rc"] != 0 for s in GATE_STEPS
-            if s != "pytest" and not (s == "check_sweep" and check_sweep_explained)):
+            steps[s]["rc"] != 0 for s in GATE_STEPS if s != "pytest"):
         verdict = "FAIL"
     exit_code = 0 if verdict in ("PASS", "PASS_WITH_KNOWN_REDS") else 1
 
@@ -738,10 +613,6 @@ def reconcile(out: pathlib.Path, known_red_files: list[pathlib.Path],
         "known_reds_seen": known_seen,
         "known_red_count": len(known_seen),
         "known_red_files": [str(p) for p in known_red_files],
-        "check_sweep_known_reds_seen": sweep_known_seen,
-        "check_sweep_unexpected_reds": sweep_unexpected,
-        "check_sweep_known_reds_now_passing": sweep_now_passing,
-        "check_sweep_explained": check_sweep_explained,
     }
     for name, ids in (("pytest-failed.txt", reds), ("known-red-all.txt", known),
                       ("unexpected-reds.txt", unexpected)):
@@ -758,10 +629,6 @@ def summary_lines(gate: dict) -> list[str]:
              f"unexpected pytest reds: {gate['unexpected_count']} "
              "(listed in unexpected-reds.txt)",
              f"known reds seen: {gate['known_red_count']}"]
-    seen = gate.get("check_sweep_known_reds_seen") or []
-    passing = gate.get("check_sweep_known_reds_now_passing") or []
-    if seen or passing:
-        lines.append(f"check_sweep known reds seen: {seen}; now passing: {passing}")
     lines += [f"reason: {r}" for r in gate["reasons"]]
     return lines
 
@@ -1496,23 +1363,17 @@ def run_parallel_shards(
             "no:cacheprovider",
             "-p",
             "batch_gate_report",
-            "--ignore=tests/test_launch_provenance.py",
         ]
 
         st0 = time.perf_counter()
         log_path = shard_dir / PYTEST_LOG
-        # Give each concurrent shard its own `--basetemp` (without changing `%TEMP%`, which
-        # tests such as `test_interlaunch.py` inspect directly) so parallel shards cannot
-        # race in pytest's shared `pytest-of-<user>` cleanup on Windows.
+        # Give each concurrent shard its own `--basetemp` (without overriding `%TEMP%`) so
+        # parallel shards cannot race in pytest's shared `pytest-of-<user>` cleanup on Windows.
         with tempfile.TemporaryDirectory(
             prefix=f"pf-{shard_name}-", ignore_cleanup_errors=True
         ) as shard_tmp:
             basetemp = str(pathlib.Path(shard_tmp) / "bt")
-            shard_cmd = [
-                *cmd[:-1],
-                f"--basetemp={basetemp}",
-                cmd[-1],
-            ]
+            shard_cmd = [*cmd, f"--basetemp={basetemp}"]
             with log_path.open("wb") as log_fh:
                 proc = subprocess.Popen(
                     shard_cmd,

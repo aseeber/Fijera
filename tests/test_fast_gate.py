@@ -25,8 +25,8 @@ def test_markers_slow_and_fiji_live_are_registered(pytestconfig):
     assert "fiji_live:" in markers
 
 
-def test_live_fiji_retake_test_is_skipped_when_env_unset():
-    """`test_launch_provenance.py`'s live-Fiji test must skip cleanly without PYFIJI_LIVE_FIJI=1."""
+def test_live_fiji_test_is_skipped_when_env_unset():
+    """`fiji_live`-marked tests must skip cleanly without PYFIJI_LIVE_FIJI=1."""
     env = {k: v for k, v in os.environ.items() if k != "PYFIJI_LIVE_FIJI"}
     env["PYTHONPATH"] = str(REPO / "src")
     proc = subprocess.run(
@@ -38,9 +38,9 @@ def test_live_fiji_retake_test_is_skipped_when_env_unset():
             "-p",
             "no:cacheprovider",
             "-rs",
-            "tests/test_launch_provenance.py",
+            "tests/test_ij_conformance.py",
             "-k",
-            "test_the_re_take_still_reproduces_every_technique_free_table",
+            "test_live_canaries_and_one_spec",
         ],
         cwd=str(REPO),
         env=env,
@@ -62,7 +62,8 @@ def test_fast_gate_script_exists_uses_lf_and_parses_cleanly():
     assert text.startswith("#!/usr/bin/env bash\n")
     assert "workflows/run.py" in text
     assert "workflows/validate_scoreboard.py" in text
-    assert "tests/test_provenance.py" in text
+    assert "tests/test_plugins.py" in text
+    assert "tests/test_fast_gate.py" in text
 
     # Prefer a real `bash -n`. Git Bash cannot start in some restricted environments
     # (msys-2.0 dies with `NtCreateDirectoryObject ... 0xC0000022` before reading the file), which

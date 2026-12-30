@@ -25,10 +25,9 @@ hand-back conditions decide when you stop early.
 5. **Prove.** Run the brief's acceptance commands and the test files of the modules you
    touched, and stop there: the full suite runs once, at the batch close. Done when all pass
    and `git status --short` lists only write-set files. **Never run `pytest` without naming
-   test files, and never run `tools/check_sweep.py` or `tools/check_clauses.py`**: each takes
-   30 to 90 minutes, and in the 2026-11-12 pilot one such run cost a brief 65 of its 80
-   minutes. Tests listed in `$MAIN/scripts/exec/worktree-known-red.txt` are red in any fresh
-   worktree; their failing is not yours.
+   test files**: a full-suite run takes 15 to 90 minutes, and in the 2026-11-12 pilot one such
+   run cost a brief 65 of its 80 minutes. Tests listed in `$MAIN/scripts/exec/worktree-known-red.txt`
+   are red in any fresh worktree; their failing is not yours.
 6. **Commit once.** Stage the write-set files by name. Write the message to a file and use
    `git commit -F`: a subject of at most 72 characters saying what now works, with the issue
    number, then at most five body lines.
@@ -50,7 +49,7 @@ when:
 A central pinned total that your change moves belongs to the batch close. Name it under notes
 and leave it. The pinned set is what `bash $MAIN/scripts/exec/pins-check` runs:
 `tests/test_menus.py`, `tests/test_command_registry.py`, `tests/test_text_window.py`,
-`tests/test_analyze_rows.py`, `tests/test_recorder.py`, `tests/test_silent_arms.py`,
+`tests/test_analyze_rows.py`, `tests/test_recorder.py`, `tests/test_editor.py`,
 `tools/port_barrier.py --check` and `tools/silent_arms.py --check`. Run it once before you
 report and list every red it shows under notes.
 

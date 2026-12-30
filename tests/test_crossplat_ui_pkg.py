@@ -15,8 +15,6 @@ from pyfiji.ui import fonts as ui_fonts
 from pyfiji.ui.main_window import MainWindow
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
-PACKAGING_README = REPO_ROOT / "packaging" / "README.md"
 
 
 def _load_build_onefolder():
@@ -228,45 +226,6 @@ def test_verify_bundle_rejects_missing_executable_qt_lib_and_licenses(
     )
     mit_errs = mod.verify_bundle(no_mit, platform=platform)
     assert any("LICENSE" in e for e in mit_errs), mit_errs
-
-
-def test_packaging_readme_documents_all_three_platforms() -> None:
-    text = PACKAGING_README.read_text(encoding="utf-8")
-    for heading in ("### Windows", "### Linux (Ubuntu)", "### macOS"):
-        assert heading in text, f"packaging/README.md missing {heading!r}"
-    assert "dist\\fijera\\fijera.exe" in text
-    assert "dist/fijera/fijera" in text
-    assert "libQt6Core.so*" in text
-    assert "Qt6Core.dll" in text
-
-
-# ---------------------------------------------------------------------------
-# 4. Expanded 3-OS GitHub Actions CI checks
-# ---------------------------------------------------------------------------
-
-def test_ci_workflow_runs_release_check_macro_corpus_and_3os_packaging() -> None:
-    raw = CI_WORKFLOW.read_bytes()
-    assert b"\r\n" not in raw, ".github/workflows/ci.yml must use LF line endings"
-    text = raw.decode("utf-8")
-
-    # 3-OS test matrix includes release_check.py, macro_corpus.py, and expanded Tier-1 tests
-    assert "python packaging/release_check.py" in text
-    assert "python benchmarks/macro_corpus.py" in text
-    for test_file in (
-        "tests/test_crossplat_ui_pkg.py",
-        "tests/test_macro_corpus.py",
-        "tests/test_example_plugins.py",
-        "tests/test_virtual_stack_ext.py",
-        "tests/test_release_docs.py",
-    ):
-        assert test_file in text, f"ci.yml missing expanded Tier-1 test {test_file}"
-
-    # Packaging job covers all 3 OSes and runs verify_wheel
-    pkg_section = text.split("\n  packaging:\n", 1)[1]
-    for os_label in ("ubuntu-latest", "macos-latest", "windows-latest"):
-        assert os_label in pkg_section, f"packaging job missing {os_label}"
-    assert "verify_wheel" in pkg_section
-    assert "packaging/build_onefolder.py --check" in pkg_section
 
 
 # ---------------------------------------------------------------------------

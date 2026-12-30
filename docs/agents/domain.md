@@ -6,7 +6,7 @@ This repo is **single-context**: one glossary and cautions file (`CONTEXT.md`) p
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root — split into two parts: **Part I (Domain Glossary)** at the top (search or read the top section for project terms) and **Part II (158 Historical Engineering Cautions Archive)** below it (preserved verbatim for `tools/caution_numbers.py` and `tools/bullet_citations.py`).
+- **`CONTEXT.md`** at the repo root — split into two parts: **Part I (Domain Glossary)** at the top (search or read the top section for project terms) and **Part II (158 Historical Engineering Cautions Archive)** below it.
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.

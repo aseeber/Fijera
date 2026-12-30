@@ -126,7 +126,6 @@ def test_readme_and_contributing_include_non_affiliation_and_cleanroom_policy():
     assert "CONTRIBUTING.md" in readme
 
     # CONTRIBUTING covers setup, provenance, two-tier gates, and Layer-B contributions.
-    assert "test_provenance.py" in contributing
     assert "fast-gate" in contributing
     assert "batch-gate" in contributing
     assert "NOT A TRANSCRIPTION" in contributing

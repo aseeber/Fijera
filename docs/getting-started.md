@@ -142,7 +142,7 @@ cd Fijera
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,codecs,formats]"
-python -m pytest -q tests/test_api.py tests/test_provenance.py
+python -m pytest -q tests/test_api.py tests/test_plugins.py
 ```
 
 Wheels carry PEP 561 `py.typed` markers for `fijera`, `pyfiji`, and `ij`, and the lean sdist excludes `docs/wayfinder/**/*.png`, so running the full test suite requires a git checkout. See [`CONTRIBUTING.md`](https://github.com/aseeber/Fijera/blob/main/CONTRIBUTING.md) for the Layer-A/Layer-B cleanroom rules and verification gates.

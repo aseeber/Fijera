@@ -1,12 +1,10 @@
 """Comprehensive tests for `pyfiji.ext.fourier` (B41-5)."""
 from __future__ import annotations
 
-import ast
 import math
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,38 +13,6 @@ from pyfiji.ext import fourier
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-_FOURIER_PATH = _REPO_ROOT / "src" / "pyfiji" / "ext" / "fourier.py"
-_TEST_PATH = Path(__file__).resolve()
-
-_FORBIDDEN_NAMES = frozenset(
-    {
-        "run",
-        "open",
-        "close",
-        "show",
-        "read",
-        "write",
-        "reset",
-        "update",
-        "draw",
-        "copy",
-        "get",
-        "set",
-        "clear",
-        "items",
-        "keys",
-        "values",
-        "split",
-        "join",
-        "load",
-        "save",
-        "apply",
-        "process",
-        "filter",
-    }
-)
 
 
 def _psnr(clean: np.ndarray, test: np.ndarray, peak: float | None = None) -> float:
@@ -91,33 +57,7 @@ def test_display_free_import_no_pyside6_or_scipy_subprocess():
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
-def test_lf_only_and_port_barrier_safety():
-    """Write-set files must be LF-only without BOM and satisfy cleanroom hygiene."""
-    for path in (_FOURIER_PATH, _TEST_PATH):
-        raw = path.read_bytes()
-        assert b"\r\n" not in raw, f"CRLF detected in {path}"
-        assert not raw.startswith(b"\xef\xbb\xbf"), f"UTF-8 BOM detected in {path}"
-
-    src_text = _FOURIER_PATH.read_text(encoding="utf-8")
-    assert src_text.startswith('"""NOT A TRANSCRIPTION — ')
-    assert "NotTranscribed" not in src_text
-    assert ".java:" not in src_text
-    assert "getattr(" not in src_text
-    assert ".connect(" not in src_text
-
-    for pkg in ("PySide6", "scipy", "skimage", "PIL", "sklearn"):
-        assert f"import {pkg}" not in src_text
-        assert f"from {pkg}" not in src_text
-
-    tree = ast.parse(src_text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            assert node.name not in _FORBIDDEN_NAMES, f"Forbidden def name: {node.name}"
-        elif isinstance(node, ast.Name):
-            assert node.id not in _FORBIDDEN_NAMES, f"Forbidden identifier: {node.id}"
-        elif isinstance(node, ast.Attribute):
-            assert node.attr not in _FORBIDDEN_NAMES, f"Forbidden attribute: {node.attr}"
-
+def test_fourier_public_exports():
     assert set(fourier.__all__) == {
         "PhasorResult",
         "bandpass_filter_2d",

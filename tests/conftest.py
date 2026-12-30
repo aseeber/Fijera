@@ -43,15 +43,6 @@ def _qapplication_instance():
         return None
     return qt_widgets.QApplication.instance()
 
-#: Tests in `tests/test_launch_provenance.py` that spawn `jjs` or `C:\Utility\Fiji.app`
-#: executables. Skipped by default so a bare `pytest` cannot stall on an external JVM/Fiji
-#: subprocess; opt in with `PYFIJI_LIVE_FIJI=1` or `-m fiji_live`.
-_FIJI_LIVE_LAUNCH_PROVENANCE_TESTS = frozenset({
-    "test_the_re_take_still_reproduces_every_technique_free_table",
-    "test_the_parse_arm_re_takes_clean",
-    "test_compare_names_a_row_the_committed_table_is_missing",
-})
-
 
 #: CI's fast tier is the explicit file list in this workflow step; `--tier1` reads it from
 #: there, so the option and CI cannot drift apart.
@@ -107,7 +98,7 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Mark and skip live-Fiji retake tests unless PYFIJI_LIVE_FIJI=1 or -m fiji_live."""
+    """Skip `fiji_live` tests unless PYFIJI_LIVE_FIJI=1 or -m fiji_live."""
     markexpr = (config.getoption("-m", "") or "").strip()
     explicit_fiji_live = bool(re.search(r"(?<!not\s)\bfiji_live\b", markexpr))
     run_live_fiji = os.environ.get("PYFIJI_LIVE_FIJI") == "1" or explicit_fiji_live
@@ -116,10 +107,6 @@ def pytest_collection_modifyitems(config, items):
         "set PYFIJI_LIVE_FIJI=1 or pass -m fiji_live to run"
     )
     for item in items:
-        item_path = str(getattr(item, "path", None) or getattr(item, "fspath", "")).replace("\\", "/")
-        orig_name = getattr(item, "originalname", item.name)
-        if item_path.endswith("tests/test_launch_provenance.py") and orig_name in _FIJI_LIVE_LAUNCH_PROVENANCE_TESTS:
-            item.add_marker(pytest.mark.fiji_live)
         if not run_live_fiji and item.get_closest_marker("fiji_live") is not None:
             item.add_marker(skip_live)
 

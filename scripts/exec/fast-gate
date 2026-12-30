@@ -8,11 +8,11 @@
 # Equivalent Windows PowerShell invocation (from the worktree root):
 #   $env:PYTHONPATH = "$(Get-Location)\src"; Remove-Item Env:PYTHONUTF8 -ErrorAction SilentlyContinue
 #   & F:\PyFiji\.venv\Scripts\python.exe workflows/run.py
-#   & F:\PyFiji\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py
+#   & F:\PyFiji\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_plugins.py tests/test_fast_gate.py
 #
 # Runs:
 #   1. workflows/run.py (the full 10-workflow acceptance suite)
-#   2. pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py "$@"
+#   2. pytest -q -p no:cacheprovider tests/test_plugins.py tests/test_fast_gate.py "$@"
 #
 # Exits non-zero if any workflow step has outcome `wrong` or `error` (or runner fails), or if pytest fails.
 set -uo pipefail
@@ -48,7 +48,7 @@ wf_summary="$(py workflows/validate_scoreboard.py "$wf_out_win/scoreboard.json")
 t_pt0=$(date +%s)
 pt_rc=0
 py -m pytest -q -p no:cacheprovider \
-    tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py "$@" || pt_rc=$?
+    tests/test_plugins.py tests/test_fast_gate.py "$@" || pt_rc=$?
 t_pt1=$(date +%s)
 pt_secs=$((t_pt1 - t_pt0))
 

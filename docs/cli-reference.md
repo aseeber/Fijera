@@ -139,7 +139,7 @@ All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--vir
 | `FIJERA_OUTPUT_DIR` / `PYFIJI_OUTPUT_DIR` | Set automatically by `--batch-folder --out-dir DIR` for macro and Python scripts. |
 | `FIJERA_INPUT_FILE` / `PYFIJI_INPUT_FILE` | Set automatically by `--batch-folder` to the active input image path. |
 | `PYFIJI_SCENE` / `FIJERA_SCENE` | Set automatically by `--batch-folder` when `--scene` or `--all-scenes` selects a scene. |
-| `PYFIJI_LIVE_FIJI` | Test-suite opt-in (`1`) for live-Fiji retake tests in `tests/test_launch_provenance.py`. |
+| `PYFIJI_LIVE_FIJI` | Test-suite opt-in (`1`) for `fiji_live`-marked tests that invoke a local Fiji installation. |
 
 ## Exit Codes
 

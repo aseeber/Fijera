@@ -147,13 +147,13 @@ def test_file_get_parent_and_get_directory_strip_trailing_separators():
 
 
 def test_api_bench_cli_json_display_free():
-    """`benchmarks/api_bench.py --json` runs display-free (zero PySide6) and emits all 5 benchmarks."""
+    """`benchmarks/api_bench.py --suite core --json` runs display-free (zero PySide6) and emits all 5 core benchmarks."""
     repo_root = pathlib.Path(__file__).resolve().parents[1]
     script = repo_root / "benchmarks" / "api_bench.py"
     env = os.environ.copy()
     env["PYTHONPATH"] = str(repo_root / "src")
     proc = subprocess.run(
-        [sys.executable, str(script), "--json"],
+        [sys.executable, str(script), "--suite", "core", "--json"],
         capture_output=True,
         text=True,
         env=env,

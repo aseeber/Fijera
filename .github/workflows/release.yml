@@ -38,9 +38,7 @@ jobs:
 
       - name: Install Fijera, dev, and docs dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-          python -m pip install -e ".[docs]"
+          python -m pip install -e ".[dev,docs]"
 
       - name: Lint and type-check source tree
         run: |
@@ -95,14 +93,14 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/src
           QT_QPA_PLATFORM: offscreen
         run: |
-          python benchmarks/macro_corpus.py
+          python benchmarks/macro_corpus.py --no-mem
 
       - name: Run Python script corpus benchmark
         env:
           PYTHONPATH: ${{ github.workspace }}/src
           QT_QPA_PLATFORM: offscreen
         run: |
-          python benchmarks/python_script_corpus.py
+          python benchmarks/python_script_corpus.py --no-mem
 
       - name: Run scipy / scikit-image Layer-B validation
         shell: bash
@@ -130,7 +128,7 @@ jobs:
 
       - name: Install build and twine tooling
         run: |
-          python -m pip install --upgrade pip build twine
+          python -m pip install build twine
 
       - name: Build wheel and source distribution
         run: |
@@ -212,7 +210,6 @@ jobs:
 
       - name: Install Fijera with codecs and PyInstaller packaging extras
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -e ".[codecs,packaging]"
 
       - name: Validate spec and build one-folder bundle

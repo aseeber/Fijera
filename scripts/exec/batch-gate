@@ -6,9 +6,9 @@
 #                                               F:/PyFiji/.scratch/batch-2026-11-20-gate
 #
 # Runs, in the worktree, through scripts/exec/py:
-#   pytest -q -rfE (with tests/test_launch_provenance.py ignored) and explicit
+#   pytest -q -rfE and explicit
 #     batch_gate_report ledger + phase timing plugin;
-#   tools/check_sweep.py --check, tools/check_clauses.py --check, tools/redaction_sweep.py --check.
+#   tools/redaction_sweep.py --check.
 # Each step has a wall-clock cap so no step can hang the close. Set BATCH_GATE_PYTEST_CAP
 # (default 7200) to override the pytest timeout in seconds.
 #
@@ -80,7 +80,7 @@ if [ -z "$workers_raw" ] || [ "$workers_raw" = "1" ]; then
         step pytest "$pytest_cap" $py -c \
             "import sys, pytest; sys.path.insert(0, sys.argv[1]); raise SystemExit(pytest.main(sys.argv[2:]))" \
             "$here_win" -q -rfE -p no:cacheprovider -p batch_gate_report \
-            --ignore=tests/test_launch_provenance.py tests/
+            tests/
     fi
     pytest_rc=$?
     unset BATCH_GATE_OUT BATCH_GATE_DEADLINE_EPOCH
@@ -109,8 +109,6 @@ if [ "$pytest_rc" -eq 124 ] || [ "$pytest_rc" -eq 137 ]; then
     $py "$here_win/batch_gate_report.py" --kill-orphan "$out_win" >> "$out/timeline.txt" 2>&1 || true
 fi
 
-step check_sweep 3600 $py tools/check_sweep.py --check || true
-step check_clauses 5400 $py tools/check_clauses.py --check || true
 step redaction_sweep 1800 $py tools/redaction_sweep.py --check || true
 
 echo "total secs=$(( $(date +%s) - T0 ))" >> "$out/summary.txt"

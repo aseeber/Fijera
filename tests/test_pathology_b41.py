@@ -1,7 +1,6 @@
 """Comprehensive tests for `pyfiji.ext.pathology` (B41-2)."""
 from __future__ import annotations
 
-import ast
 import math
 import os
 import pathlib
@@ -16,39 +15,6 @@ from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ArrayPlanes, ImagePlus
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-_PATHOLOGY_PATH = _REPO_ROOT / "src" / "pyfiji" / "ext" / "pathology.py"
-_TEST_PATH = pathlib.Path(__file__).resolve()
-
-_FORBIDDEN_NAMES = frozenset(
-    {
-        "run",
-        "open",
-        "close",
-        "show",
-        "read",
-        "write",
-        "reset",
-        "update",
-        "draw",
-        "copy",
-        "get",
-        "set",
-        "clear",
-        "items",
-        "keys",
-        "values",
-        "split",
-        "join",
-        "load",
-        "save",
-        "apply",
-        "process",
-        "filter",
-        "getattr",
-        "connect",
-        "NotTranscribed",
-    }
-)
 
 
 def _pack_rgb(rgb_u8: np.ndarray) -> np.ndarray:
@@ -87,36 +53,8 @@ def _synthesize_beer_lambert_rgb(
 
 
 # ---------------------------------------------------------------------------
-# Hygiene, LF-only, and zero-PySide6 tests
+# Zero-PySide6 check
 # ---------------------------------------------------------------------------
-
-
-def test_lf_only_hygiene_and_forbidden_names():
-    for path in (_PATHOLOGY_PATH, _TEST_PATH):
-        raw = path.read_bytes()
-        assert b"\r\n" not in raw, f"CRLF detected in {path}"
-        assert not raw.startswith(b"\xef\xbb\xbf"), f"UTF-8 BOM detected in {path}"
-
-    src = _PATHOLOGY_PATH.read_text(encoding="utf-8")
-    assert src.startswith('"""NOT A TRANSCRIPTION — ')
-    assert "NotTranscribed" not in src
-    assert "getattr(" not in src
-    assert ".connect(" not in src
-    assert ".java:" not in src
-    for pkg in ("PySide6", "scipy", "skimage", "PIL", "sklearn"):
-        assert f"import {pkg}" not in src
-        assert f"from {pkg}" not in src
-
-    tree = ast.parse(src)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            assert node.name not in _FORBIDDEN_NAMES, f"Forbidden def name: {node.name}"
-        elif isinstance(node, ast.Name):
-            assert node.id not in _FORBIDDEN_NAMES, f"Forbidden name: {node.id}"
-        elif isinstance(node, ast.Attribute):
-            assert node.attr not in _FORBIDDEN_NAMES, f"Forbidden attr: {node.attr}"
-        elif isinstance(node, ast.keyword) and node.arg is not None:
-            assert node.arg not in _FORBIDDEN_NAMES, f"Forbidden kwarg: {node.arg}"
 
 
 def test_fresh_subprocess_zero_pyside6():

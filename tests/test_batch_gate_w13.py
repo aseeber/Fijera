@@ -92,7 +92,7 @@ import pathlib
 import sys
 
 name = pathlib.Path(__file__).stem
-mode = os.environ.get("STUB_CORRUPT_LEDGER", "") if name == "check_sweep" else ""
+mode = os.environ.get("STUB_CORRUPT_LEDGER", "") if name == "redaction_sweep" else ""
 if mode:
     ledger = pathlib.Path(os.environ["STUB_GATE_OUT"]) / "pytest-ledger.jsonl"
     data = ledger.read_bytes()
@@ -234,8 +234,7 @@ def _template_root(factory: pytest.TempPathFactory) -> pathlib.Path:
         repo.write(".gitignore", ".venv\n")
         repo.write("tests/__init__.py", "")
         repo.known_red()
-        for name in ("check_sweep", "check_clauses", "redaction_sweep"):
-            repo.write(f"tools/{name}.py", _TOOL_STUB)
+        repo.write("tools/redaction_sweep.py", _TOOL_STUB)
         exec_dir = root / "scripts" / "exec"
         exec_dir.mkdir(parents=True, exist_ok=True)
         for src in (PY_WRAPPER, BATCH_GATE, REPORT):
@@ -371,13 +370,6 @@ def _write_empty(s: StubRepo) -> None:
     s.write("tests/test_nothing.py", '"""No tests here."""\n')
 
 
-def _write_e2e(s: StubRepo) -> None:
-    _write_clean(s)
-    s.write("tools/check_sweep.py", _E2E_SWEEP_STUB)
-    s.write("scripts/exec/worktree-known-red.txt",
-            "# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
-
-
 # key -> (writer for the stub's tests, env for the gate run)
 _SCENARIOS = {
     "clean": (_write_clean, {}),
@@ -385,11 +377,9 @@ _SCENARIOS = {
     "unexpected": (_write_unexpected, {}),
     "mixed": (_write_mixed, {}),
     "empty": (_write_empty, {}),
-    "e2e": (_write_e2e, {}),
     **{f"ledger_{m}": (_write_clean, {"STUB_CORRUPT_LEDGER": m})
        for m in ("no_trailing_newline", "corrupt_json", "no_session_finish")},
-    **{f"sweep_{w}": (_write_clean, {f"STUB_{w.upper()}_RC": "1"})
-       for w in ("check_sweep", "check_clauses", "redaction_sweep")},
+    "sweep_redaction_sweep": (_write_clean, {"STUB_REDACTION_SWEEP_RC": "1"}),
 }
 
 # test function name -> scenario key (given the item's parametrize values)
@@ -402,7 +392,6 @@ _SCENARIO_OF_TEST = {
     "test_empty_collection_is_incomplete": lambda p: "empty",
     "test_truncated_ledger_is_incomplete": lambda p: f"ledger_{p['mode']}",
     "test_failed_sweep_step_fails_a_green_pytest": lambda p: f"sweep_{p['sweep']}",
-    "test_gate_passes_with_known_red_check_sweep_end_to_end": lambda p: "e2e",
 }
 POOL_WORKERS = 4
 
@@ -483,7 +472,7 @@ def test_clean_pass(gate_run):
     assert "verdict: PASS (exit 0" in summary
     assert summary.rstrip().endswith("DONE")
     steps = run.verdict["steps"]
-    assert set(steps) == {"pytest", "check_sweep", "check_clauses", "redaction_sweep"}
+    assert set(steps) == {"pytest", "redaction_sweep"}
     assert all(s["rc"] == 0 for s in steps.values()), steps
 
 
@@ -601,7 +590,7 @@ def test_truncated_ledger_is_incomplete(gate_run, mode):
     run = gate_run
     assert run.verdict.get("verdict") == "INCOMPLETE", run.explain()
     assert run.rc != 0, run.explain()
-    assert run.verdict["steps"]["check_sweep"]["rc"] == 0, run.explain()
+    assert run.verdict["steps"]["redaction_sweep"]["rc"] == 0, run.explain()
     reasons = " | ".join(run.verdict["reasons"])
     if mode == "no_session_finish":
         assert "no session_finish" in reasons, reasons
@@ -611,7 +600,7 @@ def test_truncated_ledger_is_incomplete(gate_run, mode):
 
 
 @needs_gate_env
-@pytest.mark.parametrize("sweep", ["check_sweep", "check_clauses", "redaction_sweep"])
+@pytest.mark.parametrize("sweep", ["redaction_sweep"])
 def test_failed_sweep_step_fails_a_green_pytest(gate_run, sweep):
     run = gate_run
     assert run.verdict.get("verdict") == "FAIL", run.explain()
@@ -620,158 +609,3 @@ def test_failed_sweep_step_fails_a_green_pytest(gate_run, sweep):
     assert run.verdict["unexpected_count"] == 0
     assert run.verdict["steps"][sweep]["rc"] == 1
     assert f"step {sweep} rc=1" in run.verdict["fail_reasons"], run.explain()
-
-
-# --------------------------------------------------------------------------------------
-# Worktree-known-red `--check` tools in the check_sweep step (fail closed).
-# --------------------------------------------------------------------------------------
-
-sys.path.insert(0, str(EXEC))
-import batch_gate_report as bgr
-
-WORKTREE_KNOWN_RED = EXEC / "worktree-known-red.txt"
-
-_SWEEP_HEADER = """\
-EVERY --check IN THIS REPO, RUN -- declared beside measured (#196)
-
-  3 tools in tools/*.py take --check, derived from the tree.
-
-  tool                     measured   exit   sec      declared
-"""
-
-
-def _sweep_log(rows: dict[str, str], fails: list[str]) -> str:
-    text = _SWEEP_HEADER
-    for tool, outcome in rows.items():
-        code = "0" if outcome == "green" else "1"
-        text += f"  {tool:<24} {outcome:<10} {code:6} 0.1\n"
-    text += "\n  green         1  prefs_isolation\n\n"
-    for fail in fails:
-        text += f"  FAIL  {fail}\n"
-    return text
-
-
-def _undeclared(tool: str, outcome: str = "red") -> str:
-    return (f"undeclared: {tool} --check is {outcome} (exit 1) and declares no "
-            "BARE_CHECK -- boom")
-
-
-_SYNTHETIC_WORKTREE_KNOWN = "# `--check` tools red in a worktree:\n#   session_witness\n"
-
-
-def _reconcile_sweep(tmp_path, log_text, rc=1, known_text=None):
-    out = tmp_path / "out"
-    out.mkdir()
-    (out / "steps.tsv").write_text(
-        f"pytest\t0\t1\ncheck_sweep\t{rc}\t1\ncheck_clauses\t0\t1\nredaction_sweep\t0\t1\n",
-        encoding="utf-8", newline="\n")
-    (out / "check_sweep.log").write_text(log_text, encoding="utf-8", newline="\n")
-    node = "tests/t.py::test_a"
-    events = [{"event": "session_start", "pid": 1},
-              {"event": "collection_finish", "count": 1},
-              {"event": "report", "nodeid": node, "when": "teardown", "outcome": "passed"},
-              {"event": "session_finish", "exit_status": 0}]
-    (out / "pytest-ledger.jsonl").write_text(
-        "".join(json.dumps(e) + "\n" for e in events), encoding="utf-8", newline="\n")
-    (out / "pytest-collected.txt").write_text(node + "\n", encoding="utf-8", newline="\n")
-    (out / "pytest-phase-timings.json").write_text(json.dumps({
-        "session_finished": True, "exit_status": 0, "collected_count": 1,
-        "completed_node_count": 1, "failed_count": 0, "error_count": 0}),
-        encoding="utf-8", newline="\n")
-    known = tmp_path / "known.txt"
-    known.write_text(known_text if known_text is not None else _SYNTHETIC_WORKTREE_KNOWN,
-                     encoding="utf-8", newline="\n")
-    return bgr.reconcile(out, [known])
-
-
-def test_known_check_sweep_reds_parse_real_file_and_structured_lines(tmp_path):
-    assert bgr.read_known_check_sweep_reds([WORKTREE_KNOWN_RED]) == []
-    assert bgr.read_known_reds([WORKTREE_KNOWN_RED]) == []
-    multi = tmp_path / "multi.txt"
-    multi.write_text("# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n",
-                     encoding="utf-8", newline="\n")
-    assert bgr.read_known_check_sweep_reds([multi]) == ["prefs_isolation", "session_witness"]
-    assert bgr.read_known_reds([multi]) == []
-    extra = tmp_path / "extra.txt"
-    extra.write_text("check_sweep:alpha\ncheck_sweep : beta  # why\n"
-                     "tests/t.py::test_x\n# check_clauses then reports x, y\n",
-                     encoding="utf-8", newline="\n")
-    assert bgr.read_known_check_sweep_reds([extra]) == ["alpha", "beta"]
-    assert bgr.read_known_reds([extra]) == ["tests/t.py::test_x"]
-
-
-def test_known_check_sweep_red_is_pass_with_known_reds(tmp_path):
-    log = _sweep_log({"session_witness": "red", "prefs_isolation": "green"},
-                     [_undeclared("session_witness")])
-    gate = _reconcile_sweep(
-        tmp_path, log,
-        known_text="# `--check` tools red in a worktree:\n#   prefs_isolation, session_witness\n")
-    assert gate["verdict"] == "PASS_WITH_KNOWN_REDS", gate
-    assert gate["exit_code"] == 0
-    assert gate["check_sweep_explained"] is True
-    assert gate["check_sweep_known_reds_seen"] == ["session_witness"]
-    assert gate["check_sweep_known_reds_now_passing"] == ["prefs_isolation"]
-    assert gate["check_sweep_unexpected_reds"] == []
-    assert any("check_sweep known reds" in ln for ln in bgr.summary_lines(gate))
-
-
-def test_undeclared_check_sweep_red_fails(tmp_path):
-    log = _sweep_log({"port_barrier": "red"}, [_undeclared("port_barrier")])
-    gate = _reconcile_sweep(tmp_path, log)
-    assert gate["verdict"] == "FAIL" and gate["exit_code"] == 1
-    assert gate["check_sweep_unexpected_reds"] == ["port_barrier"]
-
-
-def test_mixed_declared_and_undeclared_check_sweep_reds_fail(tmp_path):
-    log = _sweep_log({"session_witness": "red", "port_barrier": "red"},
-                     [_undeclared("session_witness"), _undeclared("port_barrier")])
-    gate = _reconcile_sweep(tmp_path, log)
-    assert gate["verdict"] == "FAIL" and gate["exit_code"] == 1
-    assert gate["check_sweep_unexpected_reds"] == ["port_barrier"]
-    assert gate["check_sweep_explained"] is False
-
-
-@pytest.mark.parametrize("extra", ["undeclined: x --check declined 'y'",
-                                   "traceback: boom",
-                                   _undeclared("session_witness", "refused")])
-def test_other_check_sweep_fail_clause_fails_even_when_declared(tmp_path, extra):
-    log = _sweep_log({"session_witness": "red"},
-                     [_undeclared("session_witness"), extra])
-    gate = _reconcile_sweep(tmp_path, log)
-    assert gate["verdict"] == "FAIL" and gate["exit_code"] == 1
-
-
-def test_crashed_declared_check_sweep_tool_fails(tmp_path):
-    log = _sweep_log({"session_witness": "threw"}, ["crashed: session_witness --check threw"])
-    gate = _reconcile_sweep(tmp_path, log)
-    assert gate["verdict"] == "FAIL" and gate["exit_code"] == 1
-    assert gate["check_sweep_unexpected_reds"] == ["session_witness"]
-
-
-@pytest.mark.parametrize("log", ["check_sweep: stub\n", "", "  session_witness  red  1  2.8\n",
-                                 _SWEEP_HEADER + "  session_witness  red  1  2.8\n"])
-def test_unparseable_check_sweep_log_fails_closed(tmp_path, log):
-    gate = _reconcile_sweep(tmp_path, log)
-    assert gate["verdict"] == "FAIL" and gate["exit_code"] == 1
-    assert gate["check_sweep_explained"] is False
-
-
-_E2E_SWEEP_STUB = '''\
-import sys
-print("""EVERY --check IN THIS REPO, RUN -- declared beside measured (#196)
-
-  tool                     measured   exit   sec      declared
-  session_witness          red        1      2.8
-  prefs_isolation          green      0      0.1
-
-  FAIL  undeclared: session_witness --check is red (exit 1) and declares no BARE_CHECK -- x""")
-sys.exit(1)
-'''
-
-
-@needs_gate_env
-def test_gate_passes_with_known_red_check_sweep_end_to_end(gate_run):
-    run = gate_run
-    assert run.rc == 0, run.explain()
-    assert run.verdict["verdict"] == "PASS_WITH_KNOWN_REDS", run.explain()
-    assert run.verdict["check_sweep_known_reds_seen"] == ["session_witness"]

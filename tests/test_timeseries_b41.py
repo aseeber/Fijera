@@ -1,12 +1,10 @@
 """Comprehensive tests for `pyfiji.ext.timeseries` (B41-1)."""
 from __future__ import annotations
 
-import ast
 import math
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -27,8 +25,6 @@ from pyfiji.ij1.calibration import STRAIGHT_LINE, Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 from pyfiji.ij1.roi import OVAL, POLYGON, RECTANGLE, Roi, polygon_roi_from_points
-
-_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _make_calibrated_stack(
@@ -67,58 +63,6 @@ def _make_calibrated_stack(
     imp.set_prop("Sensor", "sCMOS")
     imp.set_property("Session", "B41")
     return imp
-
-
-def test_files_use_lf_only_and_clean_layer_b_rules():
-    """Write-set files are LF-only with no BOM, proper docstring, and no forbidden helper names."""
-    for rel in ("src/pyfiji/ext/timeseries.py", "tests/test_timeseries_b41.py"):
-        path = _REPO_ROOT / rel
-        assert path.exists(), f"Missing {path}"
-        raw = path.read_bytes()
-        assert not raw.startswith(b"\xef\xbb\xbf"), f"UTF-8 BOM in {rel}"
-        assert b"\r\n" not in raw, f"CRLF detected in {rel}"
-
-    src_text = (_REPO_ROOT / "src/pyfiji/ext/timeseries.py").read_text(encoding="utf-8")
-    assert src_text.splitlines()[0].startswith('"""NOT A TRANSCRIPTION — ')
-
-    forbidden = {
-        "run",
-        "open",
-        "close",
-        "show",
-        "read",
-        "write",
-        "reset",
-        "update",
-        "draw",
-        "copy",
-        "get",
-        "set",
-        "clear",
-        "items",
-        "keys",
-        "values",
-        "split",
-        "join",
-        "load",
-        "save",
-        "apply",
-        "process",
-        "filter",
-        "getattr",
-        "connect",
-        "NotTranscribed",
-    }
-    tree = ast.parse(src_text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            assert node.name not in forbidden, f"Forbidden def name: {node.name}"
-        elif isinstance(node, ast.Name):
-            assert node.id not in forbidden, f"Forbidden name: {node.id}"
-        elif isinstance(node, ast.Attribute):
-            assert node.attr not in forbidden, f"Forbidden attr: {node.attr}"
-        elif isinstance(node, ast.keyword):
-            assert node.arg not in forbidden, f"Forbidden keyword: {node.arg}"
 
 
 def test_display_free_and_pure_numpy_subprocess():

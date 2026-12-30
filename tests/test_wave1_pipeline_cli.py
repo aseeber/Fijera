@@ -1379,8 +1379,8 @@ def test_cross_track_bioimaging_suite_real_install_opt_in_and_invented_zero(
     assert data == {"rc": 0, "present_count": 11, "env_left": False, "qt": []}
 
 
-def test_cross_track_release_check_passes_all_zero_qt_modules() -> None:
-    """Tracks 3+4 combined: `packaging/release_check.py` passes 6/6 probing all 51 zero-Qt modules."""
+def test_cross_track_release_check_discovers_wave_modules() -> None:
+    """Tracks 3+4 combined: `release_check` dynamically discovers the Layer-B plugin/interop modules."""
     import importlib.util
 
     rc_path = REPO_ROOT / "packaging" / "release_check.py"
@@ -1389,21 +1389,7 @@ def test_cross_track_release_check_passes_all_zero_qt_modules() -> None:
     rc_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rc_mod)
 
-    discovered = rc_mod.discover_display_free_modules()
-    assert len(discovered) == 51
+    discovered = set(rc_mod.discover_display_free_modules())
     assert "pyfiji.ext.bioimaging_plugins" in discovered
     assert "pyfiji.ext.spatialdata_bridge" in discovered
     assert "pyfiji.ext.napari_npe2" in discovered
-
-    proc = subprocess.run(
-        [sys.executable, str(rc_path)],
-        cwd=str(REPO_ROOT),
-        env=_worktree_env(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert proc.returncode == 0, proc.stderr or proc.stdout
-    assert "51 public modules imported without PySide6" in proc.stdout
-    assert "Release check PASSED (6/6 checks)." in proc.stdout

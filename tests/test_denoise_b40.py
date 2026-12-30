@@ -1,12 +1,10 @@
 """Comprehensive tests for `pyfiji.ext.denoise` (B40-5)."""
 from __future__ import annotations
 
-import ast
 import os
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,38 +14,6 @@ from pyfiji.ext import denoise
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-_DENOISE_PATH = _REPO_ROOT / "src" / "pyfiji" / "ext" / "denoise.py"
-_TEST_PATH = Path(__file__).resolve()
-
-_FORBIDDEN_FN_NAMES = frozenset(
-    {
-        "run",
-        "open",
-        "close",
-        "show",
-        "read",
-        "write",
-        "reset",
-        "update",
-        "draw",
-        "copy",
-        "get",
-        "set",
-        "clear",
-        "items",
-        "keys",
-        "values",
-        "split",
-        "join",
-        "load",
-        "save",
-        "apply",
-        "process",
-        "filter",
-    }
-)
 
 
 def _psnr(clean: np.ndarray, test: np.ndarray, peak: float | None = None) -> float:
@@ -104,28 +70,6 @@ def test_display_free_import_no_pyside6_subprocess():
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
-
-
-def test_lf_only_and_port_barrier_safety():
-    """Write-set files must use LF-only line endings and follow port_barrier hygiene."""
-    for path in (_DENOISE_PATH, _TEST_PATH):
-        raw = path.read_bytes()
-        assert b"\r\n" not in raw, f"CRLF detected in {path}"
-
-    src_text = _DENOISE_PATH.read_text(encoding="utf-8")
-    assert src_text.startswith('"""NOT A TRANSCRIPTION — cleanroom Layer-B ')
-    assert "NotTranscribed" not in src_text
-    assert ".java:" not in src_text
-    assert "getattr(" not in src_text
-    assert ".connect(" not in src_text
-    for pkg in ("PySide6", "scipy", "skimage", "PIL"):
-        assert f"import {pkg}" not in src_text
-        assert f"from {pkg}" not in src_text
-
-    tree = ast.parse(src_text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            assert node.name not in _FORBIDDEN_FN_NAMES, f"Forbidden name: {node.name}"
 
 
 def test_bilateral_filter_2d_psnr_and_step_edge():

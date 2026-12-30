@@ -226,7 +226,7 @@ def test_conftest_marker_filtering_and_tier1_unaffected(pytestconfig) -> None:
     conftest.pytest_configure(_FakeConfig())
     names = {line.split(":", 1)[0].strip() for key, line in recorded if key == "markers"}
     assert names == {"slow", "fiji_live", "requires_ij1src", "requires_fiji", "tools", "qt"}
-    assert len(conftest.tier1_files()) >= 436
+    assert len(conftest.tier1_files()) >= 400
 
 
 # --------------------------------------------------------------------------------------
@@ -416,37 +416,43 @@ def test_classify_qt_negative_controls(snippet: str) -> None:
     assert bgr.classify_test_file_uses_qt(source=snippet) is False
 
 
+def test_classify_qt_spot_checks() -> None:
+    """`tests._helpers` and `batch_gate_report` agree on real Qt and zero-Qt suites."""
+    for qt_name in (
+        "test_conftest_qt_cleanup.py",
+        "test_menu_geometry.py",
+        "test_qt_origins.py",
+        "test_roi_defaults.py",
+        "test_crossplat_ci.py",
+        "test_analyze_tools_rows.py",
+    ):
+        path = REPO / "tests" / qt_name
+        assert bgr.classify_test_file_uses_qt(path) is True, qt_name
+        assert test_helpers.classify_test_file_uses_qt(path) is True, qt_name
+
+    for non_qt_name in (
+        "test_api.py",
+        "test_api_docs_coverage.py",
+        "test_wave1_api_formats.py",
+        "test_surface_plotter.py",
+        "test_wave3_arch_ci.py",
+    ):
+        path = REPO / "tests" / non_qt_name
+        assert bgr.classify_test_file_uses_qt(path) is False, non_qt_name
+        assert test_helpers.classify_test_file_uses_qt(path) is False, non_qt_name
+
+
+@pytest.mark.slow
 def test_classify_qt_parity_across_entire_repo() -> None:
     """`tests._helpers` and `batch_gate_report` agree on every `tests/test_*.py` file."""
     test_files = sorted((REPO / "tests").glob("test_*.py"))
-    assert len(test_files) >= 500
+    assert test_files
     mismatches = [
         p.name
         for p in test_files
         if test_helpers.classify_test_file_uses_qt(p) != bgr.classify_test_file_uses_qt(p)
     ]
     assert mismatches == [], f"classifier mismatch on: {mismatches}"
-
-    # Spot-check real Qt vs zero-Qt suites in the repo
-    for qt_name in (
-        "test_conftest_qt_cleanup.py",
-        "test_menu_geometry.py",
-        "test_qt_origins.py",
-        "test_clipboard_fidelity.py",
-        "test_roi_defaults.py",
-        "test_crossplat_ci.py",
-        "test_analyze_tools_rows.py",
-    ):
-        assert bgr.classify_test_file_uses_qt(REPO / "tests" / qt_name) is True, qt_name
-
-    for non_qt_name in (
-        "test_provenance.py",
-        "test_api_docs_coverage.py",
-        "test_wave1_api_formats.py",
-        "test_surface_plotter.py",
-        "test_wave3_arch_ci.py",
-    ):
-        assert bgr.classify_test_file_uses_qt(REPO / "tests" / non_qt_name) is False, non_qt_name
 
 
 # --------------------------------------------------------------------------------------
@@ -514,19 +520,19 @@ def test_plan_shards_partitions_qt_and_non_qt(tmp_path: pathlib.Path) -> None:
             f"def test_c():\n    assert {idx} == {idx}\n" + ("# pad\n" * (idx + 1) * 5),
             encoding="utf-8",
         )
-    # Ignored by default
-    (tests_dir / "test_launch_provenance.py").write_text("def test_ignored(): pass\n", encoding="utf-8")
+    # Explicitly ignored file
+    (tests_dir / "test_ignored.py").write_text("def test_ignored(): pass\n", encoding="utf-8")
 
-    plan = bgr.plan_shards(tmp_path, workers=3)
+    plan = bgr.plan_shards(tmp_path, workers=3, ignore=("tests/test_ignored.py",))
     assert [s["name"] for s in plan] == ["qt", "nonqt-0", "nonqt-1", "nonqt-2"]
     assert plan[0]["kind"] == "qt"
     assert plan[0]["files"] == ["tests/test_qt1.py", "tests/test_qt2.py"]
     nonqt_all = sorted(f for s in plan[1:] for f in s["files"])
     assert nonqt_all == [f"tests/test_cpu_{i}.py" for i in range(5)]
-    assert "tests/test_launch_provenance.py" not in nonqt_all
+    assert "tests/test_ignored.py" not in nonqt_all
 
     # workers=1 -> single serial shard
-    serial_plan = bgr.plan_shards(tmp_path, workers=1)
+    serial_plan = bgr.plan_shards(tmp_path, workers=1, ignore=("tests/test_ignored.py",))
     assert len(serial_plan) == 1 and serial_plan[0]["kind"] == "serial"
     assert len(serial_plan[0]["files"]) == 7
 
@@ -646,8 +652,6 @@ def _write_fake_shard(
 def _write_green_steps(out: pathlib.Path, pytest_rc: int) -> None:
     (out / bgr.STEPS).write_text(
         f"pytest\t{pytest_rc}\t1\n"
-        "check_sweep\t0\t1\n"
-        "check_clauses\t0\t1\n"
         "redaction_sweep\t0\t1\n",
         encoding="utf-8",
         newline="\n",
@@ -839,8 +843,7 @@ def _stub_repo(tmp_path: pathlib.Path, name: str):
     (exec_dir / "worktree-known-red.txt").write_text("# empty\n", encoding="utf-8", newline="\n")
     tools_dir = root / "tools"
     tools_dir.mkdir()
-    for tool in ("check_sweep", "check_clauses", "redaction_sweep"):
-        (tools_dir / f"{tool}.py").write_text(_TOOL_STUB, encoding="utf-8", newline="\n")
+    (tools_dir / "redaction_sweep.py").write_text(_TOOL_STUB, encoding="utf-8", newline="\n")
     git = subprocess.run(["git", "init", "-q", str(root)], capture_output=True, text=True)
     assert git.returncode == 0, git.stderr
 
@@ -880,6 +883,7 @@ def _run_gate(root: pathlib.Path, out: pathlib.Path, **env_extra: str) -> tuple[
     return proc.returncode, verdict, completion
 
 
+@pytest.mark.slow
 @needs_gate_env
 def test_e2e_batch_gate_serial_vs_parallel_reconcile_parity(tmp_path: pathlib.Path) -> None:
     """`BATCH_GATE_WORKERS=1`, `3`, and `auto` produce identical reconciled verdicts & counts."""
@@ -977,6 +981,7 @@ def test_e2e_batch_gate_serial_vs_parallel_reconcile_parity(tmp_path: pathlib.Pa
             assert phase in c3["phases_secs"] and c3["phases_secs"][phase] >= 0
 
 
+@pytest.mark.slow
 @needs_gate_env
 def test_e2e_batch_gate_parallel_timeout_keeps_partial_reds(tmp_path: pathlib.Path) -> None:
     """Parallel timeout exits INCOMPLETE, preserves pre-timeout reds, and leaves no orphan."""

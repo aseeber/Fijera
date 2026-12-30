@@ -62,7 +62,7 @@ the batch close. A brief's diff is code and tests.
 
 The pins live in more places than a brief's own tests show. The pilot's close found them in
 `tests/test_menus.py`, `test_command_registry.py`, `test_text_window.py`,
-`test_analyze_rows.py`, `test_recorder.py` and `test_silent_arms.py`, and behind `--check` on
+`test_analyze_rows.py`, `test_recorder.py` and `test_editor.py`, and behind `--check` on
 `tools/port_barrier.py` and `tools/silent_arms.py`. `bash scripts/exec/pins-check` runs exactly
 that set (about five minutes); the close runs it before the full gate and moves every pin it
 shows red, in one commit.

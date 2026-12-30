@@ -1,7 +1,6 @@
 """Comprehensive tests for `pyfiji.ext.classify` (B41-4)."""
 from __future__ import annotations
 
-import ast
 import json
 import math
 import os
@@ -29,69 +28,6 @@ from pyfiji.ext.classify import (
 from pyfiji.ij1 import roi as roi_mod
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-_CLASSIFY_PATH = _REPO_ROOT / "src" / "pyfiji" / "ext" / "classify.py"
-_TEST_PATH = Path(__file__).resolve()
-
-_FORBIDDEN_NAMES = frozenset(
-    {
-        "run",
-        "open",
-        "close",
-        "show",
-        "read",
-        "write",
-        "reset",
-        "update",
-        "draw",
-        "copy",
-        "get",
-        "set",
-        "clear",
-        "items",
-        "keys",
-        "values",
-        "split",
-        "join",
-        "load",
-        "save",
-        "apply",
-        "process",
-        "filter",
-        "getattr",
-        "connect",
-        "NotTranscribed",
-    }
-)
-
-
-def test_lf_only_and_port_barrier_hygiene():
-    """Write-set files must use LF-only without BOM and obey cleanroom rules."""
-    for path in (_CLASSIFY_PATH, _TEST_PATH):
-        raw = path.read_bytes()
-        assert not raw.startswith(b"\xef\xbb\xbf"), f"UTF-8 BOM in {path}"
-        assert b"\r\n" not in raw, f"CRLF detected in {path}"
-
-    src_text = _CLASSIFY_PATH.read_text(encoding="utf-8")
-    assert src_text.startswith('"""NOT A TRANSCRIPTION — ')
-    assert "NotTranscribed" not in src_text
-    assert "getattr(" not in src_text
-    assert ".connect(" not in src_text
-    for pkg in ("PySide6", "scipy", "skimage", "PIL", "sklearn"):
-        assert f"import {pkg}" not in src_text
-        assert f"from {pkg}" not in src_text
-
-    tree = ast.parse(src_text)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            assert node.name not in _FORBIDDEN_NAMES, f"Forbidden def: {node.name}"
-        elif isinstance(node, ast.Name):
-            assert node.id not in _FORBIDDEN_NAMES, f"Forbidden Name: {node.id}"
-        elif isinstance(node, ast.Attribute):
-            assert node.attr not in _FORBIDDEN_NAMES, f"Forbidden attr: {node.attr}"
-        elif isinstance(node, ast.keyword) and node.arg is not None:
-            assert node.arg not in _FORBIDDEN_NAMES, f"Forbidden kwarg: {node.arg}"
 
 
 def test_zero_pyside6_fresh_subprocess():

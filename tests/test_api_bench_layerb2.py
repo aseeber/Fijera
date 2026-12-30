@@ -1,6 +1,7 @@
 """Tests for the display-free `layerb2` api_bench suite (filaments, registration, spectral, profiling)."""
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import subprocess
@@ -48,7 +49,29 @@ LAYERB2_NAMES = {"filaments", "registration", "spectral", "profiling"}
 
 @pytest.fixture(scope="module")
 def payload() -> dict:
-    return api_bench.run_all_benchmarks(suite="layerb2")
+    """Run `layerb2` once in a fresh zero-Qt subprocess and return its JSON payload."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
+    probe = (
+        "import json, sys; "
+        "from benchmarks import api_bench; "
+        "p = api_bench.run_all_benchmarks(suite='layerb2'); "
+        "assert p['display_free'] is True; "
+        "assert len(p['benchmarks']) == 4; "
+        "assert 'PySide6' not in sys.modules; "
+        "assert not [m for m in sys.modules if m.startswith('PySide6.')]; "
+        "print(json.dumps(p))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
 
 
 def test_layerb2_is_a_valid_suite() -> None:
@@ -87,24 +110,6 @@ def test_layerb2_markdown_reports_all_passed(payload: dict) -> None:
         assert f"`{name}`" in text
 
 
-def test_layerb2_never_imports_pyside6() -> None:
-    env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
-    probe = (
-        "import sys; "
-        "from benchmarks import api_bench; "
-        "p = api_bench.run_all_benchmarks(suite='layerb2'); "
-        "assert p['display_free'] is True; "
-        "assert len(p['benchmarks']) == 4; "
-        "assert 'PySide6' not in sys.modules; "
-        "assert not [m for m in sys.modules if m.startswith('PySide6.')]"
-    )
-    done = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=REPO_ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert done.returncode == 0, done.stderr
+def test_layerb2_never_imports_pyside6(payload: dict) -> None:
+    assert payload["display_free"] is True
+    assert len(payload["benchmarks"]) == 4

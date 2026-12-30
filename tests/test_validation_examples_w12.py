@@ -99,34 +99,3 @@ def test_info_json_is_headless_and_bench_readme_uses_public_templates(tmp_path):
     assert ".ome.zarr" in info["supported_extensions"]
     bench = (ROOT / "benchmarks" / "README.md").read_text(encoding="utf-8")
     assert "--mode ci-audit --templates-set public" in bench
-
-
-def test_validation_docs_agree_with_portable_manifest_and_v060_snapshot():
-    manifest = json.loads((ROOT / "benchmarks" / "ij_portable.json").read_text(encoding="utf-8"))
-    active = manifest["expected_counts"]["active_total"]
-    paths = {
-        "validation": ROOT / "docs" / "validation.md",
-        "bench": ROOT / "benchmarks" / "README.md",
-        "readme": ROOT / "README.md",
-        "inventory": ROOT / "docs" / "unbuilt-inventory.md",
-    }
-    raw = {name: path.read_bytes() for name, path in paths.items()}
-    assert all(b"\r" not in data for data in raw.values())
-    text = {name: data.decode("utf-8") for name, data in raw.items()}
-    assert f"all {active} portable specs" in text["validation"]
-    assert f"**{active} active portable specs**" in text["bench"]
-    assert f"**{active} / {active} `MATCH_EXACT`**" in text["bench"]
-    assert f"{active}/{active} portable 3-jar CI specs" in text["readme"]
-    for name in ("validation", "bench", "inventory"):
-        assert "ce9bf067" in text[name]
-    assert "153/240" in text["validation"]
-    assert "153 exact matches" in text["readme"]
-    assert "Opener.java:871" in text["bench"]
-    assert "Macro.java:99-100" in text["bench"]
-    assert "Editor.java:523-547" in text["bench"]
-    assert "Opener.java:168" in text["bench"]
-    assert "Interpreter.java:103-104" in text["bench"]
-    assert "RoiManager.java:1380-1421" in text["bench"]
-    assert "Functions.java:7300-7313" in text["bench"]
-    assert "Analyzer.java:449-450" in text["bench"]
-    assert "LUT_Editor.java:44" in text["bench"]

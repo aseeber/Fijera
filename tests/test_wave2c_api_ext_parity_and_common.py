@@ -5,7 +5,6 @@ import ast
 import importlib
 import inspect
 import pathlib
-import re
 import sys
 from typing import Any
 
@@ -95,31 +94,7 @@ def test_common_cast_metadata_validators_and_scipy(monkeypatch: pytest.MonkeyPat
 
 
 # ---------------------------------------------------------------------------
-# 2. Expanded `mypy` scope (#693)
-# ---------------------------------------------------------------------------
-
-
-def test_pyproject_mypy_covers_ext_init_and_packaging() -> None:
-    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    m = re.search(r"(?ms)^\[tool\.mypy\].*?^files\s*=\s*\[(.*?)\]", text)
-    assert m is not None, "Missing [tool.mypy].files in pyproject.toml"
-    mypy_files = re.findall(r'"([^"]+)"', m.group(1))
-    for required in (
-        "src/fijera",
-        "src/ij",
-        "src/pyfiji/__init__.py",
-        "src/pyfiji/__main__.py",
-        "src/pyfiji/api.py",
-        "src/pyfiji/bench_core.py",
-        "src/pyfiji/ext",
-        "src/pyfiji/plugins.py",
-        "packaging",
-    ):
-        assert required in mypy_files, f"{required!r} missing from [tool.mypy].files"
-
-
-# ---------------------------------------------------------------------------
-# 3. Zero-Qt `api.py <-> ext/` signature & provenance-coverage parity ratchet
+# 2. Zero-Qt `api.py <-> ext/` signature & provenance-coverage parity ratchet
 # ---------------------------------------------------------------------------
 
 #: Intentional, documented wrapper enrichments where `pyfiji.api.<name>` legitimately

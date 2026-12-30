@@ -7,27 +7,19 @@ Covers:
   2. Live `src/ij/` runtime `TypeError` fixes: `ByteProcessor.outline()`,
      `ByteProcessor.skeletonize()` / `skeletonize(fg)`, and `IJ.open(path, n)` under
      `batch_mode=True` (`src/ij/process.py`, `src/ij/__init__.py`).
-  3. Expanded `mypy` scope (`src/ij`, `src/pyfiji/__main__.py`) and `numpy` stub coverage
-     in `pyproject.toml` and `.github/workflows/ci.yml`.
-  4. Wheel verification for `pyfiji/ext/napari.yaml` and `[napari.manifest]` in
+  3. Wheel verification for `pyfiji/ext/napari.yaml` and `[napari.manifest]` in
      `packaging/build_onefolder.py`.
 """
 from __future__ import annotations
 
 import importlib.util
 import pathlib
-import re
 import zipfile
 from typing import Any
 
 import numpy as np
 import pytest
 import tifffile
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    import tomli as tomllib
 
 from ij import IJ, ImagePlus, Prefs, WindowManager
 from ij.gui import Line
@@ -490,38 +482,7 @@ def test_ij_typed_edge_helpers_work_cleanly() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. Expanded CI mypy scope & numpy stub coverage
-# ---------------------------------------------------------------------------
-
-
-def test_pyproject_and_ci_mypy_include_ij_cli_and_numpy_stubs() -> None:
-    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    mypy_files = data["tool"]["mypy"]["files"]
-    for required in (
-        "src/fijera",
-        "src/ij",
-        "src/pyfiji/__init__.py",
-        "src/pyfiji/__main__.py",
-        "src/pyfiji/api.py",
-        "src/pyfiji/bench_core.py",
-        "src/pyfiji/ext",
-        "src/pyfiji/plugins.py",
-        "packaging",
-    ):
-        assert required in mypy_files, f"[tool.mypy] files missing {required!r}"
-
-    ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    match = re.search(r"^  typecheck:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)", ci_text, re.M | re.S)
-    assert match is not None
-    job = match.group(0)
-    assert '"mypy>=1.11"' in job
-    assert '"numpy>=1.24"' in job
-    assert "--no-cache-dir" in job
-    assert "python -m mypy --config-file pyproject.toml" in job
-
-
-# ---------------------------------------------------------------------------
-# 4. Wheel verification for `napari.yaml` & `[napari.manifest]`
+# 3. Wheel verification for `napari.yaml` & `[napari.manifest]`
 # ---------------------------------------------------------------------------
 
 

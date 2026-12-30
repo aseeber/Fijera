@@ -54,6 +54,7 @@ def test_fiji_python_script_passes_in_pyfiji(spec):
     assert result.values, f"{spec.id} returned no key=value result"
     assert result.passed, f"{spec.id} failed: {result.detail}"
     assert result.wall_ms >= 0.0
+    assert display_free() is True
 
 
 def test_parse_result_and_summary_formatter():
@@ -75,14 +76,57 @@ def test_cli_filter_runs_only_the_matching_scripts(capsys):
     assert display_free() is True
 
 
+def test_cli_json_report_is_display_free_in_a_subprocess(tmp_path):
+    """CLI `--out` writes a valid display-free JSON report in a fresh interpreter without re-running all 50 scripts."""
+    report = tmp_path / "corpus_filtered.json"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "benchmarks" / "python_script_corpus.py"),
+            "--filter",
+            "01_create_fill_statistics",
+            "--no-mem",
+            "--out",
+            str(report),
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=str(REPO_ROOT),
+        timeout=120,
+    )
+    assert proc.returncode == 0, f"corpus failed: {proc.stderr[-2000:] or proc.stdout[-2000:]}"
+    assert "1/1 passed" in proc.stdout
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    assert payload["display_free"] is True
+    assert payload["pyside6_in_sys_modules"] is False
+    assert payload["total"] == 1
+    assert payload["passed"] == 1
+    assert len(payload["results"]) == 1
+    row = payload["results"][0]
+    assert row["passed"] is True
+    assert row["error"] is None
+    assert row["wall_ms"] >= 0.0
+    assert row["peak_kb"] is None
+    assert row["values"]
+
+
+@pytest.mark.slow
 def test_cli_full_corpus_is_display_free_in_a_subprocess(tmp_path):
-    """All 50 scripts pass in a fresh interpreter that never imports PySide6."""
+    """All 50 scripts pass in a fresh interpreter that never imports PySide6 (deferred to Tier-2)."""
     report = tmp_path / "corpus.json"
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join([str(REPO_ROOT / "src"), str(REPO_ROOT)])
     proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "benchmarks" / "python_script_corpus.py"),
-         "--out", str(report)],
+        [
+            sys.executable,
+            str(REPO_ROOT / "benchmarks" / "python_script_corpus.py"),
+            "--no-mem",
+            "--out",
+            str(report),
+        ],
         capture_output=True,
         text=True,
         env=env,
@@ -101,7 +145,7 @@ def test_cli_full_corpus_is_display_free_in_a_subprocess(tmp_path):
         assert row["passed"] is True
         assert row["error"] is None
         assert row["wall_ms"] >= 0.0
-        assert row["peak_kb"] >= 0.0
+        assert row["peak_kb"] is None
         assert row["values"]
 
 

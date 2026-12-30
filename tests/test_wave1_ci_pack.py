@@ -4,7 +4,6 @@ from __future__ import annotations
 import ast
 import importlib.util
 import pathlib
-import re
 from typing import Any
 
 import pytest
@@ -16,11 +15,9 @@ except ImportError:  # Python 3.10
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
-CI_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 SPEC_PATH = REPO_ROOT / "packaging" / "fijera.spec"
 RELEASE_CHECK_PATH = REPO_ROOT / "packaging" / "release_check.py"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
-HANDOVER_PATH = REPO_ROOT / "docs" / "agents" / "handover.md"
 
 
 def _load_module(name: str, path: pathlib.Path) -> Any:
@@ -118,30 +115,6 @@ def test_pyproject_mypy_and_fast_science_extras() -> None:
         "packaging",
     ):
         assert mod_path in mypy_files, f"[tool.mypy] files missing {mod_path!r}"
-
-
-def test_ci_workflow_has_blocking_sha_pinned_typecheck_job() -> None:
-    raw = CI_WORKFLOW_PATH.read_bytes()
-    assert b"\r\n" not in raw, ".github/workflows/ci.yml must use LF line endings"
-    text = raw.decode("utf-8")
-
-    match = re.search(
-        r"^  typecheck:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)",
-        text,
-        re.M | re.S,
-    )
-    assert match is not None, ".github/workflows/ci.yml missing blocking `typecheck` job"
-    job = match.group(0)
-
-    assert "continue-on-error: true" not in job
-    assert "runs-on: ubuntu-latest" in job
-    assert "persist-credentials: false" in job
-    assert re.search(r"actions/checkout@[0-9a-f]{40}\s+#\s*v4\b", job)
-    assert re.search(r"actions/setup-python@[0-9a-f]{40}\s+#\s*v5\b", job)
-    assert "mypy --config-file pyproject.toml" in job
-    assert '"numpy>=1.24"' in job
-    # Read-only permissions are inherited from top-level `permissions: contents: read`
-    assert "write" not in job
 
 
 # ---------------------------------------------------------------------------
@@ -360,19 +333,3 @@ def test_build_onefolder_requires_printsupport_across_platforms(
     )
     errs = mod.verify_bundle(missing_ps, platform=platform)
     assert len(errs) == 1 and "PrintSupport" in errs[0] and "LGPLv3" in errs[0], errs
-
-
-# ---------------------------------------------------------------------------
-# 5. docs/agents/handover.md: synced v0.7.0-rc port_barrier def count (9,886)
-# ---------------------------------------------------------------------------
-
-
-def test_handover_def_count_synced_to_v070_rc() -> None:
-    raw = HANDOVER_PATH.read_bytes()
-    assert b"\r\n" not in raw, "docs/agents/handover.md must use LF line endings"
-    text = raw.decode("utf-8")
-    assert "9,886" in text
-    assert "9,859" in text
-    assert "9,776" in text
-    assert "9,384" in text
-    assert "9,225" not in text

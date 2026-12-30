@@ -51,7 +51,7 @@ On Windows:
 
   ```powershell
   $env:PYTHONPATH = "$(Get-Location)\src"
-  & <main checkout>\.venv\Scripts\python.exe -m pytest -q tests/test_provenance.py
+  & <main checkout>\.venv\Scripts\python.exe -m pytest -q tests/test_api.py
   ```
 
 - Write **LF (`\n`)** line endings for all tracked source, test, and documentation files.
@@ -68,7 +68,7 @@ On Windows:
 The `fijera` wheel ships three top-level packages (see [ADR 0025](docs/adr/0025-fijera-namespace-and-package-layout.md)):
 
 - **`src/fijera/`** — Public top-level namespace and `fijera` CLI entry point (`__main__.py`). `src/fijera/_alias.py` installs a live `sys.meta_path` proxy selectively exposing 8 of the 14 top-level `src/pyfiji/` roots (`api`, `ext`, `ij1`, `ui`, `plugins`, `painter`, `demo`, `bench_core`) while keeping `fijera.__all__` (`["__version__", "api", "ext", "ij1"]`) strictly display-free so `import fijera` never eagerly imports `PySide6`.
-- **`src/pyfiji/`** — Canonical implementation tree walked by `tests/test_provenance.py`, `tools/port_barrier.py`, and the `--check` verification sweeps:
+- **`src/pyfiji/`** — Canonical implementation tree walked by `tools/port_barrier.py` and the `--check` verification sweeps:
   - `src/pyfiji/ij1/` — Layer A: public-domain ImageJ 1.54p transcription.
   - `src/pyfiji/ext/`, `src/pyfiji/api.py`, and `src/pyfiji/bench_core.py` — Layer B: cleanroom MITNC-1.0 bioimaging/format extensions ([ADR 0023](docs/adr/0023-layer-b-extensions.md)) and the shared grading/conformance core ([ADR 0024](docs/adr/0024-bench-core-and-contracts.md), [`docs/bench-contracts.md`](docs/bench-contracts.md)).
   - `src/pyfiji/ui/`, `painter.py`, `demo.py` — optional `PySide6-Essentials` desktop GUI.
@@ -102,23 +102,17 @@ Because much of Fijera is authored with AI coding assistants, Layer B (`pyfiji.e
 
 - **No GPL/LGPL source in prompts or context:** Never paste, read for translation, or ask an LLM to port GPL- or LGPL-licensed Fiji/ImageJ2 Java plugin source code (for example, Bio-Formats or GPL Fiji plugins) into `src/pyfiji/ext/`, `src/pyfiji/api.py`, or `examples/plugins/`.
 - **Specification- and library-driven synthesis:** Prompt and implement Layer-B features exclusively from peer-reviewed mathematical formulas, public format specifications (such as OME-NGFF or OME-XML), Layer A's public-domain primitives (`pyfiji.ij1`), and permissive Python libraries.
-- **Automated and human provenance checks:** Every Layer-B file must open line 1 with `NOT A TRANSCRIPTION — ...` (`tests/test_provenance.py`), preserve the one-way import barrier (`pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`), and receive human review for licence provenance before merge.
+- **Provenance and import-barrier discipline:** Every Layer-B file opens line 1 with `NOT A TRANSCRIPTION — ...`, preserves the one-way import barrier (`pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`), and receives human review for licence provenance before merge.
 
 ---
 
-## 3. Provenance Docstring Rule (`tests/test_provenance.py`)
+## 3. Provenance Docstring Convention
 
-Every `.py` module under `src/pyfiji/` must open its module docstring on **line 1** with a recognised provenance keyword followed by an em dash (` — `):
+Every `.py` module under `src/pyfiji/` opens its module docstring on **line 1** with a recognised provenance keyword followed by an em dash (` — `):
 
 - `TRANSCRIPTION — ...` — Layer-A module transcribing ImageJ 1.54p Java source.
 - `NOT A TRANSCRIPTION — ...` — Layer-B modules (`pyfiji.ext.*`, `pyfiji.api`), OS/JDK targets, or Python-native helpers not derived from ImageJ 1.x source.
 - `SCAFFOLDING — ...` / `MEASURED — ...` / `PORT — ...` (including compound forms like `SCAFFOLDING in structure, MEASURED in content — ...`) — UI/measured modules per `CONTEXT.md`.
-
-Verify that every module satisfies this rule before committing:
-
-```bash
-.venv/Scripts/python.exe -m pytest -q tests/test_provenance.py
-```
 
 ---
 
@@ -139,12 +133,12 @@ On Windows PowerShell without Git Bash, run the same Tier-1 checks directly:
 ```powershell
 $env:PYTHONPATH = "$(Get-Location)\src"
 .venv\Scripts\python.exe workflows/run.py
-.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py
+.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_plugins.py tests/test_fast_gate.py
 ```
 
 On any operating system, `python -m pytest -q --tier1` runs CI's whole fast tier (the fast test files listed in `.github/workflows/ci.yml`), without the agent scripts.
 
-Note: `tests/test_launch_provenance.py` automatically skips live Fiji retake tests unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
+Note: `fiji_live`-marked tests automatically skip unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
 
 ### Full Release Verification (`scripts/exec/batch-gate`)
 
@@ -154,7 +148,7 @@ Before cutting a release or closing a milestone batch, run the full gate:
 bash scripts/exec/batch-gate <worktree-path> <output-dir>
 ```
 
-The full gate runs the complete pytest suite (`--ignore=tests/test_launch_provenance.py`), `workflows/run.py`, and the `--check` verification sweeps (`tools/check_sweep.py --check`, `tools/check_clauses.py --check`, `tools/port_barrier.py --check`, `tools/claim_audit.py --check`, etc.).
+The full gate runs the complete pytest suite and `tools/redaction_sweep.py --check`. For pinned census checks (`tools/port_barrier.py --check`, `tools/silent_arms.py --check`), run `bash scripts/exec/pins-check`.
 
 ---
 
@@ -175,5 +169,5 @@ External plugins do not need to modify Fijera's repository at all:
 3. **Wire via Registration Seams:**
    - For file readers: register into `pyfiji.ij1.opener.register_extra_reader` (or `register_tiff_postprocessor`) inside `install()` and hook into `pyfiji.ext.readers` / `pyfiji.ext.__init__`.
    - For GUI commands: register into `executer.COMMANDS` (and optional menu bar items only where appropriate) inside `install(menus=None)`, keeping `install()` idempotent and display-free when `menus is None`.
-4. **Tests:** Add focused tests under `tests/` covering synthetic round-trips, mocked optional dependencies, missing-dependency error messages, and `tests/test_provenance.py`. Never call `.show()` in tests.
+4. **Tests:** Add focused tests under `tests/` covering synthetic round-trips, mocked optional dependencies, and missing-dependency error messages. Never call `.show()` in tests.
 5. **Documentation & API coverage:** If you add or remove an export in `fijera.api.__all__`, update `docs/api-reference.md` so `tests/test_api_docs_coverage.py` passes (the MkDocs Material site config lives in `mkdocs.yml`).

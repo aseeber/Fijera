@@ -52,35 +52,6 @@ tests/test_menu_geometry.py::test_the_driven_round_reached_all_115_popups_includ
 tests/test_menu_geometry.py::test_pyfiji_reproduces_all_115_of_the_driven_reference_row_rect_for_row_rect
 tests/test_qt_origins.py::test_the_reading_expires_loudly_if_the_tree_or_the_monitor_has_moved
 
-# AN EIGHTH, ADDED BY #495 AND NOT OWNED BY IT
-# ============================================
-# `test_the_re_take_still_reproduces_every_technique_free_table` runs
-# `tools/session_witness.py --retake`, which drives three `jjs` JVMs against the install at
-# C:\Utility\Fiji.app. Two of the three scripts fail there today and the third passes:
-#
-#   tiff-reference.tsv / tiff-descriptions.txt   identical under jjs
-#   tools/convert_reference.js                   jjs exited 2 -- TypeError at :310,
-#                                                  null has no such function "getStackSize"
-#   tools/slice_reference.js                     jjs exited 1 -- NoSuchMethodException,
-#                                                  "Can't unambiguously select between fixed
-#                                                   arity signatures [(long[]), (float[]), ...]"
-#
-# **Verified pre-existing on a clean tree.** #495 stashed its whole diff
-# (`git stash push -u -- docs src tests tools`) and ran this test alone against unmodified
-# `main`: it failed identically, in 3.05 s, with the same two scripts. The files it reads --
-# the three `.js`, `tools/session_witness.py`, and the reference tables under
-# `docs/wayfinder/` -- appear in no diff of that ticket. Clearing the stale `build/*-jjs`
-# output directories first changed nothing, so it is not leftover state from an interrupted
-# run either.
-#
-# Both failures are inside ij1's own instruments against a live JVM, and re-driving them is
-# `fiji-session` work: `tools/fiji_locks.py --census` files `session_witness.py` under the
-# **desktop** group, because `--sweep` shows a modal native file dialog. So this loop cannot
-# fix it and cannot measure whether the install or the JVM moved under it. Whoever does should
-# delete this line and the block above it, not edit them.
-
-tests/test_launch_provenance.py::test_the_re_take_still_reproduces_every_technique_free_table
-
 
 # A CHUNKED RUN IS A DIFFERENT RUN, AND THREE TESTS WERE NEARLY ADDED HERE BECAUSE OF IT
 # ======================================================================================
@@ -99,7 +70,7 @@ tests/test_launch_provenance.py::test_the_re_take_still_reproduces_every_techniq
 # **Neither.** On 2026-11-03 the same branch, with a clean working tree, was run as ONE
 # invocation:
 #
-#   .venv\Scripts\python.exe -m pytest -q --ignore=tests/test_launch_provenance.py -rf
+#   .venv\Scripts\python.exe -m pytest -q -rf
 #   7 failed, 12546 passed, 48 skipped, 8 warnings in 4393.22s (1:13:13)
 #
 # The seven are exactly the seven listed above. Neither file appears anywhere in the `-rf`

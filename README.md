@@ -316,16 +316,16 @@ Query the live menu surface, remaining command backlog, and verification instrum
 ```bash
 python tools/command_survey.py --pane pyfiji
 python tools/command_survey.py --pane backlog
-python tools/check_sweep.py
+python tools/port_barrier.py --census
 ```
 
 Check your setup quickly with two test files that CI runs on all three operating systems:
 
 ```bash
-python -m pytest -q tests/test_api.py tests/test_provenance.py
+python -m pytest -q tests/test_api.py tests/test_plugins.py
 ```
 
-To run CI's whole fast tier — the 444 fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — use `python -m pytest -q --tier1 -m "not slow"`. The complete offline suite (`python -m pytest -q --ignore=tests/test_launch_provenance.py`, matching `batch-gate`; live-Fiji tests in `test_launch_provenance.py` auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 21,500 tests (`21,563/21,563` reconciled tests with `0` warnings in the M2 Tier-2 `batch-gate`, and `21,463/21,463` in M3); a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
+To run CI's whole fast tier — the fast test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — use `python -m pytest -q --tier1 -m "not slow"`. The complete offline suite (`python -m pytest -q`, matching `batch-gate`; `fiji_live`-marked tests auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 19,000 tests; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
@@ -381,4 +381,4 @@ Fijera is an **independent source-available project** and is **not affiliated wi
 
 ## Contributing
 
-Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request — especially the **Layer A vs Layer B cleanroom policy**, the module provenance docstring requirement (`tests/test_provenance.py`), and the fast/full verification gates.
+Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request — especially the **Layer A vs Layer B cleanroom policy**, the module provenance docstring convention, and the fast/full verification gates.
