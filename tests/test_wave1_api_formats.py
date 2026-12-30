@@ -774,7 +774,7 @@ def test_all_15_curated_api_exports_end_to_end(tmp_path: pathlib.Path) -> None:
         "ProvenanceRecorder",
         "save_numpy",
     )
-    assert len(fapi.__all__) == 241  # Wave 3: +8 exports (233 -> 241; Wave 2 was 231 -> 233)
+    assert len(fapi.__all__) == 247  # Wave 4A+4B: +6 exports (241 -> 247; Wave 3 was 233 -> 241)
     for name in curated:
         assert name in fapi.__all__
         assert getattr(fapi, name) is getattr(api, name)

@@ -73,3 +73,12 @@ pyproject.toml -text
 docs/wayfinder/smfret-reference/hel1_spotf_finding.canonical.json -text
 docs/wayfinder/command-effects*.tsv -text
 .gitattributes -text
+
+# Three wayfinder reference assets whose committed MD5/SHA-256 digests or byte lengths
+# were measured over Windows CRLF bytes (`session-witness.tsv`, `results-table.tsv`,
+# `smfret-verdict-env.tsv`, `smfret-smoke-env.tsv`). Pinning `text eol=crlf` guarantees
+# identical CRLF bytes in every fresh git worktree and cross-platform clone regardless of
+# `core.autocrlf`.
+docs/wayfinder/slice-showinfo.txt text eol=crlf
+docs/wayfinder/smfret-reference/hel1_spotf_spots.csv text eol=crlf
+docs/wayfinder/smfret-reference/output-manifest.tsv text eol=crlf

@@ -42,6 +42,7 @@ from typing import Any
 import numpy as np
 
 from pyfiji import __version__ as _PYFIJI_VERSION, api
+from pyfiji.ext._common import unpack_rgb_uint8 as _unpack_rgb_plane
 from pyfiji.ij1.image_plus import (
     COLOR_256,
     COLOR_RGB,
@@ -93,15 +94,6 @@ _BIDS_UNIT_MAP: dict[str, str] = {
     "cm": "cm",
     "m": "m",
 }
-
-
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack packed `0xFFRRGGBB` `uint32` plane into `(H, W, 3)` `uint8` RGB."""
-    arr = np.asarray(packed, dtype=np.uint32)
-    r = ((arr >> 16) & 0xFF).astype(np.uint8)
-    g = ((arr >> 8) & 0xFF).astype(np.uint8)
-    b = (arr & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
 
 
 def _project_to_2d_or_rgb(image: ImagePlus | np.ndarray) -> np.ndarray:
@@ -677,7 +669,7 @@ def build_bids_sidecar(
             "c": 3 if imp.image_type == COLOR_RGB else int(imp.n_channels),
             "t": int(imp.n_frames),
         }
-        sidecar: dict[str, Any] = {
+        sidecar = {
             "Title": str(imp.title or "Untitled"),
             "ImageShape": shape,
             "Dtype": _IMAGE_TYPE_DTYPE.get(imp.image_type, "uint8"),
@@ -702,24 +694,25 @@ def build_bids_sidecar(
             "t": int(dims_raw.get("t", 1)),
         }
         voxel = meta.get("voxel_size") or {}
-        px = float(voxel["x"]) if voxel.get("x") is not None else None
-        py = float(voxel["y"]) if voxel.get("y") is not None else None
-        pz = float(voxel["z"]) if voxel.get("z") is not None else None
-        pt = float(voxel["t"]) if voxel.get("t") is not None else None
+        m_px = float(voxel["x"]) if voxel.get("x") is not None else None
+        m_py = float(voxel["y"]) if voxel.get("y") is not None else None
+        m_pz = float(voxel["z"]) if voxel.get("z") is not None else None
+        m_pt = float(voxel["t"]) if voxel.get("t") is not None else None
 
-        pixel_size = None
-        if px is not None or py is not None:
-            vx = px if px is not None else py
-            vy = py if py is not None else px
-            if pz is not None and (dims["z"] > 1 or pz != 1.0):
-                pixel_size = [float(vx), float(vy), float(pz)]
+        m_pixel_size: list[float] | None = None
+        if m_px is not None or m_py is not None:
+            vx = m_px if m_px is not None else m_py
+            vy = m_py if m_py is not None else m_px
+            assert vx is not None and vy is not None
+            if m_pz is not None and (dims["z"] > 1 or m_pz != 1.0):
+                m_pixel_size = [float(vx), float(vy), float(m_pz)]
             else:
-                pixel_size = [float(vx), float(vy)]
+                m_pixel_size = [float(vx), float(vy)]
 
-        raw_unit = meta.get("unit")
-        pixel_units = _normalize_bids_unit(raw_unit)
-        if pixel_units is None and pixel_size is None:
-            pixel_units = "pixel"
+        m_raw_unit = meta.get("unit")
+        m_pixel_units: str | None = _normalize_bids_unit(m_raw_unit)
+        if m_pixel_units is None and m_pixel_size is None:
+            m_pixel_units = "pixel"
 
         shape_val = meta.get("shape")
         if shape_val is not None:
@@ -737,10 +730,10 @@ def build_bids_sidecar(
             "Dtype": str(meta.get("dtype") or "unknown"),
             "Axes": meta.get("axes"),
             "Dimensions": dims,
-            "PixelSize": pixel_size,
-            "PixelSizeUnits": pixel_units,
-            "FrameInterval": pt,
-            "FrameIntervalUnits": meta.get("time_unit") if pt is not None else None,
+            "PixelSize": m_pixel_size,
+            "PixelSizeUnits": m_pixel_units,
+            "FrameInterval": m_pt,
+            "FrameIntervalUnits": meta.get("time_unit") if m_pt is not None else None,
             "Channels": [str(c) for c in channels] if channels else None,
             "Format": meta.get("format"),
             "SourcePath": meta.get("path"),
@@ -894,7 +887,8 @@ def build_plate_heatmap_svg(
             raise ValueError(
                 f"Well {k!r} exceeds plate dimensions ({n_rows}x{n_cols})"
             )
-        fval = float(raw_v) if raw_v is not None else math.nan
+        raw_v_any: Any = raw_v
+        fval = float(raw_v_any) if raw_v_any is not None else math.nan
         parsed[(r_idx, c_idx)] = fval
         if math.isfinite(fval):
             finite_vals.append(fval)
@@ -1029,7 +1023,8 @@ def export_qc_report(
     collected: list[tuple[str, ImagePlus | np.ndarray]] = []
 
     if _is_batch_summary(images_or_summary):
-        summary = images_or_summary  # type: ignore[assignment]
+        assert isinstance(images_or_summary, Mapping)
+        summary = images_or_summary
         if images is not None:
             collected = _normalize_image_items(images)
         else:
@@ -1554,24 +1549,26 @@ def render_composite_rgb(
             )
         parsed_ranges = []
         for rng_item in range_list:
-            if isinstance(rng_item, (str, bytes)) or not isinstance(rng_item, (Sequence, np.ndarray)) or len(rng_item) != 2:
+            raw_rng: Any = rng_item
+            if isinstance(raw_rng, (str, bytes)) or not isinstance(raw_rng, (Sequence, np.ndarray)) or len(raw_rng) != 2:
                 raise ValueError(f"Each display_range must be a (lo, hi) 2-tuple; got {rng_item!r}")
-            if isinstance(rng_item[0], (bool, np.bool_)) or isinstance(rng_item[1], (bool, np.bool_)):
+            if isinstance(raw_rng[0], (bool, np.bool_)) or isinstance(raw_rng[1], (bool, np.bool_)):
                 raise ValueError(f"display_range bounds cannot be bool; got {rng_item!r}")
-            lo_f = float(rng_item[0])
-            hi_f = float(rng_item[1])
+            lo_f = float(raw_rng[0])
+            hi_f = float(raw_rng[1])
             if not (math.isfinite(lo_f) and math.isfinite(hi_f)) or hi_f < lo_f:
                 raise ValueError(f"Invalid display_range {(lo_f, hi_f)!r}; require finite lo <= hi")
             parsed_ranges.append((lo_f, hi_f))
 
     pct_bounds: tuple[float, float] | None = None
     if percentiles is not None:
-        if isinstance(percentiles, (str, bytes)) or not isinstance(percentiles, (Sequence, np.ndarray)) or len(percentiles) != 2:
+        raw_pct: Any = percentiles
+        if isinstance(raw_pct, (str, bytes)) or not isinstance(raw_pct, (Sequence, np.ndarray)) or len(raw_pct) != 2:
             raise ValueError(f"percentiles must be a (low, high) 2-tuple; got {percentiles!r}")
-        if isinstance(percentiles[0], (bool, np.bool_)) or isinstance(percentiles[1], (bool, np.bool_)):
+        if isinstance(raw_pct[0], (bool, np.bool_)) or isinstance(raw_pct[1], (bool, np.bool_)):
             raise ValueError(f"percentiles cannot be bool; got {percentiles!r}")
-        p_lo = float(percentiles[0])
-        p_hi = float(percentiles[1])
+        p_lo = float(raw_pct[0])
+        p_hi = float(raw_pct[1])
         if not (math.isfinite(p_lo) and math.isfinite(p_hi)) or p_lo < 0.0 or p_hi > 100.0 or p_hi < p_lo:
             raise ValueError(f"percentiles must satisfy 0 <= low <= high <= 100; got {percentiles!r}")
         pct_bounds = (p_lo, p_hi)
@@ -1970,6 +1967,7 @@ def _prepare_figure_panels(
 ) -> tuple[list[np.ndarray], list[str], np.ndarray, tuple[float, float], ImagePlus | None]:
     """Render panel RGB arrays, default titles, reference LUT palette, range, and source `ImagePlus`."""
     if _is_custom_panel_sequence(imp):
+        assert isinstance(imp, Sequence)
         entries = list(imp)
         if not entries:
             raise ValueError("Panel sequence must contain at least one panel")
@@ -1990,10 +1988,11 @@ def _prepare_figure_panels(
             )
 
         for idx, entry in enumerate(entries):
-            if isinstance(entry, tuple) and len(entry) == 2 and isinstance(entry[0], str):
-                p_title, raw_img = entry[0], entry[1]
+            raw_entry: Any = entry
+            if isinstance(raw_entry, tuple) and len(raw_entry) == 2 and isinstance(raw_entry[0], str):
+                p_title, raw_img = raw_entry[0], raw_entry[1]
             else:
-                raw_img = entry
+                raw_img = raw_entry
                 if isinstance(raw_img, ImagePlus):
                     p_title = str(raw_img.title or f"Panel {idx + 1}")
                 else:
@@ -2052,7 +2051,7 @@ def _prepare_figure_panels(
             titles.append(p_title)
         return panels, titles, ref_palette, ref_range, src_imp
 
-    target = getattr(imp, "_inner", imp)
+    target: Any = getattr(imp, "_inner", imp)
     planes, total_c, sel_channels, is_rgb, src_imp = _extract_composite_inputs(
         target,
         channels=channels,
@@ -2254,12 +2253,13 @@ def build_figure_svg(
 
     # Panel letters (`A`, `B`, `C`, ... or custom list).
     resolved_letters: list[str] | None
-    if panel_labels is False or panel_labels is None:
+    raw_pl: Any = panel_labels
+    if raw_pl is False or raw_pl is None:
         resolved_letters = None
-    elif panel_labels is True:
+    elif raw_pl is True:
         resolved_letters = [_index_to_panel_letter(i) for i in range(n_panels)]
-    elif isinstance(panel_labels, Sequence) and not isinstance(panel_labels, (str, bytes)):
-        resolved_letters = [str(x) for x in panel_labels]
+    elif isinstance(raw_pl, Sequence) and not isinstance(raw_pl, (str, bytes)):
+        resolved_letters = [str(x) for x in raw_pl]
         if len(resolved_letters) != n_panels:
             raise ValueError(
                 f"panel_labels length ({len(resolved_letters)}) must match panel count ({n_panels})"
@@ -2269,12 +2269,13 @@ def build_figure_svg(
 
     # Per-panel channel titles.
     resolved_titles: list[str] | None
-    if channel_titles is False or channel_titles is None:
+    raw_ct: Any = channel_titles
+    if raw_ct is False or raw_ct is None:
         resolved_titles = None
-    elif channel_titles is True:
+    elif raw_ct is True:
         resolved_titles = list(default_titles)
-    elif isinstance(channel_titles, Sequence) and not isinstance(channel_titles, (str, bytes)):
-        custom_t = [str(x) for x in channel_titles]
+    elif isinstance(raw_ct, Sequence) and not isinstance(raw_ct, (str, bytes)):
+        custom_t = [str(x) for x in raw_ct]
         if inset_callout_idx is not None and len(custom_t) == n_base_panels:
             custom_t.append(default_titles[-1])
         if len(custom_t) != n_panels:
@@ -2325,13 +2326,14 @@ def build_figure_svg(
     if colorbar_color is not None:
         cb_palette = _palette_from_rgb(_parse_rgb_color(colorbar_color))
     if colorbar_range is not None:
+        raw_cbr: Any = colorbar_range
         if (
-            isinstance(colorbar_range, (str, bytes))
-            or not isinstance(colorbar_range, (Sequence, np.ndarray))
-            or len(colorbar_range) != 2
+            isinstance(raw_cbr, (str, bytes))
+            or not isinstance(raw_cbr, (Sequence, np.ndarray))
+            or len(raw_cbr) != 2
         ):
             raise ValueError(f"colorbar_range must be a (lo, hi) 2-tuple; got {colorbar_range!r}")
-        c_lo, c_hi = float(colorbar_range[0]), float(colorbar_range[1])
+        c_lo, c_hi = float(raw_cbr[0]), float(raw_cbr[1])
         if not (math.isfinite(c_lo) and math.isfinite(c_hi)) or c_hi < c_lo:
             raise ValueError(f"Invalid colorbar_range {(c_lo, c_hi)!r}; require finite lo <= hi")
         cb_min, cb_max = c_lo, c_hi

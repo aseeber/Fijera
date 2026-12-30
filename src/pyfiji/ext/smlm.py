@@ -24,20 +24,25 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_luminance as _rgb_plane_to_gray
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
 __all__ = [
+    "AstigmatismCalibration",
     "Emitter",
     "FRCResult",
+    "calibrate_astigmatism",
     "correct_smlm_drift",
     "emitters_to_results_table",
     "fit_gaussian_emitter_2d",
     "fourier_ring_correlation",
     "localize_emitters",
+    "localize_emitters_3d",
     "merge_blinking_emitters",
     "render_superres",
 ]
@@ -49,7 +54,7 @@ _EPS = 1e-12
 
 @dataclass
 class Emitter:
-    """Single localized fluorescent emitter in 2D image coordinates."""
+    """Single localized fluorescent emitter in 2D or 3D astigmatic image coordinates."""
 
     frame: int
     x: float
@@ -62,6 +67,36 @@ class Emitter:
     snr: float
     chi_squared: float = 0.0
     detections: int = 1
+    z: float = 0.0
+    uncertainty_z: float | None = None
+
+
+@dataclass
+class AstigmatismCalibration:
+    """3D astigmatic PSF defocus calibration (Huang et al., *Science* 2008).
+
+    Models axial PSF widths via:
+        sigma(z) = sigma0 * sqrt(1 + u^2 + A * u^3 + B * u^4),  u = (z - c) / d
+    independently along X (`x_params`) and Y (`y_params`).
+    """
+
+    x_params: tuple[float, float, float, float, float]
+    y_params: tuple[float, float, float, float, float]
+    z_min: float
+    z_max: float
+    z_unit: str = "nm"
+    rmse_x: float = 0.0
+    rmse_y: float = 0.0
+    n_beads: int = 0
+    n_planes: int = 0
+
+    def predict_sigmas(self, z: float | np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Evaluate `(sigma_x(z), sigma_y(z))` at scalar or array `z`."""
+        z_arr = np.asarray(z, dtype=np.float64)
+        return (
+            _eval_defocus_curve(z_arr, self.x_params),
+            _eval_defocus_curve(z_arr, self.y_params),
+        )
 
 
 @dataclass
@@ -109,14 +144,6 @@ def _validate_fit_method(method: str) -> str:
     if norm not in _VALID_FIT_METHODS:
         raise ValueError(f"method must be one of {_VALID_FIT_METHODS}; got {method!r}")
     return norm
-
-
-def _rgb_plane_to_gray(plane: np.ndarray) -> np.ndarray:
-    u32 = np.asarray(plane, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def _extract_frames_2d(data: np.ndarray | ImagePlus) -> list[np.ndarray]:
@@ -338,6 +365,250 @@ def _clamp_theta(
     out[4] = max(0.3, min(max_sigma, float(out[4])))
     out[5] = max(0.3, min(max_sigma, float(out[5])))
     return out
+
+
+def _clamp_theta_batch(
+    theta: np.ndarray,
+    w: int,
+    h: int,
+    max_sigma: float,
+    allow_negative_bg: bool,
+) -> np.ndarray:
+    out = theta.copy()
+    out[:, 0] = np.clip(out[:, 0], 0.0, float(w) - 1e-6)
+    out[:, 1] = np.clip(out[:, 1], 0.0, float(h) - 1e-6)
+    out[:, 2] = np.maximum(out[:, 2], 1e-6)
+    if not allow_negative_bg:
+        out[:, 3] = np.maximum(out[:, 3], 0.0)
+    out[:, 4] = np.clip(out[:, 4], 0.3, max_sigma)
+    out[:, 5] = np.clip(out[:, 5], 0.3, max_sigma)
+    return out
+
+
+def _estimate_patch_init_batch(
+    patches: np.ndarray,
+    initial_sigma: float,
+    max_sigma: float,
+    allow_negative_bg: bool,
+) -> np.ndarray:
+    """Vectorized initial `(x0, y0, photons, background, sx, sy)` for `(N, H, W)` photon patches."""
+    n, h, w = patches.shape
+    if h >= 3 and w >= 3:
+        border = np.concatenate(
+            [patches[:, 0, :], patches[:, -1, :], patches[:, 1:-1, 0], patches[:, 1:-1, -1]],
+            axis=1,
+        )
+        bg = np.median(border, axis=1)
+    else:
+        bg = np.min(patches, axis=(1, 2))
+
+    net = np.maximum(patches - bg[:, None, None], 0.0)
+    flat_idx = np.argmax(net.reshape(n, -1), axis=1)
+    py = flat_idx // w
+    px = flat_idx % w
+
+    yy_grid, xx_grid = np.mgrid[0:h, 0:w]
+    win = (
+        (np.abs(yy_grid[None, :, :] - py[:, None, None]) <= 2)
+        & (np.abs(xx_grid[None, :, :] - px[:, None, None]) <= 2)
+    )
+    sub = np.where(win, net, 0.0)
+    sub_sum = np.sum(sub, axis=(1, 2))
+    has_sub = sub_sum > 0.0
+    safe_sum = np.where(has_sub, sub_sum, 1.0)
+    x0 = np.where(
+        has_sub,
+        np.sum(sub * xx_grid[None, :, :], axis=(1, 2)) / safe_sum,
+        px.astype(np.float64),
+    )
+    y0 = np.where(
+        has_sub,
+        np.sum(sub * yy_grid[None, :, :], axis=(1, 2)) / safe_sum,
+        py.astype(np.float64),
+    )
+    n_tot = np.maximum(np.sum(net, axis=(1, 2)), 1.0)
+    bg = np.maximum(bg, 0.0)
+
+    theta = np.empty((n, 6), dtype=np.float64)
+    theta[:, 0] = x0
+    theta[:, 1] = y0
+    theta[:, 2] = n_tot
+    theta[:, 3] = bg
+    theta[:, 4] = float(initial_sigma)
+    theta[:, 5] = float(initial_sigma)
+    return _clamp_theta_batch(theta, w, h, max_sigma, allow_negative_bg)
+
+
+def _eval_gaussian_and_jac_batch(
+    xx: np.ndarray,
+    yy: np.ndarray,
+    theta: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Evaluate batched 2D Gaussian models `(K, M)` and Jacobians `(K, M, 6)`."""
+    k = theta.shape[0]
+    m = xx.size
+    dx = xx[None, :] - theta[:, 0:1]
+    dy = yy[None, :] - theta[:, 1:2]
+    photons = theta[:, 2:3]
+    bg = theta[:, 3:4]
+    sx = theta[:, 4:5]
+    sy = theta[:, 5:6]
+    ux = dx / sx
+    uy = dy / sy
+    gauss = (1.0 / (2.0 * math.pi * sx * sy)) * np.exp(-0.5 * (ux * ux + uy * uy))
+    sig = photons * gauss
+    model = bg + sig
+
+    jac = np.empty((k, m, 6), dtype=np.float64)
+    jac[:, :, 0] = sig * (dx / (sx * sx))
+    jac[:, :, 1] = sig * (dy / (sy * sy))
+    jac[:, :, 2] = gauss
+    jac[:, :, 3] = 1.0
+    jac[:, :, 4] = sig * ((ux * ux - 1.0) / sx)
+    jac[:, :, 5] = sig * ((uy * uy - 1.0) / sy)
+    return model, jac
+
+
+def _fit_lm_2d_batch(
+    patches: np.ndarray,
+    initial_sigma: float,
+    method: str,
+    max_iter: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Batched vectorized LM fitter for `(N, H, W)` uniform-shape photon patches.
+
+    Returns `(theta_arr (N, 6), chi2_red (N,), singular_mask (N,))`.
+    """
+    n, h, w = patches.shape
+    yy_grid, xx_grid = np.mgrid[0:h, 0:w]
+    xx = xx_grid.ravel().astype(np.float64)
+    yy = yy_grid.ravel().astype(np.float64)
+    y_obs = patches.reshape(n, h * w).astype(np.float64, copy=False)
+    y_pos = np.maximum(y_obs, 0.0)
+
+    max_sigma = max(float(max(h, w)), 5.0 * float(initial_sigma))
+    allow_neg_bg = method == "lsq"
+    theta = _estimate_patch_init_batch(patches, initial_sigma, max_sigma, allow_neg_bg)
+
+    if method == "wlsq":
+        w_fixed = 1.0 / np.maximum(y_obs, 1.0)
+    else:
+        w_fixed = np.ones_like(y_obs)
+
+    def _objective_batch(th: np.ndarray, idx: np.ndarray) -> np.ndarray:
+        m_val, _ = _eval_gaussian_and_jac_batch(xx, yy, th)
+        if method == "mle":
+            m_safe = np.maximum(m_val, 1e-9)
+            yp = y_pos[idx]
+            pos = yp > 0.0
+            dev = np.where(
+                pos,
+                m_safe - yp - yp * np.log(m_safe / np.maximum(yp, 1e-12)),
+                m_safe,
+            )
+            return 2.0 * np.sum(dev, axis=1)
+        res = m_val - y_obs[idx]
+        return 0.5 * np.sum(w_fixed[idx] * res * res, axis=1)
+
+    all_idx = np.arange(n, dtype=np.intp)
+    cur_obj = _objective_batch(theta, all_idx)
+    lam = np.full(n, 1e-3, dtype=np.float64)
+    active = all_idx.copy()
+    diag_idx = np.arange(6)
+
+    for _ in range(max_iter):
+        if active.size == 0:
+            break
+        model, jac = _eval_gaussian_and_jac_batch(xx, yy, theta[active])
+        if method == "mle":
+            m_safe = np.maximum(model, 1e-9)
+            weights = 1.0 / m_safe
+            res = m_safe - y_pos[active]
+        else:
+            weights = w_fixed[active]
+            res = model - y_obs[active]
+
+        jw = jac * weights[:, :, None]
+        hess = np.einsum("kmi,kmj->kij", jac, jw)
+        grad = np.einsum("kmi,km->ki", jw, res)
+        diag_h = np.maximum(np.diagonal(hess, axis1=1, axis2=2), 1e-6)
+
+        k_act = active.size
+        still_active = np.zeros(k_act, dtype=bool)
+        pend = np.arange(k_act, dtype=np.intp)
+
+        for _attempt in range(12):
+            if pend.size == 0:
+                break
+            g_idx = active[pend]
+            lhs = hess[pend].copy()
+            lhs[:, diag_idx, diag_idx] += lam[g_idx, None] * diag_h[pend]
+            rhs = grad[pend]
+            try:
+                step = -np.linalg.solve(lhs, rhs[:, :, None])[:, :, 0]
+            except np.linalg.LinAlgError:
+                step = np.full((pend.size, 6), np.nan, dtype=np.float64)
+                for loc_i in range(pend.size):
+                    try:
+                        step[loc_i] = -np.linalg.solve(lhs[loc_i], rhs[loc_i])
+                    except np.linalg.LinAlgError:
+                        pass
+
+            finite = np.all(np.isfinite(step), axis=1)
+            safe_step = np.where(finite[:, None], step, 0.0)
+            cand = _clamp_theta_batch(theta[g_idx] + safe_step, w, h, max_sigma, allow_neg_bg)
+            cand_obj = _objective_batch(cand, g_idx)
+            improved = finite & (cand_obj < cur_obj[g_idx])
+
+            if np.any(improved):
+                imp_pend = pend[improved]
+                imp_g = g_idx[improved]
+                imp_cand = cand[improved]
+                imp_obj = cand_obj[improved]
+                old_obj = cur_obj[imp_g]
+                rel_imp = (old_obj - imp_obj) / np.maximum(old_obj, 1.0)
+                step_norm = np.max(np.abs(imp_cand - theta[imp_g]), axis=1)
+                theta[imp_g] = imp_cand
+                cur_obj[imp_g] = imp_obj
+                lam[imp_g] = np.maximum(lam[imp_g] * 0.3, 1e-9)
+                converged = (step_norm < 1e-6) | (rel_imp < 1e-9)
+                still_active[imp_pend] = ~converged
+
+            rejected = ~improved
+            if np.any(rejected):
+                rej_g = g_idx[rejected]
+                lam[rej_g] = np.minimum(lam[rej_g] * 10.0, 1e12)
+                pend = pend[rejected]
+            else:
+                pend = np.empty(0, dtype=np.intp)
+
+        active = active[still_active]
+
+    # Final chi2_red and batched J^T J identifiability check
+    model_final, _ = _eval_gaussian_and_jac_batch(xx, yy, theta)
+    dof = float(max(h * w - 6, 1))
+    chi2_red = np.sum(((y_obs - model_final) ** 2) / np.maximum(model_final, 1.0), axis=1) / dof
+
+    theta_id = theta.copy()
+    theta_id[:, 2] = np.maximum(theta_id[:, 2], 1e-6)
+    theta_id[:, 3] = np.maximum(theta_id[:, 3], 0.0)
+    theta_id[:, 4] = np.maximum(theta_id[:, 4], 1e-3)
+    theta_id[:, 5] = np.maximum(theta_id[:, 5], 1e-3)
+    _, jac_id = _eval_gaussian_and_jac_batch(xx, yy, theta_id)
+    jtj = np.einsum("nmi,nmj->nij", jac_id, jac_id)
+    try:
+        conds = np.linalg.cond(jtj)
+        singular = (~np.isfinite(conds)) | (conds > 1e12)
+    except np.linalg.LinAlgError:
+        singular = np.ones(n, dtype=bool)
+        for i in range(n):
+            try:
+                c_val = float(np.linalg.cond(jtj[i]))
+                singular[i] = (not math.isfinite(c_val)) or (c_val > 1e12)
+            except np.linalg.LinAlgError:
+                singular[i] = True
+
+    return theta, chi2_red, singular
 
 
 def _fit_lm_2d(
@@ -715,7 +986,7 @@ def _localize_frame(
 
     min_sep_sq = max(1.0, float(sigma_psf)) ** 2
     kept_peaks: list[tuple[int, int]] = []
-    emitters: list[Emitter] = []
+    boxes: list[tuple[int, int, int, int]] = []
 
     for _resp, cy, cx in candidates:
         too_close = False
@@ -739,32 +1010,80 @@ def _localize_frame(
         if x1 - x0 < 3:
             x0 = max(0, min(w - 3, x0))
             x1 = x0 + 3
+        boxes.append((y0, y1, x0, x1))
 
-        patch = frame_arr[y0:y1, x0:x1]
-        em = fit_gaussian_emitter_2d(
-            patch,
-            initial_sigma=sigma_psf,
-            method=method,
-            pixel_size=pixel_size,
-            gain=gain,
-            offset=offset,
-            frame=frame_idx,
-        )
-        emitters.append(
-            Emitter(
+    emitters: list[Emitter] = []
+    by_shape: dict[tuple[int, int], list[tuple[int, int, int, int]]] = {}
+    for box in boxes:
+        y0, y1, x0, x1 = box
+        by_shape.setdefault((y1 - y0, x1 - x0), []).append(box)
+
+    for (ph, pw), shape_boxes in by_shape.items():
+        if method in ("lsq", "wlsq", "mle") and len(shape_boxes) >= 2:
+            patches = np.empty((len(shape_boxes), ph, pw), dtype=np.float64)
+            for idx_b, (y0, y1, x0, x1) in enumerate(shape_boxes):
+                patches[idx_b] = phot_img[y0:y1, x0:x1]
+            if np.all(np.isfinite(patches)):
+                theta_b, chi2_b, singular_b = _fit_lm_2d_batch(patches, sigma_psf, method, 30)
+                for idx_b, (y0, _y1, x0, _x1) in enumerate(shape_boxes):
+                    x_loc = float(theta_b[idx_b, 0])
+                    y_loc = float(theta_b[idx_b, 1])
+                    photons = float(theta_b[idx_b, 2])
+                    bg = float(theta_b[idx_b, 3])
+                    sx = float(theta_b[idx_b, 4])
+                    sy = float(theta_b[idx_b, 5])
+                    chi2_red = float(chi2_b[idx_b])
+                    if bool(singular_b[idx_b]):
+                        uncertainty = float("inf")
+                    else:
+                        uncertainty = _compute_crlb_uncertainty(
+                            photons, bg, sx, sy, pixel_size, method=method
+                        )
+                    peak_amp = photons / (2.0 * math.pi * sx * sy)
+                    snr = peak_amp / math.sqrt(max(bg, 1.0))
+                    emitters.append(
+                        Emitter(
+                            frame=frame_idx,
+                            x=float(x0) + x_loc,
+                            y=float(y0) + y_loc,
+                            photons=photons,
+                            background=bg,
+                            sigma_x=sx,
+                            sigma_y=sy,
+                            uncertainty_xy=float(uncertainty),
+                            snr=float(snr),
+                            chi_squared=chi2_red,
+                            detections=1,
+                        )
+                    )
+                continue
+
+        for y0, y1, x0, x1 in shape_boxes:
+            patch = frame_arr[y0:y1, x0:x1]
+            em = fit_gaussian_emitter_2d(
+                patch,
+                initial_sigma=sigma_psf,
+                method=method,
+                pixel_size=pixel_size,
+                gain=gain,
+                offset=offset,
                 frame=frame_idx,
-                x=float(x0) + em.x,
-                y=float(y0) + em.y,
-                photons=em.photons,
-                background=em.background,
-                sigma_x=em.sigma_x,
-                sigma_y=em.sigma_y,
-                uncertainty_xy=em.uncertainty_xy,
-                snr=em.snr,
-                chi_squared=em.chi_squared,
-                detections=1,
             )
-        )
+            emitters.append(
+                Emitter(
+                    frame=frame_idx,
+                    x=float(x0) + em.x,
+                    y=float(y0) + em.y,
+                    photons=em.photons,
+                    background=em.background,
+                    sigma_x=em.sigma_x,
+                    sigma_y=em.sigma_y,
+                    uncertainty_xy=em.uncertainty_xy,
+                    snr=em.snr,
+                    chi_squared=em.chi_squared,
+                    detections=1,
+                )
+            )
 
     emitters.sort(key=lambda e: (e.frame, e.y, e.x))
     return emitters
@@ -848,6 +1167,10 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
             snr=float(m.snr),
             chi_squared=float(m.chi_squared),
             detections=int(m.detections),
+            z=float(m.z),
+            uncertainty_z=(
+                float(m.uncertainty_z) if m.uncertainty_z is not None else None
+            ),
         )
 
     weights = [max(float(m.photons), 0.0) for m in members]
@@ -855,6 +1178,7 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
     if sum_w > 0.0:
         x_val = sum(w * m.x for w, m in zip(weights, members, strict=False)) / sum_w
         y_val = sum(w * m.y for w, m in zip(weights, members, strict=False)) / sum_w
+        z_val = sum(w * float(m.z) for w, m in zip(weights, members, strict=False)) / sum_w
         bg_val = sum(w * m.background for w, m in zip(weights, members, strict=False)) / sum_w
         sx_val = sum(w * m.sigma_x for w, m in zip(weights, members, strict=False)) / sum_w
         sy_val = sum(w * m.sigma_y for w, m in zip(weights, members, strict=False)) / sum_w
@@ -863,6 +1187,7 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         n_m = float(len(members))
         x_val = sum(m.x for m in members) / n_m
         y_val = sum(m.y for m in members) / n_m
+        z_val = sum(float(m.z) for m in members) / n_m
         bg_val = sum(m.background for m in members) / n_m
         sx_val = sum(m.sigma_x for m in members) / n_m
         sy_val = sum(m.sigma_y for m in members) / n_m
@@ -874,6 +1199,19 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         unc_comb = float("inf")
     else:
         unc_comb = 1.0 / math.sqrt(max(inv_var, 1e-24))
+
+    uz_vals = [m.uncertainty_z for m in members if m.uncertainty_z is not None]
+    unc_z_comb: float | None
+    if not uz_vals:
+        unc_z_comb = None
+    elif not all(math.isfinite(float(u)) for u in uz_vals):
+        unc_z_comb = float("inf")
+    else:
+        inv_var_z = sum(1.0 / (max(float(u), 1e-12) ** 2) for u in uz_vals)
+        unc_z_comb = (
+            1.0 / math.sqrt(max(inv_var_z, 1e-24)) if inv_var_z > 0.0 else float("inf")
+        )
+
     snr_comb = math.sqrt(sum(float(m.snr) ** 2 for m in members))
     first_frame = min(int(m.frame) for m in members)
     det_count = sum(max(1, int(m.detections)) for m in members)
@@ -890,6 +1228,8 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
         snr=float(snr_comb),
         chi_squared=float(chi2_val),
         detections=det_count,
+        z=float(z_val),
+        uncertainty_z=unc_z_comb,
     )
 
 
@@ -916,7 +1256,7 @@ def merge_blinking_emitters(
     max_dist_sq = max_dist * max_dist
 
     # Each cluster: [last_frame, cx, cy, total_weight, list_of_members]
-    clusters: list[list[object]] = []
+    clusters: list[list[Any]] = []
     active_indices: list[int] = []
 
     for frame_idx in sorted(by_frame):
@@ -1136,6 +1476,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
             for em in emitters
         ]
@@ -1173,6 +1517,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
             for em in emitters
         ]
@@ -1255,12 +1603,12 @@ def correct_smlm_drift(
 
     corrected: list[Emitter] = []
     for em in emitters:
-        f = int(em.frame)
+        fr = int(em.frame)
         corrected.append(
             Emitter(
-                frame=f,
-                x=float(em.x) - float(drift_xy[f, 0]),
-                y=float(em.y) - float(drift_xy[f, 1]),
+                frame=fr,
+                x=float(em.x) - float(drift_xy[fr, 0]),
+                y=float(em.y) - float(drift_xy[fr, 1]),
                 photons=float(em.photons),
                 background=float(em.background),
                 sigma_x=float(em.sigma_x),
@@ -1269,6 +1617,10 @@ def correct_smlm_drift(
                 snr=float(em.snr),
                 chi_squared=float(em.chi_squared),
                 detections=int(em.detections),
+                z=float(em.z),
+                uncertainty_z=(
+                    float(em.uncertainty_z) if em.uncertainty_z is not None else None
+                ),
             )
         )
 
@@ -1286,9 +1638,10 @@ def _resolve_render_shape(
     pixel_size: float,
 ) -> tuple[int, int]:
     if shape is not None:
-        if not isinstance(shape, (tuple, list)) or len(shape) != 2:
+        raw_shape: Any = shape
+        if not isinstance(raw_shape, (tuple, list)) or len(raw_shape) != 2:
             raise ValueError(f"shape must be a 2-tuple (H, W); got {shape!r}")
-        h, w = int(shape[0]), int(shape[1])
+        h, w = int(raw_shape[0]), int(raw_shape[1])
         if h <= 0 or w <= 0:
             raise ValueError(f"shape dimensions must be > 0; got {shape!r}")
         return h, w
@@ -1550,6 +1903,417 @@ def fourier_ring_correlation(
 
 
 # ---------------------------------------------------------------------------
+# 3D Astigmatic SMLM Calibration & Localization (Huang et al., Science 2008)
+# ---------------------------------------------------------------------------
+
+
+def _eval_defocus_curve(
+    z: np.ndarray,
+    params: Sequence[float] | np.ndarray,
+) -> np.ndarray:
+    """Evaluate Huang et al. (2008) Eq. 1: `sigma0 * sqrt(1 + u^2 + A*u^3 + B*u^4)`."""
+    sigma0, c, d, a_coef, b_coef = (
+        float(params[0]),
+        float(params[1]),
+        float(params[2]),
+        float(params[3]),
+        float(params[4]),
+    )
+    u = (z - c) / d
+    u2 = u * u
+    rad = np.maximum(1.0 + u2 + a_coef * u2 * u + b_coef * u2 * u2, 1e-9)
+    return sigma0 * np.sqrt(rad)
+
+
+def _fit_defocus_curve_1d(
+    z_vals: np.ndarray,
+    sigmas: np.ndarray,
+    *,
+    fit_higher_order: bool,
+    max_iter: int = 80,
+) -> tuple[tuple[float, float, float, float, float], float]:
+    """Fit Huang (2008) defocus parameters `(sigma0, c, d, A, B)` via damped LM."""
+    z = np.asarray(z_vals, dtype=np.float64)
+    y = np.asarray(sigmas, dtype=np.float64)
+    z_span = max(float(np.max(z) - np.min(z)), 1.0)
+
+    # Robust initialization around minimum observed width
+    idx_min = int(np.argmin(y))
+    c0 = float(z[idx_min])
+    s0 = max(float(y[idx_min]), 0.3)
+
+    # Estimate depth-of-focus `d` from quadratic fit to (y/s0)^2 - 1 ~ ((z - c0)/d)^2
+    y_ratio2 = np.maximum((y / s0) ** 2 - 1.0, 0.0)
+    dz2 = (z - c0) ** 2
+    denom = float(np.sum(dz2 * dz2))
+    if denom > _EPS:
+        slope = float(np.sum(dz2 * y_ratio2) / denom)
+        d0 = 1.0 / math.sqrt(max(slope, 1.0 / (z_span * z_span)))
+    else:
+        d0 = 0.35 * z_span
+    d0 = max(0.05 * z_span, min(5.0 * z_span, d0))
+
+    n_free = 5 if (fit_higher_order and z.size >= 6) else 3
+    theta = np.array([s0, c0, d0, 0.0, 0.0], dtype=np.float64)
+    z_lo, z_hi = float(np.min(z)), float(np.max(z))
+
+    def _clamp(th: np.ndarray) -> np.ndarray:
+        out = th.copy()
+        out[0] = max(0.2, min(20.0, float(out[0])))
+        out[1] = max(z_lo - 0.5 * z_span, min(z_hi + 0.5 * z_span, float(out[1])))
+        out[2] = max(0.02 * z_span, min(20.0 * z_span, float(out[2])))
+        if n_free == 3:
+            out[3] = 0.0
+            out[4] = 0.0
+        else:
+            out[3] = max(-2.0, min(2.0, float(out[3])))
+            out[4] = max(-0.5, min(5.0, float(out[4])))
+        return out
+
+    def _res_and_jac(th: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        sigma0, c, d, a_c, b_c = th[0], th[1], th[2], th[3], th[4]
+        u = (z - c) / d
+        u2 = u * u
+        u3 = u2 * u
+        u4 = u2 * u2
+        rad = np.maximum(1.0 + u2 + a_c * u3 + b_c * u4, 1e-9)
+        sq = np.sqrt(rad)
+        pred = sigma0 * sq
+        res = pred - y
+        # d(rad)/du = 2u + 3Au^2 + 4Bu^3
+        drad_du = 2.0 * u + 3.0 * a_c * u2 + 4.0 * b_c * u3
+        dpred_du = 0.5 * sigma0 * drad_du / sq
+        jac = np.empty((z.size, n_free), dtype=np.float64)
+        jac[:, 0] = sq
+        jac[:, 1] = dpred_du * (-1.0 / d)
+        jac[:, 2] = dpred_du * (-u / d)
+        if n_free == 5:
+            jac[:, 3] = 0.5 * sigma0 * u3 / sq
+            jac[:, 4] = 0.5 * sigma0 * u4 / sq
+        return res, jac
+
+    theta = _clamp(theta)
+    res, _ = _res_and_jac(theta)
+    cur_cost = 0.5 * float(np.sum(res * res))
+    lam = 1e-2
+
+    for _ in range(max_iter):
+        res, jac = _res_and_jac(theta)
+        hess = jac.T @ jac
+        grad = jac.T @ res
+        diag_h = np.maximum(np.diag(hess), 1e-6)
+        accepted = False
+        for _attempt in range(12):
+            lhs = hess + lam * np.diag(diag_h)
+            try:
+                step = -np.linalg.solve(lhs, grad)
+            except np.linalg.LinAlgError:
+                lam *= 10.0
+                continue
+            if not np.all(np.isfinite(step)):
+                lam *= 10.0
+                continue
+            cand = theta.copy()
+            cand[:n_free] += step
+            cand = _clamp(cand)
+            cand_res, _ = _res_and_jac(cand)
+            cand_cost = 0.5 * float(np.sum(cand_res * cand_res))
+            if cand_cost < cur_cost:
+                rel = (cur_cost - cand_cost) / max(cur_cost, 1e-12)
+                theta = cand
+                cur_cost = cand_cost
+                lam = max(lam * 0.3, 1e-9)
+                accepted = True
+                if rel < 1e-10:
+                    accepted = False
+                break
+            lam = min(lam * 10.0, 1e12)
+        if not accepted:
+            break
+
+    final_res, _ = _res_and_jac(theta)
+    rmse = math.sqrt(float(np.mean(final_res * final_res)))
+    return (
+        (float(theta[0]), float(theta[1]), float(theta[2]), float(theta[3]), float(theta[4])),
+        rmse,
+    )
+
+
+def calibrate_astigmatism(
+    bead_stack: np.ndarray | ImagePlus,
+    z_positions: Sequence[float] | np.ndarray,
+    *,
+    sigma_psf: float = 1.3,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    threshold: float | None = None,
+    threshold_factor: float = 4.0,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    z_unit: str = "nm",
+    fit_higher_order: bool = True,
+) -> AstigmatismCalibration:
+    """Calibrate 3D astigmatic PSF defocus curves `sigma_x(z), sigma_y(z)` from a bead z-stack.
+
+    Detects isolated calibration beads in `bead_stack`, fits 2D anisotropic Gaussians at every
+    z-plane, aggregates median `(sigma_x(z), sigma_y(z))` across beads, and fits the Huang
+    et al. (2008) elliptical defocus curves.
+    """
+    frames = _extract_frames_2d(bead_stack)
+    z_arr = np.asarray(z_positions, dtype=np.float64)
+    if z_arr.ndim != 1 or z_arr.size != len(frames):
+        raise ValueError(
+            f"z_positions must be 1D with length {len(frames)}; got shape {z_arr.shape}"
+        )
+    if z_arr.size < 5:
+        raise ValueError(f"At least 5 z planes are required for calibration; got {z_arr.size}")
+    if not np.all(np.isfinite(z_arr)):
+        raise ValueError("z_positions contains non-finite values")
+    z_min, z_max = float(np.min(z_arr)), float(np.max(z_arr))
+    if z_max <= z_min:
+        raise ValueError("z_positions must span a positive axial range")
+
+    sig_val = _validate_positive_finite(sigma_psf, "sigma_psf")
+    rad_val = int(fit_radius)
+    if rad_val < 2:
+        raise ValueError(f"fit_radius must be >= 2; got {fit_radius!r}")
+    method_norm = _validate_fit_method(method)
+    if method_norm == "radial_symmetry":
+        method_norm = "lsq"
+    gain_val = _validate_positive_finite(gain, "gain")
+    offset_val = _validate_finite(offset, "offset")
+    tf_val = _validate_positive_finite(threshold_factor, "threshold_factor")
+
+    stack_arr = np.stack(frames, axis=0)
+    n_z, h, w = stack_arr.shape
+    phot_stack = (stack_arr - offset_val) / gain_val
+
+    # Detect bead lateral centers on the maximum-intensity projection
+    mip = np.max(phot_stack, axis=0)
+    dog = _dog_bandpass_2d(mip, sig_val)
+    max_dog = float(np.max(dog))
+    if max_dog <= 0.0:
+        raise ValueError("No calibration beads detected in bead_stack")
+    if threshold is not None:
+        thr_eff = float(threshold)
+    else:
+        med = float(np.median(dog))
+        mad = float(np.median(np.abs(dog - med)))
+        sigma_mad = 1.4826 * mad
+        thr_eff = (med + tf_val * sigma_mad) if sigma_mad > 1e-9 else (0.1 * max_dog)
+
+    padded = np.pad(dog, 1, mode="constant", constant_values=-np.inf)
+    is_max = dog >= thr_eff
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            is_max &= dog >= padded[1 + dy : 1 + dy + h, 1 + dx : 1 + dx + w]
+
+    coords = np.argwhere(is_max)
+    cands = sorted(
+        [(float(dog[int(r), int(c)]), int(r), int(c)) for r, c in coords],
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    min_sep2 = float((2 * rad_val + 1) ** 2)
+    beads: list[tuple[int, int]] = []
+    for _score, r, c in cands:
+        if r - rad_val < 0 or r + rad_val >= h or c - rad_val < 0 or c + rad_val >= w:
+            continue
+        if any((r - br) ** 2 + (c - bc) ** 2 < min_sep2 for br, bc in beads):
+            continue
+        beads.append((r, c))
+
+    if not beads:
+        # Fallback to single brightest interior peak if all peaks were near edges
+        r_pk, c_pk = divmod(int(np.argmax(mip)), w)
+        if rad_val <= r_pk < h - rad_val and rad_val <= c_pk < w - rad_val:
+            beads = [(r_pk, c_pk)]
+        else:
+            raise ValueError("No interior calibration beads found within fit_radius of image edges")
+
+    patch_size = 2 * rad_val + 1
+    n_beads = len(beads)
+    patches = np.empty((n_beads * n_z, patch_size, patch_size), dtype=np.float64)
+    idx = 0
+    for r, c in beads:
+        sub = phot_stack[:, r - rad_val : r + rad_val + 1, c - rad_val : c + rad_val + 1]
+        patches[idx : idx + n_z] = sub
+        idx += n_z
+
+    theta_all, _chi2, _sing = _fit_lm_2d_batch(patches, sig_val, method_norm, max_iter=40)
+    sx_mat = theta_all[:, 4].reshape(n_beads, n_z)
+    sy_mat = theta_all[:, 5].reshape(n_beads, n_z)
+    sx_med = np.median(sx_mat, axis=0)
+    sy_med = np.median(sy_mat, axis=0)
+
+    x_params, rmse_x = _fit_defocus_curve_1d(z_arr, sx_med, fit_higher_order=fit_higher_order)
+    y_params, rmse_y = _fit_defocus_curve_1d(z_arr, sy_med, fit_higher_order=fit_higher_order)
+
+    return AstigmatismCalibration(
+        x_params=x_params,
+        y_params=y_params,
+        z_min=z_min,
+        z_max=z_max,
+        z_unit=str(z_unit),
+        rmse_x=float(rmse_x),
+        rmse_y=float(rmse_y),
+        n_beads=n_beads,
+        n_planes=n_z,
+    )
+
+
+def _solve_axial_z(
+    sx: float,
+    sy: float,
+    z_grid: np.ndarray,
+    sqrt_sx_grid: np.ndarray,
+    sqrt_sy_grid: np.ndarray,
+    cal: AstigmatismCalibration,
+) -> tuple[float, float, float]:
+    """Solve Huang (2008) Eq. 2 axial objective `(sqrt(sx)-sqrt(sx(z)))^2 + (sqrt(sy)-sqrt(sy(z)))^2`.
+
+    Returns `(z_hat, residual_rms, sensitivity_dsigma_dz)`.
+    """
+    rsx = math.sqrt(max(sx, 1e-6))
+    rsy = math.sqrt(max(sy, 1e-6))
+    obj = (rsx - sqrt_sx_grid) ** 2 + (rsy - sqrt_sy_grid) ** 2
+    best_i = int(np.argmin(obj))
+
+    lo_i = max(0, best_i - 1)
+    hi_i = min(z_grid.size - 1, best_i + 1)
+    a = float(z_grid[lo_i])
+    b = float(z_grid[hi_i])
+
+    # Golden-section refinement inside the bracketing grid interval
+    inv_phi = (math.sqrt(5.0) - 1.0) / 2.0
+    inv_phi2 = (3.0 - math.sqrt(5.0)) / 2.0
+
+    def _f(zv: float) -> float:
+        px = float(_eval_defocus_curve(np.array([zv]), cal.x_params)[0])
+        py = float(_eval_defocus_curve(np.array([zv]), cal.y_params)[0])
+        return (rsx - math.sqrt(px)) ** 2 + (rsy - math.sqrt(py)) ** 2
+
+    h_int = b - a
+    if h_int > 0.0:
+        c = a + inv_phi2 * h_int
+        d = a + inv_phi * h_int
+        fc = _f(c)
+        fd = _f(d)
+        for _ in range(28):
+            if fc < fd:
+                b, d, fd = d, c, fc
+                h_int = inv_phi * h_int
+                c = a + inv_phi2 * h_int
+                fc = _f(c)
+            else:
+                a, c, fc = c, d, fd
+                h_int = inv_phi * h_int
+                d = a + inv_phi * h_int
+                fd = _f(d)
+        z_hat = 0.5 * (a + b)
+    else:
+        z_hat = float(z_grid[best_i])
+
+    resid = math.sqrt(max(_f(z_hat), 0.0))
+    eps_z = max(1e-4 * (cal.z_max - cal.z_min), 1e-6)
+    z_minus = max(cal.z_min, z_hat - eps_z)
+    z_plus = min(cal.z_max, z_hat + eps_z)
+    dz = max(z_plus - z_minus, _EPS)
+    sx_p, sy_p = cal.predict_sigmas(np.array([z_minus, z_plus]))
+    dsx_dz = float(sx_p[1] - sx_p[0]) / dz
+    dsy_dz = float(sy_p[1] - sy_p[0]) / dz
+    slope = math.hypot(dsx_dz, dsy_dz)
+    return float(z_hat), float(resid), float(slope)
+
+
+def localize_emitters_3d(
+    data: np.ndarray | ImagePlus,
+    calibration: AstigmatismCalibration,
+    *,
+    sigma_psf: float = 1.3,
+    threshold: float | None = None,
+    threshold_factor: float = 3.0,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    pixel_size: float | None = None,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    max_z_residual: float | None = None,
+) -> list[Emitter]:
+    """Localize 3D astigmatic emitters from a 2D image, 3D `(T, H, W)` stack, or `ImagePlus`.
+
+    Fits 2D anisotropic Gaussian PSFs `(x, y, sigma_x, sigma_y)` and solves the Huang et al.
+    (2008) axial objective against `calibration` to populate `Emitter.z` and
+    `Emitter.uncertainty_z`.
+    """
+    if not isinstance(calibration, AstigmatismCalibration):
+        raise ValueError("calibration must be an AstigmatismCalibration instance")
+    if max_z_residual is not None:
+        _validate_positive_finite(max_z_residual, "max_z_residual")
+
+    emitters_2d = localize_emitters(
+        data,
+        sigma_psf=sigma_psf,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        fit_radius=fit_radius,
+        method=method,
+        pixel_size=pixel_size,
+        gain=gain,
+        offset=offset,
+    )
+    if not emitters_2d:
+        return []
+
+    px_eff = 1.0
+    if pixel_size is not None:
+        px_eff = _validate_positive_finite(pixel_size, "pixel_size")
+    elif isinstance(data, ImagePlus) and data.calibration is not None:
+        pw = float(getattr(data.calibration, "pixel_width", 1.0) or 1.0)
+        if pw > 0.0:
+            px_eff = pw
+
+    z_grid = np.linspace(calibration.z_min, calibration.z_max, 201, dtype=np.float64)
+    sx_g, sy_g = calibration.predict_sigmas(z_grid)
+    sqrt_sx_g = np.sqrt(np.maximum(sx_g, 1e-9))
+    sqrt_sy_g = np.sqrt(np.maximum(sy_g, 1e-9))
+
+    out: list[Emitter] = []
+    for em in emitters_2d:
+        z_hat, resid, slope = _solve_axial_z(
+            em.sigma_x, em.sigma_y, z_grid, sqrt_sx_g, sqrt_sy_g, calibration
+        )
+        if max_z_residual is not None and resid > float(max_z_residual):
+            continue
+        # Propagate lateral PSF width uncertainty (in px) through axial slope |d sigma / dz|
+        if math.isfinite(em.uncertainty_xy) and slope > _EPS:
+            sigma_w_px = (em.uncertainty_xy / px_eff) / math.sqrt(2.0)
+            unc_z = sigma_w_px / slope
+        else:
+            unc_z = float("inf")
+        out.append(
+            Emitter(
+                frame=em.frame,
+                x=em.x,
+                y=em.y,
+                photons=em.photons,
+                background=em.background,
+                sigma_x=em.sigma_x,
+                sigma_y=em.sigma_y,
+                uncertainty_xy=em.uncertainty_xy,
+                snr=em.snr,
+                chi_squared=em.chi_squared,
+                detections=em.detections,
+                z=z_hat,
+                uncertainty_z=unc_z,
+            )
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------
 # ResultsTable export
 # ---------------------------------------------------------------------------
 
@@ -1558,16 +2322,24 @@ def emitters_to_results_table(emitters: Sequence[Emitter]) -> ResultsTable:
     """Export a sequence of `Emitter` detections into an ImageJ `ResultsTable`."""
     table = ResultsTable()
     table.title = "Results"
+    include_z = any(em.z != 0.0 or em.uncertainty_z is not None for em in emitters)
     for em in emitters:
         table.increment_counter()
         table.add_value("frame", float(em.frame))
         table.add_value("x", float(em.x))
         table.add_value("y", float(em.y))
+        if include_z:
+            table.add_value("z", float(em.z))
         table.add_value("photons", float(em.photons))
         table.add_value("background", float(em.background))
         table.add_value("sigma_x", float(em.sigma_x))
         table.add_value("sigma_y", float(em.sigma_y))
         table.add_value("uncertainty_xy", float(em.uncertainty_xy))
+        if include_z:
+            table.add_value(
+                "uncertainty_z",
+                float(em.uncertainty_z) if em.uncertainty_z is not None else float("nan"),
+            )
         table.add_value("snr", float(em.snr))
         table.add_value("chi_squared", float(em.chi_squared))
         table.add_value("detections", float(em.detections))

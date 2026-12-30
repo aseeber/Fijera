@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_float as _unpack_rgb_float
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut, grayscale
 
@@ -67,11 +68,7 @@ def _planes_to_5d_float64(imp: ImagePlus) -> np.ndarray:
 
 def _unpack_rgb_5d(arr5d: np.ndarray) -> np.ndarray:
     """Unpack `(nT, nZ, 1, H, W)` packed `uint32` RGB into `(nT, nZ, 3, H, W)` `float64`."""
-    u32 = np.asarray(arr5d[:, :, 0, :, :], dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return np.stack((r, g, b), axis=2)
+    return np.moveaxis(_unpack_rgb_float(arr5d[:, :, 0, :, :]), -1, 2)
 
 
 def _extract_single_channel_array(image: Any, name: str) -> np.ndarray:
@@ -765,15 +762,15 @@ def fit_frap_recovery(
     best_params = (float(np.min(y)), max(float(np.max(y) - np.min(y)), 0.0), math.log(0.25 * span))
     ones = np.ones_like(t)
 
-    for tau_cand in np.geomspace(tau_lo, tau_hi, 32):
-        basis = 1.0 - np.exp(-t / float(tau_cand))
+    for tau_grid in np.geomspace(tau_lo, tau_hi, 32):
+        basis = 1.0 - np.exp(-t / float(tau_grid))
         phi = np.column_stack((ones, basis))
         beta, _, _, _ = np.linalg.lstsq(phi, y, rcond=None)
         res = phi @ beta - y
         ss = float(np.dot(res, res))
         if ss < best_ss:
             best_ss = ss
-            best_params = (float(beta[0]), float(beta[1]), math.log(float(tau_cand)))
+            best_params = (float(beta[0]), float(beta[1]), math.log(float(tau_grid)))
 
     i0, amp, theta = best_params
     lam = 1e-3
@@ -814,7 +811,8 @@ def fit_frap_recovery(
             if ss_cand < ss_cur:
                 rel_impr = (ss_cur - ss_cand) / max(ss_cur, 1e-24)
                 step_norm = math.sqrt(float(np.dot(step, step)))
-                i0, amp, theta = i0_cand, amp_cand, theta_cand
+                i0_f, amp_f, theta_f = float(i0_cand), float(amp_cand), float(theta_cand)
+                i0, amp, theta = i0_f, amp_f, theta_f
                 lam = max(lam * 0.3, 1e-12)
                 accepted = True
                 if rel_impr < 1e-13 and step_norm < 1e-10:

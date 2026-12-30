@@ -18,12 +18,14 @@ import re
 import subprocess
 import sys
 import zipfile
+from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGING_DIR = REPO_ROOT / "packaging"
 SPEC_PATH = PACKAGING_DIR / "fijera.spec"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
+CITATION_PATH = REPO_ROOT / "CITATION.cff"
 LICENSES_DIR = REPO_ROOT / "licenses"
 REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
 REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets", "PrintSupport")
@@ -57,6 +59,7 @@ REQUIRED_WHEEL_ENTRIES = (
     "pyfiji/__init__.py",
     "pyfiji/__main__.py",
     "pyfiji/api.py",
+    "pyfiji/CITATION.cff",
     "pyfiji/ext/napari.yaml",
     "ij/__init__.py",
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
@@ -102,6 +105,9 @@ def check_prerequisites(*, require_pyinstaller: bool) -> list[str]:
 
     if not LICENSE_PATH.is_file():
         errors.append(f"missing {LICENSE_PATH.relative_to(REPO_ROOT).as_posix()}")
+
+    if not CITATION_PATH.is_file():
+        errors.append(f"missing {CITATION_PATH.relative_to(REPO_ROOT).as_posix()}")
 
     if not LICENSES_DIR.is_dir():
         errors.append("missing licenses/ directory")
@@ -241,6 +247,15 @@ def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[
     if not any(p.is_file() for p in top_license_candidates):
         errors.append(f"missing bundled LICENSE under {bundle_dir}")
 
+    citation_candidates = (
+        bundle_dir / "_internal" / "pyfiji" / "CITATION.cff",
+        bundle_dir / "pyfiji" / "CITATION.cff",
+        bundle_dir / "_internal" / "CITATION.cff",
+        bundle_dir / "CITATION.cff",
+    )
+    if not any(p.is_file() for p in citation_candidates):
+        errors.append(f"missing bundled CITATION.cff under {bundle_dir}")
+
     return errors
 
 
@@ -304,7 +319,7 @@ def find_missing_dependency_licenses(bundle_dir: pathlib.Path) -> list[str]:
     notice is required too; a bundle without any ``imagecodecs`` file is not failed for it.
     """
     errors: list[str] = []
-    distributions = BUNDLED_DISTRIBUTIONS
+    distributions: tuple[str, ...] = BUNDLED_DISTRIBUTIONS
     if bundle_has_imagecodecs(bundle_dir):
         distributions = BUNDLED_DISTRIBUTIONS + OPTIONAL_BUNDLED_DISTRIBUTIONS
     for dist, files in dependency_licence_files(bundle_dir, distributions).items():
@@ -327,7 +342,8 @@ def _current_package_version() -> str:
 def _entry_point_errors(text: str, entry_points: str) -> list[str]:
     """Check `[console_scripts]` and `[napari.manifest]` sections in `entry_points.txt`."""
     parser = configparser.ConfigParser(delimiters=("=",), interpolation=None)
-    parser.optionxform = str  # entry-point names are case-sensitive
+    parser_any: Any = parser
+    parser_any.optionxform = str  # entry-point names are case-sensitive
     try:
         parser.read_string(text)
     except configparser.Error as exc:

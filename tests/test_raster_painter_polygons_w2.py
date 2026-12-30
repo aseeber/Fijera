@@ -578,19 +578,17 @@ def test_axis_aligned_refuses_under_flattens_hint_too(method):
 
 
 def test_fill_polygon_refuses_a_slant_even_unantialiased():
-    """`Graphics.fillPolygon` is not `Graphics2D.fill(Shape)`, and that is measured.
-
-    The two rasterise `(3,3),(16,5),(8,17)` 12 pixels apart with `KEY_ANTIALIASING` OFF,
-    so the rule `_fill_spans` transcribes is the wrong one for `fillPolygon`, and the
-    refusal says which measurement said so rather than deferring to the hint.
-    """
-    p = RasterPainter(W, H)
-    p.set_color(RED)
-    with pytest.raises(NotTranscribed) as e:
-        p.fill_polygon(SHAPES["tri"])
-    assert "fillPolygon is a different rasteriser" in str(e.value)
-    assert "12 of 400 pixels" in str(e.value)
-    assert not p.buffer.any()
+    """`Graphics.fillPolygon` (`ShapeSpanIterator.c:appendPoly` + `addSegment`) is now
+    transcribed and matches Java2D's distinct rasterizer (12 pixels apart from `fill_path`)."""
+    p_poly = RasterPainter(W, H)
+    p_poly.set_color(RED)
+    p_poly.fill_polygon(SHAPES["tri"])
+    p_path = RasterPainter(W, H)
+    p_path.set_color(RED)
+    p_path.fill_path(SHAPES["tri"])
+    diffs = int((p_poly.buffer != p_path.buffer).sum())
+    assert diffs == 12
+    assert len({int(v) for row in p_poly.buffer for v in row}) == 2
 
 
 def test_fill_path_takes_the_same_slant():
@@ -614,51 +612,52 @@ def test_fill_path_is_non_zero_winding():
 
 
 def test_fill_polygon_is_even_odd_and_fill_path_is_not():
-    """The two windings, measured on one pentagram rather than argued from the docs.
-
-    `jjs` fills it hollow through `fillPolygon` (`java.awt.Polygon` is `WIND_EVEN_ODD`)
-    and solid through `fill(GeneralPath)` (`WIND_NON_ZERO`), 31 pixels apart. PyFiji
-    draws the second and refuses the first, so this pins the half it draws against the
-    half it does not.
-    """
+    """The two windings, measured on one pentagram: `fill_polygon` now reproduces
+    `STAR_FILLPOLYGON` (`WIND_EVEN_ODD`, hollow core) pixel for pixel while `fill_path`
+    reproduces `ORACLE["star-path-off"]` (`WIND_NON_ZERO`, solid core)."""
     assert STAR_FILLPOLYGON[10][10] == "."
     assert ORACLE["star-path-off"][5][10][10] == "X"
-    p = RasterPainter(W, H)
-    p.set_color(RED)
-    p.fill_path(SHAPES["star"])
-    assert _mask(p) == ORACLE["star-path-off"][5]
-    with pytest.raises(NotTranscribed):
-        p.fill_polygon(SHAPES["star"])
+    p_path = RasterPainter(W, H)
+    p_path.set_color(RED)
+    p_path.fill_path(SHAPES["star"])
+    assert _mask(p_path) == ORACLE["star-path-off"][5]
+    p_poly = RasterPainter(W, H)
+    p_poly.set_color(RED)
+    p_poly.fill_polygon(SHAPES["star"])
+    assert _mask(p_poly) == STAR_FILLPOLYGON
 
 
 @pytest.mark.parametrize("shape", ["tri", "pent", "concave", "bowtie", "star",
                                    "steep1", "steep3"])
 def test_fill_polygon_refuses_shapes_java2d_draws_crisply(shape):
-    """The honest size of the shortfall: Java2D inks all seven in 2 colours, PyFiji none.
-
-    `fillPolygon` and `fill(Shape)` were measured to agree pixel for pixel on `concave`
-    and `bowtie` and to disagree on `tri`, `pent`, `star`, `steep1` and `steep3`, and
-    nothing here separates the two groups -- so the whole slanted family refuses until
-    `fillPolygon`'s own span rule is measured, rather than drawing the two that happen
-    to match today.
-    """
+    """`fill_polygon` now draws all seven slanted shapes crisply in 2 colours with
+    KEY_ANTIALIASING OFF (and still refuses with KEY_ANTIALIASING ON)."""
     p = RasterPainter(W, H)
     p.set_color(RED)
-    with pytest.raises(NotTranscribed) as e:
-        p.fill_polygon(SHAPES[shape])
-    assert "fillPolygon is a different rasteriser" in str(e.value)
-    assert not p.buffer.any()
+    p.fill_polygon(SHAPES[shape])
+    assert len({int(v) for row in p.buffer for v in row}) == 2
+    p_aa = RasterPainter(W, H)
+    p_aa.set_antialias(True)
+    p_aa.set_color(RED)
+    with pytest.raises(NotTranscribed):
+        p_aa.fill_polygon(SHAPES[shape])
 
 
 def test_wide_pen_on_a_slant_refuses():
-    """`BasicStroke(3)` around a slanted join is a miter, not a 3x3 stamp per pixel."""
+    """`BasicStroke(3)` around a slanted join now renders Java2D's exact `CAP_SQUARE` +
+    `JOIN_MITER` outline under `VALUE_ANTIALIAS_OFF` (and still refuses with AA ON)."""
     p = RasterPainter(W, H)
     p.set_stroke_width(3)
     p.set_color(RED)
-    with pytest.raises(NotTranscribed) as e:
-        p.draw_polyline(SHAPES["tri"])
-    assert "16 of 400 pixels" in str(e.value)
-    assert not p.buffer.any()
+    p.draw_polyline(SHAPES["tri"])
+    assert len({int(v) for row in p.buffer for v in row}) == 2
+    assert p.buffer.any()
+    p_aa = RasterPainter(W, H)
+    p_aa.set_antialias(True)
+    p_aa.set_stroke_width(3)
+    p_aa.set_color(RED)
+    with pytest.raises(NotTranscribed):
+        p_aa.draw_polyline(SHAPES["tri"])
 
 
 def test_degenerate_inputs_ink_nothing():

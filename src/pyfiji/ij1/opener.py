@@ -2358,6 +2358,10 @@ def _normalize_samples(page_arr: np.ndarray) -> np.ndarray:
     if page_arr.dtype.byteorder not in ("=", "|"):
         # A big-endian `>i2` compares unequal to `np.int16`; native first, or no arm fires.
         page_arr = page_arr.astype(page_arr.dtype.newbyteorder("="), copy=False)
+    if page_arr.dtype == np.int8:
+        # TiffDecoder.java:541-550 ignores SAMPLE_FORMAT=SIGNED on 8-bit TIFFs and reads
+        # raw bytes into ByteProcessor (0..255, unsigned, no +128 offset).
+        return page_arr.view(np.uint8)
     if page_arr.dtype == np.int16:
         return page_arr.view(np.uint16) + np.uint16(32768)
     if page_arr.dtype in (np.int32, np.uint32):

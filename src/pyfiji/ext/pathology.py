@@ -27,6 +27,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_float as _unpack_packed_rgb_plane
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
@@ -226,15 +227,6 @@ def _validate_nonneg_int(value: Any, name: str) -> int:
     if iv < 0:
         raise ValueError(f"{name} must be >= 0; got {value!r}")
     return iv
-
-
-def _unpack_packed_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(H, W)` packed `uint32` `0xFFRRGGBB` into `(H, W, 3)` `float64`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.float64)
-    g = ((u32 >> 8) & 0xFF).astype(np.float64)
-    b = (u32 & 0xFF).astype(np.float64)
-    return np.stack((r, g, b), axis=-1)
 
 
 def _pack_rgb_uint8(rgb_u8: np.ndarray) -> np.ndarray:

@@ -35,6 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import xml.parsers.expat as _expat
 import zipfile
 import zlib
 from collections.abc import Callable, Mapping, Sequence
@@ -80,6 +81,7 @@ VENDOR_EXTENSIONS: tuple[str, ...] = (
     ".zarr",
     ".ims",
     ".h5",
+    ".hdf5",
 )
 
 _OME_UNIT_ALIASES: dict[str, str] = {
@@ -373,6 +375,263 @@ def array_to_image_plus(
 
 
 # --------------------------------------------------------------------------
+# Safe stdlib XML parser (forbids DOCTYPE / ENTITY expansion & size bombs)
+# --------------------------------------------------------------------------
+_MAX_XML_BYTES = 64 * 1024 * 1024  # 64 MiB safety ceiling for untrusted XML
+
+
+def _safe_parse_xml(
+    xml_source: str | bytes,
+    *,
+    max_bytes: int = _MAX_XML_BYTES,
+) -> ET.Element:
+    """Parse XML text or bytes while rejecting DOCTYPE/ENTITY declarations and oversized inputs."""
+    raw = xml_source.encode("utf-8") if isinstance(xml_source, str) else bytes(xml_source)
+    if len(raw) > max_bytes:
+        raise ValueError(f"XML payload size ({len(raw)} bytes) exceeds {max_bytes}-byte limit")
+
+    builder = ET.TreeBuilder()
+    parser = _expat.ParserCreate(None, "}")
+    parser.buffer_text = True
+    parser.ordered_attributes = True
+    names: dict[str, str] = {}
+
+    def _fixname(key: str) -> str:
+        cached = names.get(key)
+        if cached is None:
+            cached = f"{{{key}" if "}" in key else key
+            names[key] = cached
+        return cached
+
+    def _forbid_dtd(*_args: Any, **_kwargs: Any) -> None:
+        raise ValueError("XML DOCTYPE/ENTITY declarations are forbidden for security")
+
+    def _start(tag: str, attrib_in: list[str]) -> None:
+        tag = _fixname(tag)
+        attrib: dict[str, str] = {}
+        if attrib_in:
+            for i in range(0, len(attrib_in), 2):
+                attrib[_fixname(attrib_in[i])] = attrib_in[i + 1]
+        builder.start(tag, attrib)
+
+    def _end(tag: str) -> None:
+        builder.end(_fixname(tag))
+
+    def _forbid_ext_entity(*_args: Any, **_kwargs: Any) -> int:
+        _forbid_dtd()
+        return 0
+
+    parser.StartDoctypeDeclHandler = _forbid_dtd
+    parser.EntityDeclHandler = _forbid_dtd
+    parser.UnparsedEntityDeclHandler = _forbid_dtd
+    parser.ExternalEntityRefHandler = _forbid_ext_entity
+    parser.StartElementHandler = _start
+    parser.EndElementHandler = _end
+    parser.CharacterDataHandler = builder.data
+
+    try:
+        parser.Parse(raw, True)
+    except _expat.ExpatError as exc:
+        err = ET.ParseError(str(exc))
+        err.code = exc.code
+        err.position = (exc.lineno, exc.offset)
+        raise err from exc
+
+    root = builder.close()
+    if root is None:
+        raise ET.ParseError("XML document is empty")
+    return root
+
+
+def _safe_parse_xml_file(
+    path: str | os.PathLike[str],
+    *,
+    max_bytes: int = _MAX_XML_BYTES,
+) -> ET.Element:
+    """Read and safely parse an XML file with size and DOCTYPE/ENTITY guards."""
+    p = pathlib.Path(path)
+    size = p.stat().st_size
+    if size > max_bytes:
+        raise ValueError(f"XML file {p.name!r} size ({size} bytes) exceeds {max_bytes}-byte limit")
+    return _safe_parse_xml(p.read_bytes(), max_bytes=max_bytes)
+
+
+_OME_CHANNEL_STR_ATTRS: tuple[str, ...] = (
+    "Name",
+    "AcquisitionMode",
+    "ContrastMethod",
+    "EmissionWavelengthUnit",
+    "ExcitationWavelengthUnit",
+    "Fluor",
+    "IlluminationType",
+    "PinholeSizeUnit",
+)
+_OME_CHANNEL_FLOAT_ATTRS: tuple[str, ...] = (
+    "EmissionWavelength",
+    "ExcitationWavelength",
+    "NDFilter",
+    "PinholeSize",
+)
+_OME_CHANNEL_INT_ATTRS: tuple[str, ...] = (
+    "Color",
+    "PockelCellSetting",
+    "SamplesPerPixel",
+)
+_OME_PLANE_INT_ATTRS: tuple[str, ...] = ("TheC", "TheZ", "TheT")
+_OME_PLANE_FLOAT_ATTRS: tuple[str, ...] = (
+    "DeltaT",
+    "ExposureTime",
+    "PositionX",
+    "PositionY",
+    "PositionZ",
+)
+_OME_PLANE_UNIT_ATTRS: tuple[str, ...] = (
+    "DeltaTUnit",
+    "ExposureTimeUnit",
+    "PositionXUnit",
+    "PositionYUnit",
+    "PositionZUnit",
+)
+_OME_OBJECTIVE_STR_ATTRS: tuple[str, ...] = (
+    "ID",
+    "Model",
+    "Manufacturer",
+    "Immersion",
+    "Correction",
+    "WorkingDistanceUnit",
+    "SerialNumber",
+    "LotNumber",
+)
+_OME_OBJECTIVE_FLOAT_ATTRS: tuple[str, ...] = (
+    "NominalMagnification",
+    "CalibratedMagnification",
+    "LensNA",
+    "WorkingDistance",
+)
+
+
+def _extract_ome_rich_metadata(
+    root: ET.Element | None,
+    image_el: ET.Element | None,
+    pixels_el: ET.Element,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Extract rich `<Channel>`, `<Plane>`, and `<Instrument>/<Objective>` metadata from OME-XML."""
+    channels: list[dict[str, Any]] = []
+    for child in pixels_el:
+        if _local_tag(child.tag) != "Channel":
+            continue
+        attr = child.attrib
+        entry: dict[str, Any] = {}
+        for k in _OME_CHANNEL_STR_ATTRS:
+            val = attr.get(k)
+            if val is not None and val != "":
+                entry[k] = val
+        for k in _OME_CHANNEL_FLOAT_ATTRS:
+            fval = _parse_finite_float(attr.get(k))
+            if fval is not None:
+                entry[k] = fval
+        for k in _OME_CHANNEL_INT_ATTRS:
+            raw = attr.get(k)
+            if raw is not None:
+                try:
+                    entry[k] = int(raw.strip())
+                except ValueError:
+                    pass
+        channels.append(entry)
+
+    planes: list[dict[str, Any]] = []
+    for child in pixels_el:
+        if _local_tag(child.tag) != "Plane":
+            continue
+        attr = child.attrib
+        p_entry: dict[str, Any] = {}
+        for k in _OME_PLANE_INT_ATTRS:
+            raw = attr.get(k)
+            if raw is not None:
+                try:
+                    p_entry[k] = int(raw.strip())
+                except ValueError:
+                    pass
+        for k in _OME_PLANE_FLOAT_ATTRS:
+            fval = _parse_finite_float(attr.get(k))
+            if fval is not None:
+                p_entry[k] = fval
+        for k in _OME_PLANE_UNIT_ATTRS:
+            val = attr.get(k)
+            if val is not None and val != "":
+                p_entry[k] = val
+        if p_entry:
+            planes.append(p_entry)
+
+    objective: dict[str, Any] | None = None
+    if root is not None:
+        img_target = image_el
+        if img_target is None:
+            for elem in root.iter():
+                if _local_tag(elem.tag) == "Image":
+                    img_target = elem
+                    break
+        obj_settings: ET.Element | None = None
+        if img_target is not None:
+            obj_settings = next(
+                (el for el in img_target if _local_tag(el.tag) == "ObjectiveSettings"),
+                None,
+            )
+        target_obj_id = obj_settings.attrib.get("ID") if obj_settings is not None else None
+        all_objectives = [el for el in root.iter() if _local_tag(el.tag) == "Objective"]
+        chosen_obj: ET.Element | None = None
+        if target_obj_id:
+            chosen_obj = next(
+                (el for el in all_objectives if el.attrib.get("ID") == target_obj_id),
+                None,
+            )
+        if chosen_obj is None and all_objectives:
+            chosen_obj = all_objectives[0]
+        if chosen_obj is not None or obj_settings is not None:
+            obj_dict: dict[str, Any] = {}
+            if chosen_obj is not None:
+                oattr = chosen_obj.attrib
+                for k in _OME_OBJECTIVE_STR_ATTRS:
+                    val = oattr.get(k)
+                    if val is not None and val != "":
+                        obj_dict[k] = val
+                for k in _OME_OBJECTIVE_FLOAT_ATTRS:
+                    fval = _parse_finite_float(oattr.get(k))
+                    if fval is not None:
+                        obj_dict[k] = fval
+                raw_iris = oattr.get("Iris")
+                if isinstance(raw_iris, str) and raw_iris.strip().lower() in ("true", "false"):
+                    obj_dict["Iris"] = raw_iris.strip().lower() == "true"
+            if obj_settings is not None:
+                ri = _parse_finite_float(obj_settings.attrib.get("RefractiveIndex"))
+                if ri is not None:
+                    obj_dict["RefractiveIndex"] = ri
+                med = obj_settings.attrib.get("Medium")
+                if med:
+                    obj_dict["Medium"] = med
+            if obj_dict:
+                objective = obj_dict
+
+    return channels, planes, objective
+
+
+def _apply_ome_rich_metadata(
+    imp: ImagePlus,
+    root: ET.Element | None,
+    image_el: ET.Element | None,
+    pixels_el: ET.Element,
+) -> None:
+    """Attach structured `OME.Channels`, `OME.Planes`, and `OME.Objective` JSON properties."""
+    channels, planes, objective = _extract_ome_rich_metadata(root, image_el, pixels_el)
+    if any(channels):
+        imp.set_prop("OME.Channels", json.dumps(channels, ensure_ascii=False))
+    if planes:
+        imp.set_prop("OME.Planes", json.dumps(planes, ensure_ascii=False))
+    if objective:
+        imp.set_prop("OME.Objective", json.dumps(objective, ensure_ascii=False))
+
+
+# --------------------------------------------------------------------------
 # OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
 # --------------------------------------------------------------------------
 def enrich_ome_tiff(
@@ -392,25 +651,40 @@ def enrich_ome_tiff(
         return None
 
     try:
-        root = ET.fromstring(ome_xml)
+        root = _safe_parse_xml(ome_xml)
     except ET.ParseError:
         return None
 
     pixels = None
+    image_el = None
     for elem in root.iter():
-        if _local_tag(elem.tag) == "Pixels":
+        tag_name = _local_tag(elem.tag)
+        if tag_name == "Image" and image_el is None:
+            image_el = elem
+        elif tag_name == "Pixels":
             pixels = elem
             break
     if pixels is None:
         return None
 
     attrib = pixels.attrib
+    channel_elems = [child for child in pixels if _local_tag(child.tag) == "Channel"]
 
     # 1. Hyperstack dimensions & DimensionOrder (only when product matches stack size).
     size_c = _parse_positive_int(attrib.get("SizeC"), 1)
     size_z = _parse_positive_int(attrib.get("SizeZ"), 1)
     size_t = _parse_positive_int(attrib.get("SizeT"), 1)
-    total = size_c * size_z * size_t
+    eff_c = size_c
+    if imp.image_type == COLOR_RGB:
+        spps = [_parse_positive_int(ch.attrib.get("SamplesPerPixel"), 1) for ch in channel_elems]
+        if channel_elems and sum(spps) == size_c and any(s > 1 for s in spps):
+            eff_c = len(channel_elems)
+        elif size_c * size_z * size_t != imp.stack_size():
+            if size_c % 3 == 0 and (size_c // 3) * size_z * size_t == imp.stack_size():
+                eff_c = size_c // 3
+            elif size_c % 4 == 0 and (size_c // 4) * size_z * size_t == imp.stack_size():
+                eff_c = size_c // 4
+    total = eff_c * size_z * size_t
     if imp.stack_size() > 1 and total == imp.stack_size():
         dim_order = attrib.get("DimensionOrder", "XYCZT").upper()
         if len(dim_order) == 5 and dim_order.startswith("XY") and set(dim_order[2:]) == {"C", "Z", "T"}:
@@ -418,7 +692,7 @@ def enrich_ome_tiff(
             # sequence, slowest axis is outer (axis 0) and fastest is inner (axis 2).
             outer_to_inner = list(reversed(dim_order[2:]))
             if outer_to_inner != ["T", "Z", "C"]:
-                size_map = {"T": size_t, "Z": size_z, "C": size_c}
+                size_map = {"T": size_t, "Z": size_z, "C": eff_c}
                 if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
                     indexes = [
                         (
@@ -428,7 +702,7 @@ def enrich_ome_tiff(
                         + {"T": t, "Z": z, "C": c}[outer_to_inner[2]]
                         for t in range(size_t)
                         for z in range(size_z)
-                        for c in range(size_c)
+                        for c in range(eff_c)
                     ]
                     imp.planes.set_indexes(indexes)
                 else:
@@ -448,9 +722,9 @@ def enrich_ome_tiff(
                     ]
                     reordered = np.ascontiguousarray(np.transpose(flat, perm))
                     imp.planes = ArrayPlanes(reordered)
-        if (size_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
-            imp.set_dimensions(size_c, size_z, size_t)
-        if size_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
+        if (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
+            imp.set_dimensions(eff_c, size_z, size_t)
+        if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
             imp.open_as_hyperstack = True
 
     # 2. Spatial & temporal calibration from Pixels attributes.
@@ -533,6 +807,7 @@ def enrich_ome_tiff(
                 imp.luts[c] = lut
             imp.custom_luts = True
 
+    _apply_ome_rich_metadata(imp, root, image_el, pixels)
     return imp
 
 
@@ -1095,7 +1370,7 @@ def _parse_nrrd_header(fh: Any, name: str) -> dict[str, Any]:
     endian_raw = fields.get("endian", "little").strip().lower()
     if endian_raw not in ("little", "big"):
         raise ValueError(f"{name}: unsupported NRRD endianness {endian_raw!r}")
-    endian_char = "<" if endian_raw == "little" else ">"
+    endian_char: Any = "<" if endian_raw == "little" else ">"
     dt = base_dtype.newbyteorder(endian_char) if base_dtype.itemsize > 1 else base_dtype
 
     encoding = fields.get("encoding", "raw").strip().lower()
@@ -1327,7 +1602,8 @@ def is_ome_zarr_url(path_or_url: str | os.PathLike[str]) -> bool:
 
 
 def _is_remote_url(path_or_url: str | os.PathLike[str]) -> bool:
-    raw = os.fspath(path_or_url).strip() if isinstance(path_or_url, (str, os.PathLike)) else ""
+    raw_in: Any = path_or_url
+    raw = os.fspath(raw_in).strip() if isinstance(raw_in, (str, os.PathLike)) else ""
     parsed = urllib.parse.urlparse(raw)
     return parsed.scheme.lower() in ("s3", "gs", "https", "http")
 
@@ -1342,8 +1618,10 @@ def _resolve_scene_arg(
     if isinstance(position, bool):
         raise ValueError(f"position must be an integer index or scene name string, got {position!r}")
     if scene is not None and position is not None:
-        s_cmp = int(scene) if isinstance(scene, np.integer) else scene
-        p_cmp = int(position) if isinstance(position, np.integer) else position
+        raw_s: Any = scene
+        raw_p: Any = position
+        s_cmp = int(raw_s) if isinstance(raw_s, np.integer) else raw_s
+        p_cmp = int(raw_p) if isinstance(raw_p, np.integer) else raw_p
         if s_cmp != p_cmp:
             raise ValueError(
                 f"Conflicting scene={scene!r} and position={position!r}; pass only one or matching values."
@@ -1402,7 +1680,8 @@ def _nd2_scenes_from_file(nd2_file: Any) -> tuple[list[dict[str, Any]], bool]:
     sizes = getattr(nd2_file, "sizes", None)
     raw_shape = getattr(nd2_file, "shape", None)
     has_p = isinstance(sizes, Mapping) and "P" in sizes
-    if has_p:
+    scene_shape: list[int] | None
+    if isinstance(sizes, Mapping) and "P" in sizes:
         n_pos = max(1, int(sizes["P"]))
         scene_axes_list = [str(ax) for ax in sizes if ax != "P"]
         scene_shape = [int(v) for ax, v in sizes.items() if ax != "P"]
@@ -1469,18 +1748,66 @@ def open_nd2(
             if selected is not None:
                 selected_idx = _select_scene_index(scenes, selected)
 
-            arr = np.asarray(f.asarray())
-            if sizes is not None:
-                if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
-                    raise ValueError(
-                        f"ND2 axis sizes {sizes!r} do not match array shape {arr.shape}. "
-                        "Check the ND2 dimension metadata."
-                    )
-                axes = list(sizes)
-                if has_p and selected_idx is not None:
-                    p_axis = axes.index("P")
-                    arr = np.take(arr, selected_idx, axis=p_axis)
-                    axes.pop(p_axis)
+            arr: np.ndarray | None = None
+            if has_p and selected_idx is not None and isinstance(sizes, Mapping):
+                axes_all = list(sizes)
+                p_axis = axes_all.index("P")
+                to_dask = getattr(f, "to_dask", None)
+                if callable(to_dask):
+                    try:
+                        darr = to_dask()
+                        if tuple(getattr(darr, "shape", ())) == tuple(sizes.values()):
+                            sl: list[Any] = [slice(None)] * len(axes_all)
+                            sl[p_axis] = selected_idx
+                            arr = np.asarray(darr[tuple(sl)])
+                            axes = [ax for ax in axes_all if ax != "P"]
+                    except Exception:
+                        arr = None
+                if arr is None:
+                    read_frame = getattr(f, "read_frame", None)
+                    if callable(read_frame) and "Y" in sizes and "X" in sizes:
+                        loop_axes = [ax for ax in axes_all if ax not in ("C", "Y", "X", "S")]
+                        frame_axes = [ax for ax in axes_all if ax in ("C", "Y", "X", "S")]
+                        expected_frame_shape = tuple(int(sizes[ax]) for ax in frame_axes)
+                        loop_dims = [int(sizes[ax]) for ax in loop_axes]
+                        p_loop_pos = loop_axes.index("P")
+                        other_ranges = [
+                            range(int(sizes[ax])) if i != p_loop_pos else (selected_idx,)
+                            for i, ax in enumerate(loop_axes)
+                        ]
+                        strides = [1] * len(loop_dims)
+                        for i in range(len(loop_dims) - 2, -1, -1):
+                            strides[i] = strides[i + 1] * loop_dims[i + 1]
+                        out_loop_shape = tuple(
+                            int(sizes[ax]) for ax in loop_axes if ax != "P"
+                        )
+                        frames_list: list[np.ndarray] = []
+                        ok_lazy = True
+                        for coords in itertools.product(*other_ranges):
+                            seq_idx = sum(c * st for c, st in zip(coords, strides, strict=True))
+                            fr = np.asarray(read_frame(seq_idx))
+                            if fr.shape != expected_frame_shape:
+                                ok_lazy = False
+                                break
+                            frames_list.append(fr)
+                        if ok_lazy and frames_list:
+                            stacked = np.stack(frames_list, axis=0)
+                            arr = stacked.reshape(out_loop_shape + expected_frame_shape)
+                            axes = [ax for ax in loop_axes if ax != "P"] + frame_axes
+
+            if arr is None:
+                arr = np.asarray(f.asarray())
+                if sizes is not None:
+                    if not isinstance(sizes, Mapping) or tuple(sizes.values()) != arr.shape:
+                        raise ValueError(
+                            f"ND2 axis sizes {sizes!r} do not match array shape {arr.shape}. "
+                            "Check the ND2 dimension metadata."
+                        )
+                    axes = list(sizes)
+                    if has_p and selected_idx is not None:
+                        p_axis = axes.index("P")
+                        arr = np.take(arr, selected_idx, axis=p_axis)
+                        axes.pop(p_axis)
 
             voxel_fn = getattr(f, "voxel_size", None)
             if callable(voxel_fn):
@@ -1517,7 +1844,7 @@ def _czi_pixel_sizes_from_xml(meta_xml: str | None) -> tuple[float | None, float
     if not meta_xml or not isinstance(meta_xml, str):
         return None
     try:
-        root = ET.fromstring(meta_xml)
+        root = _safe_parse_xml(meta_xml)
     except ET.ParseError:
         return None
     scales: dict[str, float] = {}
@@ -1541,7 +1868,7 @@ def _czi_xml_details(meta_xml: str | None) -> tuple[dict[int, str], list[str | N
     if not meta_xml or not isinstance(meta_xml, str):
         return {}, None, None
     try:
-        root = ET.fromstring(meta_xml)
+        root = _safe_parse_xml(meta_xml)
     except ET.ParseError:
         return {}, None, None
 
@@ -1677,6 +2004,8 @@ def _czi_subblock(entry: Any) -> _CziBlock:
         shape = list(_czi_field(entry, "shape", default=[1] * len(axes)))
         stored = list(_czi_field(entry, "stored_shape", default=shape))
         dims = list(zip(axes, map(int, starts), map(int, shape), map(int, stored), strict=True))
+    rect: tuple[int, ...]
+    stored_xy: tuple[int, ...]
     if dims is not None:
         coords = {ax: start for ax, start, _, _ in dims}
         sizes = {ax: (size, stored) for ax, _, size, stored in dims}
@@ -1742,6 +2071,7 @@ def _czi_tzc_ranges(
     precomputed_subblocks: list[_CziBlock] | None = None,
 ) -> tuple[range, range, range]:
     """Enumerate and validate full-resolution subblocks before any pixels are decoded."""
+    subblocks: list[_CziBlock] | None
     if precomputed_subblocks is not None:
         subblocks = precomputed_subblocks
     else:
@@ -1782,14 +2112,14 @@ def _czi_tzc_ranges(
 
     seen: set[tuple[int, int, int]] = set()
     for coords, _ in blocks:
-        key = tuple(coords.get(ax, 0) for ax in "TZC")
+        key = (coords.get("T", 0), coords.get("Z", 0), coords.get("C", 0))
         if key in seen:
             raise ValueError(f"CZI has duplicate subblocks at T, Z, C = {key}. The file may be corrupt.")
         seen.add(key)
     ranges = []
     for i, ax in enumerate("TZC"):
-        values = [key[i] for key in seen]
-        axis_range = range(min(values), max(values) + 1)
+        axis_vals = [key[i] for key in seen]
+        axis_range = range(min(axis_vals), max(axis_vals) + 1)
         if bounds and ax in bounds and tuple(bounds[ax]) != (axis_range.start, axis_range.stop):
             raise ValueError(f"CZI {ax} bounds {tuple(bounds[ax])} disagree with acquired subblocks {axis_range}.")
         ranges.append(axis_range)
@@ -1877,6 +2207,7 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
             raw_dims = getattr(sc, "dims", None)
             axes_str = "".join(str(d) for d in raw_dims) if raw_dims is not None else None
             raw_shape = getattr(sc, "shape", None)
+            shape: list[int] | None
             if raw_shape is not None:
                 shape = [int(v) for v in raw_shape]
             else:
@@ -1915,8 +2246,10 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
     scenes = []
     for idx, s_val in enumerate(s_values):
         s_blocks = [b for b in full_blocks if b[0].get("S", 0) == s_val] if full_blocks else []
+        s_shape: list[int] | None
+        s_axes_str: str | None
         if s_blocks:
-            shape, axes_str = _czi_shape_axes_from_blocks(s_blocks)
+            s_shape, s_axes_str = _czi_shape_axes_from_blocks(s_blocks)
         elif raw_shape is not None and raw_axes is not None:
             ax_list = [ax for ax in str(raw_axes)]
             sh_list = [int(v) for v in raw_shape]
@@ -1924,18 +2257,18 @@ def _czi_scenes_from_czifile(cf: Any, scene_names: Mapping[int, str]) -> tuple[l
                 s_idx = [a.upper() for a in ax_list].index("S")
                 ax_list.pop(s_idx)
                 sh_list.pop(s_idx)
-            shape = sh_list
-            axes_str = "".join(ax_list)
+            s_shape = sh_list
+            s_axes_str = "".join(ax_list)
         else:
-            shape, axes_str = None, None
+            s_shape, s_axes_str = None, None
         scenes.append(
             {
                 "index": idx,
                 "id": str(s_val),
                 "name": scene_names.get(s_val, f"Scene {s_val}"),
-                "shape": shape,
-                "axes": axes_str,
-                "dims": _dims_from_shape_axes(shape, axes_str),
+                "shape": s_shape,
+                "axes": s_axes_str,
+                "dims": _dims_from_shape_axes(s_shape, s_axes_str),
             }
         )
     return scenes, s_values
@@ -2043,20 +2376,81 @@ def _read_czifile(
             target_idx = _select_scene_index(scenes_meta, selected_scene)
             target_s = s_values[target_idx]
         ranges = _czi_tzc_ranges(cf, scene_value=target_s)
-        arr = np.asarray(cf.asarray())
-        axes_raw = getattr(cf, "axes", None)
-        if axes_raw is None:
-            if arr.ndim != 2:
-                raise ValueError(f"Missing CZI axes for shape {arr.shape}. Check the file metadata.")
-            axes_raw = "YX"
-        axes = list(axes_raw)
-        s_upper = [ax.upper() for ax in axes]
-        if target_idx is not None and "S" in s_upper:
-            s_pos = s_upper.index("S")
-            arr = np.take(arr, target_idx, axis=s_pos)
-            axes.pop(s_pos)
-        else:
-            axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+        arr_czi: np.ndarray | None = None
+        axes = []
+        # Lazy per-scene subblock slicing when multiple scenes exist and subblocks expose `.data()`
+        raw_dir = getattr(cf, "filtered_subblock_directory", None)
+        if target_s is not None and len(s_values) > 1 and raw_dir is not None:
+            try:
+                times, slices_r, channels = ranges
+                matching: list[tuple[Any, dict[str, int]]] = []
+                for entry in raw_dir:
+                    if not callable(getattr(entry, "data", None)):
+                        matching.clear()
+                        break
+                    coords, _rect, is_pyr = _czi_subblock(entry)
+                    if is_pyr:
+                        continue
+                    if coords.get("S") != target_s:
+                        continue
+                    if _czi_mosaic_index(entry) is not None or "M" in coords:
+                        matching.clear()
+                        break
+                    matching.append((entry, coords))
+                if len(matching) == len(times) * len(slices_r) * len(channels) and matching:
+                    t_map = {v: i for i, v in enumerate(times)}
+                    z_map = {v: i for i, v in enumerate(slices_r)}
+                    c_map = {v: i for i, v in enumerate(channels)}
+                    first_data = np.asarray(matching[0][0].data())
+                    if first_data.ndim >= 2:
+                        has_s = first_data.ndim >= 3 and first_data.shape[-1] in (3, 4)
+                        yx_shape = first_data.shape[-3:] if has_s else first_data.shape[-2:]
+                        cube = np.empty(
+                            (len(times), len(slices_r), len(channels), *yx_shape),
+                            dtype=first_data.dtype,
+                        )
+                        seen_tzc: set[tuple[int, int, int]] = set()
+                        ok_sbs = True
+                        for idx_sb, (entry, coords) in enumerate(matching):
+                            t_v = coords.get("T", times.start)
+                            z_v = coords.get("Z", slices_r.start)
+                            c_v = coords.get("C", channels.start)
+                            if t_v not in t_map or z_v not in z_map or c_v not in c_map:
+                                ok_sbs = False
+                                break
+                            key_tzc = (t_map[t_v], z_map[z_v], c_map[c_v])
+                            if key_tzc in seen_tzc:
+                                ok_sbs = False
+                                break
+                            seen_tzc.add(key_tzc)
+                            plane = first_data if idx_sb == 0 else np.asarray(entry.data())
+                            plane_s = plane.reshape(yx_shape) if plane.size == math.prod(yx_shape) else None
+                            if plane_s is None:
+                                ok_sbs = False
+                                break
+                            cube[key_tzc] = plane_s
+                        if ok_sbs and len(seen_tzc) == len(matching):
+                            arr_czi = cube
+                            axes = list("TZCYX0" if has_s else "TZCYX")
+            except Exception:
+                arr_czi = None
+
+        if arr_czi is None:
+            arr_czi = np.asarray(cf.asarray())
+            axes_raw = getattr(cf, "axes", None)
+            if axes_raw is None:
+                if arr_czi.ndim != 2:
+                    raise ValueError(f"Missing CZI axes for shape {arr_czi.shape}. Check the file metadata.")
+                axes_raw = "YX"
+            axes = list(axes_raw)
+            s_upper = [ax.upper() for ax in axes]
+            if target_idx is not None and "S" in s_upper:
+                s_pos = s_upper.index("S")
+                arr_czi = np.take(arr_czi, target_idx, axis=s_pos)
+                axes.pop(s_pos)
+            else:
+                axes = ["CZI scene (S)" if ax.upper() == "S" else ax for ax in axes]
+        arr = arr_czi
     for ax, axis_range in zip("TZC", ranges, strict=True):
         size = arr.shape[axes.index(ax)] if ax in axes else 1
         if size != len(axis_range):
@@ -2147,7 +2541,7 @@ def _lif_scenes_from_file(lif: Any) -> list[dict[str, Any]]:
             name = str(entry.get("name") or f"Image {idx}")
             entry_dims = entry.get("dims")
             if dims is None and isinstance(entry_dims, Mapping):
-                dims = type("_D", (), entry_dims)()
+                dims = type("_D", (), {str(k): v for k, v in entry_dims.items()})()
             n_c = int(entry.get("channels", getattr(img, "channels", 1) if img is not None else 1))
         else:
             name = str(getattr(img, "name", None) or f"Image {idx}")
@@ -2201,8 +2595,9 @@ def open_lif(
     idx = 0 if selected is None else _select_scene_index(scenes, selected)
     img = lif.get_image(idx)
     dims = getattr(img, "dims", None)
-    if getattr(dims, "m", 1) != 1:
-        raise ValueError(f"LIF contains {dims.m} mosaic tiles. Select a single tile before opening.")
+    m_tiles = getattr(dims, "m", 1)
+    if m_tiles != 1:
+        raise ValueError(f"LIF contains {m_tiles} mosaic tiles. Select a single tile before opening.")
     # readlif.get_frame addresses X/Y, Z and time (dimension IDs 1..4).
     for dim, size in getattr(img, "dims_n", {}).items():
         if dim not in (1, 2, 3, 4) and size != 1:
@@ -2273,7 +2668,7 @@ def _extract_qptiff_channel_names(series: Any) -> list[str | None] | None:
             continue
         found_qpi = True
         try:
-            root = ET.fromstring(desc)
+            root = _safe_parse_xml(desc)
         except ET.ParseError:
             names.append(None)
             continue
@@ -2370,7 +2765,7 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
     ome_images: list[ET.Element] = []
     if bool(getattr(tif, "is_ome", False)) and getattr(tif, "ome_metadata", None):
         try:
-            root = ET.fromstring(tif.ome_metadata)
+            root = _safe_parse_xml(tif.ome_metadata)
             ome_images = [el for el in root if _local_tag(el.tag) == "Image"]
         except ET.ParseError:
             ome_images = []
@@ -2483,9 +2878,19 @@ def open_ome_tiff_series(
         channel_names: list[str | None] | None = None
         channel_rgbs: list[tuple[int, int, int] | None] = []
 
+        ome_root: ET.Element | None = None
+        ome_img_el: ET.Element | None = None
+        ome_pixels_el: ET.Element | None = None
         if idx < len(ome_images):
+            if getattr(tif, "ome_metadata", None):
+                try:
+                    ome_root = _safe_parse_xml(tif.ome_metadata)
+                except ET.ParseError:
+                    ome_root = None
             img_el = ome_images[idx]
+            ome_img_el = img_el
             pixels = next((el for el in img_el if _local_tag(el.tag) == "Pixels"), None)
+            ome_pixels_el = pixels
             if pixels is not None:
                 attr = pixels.attrib
                 px = _parse_positive_float(attr.get("PhysicalSizeX"))
@@ -2565,6 +2970,8 @@ def open_ome_tiff_series(
                 imp.calibration.set_time_unit(time_unit)
         if scenes[idx].get("name"):
             imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+        if ome_pixels_el is not None:
+            _apply_ome_rich_metadata(imp, ome_root, ome_img_el, ome_pixels_el)
         if imp.image_type != COLOR_RGB and any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
             n_c = max(1, int(imp.n_channels))
             if n_c == 1 and channel_rgbs[0] is not None:
@@ -2614,9 +3021,46 @@ def open_lsm(
                 for i in range(n_pos)
             ]
             pos_idx = 0 if selected is None else _select_scene_index(pos_scenes, selected)
-            full_arr = np.asarray(series0.asarray())
-            arr = np.take(full_arr, pos_idx, axis=p_axis)
+            arr_pos: np.ndarray | None = None
             raw_axes = raw_axes0[:p_axis] + raw_axes0[p_axis + 1 :]
+            # Lazy multi-position page slicing: read only the TIFF pages for `P == pos_idx`.
+            series_pages = [pg for pg in (getattr(series0, "pages", None) or ()) if pg is not None]
+            if series_pages and len(raw_axes0) == len(series0.shape):
+                prod = 1
+                split_at = -1
+                for k_ax in range(len(series0.shape)):
+                    prod *= int(series0.shape[k_ax])
+                    if prod == len(series_pages) and k_ax >= p_axis:
+                        split_at = k_ax + 1
+                        break
+                if split_at > p_axis:
+                    lead_shape = tuple(int(d) for d in series0.shape[:split_at])
+                    tail_shape = tuple(int(d) for d in series0.shape[split_at:])
+                    lead_strides = [1] * len(lead_shape)
+                    for i_s in range(len(lead_shape) - 2, -1, -1):
+                        lead_strides[i_s] = lead_strides[i_s + 1] * lead_shape[i_s + 1]
+                    coord_ranges = [
+                        (pos_idx,) if i_s == p_axis else range(lead_shape[i_s])
+                        for i_s in range(len(lead_shape))
+                    ]
+                    sel_pages = [
+                        series_pages[sum(c * st for c, st in zip(coords, lead_strides, strict=True))]
+                        for coords in itertools.product(*coord_ranges)
+                    ]
+                    first_pg_arr = np.asarray(sel_pages[0].asarray())
+                    if first_pg_arr.shape == tail_shape:
+                        out_lead = tuple(
+                            lead_shape[i_s] for i_s in range(len(lead_shape)) if i_s != p_axis
+                        )
+                        buf = np.empty((len(sel_pages), *tail_shape), dtype=first_pg_arr.dtype)
+                        buf[0] = first_pg_arr
+                        for i_pg in range(1, len(sel_pages)):
+                            buf[i_pg] = np.asarray(sel_pages[i_pg].asarray())
+                        arr_pos = buf.reshape(out_lead + tail_shape)
+            if arr_pos is None:
+                full_arr = np.asarray(series0.asarray())
+                arr_pos = np.take(full_arr, pos_idx, axis=p_axis)
+            arr = arr_pos
             scene_name = pos_scenes[pos_idx]["name"]
         else:
             idx = 0 if selected is None else _select_scene_index(scenes, selected)
@@ -2805,12 +3249,13 @@ def _imaris_info_calibration(
                 parts = color_str.split()
                 if len(parts) >= 3:
                     rgb_floats = [_parse_finite_float(parts[k]) for k in range(3)]
-                    if all(v is not None for v in rgb_floats):
-                        scale = 255.0 if max(float(v) for v in rgb_floats if v is not None) <= 1.0 else 1.0
+                    if rgb_floats[0] is not None and rgb_floats[1] is not None and rgb_floats[2] is not None:
+                        r_f, g_f, b_f = float(rgb_floats[0]), float(rgb_floats[1]), float(rgb_floats[2])
+                        scale = 255.0 if max(r_f, g_f, b_f) <= 1.0 else 1.0
                         rgb_val = (
-                            max(0, min(255, int(round(float(rgb_floats[0]) * scale)))),
-                            max(0, min(255, int(round(float(rgb_floats[1]) * scale)))),
-                            max(0, min(255, int(round(float(rgb_floats[2]) * scale)))),
+                            max(0, min(255, int(round(r_f * scale)))),
+                            max(0, min(255, int(round(g_f * scale)))),
+                            max(0, min(255, int(round(b_f * scale)))),
                         )
             channel_rgbs.append(rgb_val)
         else:
@@ -3662,7 +4107,8 @@ def _zarr_chunk_array(
             f"Zarr chunk {where or '?'} decodes to {len(buf)} bytes, expected {expected} "
             f"for shape {shape} of {dtype}. The store may be corrupt."
         )
-    return np.frombuffer(buf, dtype=dtype).reshape(shape, order=order)
+    order_any: Any = order
+    return np.frombuffer(buf, dtype=dtype).reshape(shape, order=order_any)
 
 
 def _preflight_v2_codecs(meta: Mapping[str, Any]) -> str | None:
@@ -3983,8 +4429,10 @@ def _decode_v3_chunk(
         missing_sentinel = 0xFFFFFFFFFFFFFFFF
         shard_len = len(data)
         for inner_idx in itertools.product(*(range(g) for g in grid_shape)):
-            offset = int(idx_arr[(*inner_idx, 0)])
-            nbytes = int(idx_arr[(*inner_idx, 1)])
+            off_key = (*inner_idx, 0)
+            len_key = (*inner_idx, 1)
+            offset = int(idx_arr[off_key])
+            nbytes = int(idx_arr[len_key])
             if offset == missing_sentinel and nbytes == missing_sentinel:
                 continue
             if offset < 0 or nbytes < 0 or offset + nbytes > shard_len:
@@ -4014,7 +4462,7 @@ def _decode_v3_chunk(
         arr = _zarr_chunk_array(data, array_dtype, encoded_shape, where=where)
 
     for perm in reversed(transposes):
-        arr = np.transpose(arr, np.argsort(perm))
+        arr = np.transpose(arr, tuple(int(a) for a in np.argsort(perm)))
     return arr
 
 
@@ -4154,16 +4602,115 @@ class _ZarrStore:
         return []
 
 
+_HTTP_ZARR_MAX_BYTES = 256 * 1024 * 1024  # 256 MiB per remote Zarr object/chunk
+_HTTP_ZARR_MAX_REDIRECTS = 5
+
+
+def _validate_zarr_rel_path(rel_path: str) -> list[str]:
+    """Validate a Zarr store relative path and reject traversal (`..`), backslashes, or control chars."""
+    if not isinstance(rel_path, str):
+        raise ValueError(f"Zarr relative path must be a str, got {type(rel_path).__name__}")
+    if any(ch in rel_path for ch in ("\x00", "\r", "\n", "\\")):
+        raise ValueError(f"Invalid control character or backslash in Zarr path: {rel_path!r}")
+    trimmed = rel_path.lstrip("/")
+    if not trimmed:
+        return []
+    parts: list[str] = []
+    for raw_seg in trimmed.split("/"):
+        if not raw_seg or raw_seg == ".":
+            continue
+        decoded = urllib.parse.unquote(raw_seg)
+        if (
+            raw_seg == ".."
+            or decoded == ".."
+            or "/" in decoded
+            or "\\" in decoded
+            or any(ch in decoded for ch in ("\x00", "\r", "\n"))
+        ):
+            raise ValueError(f"Path traversal ('..') is not allowed in Zarr store path: {rel_path!r}")
+        parts.append(raw_seg)
+    return parts
+
+
+class _SafeHttpRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """HTTP redirect handler enforcing http/https-only schemes and a bounded redirect count."""
+
+    def __init__(self, *, max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS) -> None:
+        super().__init__()
+        self._max_redirects = max(0, int(max_redirects))
+        self_any: Any = self
+        self_any.max_redirections = self._max_redirects
+
+    def http_error_302(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+    ) -> Any:
+        location = headers.get("location") or headers.get("uri")
+        if location is not None:
+            if any(ch in location for ch in ("\x00", "\r", "\n")):
+                raise ValueError(f"Unsafe redirect target URL: {location!r}")
+            loc_parts = urllib.parse.urlparse(location)
+            if loc_parts.scheme and loc_parts.scheme.lower() not in ("http", "https"):
+                raise ValueError(
+                    f"Disallowed redirect target scheme {loc_parts.scheme!r}; "
+                    "only 'http' and 'https' are permitted"
+                )
+        return super().http_error_302(req, fp, code, msg, headers)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        if any(ch in newurl for ch in ("\x00", "\r", "\n")):
+            raise ValueError(f"Unsafe redirect target URL: {newurl!r}")
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValueError(
+                f"Disallowed redirect target scheme {parsed.scheme!r}; only 'http' and 'https' are permitted"
+            )
+        count = int(getattr(req, "_fijera_redirect_count", 0)) + 1
+        if count > self._max_redirects:
+            raise urllib.error.HTTPError(
+                newurl,
+                code,
+                f"Exceeded maximum HTTP redirect limit ({self._max_redirects})",
+                headers,
+                fp,
+            )
+        next_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if next_req is not None:
+            next_req._fijera_redirect_count = count  # type: ignore[attr-defined]
+        return next_req
+
+
 class _LocalZarrStore(_ZarrStore):
     def __init__(self, root: pathlib.Path) -> None:
-        self.root_path = pathlib.Path(root)
-        self.label = str(self.root_path)
+        self._root = pathlib.Path(root)
+        self.root_path = self._root
+        self._resolved_root = self._root.resolve()
+        self.label = str(self._root)
         self.is_remote = False
 
     def _resolve(self, rel_path: str) -> pathlib.Path:
-        if not rel_path:
-            return self.root_path
-        return self.root_path.joinpath(*rel_path.split("/"))
+        parts = _validate_zarr_rel_path(rel_path)
+        if not parts:
+            return self._root
+        target = self._root.joinpath(*parts)
+        resolved = target.resolve()
+        if not resolved.is_relative_to(self._resolved_root):
+            raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
+        return target
 
     def read_bytes(self, rel_path: str) -> bytes | None:
         target = self._resolve(rel_path)
@@ -4182,27 +4729,76 @@ class _LocalZarrStore(_ZarrStore):
 
 
 class _HttpZarrStore(_ZarrStore):
-    def __init__(self, base_url: str, *, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 30.0,
+        max_bytes: int = _HTTP_ZARR_MAX_BYTES,
+        max_redirects: int = _HTTP_ZARR_MAX_REDIRECTS,
+    ) -> None:
+        raw_base: Any = base_url
+        if not isinstance(raw_base, str) or any(ch in raw_base for ch in ("\x00", "\r", "\n")):
+            raise ValueError(f"Invalid HTTP Zarr base URL: {base_url!r}")
+        parsed = urllib.parse.urlparse(base_url)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValueError(
+                f"Unsupported Zarr URL scheme {parsed.scheme!r}; only 'http' and 'https' are allowed"
+            )
         self.base_url = base_url.rstrip("/")
+        self._parsed_base = urllib.parse.urlparse(self.base_url)
         self.label = base_url
         self.root_path = None
         self.is_remote = True
-        self._timeout = timeout
+        self._timeout = float(timeout)
+        self._max_bytes = max(1, int(max_bytes))
+        self._max_redirects = max(0, int(max_redirects))
+        opener_dir = urllib.request.OpenerDirector()
+        opener_dir.add_handler(urllib.request.HTTPHandler())
+        opener_dir.add_handler(urllib.request.HTTPSHandler())
+        opener_dir.add_handler(_SafeHttpRedirectHandler(max_redirects=self._max_redirects))
+        opener_dir.add_handler(urllib.request.HTTPErrorProcessor())
+        opener_dir.add_handler(urllib.request.HTTPDefaultErrorHandler())
+        self._opener = opener_dir
 
     def _url_for(self, rel_path: str) -> str:
-        rel = rel_path.lstrip("/")
-        if not rel:
+        if "?" in rel_path or "#" in rel_path:
+            raise ValueError(f"Query or fragment characters are not allowed in Zarr store path: {rel_path!r}")
+        parts = _validate_zarr_rel_path(rel_path)
+        if not parts:
             return self.base_url
-        parsed = urllib.parse.urlparse(self.base_url)
-        joined_path = f"{parsed.path.rstrip('/')}/{rel}"
-        return urllib.parse.urlunparse(parsed._replace(path=joined_path))
+        rel = "/".join(parts)
+        joined_path = f"{self._parsed_base.path.rstrip('/')}/{rel}"
+        url = urllib.parse.urlunparse(self._parsed_base._replace(path=joined_path))
+        reparsed = urllib.parse.urlparse(url)
+        if reparsed.scheme.lower() not in ("http", "https") or reparsed.netloc != self._parsed_base.netloc:
+            raise ValueError(f"Resolved Zarr URL escaped base origin: {url!r}")
+        return url
 
     def read_bytes(self, rel_path: str) -> bytes | None:
         url = self._url_for(rel_path)
-        req = urllib.request.Request(url, method="GET")
+        # URL scheme is validated as http/https in __init__ and _url_for, and self._opener
+        # omits FileHandler/FTPHandler while enforcing redirect count & scheme checks.
+        req = urllib.request.Request(url, method="GET")  # noqa: S310
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
-                return resp.read()
+            with self._opener.open(req, timeout=self._timeout) as resp:
+                content_len = resp.headers.get("Content-Length") if resp.headers is not None else None
+                if content_len is not None:
+                    try:
+                        declared = int(content_len)
+                    except ValueError:
+                        declared = -1
+                    if declared > self._max_bytes:
+                        raise ValueError(
+                            f"Remote Zarr object {rel_path!r} Content-Length ({declared} bytes) "
+                            f"exceeds {self._max_bytes}-byte limit"
+                        )
+                data = resp.read(self._max_bytes + 1)
+                if len(data) > self._max_bytes:
+                    raise ValueError(
+                        f"Remote Zarr object {rel_path!r} response exceeds {self._max_bytes}-byte limit"
+                    )
+                return bytes(data)
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return None
@@ -4314,10 +4910,11 @@ def _apply_omero_display(imp: ImagePlus, omero_meta: dict[str, Any] | None) -> I
     if has_custom:
         imp.custom_luts = True
 
-    for c in range(min(len(ch_entries), len(imp.active_channels))):
+    active_channels = composite_image.get_active_channels(imp)
+    for c in range(min(len(ch_entries), len(active_channels))):
         active = ch_entries[c].get("active")
         if active is not None:
-            imp.active_channels[c] = bool(active)
+            active_channels[c] = bool(active)
 
     return imp
 
@@ -4806,12 +5403,12 @@ def open_zarr(
                     f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
                 )
             try:
-                imp = _open_pure_zarr_from_store(http_store, store_name, raw_str, level_int)
+                pure_imp = _open_pure_zarr_from_store(http_store, store_name, raw_str, level_int)
             except _UnsupportedPureZarrCodec as exc:
                 unsupported = exc
             else:
-                if imp is not None:
-                    return imp
+                if pure_imp is not None:
+                    return pure_imp
 
         try:
             root = _open_external_zarr_root(raw_str)
@@ -4860,12 +5457,12 @@ def open_zarr(
 
     unsupported = None
     try:
-        imp = _open_pure_zarr(local_path, level_int)
+        local_imp = _open_pure_zarr(local_path, level_int)
     except _UnsupportedPureZarrCodec as exc:
         unsupported = exc
     else:
-        if imp is not None:
-            return imp
+        if local_imp is not None:
+            return local_imp
 
     try:
         zarr = importlib.import_module("zarr")
@@ -4951,7 +5548,7 @@ def open_extra(
         return open_czi(p, scene=selected)
     if lower.endswith(".lif"):
         return open_lif(p, scene=selected)
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return open_h5(p, level=level, scene=selected)
     if lower.endswith((".ome.zarr", ".zarr")):
         return open_zarr(p, level=level, scene=selected)
@@ -5355,7 +5952,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
 
         if is_ome and tif.ome_metadata:
             try:
-                root = ET.fromstring(tif.ome_metadata)
+                root = _safe_parse_xml(tif.ome_metadata)
                 pixels = next((el for el in root.iter() if _local_tag(el.tag) == "Pixels"), None)
                 if pixels is not None:
                     attr = pixels.attrib
@@ -6112,7 +6709,7 @@ def _inspect_czi_metadata(p: pathlib.Path) -> dict[str, Any]:
             raw_dtype = getattr(cf, "dtype", None)
             dtype = str(np.dtype(raw_dtype).name) if raw_dtype is not None else xml_dtype
 
-    first = scenes[0] if scenes else {"shape": None, "axes": None, "dims": _dims_from_shape_axes(None, None)}
+    first: dict[str, Any] = scenes[0] if scenes else {"shape": None, "axes": None, "dims": _dims_from_shape_axes(None, None)}
     pixel_sizes = _czi_pixel_sizes_from_xml(meta_xml)
     px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
     channels = (
@@ -6252,11 +6849,11 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
         or (p / ".zarray").is_file()
         or lower.endswith((".ome.zarr", ".zarr"))
     ):
-        store = _LocalZarrStore(p)
-        plate_scenes = _zarr_plate_scenes_from_store(store, p.name)
+        local_store = _LocalZarrStore(p)
+        plate_scenes = _zarr_plate_scenes_from_store(local_store, p.name)
         if plate_scenes:
             return plate_scenes
-        meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix="")
+        meta = _inspect_zarr_store_metadata(local_store, p.name, str(p), prefix="")
         return [
             {
                 "index": 0,
@@ -6274,7 +6871,7 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
         return _inspect_czi_metadata(p)["scenes"]
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)["scenes"]
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return _inspect_h5_metadata(p)["scenes"]
     if lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff", ".svs", ".qptiff", ".lsm")):
         return _inspect_tiff_metadata(p)["scenes"]
@@ -6321,7 +6918,7 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
         return _inspect_czi_metadata(p)
     if lower.endswith(".lif"):
         return _inspect_lif_metadata(p)
-    if lower.endswith((".ims", ".h5")):
+    if lower.endswith((".ims", ".h5", ".hdf5")):
         return _inspect_h5_metadata(p)
 
     if lower.endswith((".npy", ".npz")):

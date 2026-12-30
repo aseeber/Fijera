@@ -20,6 +20,7 @@ from pyfiji.ij1 import (
     binary as _ij1_binary,
     convolver as _ij1_convolver,
     edm as _ij1_edm,
+    fft_filter as _ij1_fftf,
     filler as _ij1_filler,
     filters as _ij1_filters,
     gaussian_blur as _ij1_gb,
@@ -30,8 +31,10 @@ from pyfiji.ij1 import (
     plugin_filter as _ij1_pf,
     rank_filters as _ij1_rank,
     rotator as _ij1_rotator,
+    stack_labeler as _ij1_sl,
     threshold_to_selection as _ij1_tts,
     translator as _ij1_translator,
+    unsharp_mask as _ij1_um,
 )
 
 _NO_THRESHOLD = _ij1_mf.NO_THRESHOLD
@@ -640,6 +643,62 @@ class Binary(_Wrapper):
         return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
 
 
+class FFTFilter(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.fft_filter.FFTFilter``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_fftf.FFTFilter())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+    def filter(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        return _write_back(ip, self._inner.filter(unwrap(ip), roi=roi))
+
+
+class StackLabeler(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.stack_labeler.StackLabeler``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_sl.StackLabeler())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+
+class UnsharpMask(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.unsharp_mask.UnsharpMask``."""
+
+    def __init__(self) -> None:
+        super().__init__(_ij1_um.UnsharpMask())
+
+    def setup(self, arg: str, imp: Any) -> int:
+        return int(self._inner.setup(str(arg), unwrap(imp)))
+
+    def run(self, ip: Any) -> Any:
+        roi = getattr(ip, "_roi", None)
+        mask = getattr(ip, "_mask", None)
+        return _write_back(ip, self._inner.run(unwrap(ip), roi=roi, mask=mask))
+
+    def sharpenFloat(self, fp: Any, sigma: float, weight: float) -> Any:
+        roi = getattr(fp, "_roi", None)
+        snap = getattr(fp, "_snapshot", None)
+        return _write_back(
+            fp, self._inner.sharpen_float(unwrap(fp), float(sigma), float(weight), roi=roi, snapshot=snap)
+        )
+
+
 #: ImageJ's ``ImageProcessor.NO_THRESHOLD``, the sentinel ``findMaxima`` defaults to.
 NO_THRESHOLD = _NO_THRESHOLD
 
@@ -649,6 +708,7 @@ __all__ = [
     "BackgroundSubtracter",
     "Binary",
     "Convolver",
+    "FFTFilter",
     "Filler",
     "Filters",
     "GaussianBlur",
@@ -658,7 +718,9 @@ __all__ = [
     "PlugInFilter",
     "RankFilters",
     "Rotator",
+    "StackLabeler",
     "ThresholdToSelection",
     "Translator",
+    "UnsharpMask",
     "wrap_plane",
 ]

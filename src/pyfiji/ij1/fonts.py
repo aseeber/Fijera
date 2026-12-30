@@ -45,7 +45,10 @@ for *metrics* — `FontMetrics` at a 15 px em reports 16 / 4 / 20 rather than
 14 / 3 / 17. See `java_font_metrics` below (#18), which is where that comes from
 and what to use wherever a dimension is derived rather than drawn.
 """
+import base64
 import pathlib
+import struct
+import zlib
 
 # Arial is proprietary and cannot be bundled. Liberation Sans is metric-compatible
 # with it (SIL OFL 1.1, so redistributable) and is ij1's OWN nominated substitute
@@ -181,12 +184,20 @@ def resolve_family(family):
 #:
 #: Deliberately not a general alias table: `Monospaced` and `Serif` are absent, so asking for
 #: either still returns `None` rather than SansSerif's numbers wearing another name.
-SANS_EQUIVALENT_FAMILIES = ("SansSerif", "Dialog", "SanSerif")
+#: `"Helvetica"` is included because OpenJDK 8u322 maps AWT 1.0 `"Helvetica"` directly to
+#: `"SansSerif"` (`new Font("Helvetica", PLAIN, 12).getFamily() == "SansSerif"`, identical
+#: ascent/descent/height/advances — used by `GelAnalyzer.outlineLanes`).
+SANS_EQUIVALENT_FAMILIES = ("SansSerif", "Dialog", "SanSerif", "Helvetica")
+SERIF_EQUIVALENT_FAMILIES = ("Serif", "Times New Roman")
 
 
 def _measured_face(family):
     """The key the measured tables are stored under, for a family measured equal to it."""
-    return "SansSerif" if family in SANS_EQUIVALENT_FAMILIES else family
+    if family in SANS_EQUIVALENT_FAMILIES or family == "Arial":
+        return "SansSerif"
+    if family in SERIF_EQUIVALENT_FAMILIES:
+        return "Serif"
+    return family
 
 
 def metrics_em(family="SansSerif"):
@@ -301,7 +312,10 @@ def advances(size, style="PLAIN", family="SansSerif"):
     a number Fiji can disagree with, which is the whole failure mode the table exists to
     avoid.
     """
-    return _load_advances().get((_measured_face(family), style, int(size)))
+    face = _measured_face(family)
+    if face == "Serif":
+        return _load_serif()["adv"].get((style, int(size)))
+    return _load_advances().get((face, style, int(size)))
 
 
 def java_string_bounds_width(text, size, style="PLAIN", family="SansSerif"):
@@ -468,7 +482,7 @@ def _load_ink():
     return _INK
 
 
-def glyph_ink(size, style="PLAIN", antialiased=True):
+def glyph_ink(size, style="PLAIN", antialiased=True, family="SansSerif"):
     """`(first_code_point, per-code-point (left, right) ink box or None)`, or `None`.
 
     `None` for a combination nobody measured, for `advances`' reason and by the same rule:
@@ -486,12 +500,9 @@ def glyph_ink(size, style="PLAIN", antialiased=True):
     today, and a reader should know that rather than infer a mechanism from a branch
     (`CONTEXT.md`'s twelfth caution).
 
-    There is no `family` argument, and that is measured rather than assumed. `ScaleBar`
-    asks for `"SanSerif"` (`ScaleBar.java:296`, `:418`), a family Java does not have, so
-    `Font.getFamily()` answers `Dialog`; on the Windows target ADR 0001 pins both that and
-    `SansSerif` resolve to Arial, and the sibling reference's `typo` group measures the
-    consequence through `getStringWidth` itself — **0 differing cells over 144
-    combinations**. A family key would have been three spellings of one column.
+    For `Serif` / `Times New Roman`, headless-exact `antialiased=False` boxes are carried
+    in `glyph_serif.txt` (`antialiased=True` LCD_HRGB requires headful GDI ClearType and
+    remains `None`).
 
     The asset gained a sixth column with
     [#570](https://github.com/aseeber/PyFiji/issues/570) and this function's answer did not
@@ -499,11 +510,19 @@ def glyph_ink(size, style="PLAIN", antialiased=True):
     wants a width and a caller handed four numbers where it asked for two unpacks the wrong
     ones silently.
     """
+    face = _measured_face(family)
+    if face == "Serif":
+        if bool(antialiased):
+            return None
+        row = _load_serif()["ink_off"].get((style, int(size)))
+        return None if row is None else (row[0], row[1])
+    if face != "SansSerif":
+        return None
     row = _load_ink().get((style, int(size), bool(antialiased)))
     return None if row is None else (row[0], row[1])
 
 
-def glyph_ink_v(size, style="PLAIN", antialiased=True):
+def glyph_ink_v(size, style="PLAIN", antialiased=True, family="SansSerif"):
     """`(first_code_point, per-code-point (top, bottom) ink box or None)`, or `None`.
 
     The other two numbers of the `Rectangle` `glyph_ink` takes the first two of, measured by
@@ -520,11 +539,19 @@ def glyph_ink_v(size, style="PLAIN", antialiased=True):
     it. A digit at PLAIN 14 antialiased is `(-13, -3)`: ten rows of ink ending three rows
     above that shifted origin.
     """
+    face = _measured_face(family)
+    if face == "Serif":
+        if bool(antialiased):
+            return None
+        row = _load_serif()["ink_off"].get((style, int(size)))
+        return None if row is None else (row[0], row[2])
+    if face != "SansSerif":
+        return None
     row = _load_ink().get((style, int(size), bool(antialiased)))
     return None if row is None else (row[0], row[2])
 
 
-def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
+def string_pixel_bounds(text, size, style="PLAIN", antialiased=True, family="SansSerif"):
     """`ImageProcessor.getStringBounds`'s x and right edge — `(x, x + width)`, or `None`.
 
     `ImageProcessor.java:1613-1618`, whose `Rectangle2D` is a `GlyphVector.getPixelBounds`
@@ -551,8 +578,8 @@ def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
     Returns `(0, 0)` for a string with no ink at all, which is what `getPixelBounds` of an
     empty glyph vector gives.
     """
-    ink = glyph_ink(size, style, antialiased)
-    adv = advances(size, style)
+    ink = glyph_ink(size, style, antialiased, family)
+    adv = advances(size, style, family)
     if ink is None or adv is None:
         return None
     first, boxes = ink
@@ -603,9 +630,9 @@ def string_pixel_rect(text, size, style="PLAIN", antialiased=True, family="SansS
     `string_pixel_bounds`' `(0, 0)`, and `None` on an unmeasured row or an outside code
     point for its reason.
     """
-    ink = glyph_ink(size, style, antialiased)
-    inkv = glyph_ink_v(size, style, antialiased)
-    adv = advances(size, style)
+    ink = glyph_ink(size, style, antialiased, family)
+    inkv = glyph_ink_v(size, style, antialiased, family)
+    adv = advances(size, style, family)
     if ink is None or inkv is None or adv is None:
         return None
     first, boxes = ink
@@ -625,11 +652,12 @@ def string_pixel_rect(text, size, style="PLAIN", antialiased=True, family="SansS
             right = hi if right is None or hi > right else right
             vlo, vhi = vboxes[i]
             top = vlo if top is None or vlo < top else top
-            bottom = vhi if bottom is None or vhi > bottom else bottom
+            bottom = vhi if bottom is None or bottom < vhi else bottom
         pen += table[j]
     if right is None:
         return 0, 0, 0, 0
-    shift = java_font_metrics(size)[1] - java_font_metrics(size, family)[1]
+    base_family = "Serif" if _measured_face(family) == "Serif" else "SansSerif"
+    shift = java_font_metrics(size, base_family)[1] - java_font_metrics(size, family)[1]
     return left, top + shift, right - left, bottom - top
 
 
@@ -727,7 +755,7 @@ def _load_blend():
     return _BLEND
 
 
-def glyph_pixels(size, style="PLAIN", antialiased=True):
+def glyph_pixels(size, style="PLAIN", antialiased=True, family="SansSerif"):
     """`(first_code_point, per-code-point glyph or None)`, or `None` if unmeasured.
 
     A glyph is `(x, y, w, h, greyscale, levels)`. `x, y` are the ink box's top-left
@@ -745,8 +773,61 @@ def glyph_pixels(size, style="PLAIN", antialiased=True):
     the caller raises — a caller that treated a missing size as the nearest one would be
     inventing pixels Fiji can disagree with, which is `advances`' rule and the reason the
     edge is worth having somewhere visible.
+
+    For `Serif` / `Times New Roman`, headless-exact `antialiased=False` binary stencils are
+    carried in `glyph_serif.txt` (`antialiased=True` LCD_HRGB remains `None`).
     """
+    face = _measured_face(family)
+    if face == "Serif":
+        if bool(antialiased):
+            return None
+        return _load_serif()["pix_off"].get((style, int(size)))
+    if face != "SansSerif":
+        return None
     return _load_pixels().get((style, int(size), bool(antialiased)))
+
+
+#: OpenJDK 8u322 `DrawGlyphListLCD.c` (`lcdTextContrast = 140`, `gamma = 1.4`) floor LUTs
+#: and 7 non-zero LCD coverage levels. Verified at 0/4,096 diffs against `text_blend.txt`
+#: (black and white, headful) and 0/9,583 diffs against live JDK 8u322 across arbitrary
+#: non-corner 24-bit RGB inks over arbitrary backgrounds.
+_LCD_GAMMA_LUT = tuple(int((i / 255.0) ** 1.4 * 255.0) for i in range(256))
+_LCD_INV_GAMMA_LUT = tuple(int((i / 255.0) ** (1.0 / 1.4) * 255.0) for i in range(256))
+_LCD_LEVEL_G = (0, 43, 84, 128, 170, 212, 255)
+_LCD_IDENTITY = bytes(range(256))
+_BLEND_CHANNEL_CACHE: dict[tuple[bool, int], tuple[bytes, ...]] = {}
+
+
+def text_blend_channel(antialiased: bool = True, fg: int = 0) -> tuple[bytes, ...]:
+    """Per-channel LCD / binary text compositing table for ANY 8-bit channel ink `fg`.
+
+    Returns `(level0_row, level1_row, ...)` where each row is 256 bytes indexed by destination
+    channel background `0..255`. For `antialiased=True`, computes OpenJDK 8u322's exact
+    `DrawGlyphListLCD.c` (`gamma = 1.4` floor LUT + separate `MUL8` terms over the 7 non-zero
+    LCD coverage levels); for `antialiased=False`, returns `(identity, constant(fg))`.
+    Agrees bit-for-bit with `text_blend.txt` at `fg=0` and `fg=255` (0/4,096 diffs) and with
+    live JDK 8u322 on arbitrary intermediate RGB inks.
+    """
+    aa = bool(antialiased)
+    ch = int(fg) & 0xFF
+    key = (aa, ch)
+    cached = _BLEND_CHANNEL_CACHE.get(key)
+    if cached is not None:
+        return cached
+    if not aa:
+        res: tuple[bytes, ...] = (_LCD_IDENTITY, bytes([ch] * 256))
+    else:
+        gl = _LCD_GAMMA_LUT
+        il = _LCD_INV_GAMMA_LUT
+        g_fg = gl[ch]
+        rows = [_LCD_IDENTITY]
+        for g in _LCD_LEVEL_G:
+            inv_g = 255 - g
+            fg_term = (g_fg * g + 127) // 255
+            rows.append(bytes(il[fg_term + (gl[bg] * inv_g + 127) // 255] for bg in range(256)))
+        res = tuple(rows)
+    _BLEND_CHANNEL_CACHE[key] = res
+    return res
 
 
 def text_blend(antialiased=True, foreground=0):
@@ -829,8 +910,66 @@ def text_blend_key_background(antialiased=True):
 # `docs/wayfinder/glyph-grey-env.tsv` is its worst residual over 35,389,440 measured cells.
 
 _GREY_ASSET = pathlib.Path(__file__).with_name("glyph_pixels_grey.txt")
+_SERIF_ASSET = pathlib.Path(__file__).with_name("glyph_serif.txt")
+_ROTATED_GREY_ASSET = pathlib.Path(__file__).with_name("glyph_rotated_grey.txt")
 
 _GREY: dict | None = None
+_SERIF: dict | None = None
+_ROTATED_GREY: dict | None = None
+
+
+def _load_serif():
+    """Load headless-exact `Serif` (`Times New Roman`) tables from `glyph_serif.txt`."""
+    global _SERIF
+    if _SERIF is None:
+        adv: dict[tuple[str, int], tuple[int, tuple[int, ...]]] = {}
+        ink_off: dict[tuple[str, int], tuple[int, tuple, tuple]] = {}
+        pix_off: dict[tuple[str, int], tuple[int, tuple]] = {}
+        grey: dict[tuple[str, int], tuple[int, tuple]] = {}
+        if _SERIF_ASSET.exists():
+            with _SERIF_ASSET.open(encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("#") or line.startswith("kind\t"):
+                        continue
+                    parts = line.rstrip("\n").split("\t")
+                    kind, style, size_s, first_s = parts[0], parts[1], parts[2], parts[3]
+                    key = (style, int(size_s))
+                    first = int(first_s)
+                    if kind == "adv":
+                        adv[key] = (first, tuple(int(v) for v in parts[4].split(",")))
+                    elif kind == "ink_off":
+                        boxes, vboxes = [], []
+                        for token, out in ((parts[4], boxes), (parts[5], vboxes)):
+                            for piece in token.split(","):
+                                if piece == "-":
+                                    out.append(None)
+                                else:
+                                    lo, hi = piece.split(":")
+                                    out.append((int(lo), int(hi)))
+                        ink_off[key] = (first, tuple(boxes), tuple(vboxes))
+                    elif kind == "pix_off":
+                        glyphs = []
+                        for token in parts[4].split("|"):
+                            if token == "-":
+                                glyphs.append(None)
+                                continue
+                            head, levels = token.split(":")
+                            x, y, w, h, mode = head.split(",")
+                            glyphs.append((int(x), int(y), int(w), int(h), mode == "g",
+                                           bytes(_DIGIT_VALUE[c] for c in levels)))
+                        pix_off[key] = (first, tuple(glyphs))
+                    elif kind == "grey":
+                        glyphs = []
+                        for token in parts[4].split("|"):
+                            if token == "-":
+                                glyphs.append(None)
+                                continue
+                            head, coverage = token.split(":")
+                            x, y, w, h = (int(v) for v in head.split(","))
+                            glyphs.append((x, y, w, h, bytes.fromhex(coverage)))
+                        grey[key] = (first, tuple(glyphs))
+        _SERIF = {"adv": adv, "ink_off": ink_off, "pix_off": pix_off, "grey": grey}
+    return _SERIF
 
 
 def _load_grey():
@@ -855,7 +994,48 @@ def _load_grey():
     return _GREY
 
 
-def glyph_pixels_grey(size, style="PLAIN"):
+def cardinal_vertical_angle(angle: float) -> int | None:
+    """Normalise an angle in degrees to `0`, `90`, or `270` if cardinal vertical, else `None`."""
+    mod = float(angle) % 360.0
+    if abs(mod) < 1e-9 or abs(mod - 360.0) < 1e-9:
+        return 0
+    if abs(mod - 90.0) < 1e-9:
+        return 90
+    if abs(mod - 270.0) < 1e-9:
+        return 270
+    return None
+
+
+def _load_rotated_grey():
+    """Load headless-exact 90°/270° rotated greyscale coverage from `glyph_rotated_grey.txt`."""
+    global _ROTATED_GREY
+    if _ROTATED_GREY is None:
+        table: dict[tuple[str, str, int, int], tuple[int, tuple]] = {}
+        if _ROTATED_GREY_ASSET.exists():
+            with _ROTATED_GREY_ASSET.open(encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip() or line.startswith("#"):
+                        continue
+                    fam, style, size_s, ang_s, first_s, count_s, b64 = line.split()
+                    raw = zlib.decompress(base64.b64decode(b64))
+                    pos = 0
+                    count = int(count_s)
+                    glyphs = []
+                    for _ in range(count):
+                        gx, gy, gw, gh = struct.unpack_from(">bbBB", raw, pos)
+                        pos += 4
+                        if gw == 0 or gh == 0:
+                            glyphs.append(None)
+                        else:
+                            n = gw * gh
+                            glyphs.append((gx, gy, gw, gh, raw[pos:pos + n]))
+                            pos += n
+                    table[(fam, style, int(size_s), int(ang_s))] = (int(first_s), tuple(glyphs))
+        _ROTATED_GREY = table
+    return _ROTATED_GREY
+
+
+def glyph_pixels_grey(size, style="PLAIN", family="SansSerif", angle=0):
     """`(first_code_point, per-code-point glyph or None)`, or `None` if unmeasured.
 
     A glyph is `(x, y, w, h, coverage)`. `x, y` are the ink box's top-left **relative to the
@@ -867,10 +1047,22 @@ def glyph_pixels_grey(size, style="PLAIN"):
     rather than assumed because the first draft of that script recovered the other way and
     every blend candidate came back wrong by one.
 
-    **The domain is `glyph_pixels`' domain**, and deliberately the same one: `SansSerif`,
-    `PLAIN` and `BOLD`, sizes 9, 12, 14, 15 and 18, code points 32 to 255. `None` outside
-    it, and the caller raises — #18's rule that a missing row is not the nearest one.
+    Covers `SansSerif` (`PLAIN` and `BOLD`, sizes 9, 10, 12, 14, 15, 16, 18, 20 and 24) and
+    `Serif` / `Times New Roman` (`glyph_serif.txt`, same 9 sizes), code points 32 to 255,
+    plus cardinal vertical rotations `angle=90` and `angle=270` (`glyph_rotated_grey.txt`).
+    `None` outside it, and the caller raises — #18's rule that a missing row is not the
+    nearest one.
     """
+    face = _measured_face(family)
+    if face not in ("SansSerif", "Serif"):
+        return None
+    rot = cardinal_vertical_angle(angle)
+    if rot is None:
+        return None
+    if rot != 0:
+        return _load_rotated_grey().get((face, style, int(size), rot))
+    if face == "Serif":
+        return _load_serif()["grey"].get((style, int(size)))
     return _load_grey().get((style, int(size)))
 
 

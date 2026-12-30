@@ -246,16 +246,23 @@ def test_the_misspelled_family_measures_as_the_right_one():
 
 
 def test_serif_is_refused_by_name_rather_than_measured_as_sans():
-    """`Monospaced` and `Serif` are deliberately outside `SANS_EQUIVALENT_FAMILIES`: Times
-    New Roman's advances were never taken, and answering with Arial's would be a confident
-    wrong number."""
-    assert fonts.advances(14, "PLAIN", "Serif") is None
+    """`Serif` (`Times New Roman`) now carries headless-exact advances & `aa=False` ink in
+    `glyph_serif.txt` (distinct from SansSerif), while `aa=True` LCD_HRGB `Serif` and
+    unmeasured `Monospaced` still refuse cleanly by name."""
+    assert fonts.advances(14, "PLAIN", "Serif") is not None
+    assert fonts.advances(14, "PLAIN", "Serif") != fonts.advances(14, "PLAIN", "SansSerif")
+    assert fonts.advances(14, "PLAIN", "Monospaced") is None
     imp = ss.image("cal8")
     sb = scale_bar.ScaleBar(imp)
     sb.config.serif_font = True
-    with pytest.raises(Exception) as excinfo:
+    # 8-bit size 14 requests antialiased=True LCD_HRGB Serif, which requires headful ClearType
+    with pytest.raises(NotTranscribed) as excinfo:
         sb.string_width("1 µm")
     assert "Serif" in str(excinfo.value)
+    # 16-bit uses antialiased=False, where headless-exact Serif ink is measured and works
+    sb16 = scale_bar.ScaleBar(ss.image("cal16"))
+    sb16.config.serif_font = True
+    assert sb16.string_width("1 µm") > 0
 
 
 # --------------------------------------------------------------------------- 3. the defects
@@ -493,74 +500,104 @@ def test_preview_toggle_burned_to_overlay_restores_snapshot():
 
 
 def test_draw_overlay_on_processor_partial_refusals():
-    """Unsupported font sizes, vertical rotated labels, and unsupported RGB/8-bit text inks
-    raise `NotTranscribed`, while a vertical bar with `hide_text=True` succeeds."""
-    # Font size outside measured atlas {9, 12, 14, 18}.
+    """Unsupported font sizes, vertical rotated labels, and non-greyscale 8-bit LUTs
+    raise `NotTranscribed`, while measured sizes (incl. 24), general RGB inks, custom
+    greyscale 8-bit LUTs, and vertical bars with `hide_text=True` succeed."""
+    # Font size outside measured greyscale atlas (e.g. 13).
     imp = ss.image("cal8")
     sb = scale_bar.ScaleBar(imp)
     sb.config.use_overlay = False
-    sb.config.font_size = 24
+    sb.config.font_size = 13
     sb.compute_default_bar_width(False)
     with pytest.raises(NotTranscribed):
         sb.update_scalebar(True)
 
-    # Vertical rotated label (`angle == 90.0`).
+    # Size 24 is now measured in glyph_pixels_grey.txt and burns cleanly on 8-bit.
+    sb24 = scale_bar.ScaleBar(ss.image("cal8"))
+    sb24.config.use_overlay = False
+    sb24.config.font_size = 24
+    sb24.compute_default_bar_width(False)
+    sb24.update_scalebar(True)
+    assert np.any(sb24.imp.plane() == 255)
+
+    # Vertical rotated label (`angle == 90.0`) now burns cleanly on 8-bit via
+    # headless-exact `glyph_rotated_grey.txt`.
     sb_vert = scale_bar.ScaleBar(ss.image("cal8"))
     sb_vert.config.use_overlay = False
     sb_vert.config.show_horizontal = False
     sb_vert.config.show_vertical = True
     sb_vert.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="rotated"):
-        sb_vert.update_scalebar(True)
-
-    # Vertical bar without text has no TextRoi and burns cleanly.
-    sb_vert.config.hide_text = True
     sb_vert.update_scalebar(True)
-    assert np.any(sb_vert.imp.plane() == 255)
+    with_text_px = sb_vert.imp.plane().copy()
+    assert np.any(with_text_px == 255)
 
-    # RGB text ink, and the line now runs between the corners of the colour cube and the
-    # inside of it rather than between black/white and everything else.
-    #
-    # `Red` is `(255, 0, 0)`, a `{0, 255}^3` corner, and W2-4 showed those need no new
-    # measurement: LCD subpixel compositing is per channel, so each channel reads either
-    # `text_blend(True, 0)`'s row or `text_blend(True, 0xFFFFFF)`'s
-    # (`scale_bar._rgb_text_blend_table`). So Red burns. (batch 2026-12-09, W1-W3)
+    # Vertical bar without text burns strictly fewer bright pixels than with text.
+    sb_vert_notext = scale_bar.ScaleBar(ss.image("cal8"))
+    sb_vert_notext.config.use_overlay = False
+    sb_vert_notext.config.show_horizontal = False
+    sb_vert_notext.config.show_vertical = True
+    sb_vert_notext.config.hide_text = True
+    sb_vert_notext.compute_default_bar_width(False)
+    sb_vert_notext.update_scalebar(True)
+    assert int(np.sum(with_text_px == 255)) > int(np.sum(sb_vert_notext.imp.plane() == 255))
+
+    # Non-cardinal rotated TextRoi (e.g. 45 deg) and opaque RGB rotated TextRoi (#612)
+    # still raise `NotTranscribed`.
+    sb_rgb_vert = scale_bar.ScaleBar(
+        image_plus.ImagePlus(
+            "rgb_v", np.zeros((1, 1, 1, 120, 120), dtype=np.uint32),
+            image_type=image_plus.COLOR_RGB,
+        )
+    )
+    sb_rgb_vert.imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
+    sb_rgb_vert.config.use_overlay = False
+    sb_rgb_vert.config.show_horizontal = False
+    sb_rgb_vert.config.show_vertical = True
+    sb_rgb_vert.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="rotated"):
+        sb_rgb_vert.update_scalebar(True)
+
+    # General 24-bit RGB text inks (corner AND intermediate like Gray=(128,128,128)) now burn
+    # via OpenJDK 8u322 DrawGlyphListLCD gamma=1.4 MUL8 (`fonts.text_blend_channel`).
     rgb_imp = image_plus.ImagePlus(
         "rgb", np.zeros((1, 1, 1, 80, 120), dtype=np.uint32), image_type=image_plus.COLOR_RGB)
     rgb_imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
-    sb_rgb = scale_bar.ScaleBar(rgb_imp)
-    sb_rgb.config.use_overlay = False
-    sb_rgb.config.color = "Red"
-    sb_rgb.compute_default_bar_width(False)
-    sb_rgb.update_scalebar(True)
-    assert np.any(sb_rgb.imp.plane() != 0), "a corner ink burns"
+    for color_name in ("Red", "Gray"):
+        sb_rgb = scale_bar.ScaleBar(rgb_imp.duplicate())
+        sb_rgb.config.use_overlay = False
+        sb_rgb.config.color = color_name
+        sb_rgb.compute_default_bar_width(False)
+        sb_rgb.update_scalebar(True)
+        assert np.any(sb_rgb.imp.plane() != 0), f"{color_name} burns on RGB"
 
-    # `Gray` is `(128, 128, 128)` — an ink from the *same* dialog menu with no channel at a
-    # corner, so its level x background row is a measurement nobody has taken and the arm
-    # still refuses. The refusal narrowed; it did not move.
-    sb_mid = scale_bar.ScaleBar(rgb_imp)
-    sb_mid.config.use_overlay = False
-    sb_mid.config.color = "Gray"
-    sb_mid.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="no measured RGB LCD text blend"):
-        sb_mid.update_scalebar(True)
-
-    # Unsupported 8-bit non-greyscale text ink under default ramp vs custom LUT.
+    # Non-greyscale RGB text ink on default and inverted greyscale 8-bit LUTs now burns
+    # bit-exactly via BT.601 luminance + initInverseGrayLut; non-greyscale color LUTs
+    # (e.g. Fire) still refuse cleanly (`ByteIndexed` dithering).
     sb_col8 = scale_bar.ScaleBar(ss.image("cal8"))
     sb_col8.config.use_overlay = False
     sb_col8.config.color = "Red"
     sb_col8.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="ByteIndexed"):
-        sb_col8.update_scalebar(True)
+    sb_col8.update_scalebar(True)
+    assert np.any(sb_col8.imp.plane() == 77)  # BT.601 lum(255, 0, 0) == 77
 
     inv_pal = tuple((255 - i, 255 - i, 255 - i) for i in range(256))
     inv_plane = Plane(np.zeros((80, 120), dtype=np.uint8),
                       image_plus.GRAY8, palette=inv_pal)
-    with pytest.raises(NotTranscribed, match="custom 8-bit LUT"):
+    inv_out = sb_col8.draw_overlay_on_processor(
+        [Roi(x=10, y=10, width=20, height=4, fill_color=(255, 0, 0),
+             name=scale_bar.SCALE_BAR)],
+        inv_plane)
+    assert int(inv_out.pixels[10, 10]) == 255 - 77
+
+    fire_pal = tuple((min(255, i * 2), max(0, min(255, (i - 80) * 2)),
+                      max(0, min(255, (i - 160) * 3))) for i in range(256))
+    fire_plane = Plane(np.zeros((80, 120), dtype=np.uint8),
+                       image_plus.COLOR_256, palette=fire_pal)
+    with pytest.raises(NotTranscribed, match="ByteIndexed"):
         sb_col8.draw_overlay_on_processor(
             [Roi(x=10, y=10, width=20, height=4, fill_color=(255, 0, 0),
                  name=scale_bar.SCALE_BAR)],
-            inv_plane)
+            fire_plane)
 
 
 def test_a_bar_at_a_selection_with_no_selection_draws_nothing_rather_than_erroring():

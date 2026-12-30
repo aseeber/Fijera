@@ -27,6 +27,7 @@ import os
 import pathlib
 import platform as _platform
 import re
+import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
@@ -121,10 +122,18 @@ def _strip_yaml_quotes(value: str) -> str:
 
 
 def _find_citation_cff() -> pathlib.Path | None:
-    candidates = (
-        pathlib.Path(__file__).resolve().parents[3] / "CITATION.cff",
-        pathlib.Path.cwd() / "CITATION.cff",
-    )
+    here = pathlib.Path(__file__).resolve()
+    candidates: list[pathlib.Path] = [
+        here.parents[1] / "CITATION.cff",  # bundled pyfiji/CITATION.cff in installed wheels
+    ]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        mp = pathlib.Path(meipass)
+        candidates.append(mp / "pyfiji" / "CITATION.cff")
+        candidates.append(mp / "CITATION.cff")
+    if len(here.parents) > 3:
+        candidates.append(here.parents[3] / "CITATION.cff")  # repo checkout root
+    candidates.append(pathlib.Path.cwd() / "CITATION.cff")
     for candidate in candidates:
         if candidate.is_file():
             return candidate
@@ -901,9 +910,10 @@ class ProvenanceRecorder:
 
     def add_image(self, imp: ImagePlus) -> None:
         """Register an `ImagePlus` once in order of appearance."""
-        if isinstance(imp, ImagePlus) and id(imp) not in self._image_ids:
-            self._image_ids.add(id(imp))
-            self.images.append(imp)
+        raw_imp: Any = imp
+        if isinstance(raw_imp, ImagePlus) and id(raw_imp) not in self._image_ids:
+            self._image_ids.add(id(raw_imp))
+            self.images.append(raw_imp)
 
     def _collect_images(self, obj: Any, *, _depth: int = 0) -> None:
         if obj is None or _depth > 3:

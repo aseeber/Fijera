@@ -642,8 +642,8 @@ def test_export_figure_svg_and_png(tmp_path: pathlib.Path) -> None:
 # 3. Task 3: Provenance YAML export, broadened coverage, and apply_tiled(out_path)
 # ---------------------------------------------------------------------------
 def test_provenance_coverage_auto_recording_and_no_double_recording(tmp_path: pathlib.Path) -> None:
-    # Coverage stats across all 241 api.__all__ exports (Wave 3: 233 -> 241)
-    assert len(api.__all__) == 241
+    # Coverage stats across all 247 api.__all__ exports (Wave 4A+4B: 241 -> 247)
+    assert len(api.__all__) == 247
     assert len(api._AUTO_PROVENANCE_COVERED) >= 200
     assert api._AUTO_PROVENANCE_COVERED.isdisjoint(api._SKIP_AUTO_PROVENANCE)
 

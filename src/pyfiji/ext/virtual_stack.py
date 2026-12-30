@@ -15,6 +15,7 @@ import os
 import pathlib
 import threading
 import urllib.parse
+import xml.etree.ElementTree as ET
 from typing import Any
 
 import numpy as np
@@ -38,9 +39,11 @@ from pyfiji.ij1.lut import Lut, grayscale, inverting
 from pyfiji.ij1.virtual_stack import VirtualStack
 
 __all__ = [
+    "H5VirtualStack",
     "TiffVirtualStack",
     "VirtualImagePlus",
     "ZarrVirtualStack",
+    "open_virtual_hdf5",
     "open_virtual_tiff",
     "open_virtual_zarr",
 ]
@@ -196,8 +199,9 @@ class TiffVirtualStack(VirtualStack):
         self._file_name = resolved.name
         self.n_slices = final_n
         self.n_images = final_n
-        self.image_type = final_type
-        self._derived_type = final_type
+        self.image_type: int | None = final_type
+        self._derived_type: int | None = final_type
+        self._dims: tuple[int, int, int] | None = None
         self._palette = p_palette if palette is None else palette
         self._pages: list[Any] | None = list(pages) if pages is not None else None
         self._page_indices: list[int] = (
@@ -640,13 +644,14 @@ def _inspect_zarr_array_descriptor(
             )
         raw_attrs = zarr_json.get("attributes")
         if raw_attrs is None:
-            attrs: dict[str, Any] = {}
+            attrs = {}
         elif isinstance(raw_attrs, dict):
             attrs = raw_attrs
         else:
             raise ValueError(
                 f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
+        arr_meta: Any
         if zarr_json.get("node_type") == "array":
             if level != 0:
                 raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
@@ -1035,9 +1040,9 @@ class ZarrVirtualStack(VirtualStack):
         self._plate_well = plate_well
         self.n_slices = n_total
         self.n_images = n_total
-        self.image_type = image_type
-        self._derived_type = image_type
-        self._dims = (n_t, n_z, n_c)
+        self.image_type: int | None = image_type
+        self._derived_type: int | None = image_type
+        self._dims: tuple[int, int, int] | None = (n_t, n_z, n_c)
         self._raw_dims = (n_t, n_z, n_c)
         self._raw_roles = raw_roles
         self._is_rgb = is_rgb
@@ -1457,33 +1462,178 @@ def open_virtual_tiff(
 
     tf = tifffile.TiffFile(str(resolved))
     try:
-        if selected is not None or level_int != 0:
+        lower = resolved.name.lower()
+        is_lsm = bool(getattr(tf, "is_lsm", False)) or lower.endswith(".lsm")
+        is_svs = bool(getattr(tf, "is_svs", False)) or lower.endswith(".svs")
+        is_qpi = bool(getattr(tf, "is_qpi", False)) or lower.endswith(".qptiff")
+        is_slide_or_lsm = is_lsm or is_svs or is_qpi
+
+        if selected is not None or level_int != 0 or is_slide_or_lsm:
             scenes, ome_images = readers._tiff_scenes_from_tif(tf)
             if not scenes:
                 raise ValueError(f"{resolved.name}: TIFF contains no readable series or pages")
-            idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
-            series = tf.series[idx] if tf.series and idx < len(tf.series) else None
-            levels = tuple(getattr(series, "levels", (series,)) or (series,)) if series is not None else ()
-            if (series is not None and level_int >= len(levels)) or (series is None and level_int != 0):
-                raise ValueError(
-                    f"virtual=True with level={level_int} is out of range for {resolved.name!r} "
-                    f"(series {idx} has {max(1, len(levels))} level(s); pyramidal TIFF or OME-Zarr required)"
+
+            # Lazy multi-position LSM (`P` axis on series 0) selects only pages for the chosen P.
+            series0 = tf.series[0] if tf.series else None
+            raw_axes0 = (
+                str(series0.axes).upper()
+                if (series0 is not None and getattr(series0, "axes", None))
+                else ""
+            )
+            lsm_pos_pages: list[Any] | None = None
+            lsm_pos_axes = ""
+            lsm_pos_shape: tuple[int, ...] = ()
+            scene_name: str | None = None
+            idx = 0
+            series = None
+            target_series = None
+
+            if (
+                is_lsm
+                and level_int == 0
+                and series0 is not None
+                and "P" in raw_axes0
+                and int(series0.shape[raw_axes0.index("P")]) > 1
+            ):
+                p_axis = raw_axes0.index("P")
+                n_pos = int(series0.shape[p_axis])
+                pos_scenes = [
+                    {"index": i, "id": str(i), "name": f"Position {i}"}
+                    for i in range(n_pos)
+                ]
+                pos_idx = 0 if selected is None else readers._select_scene_index(pos_scenes, selected)
+                scene_name = str(pos_scenes[pos_idx]["name"])
+                series = series0
+                target_series = series0
+                all_pages = [pg for pg in (getattr(series0, "pages", None) or ()) if pg is not None]
+                if all_pages and len(raw_axes0) == len(series0.shape):
+                    prod = 1
+                    split_at = -1
+                    for k_ax in range(len(series0.shape)):
+                        prod *= int(series0.shape[k_ax])
+                        if prod == len(all_pages) and k_ax >= p_axis:
+                            split_at = k_ax + 1
+                            break
+                    if split_at > p_axis:
+                        lead_shape = tuple(int(d) for d in series0.shape[:split_at])
+                        lead_strides = [1] * len(lead_shape)
+                        for i_s in range(len(lead_shape) - 2, -1, -1):
+                            lead_strides[i_s] = lead_strides[i_s + 1] * lead_shape[i_s + 1]
+                        coord_ranges = [
+                            (pos_idx,) if i_s == p_axis else range(lead_shape[i_s])
+                            for i_s in range(len(lead_shape))
+                        ]
+                        lsm_pos_pages = [
+                            all_pages[sum(c * st for c, st in zip(coords, lead_strides, strict=True))]
+                            for coords in itertools.product(*coord_ranges)
+                        ]
+                        lsm_pos_axes = raw_axes0[:p_axis] + raw_axes0[p_axis + 1 :]
+                        lsm_pos_shape = tuple(
+                            int(series0.shape[i_s]) for i_s in range(len(series0.shape)) if i_s != p_axis
+                        )
+
+            if lsm_pos_pages is not None:
+                target_pages = lsm_pos_pages
+                first_page = target_pages[0]
+                width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
+                proxy_series = type("_PosSeries", (), {"axes": lsm_pos_axes, "shape": lsm_pos_shape})()
+                n_c, n_z, n_t, page_indices = _series_page_layout(proxy_series, len(target_pages))
+            else:
+                idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
+                scene_name = str(scenes[idx].get("name")) if scenes[idx].get("name") else None
+                series = tf.series[idx] if tf.series and idx < len(tf.series) else None
+                levels = tuple(getattr(series, "levels", (series,)) or (series,)) if series is not None else ()
+                if (series is not None and level_int >= len(levels)) or (series is None and level_int != 0):
+                    raise ValueError(
+                        f"virtual=True with level={level_int} is out of range for {resolved.name!r} "
+                        f"(series {idx} has {max(1, len(levels))} level(s); pyramidal TIFF or OME-Zarr required)"
+                    )
+                target_series = levels[level_int] if series is not None else None
+                target_pages = (
+                    [pg for pg in target_series.pages if pg is not None]
+                    if target_series is not None
+                    else list(tf.pages)
                 )
-            target_series = levels[level_int] if series is not None else None
-            target_pages = (
-                [pg for pg in target_series.pages if pg is not None]
-                if target_series is not None
-                else list(tf.pages)
-            )
-            if not target_pages:
-                raise ValueError(f"{resolved.name}: series {idx} level {level_int} contains no pages")
-            first_page = target_pages[0]
-            width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
-            n_c, n_z, n_t, page_indices = (
-                _series_page_layout(target_series, len(target_pages))
-                if target_series is not None
-                else (1, len(target_pages), 1, list(range(len(target_pages))))
-            )
+                if not target_pages:
+                    raise ValueError(f"{resolved.name}: series {idx} level {level_int} contains no pages")
+                first_page = target_pages[0]
+                width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
+                n_c, n_z, n_t, page_indices = (
+                    _series_page_layout(target_series, len(target_pages))
+                    if target_series is not None
+                    else (1, len(target_pages), 1, list(range(len(target_pages))))
+                )
+
+            pixel_sizes = None
+            unit = None
+            time_inc = None
+            time_unit = None
+            channel_names: list[str | None] | None = None
+            channel_rgbs: list[tuple[int, int, int] | None] = []
+            ome_root: Any = None
+            ome_img_el: Any = None
+            ome_pixels_el: Any = None
+
+            if idx < len(ome_images) and lsm_pos_pages is None:
+                raw_ome_xml = getattr(tf, "ome_metadata", None)
+                if isinstance(raw_ome_xml, (str, bytes)) and raw_ome_xml:
+                    try:
+                        ome_root = readers._safe_parse_xml(raw_ome_xml)
+                    except ET.ParseError:
+                        ome_root = None
+                img_el = ome_images[idx]
+                ome_img_el = img_el
+                pixels_el = next((el for el in img_el if readers._local_tag(el.tag) == "Pixels"), None)
+                ome_pixels_el = pixels_el
+                if pixels_el is not None:
+                    attr = pixels_el.attrib
+                    px = readers._parse_positive_float(attr.get("PhysicalSizeX"))
+                    py = readers._parse_positive_float(attr.get("PhysicalSizeY"))
+                    pz = readers._parse_positive_float(attr.get("PhysicalSizeZ"))
+                    if any(v is not None for v in (px, py, pz)):
+                        pixel_sizes = (px, py, pz)
+                        unit = (
+                            attr.get("PhysicalSizeXUnit")
+                            or attr.get("PhysicalSizeYUnit")
+                            or attr.get("PhysicalSizeZUnit")
+                            or "µm"
+                        )
+                    time_inc = readers._parse_positive_float(attr.get("TimeIncrement"))
+                    time_unit = attr.get("TimeIncrementUnit")
+                    ch_elems = [ch for ch in pixels_el if readers._local_tag(ch.tag) == "Channel"]
+                    if ch_elems:
+                        channel_names = [ch.attrib.get("Name") for ch in ch_elems]
+                        channel_rgbs = [readers._parse_ome_color_int(ch.attrib.get("Color")) for ch in ch_elems]
+            else:
+                meta_page = None
+                if series is not None and getattr(series, "pages", None):
+                    meta_page = next((pg for pg in series.pages if pg is not None), None)
+                if meta_page is None:
+                    meta_page = first_page
+
+                if is_lsm:
+                    pixel_sizes, unit, time_inc, time_unit, channel_names = readers._extract_lsm_calibration(
+                        getattr(tf, "lsm_metadata", None)
+                    )
+                if pixel_sizes is None and meta_page is not None:
+                    desc = getattr(meta_page, "description", None)
+                    if is_svs:
+                        mpp = readers._extract_svs_mpp(desc)
+                        if mpp is not None:
+                            pixel_sizes = (mpp, mpp, None)
+                            unit = "µm"
+                    if pixel_sizes is None:
+                        rx, ry, runit = readers._extract_tiff_resolution(meta_page)
+                        if rx is not None or ry is not None:
+                            pixel_sizes = (rx, ry, None)
+                            unit = runit
+                if channel_names is None and series is not None and is_qpi:
+                    qpi_names = readers._extract_qptiff_channel_names(series)
+                    if qpi_names:
+                        channel_names = qpi_names
+                        if n_c == 1 and n_z == len(qpi_names):
+                            n_c, n_z = len(qpi_names), 1
+
             stack = TiffVirtualStack(
                 resolved,
                 cache_size=cache_size,
@@ -1513,34 +1663,6 @@ def open_virtual_tiff(
             if image_type in (GRAY16, GRAY32):
                 opener.set_open_display_range(imp)
 
-            pixel_sizes = None
-            unit = None
-            time_inc = None
-            time_unit = None
-            channel_names: list[str | None] | None = None
-            channel_rgbs: list[tuple[int, int, int] | None] = []
-            if idx < len(ome_images):
-                img_el = ome_images[idx]
-                pixels_el = next((el for el in img_el if readers._local_tag(el.tag) == "Pixels"), None)
-                if pixels_el is not None:
-                    attr = pixels_el.attrib
-                    px = readers._parse_positive_float(attr.get("PhysicalSizeX"))
-                    py = readers._parse_positive_float(attr.get("PhysicalSizeY"))
-                    pz = readers._parse_positive_float(attr.get("PhysicalSizeZ"))
-                    if any(v is not None for v in (px, py, pz)):
-                        pixel_sizes = (px, py, pz)
-                        unit = (
-                            attr.get("PhysicalSizeXUnit")
-                            or attr.get("PhysicalSizeYUnit")
-                            or attr.get("PhysicalSizeZUnit")
-                            or "µm"
-                        )
-                    time_inc = readers._parse_positive_float(attr.get("TimeIncrement"))
-                    time_unit = attr.get("TimeIncrementUnit")
-                    ch_elems = [ch for ch in pixels_el if readers._local_tag(ch.tag) == "Channel"]
-                    if ch_elems:
-                        channel_names = [ch.attrib.get("Name") for ch in ch_elems]
-                        channel_rgbs = [readers._parse_ome_color_int(ch.attrib.get("Color")) for ch in ch_elems]
             if level_int > 0 and pixel_sizes is not None and series is not None and target_series is not None:
                 s0_axes = str(getattr(series, "axes", "") or "").upper()
                 t_axes = str(getattr(target_series, "axes", "") or "").upper()
@@ -1573,8 +1695,10 @@ def open_virtual_tiff(
                     imp.calibration.set_time_unit(time_unit)
             if channel_names:
                 readers._apply_channel_names(imp, channel_names)
-            if scenes[idx].get("name"):
-                imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
+            if scene_name:
+                imp.set_prop("Scene.Name", scene_name)
+            if ome_pixels_el is not None:
+                readers._apply_ome_rich_metadata(imp, ome_root, ome_img_el, ome_pixels_el)
             imp.file_info = FileInfo(
                 directory=add_separator(str(resolved.parent)),
                 file_name=resolved.name,
@@ -1642,7 +1766,7 @@ def open_virtual_tiff(
     else:
         luts = [grayscale()]
 
-    imp: ImagePlus = VirtualImagePlus(
+    imp = VirtualImagePlus(
         resolved.name,
         stack,
         image_type=image_type,
@@ -1687,10 +1811,10 @@ def open_virtual_tiff(
         white_is_zero=header.white_is_zero,
         lut_size=0 if header.colormap is None else len(header.colormap),
         palette=header.colormap,
-        slice_labels=header.slice_labels or None,
+        slice_labels=header.slice_labels or (),
         info=header.info,
         roi=header.roi,
-        overlay=header.overlay or None,
+        overlay=header.overlay or (),
     )
     imp.file_info = fi
 
@@ -1707,3 +1831,503 @@ def open_virtual_tiff(
     if not imp.composite:
         imp = opener.make_composite(imp, fi, rgb48=False)
     return _attach_virtual_methods(imp, stack)
+
+
+# --------------------------------------------------------------------------
+# Lazy HDF5 / Imaris (.h5 / .hdf5 / .ims) VirtualStack
+# --------------------------------------------------------------------------
+class _H5HandleState:
+    """Shared HDF5 file handle and bounded LRU plane cache across shallow copies."""
+
+    def __init__(
+        self,
+        path: pathlib.Path,
+        h5f: Any,
+        cache_size: int,
+    ) -> None:
+        self.path = path
+        self.h5f = h5f
+        self.cache_size = max(0, int(cache_size))
+        self.cache: collections.OrderedDict[int, np.ndarray] = collections.OrderedDict()
+        self.cache_hits = 0
+        self.cache_misses = 0
+        self.closed = False
+        self.lock = threading.RLock()
+
+    def ensure_open(self) -> Any:
+        with self.lock:
+            if self.closed or self.h5f is None:
+                raise ValueError(f"H5VirtualStack for {self.path.name!r} is closed")
+            return self.h5f
+
+    def close(self) -> None:
+        with self.lock:
+            self.closed = True
+            self.cache.clear()
+            if self.h5f is not None:
+                try:
+                    self.h5f.close()
+                finally:
+                    self.h5f = None
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+def _infer_h5_image_type(dtype: np.dtype, *, is_rgb: bool) -> int:
+    if is_rgb:
+        return COLOR_RGB
+    dt = np.dtype(dtype)
+    if dt in (np.dtype(np.uint8), np.dtype(np.bool_)):
+        return GRAY8
+    if dt == np.dtype(np.uint16):
+        return GRAY16
+    return GRAY32
+
+
+def _resolve_h5_axis_layout(
+    raw_shape: tuple[int, ...],
+    axes_str: str | None,
+) -> tuple[int, int, int, int, int, bool, dict[str, int], bool]:
+    """Resolve `(n_t, n_z, n_c, height, width, is_rgb, axis_pos, swap_xy)` for an HDF5 dataset."""
+    ndim = len(raw_shape)
+    if axes_str is not None and len(axes_str) == ndim:
+        labels = [ax.upper() for ax in axes_str]
+    else:
+        if ndim == 2:
+            labels = ["Y", "X"]
+        elif ndim == 3:
+            labels = ["Y", "X", "S"] if raw_shape[-1] in (3, 4) else ["Z", "Y", "X"]
+        elif ndim == 4:
+            labels = ["Z", "Y", "X", "S"] if raw_shape[-1] in (3, 4) else ["Z", "C", "Y", "X"]
+        elif ndim == 5:
+            labels = ["T", "Z", "C", "Y", "X"]
+        else:
+            raise ValueError(f"Unsupported HDF5 dataset rank {ndim} for shape {raw_shape}")
+
+    axis_pos: dict[str, int] = {}
+    for idx_ax, (lbl, dim) in enumerate(zip(labels, raw_shape, strict=True)):
+        if lbl in ("T", "Z", "C", "Y", "X", "S"):
+            if lbl == "S" and dim not in (3, 4):
+                if "C" not in axis_pos:
+                    axis_pos["C"] = idx_ax
+                    continue
+                if dim == 1:
+                    continue
+                raise ValueError(f"Unsupported sample axis size {dim} in HDF5 shape {raw_shape}")
+            if lbl in axis_pos:
+                if dim == 1:
+                    continue
+                raise ValueError(f"Duplicate axis {lbl!r} in HDF5 axes {axes_str!r}")
+            axis_pos[lbl] = idx_ax
+        elif dim != 1:
+            raise ValueError(
+                f"Unsupported HDF5 axis {lbl!r} of size {dim} in {axes_str!r} for shape {raw_shape}"
+            )
+
+    if "Y" not in axis_pos or "X" not in axis_pos:
+        raise ValueError(f"HDF5 dataset axes {labels!r} missing spatial Y/X axes")
+
+    n_t = int(raw_shape[axis_pos["T"]]) if "T" in axis_pos else 1
+    n_z = int(raw_shape[axis_pos["Z"]]) if "Z" in axis_pos else 1
+    n_c = int(raw_shape[axis_pos["C"]]) if "C" in axis_pos else 1
+    height = int(raw_shape[axis_pos["Y"]])
+    width = int(raw_shape[axis_pos["X"]])
+    is_rgb = "S" in axis_pos
+    swap_xy = axis_pos["X"] < axis_pos["Y"]
+    return n_t, n_z, n_c, height, width, is_rgb, axis_pos, swap_xy
+
+
+class H5VirtualStack(VirtualStack):
+    """Lazy slice-on-demand `VirtualStack` backed by an open `h5py.File` with a bounded LRU cache."""
+
+    def __init__(
+        self,
+        path: str | os.PathLike[str],
+        *,
+        h5f: Any,
+        width: int,
+        height: int,
+        dims: tuple[int, int, int],
+        image_type: int,
+        cache_size: int = 4,
+        imaris_layout: tuple[str, list[str], list[str], int, int, int] | None = None,
+        dataset_layout: tuple[str, tuple[int, ...], dict[str, int], bool] | None = None,
+        slice_labels: list[str | None] | None = None,
+    ) -> None:
+        resolved = pathlib.Path(path).resolve()
+        n_t, n_z, n_c = (max(1, int(dims[0])), max(1, int(dims[1])), max(1, int(dims[2])))
+        total = n_t * n_z * n_c
+        super().__init__(int(width), int(height))
+        self.path = str(resolved.parent)
+        self._file_name = resolved.name
+        self.n_slices = total
+        self.n_images = total
+        self.image_type: int | None = int(image_type)
+        self._derived_type: int | None = int(image_type)
+        self._dims: tuple[int, int, int] | None = (n_t, n_z, n_c)
+        self._imaris_layout = imaris_layout
+        self._dataset_layout = dataset_layout
+        self._slice_labels: list[str | None] = (
+            list(slice_labels)
+            if slice_labels is not None and len(slice_labels) == total
+            else [None] * total
+        )
+        self._state = _H5HandleState(resolved, h5f, cache_size=cache_size)
+        self.set_bit_depth(BIT_DEPTH[int(image_type)])
+
+    @property
+    def cache_size(self) -> int:
+        return self._state.cache_size
+
+    @cache_size.setter
+    def cache_size(self, value: int) -> None:
+        with self._state.lock:
+            self._state.cache_size = max(0, int(value))
+            while len(self._state.cache) > self._state.cache_size:
+                self._state.cache.popitem(last=False)
+
+    @property
+    def cache_hits(self) -> int:
+        return self._state.cache_hits
+
+    @property
+    def cache_misses(self) -> int:
+        return self._state.cache_misses
+
+    @property
+    def closed(self) -> bool:
+        return self._state.closed
+
+    def cached_slices(self) -> tuple[int, ...]:
+        """Return currently cached 1-based slice indices in LRU-to-MRU order."""
+        with self._state.lock:
+            return tuple(self._state.cache.keys())
+
+    def clear_cache(self) -> None:
+        with self._state.lock:
+            self._state.cache.clear()
+
+    def close(self) -> None:
+        self._state.close()
+
+    def __enter__(self) -> H5VirtualStack:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    def get_width(self) -> int:
+        return self.width
+
+    def get_height(self) -> int:
+        return self.height
+
+    def size(self) -> int:
+        return self.get_size()
+
+    def get_size(self) -> int:
+        return int(self.n_slices)
+
+    def get_directory(self) -> str:
+        return add_separator(self.path)
+
+    def get_file_name(self, n: int) -> str | None:
+        if 1 <= n <= self.get_size():
+            return self._file_name
+        return None
+
+    def get_slice_label(self, n: int) -> str | None:
+        if n < 1 or n > self.get_size():
+            raise ValueError(f"Argument out of range: {n}")
+        if self._slice_labels and len(self._slice_labels) == self.get_size():
+            return self._slice_labels[n - 1]
+        return None
+
+    def set_slice_label(self, label: str | None, n: int) -> None:
+        if 1 <= n <= self.get_size():
+            if len(self._slice_labels) != self.get_size():
+                self._slice_labels = [None] * self.get_size()
+            self._slice_labels[n - 1] = label
+
+    def _read_plane_index(self, slice_index_1: int) -> np.ndarray:
+        with self._state.lock:
+            if self._state.cache_size > 0 and slice_index_1 in self._state.cache:
+                self._state.cache.move_to_end(slice_index_1)
+                self._state.cache_hits += 1
+                return self._state.cache[slice_index_1]
+
+            self._state.cache_misses += 1
+            h5f = self._state.ensure_open()
+            assert self._dims is not None
+            _n_t, n_z, n_c = self._dims
+            idx0 = slice_index_1 - 1
+            c = idx0 % n_c
+            rem = idx0 // n_c
+            z = rem % n_z
+            t = rem // n_z
+
+            if self._imaris_layout is not None:
+                lvl_key, tp_keys, ch_keys, _eff_z, eff_y, eff_x = self._imaris_layout
+                ds = h5f["DataSet"][lvl_key][tp_keys[t]][ch_keys[c]]["Data"]
+                if len(ds.shape) == 2:
+                    raw = np.asarray(ds[:eff_y, :eff_x])
+                else:
+                    raw = np.asarray(ds[z, :eff_y, :eff_x])
+            else:
+                assert self._dataset_layout is not None
+                ds_path, raw_shape, axis_pos, swap_xy = self._dataset_layout
+                ds = h5f[ds_path]
+                slicer: list[Any] = [0] * len(raw_shape)
+                slicer[axis_pos["Y"]] = slice(None)
+                slicer[axis_pos["X"]] = slice(None)
+                if "S" in axis_pos:
+                    slicer[axis_pos["S"]] = slice(None)
+                if "T" in axis_pos:
+                    slicer[axis_pos["T"]] = t
+                if "Z" in axis_pos:
+                    slicer[axis_pos["Z"]] = z
+                if "C" in axis_pos:
+                    slicer[axis_pos["C"]] = c
+                raw = np.asarray(ds[tuple(slicer)])
+                if "S" in axis_pos:
+                    # Ensure sample axis is last `(H, W, S)` and spatial axes are `(Y, X)`.
+                    kept_axes = sorted(
+                        [
+                            (axis_pos["Y"], "Y"),
+                            (axis_pos["X"], "X"),
+                            (axis_pos["S"], "S"),
+                        ]
+                    )
+                    order_map = [ax_name for _, ax_name in kept_axes]
+                    perm = [order_map.index("Y"), order_map.index("X"), order_map.index("S")]
+                    if perm != [0, 1, 2]:
+                        raw = np.transpose(raw, perm)
+                elif swap_xy and raw.ndim == 2:
+                    raw = raw.T
+
+            plane_arr = _coerce_page_to_plane_array(raw, self.image_type_tag, self.height, self.width)
+            if self._state.cache_size > 0:
+                self._state.cache[slice_index_1] = plane_arr
+                self._state.cache.move_to_end(slice_index_1)
+                while len(self._state.cache) > self._state.cache_size:
+                    self._state.cache.popitem(last=False)
+            return plane_arr
+
+    def get_processor(self, n: int) -> Plane:
+        n_translated = self.translate(int(n))
+        size = self.get_size()
+        if n_translated < 1 or n_translated > size:
+            raise ValueError(f"Argument out of range: {n_translated}")
+        pixels = self._read_plane_index(n_translated)
+        return Plane(pixels, self.image_type_tag, c_table=self.c_table)
+
+    def get_pixels(self, n: int) -> np.ndarray:
+        return self.get_processor(n).pixels
+
+
+def open_virtual_hdf5(
+    path: str | os.PathLike[str],
+    *,
+    cache_size: int = 4,
+    level: int = 0,
+    scene: int | str | None = None,
+    position: int | str | None = None,
+) -> ImagePlus:
+    """Open an Imaris (`.ims`) or generic HDF5 (`.h5`/`.hdf5`) file lazily as an `H5VirtualStack`."""
+    resolved = pathlib.Path(path).resolve()
+    if not resolved.exists() or resolved.is_dir():
+        raise FileNotFoundError(f"HDF5 file not found: {path}")
+
+    lower = resolved.name.lower()
+    ext = ".ims" if lower.endswith(".ims") else ".h5"
+    if isinstance(level, (bool, np.bool_)) or not isinstance(level, (int, np.integer)):
+        raise ValueError(f"level must be a non-negative integer; got {level!r}")
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+    selected = readers._resolve_scene_arg(scene, position)
+
+    h5py = readers._import_h5py(ext)
+    h5f = h5py.File(str(resolved), "r")
+    try:
+        if readers._is_imaris_h5(h5f):
+            ds_group = h5f["DataSet"]
+            levels = readers._sorted_indexed_children(ds_group, "ResolutionLevel")
+            if level_int >= len(levels):
+                raise ValueError(
+                    f"level={level_int} is out of range for Imaris file {resolved.name!r} "
+                    f"(file has {len(levels)} resolution level(s))"
+                )
+            _, lvl0_key = levels[0]
+            _n_t0, n_c0, raw0_zyx, _dt0, _tp0, _ch0 = readers._imaris_level_dims(
+                ds_group[lvl0_key], 0, (None, None, None)
+            )
+            pixel_sizes, unit, channel_names, channel_rgbs, declared_zyx = (
+                readers._imaris_info_calibration(h5f, n_c0, raw0_zyx)
+            )
+            _, _, base_zyx, _, _, _ = readers._imaris_level_dims(
+                ds_group[lvl0_key], 0, declared_zyx
+            )
+            scenes = [{"index": 0, "id": "0", "name": resolved.name}]
+            if selected is not None:
+                readers._select_scene_index(scenes, selected)
+
+            lvl_num, lvl_key = levels[level_int]
+            lvl_group = ds_group[lvl_key]
+            n_t, n_c, (eff_z, eff_y, eff_x), dtype, tp_keys, ch_keys = readers._imaris_level_dims(
+                lvl_group, lvl_num, declared_zyx
+            )
+            if level_int > 0 and pixel_sizes is not None:
+                px, py, pz = pixel_sizes
+                if px is not None and eff_x > 0:
+                    px = px * (base_zyx[2] / eff_x)
+                if py is not None and eff_y > 0:
+                    py = py * (base_zyx[1] / eff_y)
+                if pz is not None and eff_z > 0:
+                    pz = pz * (base_zyx[0] / eff_z)
+                pixel_sizes = (px, py, pz)
+
+            image_type = _infer_h5_image_type(dtype, is_rgb=False)
+            stack = H5VirtualStack(
+                resolved,
+                h5f=h5f,
+                width=eff_x,
+                height=eff_y,
+                dims=(n_t, eff_z, n_c),
+                image_type=image_type,
+                cache_size=cache_size,
+                imaris_layout=(lvl_key, tp_keys, ch_keys, eff_z, eff_y, eff_x),
+            )
+            luts = [grayscale() for _ in range(max(1, n_c))]
+            imp: ImagePlus = VirtualImagePlus(
+                resolved.name,
+                stack,
+                image_type=image_type,
+                luts=luts,
+            )
+            imp.set_dimensions(n_c, eff_z, n_t)
+            if n_c > 1 and (eff_z > 1 or n_t > 1):
+                imp.open_as_hyperstack = True
+            if image_type in (GRAY16, GRAY32):
+                opener.set_open_display_range(imp)
+            if pixel_sizes is not None:
+                px, py, pz = pixel_sizes
+                cal = imp.calibration
+                if px is not None and px > 0.0:
+                    cal.pixel_width = float(px)
+                if py is not None and py > 0.0:
+                    cal.pixel_height = float(py)
+                elif px is not None and px > 0.0:
+                    cal.pixel_height = float(px)
+                if pz is not None and pz > 0.0:
+                    cal.pixel_depth = float(pz)
+                cal.set_unit(readers._normalize_unit(unit or "µm"))
+            if channel_names:
+                readers._apply_channel_names(imp, channel_names)
+                if imp.slice_labels and len(imp.slice_labels) == stack.get_size():
+                    stack._slice_labels = list(imp.slice_labels)
+            imp.file_info = FileInfo(
+                directory=add_separator(str(resolved.parent)),
+                file_name=resolved.name,
+                file_format=opener.FORMAT_UNKNOWN,
+                width=eff_x,
+                height=eff_y,
+                n_images=stack.get_size(),
+            )
+            if any(rgb is not None for rgb in channel_rgbs[: imp.n_channels]):
+                from pyfiji.ij1 import composite_image
+
+                if n_c == 1 and channel_rgbs[0] is not None:
+                    lut = composite_image.lut_from_color(channel_rgbs[0])
+                    lut.min, lut.max = imp.luts[0].min, imp.luts[0].max
+                    imp.luts = [lut]
+                    imp._color_model = Lut(lut.palette.copy(), min=lut.min, max=lut.max)
+                elif n_c > 1:
+                    if not imp.composite:
+                        imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+                    for c_i in range(n_c):
+                        rgb = channel_rgbs[c_i] if c_i < len(channel_rgbs) else None
+                        if rgb is not None:
+                            lut = composite_image.lut_from_color(rgb)
+                            lut.min, lut.max = imp.luts[c_i].min, imp.luts[c_i].max
+                            imp.luts[c_i] = lut
+                    imp.custom_luts = True
+            return _attach_virtual_methods(imp, stack)
+
+        datasets = readers._h5_discover_datasets(h5f)
+        if not datasets:
+            raise ValueError(f"{resolved.name}: HDF5 file contains no readable numeric image datasets")
+        if level_int != 0:
+            raise ValueError(
+                f"level={level_int} is only supported for pyramidal Imaris (.ims) HDF5 files; got {resolved.name!r}"
+            )
+        scenes = [
+            {"index": i, "id": ds_path, "name": ds_path}
+            for i, (ds_path, _ds) in enumerate(datasets)
+        ]
+        idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
+        ds_path, ds = datasets[idx]
+        axes_str, pixel_sizes, unit, channel_names = readers._extract_h5_dataset_meta(ds, h5f)
+        raw_shape = tuple(int(d) for d in ds.shape)
+        n_t, n_z, n_c, height, width, is_rgb, axis_pos, swap_xy = _resolve_h5_axis_layout(
+            raw_shape, axes_str
+        )
+        image_type = _infer_h5_image_type(np.dtype(ds.dtype), is_rgb=is_rgb)
+        stack = H5VirtualStack(
+            resolved,
+            h5f=h5f,
+            width=width,
+            height=height,
+            dims=(n_t, n_z, n_c),
+            image_type=image_type,
+            cache_size=cache_size,
+            dataset_layout=(ds_path, raw_shape, axis_pos, swap_xy),
+        )
+        luts = [grayscale() for _ in range(max(1, n_c))]
+        imp = VirtualImagePlus(
+            resolved.name,
+            stack,
+            image_type=image_type,
+            luts=luts,
+        )
+        imp.set_dimensions(n_c, n_z, n_t)
+        if n_c > 1 and image_type != COLOR_RGB and (n_z > 1 or n_t > 1):
+            imp.open_as_hyperstack = True
+        if image_type in (GRAY16, GRAY32):
+            opener.set_open_display_range(imp)
+        if pixel_sizes is not None:
+            px, py, pz = pixel_sizes
+            cal = imp.calibration
+            if px is not None and px > 0.0:
+                cal.pixel_width = float(px)
+            if py is not None and py > 0.0:
+                cal.pixel_height = float(py)
+            elif px is not None and px > 0.0:
+                cal.pixel_height = float(px)
+            if pz is not None and pz > 0.0:
+                cal.pixel_depth = float(pz)
+            cal.set_unit(readers._normalize_unit(unit or "µm"))
+        if channel_names:
+            readers._apply_channel_names(imp, channel_names)
+            if imp.slice_labels and len(imp.slice_labels) == stack.get_size():
+                stack._slice_labels = list(imp.slice_labels)
+        imp.set_prop("Scene.Name", ds_path)
+        imp.file_info = FileInfo(
+            directory=add_separator(str(resolved.parent)),
+            file_name=resolved.name,
+            file_format=opener.FORMAT_UNKNOWN,
+            width=width,
+            height=height,
+            n_images=stack.get_size(),
+        )
+        return _attach_virtual_methods(imp, stack)
+    except Exception:
+        try:
+            h5f.close()
+        except Exception:
+            pass
+        raise

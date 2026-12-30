@@ -202,6 +202,7 @@ __all__ = [
     "build_kymograph",
     "build_plate_heatmap_svg",
     "build_qc_montage",
+    "calibrate_astigmatism",
     "calibrate_chromatic_shift",
     "clark_evans_index",
     "classifier_from_json",
@@ -220,6 +221,7 @@ __all__ = [
     "compute_phasor",
     "correct_bleaching",
     "correct_bleedthrough",
+    "correct_shading_basic",
     "correct_smlm_drift",
     "correct_z_attenuation",
     "correlate_traces",
@@ -300,6 +302,7 @@ __all__ = [
     "local_thickness_2d",
     "local_thickness_3d",
     "localize_emitters",
+    "localize_emitters_3d",
     "macro_to_python",
     "make_isotropic_3d",
     "manders_coefficients",
@@ -335,6 +338,7 @@ __all__ = [
     "project_volume_3d",
     "quantify_stain_hscore",
     "radial_profile",
+    "read_swc",
     "reconstruct_stain_rgb",
     "record_provenance",
     "register_elastic_stack",
@@ -384,6 +388,7 @@ __all__ = [
     "show_notebook",
     "show_overlay",
     "skeletonize_2d",
+    "skeletonize_3d",
     "slice_hyperstack",
     "sphericity_3d",
     "split_channels",
@@ -416,6 +421,7 @@ __all__ = [
     "warp_flow_2d",
     "watershed_3d",
     "wavelet_denoise_2d",
+    "write_swc",
     "z_prime_factor",
 ]
 
@@ -1004,22 +1010,28 @@ def open_image(
         return imp
 
     is_pyramidal_slide = lower.endswith((".svs", ".qptiff"))
-    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")) or is_pyramidal_slide
-    is_h5 = lower.endswith((".ims", ".h5"))
+    is_lsm = lower.endswith(".lsm")
+    is_tiff = lower.endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")) or is_pyramidal_slide or is_lsm
+    is_h5 = lower.endswith((".ims", ".h5", ".hdf5"))
 
-    if level_int != 0 and not (is_tiff or (is_h5 and not virtual)):
+    if level_int != 0 and not (is_tiff or is_h5):
         if virtual:
             raise ValueError(
-                f"virtual=True with level={level_int} is only supported for OME-Zarr stores and pyramidal TIFFs/SVS/QPTIFF; got {path_str!r}"
+                f"virtual=True with level={level_int} is only supported for OME-Zarr stores, pyramidal TIFFs/SVS/QPTIFF, and Imaris (.ims) files; got {path_str!r}"
             )
         raise ValueError(
             f"level={level_int} is only supported for OME-Zarr stores, pyramidal TIFFs/SVS/QPTIFF, and Imaris (.ims) files; got {path_str!r}"
         )
 
     if virtual:
-        from pyfiji.ext.virtual_stack import open_virtual_tiff
+        if is_h5:
+            from pyfiji.ext.virtual_stack import open_virtual_hdf5
 
-        imp = open_virtual_tiff(path, scene=selected, level=level_int)
+            imp = open_virtual_hdf5(path, level=level_int, scene=selected)
+        else:
+            from pyfiji.ext.virtual_stack import open_virtual_tiff
+
+            imp = open_virtual_tiff(path, scene=selected, level=level_int)
         _maybe_record_provenance(
             "open_image",
             params={"path": path_str, "virtual": True, "level": level_int, "scene": selected},
@@ -1033,6 +1045,8 @@ def open_image(
     extra_imp: ImagePlus | None
     if is_h5:
         extra_imp = readers.open_h5(p, level=level_int, scene=selected)
+    elif is_lsm:
+        extra_imp = readers.open_lsm(p, scene=selected)
     elif is_pyramidal_slide or (is_tiff and (selected is not None or level_int != 0)):
         extra_imp = readers.open_ome_tiff_series(p, scene=selected, level=level_int)
     else:
@@ -1095,6 +1109,7 @@ def save_ome_zarr(
     levels: int | None = None,
     pyramid_levels: int | None = None,
     chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     downsample_mode: str = "mean",
     zarr_format: int = 2,
@@ -1103,8 +1118,8 @@ def save_ome_zarr(
     """Save `imp` as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store preserving calibration & channels.
 
     Delegates to `pyfiji.ext.zarr_writer.save_ome_zarr` using pure-Python chunk
-    encoding (`zarr_format=2` or `3`; optional `zarr` from `pip install "fijera[formats]"`
-    is used when available for `zarr_format=2`).
+    encoding (`zarr_format=2` or `3`, with optional Zarr v3 `shards` via `sharding_indexed`;
+    optional `zarr` from `pip install "fijera[formats]"` is used when available for `zarr_format=2`).
     """
     from pyfiji.ext.zarr_writer import save_ome_zarr as _save_ome_zarr
 
@@ -1128,6 +1143,7 @@ def save_ome_zarr(
         downsample_mode=downsample_mode,
         zarr_format=zarr_format,
         chunks=chunks,
+        shards=shards,
         channel_names=channel_names,
         overwrite=overwrite,
     )
@@ -1812,20 +1828,25 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
         else str(attrs.get("title") or getattr(da, "name", None) or "Untitled")
     )
 
+    norm_dims = tuple(d.upper() for d in raw_dims)
+    if len(set(norm_dims)) != len(norm_dims):
+        raise ValueError(f"Duplicate xarray dimensions after case normalization: {raw_dims!r}")
+    dim_to_raw = dict(zip(norm_dims, raw_dims, strict=True))
+
     is_rgb = bool(attrs.get("rgb", False)) or (
-        "S" in raw_dims and data.shape[raw_dims.index("S")] in (3, 4)
+        "S" in norm_dims and data.shape[norm_dims.index("S")] in (3, 4)
     )
 
-    if raw_dims:
+    if norm_dims:
         canonical = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
-        present = [d for d in canonical if d in raw_dims]
-        extra = [d for d in raw_dims if d not in canonical]
+        present = [d for d in canonical if d in norm_dims]
+        extra = [raw_dims[i] for i, d in enumerate(norm_dims) if d not in canonical]
         if extra:
             raise ValueError(f"Unsupported xarray dimensions for ImagePlus: {extra!r}")
         if "Y" not in present or "X" not in present:
             raise ValueError(f"xarray DataArray must include 'Y' and 'X' dims; got {raw_dims!r}")
 
-        perm = [raw_dims.index(d) for d in present]
+        perm = [norm_dims.index(d) for d in present]
         reordered = np.transpose(data, perm)
         target_shape = [
             reordered.shape[present.index(d)] if d in present else 1
@@ -1845,25 +1866,36 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
 
     imp = from_numpy(arr_for_imp, title=resolved_title, rgb=is_rgb)
 
+    def _coord_ci(axis_upper: str) -> Any:
+        raw_key = dim_to_raw.get(axis_upper)
+        if raw_key is not None:
+            found = _get_coord(coords, raw_key)
+            if found is not None:
+                return found
+        found = _get_coord(coords, axis_upper)
+        if found is not None:
+            return found
+        return _get_coord(coords, axis_upper.lower())
+
     pw = cal_map.get("pixel_width")
     ph = cal_map.get("pixel_height")
     pd = cal_map.get("pixel_depth")
     fi = cal_map.get("frame_interval")
 
     if pw is None:
-        pw = _infer_step_from_coord(_get_coord(coords, "X"))
+        pw = _infer_step_from_coord(_coord_ci("X"))
     if ph is None:
-        ph = _infer_step_from_coord(_get_coord(coords, "Y"))
+        ph = _infer_step_from_coord(_coord_ci("Y"))
     if pd is None:
-        pd = _infer_step_from_coord(_get_coord(coords, "Z"))
+        pd = _infer_step_from_coord(_coord_ci("Z"))
     if fi is None:
-        fi = _infer_step_from_coord(_get_coord(coords, "T"))
+        fi = _infer_step_from_coord(_coord_ci("T"))
 
     unit = attrs.get("unit", cal_map.get("unit"))
     time_unit = attrs.get("time_unit", cal_map.get("time_unit"))
 
     channel_names = cal_map.get("channel_names")
-    c_obj = _get_coord(coords, "C")
+    c_obj = _coord_ci("C")
     if channel_names is None and c_obj is not None:
         c_vals = np.asarray(getattr(c_obj, "values", c_obj)).tolist()
         if isinstance(c_vals, list) and c_vals and all(isinstance(v, str) for v in c_vals):
@@ -2977,6 +3009,32 @@ def estimate_shading(
     )
 
 
+def correct_shading_basic(
+    stack: np.ndarray | ImagePlus,
+    *,
+    estimate_darkfield: bool = False,
+    smoothness_flatfield: float | None = None,
+    smoothness_darkfield: float | None = None,
+    working_size: int = 128,
+    max_reweight_iter: int = 10,
+    tolerance: float = 1e-3,
+    preserve_mean: bool = False,
+):
+    """Retrospective BaSiC flatfield/darkfield illumination correction (Peng et al. 2017)."""
+    from pyfiji.ext.deconvolution import correct_shading_basic as _correct_shading_basic
+
+    return _correct_shading_basic(
+        stack,
+        estimate_darkfield=estimate_darkfield,
+        smoothness_flatfield=smoothness_flatfield,
+        smoothness_darkfield=smoothness_darkfield,
+        working_size=working_size,
+        max_reweight_iter=max_reweight_iter,
+        tolerance=tolerance,
+        preserve_mean=preserve_mean,
+    )
+
+
 def save_nifti(
     imp_or_arr: ImagePlus | np.ndarray,
     path: str | os.PathLike[str],
@@ -3251,7 +3309,7 @@ def analyze_morphology_3d(
     labels: np.ndarray | ImagePlus,
     intensity: np.ndarray | ImagePlus | None = None,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ):
     """Compute 3D morphological and intensity descriptors for each positive label."""
     from pyfiji.ext.morphology3d import (
@@ -3264,7 +3322,7 @@ def analyze_morphology_3d(
 def surface_area_3d(
     mask_or_labels: np.ndarray | ImagePlus,
     *,
-    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+    voxel_size: tuple[float, ...] | list[float] | None = None,
 ) -> float | dict[int, float]:
     """Estimate calibrated 3D boundary-face surface area for a binary mask or integer labels."""
     from pyfiji.ext.morphology3d import surface_area_3d as _surface_area_3d
@@ -3719,26 +3777,39 @@ def skeletonize_2d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray:
     return _skeletonize_2d(binary_mask)
 
 
+def skeletonize_3d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray:
+    """Thin a 3D binary volume to a 1-voxel-thin 26-connected boolean skeleton via Lee (1994)."""
+    from pyfiji.ext.filaments import skeletonize_3d as _skeletonize_3d
+
+    return _skeletonize_3d(binary_mask)
+
+
 def analyze_skeleton(
     skeleton_mask: np.ndarray | ImagePlus,
     *,
     pixel_size: float = 1.0,
+    voxel_size: tuple[float, float, float] | None = None,
 ):
-    """Analyze a 2D 8-connected skeleton into endpoints, junctions, trees, and branches."""
+    """Analyze a 2D (8-connected) or 3D (26-connected) skeleton into endpoints, junctions, trees, and branches."""
     from pyfiji.ext.filaments import analyze_skeleton as _analyze_skeleton
 
-    return _analyze_skeleton(skeleton_mask, pixel_size=pixel_size)
+    return _analyze_skeleton(
+        skeleton_mask,
+        pixel_size=pixel_size,
+        voxel_size=voxel_size,
+    )
 
 
 def trace_filament(
     image: np.ndarray | ImagePlus,
-    start: tuple[int, int],
-    end: tuple[int, int],
+    start: tuple[int, int] | tuple[int, int, int],
+    end: tuple[int, int] | tuple[int, int, int],
     *,
     ridge_sigma: float = 1.5,
     cost_power: float = 2.0,
+    voxel_size: tuple[float, float, float] | None = None,
 ) -> tuple[np.ndarray, float]:
-    """Trace an 8-connected shortest path along a bright filament using `heapq` Dijkstra."""
+    """Trace an 8-connected (2D) or 26-connected (3D) shortest path along a bright filament."""
     from pyfiji.ext.filaments import trace_filament as _trace_filament
 
     return _trace_filament(
@@ -3747,6 +3818,40 @@ def trace_filament(
         end,
         ridge_sigma=ridge_sigma,
         cost_power=cost_power,
+        voxel_size=voxel_size,
+    )
+
+
+def read_swc(
+    path: str | os.PathLike[str],
+    *,
+    strict: bool = True,
+):
+    """Read a standard 7-column neuromorphology `.swc` file into an `SWCReconstruction`."""
+    from pyfiji.ext.filaments import read_swc as _read_swc
+
+    return _read_swc(path, strict=strict)
+
+
+def write_swc(
+    data: Any,
+    path: str | os.PathLike[str],
+    *,
+    structure_type: int = 3,
+    default_radius: float = 1.0,
+    voxel_size: tuple[float, float, float] = (1.0, 1.0, 1.0),
+    header: Sequence[str] | None = None,
+) -> pathlib.Path:
+    """Write an `SWCReconstruction`, `SkeletonGraph`, or sequence of `SWCNode`s to `.swc`."""
+    from pyfiji.ext.filaments import write_swc as _write_swc
+
+    return _write_swc(
+        data,
+        path,
+        structure_type=structure_type,
+        default_radius=default_radius,
+        voxel_size=voxel_size,
+        header=header,
     )
 
 
@@ -4250,6 +4355,70 @@ def localize_emitters(
     return res
 
 
+def calibrate_astigmatism(
+    bead_stack: np.ndarray | ImagePlus,
+    z_positions: Sequence[float] | np.ndarray,
+    *,
+    sigma_psf: float = 1.3,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    threshold: float | None = None,
+    threshold_factor: float = 4.0,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    z_unit: str = "nm",
+    fit_higher_order: bool = True,
+):
+    """Calibrate 3D astigmatic PSF defocus curves `sigma_x(z), sigma_y(z)` from a bead z-stack."""
+    from pyfiji.ext.smlm import calibrate_astigmatism as _calibrate_astigmatism
+
+    return _calibrate_astigmatism(
+        bead_stack,
+        z_positions,
+        sigma_psf=sigma_psf,
+        fit_radius=fit_radius,
+        method=method,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        gain=gain,
+        offset=offset,
+        z_unit=z_unit,
+        fit_higher_order=fit_higher_order,
+    )
+
+
+def localize_emitters_3d(
+    data: np.ndarray | ImagePlus,
+    calibration: Any,
+    *,
+    sigma_psf: float = 1.3,
+    threshold: float | None = None,
+    threshold_factor: float = 3.0,
+    fit_radius: int = 4,
+    method: str = "lsq",
+    pixel_size: float | None = None,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    max_z_residual: float | None = None,
+) -> list[Any]:
+    """Localize 3D astigmatic emitters and populate `z` and `uncertainty_z` via Huang (2008)."""
+    from pyfiji.ext.smlm import localize_emitters_3d as _localize_emitters_3d
+
+    return _localize_emitters_3d(
+        data,
+        calibration,
+        sigma_psf=sigma_psf,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        fit_radius=fit_radius,
+        method=method,
+        pixel_size=pixel_size,
+        gain=gain,
+        offset=offset,
+        max_z_residual=max_z_residual,
+    )
+
+
 def merge_blinking_emitters(
     emitters: Sequence[Any],
     *,
@@ -4746,6 +4915,7 @@ def extract_roi_traces(
     neuropil_gap: int = 2,
     neuropil_factor: float = 0.7,
     statistic: str = "mean",
+    channel: int | None = None,
 ) -> dict[str, np.ndarray]:
     """Extract raw and optional annular neuropil-corrected fluorescence traces per ROI."""
     from pyfiji.ext.timeseries import extract_roi_traces as _extract_roi_traces
@@ -4757,6 +4927,7 @@ def extract_roi_traces(
         neuropil_gap=neuropil_gap,
         neuropil_factor=neuropil_factor,
         statistic=statistic,
+        channel=channel,
     )
 
 
@@ -5589,6 +5760,11 @@ def apply_tiled(
     blend: str = "crop",
     dtype: Any = None,
     out_path: str | os.PathLike[str] | None = None,
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    downsample_mode: str = "mean",
+    chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
 ) -> np.ndarray | ImagePlus | pathlib.Path:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`."""
     from pyfiji.ext.volumes import apply_tiled as _apply_tiled
@@ -5603,6 +5779,11 @@ def apply_tiled(
         overlap=overlap,
         blend=blend,
         dtype=dtype,
+        zarr_format=zarr_format,
+        pyramid_levels=pyramid_levels,
+        downsample_mode=downsample_mode,
+        chunks=chunks,
+        shards=shards,
         **extra_kwargs,
     )
 
@@ -6195,11 +6376,17 @@ def to_anndata(
     *,
     feature_cols: Sequence[str] | None = None,
     obs_cols: Sequence[str] | None = None,
+    exclude_spatial_from_x: bool = False,
 ) -> Any:
     """Convert single-cell measurement rows to an `anndata.AnnData` (optional dependency)."""
     from pyfiji.ext.single_cell import to_anndata as _to_anndata
 
-    return _to_anndata(rows, feature_cols=feature_cols, obs_cols=obs_cols)
+    return _to_anndata(
+        rows,
+        feature_cols=feature_cols,
+        obs_cols=obs_cols,
+        exclude_spatial_from_x=exclude_spatial_from_x,
+    )
 
 
 def from_anndata(

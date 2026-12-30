@@ -9,7 +9,8 @@ disk, never as a one-file bundle.
 ## Python Wheel
 
 The wheel backend is `hatchling` (configured in `pyproject.toml`). It packages `fijera`,
-`pyfiji`, and the Fiji-compatible `ij` shim alongside `pyfiji/licenses/*` and `LICENSE`.
+`pyfiji`, and the Fiji-compatible `ij` shim alongside `pyfiji/licenses/*`, `pyfiji/CITATION.cff`,
+`pyfiji/ext/napari.yaml`, and `LICENSE`.
 
 Using `pip`:
 
@@ -128,16 +129,21 @@ Layer-B format readers (`pyfiji.ext.readers.install()`) wire into `Opener`'s
 `HandleExtraFileTypes` seam and TIFF postprocessor registry:
 
 - **Built-in readers** (included with baseline dependencies `tifffile`, `numpy`, `Pillow`):
-  - **OME-TIFF** (`.ome.tif`, `.ome.tiff`) — enriches `Calibration` (`PhysicalSizeX/Y/Z`,
-    units, `TimeIncrement`), hyperstack dimensions (`SizeC/Z/T`, `DimensionOrder`), and
-    channel names from OME-XML whenever no overriding ImageJ header is present.
-  - **NumPy** (`.npy`, `.npz`) — 2D/3D/hyperstack arrays into `ImagePlus`.
+  - **OME-TIFF & pyramidal TIFF / SVS / QPTIFF / LSM** (`.ome.tif`, `.ome.tiff`, `.svs`,
+    `.qptiff`, `.lsm`) — enriches `Calibration` (`PhysicalSizeX/Y/Z`, units, `TimeIncrement`),
+    hyperstack dimensions (`SizeC/Z/T`, `DimensionOrder`), multiscale pyramid levels (`level=`),
+    and channel names/colors from OME-XML / `CZ_LSMINFO` whenever no overriding ImageJ header is present.
+  - **OME-Zarr / OME-NGFF v0.4 & v0.5** (`.ome.zarr`, `.zarr`) — pure-Python reader and writer
+    (including Zarr v3 `sharding_indexed`, `crc32c`, and remote `http(s)://` stores) with no
+    `zarr` dependency required; installing `zarr` adds extra codec/store interop.
+  - **Bioimaging volumes & NumPy** — NIfTI-1 (`.nii`, `.nii.gz`), MRC2014/CCP4 (`.mrc`, `.map`, `.st`),
+    NRRD (`.nrrd`), and NumPy (`.npy`, `.npz`).
   - **Pillow formats** (`.bmp`, `.dib`, `.webp`).
-- **Optional vendor microscope readers** (lazy-imported on demand):
-  - Nikon **`.nd2`** (`nd2`)
-  - Zeiss **`.czi`** (`czifile` or `pylibCZIrw`)
-  - Leica **`.lif`** (`readlif`)
-  - OME-NGFF **`.ome.zarr` / `.zarr`** (`zarr`)
+- **Optional vendor & ecosystem readers** (lazy-imported on demand):
+  - Nikon **`.nd2`** (`nd2`), Zeiss **`.czi`** (`czifile` or `pylibCZIrw`), Leica **`.lif`** (`readlif`),
+    and `zarr` ecosystem codecs via `pip install "fijera[formats]"`.
+  - Imaris / HDF5 **`.ims` / `.h5`** (`h5py`) plus `scipy`, `dask`, `xarray`, `pandas`, and `anndata`
+    via `pip install "fijera[science]"` (or `pip install "fijera[fast]"` for `scipy` + LZW `imagecodecs`).
 
 Install the optional vendor format backends with:
 

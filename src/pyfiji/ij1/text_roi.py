@@ -647,7 +647,15 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     p.set_color(colour)
     if roi.non_scalable:                                         # :290-293
         sx, sy, sw, sh = roi.bounds_rect()
-    p.set_text_antialias(roi.anti_alias)                         # :276, Java2.java:20-28
+    rot = fonts.cardinal_vertical_angle(roi.angle)
+    if rot is None:                                              # :295
+        raise NotTranscribed(
+            f"TextRoi.drawText's rotation arm (TextRoi.java:295-300 and :326-327) turns the "
+            f"whole drawing by {roi.angle} degrees through a Java2D AffineTransform "
+            f"(g2d.rotate(-theta, sx, sy)) — measured greyscale coverage covers 0, 90, and "
+            f"270 degrees only")
+    # TextRoi.getAntiAlias returns antialiased || angle != 0.0 (TextRoi.java:704-708).
+    p.set_text_antialias(True if rot != 0 else roi.anti_alias)   # :276, Java2.java:20-28
 
     # `:284`'s `getScaledFont` (`:196-204`). `nonScalable` takes the unscaled arm at `:200`
     # together with `:290-293`'s unscaled box, which is why the guard reads both.
@@ -655,13 +663,13 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     if mag != 1.0 and not roi.non_scalable:                      # :200, :284, getScaledFont
         scaled = float(size) * float(mag)                        # :203, deriveFont(size*mag)
         font_size = int(math.floor(scaled + 0.5))
-        if abs(scaled - font_size) > 1e-6 or fonts.glyph_pixels_grey(font_size, style) is None:
+        if (abs(scaled - font_size) > 1e-6
+                or fonts.glyph_pixels_grey(font_size, style, family, angle=rot) is None):
             raise NotTranscribed(
                 f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
                 f"(TextRoi.java:196-204) derives the font at size*mag = {size}*{mag} = "
-                f"{scaled}, and src/pyfiji/ij1/glyph_pixels_grey.txt carries {family} "
-                f"PLAIN and BOLD at sizes 9, 12, 14, 15 and 18 only -- it has no row for "
-                f"{style} {font_size}. Widening it means running "
+                f"{scaled}, and src/pyfiji/ij1/glyph_pixels_grey.txt has no row for "
+                f"{family} {style} {font_size}. Widening it means running "
                 f"tools/glyph_grey_survey.py --measure rather than interpolating. "
                 f"ImagePlus.flatten builds its canvas at 1.0 (ImagePlus.java:3219), so no "
                 f"flatten reaches this")
@@ -670,28 +678,28 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     # which at mag 1.0 is the ROI's own.
     metrics = fonts.java_font_metrics(font_size, family)
     descent, font_height = metrics[1], metrics[3]                # :286-287
-    p.set_font(font_size, style == "BOLD")                       # :288, g.setFont
+    try:
+        p.set_font(font_size, style == "BOLD", family)           # :288, g.setFont
+    except TypeError:
+        p.set_font(font_size, style == "BOLD")
 
-    if roi.angle != 0.0:                                         # :295
-        raise NotTranscribed(
-            f"TextRoi.drawText's rotation arm (TextRoi.java:295-300 and :326-327) turns the "
-            f"whole drawing by {roi.angle} degrees through a Java2D AffineTransform "
-            f"(g2d.rotate(-theta, sx, sy)), which rasterises every glyph against a rotated "
-            f"grid -- src/pyfiji/ij1/glyph_pixels_grey.txt is axis-aligned coverage at five "
-            f"sizes and carries no row for a rotated one. setAngle also forces antialiasing "
-            f"on (TextRoi.java:704-708), so the un-rotated stencil cannot stand in either")
-
+    sx_i, sy_i = int(sx), int(sy)
     if roi.fill_color is not None:                               # :302
         # `:303-307`. The pen colour is saved and put back, so the fill does not survive
         # into the glyphs. `:304`'s alpha read is dead -- see the docstring.
         p.set_color(roi.fill_color)                              # :305
-        p.fill_rect(sx, sy, sw, sh)                              # :306
+        if rot == 0:
+            p.fill_rect(sx_i, sy_i, sw, sh)                      # :306
+        elif rot == 90:
+            p.fill_rect(sx_i, sy_i - sw, sh, sw)                 # rotate(-90, sx, sy)
+        else:
+            p.fill_rect(sx_i - sh, sy_i, sh, sw)                 # rotate(-270, sx, sy)
         p.set_color(colour)                                      # :307
 
-    sy = int(sy)
+    cur_y = sy_i
     for line in split_lines(roi.text):                           # :309
         if roi.justification == LEFT:                            # :311-313
-            px = sx
+            px = sx_i
         else:
             # `metrics` at `:285` is the **scaled** font's, so this reads `font_size`.
             width = fonts.font_metrics_string_width(line, font_size, style, family)  # :315, :319
@@ -706,12 +714,18 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
                 # `(sw-tw)/2` over two `int`s, so Java truncates **toward zero** where
                 # Python's `//` floors — and `sw-tw` is negative whenever the line is wider
                 # than its box, which is every line of a one-pixel-wide header box.
-                px = sx + int((sw - width) / 2)
+                px = sx_i + int((sw - width) / 2)
             else:                                                # :318-321
-                px = sx + sw - width
+                px = sx_i + sw - width
         # `:312` — the baseline is `sy+fontHeight-descent` and **not** `sy+ascent`, although
         # the two agree at every size this port has measured: `getHeight()` is
         # `ascent+descent+leading` with each term rounded separately, and SansSerif's leading
         # is 0 at all five. Spelled ij1's way so the agreement stays a measurement.
-        p.draw_string(line, px, sy + font_height - descent)
-        sy += font_height                                        # :324
+        baseline = cur_y + font_height - descent
+        if rot == 0:
+            p.draw_string(line, px, baseline)
+        elif rot == 90:
+            p.draw_string(line, sx_i + (baseline - sy_i), sy_i - (px - sx_i), angle=90)
+        else:
+            p.draw_string(line, sx_i - (baseline - sy_i), sy_i + (px - sx_i), angle=270)
+        cur_y += font_height                                     # :324

@@ -83,6 +83,7 @@ def _make_wheel(
         "pyfiji/__init__.py": f'__version__ = "{version}"\n',
         "pyfiji/__main__.py": "def main(): return 0\n",
         "pyfiji/api.py": "",
+        "pyfiji/CITATION.cff": 'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n',
         "pyfiji/ext/napari.yaml": "name: fijera\n",
         "ij/__init__.py": "",
         "pyfiji/licenses/NOTICE.md": "notices\n",
@@ -499,15 +500,15 @@ def test_pyproject_and_ci_mypy_include_ij_cli_and_numpy_stubs() -> None:
     for required in (
         "src/fijera",
         "src/ij",
+        "src/pyfiji/__init__.py",
         "src/pyfiji/__main__.py",
         "src/pyfiji/api.py",
         "src/pyfiji/bench_core.py",
+        "src/pyfiji/ext",
         "src/pyfiji/plugins.py",
+        "packaging",
     ):
         assert required in mypy_files, f"[tool.mypy] files missing {required!r}"
-    assert not any("src/pyfiji/ext" in entry for entry in mypy_files), (
-        "src/pyfiji/ext/ remains reserved for newcomer issue #693"
-    )
 
     ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     match = re.search(r"^  typecheck:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)", ci_text, re.M | re.S)

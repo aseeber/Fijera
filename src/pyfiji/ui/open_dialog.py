@@ -67,6 +67,7 @@ from __future__ import annotations
 import os
 import threading
 
+import shiboken6
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from pyfiji.ij1 import open_dialog
@@ -201,7 +202,8 @@ def run_open_multiple(
     ):
         return []
     start = default_dir or ""
-    paths, _selected_filter = QFileDialog.getOpenFileNames(_parent, title, start)
+    parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+    paths, _selected_filter = QFileDialog.getOpenFileNames(parent, title, start)
     return [p.replace("/", os.sep) for p in paths if p] if paths else []
 
 
@@ -242,7 +244,8 @@ def _open(payload):
             paths = run_open_multiple(title, directory)
             box["picked"] = [p.replace("/", os.sep) for p in paths if p] if paths else []
         else:
-            path = run_open(_parent, title, directory, file_name)
+            parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+            path = run_open(parent, title, directory, file_name)
             if path:
                 box["picked"] = split_picked(path)
     finally:

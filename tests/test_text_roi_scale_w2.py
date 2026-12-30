@@ -265,18 +265,25 @@ def test_draw_text_at_a_magnification_keeps_the_non_scalable_arm_unscaled():
 
 
 def test_draw_text_still_refuses_outside_the_grey_table():
-    """`12 * 2.0 -> 24` has advances and **no glyphs**, which is the distinction.
+    """`15 * 2.0 -> 30` has advances and **no glyphs**, which is the distinction.
 
-    `font_advances.txt` carries 24 and `glyph_pixels_grey.txt` does not, so a size this
+    `font_advances.txt` carries 30 and `glyph_pixels_grey.txt` does not (Wave 3D
+    measured 10/16/20/24 so `12 * 2.0 -> 24` now draws cleanly), so a size this
     port can *measure* is still one it cannot *draw* — the refusal is per table and not
     per size. `9 * 1.05` is the fractional reason, as in `update_bounds`.
     """
     assert fonts.advances(24) is not None
-    assert fonts.glyph_pixels_grey(24) is None
+    assert fonts.glyph_pixels_grey(24) is not None
+    p24 = _painter()
+    text_roi.draw_text(p24, _label("Ab", 12), 6, 8, 40, 30, mag=2.0)
+    assert (p24.buffer != 0xFFFFFFFF).any()
+
+    assert fonts.advances(30) is not None
+    assert fonts.glyph_pixels_grey(30) is None
 
     p = _painter()
     with pytest.raises(NotTranscribed) as absent:
-        text_roi.draw_text(p, _label("Ab", 12), 6, 8, 40, 30, mag=2.0)
+        text_roi.draw_text(p, _label("Ab", 15), 6, 8, 40, 30, mag=2.0)
     assert "getScaledFont" in str(absent.value)
     assert "glyph_pixels_grey.txt" in str(absent.value)
 

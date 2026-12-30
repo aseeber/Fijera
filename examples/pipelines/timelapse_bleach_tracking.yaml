@@ -1,0 +1,42 @@
+# Time-lapse photobleaching correction and particle tracking pipeline
+# Run via CLI:
+#   fijera --pipeline examples/pipelines/timelapse_bleach_tracking.yaml \
+#          --set input_path=timelapse.tif --set tracks_csv=tracks.csv
+name: timelapse_bleach_tracking
+version: 1
+variables:
+  input_path: timelapse.tif
+  tracks_csv: tracks.csv
+  bleach_method: exponential
+  spot_radius: 2.0
+  spot_threshold: 20.0
+  max_distance: 6.0
+  min_track_length: 2
+
+steps:
+  - id: load
+    op: open
+    params:
+      path: ${input_path}
+      virtual: false
+  - id: unbleach
+    op: api.correct_bleaching
+    inputs:
+      data: ${load}
+    params:
+      method: ${bleach_method}
+  - id: track
+    op: track_spots
+    inputs:
+      image: ${unbleach.corrected}
+    params:
+      radius: ${spot_radius}
+      threshold: ${spot_threshold}
+      max_distance: ${max_distance}
+      min_track_length: ${min_track_length}
+  - id: save_tracks
+    op: api.export_tracks_csv
+    inputs:
+      tracks: ${track}
+    params:
+      path: ${tracks_csv}

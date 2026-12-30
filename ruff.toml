@@ -19,6 +19,8 @@ select = [
     "UP",   # pyupgrade
     "B",    # flake8-bugbear
     "RUF",  # Ruff-specific rules
+    "S",    # flake8-bandit security rules (scoped below to fijera/ext/api/__main__)
+    "PIE",  # flake8-pie cleanups (scoped below to fijera/ext/api/__main__)
 ]
 ignore = [
     # Prose docstrings, `# :NNN` Java line citations, and reference tables
@@ -33,6 +35,12 @@ ignore = [
     # returns a `numpy.floating` scalar, not a Python `int`, so the `int(...)`
     # in `int(round(x))` is load-bearing for slice indices and integer contracts.
     "RUF046",
+    # Broad `assert` / `try-except-pass` / `try-except-continue` / non-crypto RNG
+    # patterns are idiomatic in scientific array processing and cleanup paths.
+    "S101",
+    "S110",
+    "S112",
+    "S311",
 ]
 
 [lint.per-file-ignores]
@@ -48,7 +56,16 @@ ignore = [
     "N806",
     "N815",
     "N816",
+    "S",
+    "PIE",
 ]
+"src/pyfiji/ui/**/*.py" = ["S", "PIE"]
+"src/pyfiji/bench_core.py" = ["S", "PIE"]
+"src/pyfiji/demo.py" = ["S", "PIE"]
+"src/pyfiji/fiji_*.py" = ["S", "PIE"]
+"src/pyfiji/painter.py" = ["S", "PIE"]
+"src/pyfiji/plugins.py" = ["S", "PIE"]
+"src/pyfiji/raster_painter.py" = ["S", "PIE"]
 # `src/ij/` mirrors ImageJ 1.x camelCase API names and re-exports Layer A symbols.
 "src/ij/**/*.py" = [
     "E402",
@@ -61,17 +78,20 @@ ignore = [
     "N806",
     "N815",
     "N816",
+    "S",
+    "PIE",
 ]
 # Package front matter intentionally exposes version and layer metadata.
-"src/pyfiji/__init__.py" = ["F401"]
+"src/pyfiji/__init__.py" = ["F401", "S", "PIE"]
 "src/fijera/__init__.py" = ["F401"]
-# Tests, tools, benchmarks, workflows, and examples often adjust sys.path or
-# call pytest.importorskip() before importing project modules.
-"tests/**/*.py" = ["E402", "E741", "RUF012"]
-"tools/**/*.py" = ["E402", "E741", "RUF012"]
-"benchmarks/**/*.py" = ["E402"]
-"workflows/**/*.py" = ["E402"]
-"examples/**/*.py" = ["E402"]
+# Tests, tools, benchmarks, workflows, packaging, and examples keep S/PIE off to
+# avoid churn outside the cleanroom API/CLI/ext surface.
+"tests/**/*.py" = ["E402", "E741", "RUF012", "S", "PIE"]
+"tools/**/*.py" = ["E402", "E741", "RUF012", "S", "PIE"]
+"benchmarks/**/*.py" = ["E402", "S", "PIE"]
+"workflows/**/*.py" = ["E402", "S", "PIE"]
+"examples/**/*.py" = ["E402", "S", "PIE"]
+"packaging/**/*.py" = ["S", "PIE"]
 
 [lint.isort]
 known-first-party = ["fijera", "pyfiji", "ij"]

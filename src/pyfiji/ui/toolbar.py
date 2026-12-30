@@ -38,6 +38,7 @@ class Toolbar(QWidget):
         # window it belongs to. A fresh application starts on the rectangle.
         self.current = 0
         self.setFixedSize(toolbar.TOOLBAR_W, toolbar.TOOLBAR_H)
+        self.setAccessibleName("ImageJ Toolbar")
         self.setMouseTracking(True)
         self.active_popup = None
         # `Toolbar.java:142` — `instance = this`, in ij1's own constructor, which is what

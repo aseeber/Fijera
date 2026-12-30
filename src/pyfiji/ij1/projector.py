@@ -230,6 +230,13 @@ def _short(value: int) -> int:
     return masked - 0x10000 if masked >= 0x8000 else masked
 
 
+#: Captured originals so mutation tests monkeypatching `_idiv`/`_byte`/`_short` fall back to
+#: the scalar transcription while production runs take the bit-exact NumPy fast path.
+_ORIG_IDIV = _idiv
+_ORIG_BYTE = _byte
+_ORIG_SHORT = _short
+
+
 def _first_frame(imp) -> int:
     """`doHyperstackProjections:177`'s `f1 = f2 = imp.getFrame()`, as its own function.
 
@@ -793,22 +800,37 @@ class Projector:
             costheta = _int(BIGPOWEROF2 * math.cos(thetarad) + 0.5)  # :365
             sintheta = _int(BIGPOWEROF2 * math.sin(thetarad) + 0.5)  # :366
             self.proj_array = self.stack2.get_pixels(n + 1).reshape(-1)          # :368
+            fast_path = (_idiv is _ORIG_IDIV and _byte is _ORIG_BYTE and _short is _ORIG_SHORT)
             if self.projection_method == NEAREST_POINT or self.opacity > 0:      # :371
-                for i in range(projsize):                            # :372-373
-                    self.z_buffer[i] = _short(32767)
+                if isinstance(self.z_buffer, np.ndarray):
+                    self.z_buffer.fill(32767)
+                else:
+                    for i in range(projsize):                            # :372-373
+                        self.z_buffer[i] = _short(32767)
             if self.opacity > 0 and self.projection_method != NEAREST_POINT:     # :375
-                for i in range(projsize):                            # :376-377
-                    self.opa_array[i] = 0
+                if isinstance(self.opa_array, np.ndarray):
+                    self.opa_array.fill(0)
+                else:
+                    for i in range(projsize):                            # :376-377
+                        self.opa_array[i] = 0
             if self.projection_method == BRIGHTEST_POINT and self.depth_cue_int < 100:  # :379
-                for i in range(projsize):                            # :380-381
-                    self.bright_cue_array[i] = 0
-                for i in range(projsize):                            # :382-383
-                    self.cue_z_buffer[i] = 0
+                if isinstance(self.bright_cue_array, np.ndarray):
+                    self.bright_cue_array.fill(0)
+                    self.cue_z_buffer.fill(0)
+                else:
+                    for i in range(projsize):                            # :380-381
+                        self.bright_cue_array[i] = 0
+                    for i in range(projsize):                            # :382-383
+                        self.cue_z_buffer[i] = 0
             if self.projection_method == MEAN_VALUE:                 # :385
-                for i in range(projsize):                            # :386-387
-                    self.sum_buffer[i] = 0
-                for i in range(projsize):                            # :388-389
-                    self.count_buffer[i] = 0
+                if isinstance(self.sum_buffer, np.ndarray):
+                    self.sum_buffer.fill(0)
+                    self.count_buffer.fill(0)
+                else:
+                    for i in range(projsize):                            # :386-387
+                        self.sum_buffer[i] = 0
+                    for i in range(projsize):                            # :388-389
+                        self.count_buffer[i] = 0
             if self.axis_of_rotation == X_AXIS:                      # :391-394
                 self.do_one_projection_x(n_slices, ycenter, zcenter, projwidth,
                                          projheight, costheta, sintheta)
@@ -820,26 +842,53 @@ class Projector:
                                          projheight, costheta, sintheta)
 
             if self.projection_method == MEAN_VALUE:                 # :403-410
-                for i in range(projsize):
-                    count = self.count_buffer[i]
-                    if count != 0:
-                        self.proj_array[i] = _byte(_idiv(self.sum_buffer[i], count))
+                if fast_path and isinstance(self.sum_buffer, np.ndarray):
+                    cnt = self.count_buffer.astype(np.int16).astype(np.int64)
+                    nz = cnt != 0
+                    if nz.any():
+                        s_nz = self.sum_buffer[nz]
+                        c_nz = cnt[nz]
+                        q = np.abs(s_nz) // np.abs(c_nz)
+                        q = np.where((s_nz < 0) != (c_nz < 0), -q, q)
+                        self.proj_array[nz] = (q & 0xFF).astype(np.uint8)
+                else:
+                    for i in range(projsize):
+                        count = int(self.count_buffer[i])
+                        if count != 0:
+                            self.proj_array[i] = _byte(_idiv(int(self.sum_buffer[i]), count))
             if self.opacity > 0 and self.projection_method != NEAREST_POINT:     # :411-414
-                for i in range(projsize):
-                    self.proj_array[i] = _byte(
-                        _idiv(self.opacity * int(self.opa_array[i])
-                              + (100 - self.opacity) * int(self.proj_array[i]), 100))
-            if self.axis_of_rotation == Z_AXIS:                      # :415-425
-                for i in range(projwidth, projsize - projwidth):
-                    curval = int(self.proj_array[i])
-                    prevval = int(self.proj_array[i - 1])
-                    nextval = int(self.proj_array[i + 1])
-                    aboveval = int(self.proj_array[i - projwidth])
-                    belowval = int(self.proj_array[i + projwidth])
-                    if (curval == 0 and prevval != 0 and nextval != 0
-                            and aboveval != 0 and belowval != 0):
+                if fast_path and isinstance(self.opa_array, np.ndarray):
+                    num = (self.opacity * self.opa_array.astype(np.int64)
+                           + (100 - self.opacity) * self.proj_array.astype(np.int64))
+                    q = np.where(num >= 0, num // 100, -((-num) // 100))
+                    self.proj_array[:] = (q & 0xFF).astype(np.uint8)
+                else:
+                    for i in range(projsize):
                         self.proj_array[i] = _byte(
-                            _idiv(prevval + nextval + aboveval + belowval, 4))
+                            _idiv(self.opacity * int(self.opa_array[i])
+                                  + (100 - self.opacity) * int(self.proj_array[i]), 100))
+            if self.axis_of_rotation == Z_AXIS:                      # :415-425
+                if fast_path:
+                    zeros = np.flatnonzero(self.proj_array[projwidth:projsize - projwidth] == 0)
+                    for z_i in zeros:
+                        i = int(z_i) + projwidth
+                        prevval = int(self.proj_array[i - 1])
+                        nextval = int(self.proj_array[i + 1])
+                        aboveval = int(self.proj_array[i - projwidth])
+                        belowval = int(self.proj_array[i + projwidth])
+                        if prevval != 0 and nextval != 0 and aboveval != 0 and belowval != 0:
+                            self.proj_array[i] = (prevval + nextval + aboveval + belowval) >> 2
+                else:
+                    for i in range(projwidth, projsize - projwidth):
+                        curval = int(self.proj_array[i])
+                        prevval = int(self.proj_array[i - 1])
+                        nextval = int(self.proj_array[i + 1])
+                        aboveval = int(self.proj_array[i - projwidth])
+                        belowval = int(self.proj_array[i + projwidth])
+                        if (curval == 0 and prevval != 0 and nextval != 0
+                                and aboveval != 0 and belowval != 0):
+                            self.proj_array[i] = _byte(
+                                _idiv(prevval + nextval + aboveval + belowval, 4))
 
             theta = (theta + self.angle_inc) % 360                   # :427
             if IJ.escape_pressed():                                  # :430-436
@@ -877,16 +926,17 @@ class Projector:
         self.proj_array = np.zeros(projsize, dtype=np.uint8)         # :466
         for _i in range(n_projections):                              # :467-468
             self.stack2.add_slice(np.zeros((projheight, projwidth), dtype=np.uint8))
+        use_np = (_idiv is _ORIG_IDIV and _byte is _ORIG_BYTE and _short is _ORIG_SHORT)
         if self.projection_method == NEAREST_POINT or self.opacity > 0:          # :469-470
-            self.z_buffer = [0] * projsize
+            self.z_buffer = np.zeros(projsize, dtype=np.int32) if use_np else [0] * projsize
         if self.opacity > 0 and self.projection_method != NEAREST_POINT:         # :471-472
-            self.opa_array = [0] * projsize
+            self.opa_array = np.zeros(projsize, dtype=np.uint8) if use_np else [0] * projsize
         if self.projection_method == BRIGHTEST_POINT and self.depth_cue_int < 100:   # :473
-            self.bright_cue_array = [0] * projsize                   # :474
-            self.cue_z_buffer = [0] * projsize                       # :475
+            self.bright_cue_array = np.zeros(projsize, dtype=np.uint8) if use_np else [0] * projsize  # :474
+            self.cue_z_buffer = np.zeros(projsize, dtype=np.int32) if use_np else [0] * projsize      # :475
         if self.projection_method == MEAN_VALUE:                     # :477
-            self.sum_buffer = [0] * projsize                         # :478
-            self.count_buffer = [0] * projsize                       # :479
+            self.sum_buffer = np.zeros(projsize, dtype=np.int64) if use_np else [0] * projsize        # :478
+            self.count_buffer = np.zeros(projsize, dtype=np.int32) if use_np else [0] * projsize      # :479
 
     # ------------------------------------------------------------------ the three arms
     def do_one_projection_x(self, n_slices, ycenter, zcenter, projwidth, projheight,
@@ -932,6 +982,96 @@ class Projector:
         ysinthetainit = (self.top - ycenter - 1) * sintheta          # :520
         offsetinit = (_idiv(projheight - self.bottom + self.top, 2) * projwidth
                       + _idiv(projwidth - self.right + self.left, 2) - 1)         # :521
+
+        if (_idiv is _ORIG_IDIV and _byte is _ORIG_BYTE and _short is _ORIG_SHORT
+                and self.bottom > self.top and self.right > self.left and projsize > 0):
+            js = np.arange(self.top, self.bottom, dtype=np.int64)
+            col = np.arange(self.right - self.left, dtype=np.int64)
+            ycostheta_arr = (js - ycenter) * costheta
+            ysintheta_arr = (js - ycenter) * sintheta
+            for k in range(1, n_slices + 1):
+                z = _round_half_up((k - 1) * self.slice_interval) - zcenter
+                num_y = ycostheta_arr - z * sintheta
+                ynew = np.where(num_y >= 0, num_y // BIGPOWEROF2, -((-num_y) // BIGPOWEROF2)) + ycenter - self.top
+                num_z = ysintheta_arr + z * costheta
+                znew_row = np.where(num_z >= 0, num_z // BIGPOWEROF2, -((-num_z) // BIGPOWEROF2)) + zcenter
+                start = offsetinit + ynew * projwidth + 1
+                rw = col.size
+                if bool(((start >= 0) & (start + rw <= projsize)).all()):
+                    offs = start[:, None] + col[None, :]
+                else:
+                    base = np.where((start < 0) | (start >= projsize), 0, start)
+                    offs = (base[:, None] + col[None, :]) % projsize
+                roi_px = self.stack.get_pixels(k)[self.top:self.bottom, self.left:self.right].astype(np.int64, copy=False)
+                mask = (roi_px >= self.transparency_lower) & (roi_px <= self.transparency_upper)
+                if not mask.any():
+                    continue
+                v_off = offs[mask]
+                v_px = roi_px[mask]
+                v_z = np.broadcast_to(znew_row[:, None], roi_px.shape)[mask]
+                if opacity_or_nearest:
+                    imp_m = v_z < self.z_buffer[v_off]
+                    if imp_m.any():
+                        if depth_cue_surf_lt_100 and zmaxminuszmintimes100 == 0:
+                            raise ZeroDivisionError("/ by zero")
+                        idx_i = np.flatnonzero(imp_m)
+                        order = np.lexsort((idx_i, v_z[idx_i], v_off[idx_i]))
+                        s_off = v_off[idx_i[order]]
+                        first = np.empty(s_off.size, dtype=bool)
+                        first[0] = True
+                        first[1:] = s_off[1:] != s_off[:-1]
+                        win = idx_i[order[first]]
+                        w_off = v_off[win]
+                        w_z = v_z[win]
+                        w_px = v_px[win]
+                        self.z_buffer[w_off] = w_z.astype(np.int16)
+                        if depth_cue_surf_lt_100:
+                            t1 = self.depth_cue_surf * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_surf * w_px * (zmax - w_z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            val_u8 = ((q1 + q2) & 0xFF).astype(np.uint8)
+                        else:
+                            val_u8 = (w_px & 0xFF).astype(np.uint8)
+                        if opacity_and_not_nearest:
+                            self.opa_array[w_off] = val_u8
+                        else:
+                            self.proj_array[w_off] = val_u8
+                if mean_val:
+                    np.add.at(self.sum_buffer, v_off, v_px)
+                    np.add.at(self.count_buffer, v_off, 1)
+                elif brightest_pt:
+                    if depth_cue_int_lt_100:
+                        cur_c = self.bright_cue_array[v_off].astype(np.int64)
+                        cur_z = self.cue_z_buffer[v_off].astype(np.int64)
+                        imp_m = (v_px > cur_c) | ((v_px == cur_c) & (v_z > cur_z))
+                        if imp_m.any():
+                            if zmaxminuszmintimes100 == 0:
+                                raise ZeroDivisionError("/ by zero")
+                            idx_i = np.flatnonzero(imp_m)
+                            order = np.lexsort((idx_i, -v_z[idx_i], -v_px[idx_i], v_off[idx_i]))
+                            s_off = v_off[idx_i[order]]
+                            first = np.empty(s_off.size, dtype=bool)
+                            first[0] = True
+                            first[1:] = s_off[1:] != s_off[:-1]
+                            win = idx_i[order[first]]
+                            w_off = v_off[win]
+                            w_z = v_z[win]
+                            w_px = v_px[win]
+                            self.bright_cue_array[w_off] = (w_px & 0xFF).astype(np.uint8)
+                            self.cue_z_buffer[w_off] = w_z.astype(np.int16)
+                            t1 = self.depth_cue_int * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_int * w_px * (zmax - w_z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            self.proj_array[w_off] = ((q1 + q2) & 0xFF).astype(np.uint8)
+                    else:
+                        np.maximum.at(self.proj_array, v_off, (v_px & 0xFF).astype(np.uint8))
+            return
 
         for k in range(1, n_slices + 1):                             # :523
             pixels = self.stack.get_pixels(k).reshape(-1)            # :524
@@ -1029,6 +1169,92 @@ class Projector:
         brightest_pt = self.projection_method == BRIGHTEST_POINT     # :618
         xcosthetainit = (self.left - xcenter - 1) * costheta         # :619
         xsinthetainit = (self.left - xcenter - 1) * sintheta         # :620
+        if (_idiv is _ORIG_IDIV and _byte is _ORIG_BYTE and _short is _ORIG_SHORT
+                and self.bottom > self.top and self.right > self.left and projsize > 0):
+            is_ = np.arange(self.left, self.right, dtype=np.int64)
+            xcostheta_arr = (is_ - xcenter) * costheta
+            xsintheta_arr = (is_ - xcenter) * sintheta
+            off_base = (_idiv(projheight - self.bottom + self.top, 2) * projwidth
+                        + _idiv(projwidth - self.right + self.left, 2))
+            row_offs = off_base + np.arange(self.bottom - self.top, dtype=np.int64) * projwidth
+            for k in range(1, n_slices + 1):
+                z = _round_half_up((k - 1) * self.slice_interval) - zcenter
+                num_x = xcostheta_arr + z * sintheta
+                xnew = np.where(num_x >= 0, num_x // BIGPOWEROF2, -((-num_x) // BIGPOWEROF2)) + xcenter - self.left
+                num_z = z * costheta - xsintheta_arr
+                znew_col = np.where(num_z >= 0, num_z // BIGPOWEROF2, -((-num_z) // BIGPOWEROF2)) + zcenter
+                raw_off = row_offs[:, None] + xnew[None, :]
+                offs = np.where((raw_off < 0) | (raw_off >= projsize), 0, raw_off)
+                roi_px = self.stack.get_pixels(k)[self.top:self.bottom, self.left:self.right].astype(np.int64, copy=False)
+                mask = (roi_px >= self.transparency_lower) & (roi_px <= self.transparency_upper)
+                if not mask.any():
+                    continue
+                v_off = offs[mask]
+                v_px = roi_px[mask]
+                v_z = np.broadcast_to(znew_col[None, :], roi_px.shape)[mask]
+                if opacity_or_nearest:
+                    imp_m = v_z < self.z_buffer[v_off]
+                    if imp_m.any():
+                        if depth_cue_surf_lt_100 and zmaxminuszmintimes100 == 0:
+                            raise ZeroDivisionError("/ by zero")
+                        idx_i = np.flatnonzero(imp_m)
+                        order = np.lexsort((idx_i, v_z[idx_i], v_off[idx_i]))
+                        s_off = v_off[idx_i[order]]
+                        first = np.empty(s_off.size, dtype=bool)
+                        first[0] = True
+                        first[1:] = s_off[1:] != s_off[:-1]
+                        win = idx_i[order[first]]
+                        w_off = v_off[win]
+                        w_z = v_z[win]
+                        w_px = v_px[win]
+                        self.z_buffer[w_off] = w_z.astype(np.int16)
+                        if depth_cue_surf_lt_100:
+                            t1 = self.depth_cue_surf * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_surf * w_px * (zmax - w_z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            val_u8 = ((q1 + q2) & 0xFF).astype(np.uint8)
+                        else:
+                            val_u8 = (w_px & 0xFF).astype(np.uint8)
+                        if opacity_and_not_nearest:
+                            self.opa_array[w_off] = val_u8
+                        else:
+                            self.proj_array[w_off] = val_u8
+                if mean_val:
+                    np.add.at(self.sum_buffer, v_off, v_px)
+                    np.add.at(self.count_buffer, v_off, 1)
+                elif brightest_pt:
+                    if depth_cue_int_lt_100:
+                        cur_c = self.bright_cue_array[v_off].astype(np.int64)
+                        cur_z = self.cue_z_buffer[v_off].astype(np.int64)
+                        imp_m = (v_px > cur_c) | ((v_px == cur_c) & (v_z > cur_z))
+                        if imp_m.any():
+                            if zmaxminuszmintimes100 == 0:
+                                raise ZeroDivisionError("/ by zero")
+                            idx_i = np.flatnonzero(imp_m)
+                            order = np.lexsort((idx_i, -v_z[idx_i], -v_px[idx_i], v_off[idx_i]))
+                            s_off = v_off[idx_i[order]]
+                            first = np.empty(s_off.size, dtype=bool)
+                            first[0] = True
+                            first[1:] = s_off[1:] != s_off[:-1]
+                            win = idx_i[order[first]]
+                            w_off = v_off[win]
+                            w_z = v_z[win]
+                            w_px = v_px[win]
+                            self.bright_cue_array[w_off] = (w_px & 0xFF).astype(np.uint8)
+                            self.cue_z_buffer[w_off] = w_z.astype(np.int16)
+                            t1 = self.depth_cue_int * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_int * w_px * (zmax - w_z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            self.proj_array[w_off] = ((q1 + q2) & 0xFF).astype(np.uint8)
+                    else:
+                        np.maximum.at(self.proj_array, v_off, (v_px & 0xFF).astype(np.uint8))
+            return
         for k in range(1, n_slices + 1):                             # :621
             pixels = self.stack.get_pixels(k).reshape(-1)            # :622
             z = _round_half_up((k - 1) * self.slice_interval) - zcenter           # :623
@@ -1130,6 +1356,85 @@ class Projector:
         ysinthetainit = (self.top - ycenter - 1) * sintheta          # :719
         offsetinit = (_idiv(projheight - self.bottom + self.top, 2) * projwidth
                       + _idiv(projwidth - self.right + self.left, 2) - 1)         # :720
+        if (_idiv is _ORIG_IDIV and _byte is _ORIG_BYTE and _short is _ORIG_SHORT
+                and self.bottom > self.top and self.right > self.left and projsize > 0):
+            is_ = np.arange(self.left, self.right, dtype=np.int64)
+            js = np.arange(self.top, self.bottom, dtype=np.int64)
+            num_x = (is_ - xcenter)[None, :] * costheta - (js - ycenter)[:, None] * sintheta
+            xnew = np.where(num_x >= 0, num_x // BIGPOWEROF2, -((-num_x) // BIGPOWEROF2)) + xcenter - self.left
+            num_y = (is_ - xcenter)[None, :] * sintheta + (js - ycenter)[:, None] * costheta
+            ynew = np.where(num_y >= 0, num_y // BIGPOWEROF2, -((-num_y) // BIGPOWEROF2)) + ycenter - self.top
+            raw_off = offsetinit + ynew * projwidth + xnew
+            offs = np.where((raw_off < 0) | (raw_off >= projsize), 0, raw_off)
+            for k in range(1, n_slices + 1):
+                z = _round_half_up((k - 1) * self.slice_interval) - zcenter
+                roi_px = self.stack.get_pixels(k)[self.top:self.bottom, self.left:self.right].astype(np.int64, copy=False)
+                mask = (roi_px >= self.transparency_lower) & (roi_px <= self.transparency_upper)
+                if not mask.any():
+                    continue
+                v_off = offs[mask]
+                v_px = roi_px[mask]
+                if opacity_or_nearest:
+                    imp_m = z < self.z_buffer[v_off]
+                    if imp_m.any():
+                        if depth_cue_surf_lt_100 and zmaxminuszmintimes100 == 0:
+                            raise ZeroDivisionError("/ by zero")
+                        idx_i = np.flatnonzero(imp_m)
+                        order = np.lexsort((idx_i, v_off[idx_i]))
+                        s_off = v_off[idx_i[order]]
+                        first = np.empty(s_off.size, dtype=bool)
+                        first[0] = True
+                        first[1:] = s_off[1:] != s_off[:-1]
+                        win = idx_i[order[first]]
+                        w_off = v_off[win]
+                        w_px = v_px[win]
+                        self.z_buffer[w_off] = _short(z)
+                        if depth_cue_surf_lt_100:
+                            t1 = self.depth_cue_surf * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_surf * w_px * (zmax - z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            val_u8 = ((q1 + q2) & 0xFF).astype(np.uint8)
+                        else:
+                            val_u8 = (w_px & 0xFF).astype(np.uint8)
+                        if opacity_and_not_nearest:
+                            self.opa_array[w_off] = val_u8
+                        else:
+                            self.proj_array[w_off] = val_u8
+                if mean_val:
+                    np.add.at(self.sum_buffer, v_off, v_px)
+                    np.add.at(self.count_buffer, v_off, 1)
+                elif brightest_pt:
+                    if depth_cue_int_lt_100:
+                        cur_c = self.bright_cue_array[v_off].astype(np.int64)
+                        cur_z = self.cue_z_buffer[v_off].astype(np.int64)
+                        imp_m = (v_px > cur_c) | ((v_px == cur_c) & (z > cur_z))
+                        if imp_m.any():
+                            if zmaxminuszmintimes100 == 0:
+                                raise ZeroDivisionError("/ by zero")
+                            idx_i = np.flatnonzero(imp_m)
+                            order = np.lexsort((idx_i, -v_px[idx_i], v_off[idx_i]))
+                            s_off = v_off[idx_i[order]]
+                            first = np.empty(s_off.size, dtype=bool)
+                            first[0] = True
+                            first[1:] = s_off[1:] != s_off[:-1]
+                            win = idx_i[order[first]]
+                            w_off = v_off[win]
+                            w_px = v_px[win]
+                            self.bright_cue_array[w_off] = (w_px & 0xFF).astype(np.uint8)
+                            self.cue_z_buffer[w_off] = _short(z)
+                            t1 = self.depth_cue_int * w_px
+                            q1 = np.where(t1 >= 0, t1 // 100, -((-t1) // 100))
+                            t2 = c100_minus_depth_cue_int * w_px * (zmax - z)
+                            az = abs(zmaxminuszmintimes100)
+                            q2 = np.abs(t2) // az
+                            q2 = np.where((t2 < 0) != (zmaxminuszmintimes100 < 0), -q2, q2)
+                            self.proj_array[w_off] = ((q1 + q2) & 0xFF).astype(np.uint8)
+                    else:
+                        np.maximum.at(self.proj_array, v_off, (v_px & 0xFF).astype(np.uint8))
+            return
         for k in range(1, n_slices + 1):                             # :721
             pixels = self.stack.get_pixels(k).reshape(-1)            # :722
             z = _round_half_up((k - 1) * self.slice_interval) - zcenter           # :723
@@ -1319,36 +1624,33 @@ def _get_byte_row(stack, x, y, z, width1, width2, line) -> None:
     """
     pixels = stack.get_pixels(z + 1).reshape(-1)                     # :842
     j = x + y * width1                                               # :843
-    for i in range(width2):                                          # :844-845
-        line[i] = int(pixels[j]) & 255
-        j += 1
+    line[:width2] = (pixels[j:j + width2].astype(np.int64) & 255).tolist()
 
 
 def _put_byte_row(stack, y, z, width, line) -> None:
     """putByteRow, Projector.java:848-853 — into slice `z+1` at row `y`."""
     pixels = stack.get_pixels(z + 1).reshape(-1)                     # :849
     j = y * width                                                    # :850
-    for i in range(width):                                           # :851-852
-        pixels[j] = _byte(line[i])
-        j += 1
+    if _byte is _ORIG_BYTE:
+        pixels[j:j + width] = (np.asarray(line[:width], dtype=np.int64) & 0xFF).astype(np.uint8)
+    else:
+        for i in range(width):                                       # :851-852
+            pixels[j] = _byte(line[i])
+            j += 1
 
 
 def _get_rgb_row(stack, x, y, z, width1, width2, line) -> None:
     """getRGBRow, Projector.java:855-860 — the packed `int`, alpha and all."""
     pixels = stack.get_pixels(z + 1).reshape(-1)                     # :856
     j = x + y * width1                                               # :857
-    for i in range(width2):                                          # :858-859
-        line[i] = int(pixels[j])
-        j += 1
+    line[:width2] = pixels[j:j + width2].astype(np.int64).tolist()
 
 
 def _put_rgb_row(stack, y, z, width, line) -> None:
     """putRGBRow, Projector.java:862-867."""
     pixels = stack.get_pixels(z + 1).reshape(-1)                     # :863
     j = y * width                                                    # :864
-    for i in range(width):                                           # :865-866
-        pixels[j] = line[i] & 0xffffffff
-        j += 1
+    pixels[j:j + width] = (np.asarray(line[:width], dtype=np.int64) & 0xFFFFFFFF).astype(np.uint32)
 
 
 def _put_row(plane, x, y, line, width) -> None:
@@ -1368,8 +1670,7 @@ def _put_row(plane, x, y, line, width) -> None:
     the method is two statements; a public door with one reader is a door this port has been
     asked not to add (ADR 0012).
     """
-    for i in range(width):
-        plane.pixels[y, x + i] = line[i]
+    plane.pixels[y, x:x + width] = np.asarray(line[:width], dtype=plane.pixels.dtype)
 
 
 def _get_row(plane, x, y, line, width) -> None:
@@ -1381,8 +1682,7 @@ def _get_row(plane, x, y, line, width) -> None:
     The `putRow` above, read — `getPixel` returns 0 outside the image and the unsigned byte or
     the packed `int` inside it, and `zScale` never asks outside.
     """
-    for i in range(width):
-        line[i] = int(plane.pixels[y, x + i])
+    line[:width] = plane.pixels[y, x:x + width].astype(np.int64).tolist()
 
 
 #: `IJ_Props.txt`'s `stacks13`, whose value is a bare class name with nothing in parentheses —

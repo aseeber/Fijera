@@ -81,6 +81,7 @@ def _make_synthetic_wheel(
         "pyfiji/__init__.py": f'__version__ = "{version}"\n',
         "pyfiji/__main__.py": "def main(): return 0\n",
         "pyfiji/api.py": "",
+        "pyfiji/CITATION.cff": 'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n',
         "pyfiji/ext/napari.yaml": "name: fijera\n",
         "ij/__init__.py": "",
         "pyfiji/licenses/NOTICE.md": "notices\n",

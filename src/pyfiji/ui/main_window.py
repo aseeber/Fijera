@@ -378,10 +378,12 @@ class MainWindow(QWidget):
         # UI's own `open_image`, never from inside a command.
         self.marshal = marshal()
         self.marshal.install_ij()
-        self.marshal.status.connect(self.set_status)
-        self.marshal.log.connect(self._log)
-        self.marshal.progress.connect(self._show_progress)
-        self.marshal.beep.connect(self._beep)
+        self._marshal_connections = []
+        self._marshal_disconnected = False
+        self._connect_marshal(self.marshal.status, self.set_status)
+        self._connect_marshal(self.marshal.log, self._log)
+        self._connect_marshal(self.marshal.progress, self._show_progress)
+        self._connect_marshal(self.marshal.beep, self._beep)
         menus.update_menus_listener = self._check_type_row
         # The dialog seam, which is the only one that asks rather than tells: a
         # command calling `GenericDialog.show_dialog` blocks until the answer comes
@@ -438,7 +440,7 @@ class MainWindow(QWidget):
         # ij1's `show()` is synchronous and leaves the new image current on the next
         # line. See `_show_image`.
         image_plus.show_listener = self._show_image
-        self.marshal.show_image.connect(self._open_shown_image)
+        self._connect_marshal(self.marshal.show_image, self._open_shown_image)
 
         # The sixth seam, and the first that raises a window rather than making or
         # changing one: `java.awt.Window.toFront` and `Frame.setExtendedState`, which
@@ -447,7 +449,7 @@ class MainWindow(QWidget):
         # `ui/command_thread.Marshal.front` on why the payload is the widget.
         self.pending_front = False
         self.pending_state = None
-        self.marshal.front.connect(self._front)
+        self._connect_marshal(self.marshal.front, self._front)
         # `IJ.getInstance().toFront()`. The main window is its own target, so this is the
         # one `front` emitter that is also its receiver.
         imagej.to_front_listener = self.to_front
@@ -470,7 +472,7 @@ class MainWindow(QWidget):
         # and not in the constructor, so `pyfiji.__main__` is the only place it becomes true
         # and a test that builds a `MainWindow` cannot end the pytest process however the row
         # is driven.
-        self.marshal.dispose.connect(self._dispose_window)
+        self._connect_marshal(self.marshal.dispose, self._dispose_window)
         imagej.dispose_listener = self.dispose_window
         imagej.exit_listener = QApplication.quit
         # `GUI.getMaxWindowBounds(IJ.getInstance())`. `Window ▸ Cascade` and `Window ▸ Tile`
@@ -495,7 +497,7 @@ class MainWindow(QWidget):
         # and the field converge on one window, which is what ij1's own static `frame`
         # does with its two callers.
         command_finder.show_listener = self._open_command_finder
-        self.marshal.command_finder.connect(self._open_finder_window)
+        self._connect_marshal(self.marshal.command_finder, self._open_finder_window)
         # The eighth seam, and the first that is about a **class** rather than a window:
         # `ij.plugin.frame.PlugInFrame`, whose constructor *is* the command for eleven ij1
         # classes and which 25 of the mechanism queue's 95 labels stopped at until #406.
@@ -516,7 +518,7 @@ class MainWindow(QWidget):
         # subject is that it keeps running after the click returns.
         memory_monitor.show_listener = self._open_memory_monitor
         memory_monitor.theme_colors_listener = self._memory_monitor_theme_colors
-        self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
+        self._connect_marshal(self.marshal.plug_in_frame, self._build_plug_in_frame)
         # The ninth seam, and the **second window class** under the same mechanism name:
         # `ij.text.TextWindow` ([#483](https://github.com/aseeber/PyFiji/issues/483)), which
         # `extends Frame` directly and is therefore not a `PlugInFrame` subclass —
@@ -1536,8 +1538,33 @@ class MainWindow(QWidget):
         finally:
             self._error_dialog_open = False
 
+    def _connect_marshal(self, signal, slot) -> None:
+        """Connect a singleton `Marshal` signal and record its handle for `closeEvent` cleanup."""
+        conn = signal.connect(slot)
+        self._marshal_connections.append((signal, slot, conn))
+
+    def _disconnect_marshal(self) -> None:
+        """Idempotently disconnect all `Marshal` slots registered by this `MainWindow`."""
+        if getattr(self, "_marshal_disconnected", False):
+            return
+        self._marshal_disconnected = True
+        m = getattr(self, "marshal", None)
+        conns = list(getattr(self, "_marshal_connections", ()))
+        self._marshal_connections = []
+        if m is None or not shiboken6.isValid(m):
+            return
+        for sig, slot, conn in conns:
+            try:
+                if conn is not None and not isinstance(conn, bool):
+                    QObject.disconnect(conn)
+                else:
+                    sig.disconnect(slot)
+            except (RuntimeError, TypeError, SystemError):
+                pass
+
     def closeEvent(self, event):
-        """Drop the `Log` window and tracked tool-frame handles on close."""
+        """Disconnect singleton `Marshal` signals and drop tracked window handles on close."""
+        self._disconnect_marshal()
         self._log_window = None
         self._plug_in_frames.clear()
         super().closeEvent(event)

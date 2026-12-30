@@ -526,16 +526,20 @@ def _audit_ep_payload(
 
     # Iterable of descriptors
     if isinstance(payload, Iterable) and not isinstance(payload, (bytes, bytearray)):
-        cmds: list[dict[str, Any]] = []
-        errs: list[str] = []
+        desc_cmds: list[dict[str, Any]] = []
+        desc_errs: list[str] = []
         for item in payload:
             cmd, err = _validate_descriptor(ep_name, item)
             if err is not None:
-                errs.append(err)
+                desc_errs.append(err)
             if cmd is not None and not cmd.get("separator"):
-                cmds.append(cmd)
-        warns = ["entry point returned 0 command descriptors"] if not cmds and not errs else []
-        return "descriptors", cmds, errs, warns
+                desc_cmds.append(cmd)
+        warns = (
+            ["entry point returned 0 command descriptors"]
+            if not desc_cmds and not desc_errs
+            else []
+        )
+        return "descriptors", desc_cmds, desc_errs, warns
 
     return (
         "error",
@@ -792,21 +796,57 @@ def _to_title_parts(name: str) -> tuple[str, str]:
     return title, cls_name
 
 
+_MIT_LICENSE_TEMPLATE = (
+    "MIT License\n"
+    "\n"
+    "Copyright (c) {title} contributors\n"
+    "\n"
+    "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
+    "of this software and associated documentation files (the \"Software\"), to deal\n"
+    "in the Software without restriction, including without limitation the rights\n"
+    "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n"
+    "copies of the Software, and to permit persons to whom the Software is\n"
+    "furnished to do so, subject to the following conditions:\n"
+    "\n"
+    "The above copyright notice and this permission notice shall be included in all\n"
+    "copies or substantial portions of the Software.\n"
+    "\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
+    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
+    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
+    "SOFTWARE.\n"
+)
+
+
 def init_plugin(
     name: str,
     *,
     parent_dir: str | os.PathLike[str] | None = None,
+    license: str = "MIT",
 ) -> pathlib.Path:
     """Scaffold a cleanroom, pip-installable & directory-discoverable Fijera plugin.
 
     Validates that `name` is a non-keyword Python identifier and that
     `<parent_dir>/<name>` does not exist (or is an empty directory). Writes all
-    files with UTF-8 encoding and LF (`\\n`) line endings.
+    files with UTF-8 encoding and LF (`\\n`) line endings, using PEP 639 license
+    metadata (`setuptools>=77.0.3`) and a matching `LICENSE` file.
     """
-    if not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name):
+    raw_name: Any = name
+    if not isinstance(raw_name, str) or not raw_name.isidentifier() or keyword.iskeyword(raw_name):
         raise ValueError(
             f"Invalid plugin name {name!r}: must be a valid non-keyword Python identifier"
         )
+    raw_lic: Any = license
+    if not isinstance(raw_lic, str) or not raw_lic.strip() or any(
+        ch in raw_lic for ch in ('"', "\n", "\r", "\x00")
+    ):
+        raise ValueError(
+            f"Invalid license expression {license!r}: must be a non-empty SPDX string"
+        )
+    license_expr = raw_lic.strip()
 
     base = pathlib.Path(parent_dir) if parent_dir is not None else pathlib.Path.cwd()
     target_dir = base / name
@@ -831,7 +871,7 @@ def init_plugin(
 
     pyproject_text = (
         "[build-system]\n"
-        'requires = ["setuptools>=64"]\n'
+        'requires = ["setuptools>=77.0.3"]\n'
         'build-backend = "setuptools.build_meta"\n'
         "\n"
         "[project]\n"
@@ -840,7 +880,8 @@ def init_plugin(
         f'description = "Fijera plugin: {title}"\n'
         'readme = "README.md"\n'
         'requires-python = ">=3.10"\n'
-        'license = "LicenseRef-MITNC-1.0"\n'
+        f'license = "{license_expr}"\n'
+        'license-files = ["LICENSE"]\n'
         'dependencies = ["numpy>=1.24"]\n'
         "\n"
         '[project.entry-points."fijera.plugins"]\n'
@@ -893,9 +934,18 @@ def init_plugin(
     )
 
     config_text = (
-        f"# {title} — LicenseRef-MITNC-1.0\n"
+        f"# {title} — {license_expr}\n"
         f'{menu_path}, "{command_label}", {name}.{cls_name}\n'
     )
+
+    if license_expr == "MIT":
+        license_text = _MIT_LICENSE_TEMPLATE.format(title=title)
+    else:
+        license_text = (
+            f"SPDX-License-Identifier: {license_expr}\n"
+            "\n"
+            f"Replace this placeholder with the full {license_expr} license text for {title}.\n"
+        )
 
     readme_text = (
         f"# {title} (`{name}`)\n"
@@ -946,6 +996,7 @@ def init_plugin(
 
     files_to_write = {
         target_dir / "pyproject.toml": pyproject_text,
+        target_dir / "LICENSE": license_text,
         pkg_dir / "__init__.py": init_text,
         target_dir / "pyfiji.config": config_text,
         target_dir / "README.md": readme_text,

@@ -60,6 +60,9 @@ def _wrap_processor(plane: Any, imp: Any = None, slice_index: int | None = None)
         if inner_imp is not None and inner_imp.is_threshold():
             proc._min_threshold = float(inner_imp.min_threshold)
             proc._max_threshold = float(inner_imp.max_threshold)
+        else:
+            proc._min_threshold = _ij1_ip.NO_THRESHOLD
+            proc._max_threshold = _ij1_ip.NO_THRESHOLD
     if slice_index is not None:
         proc._slice_index = slice_index
     return proc
@@ -666,11 +669,18 @@ class ImagePlus(_Wrapper):
 
     def setProcessor(self, title_or_ip: Any, ip: Any = None) -> None:
         if ip is None:
-            title, proc = None, unwrap(title_or_ip)
+            title, ip_obj = None, title_or_ip
         else:
-            title, proc = title_or_ip, unwrap(ip)
+            title, ip_obj = title_or_ip, ip
+        proc = unwrap(ip_obj)
         pixels = getattr(proc, "pixels", proc)
         self._inner.set_processor(title, pixels)
+        min_t = getattr(ip_obj, "_min_threshold", _ij1_ip.NO_THRESHOLD)
+        max_t = getattr(ip_obj, "_max_threshold", _ij1_ip.NO_THRESHOLD)
+        if min_t != _ij1_ip.NO_THRESHOLD:
+            self._inner.set_threshold(float(min_t), float(max_t), _ij1_iproc.NO_LUT_UPDATE)
+        if hasattr(ip_obj, "_imp"):
+            ip_obj._imp = self
 
     def getFileInfo(self):
         fi = self._inner.get_file_info()
@@ -1416,6 +1426,84 @@ class _IJ:
         return _ij1_ij_mod.IJ.is_64_bit()
 
 
+class Macro:
+    """camelCase facade over ``pyfiji.ij1.macro`` matching ``ij.Macro``."""
+
+    MACRO_CANCELED = _ij1_macro.MACRO_CANCELED
+
+    @staticmethod
+    def open(path: str | os.PathLike[str] | None) -> bool:
+        if path is None or os.fspath(path) == "":
+            return True
+        imp = IJ.openImage(path)
+        if imp is None:
+            return False
+        imp.show()
+        return True
+
+    @staticmethod
+    def saveAs(path: str | os.PathLike[str] | None) -> bool:
+        imp = WindowManager.getCurrentImage()
+        if imp is None:
+            return False
+        from ij.io import FileSaver
+
+        fs = FileSaver(imp)
+        if path is None or os.fspath(path) == "":
+            return bool(fs.saveAsTiff())
+        p = os.fspath(path)
+        if imp.getStackSize() > 1:
+            return bool(fs.saveAsTiffStack(p))
+        return bool(fs.saveAsTiff(p))
+
+    @staticmethod
+    def getName(path: str) -> str:
+        s = str(path)
+        i = s.rfind("/")
+        if i == -1:
+            i = s.rfind("\\")
+        return s[i + 1 :] if i > 0 else s
+
+    @staticmethod
+    def getDir(path: str) -> str:
+        s = str(path)
+        i = s.rfind("/")
+        if i == -1:
+            i = s.rfind("\\")
+        return s[: i + 1] if i > 0 else ""
+
+    @staticmethod
+    def abort() -> None:
+        _ij1_macro.abort()
+
+    @staticmethod
+    def getOptions() -> str | None:
+        return _ij1_macro.get_options()
+
+    @staticmethod
+    def setOptions(*args: Any) -> None:
+        if len(args) == 1:
+            _ij1_macro.set_options(args[0])
+        elif len(args) == 2:
+            _ij1_macro.set_options(args[1], thread=args[0])
+        else:
+            raise TypeError(f"Macro.setOptions takes 1 or 2 arguments, got {len(args)}")
+
+    @staticmethod
+    def getValue(options: str | None, key: str, defaultValue: str | None = None) -> str | None:
+        if options is None:
+            return defaultValue
+        return _ij1_macro.get_value(options, key, defaultValue)
+
+    @staticmethod
+    def trimKey(key: str) -> str:
+        return _ij1_macro.trim_key(key)
+
+    @staticmethod
+    def eval(code: str) -> str | None:
+        return _ij1_interp.Interpreter().eval(str(code))
+
+
 IJ = _IJ()
 
 __all__ = [
@@ -1423,6 +1511,7 @@ __all__ = [
     "CompositeImage",
     "ImagePlus",
     "ImageStack",
+    "Macro",
     "Prefs",
     "VirtualStack",
     "WindowManager",

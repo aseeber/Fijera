@@ -12,10 +12,10 @@
 # Each step has a wall-clock cap so no step can hang the close. Set BATCH_GATE_PYTEST_CAP
 # (default 7200) to override the pytest timeout in seconds.
 #
-# Opt-in parallel non-Qt sharding: set BATCH_GATE_WORKERS=<N|auto> (default 1 preserves
-# the exact serial run). When > 1 or "auto", tests/test_*.py are statically partitioned
+# Parallel non-Qt sharding: defaults to BATCH_GATE_WORKERS=auto (set BATCH_GATE_WORKERS=1
+# for a single serial process). When > 1 or "auto", tests/test_*.py are statically partitioned
 # into 1 dedicated serial Qt shard (preventing QApplication collisions) plus up to N
-# balanced parallel non-Qt subprocesses, merged cleanly before --reconcile runs unchanged.
+# duration-balanced parallel non-Qt subprocesses, merged cleanly before --reconcile runs unchanged.
 # Optional BATCH_GATE_TEST_SUBSET="<relpath ...>" restricts pytest to an explicit subset.
 #
 # Reconciles pytest-ledger.jsonl, pytest-phase-timings.json, pytest.log, and known-red lists
@@ -40,7 +40,7 @@ else
 fi
 
 pytest_cap="${BATCH_GATE_PYTEST_CAP:-7200}"
-workers_raw="${BATCH_GATE_WORKERS:-1}"
+workers_raw="${BATCH_GATE_WORKERS:-auto}"
 subset_raw="${BATCH_GATE_TEST_SUBSET:-}"
 subset_args=()
 if [ -n "$subset_raw" ]; then

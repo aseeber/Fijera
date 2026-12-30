@@ -39,6 +39,7 @@ from pyfiji.ij1 import (
     blitter as _ij1_blitter,
     byte_processor as _ij1_bp,
     color_processor as _ij1_cp,
+    convolver as _ij1_convolver,
     flood_filler as _ij1_ff,
     image_converter as _ij1_ic,
     image_plus as _ij1_imp,
@@ -156,8 +157,16 @@ class ImageProcessor(_Wrapper):
         self._min_threshold = _ij1_imp.NO_THRESHOLD
         self._max_threshold = _ij1_imp.NO_THRESHOLD
         self._value: float | None = None
+        self._bg_value: float | None = None
+        self._snapshot: np.ndarray | None = None
         self._interpolation = _ij1_iproc.NONE
         self._line_width = 1
+        self._cursor_x = 0
+        self._cursor_y = 0
+        self._font_size = 12
+        self._font_style = "PLAIN"
+        self._antialiased_text = False
+        self._justification = _ij1_iproc.LEFT_JUSTIFY
 
     # -------------------------------------------------------------- plumbing
     def _apply(self, plane) -> None:
@@ -194,10 +203,19 @@ class ImageProcessor(_Wrapper):
             return self._roi
         return (0, 0, self._inner.width, self._inner.height)
 
+    def _live_threshold(self) -> tuple[float, float]:
+        imp = unwrap(self._imp)
+        if imp is not None:
+            if imp.is_threshold():
+                return float(imp.min_threshold), float(imp.max_threshold)
+            return float(_ij1_imp.NO_THRESHOLD), float(_ij1_imp.NO_THRESHOLD)
+        return float(self._min_threshold), float(self._max_threshold)
+
     def _threshold_pair(self):
-        if self._min_threshold == _ij1_imp.NO_THRESHOLD:
+        lo, hi = self._live_threshold()
+        if lo == _ij1_imp.NO_THRESHOLD:
             return None
-        return (float(self._min_threshold), float(self._max_threshold))
+        return (lo, hi)
 
     # ---------------------------------------------------- geometry and pixels
     def getWidth(self) -> int:
@@ -273,9 +291,17 @@ class ImageProcessor(_Wrapper):
     def getf(self, x, y=None) -> float:
         """`getf(int,int)`/`getf(int)` — the sample as a float, no calibration."""
         x, y = self._xy(x, y)
-        if self._inner.image_type == _ij1_imp.COLOR_RGB:
-            return self.getPixelValue(x, y)
-        return float(self._inner.pixels[y, x])
+        inner = self._inner
+        if inner.image_type == _ij1_imp.COLOR_RGB:
+            if not (0 <= x < inner.width and 0 <= y < inner.height):
+                return 0.0
+            packed = int(inner.pixels[y, x])
+            r = (packed & 0xFF0000) >> 16
+            g = (packed & 0xFF00) >> 8
+            b = packed & 0xFF
+            third = 1.0 / 3.0
+            return float(np.float32(r * third + g * third + b * third))
+        return float(inner.pixels[y, x])
 
     def setf(self, x, y, value=None) -> None:
         """`setf(int,int,float)`/`setf(int,float)`."""
@@ -289,9 +315,24 @@ class ImageProcessor(_Wrapper):
     def getPixelValue(self, x, y) -> float:
         """`getPixelValue(int,int)` — the **calibrated** value, 0 outside the image."""
         x, y = int(x), int(y)
-        if not self._inside(x, y):
+        inner = self._inner
+        if not (0 <= x < inner.width and 0 <= y < inner.height):
             return 0.0
-        return float(_ij1_iproc.pixel_values(self._inner)[y, x])
+        img_type = inner.image_type
+        val = inner.pixels[y, x]
+        if img_type == _ij1_imp.COLOR_RGB:
+            packed = int(val)
+            r = (packed & 0xFF0000) >> 16
+            g = (packed & 0xFF00) >> 8
+            b = packed & 0xFF
+            third = 1.0 / 3.0
+            return float(np.float32(r * third + g * third + b * third))
+        if img_type == _ij1_imp.GRAY32:
+            return float(np.float32(val))
+        c_table = inner.c_table
+        if c_table is None:
+            return float(np.float32(val))
+        return float(np.float32(c_table[int(val)]))
 
     def putPixelValue(self, x, y, value) -> None:
         """`putPixelValue(int,int,double)` — rounds and clamps on the integer types."""
@@ -307,6 +348,128 @@ class ImageProcessor(_Wrapper):
         hi = _ij1_iproc.max_value(self._inner.image_type)
         self._inner.pixels[y, x] = int(min(max(float(value) + 0.5, 0.0), hi))
 
+    def getNChannels(self) -> int:
+        """``getNChannels()`` — 3 for RGB, 1 for grayscale/indexed."""
+        return int(_ij1_iproc.get_n_channels(self._inner))
+
+    def getSliceNumber(self) -> int:
+        """1-based slice index if attached to an ``ImagePlus``, else 1."""
+        return 1 if self._slice_index is None else int(self._slice_index)
+
+    def minValue(self) -> float:
+        """Lowest representable value for this processor's pixel type."""
+        if self._inner.image_type == _ij1_imp.GRAY32:
+            return -3.4028235e38
+        return 0.0
+
+    def maxValue(self) -> float:
+        """Highest representable value for this processor's pixel type."""
+        return float(_ij1_iproc.max_value(self._inner.image_type))
+
+    def snapshot(self) -> None:
+        """``snapshot()`` — store an undo copy of the pixels on this processor."""
+        _, snap = _ij1_iproc.snapshot(self._inner)
+        self._snapshot = snap
+
+    def reset(self, mask: Any = None) -> None:
+        """``reset()`` or ``reset(ImageProcessor mask)`` — restore snapshot pixels."""
+        if self._snapshot is None:
+            return
+        if mask is None:
+            self._apply(_ij1_iproc.reset(self._inner, self._snapshot))
+            return
+        inner_mask = unwrap(mask)
+        mask_arr = np.asarray(getattr(inner_mask, "pixels", inner_mask))
+        rx, ry, rw, rh = self._fill_rect()
+        out = self._inner.pixels.copy()
+        sub_snap = self._snapshot[ry : ry + rh, rx : rx + rw]
+        sub_out = out[ry : ry + rh, rx : rx + rw]
+        mh = min(rh, mask_arr.shape[0])
+        mw = min(rw, mask_arr.shape[1])
+        keep = mask_arr[:mh, :mw] == 0
+        sub_out[:mh, :mw] = np.where(keep, sub_snap[:mh, :mw], sub_out[:mh, :mw])
+        self._apply(self._inner.like(out))
+
+    def getPixelsCopy(self) -> np.ndarray:
+        """Return a flat copy of the snapshot if present, else a flat copy of current pixels."""
+        src = self._snapshot if self._snapshot is not None else self._inner.pixels
+        return src.reshape(-1).copy()
+
+    def getCalibrationTable(self):
+        return self._inner.c_table
+
+    def setCalibrationTable(self, cTable: Any) -> None:
+        table = None if cTable is None else np.asarray(cTable, dtype=np.float32)
+        self._inner = _ij1_iproc.Plane(
+            self._inner.pixels,
+            self._inner.image_type,
+            self._inner.dmin,
+            self._inner.dmax,
+            self._inner.palette,
+            c_table=table,
+        )
+
+    def getLine(self, x1: float, y1: float, x2: float, y2: float, interpolate: bool = False) -> np.ndarray:
+        """``getLine(double,double,double,double)`` — pixel samples along a line."""
+        return _ij1_iproc.get_line(
+            self._inner, float(x1), float(y1), float(x2), float(y2), interpolate=bool(interpolate)
+        )
+
+    def getRow(self, x: int, y: int, data: Any, length: int) -> None:
+        """``getRow(int,int,int[],int)`` — read ``length`` pixels into ``data``."""
+        xi, yi, n = int(x), int(y), int(length)
+        for i in range(n):
+            data[i] = self.getPixel(xi + i, yi)
+
+    def putRow(self, x: int, y: int, data: Any, length: int) -> None:
+        """``putRow(int,int,int[],int)`` — write ``length`` pixels from ``data``."""
+        xi, yi, n = int(x), int(y), int(length)
+        for i in range(n):
+            self.putPixel(xi + i, yi, data[i])
+
+    def getColumn(self, x: int, y: int, data: Any = None, length: int | None = None):
+        """``getColumn(int,int,int[],int)`` — read ``length`` pixels vertically."""
+        xi, yi = int(x), int(y)
+        n = (self._inner.height - yi) if length is None else int(length)
+        if data is None:
+            return [self.getPixel(xi, yi + i) for i in range(n)]
+        for i in range(n):
+            data[i] = self.getPixel(xi, yi + i)
+        return data
+
+    def putColumn(self, x: int, y: int, data: Any, length: int | None = None) -> None:
+        """``putColumn(int,int,int[],int)`` — write ``length`` pixels vertically."""
+        n = len(data) if length is None else int(length)
+        self._apply(_ij1_iproc.put_column(self._inner, int(x), int(y), data, n))
+
+    def getIntArray(self) -> list[list[int]]:
+        """``getIntArray()`` — IJ1 ``[x][y]`` nested list of int pixel values."""
+        w, h = self._inner.width, self._inner.height
+        return [[int(self.get(x, y)) for y in range(h)] for x in range(w)]
+
+    def setIntArray(self, a: Any) -> None:
+        """``setIntArray(int[][])`` — write IJ1 ``[x][y]`` 2-D array."""
+        w = min(self._inner.width, len(a))
+        for x in range(w):
+            col = a[x]
+            h = min(self._inner.height, len(col))
+            for y in range(h):
+                self.set(x, y, int(col[y]))
+
+    def getFloatArray(self) -> list[list[float]]:
+        """``getFloatArray()`` — IJ1 ``[x][y]`` nested list of float pixel values."""
+        w, h = self._inner.width, self._inner.height
+        return [[float(self.getf(x, y)) for y in range(h)] for x in range(w)]
+
+    def setFloatArray(self, a: Any) -> None:
+        """``setFloatArray(float[][])`` — write IJ1 ``[x][y]`` 2-D float array."""
+        w = min(self._inner.width, len(a))
+        for x in range(w):
+            col = a[x]
+            h = min(self._inner.height, len(col))
+            for y in range(h):
+                self.setf(x, y, float(col[y]))
+
     def getInterpolatedPixel(self, x, y) -> float:
         """`getInterpolatedPixel(double,double)` — bilinear, uncalibrated."""
         xs = np.array([float(x)], dtype=np.float64)
@@ -318,6 +481,25 @@ class ImageProcessor(_Wrapper):
         xs = np.array([float(x)], dtype=np.float64)
         ys = np.array([float(y)], dtype=np.float64)
         return float(_ij1_iproc.get_interpolated_value(self._inner, xs, ys)[0])
+
+    def getPixelInterpolated(self, x: float, y: float) -> float:
+        """``getPixelInterpolated(double,double)`` — using current interpolation method."""
+        xs = np.array([float(x)], dtype=np.float64)
+        ys = np.array([float(y)], dtype=np.float64)
+        bg = float(_ij1_iproc.background_value(self._inner, self._bg_value))
+        return float(_ij1_iproc.get_pixel_interpolated(self._inner, xs, ys, self._interpolation, bg)[0])
+
+    def getBilinearInterpolatedPixel(self, x: float, y: float) -> float:
+        xs = np.array([float(x)], dtype=np.float64)
+        ys = np.array([float(y)], dtype=np.float64)
+        bg = float(_ij1_iproc.background_value(self._inner, self._bg_value))
+        return float(_ij1_iproc.get_bilinear_interpolated_pixel(self._inner, xs, ys, bg)[0])
+
+    def getBicubicInterpolatedPixel(self, x: float, y: float) -> float:
+        xs = np.array([float(x)], dtype=np.float64)
+        ys = np.array([float(y)], dtype=np.float64)
+        bg = float(_ij1_iproc.background_value(self._inner, self._bg_value))
+        return float(_ij1_iproc.get_bicubic_interpolated_pixel(self._inner, xs, ys, bg)[0])
 
     def setInterpolationMethod(self, method: int) -> None:
         """`setInterpolationMethod(int)`, ImageProcessor.java:2277-2282."""
@@ -383,13 +565,13 @@ class ImageProcessor(_Wrapper):
             imp.reset_threshold()
 
     def getMinThreshold(self) -> float:
-        return float(self._min_threshold)
+        return self._live_threshold()[0]
 
     def getMaxThreshold(self) -> float:
-        return float(self._max_threshold)
+        return self._live_threshold()[1]
 
     def isThreshold(self) -> bool:
-        return self._min_threshold != _ij1_imp.NO_THRESHOLD
+        return self._live_threshold()[0] != _ij1_imp.NO_THRESHOLD
 
     def setAutoThreshold(
         self,
@@ -440,7 +622,8 @@ class ImageProcessor(_Wrapper):
             raise ValueError("Non-RGB image required")
         arr = self._inner.pixels.reshape(1, 1, 1, self._inner.height, self._inner.width)
         tmp = _ij1_imp.ImagePlus("", _ij1_imp.ArrayPlanes(arr), image_type=self._inner.image_type)
-        tmp.set_threshold(self._min_threshold, self._max_threshold, self.NO_LUT_UPDATE)
+        lo_t, hi_t = self._live_threshold()
+        tmp.set_threshold(lo_t, hi_t, self.NO_LUT_UPDATE)
         plane = _ij1_thresholder.Thresholder.create_mask(tmp)
         return ByteProcessor(plane)
 
@@ -565,6 +748,29 @@ class ImageProcessor(_Wrapper):
         """`findEdges()` — `filter(FIND_EDGES)`, the Sobel pair."""
         self._apply(_ij1_iproc.find_edges(self._inner, self._roi))
 
+    def convolve(self, kernel: Any, kernelWidth: int, kernelHeight: int) -> None:
+        """``convolve(float[],int,int)`` — delegates to ``ij.plugin.filter.Convolver``."""
+        self.snapshot()
+        conv = _ij1_convolver.Convolver()
+        result = conv.convolve(
+            self._inner,
+            np.asarray(kernel, dtype=np.float32).reshape(-1),
+            int(kernelWidth),
+            int(kernelHeight),
+            roi=self._roi,
+            snapshot=self._snapshot,
+        )
+        if isinstance(result, tuple):
+            plane, _ok = result
+        else:
+            plane = result
+        if plane is not None:
+            self._apply(plane)
+
+    def convolve3x3(self, kernel: Any) -> None:
+        """``convolve3x3(int[])`` — 3x3 integer kernel convolution."""
+        self._apply(_ij1_iproc.convolve3x3(self._inner, kernel, self._roi))
+
     def blurGaussian(self, sigma) -> None:
         """`blurGaussian(double)`, ImageProcessor.java:2196-2201 — via `GaussianBlur`."""
         self._apply(_ij1_iproc.blur_gaussian(self._inner, float(sigma)))
@@ -637,7 +843,66 @@ class ImageProcessor(_Wrapper):
 
     def setBackgroundValue(self, value) -> None:
         """`setBackgroundValue(double)`, ImageProcessor.java:2966 — ByteProcessor only."""
+        self._bg_value = float(value)
         _ij1_iproc.set_background_value(self._inner, float(value))
+
+    def getBackgroundValue(self) -> float:
+        return float(_ij1_iproc.background_value(self._inner, self._bg_value))
+
+    def setBackgroundColor(self, color: Any) -> None:
+        val = float(_ij1_iproc.set_background_color(self._inner, coerce_color(color)))
+        self._bg_value = val
+
+    def getForegroundValue(self) -> float:
+        return float(_ij1_iproc.foreground_value(self._inner))
+
+    def moveTo(self, x: int, y: int) -> None:
+        self._cursor_x = int(x)
+        self._cursor_y = int(y)
+
+    def lineTo(self, x: int, y: int) -> None:
+        nx, ny = int(x), int(y)
+        self.drawLine(self._cursor_x, self._cursor_y, nx, ny)
+        self._cursor_x = nx
+        self._cursor_y = ny
+
+    def drawPolygon(self, p: Any) -> None:
+        """``drawPolygon(Polygon)`` — stroke polygon outline."""
+        xs = p.xpoints[: p.npoints] if hasattr(p, "xpoints") else p[0]
+        ys = p.ypoints[: p.npoints] if hasattr(p, "ypoints") else p[1]
+        self._apply(_ij1_iproc.draw_polygon(self._inner, xs, ys, self._current_value(), self._line_width))
+
+    def fillPolygon(self, p: Any) -> None:
+        """``fillPolygon(Polygon)`` — fill polygon interior."""
+        xs = p.xpoints[: p.npoints] if hasattr(p, "xpoints") else p[0]
+        ys = p.ypoints[: p.npoints] if hasattr(p, "ypoints") else p[1]
+        self._apply(_ij1_iproc.fill_polygon(self._inner, xs, ys, self._current_value()))
+
+    def setAntialiasedText(self, antialiasedText: bool) -> None:
+        self._antialiased_text = bool(antialiasedText)
+
+    def setJustification(self, justification: int) -> None:
+        self._justification = int(justification)
+
+    def setFont(self, font: Any) -> None:
+        if isinstance(font, tuple) and len(font) >= 3:
+            self._font_style = str(font[1])
+            self._font_size = int(font[2])
+        elif hasattr(font, "size"):
+            self._font_size = int(font.size)
+            if hasattr(font, "style"):
+                self._font_style = str(font.style)
+
+    def getStringWidth(self, s: str) -> int:
+        return int(
+            _ij1_iproc.get_string_width(
+                self._inner,
+                str(s),
+                self._font_size,
+                self._font_style,
+                antialiased=self._antialiased_text,
+            )
+        )
 
     def fill(self, roi=None) -> None:
         """`fill()` (`:1718-1720`) and `fill(ImageProcessor mask)`/`fill(Roi)`."""
@@ -796,6 +1061,29 @@ class ImageProcessor(_Wrapper):
         """`convertToRGB()` — `doScaling` is hard-coded **true**, through the drawn image."""
         return wrap_processor(_ij1_iproc.convert_to_rgb(self._inner))
 
+    def createProcessor(self, width: int, height: int):
+        """``createProcessor(int,int)`` — allocate a blank processor of the same type."""
+        cls = _PROCESSOR_FOR.get(self._inner.image_type, ByteProcessor)
+        return cls(int(width), int(height))
+
+    def convertToByteProcessor(self, scale: bool = True):
+        """``convertToByteProcessor(boolean)`` — duplicate or convert to ``ByteProcessor``."""
+        if self._inner.image_type in (_ij1_imp.GRAY8, _ij1_imp.COLOR_256):
+            return self.duplicate()
+        return self.convertToByte(scale)
+
+    def convertToShortProcessor(self, scale: bool = True):
+        """``convertToShortProcessor(boolean)`` — duplicate or convert to ``ShortProcessor``."""
+        if self._inner.image_type == _ij1_imp.GRAY16:
+            return self.duplicate()
+        return self.convertToShort(scale)
+
+    def convertToColorProcessor(self):
+        """``convertToColorProcessor()`` — duplicate or convert to ``ColorProcessor``."""
+        if self._inner.image_type == _ij1_imp.COLOR_RGB:
+            return self.duplicate()
+        return self.convertToRGB()
+
     def convertToFloatProcessor(self):
         """`convertToFloatProcessor()`, `:2546-2552` — duplicate-or-convert."""
         return wrap_processor(_ij1_iproc.convert_to_float_processor(self._inner))
@@ -921,9 +1209,43 @@ class ColorProcessor(ImageProcessor):
                             dtype=np.uint32)
         self._apply(self._inner.like(packed.reshape(self._inner.pixels.shape)))
 
+    def getPixel(self, x, y=None, iArray: Any = None):
+        """``getPixel(int,int)`` or ``getPixel(int,int,int[])`` returning ``[r, g, b]``."""
+        if iArray is not None:
+            xi, yi = int(x), int(y)
+            if not self._inside(xi, yi):
+                r = g = b = 0
+            else:
+                packed = int(self._inner.pixels[yi, xi])
+                r = (packed >> 16) & 0xFF
+                g = (packed >> 8) & 0xFF
+                b = packed & 0xFF
+            iArray[0] = r
+            iArray[1] = g
+            iArray[2] = b
+            return iArray
+        return super().getPixel(x, y)
+
+    def putPixel(self, x, y, value) -> None:
+        """``putPixel(int,int,int)`` or ``putPixel(int,int,int[])`` for RGB triples."""
+        if isinstance(value, (list, tuple, np.ndarray)) and len(value) == 3:
+            r, g, b = int(value[0]) & 0xFF, int(value[1]) & 0xFF, int(value[2]) & 0xFF
+            packed = (0xFF << 24) | (r << 16) | (g << 8) | b
+            super().putPixel(x, y, packed)
+            return
+        super().putPixel(x, y, value)
+
     def getBrightness(self):
         """`getBrightness()`, ColorProcessor.java:1234-1241 — a `FloatProcessor`."""
         return wrap_processor(_ij1_cp.get_brightness(self._inner))
+
+    def getHSB(self):
+        """``getHSB(byte[],byte[],byte[])`` — return ``(H, S, B)`` uint8 planes."""
+        return _ij1_cp.get_hsb(self._inner)
+
+    def isGrayscale(self) -> bool:
+        """``isGrayscale()`` — true when every pixel has R == G == B."""
+        return bool(_ij1_cp.is_grayscale(self._inner.pixels))
 
 
 _PROCESSOR_FOR = {

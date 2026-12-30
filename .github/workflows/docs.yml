@@ -7,11 +7,17 @@ on:
     paths:
       - "mkdocs.yml"
       - "docs/**"
+      - "src/pyfiji/api.py"
+      - "src/pyfiji/__main__.py"
+      - "src/fijera/**"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "mkdocs.yml"
       - "docs/**"
+      - "src/pyfiji/api.py"
+      - "src/pyfiji/__main__.py"
+      - "src/fijera/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 

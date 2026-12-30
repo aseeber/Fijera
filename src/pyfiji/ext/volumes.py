@@ -33,6 +33,12 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _duplicate_image_metadata,
+    unpack_rgb_luminance as _rgb_to_luminance,
+    unpack_rgb_uint8 as _unpack_rgb_stack,
+)
 from pyfiji.ext.readers import (
     _apply_channel_names,
     _coerce_pixel_array,
@@ -264,63 +270,6 @@ def _resolve_spacing(
     return (1.0, 1.0, 1.0)
 
 
-def _unpack_rgb_stack(arr: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` array `(..., H, W)` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(arr, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _rgb_to_luminance(arr: np.ndarray) -> np.ndarray:
-    """Convert `uint32` packed RGB array `(..., H, W)` to BT.601 float64 luminance."""
-    rgb = _unpack_rgb_stack(arr).astype(np.float64)
-    return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast numeric values back to `dtype` with rounding and clipping for integers."""
-    if dtype == np.dtype(bool):
-        return arr >= 0.5
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _duplicate_image_metadata(
-    src: ImagePlus,
-    dst: ImagePlus,
-    *,
-    preserve_slice_labels: bool = True,
-) -> None:
-    """Preserve calibration, LUTs, composite flags, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-    )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if preserve_slice_labels and src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
-
-
 def _build_output_image_plus(
     src: ImagePlus,
     out_arr: np.ndarray,
@@ -484,8 +433,7 @@ def resample_volume_3d(
             "Specify exactly one of scale_factors, output_shape, or target_spacing"
         )
 
-    is_imp = isinstance(volume, ImagePlus)
-    if is_imp:
+    if isinstance(volume, ImagePlus):
         nT, nZ, nC, h, w = volume.planes.shape
         if nZ == 0 or h == 0 or w == 0:
             raise ValueError(f"ImagePlus has empty spatial dimensions: {volume.planes.shape}")
@@ -523,7 +471,7 @@ def resample_volume_3d(
         out_shape = (oz, oy, ox)
         new_spacing = (tz, ty, tx)
 
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         return _resample_3d_array(
             arr, out_shape, order=interp_order, mode=border_mode, cval=fill_cval
         )
@@ -705,21 +653,21 @@ def _resolve_crosshair_value(vol: np.ndarray, *, is_rgb: bool) -> Any:
     if is_rgb:
         return np.uint32(0xFFFFFF00)
     if vol.dtype == np.dtype(bool):
-        vmin = bool(np.min(vol))
-        vmax = bool(np.max(vol))
-        return (not vmin) if vmin == vmax else True
+        bmin = bool(np.min(vol))
+        bmax = bool(np.max(vol))
+        return (not bmin) if bmin == bmax else True
     if vol.dtype == np.dtype(np.uint8):
-        vmin = int(np.min(vol))
-        vmax = int(np.max(vol))
-        return 0 if (vmin == 255 and vmax == 255) else 255
+        u_min = int(np.min(vol))
+        u_max = int(np.max(vol))
+        return 0 if (u_min == 255 and u_max == 255) else 255
     if np.issubdtype(vol.dtype, np.integer):
         info = np.iinfo(vol.dtype)
-        vmin = int(np.min(vol))
-        vmax = int(np.max(vol))
-        if vmax == vmin:
-            return 1 if vmin == 0 else 0
-        if vmax > 0:
-            return min(info.max, max(1, int(round(vmax * 1.25))))
+        i_min = int(np.min(vol))
+        i_max = int(np.max(vol))
+        if i_max == i_min:
+            return 1 if i_min == 0 else 0
+        if i_max > 0:
+            return min(info.max, max(1, int(round(i_max * 1.25))))
         return info.max
     vmin_f = float(np.min(vol))
     vmax_f = float(np.max(vol))
@@ -1043,9 +991,11 @@ def project_volume_3d(
 ) -> np.ndarray | ImagePlus:
     """3D angled volume rotation and ray projection around `axis` (`"x"`, `"y"`, or `"z"`)."""
     ang = _validate_float_scalar(angle_deg, "angle_deg")
-    if not isinstance(axis, str) or axis not in _VALID_AXES:
+    raw_axis: Any = axis
+    if not isinstance(raw_axis, str) or raw_axis not in _VALID_AXES:
         raise ValueError(f"axis must be one of {_VALID_AXES}; got {axis!r}")
-    if not isinstance(mode, str) or mode not in _VALID_PROJ_MODES:
+    raw_mode: Any = mode
+    if not isinstance(raw_mode, str) or raw_mode not in _VALID_PROJ_MODES:
         raise ValueError(f"mode must be one of {_VALID_PROJ_MODES}; got {mode!r}")
     interp_order = _validate_order(order)
     spacing = _resolve_spacing(volume, voxel_size)
@@ -1155,17 +1105,18 @@ def depth_coded_projection(
     mode: str = "max",
 ) -> np.ndarray | ImagePlus:
     """Create a Z-depth color-coded `(H, W, 3)` `uint8` RGB (or `COLOR_RGB` `ImagePlus`) projection."""
-    if not isinstance(colormap, str) or colormap not in _COLORMAP_STOPS:
+    raw_cmap: Any = colormap
+    if not isinstance(raw_cmap, str) or raw_cmap not in _COLORMAP_STOPS:
         raise ValueError(
             f"colormap must be one of {tuple(_COLORMAP_STOPS)}; got {colormap!r}"
         )
-    if not isinstance(mode, str) or mode not in _VALID_DEPTH_MODES:
+    raw_dmode: Any = mode
+    if not isinstance(raw_dmode, str) or raw_dmode not in _VALID_DEPTH_MODES:
         raise ValueError(
             f"mode must be one of {_VALID_DEPTH_MODES}; got {mode!r}"
         )
 
-    is_imp = isinstance(volume, ImagePlus)
-    if is_imp:
+    if isinstance(volume, ImagePlus):
         raw_vol, is_rgb = _extract_scalar_or_rgb_stack(volume)
         vol_f = _rgb_to_luminance(raw_vol) if is_rgb else raw_vol.astype(np.float64)
     else:
@@ -1252,7 +1203,7 @@ def depth_coded_projection(
         with np.errstate(invalid="ignore", over="ignore"):
             rgb_f = np.nan_to_num(rgb_f, nan=0.0, posinf=255.0, neginf=0.0)
             rgb_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         return rgb_u8
 
     packed = color_processor.pack_rgb(rgb_u8)
@@ -1318,14 +1269,15 @@ def reslice_oblique_3d(
     """Extract an arbitrary oblique 2D plane through `origin` perpendicular to `normal`."""
     orig = np.array(_validate_triplet_floats(origin, "origin"), dtype=np.float64)
     norm_t = _validate_triplet_floats(normal, "normal")
+    raw_os: Any = output_shape
     if (
-        isinstance(output_shape, (str, bytes))
-        or not hasattr(output_shape, "__len__")
-        or len(output_shape) != 2
+        isinstance(raw_os, (str, bytes))
+        or not hasattr(raw_os, "__len__")
+        or len(raw_os) != 2
     ):
         raise ValueError(f"output_shape must be a 2-element (H, W) tuple; got {output_shape!r}")
-    out_h = _validate_int_scalar(output_shape[0], "output_shape[0]", minimum=1)
-    out_w = _validate_int_scalar(output_shape[1], "output_shape[1]", minimum=1)
+    out_h = _validate_int_scalar(raw_os[0], "output_shape[0]", minimum=1)
+    out_w = _validate_int_scalar(raw_os[1], "output_shape[1]", minimum=1)
     step = _validate_float_scalar(spacing, "spacing", strictly_positive=True)
     interp_order = _validate_order(order)
     fill_cval = _validate_float_scalar(cval, "cval")
@@ -1340,8 +1292,7 @@ def reslice_oblique_3d(
     yc = orig[1] + rr * u_row[1] + cc * u_col[1]
     xc = orig[2] + rr * u_row[2] + cc * u_col[2]
 
-    is_imp = isinstance(volume, ImagePlus)
-    if not is_imp:
+    if not isinstance(volume, ImagePlus):
         arr = _validate_3d_array(volume)
         vals, _ = _sample_volume_points(
             arr.astype(np.float64, copy=False),
@@ -1987,49 +1938,55 @@ def merge_channels(
     title: str = "Merged",
 ) -> ImagePlus:
     """Merge single-channel `ImagePlus` or 2D/3D/4D arrays into a calibrated `CompositeImage`."""
-    if isinstance(channels, (str, bytes)) or not isinstance(channels, Sequence):
+    raw_channels: Any = channels
+    if isinstance(raw_channels, (str, bytes)) or not isinstance(raw_channels, Sequence):
         raise ValueError("channels must be a non-empty sequence of ImagePlus or arrays")
-    if len(channels) == 0:
+    if len(raw_channels) == 0:
         raise ValueError("channels must not be empty")
-    if not isinstance(mode, str) or mode.lower() not in _COMPOSITE_MODES:
+    raw_cmode: Any = mode
+    if not isinstance(raw_cmode, str) or raw_cmode.lower() not in _COMPOSITE_MODES:
         raise ValueError(
             f"mode must be one of {tuple(_COMPOSITE_MODES)}; got {mode!r}"
         )
-    cm_mode = _COMPOSITE_MODES[mode.lower()]
-    n_c = len(channels)
+    cm_mode = _COMPOSITE_MODES[raw_cmode.lower()]
+    n_c = len(raw_channels)
 
     if channel_names is not None:
-        if isinstance(channel_names, (str, bytes)) or not isinstance(channel_names, Sequence):
+        raw_cnames: Any = channel_names
+        if isinstance(raw_cnames, (str, bytes)) or not isinstance(raw_cnames, Sequence):
             raise ValueError("channel_names must be a sequence")
-        if len(channel_names) != n_c:
+        if len(raw_cnames) != n_c:
             raise ValueError(
-                f"channel_names has {len(channel_names)} entries; expected {n_c}"
+                f"channel_names has {len(raw_cnames)} entries; expected {n_c}"
             )
 
     parsed_colors: list[tuple[int, int, int]] | None = None
     if colors is not None:
-        if isinstance(colors, (str, bytes)) or not isinstance(colors, Sequence):
+        raw_colors: Any = colors
+        if isinstance(raw_colors, (str, bytes)) or not isinstance(raw_colors, Sequence):
             raise ValueError("colors must be a sequence of color specifications")
-        if len(colors) != n_c:
-            raise ValueError(f"colors has {len(colors)} entries; expected {n_c}")
-        parsed_colors = [_parse_color_rgb(spec) for spec in colors]
+        if len(raw_colors) != n_c:
+            raise ValueError(f"colors has {len(raw_colors)} entries; expected {n_c}")
+        parsed_colors = [_parse_color_rgb(spec) for spec in raw_colors]
 
     parsed_ranges: list[tuple[float, float]] | None = None
     if display_ranges is not None:
-        if isinstance(display_ranges, (str, bytes)) or not isinstance(display_ranges, Sequence):
+        raw_dranges: Any = display_ranges
+        if isinstance(raw_dranges, (str, bytes)) or not isinstance(raw_dranges, Sequence):
             raise ValueError("display_ranges must be a sequence of (min, max) pairs")
-        if len(display_ranges) != n_c:
+        if len(raw_dranges) != n_c:
             raise ValueError(
-                f"display_ranges has {len(display_ranges)} entries; expected {n_c}"
+                f"display_ranges has {len(raw_dranges)} entries; expected {n_c}"
             )
         parsed_ranges = []
-        for idx, rng in enumerate(display_ranges):
-            if isinstance(rng, (str, bytes)) or not hasattr(rng, "__len__") or len(rng) != 2:
+        for idx, rng in enumerate(raw_dranges):
+            raw_rng: Any = rng
+            if isinstance(raw_rng, (str, bytes)) or not hasattr(raw_rng, "__len__") or len(raw_rng) != 2:
                 raise ValueError(
                     f"display_ranges[{idx}] must be a (min, max) pair; got {rng!r}"
                 )
-            lo = _validate_float_scalar(rng[0], f"display_ranges[{idx}][0]")
-            hi = _validate_float_scalar(rng[1], f"display_ranges[{idx}][1]")
+            lo = _validate_float_scalar(raw_rng[0], f"display_ranges[{idx}][0]")
+            hi = _validate_float_scalar(raw_rng[1], f"display_ranges[{idx}][1]")
             if lo > hi:
                 raise ValueError(
                     f"display_ranges[{idx}] must satisfy lo <= hi; got ({lo}, {hi})"
@@ -2594,15 +2551,17 @@ def project_hyperstack(
 ) -> ImagePlus:
     """Project a 5D hyperstack along `'z'` or `'t'` across all `(C, remaining T/Z)`."""
     _require_image_plus(imp)
-    if not isinstance(axis, str) or axis.lower() not in ("z", "t"):
+    raw_ax: Any = axis
+    if not isinstance(raw_ax, str) or raw_ax.lower() not in ("z", "t"):
         raise ValueError(f"axis must be 'z' or 't'; got {axis!r}")
-    ax_lower = axis.lower()
+    ax_lower = raw_ax.lower()
 
-    if not isinstance(method, str) or method.lower() not in _HYPERSTACK_PROJ_METHODS:
+    raw_meth: Any = method
+    if not isinstance(raw_meth, str) or raw_meth.lower() not in _HYPERSTACK_PROJ_METHODS:
         raise ValueError(
             f"method must be one of {tuple(sorted(_HYPERSTACK_PROJ_METHODS))}; got {method!r}"
         )
-    meth_lower = method.lower()
+    meth_lower = raw_meth.lower()
 
     for b_name, b_val in (("start", start), ("stop", stop)):
         if b_val is not None and (
@@ -2774,11 +2733,12 @@ def _tile_blend_1d_weights(
 
 def _parse_tiled_out_path(out_path: str | os.PathLike[str]) -> tuple[pathlib.Path, str]:
     """Validate `out_path` and classify sink format as `'tiff'` or `'zarr'`."""
-    if isinstance(out_path, (bool, bytes)) or not isinstance(out_path, (str, os.PathLike)):
+    raw_in: Any = out_path
+    if isinstance(raw_in, (bool, bytes)) or not isinstance(raw_in, (str, os.PathLike)):
         raise TypeError(
             f"out_path must be a path-like string or Path; got {type(out_path).__name__}"
         )
-    raw = os.fspath(out_path)
+    raw = os.fspath(raw_in)
     if isinstance(raw, bytes) or not raw.strip():
         raise ValueError(f"out_path must be a non-empty file or directory path; got {out_path!r}")
     lower = raw.lower()
@@ -2969,6 +2929,11 @@ class _TiledPlaneSink:
         shape5d: tuple[int, int, int, int, int],
         is_rgb: bool,
         out_dtype: np.dtype | None,
+        zarr_format: int = 2,
+        pyramid_levels: int = 1,
+        downsample_mode: str = "mean",
+        chunks: tuple[int, ...] | None = None,
+        shards: tuple[int, ...] | None = None,
     ) -> None:
         self._out_path = out_path
         self._sink_kind = sink_kind
@@ -2976,6 +2941,11 @@ class _TiledPlaneSink:
         self._shape5d = shape5d
         self._is_rgb = is_rgb
         self._out_dtype = out_dtype
+        self._zarr_format = int(zarr_format)
+        self._pyramid_levels = int(pyramid_levels)
+        self._downsample_mode = str(downsample_mode)
+        self._zarr_chunks_req = chunks
+        self._zarr_shards_req = shards
         self._storage_dtype: np.dtype | None = None
         self._image_type: int | None = None
         self._meta_imp: ImagePlus | None = None
@@ -2988,7 +2958,13 @@ class _TiledPlaneSink:
         self._zarr_staged_path: pathlib.Path | None = None
         self._zarr_root: Any = None
         self._zarr_arr: Any = None
+        self._zarr_level_arrays: list[Any] = []
+        self._zarr_level_specs: list[tuple[int, int, int]] = []
         self._zarr_axes: list[str] = []
+        self._zarr_target_dtype: np.dtype | None = None
+        self._zarr_buf_z: int = 1
+        self._zarr_slab_key: tuple[int, int] | None = None
+        self._zarr_slab_bufs: dict[tuple[int, int], np.ndarray] = {}
         self._zarr_is_external: bool = False
         self._ch_mins: list[float] = []
         self._ch_maxs: list[float] = []
@@ -3102,7 +3078,7 @@ class _TiledPlaneSink:
             )
             return
 
-        # Zarr sink (OME-NGFF v0.4 / Zarr v2)
+        # Zarr sink (OME-NGFF v0.4 / Zarr v2 or OME-NGFF v0.5 / Zarr v3, optional pyramids & shards)
         import importlib
 
         from pyfiji.ext import zarr_writer
@@ -3110,7 +3086,17 @@ class _TiledPlaneSink:
         axes_names, base_shape = zarr_writer._resolve_axes(meta_imp)
         self._zarr_axes = axes_names
         target_dtype = zarr_writer._target_dtype_for_image_type(image_type, storage_dtype)
-        chunks = zarr_writer._default_chunks(base_shape, axes_names)
+        self._zarr_target_dtype = target_dtype
+        if self._zarr_chunks_req is not None:
+            zarr_writer._clamp_chunks(self._zarr_chunks_req, base_shape)
+        validated_shards = zarr_writer._validate_shards(
+            self._zarr_shards_req,
+            self._zarr_chunks_req,
+            base_shape,
+            self._zarr_format,
+        )
+        level_specs = zarr_writer._pyramid_level_shapes(h, w, self._pyramid_levels)
+        self._zarr_level_specs = level_specs
 
         self._zarr_staging_dir = pathlib.Path(
             tempfile.mkdtemp(dir=self._out_path.parent, prefix=zarr_writer._STAGING_PREFIX)
@@ -3119,33 +3105,92 @@ class _TiledPlaneSink:
 
         zarr_mod: Any = None
         try:
-            zarr_mod = importlib.import_module("zarr")
+            cand_mod = importlib.import_module("zarr")
         except ImportError:
-            zarr_mod = None
+            cand_mod = None
+        if (
+            cand_mod is not None
+            and validated_shards is None
+            and (self._zarr_format == 2 or zarr_writer._zarr_supports_v3(cand_mod))
+        ):
+            zarr_mod = cand_mod
 
+        dim_names = axes_names if self._zarr_format == 3 else None
+        self._zarr_level_arrays = []
+        lvl0_unit_shape: tuple[int, ...] | None = None
         if zarr_mod is not None:
             self._zarr_is_external = True
             self._zarr_root = zarr_writer._open_zarr_group(
-                zarr_mod, self._zarr_staged_path, overwrite=True, zarr_format=2
-            )
-            self._zarr_arr = zarr_writer._create_zarr_array(
-                self._zarr_root,
-                "0",
-                shape=base_shape,
-                dtype=target_dtype,
-                chunks=chunks,
+                zarr_mod,
+                self._zarr_staged_path,
                 overwrite=True,
+                zarr_format=self._zarr_format,
             )
+            for lvl, h_k, w_k in level_specs:
+                lvl_shape = tuple(
+                    h_k if ax == "y" else (w_k if ax == "x" else dim)
+                    for ax, dim in zip(axes_names, base_shape, strict=False)
+                )
+                lvl_chunks, _ = zarr_writer._resolve_level_chunks_and_shards(
+                    self._zarr_chunks_req, None, lvl_shape, axes_names
+                )
+                if lvl == 0:
+                    lvl0_unit_shape = lvl_chunks
+                arr_lvl = zarr_writer._create_zarr_array(
+                    self._zarr_root,
+                    str(lvl),
+                    shape=lvl_shape,
+                    dtype=target_dtype,
+                    chunks=lvl_chunks,
+                    overwrite=True,
+                    dimension_names=dim_names,
+                )
+                self._zarr_level_arrays.append(arr_lvl)
         else:
             self._zarr_is_external = False
-            self._zarr_root = zarr_writer._PureZarrGroup(self._zarr_staged_path, zarr_format=2)
-            self._zarr_arr = self._zarr_root.create_array(
-                "0",
-                shape=base_shape,
-                dtype=target_dtype,
-                chunks=chunks,
-                overwrite=True,
+            self._zarr_root = zarr_writer._PureZarrGroup(
+                self._zarr_staged_path, zarr_format=self._zarr_format
             )
+            for lvl, h_k, w_k in level_specs:
+                lvl_shape = tuple(
+                    h_k if ax == "y" else (w_k if ax == "x" else dim)
+                    for ax, dim in zip(axes_names, base_shape, strict=False)
+                )
+                lvl_chunks, lvl_shards = zarr_writer._resolve_level_chunks_and_shards(
+                    self._zarr_chunks_req, validated_shards, lvl_shape, axes_names
+                )
+                if lvl == 0:
+                    lvl0_unit_shape = lvl_shards if lvl_shards is not None else lvl_chunks
+                arr_lvl = self._zarr_root.create_array(
+                    str(lvl),
+                    shape=lvl_shape,
+                    dtype=target_dtype,
+                    chunks=lvl_chunks,
+                    shards=lvl_shards,
+                    overwrite=True,
+                    dimension_names=dim_names,
+                )
+                self._zarr_level_arrays.append(arr_lvl)
+        self._zarr_arr = self._zarr_level_arrays[0]
+        if "z" in axes_names and n_z > 1 and lvl0_unit_shape is not None:
+            z_ax = axes_names.index("z")
+            self._zarr_buf_z = max(1, min(n_z, int(lvl0_unit_shape[z_ax])))
+        else:
+            self._zarr_buf_z = 1
+
+    def _flush_zarr_slab(self) -> None:
+        if self._zarr_slab_key is None or not self._zarr_slab_bufs:
+            return
+        from pyfiji.ext import zarr_writer
+
+        t_key, z0 = self._zarr_slab_key
+        n_z = self._shape5d[1]
+        z1 = min(n_z, z0 + self._zarr_buf_z)
+        for (out_c, idx_lvl), slab in self._zarr_slab_bufs.items():
+            sl_idx = zarr_writer._slab_slice_index(self._zarr_axes, t_key, out_c, z0, z1)
+            self._zarr_level_arrays[idx_lvl][sl_idx] = slab
+        self._zarr_slab_bufs.clear()
+        self._zarr_slab_key = None
 
     def _tiled_write_plane(self, t: int, z: int, c: int, plane: np.ndarray) -> None:
         if self._storage_dtype is None or self._image_type is None:
@@ -3184,15 +3229,50 @@ class _TiledPlaneSink:
 
         from pyfiji.ext import zarr_writer
 
-        assert self._zarr_arr is not None
+        assert self._zarr_level_arrays
+        assert self._zarr_target_dtype is not None
         if self._image_type == COLOR_RGB:
             rgb = _unpack_rgb_view(coerced)
-            for sub in range(3):
-                idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c * 3 + sub, z)
-                self._zarr_arr[idx] = np.ascontiguousarray(rgb[..., sub])
+            sub_planes = [
+                (c * 3 + sub, np.ascontiguousarray(rgb[..., sub], dtype=self._zarr_target_dtype))
+                for sub in range(3)
+            ]
         else:
-            idx = zarr_writer._plane_slice_index(self._zarr_axes, t, c, z)
-            self._zarr_arr[idx] = coerced
+            sub_planes = [(c, np.ascontiguousarray(coerced, dtype=self._zarr_target_dtype))]
+
+        if self._zarr_buf_z > 1:
+            z0 = (z // self._zarr_buf_z) * self._zarr_buf_z
+            slab_key = (t, z0)
+            if self._zarr_slab_key is not None and self._zarr_slab_key != slab_key:
+                self._flush_zarr_slab()
+            self._zarr_slab_key = slab_key
+            n_z = self._shape5d[1]
+            slab_len = min(n_z, z0 + self._zarr_buf_z) - z0
+            dz = z - z0
+            for out_c, plane_2d in sub_planes:
+                cur_plane = plane_2d
+                for idx_lvl, (_, h_k, w_k) in enumerate(self._zarr_level_specs):
+                    buf_k = (out_c, idx_lvl)
+                    slab = self._zarr_slab_bufs.get(buf_k)
+                    if slab is None:
+                        slab = np.empty((slab_len, h_k, w_k), dtype=self._zarr_target_dtype)
+                        self._zarr_slab_bufs[buf_k] = slab
+                    slab[dz] = cur_plane
+                    if idx_lvl + 1 < len(self._zarr_level_specs):
+                        cur_plane = zarr_writer._downsample_2x_plane(
+                            cur_plane, self._downsample_mode
+                        )
+            return
+
+        for out_c, plane_2d in sub_planes:
+            cur_plane = plane_2d
+            for idx_lvl in range(len(self._zarr_level_arrays)):
+                idx = zarr_writer._plane_slice_index(self._zarr_axes, t, out_c, z)
+                self._zarr_level_arrays[idx_lvl][idx] = cur_plane
+                if idx_lvl + 1 < len(self._zarr_level_arrays):
+                    cur_plane = zarr_writer._downsample_2x_plane(
+                        cur_plane, self._downsample_mode
+                    )
 
     def _tiled_commit_and_open(self) -> ImagePlus:
         """Finalize the written file/store and reopen it lazily as a `VirtualStack`-backed `ImagePlus`."""
@@ -3210,6 +3290,7 @@ class _TiledPlaneSink:
 
         from pyfiji.ext import zarr_writer
 
+        self._flush_zarr_slab()
         assert self._meta_imp is not None
         assert self._zarr_staged_path is not None
         assert self._zarr_root is not None
@@ -3225,11 +3306,20 @@ class _TiledPlaneSink:
                     lut.min = self._ch_mins[c_i]
                     lut.max = self._ch_maxs[c_i]
         multiscale_meta, omero_meta = zarr_writer.build_ome_ngff_metadata(
-            self._meta_imp, levels=1, zarr_format=2
+            self._meta_imp,
+            levels=max(1, len(self._zarr_level_specs)),
+            zarr_format=self._zarr_format,
         )
         if self._zarr_is_external:
-            self._zarr_root.attrs["multiscales"] = [multiscale_meta]
-            self._zarr_root.attrs["omero"] = omero_meta
+            if self._zarr_format == 3:
+                self._zarr_root.attrs["ome"] = {
+                    "version": "0.5",
+                    "multiscales": [multiscale_meta],
+                    "omero": omero_meta,
+                }
+            else:
+                self._zarr_root.attrs["multiscales"] = [multiscale_meta]
+                self._zarr_root.attrs["omero"] = omero_meta
         else:
             self._zarr_root.finalize_metadata(multiscale_meta, omero_meta)
         zarr_writer._commit_staged_store(self._zarr_staged_path, self._out_path, overwrite=True)
@@ -3554,6 +3644,11 @@ def apply_tiled(
     blend: str = "crop",
     dtype: Any = None,
     out_path: str | os.PathLike[str] | None = None,
+    zarr_format: int = 2,
+    pyramid_levels: int = 1,
+    downsample_mode: str = "mean",
+    chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
 ) -> np.ndarray | ImagePlus:
     """Apply `fn(tile)` over overlapping 2D/3D tiles of a NumPy array or (virtual) `ImagePlus`.
 
@@ -3587,11 +3682,33 @@ def apply_tiled(
     """
     if not callable(fn):
         raise TypeError(f"fn must be callable; got {type(fn).__name__}")
-    if not isinstance(blend, str) or blend.lower() not in ("crop", "linear"):
+    raw_blend: Any = blend
+    if not isinstance(raw_blend, str) or raw_blend.lower() not in ("crop", "linear"):
         raise ValueError(f"blend must be 'crop' or 'linear'; got {blend!r}")
-    blend_mode = blend.lower()
+    blend_mode = raw_blend.lower()
     out_dtype = np.dtype(dtype) if dtype is not None else None
     parsed_out = _parse_tiled_out_path(out_path) if out_path is not None else None
+    from pyfiji.ext import zarr_writer as _zw
+
+    zarr_fmt = _zw._validate_zarr_format(zarr_format)
+    ds_mode = _zw._validate_downsample_mode(downsample_mode)
+    raw_pyr: Any = pyramid_levels
+    if (
+        isinstance(raw_pyr, (bool, np.bool_))
+        or not isinstance(raw_pyr, (int, np.integer))
+        or int(raw_pyr) < 1
+    ):
+        raise ValueError(f"pyramid_levels must be an integer >= 1; got {pyramid_levels!r}")
+    pyr_int = int(raw_pyr)
+    if shards is not None and zarr_fmt != 3:
+        raise ValueError(f"shards requires zarr_format=3 (OME-NGFF v0.5); got zarr_format={zarr_fmt}")
+    sink_zarr_kw: dict[str, Any] = {
+        "zarr_format": zarr_fmt,
+        "pyramid_levels": pyr_int,
+        "downsample_mode": ds_mode,
+        "chunks": chunks,
+        "shards": shards,
+    }
 
     if not isinstance(image, ImagePlus):
         arr = np.asarray(image)
@@ -3612,6 +3729,7 @@ def apply_tiled(
                 shape5d=(1, 1, 1, h, w),
                 is_rgb=False,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
             try:
                 res_2d = _apply_tiled_array(arr, fn, t_shape, o_shape, blend_mode, out_dtype)
@@ -3629,6 +3747,7 @@ def apply_tiled(
             shape5d=(1, n_z, 1, h, w),
             is_rgb=False,
             out_dtype=out_dtype,
+            **sink_zarr_kw,
         )
         try:
             _stream_tiled_3d_channels(
@@ -3654,13 +3773,17 @@ def apply_tiled(
     if h == 0 or w == 0 or n_z == 0 or n_t == 0 or n_c == 0:
         raise ValueError(f"ImagePlus has empty dimensions: {image.planes.shape}")
 
+    raw_ts: Any = tile_size
     is_3d_tiling = (
-        not isinstance(tile_size, (int, np.integer, bool, np.bool_))
-        and isinstance(tile_size, Sequence)
-        and not isinstance(tile_size, (str, bytes))
-        and len(tile_size) == 3
+        not isinstance(raw_ts, (int, np.integer, bool, np.bool_))
+        and isinstance(raw_ts, Sequence)
+        and not isinstance(raw_ts, (str, bytes))
+        and len(raw_ts) == 3
     )
     is_rgb = image.image_type == COLOR_RGB
+
+    def _mk_read_plane(t_idx: int) -> Callable[[int, int], np.ndarray]:
+        return lambda z_i, c_i: image.planes.plane(t_idx, z_i, c_i)
 
     if is_3d_tiling:
         t_shape_3d = _normalize_tile_spec(tile_size, 3, "tile_size", minimum=1)
@@ -3674,7 +3797,12 @@ def apply_tiled(
                 shape5d=(n_t, n_z, n_c, h, w),
                 is_rgb=is_rgb,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
+
+            def _mk_sink_emit(t_idx: int) -> Callable[[int, int, np.ndarray], None]:
+                return lambda z_i, c_i, p: sink._tiled_write_plane(t_idx, z_i, c_i, p)
+
             try:
                 for t_i in range(n_t):
                     _stream_tiled_3d_channels(
@@ -3683,10 +3811,8 @@ def apply_tiled(
                         h,
                         w,
                         is_rgb=is_rgb,
-                        read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
-                        emit_plane=lambda z_i, c_i, p, _t=t_i: sink._tiled_write_plane(
-                            _t, z_i, c_i, p
-                        ),
+                        read_plane=_mk_read_plane(t_i),
+                        emit_plane=_mk_sink_emit(t_i),
                         fn=fn,
                         tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
                         ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),
@@ -3712,6 +3838,9 @@ def apply_tiled(
             assert out_storage_dt is not None and out_type is not None
             out_planes[t_i, z_i, c_i] = _coerce_single_plane(plane_out, out_storage_dt, out_type)
 
+        def _mk_mem_emit(t_idx: int) -> Callable[[int, int, np.ndarray], None]:
+            return lambda z_i, c_i, p: _emit_in_memory(t_idx, z_i, c_i, p)
+
         for t_i in range(n_t):
             _stream_tiled_3d_channels(
                 n_z,
@@ -3719,8 +3848,8 @@ def apply_tiled(
                 h,
                 w,
                 is_rgb=is_rgb,
-                read_plane=lambda z_i, c_i, _t=t_i: image.planes.plane(_t, z_i, c_i),
-                emit_plane=lambda z_i, c_i, p, _t=t_i: _emit_in_memory(_t, z_i, c_i, p),
+                read_plane=_mk_read_plane(t_i),
+                emit_plane=_mk_mem_emit(t_i),
                 fn=fn,
                 tile_shape=(t_shape_3d[0], t_shape_3d[1], t_shape_3d[2]),
                 ov_shape=(o_shape_3d[0], o_shape_3d[1], o_shape_3d[2]),
@@ -3740,6 +3869,7 @@ def apply_tiled(
                 shape5d=(n_t, n_z, n_c, h, w),
                 is_rgb=is_rgb,
                 out_dtype=out_dtype,
+                **sink_zarr_kw,
             )
         out_planes = None
         out_storage_dt = None

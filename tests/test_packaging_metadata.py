@@ -49,7 +49,10 @@ def test_wheel_and_scripts_metadata() -> None:
 
     wheel = data["tool"]["hatch"]["build"]["targets"]["wheel"]
     assert wheel["packages"] == ["src/fijera", "src/pyfiji", "src/ij"]
-    assert wheel["force-include"] == {"licenses": "pyfiji/licenses"}
+    assert wheel["force-include"] == {
+        "licenses": "pyfiji/licenses",
+        "CITATION.cff": "pyfiji/CITATION.cff",
+    }
 
     for pkg in wheel["packages"]:
         assert (REPO_ROOT / pkg / "py.typed").is_file(), f"missing py.typed in {pkg}"

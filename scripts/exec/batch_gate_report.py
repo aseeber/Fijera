@@ -66,6 +66,48 @@ SHARD_PIDS = "pids.json"
 SHARD_PLAN = "plan.json"
 DEFAULT_IGNORE_TESTS = ("tests/test_launch_provenance.py",)
 
+#: Measured approximate wall-clock durations (seconds) for the heaviest non-Qt test files,
+#: used as LPT scheduling weights instead of raw file byte size so slow small-file suites
+#: (e.g. `test_macro_corpus.py`, `test_cli_tiers1_3.py`) do not pile onto the same shard.
+DEFAULT_SHARD_DURATION_WEIGHTS: dict[str, float] = {
+    "tests/test_surface_plotter.py": 110.0,
+    "tests/test_macro_corpus.py": 95.0,
+    "tests/test_batch_gate_w13.py": 65.0,
+    "tests/test_wave3_arch_ci.py": 55.0,
+    "tests/test_cli_tiers1_3.py": 45.0,
+    "tests/test_macro_language.py": 40.0,
+    "tests/test_mechanism_reach.py": 35.0,
+    "tests/test_join_keys.py": 30.0,
+    "tests/test_silent_arms.py": 28.0,
+    "tests/test_command_survey.py": 28.0,
+    "tests/test_macro_fork.py": 25.0,
+    "tests/test_v070_transpiler_parity.py": 25.0,
+    "tests/test_options_census.py": 22.0,
+    "tests/test_empty_cells.py": 22.0,
+    "tests/test_menus.py": 20.0,
+    "tests/test_prose_pins.py": 18.0,
+    "tests/test_static_writers.py": 18.0,
+    "tests/test_claim_audit.py": 18.0,
+    "tests/test_scale_perf_capabilities.py": 16.0,
+    "tests/test_rank_filters.py": 15.0,
+    "tests/test_z_projector.py": 15.0,
+    "tests/test_gaussian_blur.py": 15.0,
+    "tests/test_line_citations.py": 15.0,
+    "tests/test_port_barrier.py": 12.0,
+    "tests/test_results_table_reference.py": 12.0,
+    "tests/test_session_need.py": 12.0,
+    "tests/test_image_census.py": 12.0,
+    "tests/test_menu_census.py": 12.0,
+    "tests/test_write_census.py": 12.0,
+    "tests/test_window_census.py": 12.0,
+    "tests/test_macro_corpus_b36.py": 8.0,
+    "tests/test_macro_corpus_b37.py": 8.0,
+    "tests/test_macro_corpus_b38.py": 8.0,
+    "tests/test_macro_corpus_b39.py": 8.0,
+    "tests/test_macro_corpus_b40.py": 8.0,
+    "tests/test_macro_corpus_b41.py": 8.0,
+}
+
 #: Module prefixes whose import implies a test touches Qt (`QApplication`,
 #: `MainWindow`, `QClipboard`, native menu/font probes, or `pyfiji.ui`).
 _QT_IMPORT_PREFIXES = (
@@ -966,6 +1008,23 @@ def partition_test_files(
     return qt_files, non_qt_files
 
 
+def load_duration_weights_from_ledger(ledger_path: pathlib.Path) -> dict[str, float]:
+    """Aggregate per-file wall-clock durations (seconds) from a prior `pytest-ledger.jsonl`."""
+    totals: dict[str, float] = {}
+    info = read_ledger(ledger_path)
+    for event in info["events"]:
+        if event.get("event") != "report":
+            continue
+        nodeid = normalize_nodeid(str(event.get("nodeid", "")))
+        if not nodeid:
+            continue
+        rel = nodeid.split("::", 1)[0]
+        dur = event.get("duration")
+        if isinstance(dur, (int, float)) and dur > 0:
+            totals[rel] = totals.get(rel, 0.0) + float(dur)
+    return {k: round(v, 4) for k, v in totals.items()}
+
+
 def balance_non_qt_shards(
     non_qt_files: Sequence[str],
     workers: int,
@@ -973,7 +1032,12 @@ def balance_non_qt_shards(
     root: pathlib.Path | None = None,
     weights: Mapping[str, float] | None = None,
 ) -> list[list[str]]:
-    """Deterministically LPT-balance ``non_qt_files`` across up to ``workers`` shards."""
+    """Deterministically LPT-balance ``non_qt_files`` across up to ``workers`` shards.
+
+    Uses explicit ``weights`` (seconds) when given, otherwise measured duration weights in
+    :data:`DEFAULT_SHARD_DURATION_WEIGHTS`, falling back to a unit-consistent file-size
+    estimate (~20 KB/s, floor 0.05 s) so unmeasured files never dwarf real duration weights.
+    """
     if workers < 1:
         raise ValueError(f"workers must be >= 1, got {workers}")
     if not non_qt_files:
@@ -982,11 +1046,13 @@ def balance_non_qt_shards(
     def _weight(rel: str) -> float:
         if weights is not None and rel in weights:
             return max(0.0, float(weights[rel]))
+        if weights is None and rel in DEFAULT_SHARD_DURATION_WEIGHTS:
+            return DEFAULT_SHARD_DURATION_WEIGHTS[rel]
         if root is not None:
             try:
-                return float(max(1, (root / rel).stat().st_size))
+                return max(0.05, float((root / rel).stat().st_size) / 20_000.0)
             except OSError:
-                return 1.0
+                return 0.1
         return 1.0
 
     num_buckets = min(workers, len(non_qt_files))

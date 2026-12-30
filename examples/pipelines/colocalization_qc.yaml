@@ -1,0 +1,37 @@
+# Two-channel colocalization analysis and QC HTML report pipeline
+# Run via CLI:
+#   fijera --pipeline examples/pipelines/colocalization_qc.yaml \
+#          --set ch1_path=ch1.tif --set ch2_path=ch2.tif --set qc_html=qc_report.html
+name: colocalization_qc
+version: 1
+variables:
+  ch1_path: ch1.tif
+  ch2_path: ch2.tif
+  qc_html: qc_report.html
+  title: "Two-Channel Colocalization QC"
+
+steps:
+  - id: load_ch1
+    op: open
+    params:
+      path: ${ch1_path}
+      virtual: false
+  - id: load_ch2
+    op: open
+    params:
+      path: ${ch2_path}
+      virtual: false
+  - id: coloc
+    op: colocalize
+    inputs:
+      ch1: ${load_ch1}
+      ch2: ${load_ch2}
+  - id: report
+    op: export_qc_report
+    inputs:
+      images:
+        - ${load_ch1}
+        - ${load_ch2}
+    params:
+      path: ${qc_html}
+      title: ${title}

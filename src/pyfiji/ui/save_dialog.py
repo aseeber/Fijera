@@ -43,6 +43,7 @@ from __future__ import annotations
 import os
 import threading
 
+import shiboken6
 from PySide6.QtWidgets import QFileDialog
 
 from pyfiji.ij1 import save_dialog
@@ -127,7 +128,8 @@ def _save(payload):
     """
     title, directory, file_name, box = payload
     try:
-        path = run_save(_parent, title, directory, file_name)
+        parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+        path = run_save(parent, title, directory, file_name)
         if path:
             box["picked"] = split_picked(path)
     finally:

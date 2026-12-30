@@ -310,6 +310,7 @@ def test_ij_all_lists_the_new_top_level_names():
         "CompositeImage",
         "ImagePlus",
         "ImageStack",
+        "Macro",
         "Prefs",
         "VirtualStack",
         "WindowManager",

@@ -140,15 +140,8 @@ LABEL_SEED = "000000"
 
 
 def _dark_bar_color(rgb: tuple[int, int, int], spec: theme.ThemeSpec) -> QColor:
-    """Lift chromatic histogram bars toward white until they clear 3.0:1 on dark bg."""
-    bg = spec.hist_plot_bg
-    if theme.contrast_ratio(rgb, bg) >= 3.0:
-        return QColor(*rgb)
-    for step in range(1, 21):
-        lighter = tuple(round(c + (255 - c) * step / 20) for c in rgb)
-        if theme.contrast_ratio(lighter, bg) >= 3.0:
-            return QColor(*lighter)
-    return QColor(255, 255, 255)
+    """Lift chromatic histogram bars until they clear WCAG AA (4.5:1) on dark bg."""
+    return QColor(*theme.ensure_contrast(rgb, spec.hist_plot_bg, theme.TEXT_CONTRAST))
 
 
 class ThresholdPlot(QWidget):
@@ -384,17 +377,17 @@ class ThresholdPlot(QWidget):
             painter.end()
             return
         if self.mode == threshold_adjuster.OVER_UNDER:             # :1199
-            painter.setPen(QColor(0, 0, 255))                      # :1200, Color.blue
+            painter.setPen(QColor(*spec.hist_plot_under))          # :1200, Color.blue
             painter.drawRect(0, 0, self.lower_threshold, height + 1)   # :1201
             painter.drawRect(0, 1, self.lower_threshold, 1)        # :1202
-            painter.setPen(QColor(0, 255, 0))                      # :1203, Color.green
+            painter.setPen(QColor(*spec.hist_plot_over))           # :1203, Color.green
             painter.drawRect(self.upper_threshold + 2, 0,          # :1204
                              width - self.upper_threshold - 1, height + 1)
             painter.drawLine(self.upper_threshold + 2, 1, width + 1, 1)   # :1205
             painter.end()
             return                                                 # :1206
         if self.mode == threshold_adjuster.RED:                    # :1208-1209
-            painter.setPen(QColor(255, 0, 0))
+            painter.setPen(QColor(*spec.hist_plot_red))
         painter.drawRect(self.lower_threshold + 1, 0,              # :1210
                          self.upper_threshold - self.lower_threshold, height + 1)
         painter.drawLine(self.lower_threshold + 1, 1,              # :1211
@@ -468,6 +461,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
 
         scale = prefs.get(prefs.GUI_SCALE)                         # :1041
         self.plot = ThresholdPlot(scale, self)                     # :41
+        self.plot.setAccessibleName("Threshold histogram")
         self._build(scale)                                         # :104-268
         self.adjustSize()                                          # :272, pack()
         self._place()                                              # :273-277
@@ -531,6 +525,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
         choices = QHBoxLayout()                                    # :185
         self.method_choice = QComboBox()                           # :186
         self.method_choice.setFont(font)
+        self.method_choice.setAccessibleName("Threshold method")
         self.method_choice.addItems(list(threshold_adjuster.METHOD_NAMES))   # :187-188
         self.method_choice.setCurrentText(threshold_adjuster.method)         # :189
         self.method_choice.currentIndexChanged.connect(            # :190
@@ -539,6 +534,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
         choices.addWidget(self.method_choice)                      # :192
         self.mode_choice = QComboBox()                             # :193
         self.mode_choice.setFont(font)
+        self.mode_choice.setAccessibleName("Threshold display mode")
         self.mode_choice.addItems(list(threshold_adjuster.MODES))  # :194-195
         self.mode_choice.setCurrentIndex(threshold_adjuster.mode)  # :196
         self.mode_choice.currentIndexChanged.connect(              # :197
@@ -634,6 +630,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
         button, and the one a user takes without meaning to.
         """
         slider = QScrollBar(Qt.Horizontal)                         # :128, :158
+        slider.setAccessibleName(f"{which.capitalize()} threshold slider")
         slider.setRange(0, self.slider_range - 1)
         slider.setPageStep(1)                                      # visibleAmount = 1
         slider.setValue(initial)
@@ -644,6 +641,7 @@ class ThresholdAdjusterWindow(PlugInDialog):
             lambda value, w=which: self._adjustment_value_changed(w, value))
 
         label = QLineEdit(LABEL_SEED)                              # :150, :177
+        label.setAccessibleName(f"{which.capitalize()} threshold value")
         label.setFont(font)                                        # :151, :178
         metrics = label.fontMetrics()
         label.setFixedWidth(metrics.horizontalAdvance("0") * LABEL_COLUMNS

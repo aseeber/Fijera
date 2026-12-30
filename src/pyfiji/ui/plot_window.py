@@ -68,6 +68,7 @@ class PlotWindowWidget(QWidget):
         self.buttons: list[QPushButton] = []
 
         self.list_button = QPushButton(" List ", self)        # :228
+        self.list_button.setAccessibleName("List plot values")
         self.list_button.clicked.connect(
             lambda _checked=False: self._pressed(" List ")
         )
@@ -75,6 +76,7 @@ class PlotWindowWidget(QWidget):
         self.buttons.append(self.list_button)
 
         self.data_button = QPushButton("Data >>", self)       # :232
+        self.data_button.setAccessibleName("Plot data menu")
         self.data_menu = self._build_data_menu()              # :248
         self.data_menu.aboutToShow.connect(self._sync_menu_states)
         self.data_button.setMenu(self.data_menu)
@@ -82,6 +84,7 @@ class PlotWindowWidget(QWidget):
         self.buttons.append(self.data_button)
 
         self.more_button = QPushButton("More \u00bb", self)   # :235
+        self.more_button.setAccessibleName("More plot options")
         self.more_menu = self._build_more_menu()              # :249
         self.more_menu.aboutToShow.connect(self._sync_menu_states)
         self.more_button.setMenu(self.more_menu)
@@ -94,6 +97,7 @@ class PlotWindowWidget(QWidget):
             and getattr(self.window.plot, "plot_maker", None) is not None
         ):                                                    # :238-242
             self.live_button = QPushButton("Live", self)
+            self.live_button.setAccessibleName("Toggle live plot")
             self.live_button.clicked.connect(
                 lambda _checked=False: self._pressed("Live")
             )
@@ -224,7 +228,9 @@ class PlotWindowWidget(QWidget):
 
     def _update_live_button(self, active: bool) -> None:
         """`enableLivePlot:824-826` / `disableLivePlot:839-843` — bold + red when live."""
-        if self.live_button is None:
+        if not shiboken6.isValid(self):
+            return
+        if self.live_button is None or not shiboken6.isValid(self.live_button):
             return
         font = self.live_button.font()
         font.setBold(bool(active))
@@ -233,15 +239,16 @@ class PlotWindowWidget(QWidget):
         self._style_live_button(theme.current_theme())
 
     def _style_live_button(self, spec) -> None:
-        if self.live_button is not None:
+        if self.live_button is not None and shiboken6.isValid(self.live_button):
             self.live_button.setStyleSheet(
                 spec.live_active_css if self._live_active else spec.live_inactive_css)
 
     def _style_status_label(self, spec) -> None:
-        self.status_label.setStyleSheet(
-            f"background-color: rgb{spec.plot_status_bg}; "
-            f"color: rgb{spec.plot_status_fg}; padding: 0 4px;"
-        )
+        if self.status_label is not None and shiboken6.isValid(self.status_label):
+            self.status_label.setStyleSheet(
+                f"background-color: rgb{spec.plot_status_bg}; "
+                f"color: rgb{spec.plot_status_fg}; padding: 0 4px;"
+            )
 
     def apply_theme(self, spec) -> None:
         """Restyle the status label and the `Live` button."""
@@ -251,31 +258,35 @@ class PlotWindowWidget(QWidget):
         self._style_live_button(spec)
 
     def _set_status_text(self, text: str) -> None:
-        self.status_label.setText(text)
+        if shiboken6.isValid(self) and shiboken6.isValid(self.status_label):
+            self.status_label.setText(text)
 
     def show_status(self, text: str | None) -> None:
         """Set status text on the model and status label (`PlotWindow.showStatus:329-333`)."""
         self.window.show_status(text)
-        self.status_label.setText("" if text is None else str(text))
+        if shiboken6.isValid(self) and shiboken6.isValid(self.status_label):
+            self.status_label.setText("" if text is None else str(text))
 
     def update_coordinates(self, x: int, y: int) -> str:
         """Update coordinate readout for canvas pixel `(x, y)`."""
         text = self.window.mouse_moved(x, y)
-        self.status_label.setText(text)
+        if shiboken6.isValid(self) and shiboken6.isValid(self.status_label):
+            self.status_label.setText(text)
         return text
 
     def cleanup(self) -> None:
         """Disconnect signals and clear callbacks on the ij1 `PlotWindow`."""
         if self._signals_connected:
             self._signals_connected = False
-            try:
-                self.live_state_changed.disconnect(self._update_live_button)
-            except (RuntimeError, TypeError):
-                pass
-            try:
-                self.status_changed.disconnect(self._set_status_text)
-            except (RuntimeError, TypeError):
-                pass
+            if shiboken6.isValid(self):
+                try:
+                    self.live_state_changed.disconnect(self._update_live_button)
+                except (RuntimeError, TypeError):
+                    pass
+                try:
+                    self.status_changed.disconnect(self._set_status_text)
+                except (RuntimeError, TypeError):
+                    pass
         if self.window is not None:
             self.window.live_state_listener = None
             self.window.status_listener = None
@@ -320,12 +331,22 @@ class PlotWindow(ImageWindow):
         if panel is not None:
             panel.apply_theme(spec)
 
+    def closeEvent(self, event):
+        panel = getattr(self, "panel", None)
+        if panel is not None and shiboken6.isValid(panel):
+            panel.cleanup()
+        super().closeEvent(event)
+
     def close(self):
-        self.panel.cleanup()
+        panel = getattr(self, "panel", None)
+        if panel is not None and shiboken6.isValid(panel):
+            panel.cleanup()
         return super().close()
 
     def _dispose(self):
-        self.panel.cleanup()
+        panel = getattr(self, "panel", None)
+        if panel is not None and shiboken6.isValid(panel):
+            panel.cleanup()
         super()._dispose()
 
 

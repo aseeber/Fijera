@@ -19,14 +19,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _clone_image_metadata,
+    unpack_rgb_uint8 as _unpack_rgb_plane,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "PhasorResult",
@@ -159,51 +163,6 @@ def _extract_2d_or_single_plane(image: Any, name: str = "image") -> np.ndarray:
     return _extract_2d_array(image, name=name)
 
 
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(H, W)` `uint32` `0xFFRRGGBB` into `(H, W, 3)` `uint8`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast floating-point result cleanly to target `ImagePlus` pixel dtype."""
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _clone_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(replace(src._calibration))
-    elif src.calibration is not None:
-        dst.set_calibration(replace(src.calibration))
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    if src.luts:
-        dst.luts = [Lut(np.array(lut.palette), min=lut.min, max=lut.max) for lut in src.luts]
-        dst._color_model = Lut(
-            np.array(dst.luts[0].palette), min=dst.luts[0].min, max=dst.luts[0].max
-        )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key in src.props:
-        dst.set_prop(key, src.props[key])
-    props = src.get_properties()
-    if props is not None:
-        for key in props:
-            dst.set_property(key, props[key])
-
-
 def _transform_image_plus_2d(
     imp: ImagePlus,
     plane_fn: Any,
@@ -262,8 +221,8 @@ def _pad_for_fft(
     if pad_mode == "constant":
         padded = np.pad(arr, ((top, bottom), (left, right)), mode="constant", constant_values=0.0)
     else:
-        eff_y = "edge" if (pad_mode == "reflect" and h <= 1) else pad_mode
-        eff_x = "edge" if (pad_mode == "reflect" and w <= 1) else pad_mode
+        eff_y: Any = "edge" if (pad_mode == "reflect" and h <= 1) else pad_mode
+        eff_x: Any = "edge" if (pad_mode == "reflect" and w <= 1) else pad_mode
         if eff_y == eff_x:
             padded = np.pad(arr, ((top, bottom), (left, right)), mode=eff_y)
         else:
@@ -482,8 +441,8 @@ def _b3_smooth_2d(arr: np.ndarray, step: int) -> np.ndarray:
     """Separable 2D B3-spline smoothing with dilation `step` and reflect boundary padding."""
     h, w = arr.shape
     pad = 2 * step
-    mode_y = "edge" if h <= 1 else "reflect"
-    mode_x = "edge" if w <= 1 else "reflect"
+    mode_y: Any = "edge" if h <= 1 else "reflect"
+    mode_x: Any = "edge" if w <= 1 else "reflect"
 
     py = np.pad(arr, ((pad, pad), (0, 0)), mode=mode_y)
     tmp = (

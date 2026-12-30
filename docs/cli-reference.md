@@ -18,7 +18,7 @@ fijera --doctor MACRO [...] [--ijpath DIR] [--strict] [--json]
 fijera --doctor MACRO [...] --rewrite-bioformats [--in-place | -o PATH]
 fijera --to-python MACRO [-o PATH]
 fijera --check-plugins [--ijpath DIR] [--json]
-fijera --init-plugin NAME [--dir DIR]
+fijera --init-plugin NAME [--dir DIR] [--license SPDX]
 fijera --cite [bibtex|text]                           # print software citation (default: bibtex)
 fijera --batch [SCRIPT [ARG]] [--eval CODE|-] [--run CMD] [--set K=V] [--trace] [--strict] [--json]
 fijera --batch-folder DIR [options]                   # headless folder processing (--scene / --all-scenes)
@@ -32,7 +32,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | Flag | Description |
 | --- | --- |
 | `-V`, `--version` | Print `<brand> <version>` and exit. |
-| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, optional scientific package (`scipy`, `dask`, `xarray`, `anndata`, `h5py`), supported-extension, and plugin diagnostics. |
+| `--info` | Print display-free environment, Python, platform, Qt, theme, crash-log, codec, optional-format, optional scientific package (`scipy`, `dask`, `xarray`, `pandas`, `anndata`, `h5py`), supported-extension, and plugin diagnostics. |
 | `--list-plugins` | List discovered `<ijpath>/plugins/*/pyfiji.config` directory plugins and `fijera.plugins` / `pyfiji.plugins` entry-point plugins without executing them. |
 | `--list-steps` | List all declarative `--pipeline` built-in (and registered) step operations and exit (supports `--json`). |
 | `--inspect PATH` | Inspect metadata (format, shape, axes, dtype, dims, voxel size, channels, pyramid levels, OME-Zarr version, series, compression, endianness) for an image file or OME-Zarr store. Pair with `--qc-report PATH` for an HTML QC report. |
@@ -40,7 +40,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--doctor MACRO [...]` | Statically scan one or more `.ijm` macro files for literal `run(...)` and `open(...)` calls, dynamic calls, unported commands, and missing optional readers. Honors `--ijpath`, `--strict`, and `--rewrite-bioformats` (`--in-place` or `-o`/`--output`). |
 | `--to-python MACRO` | Transpile an `.ijm` macro file to Python (`from fijera import api`), writing to stdout or `-o`/`--output`. |
 | `--check-plugins` | Validate discovered `<ijpath>/plugins/*/pyfiji.config` and `entry_points` plugins against Fijera registries without mutating menus (supports `--ijpath` and `--json`). |
-| `--init-plugin NAME` | Scaffold a starter co-installable `fijera_<name>` plugin package (pair with `--dir DIR`). |
+| `--init-plugin NAME` | Scaffold a starter co-installable `fijera_<name>` plugin package (pair with `--dir DIR` and `--license SPDX`, defaulting to `MIT`). |
 | `--cite [bibtex\|text]` | Print a software citation generated from `CITATION.cff` (defaults to `bibtex` when no style argument is given). |
 
 ### Output & Strictness Modifiers
@@ -53,6 +53,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `-o`, `--output PATH` | `--convert`, `--to-python`, `--doctor --rewrite-bioformats` | Output file or store path (cannot be combined with `--in-place`). |
 | `--level N` | `--convert` | Select a multiscale pyramid resolution level (`>= 0`) when converting pyramidal formats or OME-Zarr stores. |
 | `--dir DIR` | `--init-plugin` | Parent directory in which to create the scaffolded plugin package. |
+| `--license SPDX` | `--init-plugin` | SPDX license identifier written into `pyproject.toml` and `LICENSE` (default: `MIT`). |
 | `--rewrite-bioformats` | `--doctor` | Rewrite `run("Bio-Formats Importer", ...)` calls to `open(...)` (pair with `--in-place` or `-o`/`--output`). |
 | `--in-place` | `--doctor --rewrite-bioformats` | Overwrite the input `.ijm` macro file in place when rewriting Bio-Formats calls. |
 
@@ -83,7 +84,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 
 ## Headless Folder Batch Processing (`--batch-folder`)
 
-`--batch-folder DIR` runs `--macro`, `--eval`, `--run`, or format conversion (`--output-format`) across matching files in `DIR` without Qt. It cannot be combined with `--batch` or `--pipeline`.
+`--batch-folder DIR` runs `--macro`, `--eval`, `--run`, `--pipeline`, or format conversion (`--output-format`) across matching files in `DIR` without Qt. It cannot be combined with `--batch`.
 
 | Flag | Description |
 | --- | --- |

@@ -25,7 +25,6 @@ from pyfiji.ij1 import (
     image_processor,
     plot as plot_mod,
     plot_window,
-    shortfall,
 )
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
 from pyfiji.ij1.window_manager import WindowManager
@@ -88,10 +87,12 @@ def test_draw_string_byte_blue_and_non_corner_refusal():
     )
     assert _sha8(out) == "dfcc5f84"
 
-    with pytest.raises(shortfall.NotTranscribed, match=r"text_blend.txt"):
-        image_processor.draw_string(
-            bp, "12", 20, 30, 12, "PLAIN", True, (128, 128, 128),
-        )
+    # Non-corner intermediate RGB inks now blend via OpenJDK 8u322 gamma=1.4 MUL8.
+    bp2 = image_processor.Plane(np.full((40, 160), 200, np.uint8), GRAY8, 0.0, 255.0, None)
+    mid, _ = image_processor.draw_string(
+        bp2, "12", 20, 30, 12, "PLAIN", True, (128, 128, 128),
+    )
+    assert np.any(mid.pixels < 200) and int(mid.pixels.min()) == 127
 
 
 @pytest.mark.parametrize("shape,expected", [

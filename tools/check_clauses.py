@@ -290,7 +290,9 @@ CLAUSE_DEBT = {
     # synthetic corpus is always under an absolute floor over the real tree, which is the
     # lesson `scijava_index` below records in the other direction.
     "prose_pins": 0,
-    "qt_origins": 2,
+    # 2 -> 0 in Wave 2A: pure offline findings() seam + synthetic-fault tests in test_qt_origins.py
+    # fire all 4 clauses (RED_ON_PURPOSE remains for #201 live-install expiry).
+    "qt_origins": 0,
     # 0 from the first run (#235). Its verdict KINDS -- OFF THE END, SITE, METHOD, REFUSAL and,
     # since #230, NO SUCH MEMBER -- share one append, so this proxy counts them as one clause
     # and cannot tell them apart; `tests/test_range_citations.py` plants a fault per kind and
@@ -625,15 +627,57 @@ def residue() -> dict[str, list[str]]:
             "seam_owed": owed, "no_test_first": [t for t in inline if t not in owed]}
 
 
-def heaviest_first(target: list[str]) -> list[str]:
-    """Submission order: biggest `test_<tool>.py` first, name ascending on ties, no file = 0.
+#: Measured approximate wall-clock durations (seconds) for the heaviest swept tool test
+#: modules so parallel `census()` dispatches true stragglers first rather than relying on
+#: test file byte size alone.
+TOOL_DURATION_WEIGHTS: dict[str, float] = {
+    "mechanism_reach": 38.0,
+    "join_keys": 30.0,
+    "silent_arms": 28.0,
+    "command_survey": 28.0,
+    "macro_fork": 25.0,
+    "empty_cells": 22.0,
+    "options_census": 22.0,
+    "prose_pins": 18.0,
+    "static_writers": 18.0,
+    "claim_audit": 18.0,
+    "line_citations": 15.0,
+    "port_barrier": 12.0,
+    "image_census": 12.0,
+    "menu_census": 12.0,
+    "write_census": 12.0,
+    "window_census": 12.0,
+    "qt_origins": 10.0,
+    "recorded_defaults": 8.0,
+    "cause_bounds": 7.0,
+    "session_witness": 6.0,
+    "bullet_citations": 6.0,
+    "clipboard_fidelity": 5.0,
+    "scijava_index": 5.0,
+    "settle_and_sweep": 5.0,
+    "unreset_channel": 5.0,
+    "outside_jvm": 5.0,
+    "stackwindow_survey": 4.0,
+}
+
+
+def heaviest_first(
+    target: list[str],
+    weights: dict[str, float] | None = None,
+) -> list[str]:
+    """Submission order: duration weight desc, then `test_<tool>.py` size desc, name asc.
 
     Only the order work is *handed out* in; `census` rebuilds the verdicts in `target` order.
     """
-    def size(tool: str) -> int:
+    wmap = TOOL_DURATION_WEIGHTS if weights is None else weights
+
+    def key(tool: str) -> tuple[float, int, str]:
+        dur = float(wmap.get(tool, 0.0))
         path = TESTS / f"test_{tool}.py"
-        return path.stat().st_size if path.exists() else 0
-    return sorted(target, key=lambda tool: (-size(tool), tool))
+        sz = path.stat().st_size if path.exists() else 0
+        return (-dur, -sz, tool)
+
+    return sorted(target, key=key)
 
 
 def census(tools: list[str] | None = None, workers: int | None = None) -> dict[str, dict]:

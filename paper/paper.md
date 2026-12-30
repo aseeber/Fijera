@@ -60,16 +60,19 @@ Fijera has two layers with a strict one-way import boundary.
 **Layer A** (`fijera.ij1`, plus an `ij` compatibility package) transcribes ImageJ
 `1.54p`. Each module cites the ImageJ source lines it transcribes. When execution
 reaches an unimplemented path, Fijera raises `NotTranscribed`. The package-wide census
-identified 83 refusing definitions (79 in `ij1/`), including 8 whole-body refusals and
-75 branch refusals.
+identifies 60 refusing definitions (58 in `ij1/`) across 398 modules and 9,990
+definitions, including 6 whole-body refusals and 54 branch refusals.
 
-**Layer B** (`fijera.ext`, `fijera.api`) holds Python-native extensions, among them 3D
-morphology, tracking, colocalisation, deconvolution, and OME-Zarr, NIfTI and MRC
-input/output. Each is built from published mathematics or by wrapping permissively
-licensed Python libraries, never by translating GPL plugin source. Layer B imports
-Layer A, never the reverse, and adds no invented menu rows on a bare install. The Qt
-interface is an optional extra (`fijera[gui]`), so the base package is display-free.
-`fijera.api` is a stable NumPy facade with zero-copy image views.
+**Layer B** (`fijera.ext`, `fijera.api`) holds 42 cleanroom Python bioimaging and format
+modules (247 public `fijera.api` exports), among them 3D segmentation and morphology,
+3D skeletonisation, tracking, colocalisation, deconvolution, single-molecule
+localisation, spatial-omics and napari bridges, and OME-TIFF, OME-Zarr (v0.4 and sharded
+v0.5), NIfTI, MRC, HDF5/Imaris, and vendor slide input/output. Each is built from
+published mathematics or by wrapping permissively licensed Python libraries, never by
+translating GPL plugin source. Layer B imports Layer A, never the reverse, and adds no
+invented menu rows on a bare install. The Qt interface is an optional extra
+(`fijera[gui]`), so the base package is display-free. `fijera.api` is a stable NumPy
+facade with zero-copy image views.
 
 `fijera.bench_core` generates synthetic images from fixed seeds and resets the runtime
 between cases. Macros declare which measurements to compare through `METRIC` records.
@@ -80,7 +83,7 @@ software and harness versions.
 
 ## Regression and workflow checks
 
-The repository's regression tests measure whether Fijera 0.5.0 meets the project's
+The repository's regression tests measure whether Fijera 0.7.0 meets the project's
 own expectations. Agreement with ImageJ requires a separate comparison.
 
 | Check | Passed | Command |
@@ -89,9 +92,10 @@ own expectations. Agreement with ImageJ requires a separate comparison.
 | Python scripts | 50/50 | `python benchmarks/python_script_corpus.py` |
 | Graded workflow steps | 248/249 | `python workflows/run.py --out-dir <tmp>` |
 
-Across ten workflows there were 0 wrong results, 0 errors and 1 deliberate refusal
-when opening a TIFF file with compression code 7. Of 252 steps, one required network
-access and two were ungraded, leaving 249 in the denominator.
+All 240 regression macros also pass strict output parity after macro-to-Python
+transpilation. Across ten workflows there were 0 wrong results, 0 errors and 1
+deliberate refusal when opening a TIFF file with compression code 7. Of 252 steps, one
+required network access and two were ungraded, leaving 249 in the denominator.
 
 ## Comparison with headless ImageJ
 
@@ -105,32 +109,35 @@ memory for headless execution. The harness confirmed that 3/3 fatal-error canari
 aborted before reporting a measurement, including a macro that called an unknown
 command; two additional diagnostic probes were also recorded.
 
-Portable CI checks 17 specifications (10 core and 7 additional portable cases) using
-three SHA-256-pinned jars, `ij-1.54p`, `ij1-patcher-1.2.6` and `javassist-3.30.2-GA`.
+Portable CI checks 148 specifications (10 core and 138 extended portable cases, with 4
+platform-specific exclusions kept separately) using three SHA-256-pinned jars,
+`ij-1.54p`, `ij1-patcher-1.2.6` and `javassist-3.30.2-GA`.
 The full local run adds unpinned jars from the local Fiji installation.
 
-In the full patched run, 111/240 macros classified as `MATCH_EXACT` (within tolerance
-`1e-3` absolute or relative). Both engines produced comparable measurements for 117
-macros—111 matches and 6 divergences (`DIVERGENCE_BUG`)—giving **111/117 (94.9%)**
+In the full patched run, 156/240 macros classified as `MATCH_EXACT` (within tolerance
+`1e-3` absolute or relative). Both engines produced comparable measurements for 162
+macros—156 matches and 6 divergences (`DIVERGENCE_BUG`)—giving **156/162 (96.3%)**
 agreement.
 For a JPEG with EXIF orientation 6, for example, Fijera reported a height of 48 pixels
 and ImageJ reported 32. A discrepancy alone does not establish which engine is at fault.
 
 Excluding 59 Fijera-only extensions (`NOT_ARBITRABLE_FIJERA_EXT`) sets an upper
-limit of 181 potentially comparable macros. Exact matches covered **111/181 (61.3%)**
-of this larger set, which includes 64 macros with no comparable results. Headless execution
-blocked 39 (`HEADLESS_STILL_BLOCKED`), 14 encountered other errors (`OTHER_ERROR`)
-and 11 involved Layer B or Fiji extensions (`LAYER_B_OR_FIJI_EXT`).
+limit of 181 potentially comparable macros. Exact matches covered **156/181 (86.2%)**
+of this larger set, which includes 19 macros with no comparable results. Headless
+execution blocked 1 (`HEADLESS_STILL_BLOCKED`), 5 encountered other errors
+(`OTHER_ERROR`) and 13 involved Layer B or Fiji extensions (`LAYER_B_OR_FIJI_EXT`).
 
 The full run uses `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out report.json`.
 
 ## Layer B and the Python API
 
-For Layer B, 12 independent analytical suites in `tests/test_layer_b_validation.py`
+For Layer B, 21 independent analytical suites in `tests/test_layer_b_validation.py`
 check results against closed-form solutions, brute-force calculations and mathematical
-invariants. For example, rescaling a nonconstant image by a positive factor should
+invariants, alongside zero-Qt contract and degenerate-input suites covering all 42/42
+Layer-B modules. For example, rescaling a nonconstant image by a positive factor should
 give a Pearson correlation of one with the original image. Separately, 22/22 display-free
-API benchmarks completed without skips (`python benchmarks/api_bench.py --suite all`).
+API benchmarks completed without skips (`python benchmarks/api_bench.py --suite all`),
+supplemented by opt-in extended and scale benchmark suites.
 
 # AI usage disclosure
 

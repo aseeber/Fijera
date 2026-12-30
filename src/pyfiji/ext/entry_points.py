@@ -28,6 +28,7 @@ import pathlib
 import sys
 import types
 from collections.abc import Iterable
+from typing import Any
 
 #: Config filename for directory-based entry-point plugins (matches `pyfiji.plugins.CONFIG_NAME`).
 _CONFIG_NAME = "pyfiji.config"
@@ -393,6 +394,7 @@ def _install_descriptor(ep_name: str, desc, menus) -> list[str]:
         _ij_log(f"<<Fijera: entry point {ep_name!r} descriptor {label!r} missing command>>")
         return []
 
+    factory: Any
     if isinstance(command, str):
         from pyfiji.ij1 import executer
 

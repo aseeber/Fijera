@@ -1,0 +1,40 @@
+# Cell nuclei segmentation and object quantification pipeline
+# Run via CLI:
+#   fijera --pipeline examples/pipelines/cell_segmentation_quantification.yaml \
+#          --set input_path=nuclei.tif --set report_path=nuclei_report.json
+name: cell_segmentation_quantification
+version: 1
+variables:
+  input_path: nuclei.tif
+  report_path: nuclei_report.json
+  min_distance: 4
+  sigma: 1.0
+  min_area: 8
+
+steps:
+  - id: load
+    op: open
+    params:
+      path: ${input_path}
+      virtual: false
+  - id: segment
+    op: api.segment_nuclei
+    inputs:
+      image: ${load}
+    params:
+      min_distance: ${min_distance}
+      sigma: ${sigma}
+      min_area: ${min_area}
+  - id: measure
+    op: api.measure_objects
+    inputs:
+      image: ${load}
+      labels: ${segment}
+  - id: export_report
+    op: api.export_report
+    inputs:
+      images: ${load}
+    params:
+      path: ${report_path}
+      extra:
+        objects: ${measure}

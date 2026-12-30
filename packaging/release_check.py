@@ -15,6 +15,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 from typing import Any
@@ -27,6 +28,10 @@ except ImportError:  # Python 3.10
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "src"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+CITATION_PATH = REPO_ROOT / "CITATION.cff"
+CONDA_META_PATH = REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml"
+NEXTFLOW_CONFIG_PATH = REPO_ROOT / "examples" / "hpc" / "nextflow.config"
+CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
 RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
@@ -41,6 +46,7 @@ REQUIRED_RELEASE_WORKFLOW_TOKENS = (
 
 REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
     "LICENSE",
+    "CITATION.cff",
     "licenses/NOTICE.md",
     "licenses/LGPL-3.0.txt",
     "licenses/GPL-3.0.txt",
@@ -151,8 +157,174 @@ def _load_build_onefolder() -> Any:
     return mod
 
 
+def _extract_nextflow_manifest_version(text: str) -> str | None:
+    """Extract ``manifest { version = '...' }`` or ``manifest.version = '...'`` from Nextflow config.
+
+    Quote- and comment-aware: ignores ``//`` and ``/* ... */`` comments outside string
+    literals, handles nested ``{ ... }`` closures inside ``manifest { ... }``, ignores
+    ``version = ...`` inside unrelated blocks (such as ``params { ... }``) or nested
+    sub-blocks, and requires matching quote delimiters.
+    """
+    n = len(text)
+    i = 0
+    depth = 0
+    manifest_depth: int | None = None
+    segments: list[tuple[bool, str]] = []
+    buf: list[str] = []
+    # Track last identifier token seen at depth 0 to detect `manifest {`
+    prev_ident = ""
+    prev_ident_at_top = False
+
+    def _flush(is_manifest: bool) -> None:
+        if buf:
+            segments.append((is_manifest, "".join(buf)))
+            buf.clear()
+
+    def _emit_to_active(ch: str) -> None:
+        if (manifest_depth is not None and depth == manifest_depth) or depth == 0:
+            buf.append(ch)
+
+    while i < n:
+        ch = text[i]
+
+        # Line comment: // ...
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+
+        # Block comment: /* ... */
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i < n and not (text[i] == "*" and i + 1 < n and text[i + 1] == "/"):
+                if text[i] == "\n":
+                    _emit_to_active("\n")
+                i += 1
+            i = min(n, i + 2)
+            _emit_to_active(" ")
+            continue
+
+        # String literals: ''', """, ', "
+        if ch in ("'", '"'):
+            triple = text[i : i + 3] == ch * 3
+            quote = ch * 3 if triple else ch
+            start = i
+            i += len(quote)
+            while i < n:
+                if not triple and text[i] in ("\r", "\n"):
+                    break
+                if not triple and text[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if text[i : i + len(quote)] == quote:
+                    i += len(quote)
+                    break
+                i += 1
+            lit = text[start:i]
+            if (manifest_depth is not None and depth == manifest_depth) or depth == 0:
+                buf.append(lit)
+            prev_ident = ""
+            prev_ident_at_top = False
+            continue
+
+        if ch == "{":
+            if depth == 0 and prev_ident_at_top and prev_ident == "manifest":
+                _flush(False)
+                depth += 1
+                manifest_depth = depth
+                buf.append("\n")
+            else:
+                depth += 1
+                _emit_to_active(" ")
+            prev_ident = ""
+            prev_ident_at_top = False
+            i += 1
+            continue
+
+        if ch == "}":
+            if manifest_depth is not None and depth == manifest_depth:
+                buf.append("\n")
+                _flush(True)
+                manifest_depth = None
+            depth = max(0, depth - 1)
+            prev_ident = ""
+            prev_ident_at_top = False
+            i += 1
+            continue
+
+        if ch.isalpha() or ch == "_":
+            j = i + 1
+            while j < n and (text[j].isalnum() or text[j] == "_"):
+                j += 1
+            ident = text[i:j]
+            preceded_by_dot = i > 0 and text[i - 1] == "."
+            if depth == 0 and not preceded_by_dot:
+                prev_ident = ident
+                prev_ident_at_top = True
+            else:
+                prev_ident = ""
+                prev_ident_at_top = False
+            if (manifest_depth is not None and depth == manifest_depth) or depth == 0:
+                buf.append(ident)
+            i = j
+            continue
+
+        if not ch.isspace():
+            prev_ident = ""
+            prev_ident_at_top = False
+        _emit_to_active(ch)
+        i += 1
+
+    _flush(manifest_depth is not None)
+
+    block_re = re.compile(
+        r"""(?:^|[;\r\n])[ \t]*version[ \t]*=[ \t]*(?P<q>['"])(?P<v>[^'"\r\n]+)(?P=q)[ \t]*(?=$|[;\r\n])"""
+    )
+    dotted_re = re.compile(
+        r"""(?:^|[;\r\n])[ \t]*manifest[ \t]*\.[ \t]*version[ \t]*=[ \t]*(?P<q>['"])(?P<v>[^'"\r\n]+)(?P=q)[ \t]*(?=$|[;\r\n])"""
+    )
+    found: str | None = None
+    for is_manifest, seg in segments:
+        pattern = block_re if is_manifest else dotted_re
+        for match in pattern.finditer(seg):
+            found = match.group("v").strip()
+
+    return found or None
+
+
+def _extract_changelog_release_versions(text: str) -> list[str]:
+    """Return Keep-a-Changelog ``## [<version>]`` headings in order, skipping ``[Unreleased]`` and code fences."""
+    versions: list[str] = []
+    in_fence_char = ""
+    in_fence_len = 0
+    for line in text.splitlines():
+        stripped_left = line.lstrip(" ")
+        leading_spaces = len(line) - len(stripped_left)
+        if leading_spaces <= 3 and stripped_left.startswith(("```", "~~~")):
+            fence_char = stripped_left[0]
+            fence_len = len(stripped_left) - len(stripped_left.lstrip(fence_char))
+            rest = stripped_left[fence_len:].strip()
+            if not in_fence_char:
+                in_fence_char = fence_char
+                in_fence_len = fence_len
+                continue
+            if fence_char == in_fence_char and fence_len >= in_fence_len and not rest:
+                in_fence_char = ""
+                in_fence_len = 0
+                continue
+        if in_fence_char:
+            continue
+        match = re.match(r"^##\s+\[([^\]]+)\](?:\s|$)", line)
+        if match:
+            label = match.group(1).strip()
+            if label and label.lower() != "unreleased":
+                versions.append(label)
+    return versions
+
+
 def check_version_consistency() -> tuple[list[str], str]:
-    """Verify pyproject.toml name/version matches fijera.__version__ and pyfiji.__version__."""
+    """Verify version matches across pyproject.toml, packages, CITATION.cff, conda, nextflow.config, and CHANGELOG.md."""
     _ensure_src_on_path()
     errors: list[str] = []
     if not PYPROJECT_PATH.is_file():
@@ -182,6 +354,66 @@ def check_version_consistency() -> tuple[list[str], str]:
             f"version mismatch: pyproject.toml={pyproject_version!r}, "
             f"fijera.__version__={fijera_version!r}, pyfiji.__version__={pkg_version!r}"
         )
+
+    expected_ver = str(pyproject_version or pkg_version or "")
+    if CITATION_PATH.is_file():
+        cff_text = CITATION_PATH.read_text(encoding="utf-8")
+        cff_match = re.search(r'(?m)^version:\s*["\']?([^"\'\r\n#]+?)["\']?\s*$', cff_text)
+        cff_version = cff_match.group(1).strip() if cff_match else None
+        if not cff_version:
+            errors.append("CITATION.cff missing version field")
+        elif expected_ver and cff_version != expected_ver:
+            errors.append(
+                f"version mismatch: CITATION.cff={cff_version!r}, pyproject.toml={expected_ver!r}"
+            )
+    else:
+        errors.append("missing CITATION.cff")
+
+    if CONDA_META_PATH.is_file():
+        meta_text = CONDA_META_PATH.read_text(encoding="utf-8")
+        meta_match = re.search(
+            r'(?m)^\{%\s*set\s+version\s*=\s*["\']([^"\']+)["\']\s*%\}\s*$', meta_text
+        )
+        conda_version = meta_match.group(1).strip() if meta_match else None
+        if not conda_version:
+            errors.append("packaging/conda-recipe/meta.yaml missing `set version` macro")
+        elif expected_ver and conda_version != expected_ver:
+            errors.append(
+                f"version mismatch: conda-recipe/meta.yaml={conda_version!r}, "
+                f"pyproject.toml={expected_ver!r}"
+            )
+    else:
+        errors.append("missing packaging/conda-recipe/meta.yaml")
+
+    if NEXTFLOW_CONFIG_PATH.is_file():
+        nf_text = NEXTFLOW_CONFIG_PATH.read_text(encoding="utf-8")
+        nf_version = _extract_nextflow_manifest_version(nf_text)
+        if not nf_version:
+            errors.append("examples/hpc/nextflow.config missing manifest version field")
+        elif expected_ver and nf_version != expected_ver:
+            errors.append(
+                f"version mismatch: examples/hpc/nextflow.config={nf_version!r}, "
+                f"pyproject.toml={expected_ver!r}"
+            )
+    else:
+        errors.append("missing examples/hpc/nextflow.config")
+
+    if CHANGELOG_PATH.is_file():
+        cl_text = CHANGELOG_PATH.read_text(encoding="utf-8")
+        if expected_ver:
+            cl_versions = _extract_changelog_release_versions(cl_text)
+            if expected_ver not in cl_versions:
+                errors.append(
+                    f"CHANGELOG.md missing release heading `## [{expected_ver}]`"
+                )
+            elif cl_versions[0] != expected_ver:
+                errors.append(
+                    f"version mismatch: CHANGELOG.md latest release={cl_versions[0]!r}, "
+                    f"pyproject.toml={expected_ver!r}"
+                )
+    else:
+        errors.append("missing CHANGELOG.md")
+
     return errors, str(pkg_version or "")
 
 
@@ -395,6 +627,25 @@ def check_cli_smoke(expected_version: str) -> list[str]:
         else:
             errors.extend(validate_info_payload(payload, expected_version))
 
+    cite_proc = subprocess.run(
+        [sys.executable, "-m", "fijera", "--no-prefs", "--cite", "bibtex"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if cite_proc.returncode != 0:
+        errors.append(
+            f"`python -m fijera --no-prefs --cite bibtex` exited "
+            f"{cite_proc.returncode}: {cite_proc.stderr.strip()}"
+        )
+    elif expected_version and expected_version not in cite_proc.stdout:
+        errors.append(
+            f"`--cite bibtex` output did not contain version {expected_version!r}: "
+            f"stdout={cite_proc.stdout!r}"
+        )
+
     return errors
 
 
@@ -419,7 +670,10 @@ def run_release_checks(
     _record(
         "version",
         ver_errs,
-        f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__)",
+        (
+            f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__, "
+            "CITATION.cff, conda, nextflow.config, CHANGELOG.md)"
+        ),
     )
 
     gov_errs = check_governance_and_licenses()

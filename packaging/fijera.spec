@@ -32,6 +32,7 @@ binaries = []
 
 datas = [
     ("../licenses", "pyfiji/licenses"),
+    ("../CITATION.cff", "pyfiji"),
     ("../LICENSE", "."),
     *collect_data_files("fijera"),
     *collect_data_files("pyfiji"),

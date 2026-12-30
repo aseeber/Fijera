@@ -1200,14 +1200,18 @@ def test_the_rotation_the_magnification_and_the_missing_text_each_refuse_by_name
     from pyfiji.ij1 import roi as roi_module
 
     p = _painter()
-    turned = _label(angle=90.0)
+    # Cardinal 90° and 270° rotated labels now render cleanly via `glyph_rotated_grey.txt`;
+    # non-cardinal angles (e.g. 45°) remain honestly refused by name.
+    turned = _label(angle=45.0)
     with pytest.raises(NotTranscribed) as rotated:
         roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=turned)
     assert "TextRoi.java:295-300" in str(rotated.value)
 
     plain = _label()
+    # Size 24 (12 * 2.0) is now measured in `glyph_pixels_grey.txt`; `mag=3.0` (36px)
+    # still reaches `getScaledFont`'s unmeasured-size refusal.
     with pytest.raises(NotTranscribed) as zoomed:
-        roi_module.draw_roi(p, 4, 10, 30, 18, 2.0, show_handles=False, roi=plain)
+        roi_module.draw_roi(p, 4, 10, 30, 18, 3.0, show_handles=False, roi=plain)
     assert "getScaledFont" in str(zoomed.value)
 
     from pyfiji.ij1 import roi as roi_mod

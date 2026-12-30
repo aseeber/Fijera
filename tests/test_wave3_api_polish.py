@@ -162,7 +162,7 @@ def _make_fake_ij_wrapper(imp: ImagePlus) -> Any:
 # 1. Wave 3 exports: __all__, exact signatures, docstrings, lazy import check
 # ---------------------------------------------------------------------------
 def test_wave3_api_exports_signatures_and_docstrings() -> None:
-    assert len(api.__all__) == 241
+    assert len(api.__all__) == 247
     assert api.__all__ == sorted(api.__all__)
     assert len(api.__all__) == len(set(api.__all__))
 
@@ -219,7 +219,7 @@ def test_import_fijera_api_stays_lazy_and_zero_qt() -> None:
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
     data = json.loads(proc.stdout.strip())
-    assert data["count"] == 241
+    assert data["count"] == 247
     assert data["qt"] == []
     assert data["eager"] == []
 

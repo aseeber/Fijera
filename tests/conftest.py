@@ -33,14 +33,15 @@ import threading
 
 import pytest
 
-pytest.importorskip("PySide6")
-
-from PySide6.QtCore import QEvent
-from PySide6.QtGui import QFontInfo
-from PySide6.QtWidgets import QApplication
-
 from pyfiji.ij1 import binary, executer, fonts, menus, prefs
-from pyfiji.ui.fonts import ij_font
+
+
+def _qapplication_instance():
+    """Return the live QApplication without importing PySide6 on headless/zero-Qt runs."""
+    qt_widgets = sys.modules.get("PySide6.QtWidgets")
+    if qt_widgets is None:
+        return None
+    return qt_widgets.QApplication.instance()
 
 #: Tests in `tests/test_launch_provenance.py` that spawn `jjs` or `C:\Utility\Fiji.app`
 #: executables. Skipped by default so a bare `pytest` cannot stall on an external JVM/Fiji
@@ -125,7 +126,16 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(scope="session")
 def app():
-    return QApplication.instance() or QApplication([])
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    from pyfiji.ui.command_thread import ensure_main_thread
+
+    qapp = QApplication.instance() or QApplication([])
+    assert ensure_main_thread(), (
+        "the Marshal was already bound to another thread before `app` ran"
+    )
+    return qapp
 
 
 def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
@@ -258,6 +268,7 @@ def _flush_leaked_qt_widgets(qapp, *, clear_marshal: bool = False) -> None:
     # 2. Detach QProxyStyle from child QMenus before deleting widgets, break
     #    MainWindow <-> ImageWindow <-> Canvas / Toolbar / DropFilter reference cycles,
     #    and schedule clean Qt deletion on unparented valid top-level widgets.
+    from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QMenu
 
     for widget in list(qapp.topLevelWidgets()):
@@ -364,11 +375,11 @@ def _cleanup_module_qt_widgets():
     """Drain each module's leaked top-level widgets as it finishes, not all at exit.
 
     Free for a module that left no top-level widgets: no ``gc.collect()`` on non-Qt
-    modules. The marshal and the ``_connected_to`` guards are kept.
+    modules, and never imports ``PySide6`` on headless/zero-Qt runs.
     """
     yield
     _reset_module_ij1_slots()
-    qapp = QApplication.instance()
+    qapp = _qapplication_instance()
     if qapp is None or not qapp.topLevelWidgets():
         return
     _flush_leaked_qt_widgets(qapp, clear_marshal=False)
@@ -376,7 +387,7 @@ def _cleanup_module_qt_widgets():
 
 def pytest_unconfigure(config):
     """Flush every leaked widget and tear down the marshal before Py_FinalizeEx."""
-    qapp = QApplication.instance()
+    qapp = _qapplication_instance()
     if qapp is None:
         return
     _flush_leaked_qt_widgets(qapp, clear_marshal=True)
@@ -490,8 +501,11 @@ def _no_preferences_file_survives_a_test():
     prefs.pyfiji_prefs_path().unlink(missing_ok=True)
 
 
+_QT_SESSION_FIXTURES = frozenset({"app", "qapp", "qtbot", "real_fonts"})
+
+
 @pytest.fixture(scope="session", autouse=True)
-def _marshal_on_the_main_thread():
+def _marshal_on_the_main_thread(request):
     """Build the `Marshal` on the main thread, before any test's worker can.
 
     A `QObject` takes its thread affinity from whoever constructs it, and
@@ -516,8 +530,21 @@ def _marshal_on_the_main_thread():
     #61 met the hang as `test_a_tiff_opens_through_the_dialog` passing alone and stalling
     the suite at 57%. `faulthandler.dump_traceback_later(60, file=..., exit=True)` is what
     found it, and is worth remembering: a hang has a stack, and the stack named the line.
+
+    On headless/zero-Qt sessions (including installs without `PySide6`), skip binding so
+    zero-Qt tests run with full `conftest.py` IJ1/prefs isolation without importing Qt.
     """
-    from pyfiji.ui.command_thread import ensure_main_thread
+    needs_qt = "PySide6" in sys.modules or any(
+        (_QT_SESSION_FIXTURES & set(getattr(item, "fixturenames", ())))
+        or item.get_closest_marker("qt") is not None
+        for item in getattr(request.session, "items", ())
+    )
+    if not needs_qt:
+        return
+    try:
+        from pyfiji.ui.command_thread import ensure_main_thread
+    except ImportError:
+        return
 
     assert ensure_main_thread(), (
         "the Marshal was already bound to another thread before the session fixture ran — "
@@ -1612,6 +1639,10 @@ def real_fonts(app):
     Without this the suite would quietly assert a fallback font's metrics and
     report a passing test that measured nothing.
     """
+    from PySide6.QtGui import QFontInfo
+
+    from pyfiji.ui.fonts import ij_font
+
     f = ij_font(menus.menu_font_size())
     info = QFontInfo(f)
     if info.pixelSize() != menus.menu_font_size() or not info.family():

@@ -24,7 +24,7 @@ import math
 import os
 import pathlib
 import shutil
-import sys
+import struct
 import tempfile
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
@@ -32,6 +32,7 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import unpack_rgb_uint8 as _unpack_rgb
 from pyfiji.ij1 import float_processor
 from pyfiji.ij1.image_plus import (
     COLOR_256,
@@ -187,20 +188,6 @@ def _normalize_ngff_time_unit(unit: str | None) -> str:
     if not trimmed:
         return "second"
     return _NGFF_TIME_UNITS.get(trimmed.lower(), _NGFF_TIME_UNITS.get(trimmed, trimmed))
-
-
-def _unpack_rgb(arr: np.ndarray) -> np.ndarray:
-    """Unpack `0xFFRRGGBB` `uint32` pixel buffer to `(..., 3)` `uint8` RGB."""
-    if arr.dtype == np.uint32 and arr.strides[-1] == arr.itemsize:
-        bytes_view = arr.view(np.uint8).reshape(*arr.shape, 4)
-        if sys.byteorder == "little":
-            return np.ascontiguousarray(bytes_view[..., 2::-1])
-        return np.ascontiguousarray(bytes_view[..., 1:4])
-    packed = np.asarray(arr, dtype=np.uint32)
-    r = ((packed >> 16) & 0xFF).astype(np.uint8)
-    g = ((packed >> 8) & 0xFF).astype(np.uint8)
-    b = (packed & 0xFF).astype(np.uint8)
-    return np.ascontiguousarray(np.stack((r, g, b), axis=-1))
 
 
 def _target_dtype_for_image_type(image_type: int, fallback_dtype: np.dtype) -> np.dtype:
@@ -659,6 +646,7 @@ def _create_zarr_array(
     shape: tuple[int, ...] | None = None,
     dtype: np.dtype | None = None,
     chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
     overwrite: bool = True,
     dimension_names: Sequence[str] | None = None,
 ) -> Any:
@@ -684,6 +672,8 @@ def _create_zarr_array(
         candidates["dtype"] = dtype
     if chunks is not None:
         candidates["chunks"] = chunks
+    if shards is not None:
+        candidates["shards"] = shards
     if overwrite:
         candidates["overwrite"] = True
     if dimension_names is not None:
@@ -702,11 +692,76 @@ def _clamp_chunks(chunks: tuple[int, ...] | None, shape: tuple[int, ...]) -> tup
         )
     clamped: list[int] = []
     for c, s in zip(chunks, shape, strict=False):
+        if isinstance(c, (bool, np.bool_)) or not isinstance(c, (int, np.integer)):
+            raise ValueError(f"chunk sizes must be positive integers; got {chunks!r}")
         ci = int(c)
         if ci < 1:
             raise ValueError(f"chunk sizes must be >= 1; got {chunks!r}")
         clamped.append(min(ci, int(s)))
     return tuple(clamped)
+
+
+def _validate_shards(
+    shards: tuple[int, ...] | None,
+    chunks: tuple[int, ...] | None,
+    shape: tuple[int, ...],
+    zarr_fmt: int,
+) -> tuple[int, ...] | None:
+    """Validate `shards` for Zarr v3 (`sharding_indexed`) against `shape` and inner `chunks`."""
+    if shards is None:
+        return None
+    if zarr_fmt != 3:
+        raise ValueError(f"shards requires zarr_format=3 (OME-NGFF v0.5); got zarr_format={zarr_fmt}")
+    if len(shards) != len(shape):
+        raise ValueError(
+            f"shards has {len(shards)} dimensions, expected {len(shape)} to match axes shape {shape}"
+        )
+    validated: list[int] = []
+    for raw_s in shards:
+        s_any: Any = raw_s
+        if isinstance(s_any, (bool, np.bool_)) or not isinstance(s_any, (int, np.integer)) or int(s_any) < 1:
+            raise ValueError(f"shard sizes must be integers >= 1; got {shards!r}")
+        validated.append(int(s_any))
+    if chunks is not None:
+        clamped_c = _clamp_chunks(chunks, shape)
+        assert clamped_c is not None
+        for s_dim, c_dim in zip(validated, clamped_c, strict=True):
+            if s_dim % c_dim != 0:
+                raise ValueError(
+                    f"shards {tuple(validated)} must be integer multiples of inner chunks {clamped_c}"
+                )
+    return tuple(validated)
+
+
+def _resolve_level_chunks_and_shards(
+    base_chunks: tuple[int, ...] | None,
+    base_shards: tuple[int, ...] | None,
+    lvl_shape: tuple[int, ...],
+    axes_names: list[str],
+) -> tuple[tuple[int, ...], tuple[int, ...] | None]:
+    """Resolve valid `(lvl_chunks, lvl_shards)` for a pyramid level where `lvl_shards % lvl_chunks == 0`."""
+    if base_chunks is not None:
+        lvl_chunks = _clamp_chunks(base_chunks, lvl_shape)
+        assert lvl_chunks is not None
+    else:
+        default_c = _default_chunks(lvl_shape, axes_names)
+        if base_shards is not None:
+            lvl_chunks = tuple(
+                min(dc, bs) if (bs % min(dc, bs) == 0) else min(bs, ds)
+                for dc, bs, ds in zip(default_c, base_shards, lvl_shape, strict=True)
+            )
+        else:
+            lvl_chunks = default_c
+
+    if base_shards is None:
+        return lvl_chunks, None
+
+    lvl_shards: list[int] = []
+    for s_req, c_lvl, d_lvl in zip(base_shards, lvl_chunks, lvl_shape, strict=True):
+        max_chunks_needed = max(1, math.ceil(d_lvl / c_lvl))
+        ratio = max(1, s_req // c_lvl)
+        lvl_shards.append(c_lvl * max(1, min(ratio, max_chunks_needed)))
+    return lvl_chunks, tuple(lvl_shards)
 
 
 def _plane_slice_index(
@@ -723,6 +778,26 @@ def _plane_slice_index(
             idx.append(c)
         elif ax == "z":
             idx.append(z)
+        else:
+            idx.append(slice(None))
+    return tuple(idx)
+
+
+def _slab_slice_index(
+    axes_names: list[str],
+    t: int,
+    c: int,
+    z0: int,
+    z1: int,
+) -> tuple[Any, ...]:
+    idx: list[Any] = []
+    for ax in axes_names:
+        if ax == "t":
+            idx.append(t)
+        elif ax == "c":
+            idx.append(c)
+        elif ax == "z":
+            idx.append(slice(z0, z1))
         else:
             idx.append(slice(None))
     return tuple(idx)
@@ -768,8 +843,9 @@ def _write_virtual_levels(
     overwrite: bool,
     downsample_mode: str = "mean",
     dimension_names: Sequence[str] | None = None,
+    shards: tuple[int, ...] | None = None,
 ) -> None:
-    """Stream `VirtualImagePlus` (or non-ArrayPlanes) plane-by-plane across all pyramid levels."""
+    """Stream `VirtualImagePlus` (or non-ArrayPlanes) across all pyramid levels with Z-chunk buffering."""
     planes = imp.planes
     is_rgb = imp.image_type == COLOR_RGB
     source_dtype = getattr(planes, "dtype", None)
@@ -781,8 +857,10 @@ def _write_virtual_levels(
     n_t = max(1, int(imp.n_frames))
     n_z = max(1, int(imp.n_slices))
     n_c_raw = max(1, int(imp.n_channels))
+    n_out_c = n_c_raw * 3 if is_rgb else n_c_raw
 
     level_arrays: list[Any] = []
+    lvl0_unit_shape: tuple[int, ...] | None = None
     supports_streaming = True
     try:
         for lvl, h_k, w_k in level_specs:
@@ -790,16 +868,25 @@ def _write_virtual_levels(
                 h_k if ax == "y" else (w_k if ax == "x" else dim)
                 for ax, dim in zip(axes_names, base_shape, strict=False)
             )
-            lvl_chunks = _clamp_chunks(chunks, lvl_shape)
+            lvl_chunks, lvl_shards = _resolve_level_chunks_and_shards(
+                chunks, shards, lvl_shape, axes_names
+            )
             ds = _create_zarr_array(
                 root,
                 str(lvl),
                 shape=lvl_shape,
                 dtype=target_dtype,
-                chunks=lvl_chunks,
+                chunks=(
+                    lvl_chunks
+                    if (isinstance(root, _PureZarrGroup) or shards is not None or chunks is not None)
+                    else None
+                ),
+                shards=lvl_shards,
                 overwrite=overwrite,
                 dimension_names=dimension_names,
             )
+            if lvl == 0:
+                lvl0_unit_shape = lvl_shards if lvl_shards is not None else lvl_chunks
             level_arrays.append(ds)
     except (AttributeError, TypeError):
         # Strictly an unsupported-API signal (no `create_array`/`create_dataset`, or a creator
@@ -823,17 +910,60 @@ def _write_virtual_levels(
                         full_lvl0[_plane_slice_index(axes_names, t, c, z)] = coerced
         cur = full_lvl0
         for lvl, _, _ in level_specs:
-            lvl_chunks = _clamp_chunks(chunks, cur.shape)
+            lvl_chunks_fb = _clamp_chunks(chunks, cur.shape)
             _create_zarr_array(
                 root,
                 str(lvl),
                 data=cur,
-                chunks=lvl_chunks,
+                chunks=lvl_chunks_fb,
                 overwrite=overwrite,
                 dimension_names=dimension_names,
             )
             if lvl + 1 < len(level_specs):
                 cur = _downsample_2x_array(cur, downsample_mode)
+        return
+
+    # Buffer Z-slabs matching the Z chunk/shard extent so multi-slice Z chunks are written ONCE
+    # instead of undergoing repeated read-decompress-modify-recompress cycles per slice.
+    buf_z = 1
+    if "z" in axes_names and n_z > 1 and lvl0_unit_shape is not None:
+        z_ax = axes_names.index("z")
+        buf_z = max(1, min(n_z, int(lvl0_unit_shape[z_ax])))
+
+    if buf_z > 1:
+        for t in range(n_t):
+            for z0 in range(0, n_z, buf_z):
+                z1 = min(n_z, z0 + buf_z)
+                slab_z = z1 - z0
+                slabs: list[list[np.ndarray]] = [
+                    [
+                        np.empty((slab_z, h_k, w_k), dtype=target_dtype)
+                        for _, h_k, w_k in level_specs
+                    ]
+                    for _ in range(n_out_c)
+                ]
+                for dz, z in enumerate(range(z0, z1)):
+                    for c in range(n_c_raw):
+                        raw_plane = np.asarray(planes.plane(t, z, c))
+                        if is_rgb:
+                            unpacked = _unpack_rgb(raw_plane)
+                            sub_planes = [
+                                (c * 3 + sub, np.ascontiguousarray(unpacked[..., sub]))
+                                for sub in range(3)
+                            ]
+                        else:
+                            sub_planes = [(c, np.ascontiguousarray(raw_plane, dtype=target_dtype))]
+                        for out_c, plane_2d in sub_planes:
+                            cur_plane = plane_2d
+                            for idx_lvl, _ in enumerate(level_specs):
+                                slabs[out_c][idx_lvl][dz] = cur_plane
+                                if idx_lvl + 1 < len(level_specs):
+                                    cur_plane = _downsample_2x_plane(cur_plane, downsample_mode)
+                for out_c in range(n_out_c):
+                    for idx_lvl, _ in enumerate(level_specs):
+                        level_arrays[idx_lvl][
+                            _slab_slice_index(axes_names, t, out_c, z0, z1)
+                        ] = slabs[out_c][idx_lvl]
         return
 
     for t in range(n_t):
@@ -890,7 +1020,7 @@ def _chunk_bounds(
 
 
 class _PureZarrArrayWriter:
-    """Pure-Python Zarr v2 / v3 array writer supporting whole-array & slice writes."""
+    """Pure-Python Zarr v2 / v3 array writer supporting whole-array, slice writes & v3 sharding."""
 
     def __init__(
         self,
@@ -901,6 +1031,7 @@ class _PureZarrArrayWriter:
         chunks: tuple[int, ...],
         zarr_format: int,
         dimension_names: Sequence[str] | None = None,
+        shards: tuple[int, ...] | None = None,
     ) -> None:
         self._dir = array_dir
         self._dimension_names = None if dimension_names is None else [str(n) for n in dimension_names]
@@ -912,6 +1043,19 @@ class _PureZarrArrayWriter:
         self.dtype = _little_endian_dtype(dtype)
         self.chunks = tuple(int(c) for c in chunks)
         self._zarr_format = zarr_format
+        self.shards: tuple[int, ...] | None = None
+        if shards is not None:
+            if zarr_format != 3:
+                raise ValueError(f"shards requires zarr_format=3; got {zarr_format}")
+            self.shards = tuple(int(s) for s in shards)
+            if len(self.shards) != len(self.shape):
+                raise ValueError(f"shards {self.shards} rank mismatch for shape {self.shape}")
+            for s_dim, c_dim in zip(self.shards, self.chunks, strict=True):
+                if s_dim < c_dim or s_dim % c_dim != 0:
+                    raise ValueError(
+                        f"shards {self.shards} must be integer multiples of chunks {self.chunks}"
+                    )
+        self._outer_chunk_shape = self.shards if self.shards is not None else self.chunks
         self._fill_value: int | float = 0.0 if np.issubdtype(self.dtype, np.floating) else 0
         self._dir.mkdir(parents=True, exist_ok=True)
         self._write_metadata()
@@ -939,7 +1083,28 @@ class _PureZarrArrayWriter:
             (self._dir / ".zarray").write_text(json.dumps(meta_v2, indent=2) + "\n", encoding="utf-8", newline="\n")
             (self._dir / ".zattrs").write_text("{}\n", encoding="utf-8", newline="\n")
         else:
-            meta_v3 = {
+            inner_codecs: list[dict[str, Any]] = [
+                {"name": "bytes", "configuration": {"endian": "little"}},
+                {"name": "gzip", "configuration": {"level": 5}},
+            ]
+            if self.shards is not None:
+                codecs_v3: list[dict[str, Any]] = [
+                    {
+                        "name": "sharding_indexed",
+                        "configuration": {
+                            "chunk_shape": list(self.chunks),
+                            "codecs": inner_codecs,
+                            "index_codecs": [
+                                {"name": "bytes", "configuration": {"endian": "little"}},
+                                {"name": "crc32c"},
+                            ],
+                            "index_location": "end",
+                        },
+                    }
+                ]
+            else:
+                codecs_v3 = inner_codecs
+            meta_v3: dict[str, Any] = {
                 "zarr_format": 3,
                 "node_type": "array",
                 "shape": list(self.shape),
@@ -947,7 +1112,7 @@ class _PureZarrArrayWriter:
                 "chunk_grid": {
                     "name": "regular",
                     "configuration": {
-                        "chunk_shape": list(self.chunks),
+                        "chunk_shape": list(self._outer_chunk_shape),
                     },
                 },
                 "chunk_key_encoding": {
@@ -957,10 +1122,7 @@ class _PureZarrArrayWriter:
                     },
                 },
                 "fill_value": self._fill_value,
-                "codecs": [
-                    {"name": "bytes", "configuration": {"endian": "little"}},
-                    {"name": "gzip", "configuration": {"level": 5}},
-                ],
+                "codecs": codecs_v3,
             }
             if self._dimension_names is not None:
                 meta_v3["dimension_names"] = list(self._dimension_names)
@@ -976,19 +1138,81 @@ class _PureZarrArrayWriter:
             return zlib.decompress(compressed)
         return gzip.decompress(compressed)
 
+    def _encode_outer_chunk(self, buf: np.ndarray) -> bytes:
+        if self.shards is None:
+            return self._encode(np.ascontiguousarray(buf, dtype=self.dtype).tobytes(order="C"))
+        from pyfiji.ext import readers
+
+        grid_shape = tuple(s // c for s, c in zip(self.shards, self.chunks, strict=True))
+        missing = 0xFFFFFFFFFFFFFFFF
+        idx_arr = np.full((*grid_shape, 2), missing, dtype=np.dtype("<u8"))
+        parts: list[bytes] = []
+        offset = 0
+        for inner_idx in itertools.product(*(range(g) for g in grid_shape)):
+            inner_sl = tuple(
+                slice(k * c, (k + 1) * c)
+                for k, c in zip(inner_idx, self.chunks, strict=True)
+            )
+            sub = buf[inner_sl]
+            if np.all(sub == self._fill_value):
+                continue
+            enc = self._encode(np.ascontiguousarray(sub, dtype=self.dtype).tobytes(order="C"))
+            off_key = (*inner_idx, 0)
+            len_key = (*inner_idx, 1)
+            idx_arr[off_key] = offset
+            idx_arr[len_key] = len(enc)
+            parts.append(enc)
+            offset += len(enc)
+        index_raw = idx_arr.tobytes(order="C")
+        crc = readers._crc32c(index_raw)
+        parts.append(index_raw)
+        parts.append(struct.pack("<I", crc))
+        return b"".join(parts)
+
+    def _decode_outer_chunk(self, raw: bytes) -> np.ndarray:
+        if self.shards is None:
+            return np.frombuffer(self._decode(raw), dtype=self.dtype).reshape(self.chunks).copy()
+        from pyfiji.ext import readers
+
+        grid_shape = tuple(s // c for s, c in zip(self.shards, self.chunks, strict=True))
+        index_shape = (*grid_shape, 2)
+        fixed_len = math.prod(index_shape) * 8 + 4
+        if len(raw) < fixed_len:
+            raise ValueError(f"Truncated Zarr v3 shard ({len(raw)} < {fixed_len})")
+        index_payload = readers._decode_crc32c(raw[len(raw) - fixed_len :])
+        idx_arr = np.frombuffer(index_payload, dtype=np.dtype("<u8")).reshape(index_shape)
+        out = np.full(self.shards, self._fill_value, dtype=self.dtype)
+        missing = 0xFFFFFFFFFFFFFFFF
+        for inner_idx in itertools.product(*(range(g) for g in grid_shape)):
+            off_key = (*inner_idx, 0)
+            len_key = (*inner_idx, 1)
+            off = int(idx_arr[off_key])
+            nbytes = int(idx_arr[len_key])
+            if off == missing and nbytes == missing:
+                continue
+            inner_bytes = self._decode(raw[off : off + nbytes])
+            inner_arr = np.frombuffer(inner_bytes, dtype=self.dtype).reshape(self.chunks)
+            inner_sl = tuple(
+                slice(k * c, (k + 1) * c)
+                for k, c in zip(inner_idx, self.chunks, strict=True)
+            )
+            out[inner_sl] = inner_arr
+        return out
+
     def write_full(self, arr: np.ndarray) -> None:
         src = np.ascontiguousarray(arr, dtype=self.dtype)
-        for idx in _iter_chunk_indices(self.shape, self.chunks):
-            sl, sub_shape = _chunk_bounds(idx, self.shape, self.chunks)
+        outer = self._outer_chunk_shape
+        for idx in _iter_chunk_indices(self.shape, outer):
+            sl, sub_shape = _chunk_bounds(idx, self.shape, outer)
             sub = src[sl]
-            if sub_shape == self.chunks:
+            if sub_shape == outer:
                 buf = np.ascontiguousarray(sub, dtype=self.dtype)
             else:
-                buf = np.full(self.chunks, self._fill_value, dtype=self.dtype)
+                buf = np.full(outer, self._fill_value, dtype=self.dtype)
                 buf[tuple(slice(0, d) for d in sub_shape)] = sub
             chunk_path = self._chunk_path(idx)
             chunk_path.parent.mkdir(parents=True, exist_ok=True)
-            chunk_path.write_bytes(self._encode(buf.tobytes(order="C")))
+            chunk_path.write_bytes(self._encode_outer_chunk(buf))
 
     def __setitem__(self, key: Any, value: Any) -> None:
         if not isinstance(key, tuple):
@@ -1023,21 +1247,22 @@ class _PureZarrArrayWriter:
         if val_arr.shape != target_shape:
             val_arr = np.broadcast_to(val_arr, target_shape)
 
+        outer = self._outer_chunk_shape
         chunk_ranges = [
             range(start // cs, max(start // cs + 1, math.ceil(stop / cs)))
-            for (start, stop), cs in zip(ranges, self.chunks, strict=False)
+            for (start, stop), cs in zip(ranges, outer, strict=False)
             if start < stop
         ]
         if len(chunk_ranges) != len(self.shape):
             return
 
         for idx in itertools.product(*chunk_ranges):
-            c_slices, _ = _chunk_bounds(idx, self.shape, self.chunks)
+            c_slices, _ = _chunk_bounds(idx, self.shape, outer)
             chunk_path = self._chunk_path(idx)
             if chunk_path.is_file():
-                buf = np.frombuffer(self._decode(chunk_path.read_bytes()), dtype=self.dtype).reshape(self.chunks).copy()
+                buf = self._decode_outer_chunk(chunk_path.read_bytes())
             else:
-                buf = np.full(self.chunks, self._fill_value, dtype=self.dtype)
+                buf = np.full(outer, self._fill_value, dtype=self.dtype)
 
             local_dst: list[slice] = []
             local_src: list[slice] = []
@@ -1049,7 +1274,7 @@ class _PureZarrArrayWriter:
 
             buf[tuple(local_dst)] = val_arr[tuple(local_src)]
             chunk_path.parent.mkdir(parents=True, exist_ok=True)
-            chunk_path.write_bytes(self._encode(buf.tobytes(order="C")))
+            chunk_path.write_bytes(self._encode_outer_chunk(buf))
 
 
 class _PureZarrGroup:
@@ -1075,6 +1300,7 @@ class _PureZarrGroup:
         shape: tuple[int, ...] | None = None,
         dtype: np.dtype | None = None,
         chunks: tuple[int, ...] | None = None,
+        shards: tuple[int, ...] | None = None,
         overwrite: bool = True,
         dimension_names: Sequence[str] | None = None,
     ) -> _PureZarrArrayWriter:
@@ -1093,6 +1319,7 @@ class _PureZarrGroup:
             shape=arr_shape,
             dtype=arr_dtype,
             chunks=resolved_chunks,
+            shards=shards,
             zarr_format=self._zarr_format,
             dimension_names=dimension_names,
         )
@@ -1131,6 +1358,7 @@ def save_ome_zarr(
     downsample_mode: str = "mean",
     zarr_format: int = 2,
     chunks: tuple[int, ...] | None = None,
+    shards: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     overwrite: bool = True,
 ) -> pathlib.Path:
@@ -1194,6 +1422,7 @@ def save_ome_zarr(
     axes_names, base_shape = _resolve_axes(imp)
     if chunks is not None:
         _clamp_chunks(chunks, base_shape)
+    validated_shards = _validate_shards(shards, chunks, base_shape, zarr_fmt)
 
     multiscale_meta, omero_meta = build_ome_ngff_metadata(
         imp,
@@ -1213,7 +1442,11 @@ def save_ome_zarr(
         candidate_mod = importlib.import_module("zarr")
     except ImportError:
         candidate_mod = None
-    if candidate_mod is not None and (zarr_fmt == 2 or _zarr_supports_v3(candidate_mod)):
+    if (
+        candidate_mod is not None
+        and validated_shards is None
+        and (zarr_fmt == 2 or _zarr_supports_v3(candidate_mod))
+    ):
         zarr_mod = candidate_mod
 
     # Stage the whole write in a hidden sibling directory, validate it, and only then swap it
@@ -1231,6 +1464,7 @@ def save_ome_zarr(
             base_shape=base_shape,
             level_specs=level_specs,
             chunks=chunks,
+            shards=validated_shards,
             ds_mode=ds_mode,
             overwrite=overwrite,
             multiscale_meta=multiscale_meta,
@@ -1253,6 +1487,7 @@ def _write_store(
     base_shape: tuple[int, ...],
     level_specs: list[tuple[int, int, int]],
     chunks: tuple[int, ...] | None,
+    shards: tuple[int, ...] | None = None,
     ds_mode: str,
     overwrite: bool,
     multiscale_meta: dict[str, Any],
@@ -1287,6 +1522,7 @@ def _write_store(
                 overwrite,
                 downsample_mode=ds_mode,
                 dimension_names=dim_names,
+                shards=shards,
             )
         if zarr_fmt == 3:
             root.attrs["ome"] = {
@@ -1303,32 +1539,31 @@ def _write_store(
     if isinstance(imp.planes, ArrayPlanes):
         cur = _prepare_eager_level0(imp, axes_names)
         for lvl, _, _ in level_specs:
-            lvl_chunks = (
-                _clamp_chunks(chunks, cur.shape)
-                if chunks is not None
-                else _default_chunks(cur.shape, axes_names)
+            lvl_chunks, lvl_shards = _resolve_level_chunks_and_shards(
+                chunks, shards, cur.shape, axes_names
             )
             pure_root.create_array(
                 str(lvl),
                 data=cur,
                 chunks=lvl_chunks,
+                shards=lvl_shards,
                 overwrite=overwrite,
                 dimension_names=axes_names,
             )
             if lvl + 1 < len(level_specs):
                 cur = _downsample_2x_array(cur, ds_mode)
     else:
-        effective_chunks = chunks if chunks is not None else _default_chunks(base_shape, axes_names)
         _write_virtual_levels(
             pure_root,
             imp,
             axes_names,
             base_shape,
             level_specs,
-            effective_chunks,
+            chunks,
             overwrite,
             downsample_mode=ds_mode,
             dimension_names=axes_names,
+            shards=shards,
         )
 
     pure_root.finalize_metadata(multiscale_meta, omero_meta)
@@ -1467,7 +1702,8 @@ def save_ome_zarr_plate(
     overwrite: bool = True,
 ) -> pathlib.Path:
     """Save an HCS multi-well/multi-field plate as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store."""
-    if not isinstance(wells, Mapping) or not wells:
+    raw_wells: Any = wells
+    if not isinstance(raw_wells, Mapping) or not raw_wells:
         raise ValueError("`wells` must be a non-empty mapping of {(row, column): ImagePlus | fields}")
 
     zarr_fmt = _validate_zarr_format(zarr_format)

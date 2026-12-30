@@ -17,10 +17,16 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    cast_to_dtype as _cast_to_dtype,
+    copy_image_metadata as _copy_image_metadata,
+    unpack_rgb_uint8 as _unpack_rgb_planes,
+)
 from pyfiji.ext.optics import (
     OpticalQCResult,
     correct_z_attenuation,
@@ -29,12 +35,13 @@ from pyfiji.ext.optics import (
 )
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
+    "BaSiCResult",
     "OpticalQCResult",
     "airy_psf",
     "convolve_fft",
+    "correct_shading_basic",
     "correct_z_attenuation",
     "deconvolve_hyperstack",
     "deconvolve_rl",
@@ -51,9 +58,10 @@ _EPS = 1e-12
 
 def _validate_shape_2d_3d(shape: tuple[int, ...] | list[int]) -> tuple[int, ...]:
     """Validate a 2D or 3D positive integer shape."""
-    if not isinstance(shape, (tuple, list)) or len(shape) not in (2, 3):
+    raw_shape: Any = shape
+    if not isinstance(raw_shape, (tuple, list)) or len(raw_shape) not in (2, 3):
         raise ValueError(f"Expected 2-D or 3-D shape; got {shape!r}")
-    dims = tuple(int(d) for d in shape)
+    dims = tuple(int(d) for d in raw_shape)
     for d in dims:
         if d <= 0:
             raise ValueError(f"Shape dimensions must be > 0; got {shape!r}")
@@ -127,14 +135,14 @@ def gaussian_psf(
 ) -> np.ndarray:
     """Build a centered 2D or 3D `float64` Gaussian PSF normalized to sum `1.0`."""
     dims = _validate_shape_2d_3d(shape)
-    if np.ndim(sigma) == 0:
+    if isinstance(sigma, (int, float, np.number)):
         sigmas = tuple(float(sigma) for _ in dims)
     else:
-        if len(sigma) != len(dims):  # type: ignore[arg-type]
+        if len(sigma) != len(dims):
             raise ValueError(
-                f"sigma length {len(sigma)} does not match shape ndim {len(dims)}"  # type: ignore[arg-type]
+                f"sigma length {len(sigma)} does not match shape ndim {len(dims)}"
             )
-        sigmas = tuple(float(s) for s in sigma)  # type: ignore[union-attr]
+        sigmas = tuple(float(s) for s in sigma)
 
     for s in sigmas:
         if not math.isfinite(s) or s < 0.0:
@@ -295,7 +303,8 @@ def _pad_array(
     pad_width = tuple((b, a) for b, a in zip(pad_before, pad_after, strict=False))
     if boundary == "constant":
         return np.pad(arr, pad_width, mode="constant", constant_values=0.0)
-    return np.pad(arr, pad_width, mode=boundary)
+    pad_mode: Any = boundary
+    return np.pad(arr, pad_width, mode=pad_mode)
 
 
 def _convolve_with_fft(
@@ -534,50 +543,6 @@ def _deconvolve_wiener_array(
     out_full = np.fft.irfftn(img_fft * np.conj(psf_fft) / denom, s=fft_shape, axes=axes)
     crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape, strict=False))
     return out_full[crop]
-
-
-def _unpack_rgb_planes(arr: np.ndarray) -> np.ndarray:
-    """Unpack `uint32` `0xFFRRGGBB` planes `(..., H, W)` into `(..., H, W, 3)` `uint8`."""
-    u32 = np.asarray(arr, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
-
-
-def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Cast floating-point result cleanly to target `ImagePlus` dtype."""
-    if np.issubdtype(dtype, np.integer):
-        info = np.iinfo(dtype)
-        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
-    return arr.astype(dtype)
-
-
-def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
-    if src._calibration is not None:
-        dst.set_calibration(src._calibration.copy())
-    elif src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-    )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        for key, val in props.items():
-            dst.set_property(key, val)
 
 
 def _apply_to_image_plus(
@@ -941,4 +906,459 @@ def shading_correction(
         df = _normalize_darkfield(darkfield, (h, w))
 
     return _apply_shading_array(arr, ff, df, preserve_mean=preserve_mean)
+
+
+# ---------------------------------------------------------------------------
+# Retrospective BaSiC illumination correction (Peng et al., Nat. Commun. 2017)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class BaSiCResult:
+    """Result of retrospective BaSiC shading correction (Peng et al., *Nat. Commun.* 2017)."""
+
+    corrected: np.ndarray | ImagePlus
+    flatfield: np.ndarray
+    darkfield: np.ndarray
+    baseline: np.ndarray
+    n_iterations: int
+    converged: bool
+
+
+def _dct2_matrix(n: int) -> np.ndarray:
+    """Build exact orthonormal 1D Type-II DCT matrix of size `(n, n)`."""
+    if n <= 1:
+        return np.ones((1, 1), dtype=np.float64)
+    k = np.arange(n, dtype=np.float64)[:, None]
+    i = np.arange(n, dtype=np.float64)[None, :]
+    mat = np.cos(math.pi * (i + 0.5) * k / float(n))
+    mat[0, :] *= math.sqrt(1.0 / float(n))
+    mat[1:, :] *= math.sqrt(2.0 / float(n))
+    return mat
+
+
+def _resize_2d_bilinear(img: np.ndarray, out_shape: tuple[int, int]) -> np.ndarray:
+    """Pure-NumPy bilinear resampling of a 2D array `(H, W)` to `out_shape`."""
+    h_in, w_in = img.shape
+    h_out, w_out = int(out_shape[0]), int(out_shape[1])
+    if (h_in, w_in) == (h_out, w_out):
+        return img.astype(np.float64, copy=True)
+
+    y_coords = (
+        np.linspace(0.0, float(h_in - 1), h_out) if h_out > 1 else np.zeros(1, dtype=np.float64)
+    )
+    x_coords = (
+        np.linspace(0.0, float(w_in - 1), w_out) if w_out > 1 else np.zeros(1, dtype=np.float64)
+    )
+    y0 = np.floor(y_coords).astype(np.intp)
+    x0 = np.floor(x_coords).astype(np.intp)
+    y1 = np.minimum(y0 + 1, h_in - 1)
+    x1 = np.minimum(x0 + 1, w_in - 1)
+    wy = (y_coords - y0)[:, None]
+    wx = (x_coords - x0)[None, :]
+
+    top = (1.0 - wx) * img[y0][:, x0] + wx * img[y0][:, x1]
+    bot = (1.0 - wx) * img[y1][:, x0] + wx * img[y1][:, x1]
+    return (1.0 - wy) * top + wy * bot
+
+
+def _dct_smooth_field(
+    field: np.ndarray,
+    dct_y: np.ndarray,
+    dct_x: np.ndarray,
+    freq_weight: np.ndarray,
+    lam: float,
+) -> np.ndarray:
+    """Apply L1-DCT shrinkage (soft-thresholding) to non-DC spatial frequencies."""
+    coeffs = dct_y @ field @ dct_x.T
+    dc = float(coeffs[0, 0])
+    thresh = float(lam) * freq_weight
+    shrunk = np.sign(coeffs) * np.maximum(np.abs(coeffs) - thresh, 0.0)
+    shrunk[0, 0] = dc
+    return dct_y.T @ shrunk @ dct_x
+
+
+def _estimate_basic_fields(
+    stack: np.ndarray,
+    *,
+    estimate_darkfield: bool,
+    smoothness_flatfield: float | None,
+    smoothness_darkfield: float | None,
+    working_size: int,
+    max_reweight_iter: int,
+    tolerance: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, bool]:
+    """Estimate `(flatfield, darkfield, baseline, n_iter, converged)` for `(N, H, W)` stack."""
+    if not bool(np.all(np.isfinite(stack))):
+        raise ValueError("Input stack must contain only finite values (no NaN or Inf)")
+    n_frames, h, w = stack.shape
+    wh = min(h, int(working_size))
+    ww = min(w, int(working_size))
+
+    work = np.empty((n_frames, wh, ww), dtype=np.float64)
+    for i in range(n_frames):
+        work[i] = _resize_2d_bilinear(stack[i], (wh, ww))
+
+    dct_y = _dct2_matrix(wh)
+    dct_x = _dct2_matrix(ww)
+    fy = np.arange(wh, dtype=np.float64) / float(max(wh - 1, 1))
+    fx = np.arange(ww, dtype=np.float64) / float(max(ww - 1, 1))
+    # Frequency-weighted DCT penalty: 0 at DC, minimal at low vignetting modes, strong at cell/noise modes.
+    freq_weight = (fy[:, None] ** 2 + fx[None, :] ** 2) * 16.0
+    freq_weight[0, 0] = 0.0
+
+    # Handle degenerate constant/zero stacks cleanly
+    global_mean = float(np.mean(work))
+    scale = abs(global_mean) if abs(global_mean) > _EPS else float(np.max(np.abs(work)))
+    if not math.isfinite(scale) or scale <= _EPS:
+        return (
+            np.ones((h, w), dtype=np.float64),
+            np.zeros((h, w), dtype=np.float64),
+            np.zeros(n_frames, dtype=np.float64),
+            0,
+            True,
+        )
+
+    work_norm = work / scale
+    hw_scale = math.sqrt(float(wh * ww))
+    lam_flat = (
+        float(smoothness_flatfield)
+        if smoothness_flatfield is not None
+        else 0.02 * hw_scale
+    )
+    lam_dark = (
+        float(smoothness_darkfield)
+        if smoothness_darkfield is not None
+        else 0.01 * hw_scale
+    )
+
+    if n_frames == 1:
+        s_single = _dct_smooth_field(work_norm[0], dct_y, dct_x, freq_weight, lam_flat)
+        s_mean = float(np.mean(s_single))
+        if not math.isfinite(s_mean) or s_mean <= _EPS:
+            ff_full = np.ones((h, w), dtype=np.float64)
+        else:
+            s_single = np.maximum(s_single / s_mean, 0.05)
+            ff_full = _resize_2d_bilinear(s_single, (h, w))
+            ff_full = np.maximum(ff_full, 0.05)
+            ff_full /= float(np.mean(ff_full))
+        b_vec = np.array([float(np.mean(work_norm[0])) * scale], dtype=np.float64)
+        return ff_full, np.zeros((h, w), dtype=np.float64), b_vec, 1, True
+
+    # Peng et al. (2017): sorting pixels along the stack axis turns shifting foreground
+    # objects into sparse upper/lower-tail residuals when estimating flatfield alone.
+    # Joint multiplicative flatfield (S) and additive darkfield (D) separation is only
+    # identifiable when the global frame-level background baseline varies across frames;
+    # using a 5% CV floor prevents sparse moving foreground or sensor noise from triggering
+    # ill-conditioned slope division.
+    frame_b0 = np.percentile(work_norm, 25.0, axis=(1, 2))
+    frame_cv = float(np.std(frame_b0)) / max(abs(float(np.mean(frame_b0))), 1e-3)
+    has_frame_swing = n_frames >= 4 and frame_cv > 0.05
+    use_dark_sep = bool(estimate_darkfield) and has_frame_swing
+    if use_dark_sep:
+        data_mat = work_norm
+        b_rank = frame_b0.copy()
+        eps_irls = 0.02
+    else:
+        data_mat = np.sort(work_norm, axis=0)
+        b_rank = np.mean(data_mat, axis=(1, 2))
+        eps_irls = 0.1
+
+    # Robust initialization from spatial median frame
+    med_work = np.median(data_mat, axis=0)
+    s_field = _dct_smooth_field(med_work, dct_y, dct_x, freq_weight, lam_flat)
+    s_mean = float(np.mean(s_field))
+    if not math.isfinite(s_mean) or s_mean <= _EPS:
+        s_field = np.ones((wh, ww), dtype=np.float64)
+    else:
+        s_field = np.maximum(s_field / s_mean, 0.05)
+        s_field /= float(np.mean(s_field))
+
+    z_field = np.zeros((wh, ww), dtype=np.float64)
+
+    # Initial IRLS weights immediately downweight bright foreground cells
+    res0 = data_mat - b_rank[:, None, None] * s_field[None, :, :]
+    r0_scale = max(float(np.median(np.abs(res0))), 1e-6)
+    weights = 1.0 / (np.abs(res0) / r0_scale + eps_irls)
+    weights /= max(float(np.mean(weights)), _EPS)
+
+    converged = False
+    n_iter = 0
+
+    for it in range(1, int(max_reweight_iter) + 1):
+        n_iter = it
+        s_prev = s_field.copy()
+        z_prev = z_field.copy()
+
+        if use_dark_sep:
+            w0 = np.sum(weights, axis=0) + _EPS
+            b_bar_px = np.sum(weights * b_rank[:, None, None], axis=0) / w0
+            y_bar_px = np.sum(weights * data_mat, axis=0) / w0
+            db = b_rank[:, None, None] - b_bar_px[None, :, :]
+            dy = data_mat - y_bar_px[None, :, :]
+            den_s = np.sum(weights * db * db, axis=0)
+            # Small ridge damping toward s_field prevents OLS slope blow-up on pixels
+            # whose local rank/frame variance is small after IRLS outlier downweighting.
+            ridge = 1e-3 * w0 * (float(np.var(b_rank)) + 1e-6)
+            num_s = np.sum(weights * db * dy, axis=0)
+            s_raw = (num_s + ridge * s_field) / (den_s + ridge)
+            s_field = _dct_smooth_field(s_raw, dct_y, dct_x, freq_weight, lam_flat)
+            s_field = np.maximum(s_field, 0.05 * max(float(np.mean(s_field)), 1e-3))
+            s_field /= float(np.mean(s_field))
+
+            z_field = _dct_smooth_field(y_bar_px - b_bar_px * s_field, dct_y, dct_x, freq_weight, lam_dark)
+            z_field -= float(np.mean(z_field))
+
+            ws = weights * s_field[None, :, :]
+            num_b = np.sum(ws * (data_mat - z_field[None, :, :]), axis=(1, 2))
+            den_b = np.sum(ws * s_field[None, :, :], axis=(1, 2)) + _EPS
+            b_rank = np.maximum(num_b / den_b, 1e-4)
+        else:
+            for _inner in range(2):
+                ws = weights * s_field[None, :, :]
+                num_b = np.sum(ws * data_mat, axis=(1, 2))
+                den_b = np.sum(ws * s_field[None, :, :], axis=(1, 2)) + _EPS
+                b_rank = np.maximum(num_b / den_b, 1e-4)
+
+                wb = weights * b_rank[:, None, None]
+                num_s = np.sum(wb * data_mat, axis=0)
+                den_s = np.sum(wb * b_rank[:, None, None], axis=0) + _EPS
+                s_raw = num_s / den_s
+                s_field = _dct_smooth_field(s_raw, dct_y, dct_x, freq_weight, lam_flat)
+                s_field = np.maximum(s_field, 0.05 * max(float(np.mean(s_field)), 1e-3))
+                s_field /= float(np.mean(s_field))
+
+        residual = data_mat - b_rank[:, None, None] * s_field[None, :, :] - z_field[None, :, :]
+        abs_res = np.abs(residual)
+        r_scale = float(np.median(abs_res))
+        if r_scale <= 1e-9:
+            r_scale = max(float(np.mean(abs_res)), 1e-6)
+        weights = 1.0 / (abs_res / r_scale + eps_irls)
+        weights /= max(float(np.mean(weights)), _EPS)
+
+        delta_s = float(np.linalg.norm(s_field - s_prev)) / max(float(np.linalg.norm(s_prev)), _EPS)
+        delta_z = (
+            float(np.linalg.norm(z_field - z_prev))
+            / max(float(np.linalg.norm(z_prev)) + 1e-6, _EPS)
+            if use_dark_sep
+            else 0.0
+        )
+        if max(delta_s, delta_z) < tolerance:
+            converged = True
+            break
+
+    # Recover scalar darkfield offset d_bar minimizing L1 AC DCT norm of D = z + d_bar * S
+    if use_dark_sep:
+        d_cap = np.maximum(np.percentile(work_norm, 5.0, axis=0), 0.0)
+        d_lo = float(np.max(-z_field / np.maximum(s_field, 0.05)))
+        d_hi = float(np.min((d_cap - z_field) / np.maximum(s_field, 0.05)))
+        lo_c = max(0.0, d_lo)
+        hi_c = max(lo_c, d_hi)
+        best_dc = lo_c
+        if hi_c > lo_c + 1e-9:
+            best_obj = float("inf")
+            for dc in np.linspace(lo_c, hi_c, 201):
+                cand_d = z_field + float(dc) * s_field
+                c_dct = dct_y @ cand_d @ dct_x.T
+                c_dct[0, 0] = 0.0
+                obj = float(np.sum(np.abs(c_dct)))
+                if obj < best_obj:
+                    best_obj = obj
+                    best_dc = float(dc)
+        d_field = np.clip(z_field + best_dc * s_field, 0.0, d_cap)
+    else:
+        d_field = np.zeros((wh, ww), dtype=np.float64)
+
+    # Compute per-original-frame temporal baseline on the unsorted stack
+    diff_unsorted = work_norm - d_field[None, :, :]
+    s_norm2 = float(np.sum(s_field * s_field)) + _EPS
+    baseline = (np.sum(diff_unsorted * s_field[None, :, :], axis=(1, 2)) / s_norm2) * scale
+
+    # Upsample estimated flatfield and darkfield back to original (H, W)
+    ff_full = _resize_2d_bilinear(s_field, (h, w))
+    ff_full = np.maximum(ff_full, 0.05)
+    ff_full /= float(np.mean(ff_full))
+    df_full = (
+        _resize_2d_bilinear(d_field * scale, (h, w))
+        if estimate_darkfield
+        else np.zeros((h, w), dtype=np.float64)
+    )
+    return ff_full, df_full, baseline, n_iter, converged
+
+
+def correct_shading_basic(
+    stack: np.ndarray | ImagePlus,
+    *,
+    estimate_darkfield: bool = False,
+    smoothness_flatfield: float | None = None,
+    smoothness_darkfield: float | None = None,
+    working_size: int = 128,
+    max_reweight_iter: int = 10,
+    tolerance: float = 1e-3,
+    preserve_mean: bool = False,
+) -> BaSiCResult:
+    """Retrospective BaSiC flatfield/darkfield illumination correction (Peng et al. 2017).
+
+    Estimates a smooth multiplicative flatfield `S(y, x)` (mean-normalized to 1.0) and an
+    optional additive darkfield `D(y, x)` directly from a multi-frame/multi-tile stack or
+    `ImagePlus` via sorted-rank iteratively reweighted L1 + 2D DCT sparse low-rank
+    decomposition, then corrects each frame as `(I - D) / S`.
+
+    Returns a :class:`BaSiCResult` carrying `corrected`, `flatfield`, `darkfield`,
+    `baseline`, `n_iterations`, and `converged`.
+    """
+    ws = int(working_size)
+    if ws < 4:
+        raise ValueError(f"working_size must be >= 4; got {working_size!r}")
+    n_it = int(max_reweight_iter)
+    if n_it < 1:
+        raise ValueError(f"max_reweight_iter must be >= 1; got {max_reweight_iter!r}")
+    tol = float(tolerance)
+    if not math.isfinite(tol) or tol <= 0.0:
+        raise ValueError(f"tolerance must be finite and > 0; got {tolerance!r}")
+    if smoothness_flatfield is not None:
+        sf = float(smoothness_flatfield)
+        if not math.isfinite(sf) or sf < 0.0:
+            raise ValueError(
+                f"smoothness_flatfield must be finite and >= 0; got {smoothness_flatfield!r}"
+            )
+    if smoothness_darkfield is not None:
+        sd = float(smoothness_darkfield)
+        if not math.isfinite(sd) or sd < 0.0:
+            raise ValueError(
+                f"smoothness_darkfield must be finite and >= 0; got {smoothness_darkfield!r}"
+            )
+
+    if isinstance(stack, ImagePlus):
+        nT, nZ, nC, h, w = stack.planes.shape
+        out_dtype = np.dtype(stack.planes.dtype)
+        out_arr = np.empty((nT, nZ, nC, h, w), dtype=out_dtype)
+        is_rgb = stack.image_type == COLOR_RGB
+
+        ff_list: list[np.ndarray] = []
+        df_list: list[np.ndarray] = []
+        base_list: list[np.ndarray] = []
+        total_iter = 0
+        all_conv = True
+
+        for c in range(nC):
+            if not is_rgb:
+                vol = np.stack(
+                    [
+                        np.asarray(stack.planes.plane(t, z, c), dtype=np.float64)
+                        for t in range(nT)
+                        for z in range(nZ)
+                    ],
+                    axis=0,
+                )
+                ff_c, df_c, base_c, it_c, conv_c = _estimate_basic_fields(
+                    vol,
+                    estimate_darkfield=bool(estimate_darkfield),
+                    smoothness_flatfield=smoothness_flatfield,
+                    smoothness_darkfield=smoothness_darkfield,
+                    working_size=ws,
+                    max_reweight_iter=n_it,
+                    tolerance=tol,
+                )
+                corr_c = _apply_shading_array(vol, ff_c, df_c, preserve_mean=preserve_mean)
+                idx = 0
+                for t in range(nT):
+                    for z in range(nZ):
+                        out_arr[t, z, c] = _cast_to_dtype(corr_c[idx], out_dtype)
+                        idx += 1
+                ff_list.append(ff_c)
+                df_list.append(df_c)
+                base_list.append(base_c)
+                total_iter = max(total_iter, it_c)
+                all_conv = all_conv and conv_c
+            else:
+                rgb_stack = np.stack(
+                    [
+                        _unpack_rgb_planes(stack.planes.plane(t, z, c)).astype(np.float64)
+                        for t in range(nT)
+                        for z in range(nZ)
+                    ],
+                    axis=0,
+                )
+                corr_rgb = np.empty_like(rgb_stack, dtype=np.uint8)
+                ff_rgb = []
+                df_rgb = []
+                base_rgb = []
+                for ch in range(3):
+                    ff_ch, df_ch, base_ch, it_ch, conv_ch = _estimate_basic_fields(
+                        rgb_stack[..., ch],
+                        estimate_darkfield=bool(estimate_darkfield),
+                        smoothness_flatfield=smoothness_flatfield,
+                        smoothness_darkfield=smoothness_darkfield,
+                        working_size=ws,
+                        max_reweight_iter=n_it,
+                        tolerance=tol,
+                    )
+                    corr_ch = _apply_shading_array(
+                        rgb_stack[..., ch], ff_ch, df_ch, preserve_mean=preserve_mean
+                    )
+                    corr_rgb[..., ch] = _cast_to_dtype(corr_ch, np.dtype(np.uint8))
+                    ff_rgb.append(ff_ch)
+                    df_rgb.append(df_ch)
+                    base_rgb.append(base_ch)
+                    total_iter = max(total_iter, it_ch)
+                    all_conv = all_conv and conv_ch
+                idx = 0
+                for t in range(nT):
+                    for z in range(nZ):
+                        out_arr[t, z, c] = color_processor.pack_rgb(corr_rgb[idx])
+                        idx += 1
+                ff_list.append(np.mean(ff_rgb, axis=0))
+                df_list.append(np.mean(df_rgb, axis=0))
+                base_list.append(np.mean(base_rgb, axis=0))
+
+        title = f"BaSiC_{stack.title}" if stack.title else "BaSiC"
+        out_imp = ImagePlus(title, ArrayPlanes(out_arr), image_type=stack.image_type)
+        _copy_image_metadata(stack, out_imp)
+        flatfield_out = ff_list[0] if nC == 1 else np.stack(ff_list, axis=0)
+        darkfield_out = df_list[0] if nC == 1 else np.stack(df_list, axis=0)
+        baseline_out = base_list[0] if nC == 1 else np.stack(base_list, axis=0)
+        return BaSiCResult(
+            corrected=out_imp,
+            flatfield=flatfield_out,
+            darkfield=darkfield_out,
+            baseline=baseline_out,
+            n_iterations=total_iter,
+            converged=all_conv,
+        )
+
+    arr = np.asarray(stack, dtype=np.float64)
+    if arr.ndim == 2:
+        if 0 in arr.shape:
+            raise ValueError(f"Input cannot be empty; got shape {arr.shape}")
+        vol3 = arr[np.newaxis, :, :]
+        squeeze_2d = True
+    elif arr.ndim == 3:
+        if 0 in arr.shape:
+            raise ValueError(f"Input cannot be empty; got shape {arr.shape}")
+        vol3 = arr
+        squeeze_2d = False
+    else:
+        raise ValueError(f"Expected 2-D image or 3-D (N, H, W) stack; got shape {arr.shape}")
+
+    ff, df, base, n_iter, conv = _estimate_basic_fields(
+        vol3,
+        estimate_darkfield=bool(estimate_darkfield),
+        smoothness_flatfield=smoothness_flatfield,
+        smoothness_darkfield=smoothness_darkfield,
+        working_size=ws,
+        max_reweight_iter=n_it,
+        tolerance=tol,
+    )
+    corr = _apply_shading_array(vol3, ff, df, preserve_mean=preserve_mean)
+    if squeeze_2d:
+        corr = corr[0]
+    return BaSiCResult(
+        corrected=corr,
+        flatfield=ff,
+        darkfield=df,
+        baseline=base,
+        n_iterations=n_iter,
+        converged=conv,
+    )
 

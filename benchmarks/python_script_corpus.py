@@ -28,6 +28,12 @@ import time
 import tracemalloc
 from collections.abc import Callable
 
+#: Snapshot before this module imports any `pyfiji` helper so module-level Qt imports
+#: would be caught, while Qt imports made by unrelated tests before or between corpus
+#: runs do not taint `display_free()`.
+_PYSIDE6_BEFORE_IMPORT = "PySide6" in sys.modules
+_PYSIDE6_IMPORTED_BY_CORPUS = False
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
@@ -1233,6 +1239,8 @@ CATEGORIES = (CAT1, CAT2, CAT3, CAT4, CAT5, CAT6, CAT7)
 
 def run_single_script(spec: ScriptSpec, *, measure_memory: bool = True) -> ScriptRunResult:
     """Run one ``ScriptSpec`` through ``Macro_Runner.run_python`` in a temp workdir."""
+    global _PYSIDE6_IMPORTED_BY_CORPUS
+    had_pyside6 = "PySide6" in sys.modules
     ensure_headless_pyfiji()
     from pyfiji.ij1.macro_runner import Macro_Runner
 
@@ -1307,6 +1315,8 @@ def run_single_script(spec: ScriptSpec, *, measure_memory: bool = True) -> Scrip
                 error=err,
             )
     finally:
+        if not had_pyside6 and "PySide6" in sys.modules:
+            _PYSIDE6_IMPORTED_BY_CORPUS = True
         reset_pyfiji_state()
 
 
@@ -1315,19 +1325,26 @@ def run_corpus(
     *,
     measure_memory: bool = True,
 ) -> list[ScriptRunResult]:
-    with isolated_pyfiji_runtime():
-        return [run_single_script(s, measure_memory=measure_memory) for s in specs]
+    global _PYSIDE6_IMPORTED_BY_CORPUS
+    had_pyside6 = "PySide6" in sys.modules
+    try:
+        with isolated_pyfiji_runtime():
+            return [run_single_script(s, measure_memory=measure_memory) for s in specs]
+    finally:
+        if not had_pyside6 and "PySide6" in sys.modules:
+            _PYSIDE6_IMPORTED_BY_CORPUS = True
 
 
-#: Whether a Qt binding was already loaded before this module was imported. A pytest
-#: session that imported ``PySide6`` for some *other* test must not make the corpus
-#: look display-bound; what this module promises is that it never imports it itself.
-_PYSIDE6_PRELOADED = "PySide6" in sys.modules
+#: Backwards-compatible flag recording whether a Qt binding was already loaded before
+#: this module finished importing.
+_PYSIDE6_PRELOADED = _PYSIDE6_BEFORE_IMPORT
+if not _PYSIDE6_BEFORE_IMPORT and "PySide6" in sys.modules:
+    _PYSIDE6_IMPORTED_BY_CORPUS = True
 
 
 def display_free() -> bool:
     """True when the corpus itself imported no Qt binding."""
-    return "PySide6" not in sys.modules or _PYSIDE6_PRELOADED
+    return not _PYSIDE6_IMPORTED_BY_CORPUS
 
 
 def format_summary(results: list[ScriptRunResult]) -> str:

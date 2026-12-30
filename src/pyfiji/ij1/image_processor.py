@@ -4693,7 +4693,8 @@ def antialiased_text(plane: Plane, size: int, requested: bool | None = None) -> 
 
 
 def get_string_bounds(plane: Plane, text: str, size: int, style: str = "PLAIN",
-                      antialiased: bool | None = None) -> tuple[int, int]:
+                      antialiased: bool | None = None,
+                      family: str = "SansSerif") -> tuple[int, int]:
     """`getStringBounds`'s x and right edge, ImageProcessor.java:1612-1619.
 
         GlyphVector gv = font.createGlyphVector(fmGraphics.getFontRenderContext(), s);
@@ -4713,13 +4714,13 @@ def get_string_bounds(plane: Plane, text: str, size: int, style: str = "PLAIN",
 
     if antialiased is None:
         antialiased = antialiased_text(plane, size)
-    pair = fonts.string_pixel_bounds(text, size, style, antialiased)
+    pair = fonts.string_pixel_bounds(text, size, style, antialiased, family)
     if pair is None:
         raise shortfall.NotTranscribed(
-            f"no measured glyph ink for {style} {size}px antialiased={antialiased}, or a "
-            f"code point outside it in {text!r} -- src/pyfiji/ij1/glyph_ink.txt carries the "
-            f"sizes font_advances.txt carries, and extending either means running "
-            f"tools/glyph_ink_reference.js rather than interpolating")
+            f"no measured glyph ink for {family} {style} {size}px antialiased={antialiased}, "
+            f"or a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_ink.txt carries "
+            f"SansSerif (and glyph_serif.txt carries Serif aa=False), and extending either "
+            f"means running tools/glyph_ink_reference.js rather than interpolating")
     return pair
 
 
@@ -4756,7 +4757,8 @@ def get_string_rect(plane: Plane, text: str, size: int, style: str = "PLAIN",
 
 
 def get_string_width(plane: Plane, text: str, size: int, style: str = "PLAIN",
-                     antialiased: bool | None = None) -> int:
+                     antialiased: bool | None = None,
+                     family: str = "SansSerif") -> int:
     """`getStringWidth`, ImageProcessor.java:1602-1609 -- **the larger of two rulers.**
 
         Rectangle2D rect = getStringBounds(s);
@@ -4784,13 +4786,13 @@ def get_string_width(plane: Plane, text: str, size: int, style: str = "PLAIN",
 
     if antialiased is None:
         antialiased = antialiased_text(plane, size)
-    advance = fonts.java_string_bounds_width(text, size, style)
+    advance = fonts.java_string_bounds_width(text, size, style, family)
     if advance is None:
         raise shortfall.NotTranscribed(
-            f"no measured advances for {style} {size}px, or a code point outside them in "
-            f"{text!r} -- src/pyfiji/ij1/font_advances.txt, and #18's rule that a missing "
-            f"row is not the nearest one")
-    _left, right = get_string_bounds(plane, text, size, style, antialiased)
+            f"no measured advances for {family} {style} {size}px, or a code point outside "
+            f"them in {text!r} -- src/pyfiji/ij1/font_advances.txt, and #18's rule that a "
+            f"missing row is not the nearest one")
+    _left, right = get_string_bounds(plane, text, size, style, antialiased, family)
     return int(max(advance, right))
 
 
@@ -4840,7 +4842,8 @@ def _glyph_level_block(glyph) -> np.ndarray:
     return block.reshape(h, w, 3)
 
 
-def _text_glyphs(text: str, size: int, style: str, antialiased: bool):
+def _text_glyphs(text: str, size: int, style: str, antialiased: bool,
+                 family: str = "SansSerif"):
     """`(pen_x, glyph)` for each inked glyph of `text`, and the pen's total advance.
 
     The pen walks **every** character whether or not it has ink, which is
@@ -4857,8 +4860,8 @@ def _text_glyphs(text: str, size: int, style: str, antialiased: bool):
     disagreeing is the finding rather than a defect in either.
     """
     from pyfiji.ij1 import fonts
-    pixels = fonts.glyph_pixels(size, style, antialiased)
-    adv = fonts.advances(size, style)
+    pixels = fonts.glyph_pixels(size, style, antialiased, family)
+    adv = fonts.advances(size, style, family)
     if pixels is None or adv is None:
         return None
     first, glyphs = pixels
@@ -4990,11 +4993,12 @@ def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str =
         h = ascent + descent                                       # :1534
         y2 = cy                                                    # :1535
         if len(lines) > 1 or "\n" in text:                         # :1536-1544
-            w = max((get_string_width(plane, ln, size, style, antialiased) for ln in lines), default=0)
+            w = max((get_string_width(plane, ln, size, style, antialiased, family)
+                     for ln in lines), default=0)
             y2 += line_h * (len(lines) - 1)
             h += line_h * (len(lines) - 1)
         else:                                                      # :1546
-            w = get_string_width(plane, text, size, style, antialiased)
+            w = get_string_width(plane, text, size, style, antialiased, family)
         x2 = int(x)                                                # :1547
         if justification == CENTER_JUSTIFY:                        # :1548-1549
             x2 -= w // 2
@@ -5023,7 +5027,7 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
     """
     from pyfiji.ij1 import fonts, rank_filters
 
-    w = get_string_width(plane, text, size, style, antialiased)     # :1440
+    w = get_string_width(plane, text, size, style, antialiased, family)     # :1440
     cxx = cx
     if justification == CENTER_JUSTIFY:                             # :1442-1445
         cxx -= w // 2
@@ -5042,13 +5046,13 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
     # the origin -- 116 rows of `drawstring-reference.tsv`, and none of the left-justified
     # ones, because that is exactly the set `:1455`'s `cxx>=0` sends down here.
     arm_a = antialiased and cxx >= 0 and cy - h >= 0                # :1455
-    placed = _text_glyphs(text, size, style, arm_a)
+    placed = _text_glyphs(text, size, style, arm_a, family)
     if placed is None:
         raise shortfall.NotTranscribed(
-            f"no measured glyph coverage for {style} {size}px antialiased={arm_a}, or "
-            f"a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_pixels.txt carries "
-            f"sizes 9, 12, 14, 15, 18 and 24, which is narrower than font_advances.txt on "
-            f"purpose "
+            f"no measured glyph coverage for {family} {style} {size}px antialiased={arm_a}, "
+            f"or a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_pixels.txt "
+            f"carries SansSerif sizes 9, 12, 14, 15, 18 and 24 (and glyph_serif.txt carries "
+            f"Serif aa=False), which is narrower than font_advances.txt on purpose "
             f"(a glyph's pixels are three orders of magnitude more than its box); extending "
             f"it means running tools/glyph_pixels_reference.js rather than interpolating")
     glyphs, _advance = placed
@@ -5060,27 +5064,15 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
             table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
         else:
             rgb_vals = tuple(int(v) for v in color)
-            if len(rgb_vals) == 3 and all(v in (0, 255) for v in rgb_vals):
-                t_zero = fonts.text_blend(True, 0)
-                t_full = fonts.text_blend(True, 0xFFFFFF)
-                if t_zero is not None and t_full is not None:
-                    table = np.stack([
-                        np.frombuffer(b"".join(t_zero if v == 0 else t_full),
-                                      dtype=np.uint8).reshape(len(t_zero), 256)
-                        for v in rgb_vals
-                    ])
-                else:
-                    table = None
-            else:
-                table = None
-        if table is None:
-            raise shortfall.NotTranscribed(
-                f"no measured text blend for ink {color!r} -- the antialiased arm of "
-                f"ImageProcessor.drawString2 (:1458-1464) composites the glyph over the "
-                f"cropped destination, and src/pyfiji/ij1/text_blend.txt measures that "
-                f"arithmetic for 0 and 0xFFFFFF channels (which covers {{0, 255}}^3 corner "
-                f"colors by channel independence); tools/glyph_pixels_reference.js is what "
-                f"would widen it to intermediate inks")
+            if len(rgb_vals) != 3:
+                raise shortfall.NotTranscribed(
+                    f"no measured text blend for ink {color!r} -- expected a 3-channel RGB "
+                    f"triple for ImageProcessor.drawString2 (:1458-1464)")
+            table = np.stack([
+                np.frombuffer(b"".join(fonts.text_blend_channel(True, v)),
+                              dtype=np.uint8).reshape(8, 256)
+                for v in rgb_vals
+            ])
         rx, ry, rw, rh = set_roi(plane, (cxx, cy - h, w, h))        # :1457
         if rw == 0 or rh == 0:                                      # :1460-1461
             return plane, cy

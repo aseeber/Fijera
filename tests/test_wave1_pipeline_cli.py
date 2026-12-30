@@ -902,13 +902,13 @@ def test_batch_folder_scene_and_all_scenes_api_and_cli(
 def test_cli_info_reports_optional_scientific_packages(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    expected_pkgs = {"scipy", "dask", "xarray", "anndata", "h5py"}
+    expected_pkgs = {"scipy", "dask", "xarray", "pandas", "anndata", "h5py"}
     real_version = importlib.metadata.version
 
     def _fake_version(name: str) -> str:
         if name == "scipy":
             return "1.14.0"
-        if name in {"dask", "xarray", "anndata", "h5py"}:
+        if name in {"dask", "xarray", "pandas", "anndata", "h5py"}:
             raise importlib.metadata.PackageNotFoundError(name)
         return real_version(name)
 
@@ -918,7 +918,7 @@ def test_cli_info_reports_optional_scientific_packages(
     text = capsys.readouterr().out
     assert "Optional packages (fijera[science] / fijera[fast]):" in text
     assert "scipy" in text and "1.14.0" in text
-    for missing_pkg in ("dask", "xarray", "anndata", "h5py"):
+    for missing_pkg in ("dask", "xarray", "pandas", "anndata", "h5py"):
         assert missing_pkg in text
 
     assert cli.main(["--no-prefs", "--info", "--json"], prog="fijera", brand="Fijera") == 0
@@ -1180,7 +1180,7 @@ def test_cross_track_import_fijera_api_lazy_and_fast() -> None:
     assert warm_data["has_repro_before"] is False
     assert warm_data["qt"] == []
     assert warm_data["ij1_count"] <= 50, f"loaded {warm_data['ij1_count']} ij1 modules"
-    assert warm_data["all_count"] == 241  # Wave 3: +8 exports (233 -> 241; Wave 2 was 231 -> 233)
+    assert warm_data["all_count"] == 247  # Wave 4A+4B: +6 exports (241 -> 247; Wave 3 was 233 -> 241)
     assert warm_data["lazy_names"] == ["OpticalQCResult", "ProvenanceRecorder"]
     assert 0.0 < warm_data["elapsed_ms"] < 10_000.0
 

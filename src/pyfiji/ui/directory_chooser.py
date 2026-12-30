@@ -58,6 +58,7 @@ from __future__ import annotations
 import os
 import threading
 
+import shiboken6
 from PySide6.QtWidgets import QFileDialog
 
 from pyfiji.ij1 import directory_chooser
@@ -144,7 +145,8 @@ def _open(payload):
     """
     title, directory, box = payload
     try:
-        picked = run_choose(_parent, title, directory)
+        parent = _parent if _parent is not None and shiboken6.isValid(_parent) else None
+        picked = run_choose(parent, title, directory)
         if picked:
             box["picked"] = normalise(picked)
     finally:

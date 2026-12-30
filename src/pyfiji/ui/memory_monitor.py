@@ -43,6 +43,7 @@ WHAT IS NOT HERE
   it does not clear before `paint`. Qt's `paintEvent` never clears, so there is nothing to
   suppress and `paintEvent` below is `:126-128` alone.
 """
+import shiboken6
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
@@ -88,6 +89,8 @@ class PlotCanvas(QWidget):
         `ui/color_picker.py:93` are the two precedents — so the next tick's drawing is
         visible without a second blit, which is what `ic.repaint()` at `:66` relies on.
         """
+        if not shiboken6.isValid(self):
+            return
         buffer = self.monitor.g.buffer
         image = QImage(buffer.data, memory_monitor.WIDTH, memory_monitor.HEIGHT,
                        4 * memory_monitor.WIDTH, QImage.Format_RGB32)
@@ -178,7 +181,9 @@ class MemoryMonitorWindow(PlugInFrame):
         ij1 puts it: after the window is up. `isActive()` guards a second `show` — a window
         re-shown after `close()` must not run two timers.
         """
-        if not self._timer.isActive():
+        if not shiboken6.isValid(self):
+            return
+        if shiboken6.isValid(self._timer) and not self._timer.isActive():
             self._timer.start()                                    # :63
         super().showEvent(event)
 
@@ -195,10 +200,23 @@ class MemoryMonitorWindow(PlugInFrame):
         synchronously, so `update()` is the one with ij1's semantics. A synchronous repaint
         twenty times a second would also re-enter the event loop from a timer slot.
         """
+        if not shiboken6.isValid(self) or not shiboken6.isValid(self.canvas):
+            if hasattr(self, "_timer") and shiboken6.isValid(self._timer):
+                self._timer.stop()
+            return
         if self.monitor.done:                                      # :63, while (!done)
+            if shiboken6.isValid(self._timer):
+                self._timer.stop()
             return
         self.monitor.tick()                                        # :64-65, :68
         self.canvas.update()                                       # :66, ic.repaint()
+
+    def closeEvent(self, event):
+        """Stop the 50 ms timer whenever the window closes via Qt/OS close events."""
+        self.monitor.done = True
+        if hasattr(self, "_timer") and shiboken6.isValid(self._timer):
+            self._timer.stop()
+        super().closeEvent(event)
 
     # -- PlugInFrame.close's override, :113-118 ----------------------------
     def close(self):
@@ -234,4 +252,5 @@ class MemoryMonitorWindow(PlugInFrame):
         prefs.save_location(memory_monitor.LOC_KEY,
                             (position.x(), position.y()))          # :116
         self.monitor.done = True                                   # :117
-        self._timer.stop()
+        if hasattr(self, "_timer") and shiboken6.isValid(self._timer):
+            self._timer.stop()

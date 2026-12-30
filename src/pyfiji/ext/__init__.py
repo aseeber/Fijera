@@ -188,25 +188,19 @@ def install(menus=None, *, entry_points_provider=None, include_bioimaging_suite=
 
     try:
         from . import auto_threshold
-        res = auto_threshold.install(menus=menus)
-        if isinstance(res, (list, tuple)):
-            installed.extend(str(label) for label in res)
+        auto_threshold.install(menus=menus)
     except ImportError:
         pass
 
     try:
         from . import readers
-        res = readers.install()
-        if isinstance(res, (list, tuple)):
-            installed.extend(str(label) for label in res)
+        readers.install()
     except ImportError:
         pass
 
     try:
         from . import writers
-        res = writers.install(menus=menus)
-        if isinstance(res, (list, tuple)):
-            installed.extend(str(label) for label in res)
+        writers.install(menus=menus)
     except ImportError:
         pass
 

@@ -528,7 +528,7 @@ def compare_conditions(
     control: str | None = None,
     replicate_col: str | None = None,
     method: str = "welch",
-    correction: str = "bh",
+    correction: str | None = "bh",
 ) -> list[dict[str, Any]]:
     """Compare conditions statistically with Welch's t-test or Mann-Whitney U and FDR.
 

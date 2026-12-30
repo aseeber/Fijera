@@ -29,9 +29,12 @@ from typing import Any
 
 import numpy as np
 
+from pyfiji.ext._common import (
+    copy_image_metadata as _copy_image_metadata,
+    unpack_rgb_uint8 as _unpack_rgb_plane,
+)
 from pyfiji.ij1 import color_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "StitchResult",
@@ -71,15 +74,6 @@ class StitchResult:
     image: Any
     placements: dict[tuple[int, int], TilePlacement]
     rms_residual: float
-
-
-def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
-    """Unpack `(H, W)` `uint32` `0xFFRRGGBB` plane into `(H, W, 3)` `uint8`."""
-    u32 = np.asarray(packed, dtype=np.uint32)
-    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
-    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
-    b = (u32 & 0xFF).astype(np.uint8)
-    return np.stack((r, g, b), axis=-1)
 
 
 def _plane_luma(plane: np.ndarray, is_rgb: bool) -> np.ndarray:
@@ -733,27 +727,7 @@ def blend_tiles(
     return _from_hwc(result_hwc, out_layout)
 
 
-def _copy_image_metadata(src: ImagePlus, dst: ImagePlus) -> None:
-    """Copy calibration, LUTs, composite settings, slice labels, and properties."""
-    if src.calibration is not None:
-        dst.set_calibration(src.calibration.copy())
-    dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
-    dst._color_model = Lut(
-        dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
-    )
-    dst.composite = bool(src.composite)
-    dst.display_mode = src.display_mode
-    dst.custom_luts = bool(src.custom_luts)
-    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
-    dst.dimensions_set = bool(src.dimensions_set)
-    dst.signed_int = bool(src.signed_int)
-    if src.slice_labels is not None:
-        dst.slice_labels = list(src.slice_labels)
-    for key, val in src.props.items():
-        dst.set_prop(key, val)
-    props = src.get_properties()
-    if props is not None:
-        dst.set_properties(dict(props))
+
 
 
 def _wrap_stitched_imageplus(blended: np.ndarray, template: ImagePlus) -> ImagePlus:
@@ -1083,6 +1057,7 @@ def stitch_grid(
             }
             blended_planes.append(blend_tiles(plane_map, placements, blend=blend))
 
+        result_img: Any
         if is_imp:
             result_img = _wrap_stitched_zstack_imageplus(blended_planes, first_tile)
         else:
@@ -1091,8 +1066,8 @@ def stitch_grid(
 
     tile_map = {(r, c): tile_grid[r][c] for r in range(n_rows) for c in range(n_cols)}
     blended = blend_tiles(tile_map, placements, blend=blend)
-    result_img = _wrap_stitched_imageplus(blended, first_tile) if is_imp else blended
-    return StitchResult(image=result_img, placements=placements, rms_residual=rms_residual)
+    result_img_2d: Any = _wrap_stitched_imageplus(blended, first_tile) if is_imp else blended
+    return StitchResult(image=result_img_2d, placements=placements, rms_residual=rms_residual)
 
 
 def _validate_pixel_size(

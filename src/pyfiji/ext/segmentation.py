@@ -23,13 +23,11 @@ from __future__ import annotations
 
 import csv
 import heapq
-import importlib
 import itertools
 import math
 import os
 import pathlib
 import re
-import sys
 from collections import deque
 from collections.abc import Sequence
 from typing import Any
@@ -37,6 +35,10 @@ from typing import Any
 import numpy as np
 
 from pyfiji.ext import analysis3d
+from pyfiji.ext._common import (
+    scipy_ndimage as _scipy_ndimage,
+    unpack_rgb_luminance as _unpack_rgb_luminance,
+)
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
@@ -66,30 +68,6 @@ _NEIGHBORS_8: tuple[tuple[int, int], ...] = (
     (1, 0),
     (1, 1),
 )
-
-
-def _scipy_ndimage() -> Any | None:
-    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
-    if "scipy" in sys.modules and sys.modules["scipy"] is None:
-        return None
-    cached = sys.modules.get("scipy.ndimage")
-    if cached is not None:
-        return cached
-    if "scipy.ndimage" in sys.modules:
-        return None
-    try:
-        return importlib.import_module("scipy.ndimage")
-    except Exception:
-        return None
-
-
-def _unpack_rgb_luminance(arr: np.ndarray) -> np.ndarray:
-    """Convert packed `0xFFRRGGBB` uint32 plane to 2D float64 luminance."""
-    packed = np.asarray(arr, dtype=np.uint32)
-    r = ((packed >> 16) & 0xFF).astype(np.float64)
-    g = ((packed >> 8) & 0xFF).astype(np.float64)
-    b = (packed & 0xFF).astype(np.float64)
-    return 0.299 * r + 0.587 * g + 0.114 * b
 
 
 def _to_2d_float_array(
@@ -892,7 +870,7 @@ def _gaussian_blur_3d(
 
         pad_spec = [(0, 0), (0, 0), (0, 0)]
         pad_spec[axis] = (radius, radius)
-        pad_mode = "reflect" if axis_len > radius else "edge"
+        pad_mode: Any = "reflect" if axis_len > radius else "edge"
         padded = np.pad(cur, pad_spec, mode=pad_mode)
         nxt = np.zeros_like(cur, dtype=np.float64)
         slc = [slice(None), slice(None), slice(None)]
@@ -1851,7 +1829,8 @@ def nuc_cyto_to_results_table(
     for row in rows:
         table.increment_counter()
         for key, val in row.items():
-            table.add_value(str(key), math.nan if val is None else float(val))
+            raw_v: Any = val
+            table.add_value(str(key), math.nan if raw_v is None else float(raw_v))
     return table
 
 
@@ -2408,23 +2387,25 @@ def _resolve_measure_planes(
     if pixel_size is None:
         px, py = auto_px, auto_py
     else:
-        if isinstance(pixel_size, (str, bytes)) or not isinstance(pixel_size, Sequence) or len(pixel_size) != 2:
+        raw_ps: Any = pixel_size
+        if isinstance(raw_ps, (str, bytes)) or not isinstance(raw_ps, Sequence) or len(raw_ps) != 2:
             raise ValueError(f"pixel_size must be a 2-tuple (px, py); got {pixel_size!r}")
-        if isinstance(pixel_size[0], (bool, np.bool_)) or isinstance(pixel_size[1], (bool, np.bool_)):
+        if isinstance(raw_ps[0], (bool, np.bool_)) or isinstance(raw_ps[1], (bool, np.bool_)):
             raise ValueError(f"pixel_size entries cannot be bool; got {pixel_size!r}")
-        px = float(pixel_size[0])
-        py = float(pixel_size[1])
+        px = float(raw_ps[0])
+        py = float(raw_ps[1])
         if not (math.isfinite(px) and px > 0.0 and math.isfinite(py) and py > 0.0):
             raise ValueError(f"pixel_size entries must be finite and > 0; got {pixel_size!r}")
 
     out_unit = auto_unit if unit is None else str(unit)
 
+    raw_names: list[str | None]
     if channel_names is not None:
         if isinstance(channel_names, (str, bytes)):
             raise ValueError(
                 "channel_names must be a sequence of channel name strings, not str/bytes"
             )
-        names_list = list(channel_names)
+        names_list: list[Any] = list(channel_names)
         if len(names_list) == len(sel_channels):
             raw_names = [str(n) if n is not None else None for n in names_list]
         elif len(names_list) == total_channels:
@@ -2471,13 +2452,13 @@ def _roi_coords_for_mask(
         x_b, y_b = float(roi.xs[1]), float(roi.ys[1])
         steps = max(int(math.ceil(max(abs(x_b - x_a), abs(y_b - y_a)))), 1)
         ts = np.linspace(0.0, 1.0, steps + 1)
-        ix = np.rint(x_a + ts * (x_b - x_a)).astype(np.intp)
-        iy = np.rint(y_a + ts * (y_b - y_a)).astype(np.intp)
-        valid = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+        ix_arr = np.rint(x_a + ts * (x_b - x_a)).astype(np.intp)
+        iy_arr = np.rint(y_a + ts * (y_b - y_a)).astype(np.intp)
+        valid = (ix_arr >= 0) & (ix_arr < w) & (iy_arr >= 0) & (iy_arr < h)
         if not np.any(valid):
             return empty, empty
         # Deduplicate Bresenham-like sampled coordinates in deterministic raster order.
-        lin = np.unique(iy[valid] * w + ix[valid])
+        lin = np.unique(iy_arr[valid] * w + ix_arr[valid])
         return (lin // w).astype(np.intp), (lin % w).astype(np.intp)
 
     x, y, rw, rh = roi.bounds_rect()
@@ -2698,17 +2679,18 @@ def measure_rois(
         channel_names=channel_names,
     )
 
-    if isinstance(rois_or_labels, (np.ndarray, ImagePlus)):
-        lbl_arr = _to_label_array(rois_or_labels, "rois_or_labels")
+    raw_rol: Any = rois_or_labels
+    if isinstance(raw_rol, (np.ndarray, ImagePlus)):
+        lbl_arr = _to_label_array(raw_rol, "rois_or_labels")
         if lbl_arr.shape != (h, w):
             raise ValueError(
                 f"rois_or_labels shape {lbl_arr.shape} does not match image shape {(h, w)}"
             )
         rows = _measure_label_map(lbl_arr, planes, ch_keys, px, py, out_unit)
-    elif isinstance(rois_or_labels, Sequence) and not isinstance(
-        rois_or_labels, (str, bytes, bytearray)
+    elif isinstance(raw_rol, Sequence) and not isinstance(
+        raw_rol, (str, bytes, bytearray)
     ):
-        rois = list(rois_or_labels)
+        rois = list(raw_rol)
         for item in rois:
             if not isinstance(item, roi_module.Roi):
                 raise TypeError(f"Expected Roi instances in rois_or_labels; got {type(item).__name__}")

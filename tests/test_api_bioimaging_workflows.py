@@ -116,7 +116,7 @@ def test_api_and_ext_exports_and_zero_qt_subprocess() -> None:
     import fijera.api as fijera_api
     import fijera.ext as fijera_ext
 
-    assert len(api.__all__) == 241  # 169 -> 215 in batch/tiers-1-3; 215 -> 216 in batch/scale-perf-capabilities; 216 -> 231 in wave1/api-io-formats; 231 -> 233 in wave2/ij-figures-prov; 233 -> 241 in wave3/api-export-polish
+    assert len(api.__all__) == 247  # 169 -> 215 in batch/tiers-1-3; 215 -> 216 in batch/scale-perf-capabilities; 216 -> 231 in wave1/api-io-formats; 231 -> 233 in wave2/ij-figures-prov; 233 -> 241 in wave3/api-export-polish; 241 -> 247 in batch/boost-waves-1-4 (Wave 4A+4B)
     for name in _NEW_EXPORTS:
         assert name in api.__all__
         assert name in ext.__all__

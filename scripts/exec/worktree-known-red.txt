@@ -1,21 +1,10 @@
 # Tests that are red in ANY fresh git worktree on a clean main, for reasons of the checkout
-# and not of the code. Measured 2026-11-12: each was re-run on a detached worktree of main
-# 038ea39 and failed there too. They are nobody's brief; compare against this list AND
-# scripts/exec/known-red.txt before owning a red. In the main checkout itself they may pass.
+# and not of the code. Compare against this list AND scripts/exec/known-red.txt before
+# owning a red.
 #
 # One id per line; text after the id is ignored.
-
-# The worktree checks hel1_spotf_spots.csv out with LF (3,944 bytes); the test wants the
-# 4,144-byte CRLF file the reference measured.
-tests/test_results_table_reference.py::test_the_committed_spots_file_is_still_the_one_the_reference_measured
-tests/test_results_table_reference.py::test_the_spots_file_round_trips_byte_for_byte_through_open_and_save_as
-
-# Environment of the checkout (external files, manifests dated against the main tree).
-tests/test_session_need.py::test_the_fresh_arm_exits_zero_and_the_check_arm_carries_it
-tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_table[smfret-verdict-env.tsv]
-tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_table[smfret-smoke-env.tsv]
-
-# `--check` tools red in a worktree (check_sweep lists them as "undeclared ... red"):
-#   session_witness
-# `prefs_isolation` and `test_fiji_locks::test_compare_re_measures_the_jjs_arms_and_agrees`
-# were pruned in Wave 25.1 after passing cleanly in fresh worktrees (`batch-gate` default).
+#
+# Currently empty: all 5 prior pytest worktree reds (`test_results_table_reference`,
+# `test_session_need`, `test_smfret_verdict`) and the `session_witness` `--check` red were
+# caused by LF checkouts of three CRLF-hashed wayfinder files (`slice-showinfo.txt`,
+# `hel1_spotf_spots.csv`, `output-manifest.tsv`), now pinned `text eol=crlf` in `.gitattributes`.

@@ -1,24 +1,24 @@
-"""Entry point.
+"""Fijera CLI entry point (`fijera` / legacy `pyfiji`).
 
-    python -m pyfiji                  the main window alone, as ij1 opens
-    python -m pyfiji FILE [FILE ...]  plus those image(s) opened on startup
-    python -m pyfiji --open FILE      plus that image, then Image > Type > 8-bit
-    python -m pyfiji --demo           plus one window on a synthetic image
-    python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
-    python -m pyfiji --ijpath DIR     say where the ImageJ directory is
-    python -m pyfiji --version        print PyFiji version and exit
-    python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
-    python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
-    python -m pyfiji --list-steps [--json]    list declarative --pipeline steps and exit
-    python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
-    python -m pyfiji --convert IN -o OUT      convert a single image headlessly and exit
-    python -m pyfiji --doctor MACRO [--json]  statically check .ijm compatibility and exit
-    python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
-    python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
-    python -m pyfiji --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
-    python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
-    python -m pyfiji --eval CODE      evaluate a macro string and print any return value
-    python -m pyfiji --run COMMAND    run a menu command
+    fijera                            the main window alone, as ij1 opens
+    fijera FILE [FILE ...]            plus those image(s) opened on startup
+    fijera --open FILE                plus that image, then Image > Type > 8-bit
+    fijera --demo                     plus one window on a synthetic image
+    fijera --no-prefs                 ignore IJ_Prefs.txt, run on ij1's defaults
+    fijera --ijpath DIR               say where the ImageJ directory is
+    fijera --version                  print Fijera version and exit
+    fijera --info [--json]            print environment and extension diagnostics and exit
+    fijera --list-plugins [--json]    list discovered plugins and exit
+    fijera --list-steps [--json]      list declarative --pipeline steps and exit
+    fijera --inspect PATH [--json]    inspect image or Zarr metadata and exit
+    fijera --convert IN -o OUT        convert a single image headlessly and exit
+    fijera --doctor MACRO [--json]    statically check .ijm compatibility and exit
+    fijera --batch [SCRIPT [ARG]]     run a macro, --eval, or --run headless and exit
+    fijera --batch-folder DIR         run a macro, --eval, or --run across a folder headless
+    fijera --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
+    fijera --macro SCRIPT [ARG]       run a macro or script after startup
+    fijera --eval CODE                evaluate a macro string and print any return value
+    fijera --run COMMAND              run a menu command
 
 The default is deliberately faithful: ij1 opens with no image, and a project whose
 premise is that visible deviation from Fiji is a bug should not open one either.
@@ -101,6 +101,7 @@ _OPTIONAL_SCIENCE_PACKAGES: tuple[tuple[str, str], ...] = (
     ("scipy", "accelerated filtering, morphology, and optimization"),
     ("dask", "lazy out-of-core array pipelines"),
     ("xarray", "labeled multi-dimensional array interop"),
+    ("pandas", "tabular DataFrame interop for ResultsTable and assay QC"),
     ("anndata", "single-cell feature table export"),
     ("h5py", "HDF5 and Imaris (.ims/.h5) I/O"),
 )
@@ -988,6 +989,37 @@ def _resolve_convert_format(out_path: pathlib.Path, explicit: str | None) -> str
     )
 
 
+def _emit_cli_error(
+    prog: str,
+    message: str,
+    *,
+    json_output: bool = False,
+    kind: str = "Error",
+    exit_code: int = 1,
+    errors: list[dict[str, Any]] | None = None,
+) -> int:
+    """Print an error message to stderr and, when `--json` is active, a unified JSON envelope."""
+    print(f"{prog}: error: {message}", file=sys.stderr)
+    if json_output:
+        err_list = (
+            errors
+            if errors is not None
+            else [{"kind": kind, "message": str(message)}]
+        )
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "exit_code": int(exit_code),
+                    "error": str(message),
+                    "errors": err_list,
+                },
+                indent=2,
+            )
+        )
+    return int(exit_code)
+
+
 def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
     """Convert a single image file headlessly without a JVM or Qt."""
     t0 = time.perf_counter()
@@ -1008,17 +1040,26 @@ def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
         else str(args.downsample_mode)
     )
     if pyr_levels < 1:
-        print(f"{prog}: error: --pyramid-levels must be >= 1; got {pyr_levels}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog,
+            f"--pyramid-levels must be >= 1; got {pyr_levels}",
+            json_output=bool(args.json),
+            kind="ValueError",
+        )
     if args.level is not None and args.level < 0:
-        print(f"{prog}: error: --level must be >= 0; got {args.level}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog,
+            f"--level must be >= 0; got {args.level}",
+            json_output=bool(args.json),
+            kind="ValueError",
+        )
 
     try:
         fmt = _resolve_convert_format(out_path, args.output_format)
     except ValueError as exc:
-        print(f"{prog}: error: {exc}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog, str(exc), json_output=bool(args.json), kind="ValueError"
+        )
 
     raw_in = str(args.convert)
     in_target: str | pathlib.Path = (
@@ -1085,8 +1126,9 @@ def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
             shape = [int(d) for d in imp.planes.shape]
             dtype = str(imp.planes.dtype)
     except (*_EXPECTED_RUN_ERRORS, ImportError) as exc:
-        print(f"{prog}: error: {exc}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+        )
     finally:
         if imp is not None:
             try:
@@ -1196,24 +1238,24 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
         extra_kwargs["quiet"] = True
     if args.pipeline is not None:
         extra_kwargs["pipeline_path"] = args.pipeline
-    if args.scene is not None:
-        extra_kwargs["scene"] = _parse_scene_cli(args.scene)
     if args.all_scenes:
         extra_kwargs["all_scenes"] = True
-    if args.set:
-        from pyfiji.ext.pipeline import parse_cli_variables
-
-        parsed_vars = parse_cli_variables(args.set)
-        if args.pipeline is not None:
-            extra_kwargs["pipeline_vars"] = parsed_vars
-        else:
-            extra_kwargs["params"] = parsed_vars
 
     eval_code = args.eval
     if eval_code == "-":
         eval_code = sys.stdin.read()
 
     try:
+        if args.scene is not None:
+            extra_kwargs["scene"] = _parse_scene_cli(args.scene)
+        if args.set:
+            from pyfiji.ext.pipeline import parse_cli_variables
+
+            parsed_vars = parse_cli_variables(args.set)
+            if args.pipeline is not None:
+                extra_kwargs["pipeline_vars"] = parsed_vars
+            else:
+                extra_kwargs["params"] = parsed_vars
         with (
             contextlib.redirect_stdout(io.StringIO())
             if args.json
@@ -1241,10 +1283,14 @@ def _run_batch_folder(args, *, prog: str = "pyfiji"):
                 **extra_kwargs,
             )
     except _EXPECTED_RUN_ERRORS as exc:
-        print(f"{prog}: error: {exc}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+        )
 
-    print(json.dumps(summary, indent=2) if args.json else format_batch_text(summary))
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    elif not args.quiet:
+        print(format_batch_text(summary))
     return 0 if summary["failed"] == 0 else 1
 
 
@@ -1273,11 +1319,15 @@ def _run_pipeline_cli(args, *, prog: str = "pyfiji"):
                 quarep_report_path=args.quarep_report,
             )
     except _EXPECTED_RUN_ERRORS as exc:
-        print(f"{prog}: error: {exc}", file=sys.stderr)
-        return 1
+        return _emit_cli_error(
+            prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+        )
 
     payload = pipeline_result_to_dict(result)
-    print(json.dumps(payload, indent=2) if args.json else format_pipeline_text(result))
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    elif not args.quiet:
+        print(format_pipeline_text(result))
     return 0
 
 
@@ -1289,7 +1339,12 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         description=f"{brand} — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.")
     ap.add_argument("-V", "--version", action="version",
                     version=f"{brand} {__version__}")
-    diag_group = ap.add_mutually_exclusive_group()
+
+    diag_section = ap.add_argument_group(
+        "Diagnostics, Conversion & Info",
+        "Mutually exclusive inspection, compatibility, plugin, and single-file conversion commands.",
+    )
+    diag_group = diag_section.add_mutually_exclusive_group()
     diag_group.add_argument("--info", action="store_true",
                             help="print environment and extension diagnostics and exit")
     diag_group.add_argument("--list-plugins", action="store_true",
@@ -1311,102 +1366,112 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     diag_group.add_argument("--cite", nargs="?", const="bibtex", default=None,
                             choices=("bibtex", "text"), metavar="STYLE",
                             help="print a software citation (bibtex or text) and exit")
-    ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info, --list-plugins, --list-steps, --inspect, --convert, --doctor, --check-plugins, --batch, --batch-folder, or --pipeline")
-    ap.add_argument("-q", "--quiet", action="store_true",
-                    help="suppress non-error prefs/props startup chatter and batch progress output")
-    ap.add_argument("--strict", action="store_true",
-                    help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
-    ap.add_argument("-o", "--output", metavar="PATH",
-                    help="output path for --convert, --to-python, or --doctor --rewrite-bioformats")
-    ap.add_argument("--dir", metavar="DIR",
-                    help="parent directory for --init-plugin scaffold creation")
-    ap.add_argument("--rewrite-bioformats", action="store_true",
-                    help="rewrite Bio-Formats Importer run() calls to open() when used with --doctor")
-    ap.add_argument("--in-place", action="store_true",
-                    help="overwrite the input macro file when using --doctor --rewrite-bioformats")
-    ap.add_argument("--open", metavar="FILE",
-                    help="open an image file on startup")
-    ap.add_argument("--with-bioimaging", action="store_true",
-                    help="register the optional built-in Layer-B bioimaging GUI plugin suite")
-    ap.add_argument("--demo", action="store_true",
-                    help="also open a synthetic 2048x2048 16-bit image")
-    ap.add_argument("--no-prefs", action="store_true",
-                    help="ignore IJ_Prefs.txt and run on ij1's own defaults")
-    ap.add_argument("--theme", choices=("light", "dark", "system"), default=None,
-                    help="UI color theme: light (classic Fiji), dark, or system (follow OS)")
-    ap.add_argument("--ijpath", metavar="DIR",
-                    help="the ImageJ directory to read plugins and macros from")
-    ap.add_argument("--batch", nargs="*", metavar="SCRIPT",
-                    help="run a macro or script headless in batch mode and exit ([SCRIPT [ARG]])")
-    ap.add_argument("--batch-folder", metavar="DIR",
-                    help="run --macro, --eval, or --run headless across matching files in DIR and exit")
-    ap.add_argument("--pipeline", metavar="PATH",
-                    help="run a declarative JSON or YAML pipeline headless and exit")
-    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="override a pipeline variable for --pipeline (repeatable)")
-    ap.add_argument("--pattern", default=None, metavar="GLOB",
-                    help="comma-separated glob pattern(s) for --batch-folder (default: *.tif*)")
-    ap.add_argument("--recursive", action="store_true",
-                    help="recurse into subdirectories with --batch-folder")
-    ap.add_argument("--out-dir", metavar="DIR",
-                    help="output directory for --batch-folder (sets FIJERA_OUTPUT_DIR and PYFIJI_OUTPUT_DIR)")
-    ap.add_argument("--virtual", action="store_true",
-                    help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
-    ap.add_argument("--scene", default=None, metavar="SCENE",
-                    help="select a 0-based scene/series index or scene name for --convert or --batch-folder")
-    ap.add_argument("--all-scenes", action="store_true",
-                    help="expand and process every scene/series in each file for --batch-folder")
-    ap.add_argument("--level", type=int, default=None, metavar="N",
-                    help="select multiscale pyramid level (>= 0) for --convert")
-    ap.add_argument("--fail-fast", action="store_true",
-                    help="stop --batch-folder on the first file error")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="discover and plan --batch-folder or --pipeline outputs without running or writing")
-    ap.add_argument("--resume", action="store_true",
-                    help="skip --batch-folder files whose target output already exists")
-    ap.add_argument("--report", metavar="PATH",
-                    help="write JSON run summary report for --batch-folder or --pipeline to PATH")
-    ap.add_argument("--qc-report", metavar="PATH",
-                    help="write an HTML QC report for --batch-folder or --inspect to PATH")
-    ap.add_argument("--results-csv", metavar="PATH",
-                    help="write aggregated ResultsTable rows from --batch-folder or --batch to CSV")
-    ap.add_argument("--workers", default=None, metavar="N",
-                    help="number of worker processes (integer >= 1 or 'auto') for --batch-folder")
-    ap.add_argument("--limit", type=int, default=None, metavar="N",
-                    help="process at most N files in --batch-folder")
-    ap.add_argument("--max-tasks-per-child", type=int, default=None, metavar="N",
-                    help="recycle worker processes after N tasks in --batch-folder")
-    ap.add_argument("--progress", action="store_true",
-                    help="emit per-file progress updates in --batch-folder")
-    ap.add_argument("--methods", metavar="PATH",
-                    help="write reproducible methods/provenance text or bundle for --batch-folder or --pipeline")
-    ap.add_argument("--quarep-report", metavar="PATH",
-                    help="write QUAREP-LiMi JSON report for --batch-folder or --pipeline")
-    ap.add_argument("--trace", action="store_true",
-                    help="trace macro execution step-by-step in --batch mode")
-    ap.add_argument("--break", dest="breakpoints", action="append", default=[], metavar="LINES",
-                    help="comma-separated line number breakpoint(s) for --batch --trace")
-    ap.add_argument("--watch", action="append", default=[], metavar="EXPR",
-                    help="expression/variable to watch at each traced line in --batch --trace")
-    ap.add_argument("--trace-json", metavar="PATH",
-                    help="write structured macro execution trace JSON for --batch")
-    ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
-                    help="export format for --batch-folder or --convert (ome-zarr, ome-tiff, tiff, png, ...)")
-    ap.add_argument("--pyramid-levels", type=int, default=None, metavar="N",
-                    help="number of multiscale pyramid levels for OME-Zarr output (default: 1)")
-    ap.add_argument("--zarr-format", type=int, default=None, choices=(2, 3), metavar="VER",
-                    help="Zarr format version for OME-Zarr output: 2 (v0.4) or 3 (v0.5) (default: 2)")
-    ap.add_argument("--downsample-mode", default=None, choices=("mean", "max"),
-                    help="2x pyramid downsampling mode for OME-Zarr output (default: mean)")
-    ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
-                    help="run a macro or script after startup (SCRIPT [ARG])")
-    ap.add_argument("--eval", metavar="CODE",
-                    help="evaluate a macro string and print any return value")
-    ap.add_argument("--run", metavar="COMMAND",
-                    help="run a menu command")
-    ap.add_argument("files", nargs="*", metavar="FILE",
-                    help="image file(s) to open on GUI startup")
+
+    mod_group = ap.add_argument_group("Output & Strictness Modifiers")
+    mod_group.add_argument("--json", action="store_true",
+                           help="emit machine-readable JSON with --info, --list-plugins, --list-steps, --inspect, --convert, --doctor, --check-plugins, --batch, --batch-folder, or --pipeline")
+    mod_group.add_argument("-q", "--quiet", action="store_true",
+                           help="suppress non-error prefs/props startup chatter and batch/pipeline summary output")
+    mod_group.add_argument("--strict", action="store_true",
+                           help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
+    mod_group.add_argument("-o", "--output", metavar="PATH",
+                           help="output path for --convert, --to-python, or --doctor --rewrite-bioformats")
+    mod_group.add_argument("--dir", metavar="DIR",
+                           help="parent directory for --init-plugin scaffold creation")
+    mod_group.add_argument("--license", metavar="SPDX", default=None,
+                           help="SPDX license expression for --init-plugin (default: MIT)")
+    mod_group.add_argument("--rewrite-bioformats", action="store_true",
+                           help="rewrite Bio-Formats Importer run() calls to open() when used with --doctor")
+    mod_group.add_argument("--in-place", action="store_true",
+                           help="overwrite the input macro file when using --doctor --rewrite-bioformats")
+    mod_group.add_argument("--level", type=int, default=None, metavar="N",
+                           help="select multiscale pyramid level (>= 0) for --convert")
+
+    gui_group = ap.add_argument_group("GUI Startup & Preferences")
+    gui_group.add_argument("files", nargs="*", metavar="FILE",
+                           help="image file(s) to open on GUI startup")
+    gui_group.add_argument("--open", metavar="FILE",
+                           help="open an image file on startup")
+    gui_group.add_argument("--with-bioimaging", action="store_true",
+                           help="register the optional built-in Layer-B bioimaging GUI plugin suite")
+    gui_group.add_argument("--demo", action="store_true",
+                           help="also open a synthetic 2048x2048 16-bit image")
+    gui_group.add_argument("--no-prefs", action="store_true",
+                           help="ignore IJ_Prefs.txt and run on ij1's own defaults")
+    gui_group.add_argument("--theme", choices=("light", "dark", "system"), default=None,
+                           help="UI color theme: light (classic Fiji), dark, or system (follow OS)")
+    gui_group.add_argument("--ijpath", metavar="DIR",
+                           help="the ImageJ directory to read plugins and macros from")
+
+    exec_group = ap.add_argument_group("Macro, Script & Command Execution")
+    exec_group.add_argument("--batch", nargs="*", metavar="SCRIPT",
+                            help="run a macro or script headless in batch mode and exit ([SCRIPT [ARG]])")
+    exec_group.add_argument("--macro", nargs="+", metavar="SCRIPT",
+                            help="run a macro or script after startup (SCRIPT [ARG])")
+    exec_group.add_argument("--eval", metavar="CODE",
+                            help="evaluate a macro string and print any return value")
+    exec_group.add_argument("--run", metavar="COMMAND",
+                            help="run a menu command")
+    exec_group.add_argument("--trace", action="store_true",
+                            help="trace macro execution step-by-step in --batch mode")
+    exec_group.add_argument("--break", dest="breakpoints", action="append", default=[], metavar="LINES",
+                            help="comma-separated line number breakpoint(s) for --batch --trace")
+    exec_group.add_argument("--watch", action="append", default=[], metavar="EXPR",
+                            help="expression/variable to watch at each traced line in --batch --trace")
+    exec_group.add_argument("--trace-json", metavar="PATH",
+                            help="write structured macro execution trace JSON for --batch")
+
+    batch_group = ap.add_argument_group("Headless Folder Batch & Pipeline Processing")
+    batch_group.add_argument("--batch-folder", metavar="DIR",
+                             help="run --macro, --eval, --run, --pipeline, or --output-format headless across matching files in DIR and exit")
+    batch_group.add_argument("--pipeline", metavar="PATH",
+                             help="run a declarative JSON or YAML pipeline headless and exit")
+    batch_group.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                             help="override a pipeline variable or #@ script parameter (repeatable)")
+    batch_group.add_argument("--pattern", default=None, metavar="GLOB",
+                             help="comma-separated glob pattern(s) for --batch-folder (default: *.tif*)")
+    batch_group.add_argument("--recursive", action="store_true",
+                             help="recurse into subdirectories with --batch-folder")
+    batch_group.add_argument("--out-dir", metavar="DIR",
+                             help="output directory for --batch-folder (sets FIJERA_OUTPUT_DIR and PYFIJI_OUTPUT_DIR)")
+    batch_group.add_argument("--virtual", action="store_true",
+                             help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
+    batch_group.add_argument("--scene", default=None, metavar="SCENE",
+                             help="select a 0-based scene/series index or scene name for --convert or --batch-folder")
+    batch_group.add_argument("--all-scenes", action="store_true",
+                             help="expand and process every scene/series in each file for --batch-folder")
+    batch_group.add_argument("--fail-fast", action="store_true",
+                             help="stop --batch-folder on the first file error")
+    batch_group.add_argument("--dry-run", action="store_true",
+                             help="discover and plan --batch-folder or --pipeline outputs without running or writing")
+    batch_group.add_argument("--resume", action="store_true",
+                             help="skip --batch-folder files whose target output already exists")
+    batch_group.add_argument("--report", metavar="PATH",
+                             help="write JSON run summary report for --batch-folder or --pipeline to PATH")
+    batch_group.add_argument("--qc-report", metavar="PATH",
+                             help="write an HTML QC report for --batch-folder or --inspect to PATH")
+    batch_group.add_argument("--results-csv", metavar="PATH",
+                             help="write aggregated ResultsTable rows from --batch-folder or --batch to CSV")
+    batch_group.add_argument("--workers", default=None, metavar="N",
+                             help="number of worker processes (integer >= 1 or 'auto') for --batch-folder")
+    batch_group.add_argument("--limit", type=int, default=None, metavar="N",
+                             help="process at most N files in --batch-folder")
+    batch_group.add_argument("--max-tasks-per-child", type=int, default=None, metavar="N",
+                             help="recycle worker processes after N tasks in --batch-folder")
+    batch_group.add_argument("--progress", action="store_true",
+                             help="emit per-file progress updates in --batch-folder")
+    batch_group.add_argument("--methods", metavar="PATH",
+                             help="write reproducible methods/provenance text or bundle for --batch-folder or --pipeline")
+    batch_group.add_argument("--quarep-report", metavar="PATH",
+                             help="write QUAREP-LiMi JSON report for --batch-folder or --pipeline")
+    batch_group.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
+                             help="export format for --batch-folder or --convert (ome-zarr, ome-tiff, tiff, png, ...)")
+    batch_group.add_argument("--pyramid-levels", type=int, default=None, metavar="N",
+                             help="number of multiscale pyramid levels for OME-Zarr output (default: 1)")
+    batch_group.add_argument("--zarr-format", type=int, default=None, choices=(2, 3), metavar="VER",
+                             help="Zarr format version for OME-Zarr output: 2 (v0.4) or 3 (v0.5) (default: 2)")
+    batch_group.add_argument("--downsample-mode", default=None, choices=("mean", "max"),
+                             help="2x pyramid downsampling mode for OME-Zarr output (default: mean)")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
     if args.json and not (
         args.info
@@ -1454,6 +1519,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         ap.error("--scene cannot be combined with --all-scenes")
     if args.dir is not None and args.init_plugin is None:
         ap.error("--dir requires --init-plugin")
+    if args.license is not None and args.init_plugin is None:
+        ap.error("--license requires --init-plugin")
     if (
         args.trace or args.breakpoints or args.watch or args.trace_json is not None
     ) and args.batch is None:
@@ -1600,7 +1667,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         from pyfiji.ext.plugin_scaffold import init_plugin
 
         try:
-            created = init_plugin(args.init_plugin, parent_dir=args.dir)
+            created = init_plugin(
+                args.init_plugin,
+                parent_dir=args.dir,
+                license=args.license if args.license is not None else "MIT",
+            )
         except (OSError, ValueError) as exc:
             print(f"{prog}: error: {exc}", file=sys.stderr)
             return 1
@@ -1614,17 +1685,22 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
 
         if args.rewrite_bioformats:
             if (args.in_place is False) and (args.output is not None) and len(args.doctor) != 1:
-                print(
-                    f"{prog}: error: --output requires a single input macro with --rewrite-bioformats",
-                    file=sys.stderr,
+                return _emit_cli_error(
+                    prog,
+                    "--output requires a single input macro with --rewrite-bioformats",
+                    json_output=bool(args.json),
+                    kind="ValueError",
                 )
-                return 1
             rewritten_items: list[dict[str, Any]] = []
             for macro_item in args.doctor:
                 mpath = pathlib.Path(macro_item)
                 if not mpath.is_file():
-                    print(f"{prog}: error: macro file not found: {mpath}", file=sys.stderr)
-                    return 1
+                    return _emit_cli_error(
+                        prog,
+                        f"macro file not found: {mpath}",
+                        json_output=bool(args.json),
+                        kind="FileNotFoundError",
+                    )
                 original_text = mpath.read_text(encoding="utf-8", errors="replace")
                 rewritten_text, changes = doctor_mod.rewrite_bioformats(original_text)
                 if args.in_place and changes:
@@ -1655,10 +1731,26 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
 
         report = doctor_mod.check_macro_files(args.doctor, ijpath=args.ijpath)
         if report["errors"]:
-            # Same contract as `--inspect` above: a path that cannot be read is exit 1
-            # on stderr, not a partial report on stdout.
+            # Report unreadable paths on stderr (and structured JSON envelope if --json).
             for err in report["errors"]:
                 print(f"{prog}: error: {err['error']}", file=sys.stderr)
+            if args.json:
+                first_msg = str(report["errors"][0]["error"])
+                structured = [
+                    {"kind": "FileNotFoundError", "message": str(e["error"]), "path": e.get("path")}
+                    for e in report["errors"]
+                ]
+                print(
+                    json.dumps(
+                        {
+                            "ok": False,
+                            "exit_code": 1,
+                            "error": first_msg,
+                            "errors": structured,
+                        },
+                        indent=2,
+                    )
+                )
             return 1
         print(
             json.dumps(report, indent=2)
@@ -1674,8 +1766,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         try:
             meta = readers.inspect_metadata(args.inspect)
         except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
-            print(f"{prog}: error: {exc}", file=sys.stderr)
-            return 1
+            return _emit_cli_error(
+                prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+            )
         if args.qc_report is not None:
             from pyfiji import api
             from pyfiji.ext.reporting import export_qc_report
@@ -1700,8 +1793,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     metadata=meta,
                 )
             except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
-                print(f"{prog}: error: {exc}", file=sys.stderr)
-                return 1
+                return _emit_cli_error(
+                    prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+                )
             finally:
                 if imp is not None:
                     try:
@@ -1779,8 +1873,9 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
 
                     parsed_set = parse_cli_variables(args.set)
             except ValueError as exc:
-                print(f"{prog}: error: {exc}", file=sys.stderr)
-                return 1
+                return _emit_cli_error(
+                    prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
+                )
             return _run_batch(
                 args.batch,
                 eval_code=args.eval,

@@ -1089,6 +1089,235 @@ class ImageMath:
                      else _blank_like(pixels1))
             c_table = plane.c_table if signed16 else None
             bit_depth = plane.bit_depth
+            # Bit-exact vectorized fast path for pure single-assignment numeric macros
+            # (no getPixel/control-flow/side-effects); any other macro falls through below.
+            if not has_get_pixel and rw > 0 and rh > 0:
+                import ast as _ast
+                import re as _re
+
+                m_expr = _re.fullmatch(r"\s*v\s*=\s*(.+?)\s*;?\s*", macro)
+                rhs_text = m_expr.group(1) if m_expr is not None else ""
+                if (
+                    rhs_text
+                    and ";" not in rhs_text
+                    and not _re.search(r"-\s*-|\d_\d|\b0[bBoO]", rhs_text)
+                ):
+                    try:
+                        tree = _ast.parse(rhs_text, mode="eval")
+                    except SyntaxError:
+                        tree = None
+                    if tree is not None:
+                        _vars = frozenset({"v", "x", "y", "z", "w", "h", "d", "a", "PI"})
+                        _fn1 = {
+                            "sin": np.sin, "cos": np.cos, "tan": np.tan,
+                            "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
+                            "sqrt": np.sqrt, "exp": np.exp, "log": np.log,
+                            "abs": np.abs, "floor": np.floor,
+                        }
+                        _fn2 = {
+                            "atan2": np.arctan2, "pow": np.power,
+                            "minOf": np.minimum, "maxOf": np.maximum,
+                        }
+                        _ok = True
+                        for _node in _ast.walk(tree):
+                            if isinstance(_node, _ast.Expression):
+                                continue
+                            if isinstance(_node, _ast.BinOp):
+                                if not isinstance(
+                                    _node.op,
+                                    (_ast.Add, _ast.Sub, _ast.Mult, _ast.Div, _ast.Mod),
+                                ):
+                                    _ok = False
+                                    break
+                            elif isinstance(_node, _ast.UnaryOp):
+                                if not isinstance(_node.op, _ast.USub):
+                                    _ok = False
+                                    break
+                            elif isinstance(_node, _ast.Call):
+                                if (not isinstance(_node.func, _ast.Name)
+                                        or _node.keywords):
+                                    _ok = False
+                                    break
+                                _fname = _node.func.id
+                                if _fname in _fn1 or _fname == "round":
+                                    if len(_node.args) != 1:
+                                        _ok = False
+                                        break
+                                elif _fname in _fn2:
+                                    if len(_node.args) != 2:
+                                        _ok = False
+                                        break
+                                else:
+                                    _ok = False
+                                    break
+                            elif isinstance(_node, _ast.Name):
+                                if (
+                                    _node.id not in _vars
+                                    and _node.id not in _fn1
+                                    and _node.id not in _fn2
+                                    and _node.id != "round"
+                                ):
+                                    _ok = False
+                                    break
+                            elif isinstance(_node, _ast.Constant):
+                                if isinstance(_node.value, bool) or not isinstance(
+                                    _node.value, (int, float)
+                                ):
+                                    _ok = False
+                                    break
+                            elif isinstance(
+                                _node,
+                                (
+                                    _ast.Load, _ast.Add, _ast.Sub, _ast.Mult,
+                                    _ast.Div, _ast.Mod, _ast.USub,
+                                ),
+                            ):
+                                continue
+                            else:
+                                _ok = False
+                                break
+                        if _ok:
+                            env = {
+                                "w": float(width),
+                                "h": float(height),
+                                "z": float(slice_number - 1),
+                                "PI": float(np.pi),
+                            }
+                            ys_g = np.arange(y0, y0 + rh, dtype=np.int64)[:, None]
+                            xs_g = np.arange(x0, x0 + rw, dtype=np.int64)[None, :]
+                            env["y"] = np.broadcast_to(ys_g, (rh, rw)).astype(np.float64)
+                            if has_x:
+                                env["x"] = np.broadcast_to(xs_g, (rh, rw)).astype(np.float64)
+                            if has_d:
+                                dx_g = xs_g - w2
+                                dy_g = ys_g - h2
+                                env["d"] = np.sqrt((dx_g * dx_g + dy_g * dy_g).astype(np.float64))
+                            if has_a:
+                                ang_g = np.arctan2(
+                                    ((height - ys_g - 1) - h2).astype(np.float64),
+                                    (xs_g - w2).astype(np.float64),
+                                )
+                                env["a"] = np.where(ang_g < 0.0, ang_g + 2.0 * np.pi, ang_g)
+                            roi_src = pixels1[y0:y0 + rh, x0:x0 + rw]
+                            if signed16:
+                                env["v"] = c_table[roi_src.astype(np.int64) & 0xFFFF].astype(np.float64)
+                            elif bit_depth == 24:
+                                r_ch = ((roi_src >> 16) & 255).astype(np.float64)
+                                g_ch = ((roi_src >> 8) & 255).astype(np.float64)
+                                b_ch = (roi_src & 255).astype(np.float64)
+                                env["v"] = np.stack([r_ch, g_ch, b_ch], axis=0)
+                            elif bit_depth == 8:
+                                env["v"] = (roi_src.astype(np.int64) & 255).astype(np.float64)
+                            elif bit_depth == 16:
+                                env["v"] = (roi_src.astype(np.int64) & 65535).astype(np.float64)
+                            else:
+                                env["v"] = roi_src.astype(np.float64)
+                            with np.errstate(all="ignore"):
+                                work_st = [(tree.body, False)]
+                                val_st = []
+                                while work_st:
+                                    nd, visited = work_st.pop()
+                                    if isinstance(nd, _ast.Constant):
+                                        val_st.append(float(nd.value))
+                                    elif isinstance(nd, _ast.Name):
+                                        val_st.append(env[nd.id])
+                                    elif isinstance(nd, _ast.UnaryOp):
+                                        if not visited:
+                                            work_st.append((nd, True))
+                                            work_st.append((nd.operand, False))
+                                        else:
+                                            val_st.append(-val_st.pop())
+                                    elif isinstance(nd, _ast.BinOp):
+                                        if not visited:
+                                            work_st.append((nd, True))
+                                            work_st.append((nd.right, False))
+                                            work_st.append((nd.left, False))
+                                        else:
+                                            rv = val_st.pop()
+                                            lv = val_st.pop()
+                                            if isinstance(nd.op, _ast.Add):
+                                                val_st.append(lv + rv)
+                                            elif isinstance(nd.op, _ast.Sub):
+                                                val_st.append(lv - rv)
+                                            elif isinstance(nd.op, _ast.Mult):
+                                                val_st.append(lv * rv)
+                                            elif isinstance(nd.op, _ast.Div):
+                                                val_st.append(np.true_divide(lv, rv))
+                                            else:
+                                                val_st.append(np.fmod(lv, rv))
+                                    elif isinstance(nd, _ast.Call):
+                                        if not visited:
+                                            work_st.append((nd, True))
+                                            for arg_n in reversed(nd.args):
+                                                work_st.append((arg_n, False))
+                                        else:
+                                            fname = nd.func.id
+                                            if fname == "floor":
+                                                av = np.asarray(val_st.pop(), dtype=np.float64)
+                                                fv = np.floor(av)
+                                                val_st.append(np.where(fv == 0.0, 0.0, fv))
+                                            elif fname in _fn1:
+                                                val_st.append(_fn1[fname](val_st.pop()))
+                                            elif fname == "round":
+                                                av = np.asarray(val_st.pop(), dtype=np.float64)
+                                                fv = np.floor(av + 0.5)
+                                                val_st.append(np.where(fv == 0.0, 0.0, fv))
+                                            elif fname == "pow":
+                                                a2 = val_st.pop()
+                                                a1 = val_st.pop()
+                                                r_pow = np.power(a1, a2)
+                                                val_st.append(
+                                                    np.where(
+                                                        np.isneginf(r_pow)
+                                                        & np.isfinite(a1)
+                                                        & np.isfinite(a2),
+                                                        np.inf,
+                                                        r_pow,
+                                                    )
+                                                )
+                                            else:
+                                                a2 = val_st.pop()
+                                                a1 = val_st.pop()
+                                                val_st.append(_fn2[fname](a1, a2))
+                                res_arr = np.broadcast_to(
+                                    np.asarray(val_st[0], dtype=np.float64),
+                                    env["v"].shape,
+                                )
+                                if signed16:
+                                    val_s = res_arr
+                                    if float(c_table[0]) == -32768.0:
+                                        val_s = val_s + 32768.0
+                                    val_s = np.where(val_s > 65535.0, 65535.0,
+                                                     np.where(val_s < 0.0, 0.0, val_s))
+                                    fresh[y0:y0 + rh, x0:x0 + rw] = np.where(
+                                        np.isnan(val_s), 0, np.trunc(val_s + 0.5)
+                                    ).astype(np.uint16)
+                                elif bit_depth == 24:
+                                    ch_u32 = np.where(
+                                        np.isnan(res_arr), 0,
+                                        np.clip(np.trunc(res_arr), 0, 255),
+                                    ).astype(np.uint32)
+                                    fresh[y0:y0 + rh, x0:x0 + rw] = (
+                                        np.uint32(0xFF000000)
+                                        | (ch_u32[0] << np.uint32(16))
+                                        | (ch_u32[1] << np.uint32(8))
+                                        | ch_u32[2]
+                                    )
+                                elif bit_depth == 8:
+                                    fresh[y0:y0 + rh, x0:x0 + rw] = np.where(
+                                        np.isnan(res_arr), 0,
+                                        np.clip(np.trunc(res_arr), 0, 255),
+                                    ).astype(np.uint8)
+                                elif bit_depth == 16:
+                                    fresh[y0:y0 + rh, x0:x0 + rw] = np.where(
+                                        np.isnan(res_arr), 0,
+                                        np.clip(np.trunc(res_arr), 0, 65535),
+                                    ).astype(np.uint16)
+                                else:
+                                    fresh[y0:y0 + rh, x0:x0 + rw] = res_arr.astype(np.float32)
+                            if show_progress:
+                                IJ.show_progress(1.0)
+                            return plane.like(fresh)
             for y in range(y0, y0 + rh):
                 if show_progress and y % inc == 0:            # :273-274
                     IJ.show_progress_index(y - y0, rh)

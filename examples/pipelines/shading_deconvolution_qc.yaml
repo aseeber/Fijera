@@ -1,0 +1,39 @@
+# Retrospective shading correction and Wiener deconvolution pipeline
+# Run via CLI:
+#   fijera --pipeline examples/pipelines/shading_deconvolution_qc.yaml \
+#          --set input_path=raw.tif --set output_path=restored.ome.tif
+name: shading_deconvolution_qc
+version: 1
+variables:
+  input_path: raw.tif
+  output_path: restored.ome.tif
+  poly_order: 2
+  psf_sigma: 1.2
+  wiener_balance: 0.02
+
+steps:
+  - id: load
+    op: open
+    params:
+      path: ${input_path}
+      virtual: false
+  - id: shade
+    op: shading_correction
+    inputs:
+      image: ${load}
+    params:
+      poly_order: ${poly_order}
+      preserve_mean: true
+  - id: deconv
+    op: deconvolve_wiener
+    inputs:
+      image: ${shade}
+    params:
+      sigma: ${psf_sigma}
+      balance: ${wiener_balance}
+  - id: save_ome
+    op: save_ome_tiff
+    inputs:
+      image: ${deconv}
+    params:
+      path: ${output_path}

@@ -174,6 +174,21 @@ def test_one_line_with_two_forbidden_patterns_yields_both_hits_in_order(tmp_path
     assert [(h[1], h[2]) for h in hits] == [(1, "account name"), (1, "user folder")]
 
 
+@pytest.mark.parametrize("suffix", [".cff", ".nf", ".sbatch", ".def", ".src"])
+def test_hpc_citation_and_template_suffixes_are_swept_and_caught(suffix, tmp_path):
+    """Citation, HPC workflow, container def, and plugin template suffixes are swept."""
+    clean = tmp_path / f"clean{suffix}"
+    clean.write_text("# clean file\nvalue = 1\n", encoding="utf-8")
+    assert rs.is_text(clean)
+    assert rs.sweep([clean]) == ([], [], 1)
+
+    planted = tmp_path / f"planted{suffix}"
+    planted.write_text("# " + _HOME_BACK + chr(92) + "project\n", encoding="utf-8")
+    hits, unread, checked = rs.sweep([planted])
+    assert (unread, checked) == ([], 1)
+    assert [h[2] for h in hits] == ["home directory"]
+
+
 def test_sweep_respects_a_replaced_forbidden_including_flagged_patterns(
         tmp_path, monkeypatch):
     """A monkeypatched FORBIDDEN is honoured; a re.I flag is not dropped by the prefilter."""

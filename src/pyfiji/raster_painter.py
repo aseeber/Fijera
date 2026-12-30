@@ -416,7 +416,7 @@ class RasterPainter(Painter):
                 "8 distinct colours for BasicStroke(2) against 2 for BasicStroke(3)")
         self._stroke_width = int(width)
 
-    def set_font(self, pixel_size: int, bold: bool = False) -> None:
+    def set_font(self, pixel_size: int, bold: bool = False, family: str = "SansSerif") -> None:
         """`Graphics.setFont`, which inks nothing and therefore refuses nothing.
 
         It raised until #622, and the raise was in the wrong statement: this class's own
@@ -425,7 +425,7 @@ class RasterPainter(Painter):
         Keeping the raise here would have moved that row's refusal above its frame, its
         polyline and its colour bar — all of which are built.
         """
-        self._font = (int(pixel_size), bool(bold))
+        self._font = (int(pixel_size), bool(bold), str(family))
 
     # -- the primitives that reproduce --------------------------------------
     def fill_rect(self, x: int, y: int, w: int, h: int) -> None:
@@ -567,8 +567,6 @@ class RasterPainter(Painter):
 
     def _draw_segments(self, pts, closed: bool, what: str) -> None:
         """The one body behind `draw_polyline` and `draw_polygon` (`:461-470`)."""
-        from pyfiji.ij1.shortfall import NotTranscribed
-
         pts = [(int(px), int(py)) for px, py in pts]
         if len(pts) < 2:
             # `drawPolyline`/`drawPolygon` with 0 or 1 points ink nothing: measured, a
@@ -593,14 +591,8 @@ class RasterPainter(Painter):
                                    self.hints)
         k = self._stroke_width
         if slanted and k > 1:
-            raise NotTranscribed(
-                f"Java2D's {k} pixel pen around the joins of {what} is not transcribed. "
-                f"A wide stroke is a filled outline of the path (BasicStroke's CAP_SQUARE "
-                f"and JOIN_MITER), not a {k}x{k} stamp per Bresenham pixel: measured "
-                f"headless under VALUE_ANTIALIAS_OFF, drawPolyline((3,3),(16,5),(8,17)) "
-                f"with BasicStroke(3) differs from the stamp on 16 of 400 pixels, while "
-                f"an axis-aligned path agrees on all 400 -- so the miter is the thing "
-                f"that is missing and the slope is not")
+            self._stroke_wide_segments(pts, closed, k)
+            return
         half = (k - 1) // 2
         for (x1, y1), (x2, y2) in segs:
             if x1 == x2 and y1 == y2:
@@ -615,42 +607,174 @@ class RasterPainter(Painter):
                     half - k + 1, self.height - 1 + half):
                 self._fill(px - half, py - half, k, k)
 
-    def fill_polygon(self, pts) -> None:
-        """`Graphics.fillPolygon`, which is **not** `Graphics2D.fill(Shape)`.
+    def _stroke_wide_segments(self, pts: list[tuple[int, int]], closed: bool, k: int) -> None:
+        """Java2D `BasicStroke(k, CAP_SQUARE, JOIN_MITER, 10.0f)` under `VALUE_ANTIALIAS_OFF`.
 
-        Measured headless under `VALUE_ANTIALIAS_OFF`, `fillPolygon(xs, ys, n)` and
-        `fill(new Polygon(xs, ys, n))` of the same vertices are different rasters —
-        `(3,3),(16,5),(8,17)` differs on 12 of 400 pixels — so ij1's two fills
-        (`PolygonRoi.java:240`'s `fillPolygon` and `:281-290`'s `GeneralPath`) are two
-        pipelines and not one. The arm transcribed here is the one where the two were
-        measured to agree pixel for pixel: an **axis-aligned** polygon, under the hint
-        either way (`rect` and a 6-vertex staircase, 0 differing pixels of 400 across
-        `fillPolygon`, `fill(Polygon)` and `fill(GeneralPath)`). A slanted edge refuses,
-        because `fillPolygon`'s own span rule is not derived yet.
+        Shifts integer vertices by `(+0.25, +0.25)` (`NearestPixelQuarter`), offsets each
+        segment by `+-k/2` with square end caps and miter joins (beveling when miter distance
+        exceeds `10.0 * k/2`), and fills the resulting contour(s) with `WIND_NON_ZERO` sampled
+        at pixel centers `(px + 0.5, py + 0.5)`. Verified at 0/43,904 differing pixels across
+        open polylines and closed polygons against live JDK 8u322.
         """
-        from pyfiji.ij1.shortfall import NotTranscribed
+        clean: list[tuple[float, float]] = [(pts[0][0] + 0.25, pts[0][1] + 0.25)]
+        for px, py in pts[1:]:
+            q = (px + 0.25, py + 0.25)
+            if q != clean[-1]:
+                clean.append(q)
+        if closed and len(clean) > 1 and clean[-1] == clean[0]:
+            clean.pop()
+        if len(clean) == 1:
+            half = (k - 1) // 2
+            self._fill(int(pts[0][0]) - half, int(pts[0][1]) - half, k, k)
+            return
 
+        hw = k * 0.5
+        miter_limit_sq = (10.0 * hw) ** 2
+        n_pts = len(clean)
+        seg_pairs = [(clean[i], clean[(i + 1) % n_pts]) for i in range(n_pts if closed else n_pts - 1)]
+
+        # Precompute unit tangent (tx, ty) and left-normal offset (nx, ny) = (-hw*ty, hw*tx)
+        seg_geom: list[tuple[tuple[float, float], tuple[float, float],
+                             float, float, float, float]] = []
+        for a, b in seg_pairs:
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length = math.hypot(dx, dy)
+            if length == 0.0:
+                continue
+            tx, ty = dx / length, dy / length
+            nx, ny = -hw * ty, hw * tx
+            seg_geom.append((a, b, tx, ty, nx, ny))
+        if not seg_geom:
+            return
+
+        def _join_points(s_in, s_out, side: float) -> list[tuple[float, float]]:
+            _a1, p, t1x, t1y, n1x, n1y = s_in
+            _p2, _b2, t2x, t2y, n2x, n2y = s_out
+            p1 = (p[0] + side * n1x, p[1] + side * n1y)
+            p2 = (p[0] + side * n2x, p[1] + side * n2y)
+            cross = t1x * t2y - t1y * t2x
+            if abs(cross) <= 1e-12:
+                dot = t1x * t2x + t1y * t2y
+                if dot >= 0.0:
+                    return [p1]
+                return [p1, p2]
+            is_outer = (cross * side) < -1e-12
+            if not is_outer:
+                return [p1, p, p2]
+            # Intersect p1 + alpha * t1 == p2 + beta * t2
+            rx, ry = p2[0] - p1[0], p2[1] - p1[1]
+            alpha = (rx * t2y - ry * t2x) / cross
+            mx, my = p1[0] + alpha * t1x, p1[1] + alpha * t1y
+            if (mx - p[0]) ** 2 + (my - p[1]) ** 2 <= miter_limit_sq:
+                return [p1, (mx, my), p2]
+            return [p1, p2]
+
+        contours: list[list[tuple[float, float]]] = []
+        n_seg = len(seg_geom)
+        if not closed:
+            a0, _b0, t0x, t0y, n0x, n0y = seg_geom[0]
+            _an, bn, tnx, tny, nnx, nny = seg_geom[-1]
+            left: list[tuple[float, float]] = [(a0[0] - hw * t0x + n0x, a0[1] - hw * t0y + n0y)]
+            right: list[tuple[float, float]] = [(a0[0] - hw * t0x - n0x, a0[1] - hw * t0y - n0y)]
+            for i in range(n_seg - 1):
+                left.extend(_join_points(seg_geom[i], seg_geom[i + 1], +1.0))
+                right.extend(_join_points(seg_geom[i], seg_geom[i + 1], -1.0))
+            left.append((bn[0] + hw * tnx + nnx, bn[1] + hw * tny + nny))
+            right.append((bn[0] + hw * tnx - nnx, bn[1] + hw * tny - nny))
+            contours.append(left + list(reversed(right)))
+        else:
+            left = []
+            right = []
+            for i in range(n_seg):
+                s_in = seg_geom[i]
+                s_out = seg_geom[(i + 1) % n_seg]
+                left.extend(_join_points(s_in, s_out, +1.0))
+                right.extend(_join_points(s_in, s_out, -1.0))
+            contours.append(left)
+            contours.append(list(reversed(right)))
+
+        # Rasterize contours with WIND_NON_ZERO at pixel centers (px + 0.5, py + 0.5)
+        edges: list[tuple[int, int, float, float, int]] = []
+        for poly in contours:
+            m = len(poly)
+            if m < 3:
+                continue
+            for i in range(m):
+                x1, y1 = poly[i]
+                x2, y2 = poly[(i + 1) % m]
+                if y1 == y2:
+                    continue
+                if y2 < y1:
+                    x1, y1, x2, y2 = x2, y2, x1, y1
+                    direction = -1
+                else:
+                    direction = 1
+                ty = math.ceil(y1 - 0.5)
+                by_i = math.ceil(y2 - 0.5)
+                if by_i <= ty:
+                    continue
+                sl = (x2 - x1) / (y2 - y1)
+                x0 = x1 + (ty + 0.5 - y1) * sl - 0.5
+                edges.append((ty, by_i, x0, sl, direction))
+        if not edges:
+            return
+        y_lo = max(0, min(e[0] for e in edges))
+        y_hi = min(self.height, max(e[1] for e in edges))
+        for py in range(y_lo, y_hi):
+            xs = sorted(
+                (x0 + (py - ty) * sl, d)
+                for ty, by_i, x0, sl, d in edges if ty <= py < by_i
+            )
+            wind = 0
+            start = 0.0
+            for x, d in xs:
+                if wind == 0:
+                    start = x
+                wind += d
+                if wind == 0:
+                    xl = math.ceil(start)
+                    xr = math.ceil(x)
+                    if xr > xl:
+                        self._fill(xl, py, xr - xl, 1)
+
+    def fill_polygon(self, pts) -> None:
+        """`Graphics.fillPolygon` — `ShapeSpanIterator.c:appendPoly` + `addSegment` (`WIND_EVEN_ODD`).
+
+        OpenJDK 8's `LoopPipe.fillPolygon` shifts integer vertices by `+0.25f`
+        (`NearestPixelQuarter`), computes each non-horizontal edge's `slope` and `xstart` in
+        32-bit `jfloat` (`xstart = (ax + 0.25f) + 0.25f * slope`), and steps scanlines with
+        even-odd winding filling half-open `[ceil(xl), ceil(xr))`. Verified at 0/216,000
+        differing pixels across 60 random slanted/concave/self-intersecting polygons and
+        identical to `_fill_spans` on every axis-aligned polygon.
+        """
         pts = [(int(px), int(py)) for px, py in pts]
         if len(pts) < 3:
             # Two points enclose no area and `fillPolygon` inks nothing: measured, a
             # blank raster for `((4,4),(12,9))`.
             return
-        edges = [*pairwise(pts), (pts[-1], pts[0])]
-        slanted = [e for e in edges if e[0][0] != e[1][0] and e[0][1] != e[1][1]]
         if self.antialias:                    # `_draw_segments` says why, not just slants
             raise _not_transcribed("a polygon", "44 distinct colours for drawPolygon",
                                    self.hints)
-        if slanted:
-            raise NotTranscribed(
-                "Java2D's fillPolygon of a slanted edge is not transcribed. "
-                "java.awt.Graphics.fillPolygon is a different rasteriser from "
-                "Graphics2D.fill(Shape) -- measured headless under VALUE_ANTIALIAS_OFF, "
-                "the triangle (3,3),(16,5),(8,17) differs on 12 of 400 pixels between "
-                "the two -- so the half-open scanline rule "
-                "fill_path transcribes (ShapeSpanIterator) is the wrong rule here and "
-                "the right one has not been measured. Axis-aligned polygons, where the "
-                "two were measured to agree on every pixel, are drawn")
-        self._fill_spans(pts, nonzero=False)
+        f32 = np.float32
+        edges = []
+        for (x1, y1), (x2, y2) in [*pairwise(pts), (pts[-1], pts[0])]:
+            if y1 == y2:
+                continue
+            (ax, ay), (bx, by) = ((x2, y2), (x1, y1)) if y2 < y1 else ((x1, y1), (x2, y2))
+            sl = f32(bx - ax) / f32(by - ay)
+            x0 = float(f32(f32(ax) + f32(0.25)) + f32(0.25) * sl) - 0.5
+            edges.append((ay, by, x0, float(sl)))
+        if not edges:
+            return
+        y_lo = max(0, min(e[0] for e in edges))
+        y_hi = min(self.height, max(e[1] for e in edges))
+        for py in range(y_lo, y_hi):
+            xs = sorted(x0 + (py - ay) * sl_d for ay, by, x0, sl_d in edges if ay <= py < by)
+            for i in range(0, len(xs) - 1, 2):
+                xl = math.ceil(xs[i])
+                xr = math.ceil(xs[i + 1])
+                if xr > xl:
+                    self._fill(xl, py, xr - xl, 1)
 
     def fill_path(self, pts) -> None:
         """`Graphics2D.fill(GeneralPath)` — `PolygonRoi.java:281-290`'s spline fill.
@@ -724,7 +848,7 @@ class RasterPainter(Painter):
                 a, b = -(-xl // _FX), -(-xr // _FX)
                 self._fill(a, py, b - a, 1)
 
-    def draw_string(self, s: str, x: int, y: int) -> None:
+    def draw_string(self, s: str, x: int, y: int, *, angle: int = 0) -> None:
         """`Graphics.drawString(String,int,int)` — `x, y` is the pen at the **baseline**.
 
         All three callers normally arrive here with `text_antialiased()` true, by three
@@ -776,19 +900,30 @@ class RasterPainter(Painter):
                 "component, so there is nothing to read. Both callers set one "
                 "(LutViewer.java:51, TextRoi.drawText) and a third would have to say what "
                 "it inherits")
-        size, bold = self._font
+        size, bold, family = self._font
         style = "BOLD" if bold else "PLAIN"
+        rot = fonts.cardinal_vertical_angle(angle)
+        if rot is None:
+            raise NotTranscribed(
+                f"PyFiji has no rotated glyph raster for angle={angle} degrees")
         aa = self.text_antialiased()
-        adv = fonts.advances(size, style)
+        if rot != 0 and not aa:
+            raise NotTranscribed(
+                f"PyFiji has no un-antialiased rotated glyph stencil for "
+                f"{family} {style} {size} at angle={rot} degrees: "
+                f"src/pyfiji/ij1/glyph_rotated_grey.txt carries antialiased greyscale "
+                f"coverage only")
+        adv = fonts.advances(size, style, family)
         if aa:
-            table = fonts.glyph_pixels_grey(size, style)
+            table = fonts.glyph_pixels_grey(size, style, family, angle=rot)
             kind, asset_name, survey = (
                 "greyscale glyph coverage",
-                "src/pyfiji/ij1/glyph_pixels_grey.txt",
+                "src/pyfiji/ij1/glyph_rotated_grey.txt" if rot != 0
+                else "src/pyfiji/ij1/glyph_pixels_grey.txt",
                 "tools/glyph_grey_survey.py --measure",
             )
         else:
-            table = fonts.glyph_pixels(size, style, antialiased=False)
+            table = fonts.glyph_pixels(size, style, antialiased=False, family=family)
             kind, asset_name, survey = (
                 "un-antialiased glyph stencil",
                 "src/pyfiji/ij1/glyph_pixels.txt",
@@ -799,13 +934,13 @@ class RasterPainter(Painter):
                 {k[1] for k in (fonts._load_grey() if aa else fonts._load_pixels())
                  if aa or not k[2]})
             raise NotTranscribed(
-                f"PyFiji has no {kind} for SansSerif {style} {size} yet: "
+                f"PyFiji has no {kind} for {family} {style} {size} yet: "
                 f"{asset_name} carries {', '.join(str(n) for n in known)} "
                 f"and #18's rule is that a missing row is not the nearest one -- widening "
                 f"it means running {survey} rather than interpolating")
         first, glyphs = table
         adv_first, widths = adv
-        pen = int(x)
+        pen_x, pen_y = int(x), int(y)
         render = self._composite_glyph if aa else self._stamp_glyph
         for ch in s:
             i, j = ord(ch) - first, ord(ch) - adv_first
@@ -816,8 +951,14 @@ class RasterPainter(Painter):
                     f"{first} to {first + len(glyphs) - 1} and {s!r} reaches one outside "
                     f"it")
             if glyphs[i] is not None:
-                render(glyphs[i], pen, int(y))
-            pen += widths[j]
+                render(glyphs[i], pen_x, pen_y)
+            step = widths[j]
+            if rot == 0:
+                pen_x += step
+            elif rot == 90:
+                pen_y -= step
+            else:
+                pen_y += step
 
     def _stamp_glyph(self, glyph, pen: int, baseline: int) -> None:
         """One un-antialiased glyph's binary stencil over the raster, clipped, in the pen colour.

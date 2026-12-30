@@ -307,12 +307,16 @@ def test_the_non_antialiased_arm_draws_in_the_processors_own_fill_value():
 
 
 def test_the_antialiased_arm_refuses_an_unmeasured_ink_and_names_the_asset():
-    """Black and white are measured; a grey is not, and the refusal says where to go."""
+    """Any 3-channel RGB ink now blends via `fonts.text_blend_channel` (OpenJDK 8u322
+    gamma=1.4 MUL8), agreeing with `text_blend.txt` on black/white and rendering mid-grey."""
     plane = IP.Plane(np.full((60, 200), 255, np.uint8), GRAY8, 0.0, 255.0, None)
-    for ink in ((0, 0, 0), (255, 255, 255)):
-        IP.draw_string(plane, "12", 20, 40, 12, "PLAIN", True, ink)
-    with pytest.raises(shortfall.NotTranscribed, match=r"text_blend.txt"):
-        IP.draw_string(plane, "12", 20, 40, 12, "PLAIN", True, (128, 128, 128))
+    for ink in ((0, 0, 0), (255, 255, 255), (128, 128, 128)):
+        out, _ = IP.draw_string(plane, "12", 20, 40, 12, "PLAIN", True, ink)
+        if ink != (255, 255, 255):
+            assert np.any(out.pixels != 255)
+    # Channel-independent formula agrees with text_blend.txt on 0 and 255 over all 256 bgs
+    assert fonts.text_blend_channel(True, 0) == fonts.text_blend(True, 0)
+    assert fonts.text_blend_channel(True, 255) == fonts.text_blend(True, 0xFFFFFF)
 
 
 def test_a_sixteen_bit_plane_never_takes_the_antialiased_arm():

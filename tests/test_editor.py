@@ -2459,7 +2459,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch `batch/tiers-1-3`: 387 -> 393 (+6 cleanroom Layer-B modules: `ext/display`, `ext/annotations`, `ext/single_cell`, `ext/assay_qc`, `ext/optics`, `ext/plugin_scaffold`).
     # Batch `batch/wave1-improvements`: 393 -> 395 (+1 `ui/function_finder`, +1 `ext/bioimaging_plugins`).
     # Batch `batch/wave3-improvements`: 395 -> 397 (+1 `ext/spatialdata_bridge`, +1 `ext/napari_npe2`).
-    assert port_barrier.MODULES == 397
+    # Batch `batch/boost-waves-1-4` (Wave 2C): 397 -> 398 (+1 `ext/_common`).
+    assert port_barrier.MODULES == 398
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2900,7 +2901,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch 2026-12-19 (batch/daytime-finish, Wave 116): 72 -> 69 (-3 refusing defs: arrange_grid column-growth, SaveDialog._replace_file_dialog, Recorder.create_macro Java mode).
     # Batch 2026-12-27 (batch/retire-refusals): 69 -> 64 (-5 refusing defs: DirectoryChooser._get_directory_using_file_dialog, ThresholdToSelection._values COLOR_RGB, ColorProcessor.filter_ fallback, ImageWriter.write default arm, Opener.open_image UNKNOWN/CUSTOM).
     # Batch 2026-12-27 (batch/unattended-r1-r4): 64 -> 62 (-2 refusing defs: GaussianBlur.run L868 AttributeError per GaussianBlur.java:132-133, opener._file_type L665 OSError per TiffDecoder.java:439-440).
-    assert port_barrier.REFUSING_DEFS == 62
+    # Batch 2026-12-29 (batch/boost-waves-1-4, Waves 3D & 4D): 62 -> 60 (-2 refusing defs: slanted RasterPainter.fill_polygon and wide-stroke miter RasterPainter.draw_polyline).
+    assert port_barrier.REFUSING_DEFS == 60
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

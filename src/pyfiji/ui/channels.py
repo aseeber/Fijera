@@ -104,6 +104,7 @@ class ChannelsWindow(PlugInDialog):
 
         # `:74-80` — the seven-item mode `Choice`, selected at 0 before `update()` moves it.
         self.choice = QComboBox(self)                         # :74
+        self.choice.setAccessibleName("Display mode")
         self.choice.addItems(list(channels.MODES))            # :75-76
         self.choice.setCurrentIndex(0)                        # :77
         # `:78`'s `choice.addItemListener(this)`. **Connected after `:77`'s select and
@@ -124,6 +125,7 @@ class ChannelsWindow(PlugInDialog):
         self.checkbox = []                                    # :86
         for i in range(count):                                # :87
             box = QCheckBox(f"Channel {i + 1}", self)         # :88
+            box.setAccessibleName(f"Channel {i + 1}")
             box.setChecked(True)                              # :88, the `true` argument
             box.setFont(ij_font(imagej.UI_FONT_SIZE))
             top, left, right = CHECKBOX_INSETS                # :89
@@ -147,9 +149,11 @@ class ChannelsWindow(PlugInDialog):
         row.setSpacing(PANEL_HGAP)                            # :102
         row.addStretch(1)                                     # FlowLayout.RIGHT
         self.help_button = QPushButton(channels.HELP_BUTTON, panel)      # :103
+        self.help_button.setAccessibleName("Channels Help")
         self.help_button.clicked.connect(self._help)          # :104
         row.addWidget(self.help_button)                       # :106
         self.more_button = QPushButton(channels.MORE_LABEL, panel)       # :108
+        self.more_button.setAccessibleName("More channel actions")
         self.more_button.clicked.connect(self._more)          # :109
         row.addWidget(self.more_button)                       # :111
         grid.addWidget(panel, y, 0)                           # :107

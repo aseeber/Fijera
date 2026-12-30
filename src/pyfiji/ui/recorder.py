@@ -208,6 +208,7 @@ class RecorderWindow(PlugInFrame):
         row.addWidget(self._label("  Record:", panel))           # :61
 
         self.mode = QComboBox(panel)                             # :62
+        self.mode.setAccessibleName("Recorder language mode")
         self.mode.addItems(list(recorder.MODES))                 # :63-64
         # `:66-68` — `Prefs.get("recorder.mode", modes[MACRO])` with ij1's `Plugin`
         # migration, which is `recorder.stored_mode` so a test can ask the question without
@@ -221,6 +222,7 @@ class RecorderWindow(PlugInFrame):
 
         row.addWidget(self._label("  Name:", panel))             # :70
         self.file_name = QLineEdit(recorder.DEFAULT_NAME, panel)     # :71
+        self.file_name.setAccessibleName("Recorded file name")
         self.file_name.setFont(ij_font(imagej.UI_FONT_SIZE))
         # `:71`'s `new TextField(defaultName, 15)` — fifteen columns of the peer's own
         # character width, `ui/line_width_adjuster.py`'s arithmetic for the same AWT idiom.
@@ -254,6 +256,7 @@ class RecorderWindow(PlugInFrame):
 
         # -- the centre, :89-92 --------------------------------------------
         self.text_area = QPlainTextEdit(self)                    # :89
+        self.text_area.setAccessibleName("Recorded commands")
         self.text_area.setLineWrapMode(QPlainTextEdit.WidgetWidth)   # :89, the 4th argument
         self.text_area.setFont(ij_font(recorder.TEXT_AREA_FONT[1],
                                        ij1_fonts.MONO_FONT_FAMILIES))        # :90

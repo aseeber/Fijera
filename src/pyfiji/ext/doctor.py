@@ -1328,8 +1328,9 @@ def debug_macro_session(
     error: str | None = None
     ok = False
 
+    raw_arg: Any = arg
     try:
-        return_value = interp.run_with_argument(code, "" if arg is None else str(arg))
+        return_value = interp.run_with_argument(code, "" if raw_arg is None else str(raw_arg))
     except MacroError as exc:
         error = exc.detail()
         ok = False

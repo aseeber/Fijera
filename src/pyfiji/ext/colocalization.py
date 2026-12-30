@@ -554,12 +554,13 @@ def cytofluorogram(
     mask: Any = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute a 2D cytofluorogram intensity histogram `(hist2d, ch1_edges, ch2_edges)`."""
-    if isinstance(bins, (int, np.integer)):
-        if int(bins) < 1:
+    bins_raw: Any = bins
+    if isinstance(bins_raw, (int, np.integer)):
+        if int(bins_raw) < 1:
             raise ValueError(f"bins must be >= 1; got {bins!r}")
-        bins_arg: int | tuple[int, int] = int(bins)
-    elif isinstance(bins, Sequence) and len(bins) == 2:
-        b1, b2 = int(bins[0]), int(bins[1])
+        bins_arg: int | tuple[int, int] = int(bins_raw)
+    elif isinstance(bins_raw, Sequence) and len(bins_raw) == 2:
+        b1, b2 = int(bins_raw[0]), int(bins_raw[1])
         if b1 < 1 or b2 < 1:
             raise ValueError(f"bins entries must be >= 1; got {bins!r}")
         bins_arg = (b1, b2)

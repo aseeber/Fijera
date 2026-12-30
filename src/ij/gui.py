@@ -18,6 +18,7 @@ from pyfiji.ij1 import (
     generic_dialog as _ij1_gd,
     ij as _ij1_ij_mod,
     image_plus as _ij1_ip,
+    image_processor as _ij1_iproc,
     macro as _ij1_macro,
     non_blocking_generic_dialog as _ij1_nbgd,
     overlay as _ij1_overlay,
@@ -31,6 +32,32 @@ from pyfiji.ij1 import (
     wand as _ij1_wand,
     window_manager as _ij1_wm,
 )
+
+
+class Point(tuple):
+    """Java-compatible ``java.awt.Point`` that also unpacks as ``(x, y)``."""
+
+    __slots__ = ()
+
+    def __new__(cls, x: int = 0, y: int = 0) -> Point:
+        return super().__new__(cls, (int(x), int(y)))
+
+    @property
+    def x(self) -> int:
+        return int(self[0])
+
+    @property
+    def y(self) -> int:
+        return int(self[1])
+
+    def getX(self) -> float:
+        return float(self[0])
+
+    def getY(self) -> float:
+        return float(self[1])
+
+    def __repr__(self) -> str:
+        return f"Point(x={self[0]}, y={self[1]})"
 
 
 class Rectangle(tuple):
@@ -282,6 +309,9 @@ class GenericDialog(_Wrapper):
             super().__init__(title)
         else:
             super().__init__(_ij1_gd.GenericDialog(title, measure=measure))
+        self._window_ids: list[int] | None = None
+        self._window_titles: list[str] | None = None
+        self._cancel_hidden = False
 
     def __repr__(self) -> str:
         return f"ij.GenericDialog({self._inner.get_title()!r}, canceled={bool(self._inner.was_canceled)})"
@@ -406,6 +436,93 @@ class GenericDialog(_Wrapper):
 
     def getNextRadioButton(self) -> str | None:
         return self._inner.get_next_radio_button()
+
+    def addTextAreas(
+        self, text1: str, text2: str | None, rows: int, columns: int
+    ) -> None:
+        self._inner.add_text_areas(text1, text2, int(rows), int(columns))
+
+    def addPanel(
+        self, panel: Any, constraints: Any = None, insets: Any = None
+    ) -> None:
+        self._inner.add_panel(panel, constraints=constraints, panel_insets=insets)
+
+    def addImage(self, imp: Any) -> None:
+        self._inner.add_image(unwrap(imp))
+
+    def addImageChoice(self, label: str, default_image: str | None = None) -> Any:
+        if self._window_titles is None:
+            ids = _ij1_wm.WindowManager.get_id_list() or []
+            self._window_ids = list(ids)
+            titles: list[str] = []
+            for img_id in self._window_ids:
+                img = _ij1_wm.WindowManager.get_image(img_id)
+                titles.append("" if img is None else img.title)
+            self._window_titles = titles
+        return self._inner.add_choice(label, self._window_titles, default_item=default_image)
+
+    def getNextImageID(self) -> int:
+        idx = self.getNextChoiceIndex()
+        if self._window_ids is None or idx < 0 or idx >= len(self._window_ids):
+            return 0
+        return int(self._window_ids[idx])
+
+    def getNextImage(self):
+        img_id = self.getNextImageID()
+        if img_id == 0:
+            return None
+        return wrap_imp(_ij1_wm.WindowManager.get_image(img_id))
+
+    def addPreviewCheckbox(self, pfr: Any = None, label: str | None = None) -> Any:
+        return self._inner.add_preview_checkbox(pfr, label=label)
+
+    def addDialogListener(self, listener: Any) -> None:
+        self._inner.add_dialog_listener(listener)
+
+    def setCancelLabel(self, label: str) -> None:
+        self._inner.set_cancel_label(str(label))
+
+    def hideCancelButton(self) -> None:
+        self._cancel_hidden = True
+
+    def setInsets(self, top: int, left: int, bottom: int) -> None:
+        self._inner.set_insets(int(top), int(left), int(bottom))
+
+    def setSmartRecording(self, smart: bool) -> None:
+        self._inner.set_smart_recording(bool(smart))
+
+    def resetCounters(self) -> None:
+        self._inner.reset_counters()
+
+    def invalidNumber(self) -> bool:
+        return bool(getattr(self._inner, "invalid_number", False))
+
+    def getErrorMessage(self) -> str | None:
+        return getattr(self._inner, "error_message", None)
+
+    def getCheckboxes(self):
+        return self._inner.get_checkboxes()
+
+    def getNumericFields(self):
+        return self._inner.get_numeric_fields()
+
+    def getStringFields(self):
+        return self._inner.get_string_fields()
+
+    def getChoices(self):
+        return self._inner.get_choices()
+
+    def getMessage(self):
+        return self._inner.get_message()
+
+    def getTextArea1(self):
+        return self._inner.get_text_area1()
+
+    def getTextArea2(self):
+        return self._inner.get_text_area2()
+
+    def getPreviewCheckbox(self):
+        return self._inner.get_preview_checkbox()
 
 
 class Roi(_Wrapper):
@@ -568,6 +685,142 @@ class Roi(_Wrapper):
     def equals(self, other: Any) -> bool:
         return self._inner.equals(unwrap(other))
 
+    def containsPoint(self, x: float, y: float) -> bool:
+        return bool(self._inner.contains_point(float(x), float(y)))
+
+    def isLineOrPoint(self) -> bool:
+        return bool(self._inner.is_line_or_point())
+
+    def isDrawingTool(self) -> bool:
+        return bool(self._inner.is_drawing_tool())
+
+    def subPixelResolution(self) -> bool:
+        return bool(self._inner.sub_pixel_resolution())
+
+    def enableSubPixelResolution(self) -> None:
+        self._inner.enable_sub_pixel_resolution()
+
+    def getInterpolatedPolygon(
+        self, interval: float = 1.0, smooth: bool = False
+    ) -> FloatPolygon:
+        xs, ys = self._inner.get_interpolated_polygon(float(interval), bool(smooth))
+        return FloatPolygon(xs, ys)
+
+    def getMask(self):
+        """``Roi.getMask()`` — ``ByteProcessor`` mask inside bounds, or ``None`` for plain rectangle."""
+        from ij.process import ByteProcessor
+
+        if self._inner.type == _ij1_roi.RECTANGLE and self._inner.corner_diameter == 0:
+            return None
+        x, y, w, h = self._inner.bounds_rect()
+        if w <= 0 or h <= 0:
+            return None
+        import numpy as np
+
+        dummy = _ij1_iproc.Plane(
+            np.zeros((max(y + h, 1), max(x + w, 1)), dtype=np.uint8), _ij1_ip.GRAY8
+        )
+        mask = _ij1_iproc.roi_mask(dummy, self._inner)
+        if mask is None:
+            return None
+        return ByteProcessor(mask.shape[1], mask.shape[0], mask)
+
+    def getContainedPoints(self) -> list[Point]:
+        """``Roi.getContainedPoints()`` — list of ``Point(x, y)`` inside this ROI."""
+        if self._inner.type == _ij1_roi.POINT:
+            xs, ys = self._inner.polygon()
+            return [Point(int(x), int(y)) for x, y in zip(xs, ys, strict=False)]
+        x0, y0, w, h = self._inner.bounds_rect()
+        if w <= 0 or h <= 0:
+            return []
+        mask_bp = self.getMask()
+        if mask_bp is None:
+            return [Point(x, y) for y in range(y0, y0 + h) for x in range(x0, x0 + w)]
+        mask = mask_bp.toNumpy()
+        pts: list[Point] = []
+        for dy in range(min(h, mask.shape[0])):
+            for dx in range(min(w, mask.shape[1])):
+                if mask[dy, dx] != 0:
+                    pts.append(Point(x0 + dx, y0 + dy))
+        return pts
+
+    def getContainedFloatPoints(self) -> FloatPolygon:
+        """``Roi.getContainedFloatPoints()`` — ``FloatPolygon`` of contained points."""
+        if self._inner.type == _ij1_roi.POINT:
+            xs, ys = self._inner.float_polygon()
+            return FloatPolygon(xs, ys)
+        pts = self.getContainedPoints()
+        return FloatPolygon([float(p.x) for p in pts], [float(p.y) for p in pts])
+
+    def getContourCentroid(self) -> list[float]:
+        """Centroid ``[cx, cy]`` of the ROI pixels/vertices."""
+        pts = self.getContainedPoints()
+        if pts:
+            cx = sum(p.x for p in pts) / len(pts)
+            cy = sum(p.y for p in pts) / len(pts)
+            return [float(cx), float(cy)]
+        bx, by, bw, bh = self._inner.float_bounds()
+        return [float(bx + bw / 2.0), float(by + bh / 2.0)]
+
+    def getProperty(self, key: str) -> str | None:
+        props = getattr(self._inner, "properties", None)
+        if not props:
+            return None
+        return props.get(str(key))
+
+    def setProperty(self, key: str, value: str | None) -> None:
+        props = getattr(self._inner, "properties", None)
+        if props is None:
+            props = {}
+            self._inner.properties = props
+        if value is None:
+            props.pop(str(key), None)
+        else:
+            props[str(key)] = str(value)
+
+    def getProperties(self) -> str | None:
+        props = getattr(self._inner, "properties", None)
+        if not props:
+            return None
+        return "\n".join(f"{k}: {v}" for k, v in props.items()) + "\n"
+
+    def getImage(self):
+        return wrap_imp(self._inner.image)
+
+    def setImage(self, imp: Any) -> None:
+        self._inner.image = unwrap(imp)
+
+    def getCornerDiameter(self) -> int:
+        return int(self._inner.corner_diameter)
+
+    def setCornerDiameter(self, diameter: int) -> None:
+        self._inner.corner_diameter = max(int(diameter), 0)
+
+    def setRoundRectArcSize(self, cornerDiameter: int) -> None:
+        self.setCornerDiameter(cornerDiameter)
+
+    def getGroup(self) -> int:
+        return int(getattr(self._inner, "group", 0))
+
+    def setGroup(self, group: int) -> None:
+        self._inner.set_group(int(group))
+
+    def getInverse(self, imp: Any = None) -> Roi:
+        return wrap_roi(self._inner.get_inverse(unwrap(imp)))
+
+    def copyAttributes(self, roi: Any) -> None:
+        self._inner.copy_attributes(unwrap(roi))
+
+    def getStatistics(self):
+        imp = self._inner.image
+        if imp is None:
+            return None
+        from ij.process import ImageStatistics, wrap_processor
+
+        proc = wrap_processor(imp.processor())
+        proc.setRoi(self)
+        return ImageStatistics.getStatistics(proc)
+
     def __repr__(self) -> str:
         name = self._inner.name
         if name:
@@ -630,6 +883,29 @@ class PolygonRoi(Roi):
         inner = _ij1_roi.polygon_roi_from_points(xs, ys, roi_type)
         _Wrapper.__init__(self, inner)
 
+    def getNCoordinates(self) -> int:
+        xs, _ = self._inner.polygon()
+        return len(xs)
+
+    def getXCoordinates(self) -> list[int]:
+        bx, _, _, _ = self._inner.bounds_rect()
+        xs, _ = self._inner.polygon()
+        return [int(x - bx) for x in xs]
+
+    def getYCoordinates(self) -> list[int]:
+        _, by, _, _ = self._inner.bounds_rect()
+        _, ys = self._inner.polygon()
+        return [int(y - by) for y in ys]
+
+    def fitSpline(self, evaluationPoints: int | None = None) -> None:
+        self._inner.fit_spline(evaluationPoints)
+
+    def removeSplineFit(self) -> None:
+        self._inner.remove_spline_fit()
+
+    def isSplineFit(self) -> bool:
+        return bool(self._inner.is_spline_fit())
+
 
 class Line(Roi):
     """camelCase facade for straight-line ROIs backed by ``pyfiji.ij1.roi.Roi(type=LINE)``."""
@@ -653,6 +929,62 @@ class Line(Roi):
             sub_pixel=True,
         )
         _Wrapper.__init__(self, inner)
+
+    @property
+    def x1(self) -> int:
+        return int(self._inner.bounds[0])
+
+    @property
+    def y1(self) -> int:
+        return int(self._inner.bounds[1])
+
+    @property
+    def x2(self) -> int:
+        return int(self._inner.bounds[2])
+
+    @property
+    def y2(self) -> int:
+        return int(self._inner.bounds[3])
+
+    @property
+    def x1d(self) -> float:
+        return float(self._inner.bounds[0])
+
+    @property
+    def y1d(self) -> float:
+        return float(self._inner.bounds[1])
+
+    @property
+    def x2d(self) -> float:
+        return float(self._inner.bounds[2])
+
+    @property
+    def y2d(self) -> float:
+        return float(self._inner.bounds[3])
+
+    def getRawLength(self) -> float:
+        return float(self._inner.get_raw_length())
+
+    def getAngle(
+        self,
+        x1: float | None = None,
+        y1: float | None = None,
+        x2: float | None = None,
+        y2: float | None = None,
+    ) -> float:
+        if x1 is None or y1 is None or x2 is None or y2 is None:
+            return float(self._inner.get_angle())
+        import math
+
+        dx = float(x2) - float(x1)
+        dy = float(y1) - float(y2)
+        return float(math.degrees(math.atan2(dy, dx)))
+
+    def getPixels(self):
+        imp = self._inner.image
+        if imp is None:
+            return None
+        return self._inner.get_pixels(imp.processor())
 
 
 class PointRoi(PolygonRoi):
@@ -678,6 +1010,16 @@ class PointRoi(PolygonRoi):
                 f"got {len(args)} arguments"
             )
         _Wrapper.__init__(self, inner)
+
+    def addPoint(self, x: float, y: float) -> PointRoi:
+        self._inner.add_point(self._inner.image, float(x), float(y))
+        return self
+
+    def getCount(self, counter: int = 0) -> int:
+        counters = self._inner.get_counters()
+        if counters is not None and counter > 0:
+            return sum(1 for c in counters if int(c) == int(counter))
+        return self.getNCoordinates()
 
 
 class ShapeRoi(Roi):
@@ -1248,6 +1590,7 @@ __all__ = [
     "OvalRoi",
     "Overlay",
     "Plot",
+    "Point",
     "PointRoi",
     "Polygon",
     "PolygonRoi",

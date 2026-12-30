@@ -4177,7 +4177,8 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-28 (batch/wave2-improvements): `MODULES` flat at 395 (`9,384 -> 9,776` defs: +308 T1, +16 T2, +42 T3, +26 T4); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census `1217/1752/10 -> 1218/1753/10` (`2,981` transcribed methods: +1 built `RoiManager._get_hex`, +1 refuses `RoiManager._record_add`).
 # Batch 2026-12-28 (batch/wave3-improvements): `MODULES` 395 -> 397 (+2 cleanroom Layer-B modules: `ext/spatialdata_bridge`, `ext/napari_npe2`; `9,776 -> 9,859` defs: +27 T1, +47 T2, +9 T3, +0 T4); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10` (`2,981` transcribed methods).
 # Batch 2026-12-28 (batch/v0.7.0-rc): `MODULES` flat at 397 (`9,859 -> 9,886` defs: +3 in `ext/pipeline.py`, +24 in `ext/scripting.py`, +0 Layer-A defs); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10` (`2,981` transcribed methods).
-MODULES = 397               # .py files under src/pyfiji that parse (395 -> 397 in batch/wave3-improvements)
+# Batch 2026-12-29 (batch/boost-waves-1-4, Wave 2C): `MODULES` 397 -> 398 (+1 cleanroom internal Layer-B module `ext/_common.py` consolidating duplicated RGB/metadata/cast/scipy helpers); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10`.
+MODULES = 398               # .py files under src/pyfiji that parse (397 -> 398 in Wave 2C)
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).
@@ -4190,7 +4191,8 @@ MODULES = 397               # .py files under src/pyfiji that parse (395 -> 397 
 # Batch 2026-12-18 (batch/overnight-polish, Wave 112): `REFUSING_DEFS` 75 -> 72 (-3: retired `BrowserLauncher.open_url` macOS arm + dead branches in `opener.open_temp_image` and `ScaleBar.draw_overlay_on_processor`); `MODULES` flat at 387; `WHOLE_BODY_REFUSALS` flat at 8; barrier census unchanged at 1165/1800/10.
 # Batch 2026-12-27 (batch/retire-refusals): `REFUSING_DEFS` 69 -> 64 (-5: retired `DirectoryChooser._get_directory_using_file_dialog`, `ThresholdToSelection._values` COLOR_RGB, `ColorProcessor.filter_` fallback, `ImageWriter.write` default arm, `Opener.open_image` UNKNOWN/CUSTOM) and `WHOLE_BODY_REFUSALS` 7 -> 6 (`DirectoryChooser._get_directory_using_file_dialog`); `MODULES` flat at 387 (`9,186` defs); barrier census unchanged at 1165/1801/10.
 # Batch 2026-12-27 (batch/unattended-r1-r4): `REFUSING_DEFS` 64 -> 62 (-2: retired `GaussianBlur.run` L868 `AttributeError` per `GaussianBlur.java:132-133` and `opener._file_type` L665 `OSError` per `TiffDecoder.java:439-440`); `WHOLE_BODY_REFUSALS` flat at 6; `MODULES` flat at 387 (`9,187` defs); barrier census unchanged at 1165/1801/10.
-REFUSING_DEFS = 62          # defs with a reachable-in-body `raise NotTranscribed` (64 -> 62 in batch/unattended-r1-r4)
+# Batch 2026-12-29 (batch/boost-waves-1-4, Waves 3D & 4D): `REFUSING_DEFS` 62 -> 60 (-2: retired slanted `RasterPainter.fill_polygon` and wide-stroke miter `RasterPainter.draw_polyline` `NotTranscribed` refusals); `WHOLE_BODY_REFUSALS` flat at 6; `MODULES` flat at 398 (`9,990` defs); barrier census unchanged at `1218/1753/10`.
+REFUSING_DEFS = 60          # defs with a reachable-in-body `raise NotTranscribed` (62 -> 60 in batch/boost-waves-1-4)
 WHOLE_BODY_REFUSALS = 6     # of those, the ones `claim_audit.refusing_functions` also sees (7 -> 6 in batch/retire-refusals)
 
 

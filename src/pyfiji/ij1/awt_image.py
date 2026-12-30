@@ -243,11 +243,12 @@ class AwtImage:
         """
         if self.palette is not None:
             return self.transparent != -1
-        if self.bi_type == TYPE_CUSTOM and self.n_bands == 2:
-            # A grey+alpha PNG, `(4, 8)`. `ImageIO` builds a two-band
-            # `ComponentColorModel` with no standard type, and `w-ga8` measures
-            # `io.alpha=true` on it — the second band *is* the alpha, which is the whole
-            # reason the model has two.
+        if self.bi_type == TYPE_CUSTOM and (
+            self.n_bands == 2 or (self.n_bands == 4 and self.data_type == DATA_TYPE_USHORT)
+        ):
+            # Grey+alpha PNGs `(4, 8)`/`(4, 16)` and RGBA16 `(6, 16)`. `ImageIO` builds a
+            # `ComponentColorModel` with no standard type, and `w-ga8`, `w-ga16` and
+            # `w-rgba16` all measure `io.alpha=true` on it.
             return True
         return self.bi_type == TYPE_4BYTE_ABGR or self.bi_type == TYPE_INT_ARGB
 
@@ -483,16 +484,14 @@ _PNG_BI_TYPE = {
     (3, 4): TYPE_BYTE_BINARY,       # w-p4, w-il-p4 — io.map=16, lut 16:a52650e0
     (3, 8): TYPE_BYTE_INDEXED,      # i-opaque.png, i-trans.png
     (4, 8): TYPE_CUSTOM,            # w-ga8 — ComponentColorModel, 2 bands, hasAlpha=true
+    (4, 16): TYPE_CUSTOM,           # w-ga16 — ComponentColorModel, 2 ushort bands, hasAlpha=true
     (6, 8): TYPE_4BYTE_ABGR,        # p-argb
+    (6, 16): TYPE_CUSTOM,           # w-rgba16 — ComponentColorModel, 4 ushort bands, hasAlpha=true
 }
 
-#: `(colour_type, bit_depth)` pairs the probe measured and this module still refuses, with
-#: the measurement that refuses them. A pair absent from **both** tables is simply
-#: unmeasured; a pair here was measured and found unreachable through Pillow.
-_PNG_MEASURED_LOSS = {
-    (4, 16): "io.type=0 io.dt=1 io.bands=2 (ijio.px=3a45225d)",
-    (6, 16): "io.type=0 io.dt=1 io.bands=4 (ijio.px=1d4eba88)",
-}
+#: `(colour_type, bit_depth)` pairs measured and still refused (empty since GA16/RGBA16
+#: decode directly from IDAT and composite using JDK 8's ComponentColorModel arithmetic).
+_PNG_MEASURED_LOSS: dict[tuple[int, int], str] = {}
 
 
 def _unfilter_wavefront(kinds: np.ndarray, padded: np.ndarray) -> None:
@@ -507,7 +506,8 @@ def _unfilter_wavefront(kinds: np.ndarray, padded: np.ndarray) -> None:
     """
     h = len(kinds)
     w = padded.shape[1] - 1
-    flat = padded.reshape(-1, 6)            # a view: `padded` is C-contiguous
+    bpp = padded.shape[2]
+    flat = padded.reshape(-1, bpp)          # a view: `padded` is C-contiguous
     width = w + 1
     uniform = int(kinds[0]) if (kinds == kinds[0]).all() else None
     for d in range(h + w - 1):
@@ -550,8 +550,8 @@ def _unfilter_rgb16(kinds: np.ndarray, filtered: np.ndarray) -> np.ndarray:
     bad = kinds[kinds > 4]
     if bad.size:
         raise OSError(f"invalid RGB16 PNG filter {int(bad[0])}")
-    h, w = filtered.shape[:2]
-    padded = np.zeros((h + 1, w + 1, 6), dtype=np.uint8)
+    h, w, bpp = filtered.shape
+    padded = np.zeros((h + 1, w + 1, bpp), dtype=np.uint8)
     padded[1:, 1:] = filtered
     slow = np.flatnonzero(kinds >= 3)
     first = int(slow[0]) if slow.size else h
@@ -566,14 +566,16 @@ def _unfilter_rgb16(kinds: np.ndarray, filtered: np.ndarray) -> np.ndarray:
     return padded[1:, 1:]
 
 
-def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.ndarray:
-    """Read the three ushort bands of `w-rgb16` (jdk-decoders-w1.tsv:15).
+def _decode_rgb16(
+    raw: bytes, width: int, height: int, interlace: int, n_channels: int = 3
+) -> np.ndarray:
+    """Read 16-bit multi-channel PNG samples (`RGB16`, `GA16`, `RGBA16`) from IDAT.
 
     Pillow has checked the header, image size and chunk CRCs. Read the IDAT stream
-    before conversion to Pillow's eight-bit RGB mode can discard sample bytes.
+    before conversion to Pillow's eight-bit modes can discard low sample bytes.
     """
     if raw[26:28] != b"\0\0" or interlace not in (0, 1):
-        raise OSError("invalid RGB16 PNG compression, filter or interlace method")
+        raise OSError("invalid 16-bit PNG compression, filter or interlace method")
     compressed = bytearray()
     pos = 8  # skip the PNG signature
     seen = ended = False
@@ -597,13 +599,14 @@ def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.nda
         raise OSError("invalid RGB16 PNG: no IDAT chunk")
 
     # Adam7 (PNG §8.2): x origin, y origin, x step, y step. Empty passes emit
-    # no filter bytes. Bound inflation to six bytes per pixel plus one per pass row.
+    # no filter bytes. Bound inflation to `2*n_channels` bytes per pixel plus one per row.
+    bpp = 2 * n_channels
     passes = ((0, 0, 1, 1),)
     if interlace:
         passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
                   (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
-    expected = 6 * width * height + sum(len(range(y, height, dy))
-                                        for x, y, _, dy in passes if x < width)
+    expected = bpp * width * height + sum(len(range(y, height, dy))
+                                          for x, y, _, dy in passes if x < width)
     stream = zlib.decompressobj()
     try:
         data = np.frombuffer(stream.decompress(compressed, expected + 1), np.uint8)
@@ -613,14 +616,14 @@ def _decode_rgb16(raw: bytes, width: int, height: int, interlace: int) -> np.nda
         raise OSError("invalid RGB16 PNG scanline length")
     del compressed
 
-    pixels = np.empty((height, width, 3), dtype=np.uint16)
+    pixels = np.empty((height, width, n_channels), dtype=np.uint16)
     pos = 0
     for x, y, dx, dy in passes:
         if x >= width or y >= height:
             continue
         pass_w, pass_h = len(range(x, width, dx)), len(range(y, height, dy))
-        lines = data[pos:pos + pass_h * (1 + 6 * pass_w)].reshape(pass_h, -1)
-        rows = _unfilter_rgb16(lines[:, 0], lines[:, 1:].reshape(pass_h, pass_w, 6))
+        lines = data[pos:pos + pass_h * (1 + bpp * pass_w)].reshape(pass_h, -1)
+        rows = _unfilter_rgb16(lines[:, 0], lines[:, 1:].reshape(pass_h, pass_w, bpp))
         pixels[y::dy, x::dx] = np.ascontiguousarray(rows).view(">u2")
         pos += lines.size
     return pixels
@@ -793,17 +796,18 @@ def read(path) -> AwtImage:
         # file like any other, so it surfaces as the `OSError` every other path raises.
         # `load` already refuses a PNG with no IDAT as an `OSError`; `verify` instead
         # indexes the empty tile list and raises `IndexError`, so that case is named here.
-        if (colour, depth) == (2, 16) and not im.tile:
+        raw_16_channels = {2: 3, 4: 2, 6: 4}.get(colour) if depth == 16 else None
+        if raw_16_channels is not None and not im.tile:
             raise OSError("invalid RGB16 PNG: no IDAT chunk")
         try:
-            if (colour, depth) == (2, 16):
+            if raw_16_channels is not None:
                 im.verify()
             else:
                 im.load()
         except SyntaxError as exc:
             raise OSError(f"invalid PNG: {exc}") from exc
-        if (colour, depth) == (2, 16):
-            pixels = _decode_rgb16(raw, im.width, im.height, interlace)
+        if raw_16_channels is not None:
+            pixels = _decode_rgb16(raw, im.width, im.height, interlace, n_channels=raw_16_channels)
             return AwtImage(pixels, None, bi_type=bi_type)
         mode = im.mode
         if colour == 0 and depth in (2, 4):
@@ -899,9 +903,10 @@ def linear_grey_to_srgb(grey: np.ndarray) -> np.ndarray:
     Scalar arithmetic on a normalised float array rather than a 256-entry lookup, because
     the JDK's own `tosRGB8LUT` is the lookup and the function is what builds it.
     """
-    g = grey.astype(np.float64) / 255.0
+    scale = 65535.0 if grey.dtype == np.uint16 else 255.0
+    g = grey.astype(np.float64) / scale
     s = np.where(g <= 0.0031308, g * 12.92, 1.055 * np.power(g, 1 / 2.4) - 0.055)
-    return np.round(s * 255.0).astype(np.uint8)
+    return np.floor(s * 255.0 + 0.5).astype(np.uint8)
 
 
 def composite_onto_white(awt: AwtImage) -> AwtImage:
@@ -930,14 +935,20 @@ def composite_onto_white(awt: AwtImage) -> AwtImage:
         if awt.transparent != -1:
             alpha[src == awt.transparent] = 0
     elif src.ndim == 3 and src.shape[2] == 4:
-        rgb, alpha = src[..., :3], src[..., 3]
+        if src.dtype == np.uint16:
+            scaled = np.floor(src.astype(np.float64) * (255.0 / 65535.0) + 0.5).astype(np.uint8)
+            rgb, alpha = scaled[..., :3], scaled[..., 3]
+        else:
+            rgb, alpha = src[..., :3], src[..., 3]
     elif src.ndim == 3 and src.shape[2] == 2:
-        # Grey + alpha, `(4, 8)`. Two bands, and the grey one feeds all three channels —
-        # reading band 0 as a red channel would leave green and blue at the alpha's value.
-        # **Through the gamma, not straight**, which `w-ga8` is the specimen for: see
-        # `linear_grey_to_srgb`.
+        # Grey + alpha, `(4, 8)` or `(4, 16)`. Two bands, and the grey one feeds all three
+        # channels through linear CS_GRAY -> sRGB gamma (`linear_grey_to_srgb`).
         grey = linear_grey_to_srgb(src[..., 0])
-        rgb, alpha = np.repeat(grey[..., None], 3, axis=2), src[..., 1]
+        if src.dtype == np.uint16:
+            alpha = np.floor(src[..., 1].astype(np.float64) * (255.0 / 65535.0) + 0.5).astype(np.uint8)
+        else:
+            alpha = src[..., 1]
+        rgb = np.repeat(grey[..., None], 3, axis=2)
     elif src.ndim == 3:
         rgb, alpha = src, np.full(src.shape[:2], 255, dtype=np.uint8)
     else:

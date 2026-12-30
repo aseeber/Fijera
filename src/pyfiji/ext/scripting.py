@@ -604,7 +604,7 @@ class _JavaFile(os.PathLike[str]):
             return None
         return sorted(os.listdir(self._path))
 
-    def listFiles(self) -> list[_JavaFile] | None:
+    def listFiles(self) -> Sequence[_JavaFile] | None:
         names = self.list()
         if names is None:
             return None
@@ -831,7 +831,7 @@ def run_fiji_python(
                 ns[name] = None
 
         compiled = compile(code, str(ns.get("__file__", "<fiji-script>")), "exec")
-        exec(compiled, ns)
+        exec(compiled, ns)  # noqa: S102  # intentional user script execution engine
     finally:
         for key in [k for k in sys.modules if k == "java" or k.startswith("java.")]:
             sys.modules.pop(key, None)
@@ -1034,7 +1034,8 @@ def _resolve_scijava_inputs(
 
     resolved: dict[str, Any] = {}
     if can_prompt and promptable:
-        measurer = generic_dialog.measurer or (lambda text, *_a: len(str(text)) * 7)
+        raw_measurer: Any = getattr(generic_dialog, "measurer", None)
+        measurer = raw_measurer or (lambda text, *_a: len(str(text)) * 7)
         gd = GenericDialog("Script Parameters", measure=measurer)
         field_kinds: list[tuple[dict[str, Any], str]] = []
         for p in promptable:
@@ -1184,8 +1185,9 @@ def install(menus=None) -> list[str]:
     """Install Layer-B Python script runner and `#@` macro preprocessor hooks on `macro_runner`."""
     from pyfiji.ij1 import macro_runner
 
-    macro_runner.python_runner_listener = _run_macro_runner_python
-    macro_runner.macro_preprocessor_listener = _preprocess_macro_runner_ijm
+    mr: Any = macro_runner
+    mr.python_runner_listener = _run_macro_runner_python
+    mr.macro_preprocessor_listener = _preprocess_macro_runner_ijm
     return []
 
 
@@ -1306,6 +1308,7 @@ class PythonMacroExtension(MacroExtension):
                 self.add_function(name, spec)
 
     def add_function(self, name: str, spec: Any, arg_types: Sequence[int] | None = None) -> None:
+        explicit_types: list[int] | None
         if isinstance(spec, tuple) and len(spec) == 2 and callable(spec[0]):
             fn, explicit_types = spec[0], list(spec[1])
         else:
@@ -1553,15 +1556,15 @@ class _BioFormatsExtState:
         if not p.is_file() or not p.name.lower().endswith((".ome.tif", ".ome.tiff", ".tif", ".tiff")):
             return
         try:
-            import xml.etree.ElementTree as ET
-
             import tifffile
+
+            from pyfiji.ext import readers
 
             with tifffile.TiffFile(str(p)) as tif:
                 ome_xml = tif.ome_metadata
             if not ome_xml:
                 return
-            root = ET.fromstring(ome_xml)
+            root = readers._safe_parse_xml(ome_xml)
             idx = 0
             for el in root:
                 tag = el.tag.rsplit("}", 1)[-1]
@@ -1896,7 +1899,7 @@ class _MacroRuntime:
 
     def reset(self) -> None:
         """Reset all per-script runtime state."""
-        self.__init__()
+        type(self).__init__(self)
 
     @staticmethod
     def to_str(val: Any) -> str:
@@ -1926,7 +1929,7 @@ class _MacroRuntime:
         interp.inPrint = False
         try:
             interp.run_program(pgm)
-            res = interp.returnValue
+            res: Any = interp.returnValue
         finally:
             Interpreter.instance = save_instance
         return "" if res is None else str(res)
@@ -1981,7 +1984,8 @@ class _MacroRuntime:
                     IJ.select_window(imp2.id)
                 return
             # "exit and display" or any other non-show/hide string
-            v = list(Interpreter.imageTable) if Interpreter.imageTable else []
+            raw_img_table: Any = getattr(Interpreter, "imageTable", None)
+            v: list[Any] = list(raw_img_table) if raw_img_table else []
             WindowManager.set_temp_current_image(None)
             Interpreter.set_batch_mode(False)
             for item in v:
@@ -2203,7 +2207,13 @@ class _MacroRuntime:
             res = _ip_proc.get_pixel_interpolated(proc, fx, fy, _ip_proc.BILINEAR, 0.0)
             return int(res.item())
         uncal = replace(proc, c_table=None) if proc.c_table is not None else proc
-        return float(_ip_proc.get_interpolated_value(uncal, fx, fy).item())
+        return float(
+            _ip_proc.get_interpolated_value(
+                uncal,
+                np.asarray(fx, dtype=np.float64),
+                np.asarray(fy, dtype=np.float64),
+            ).item()
+        )
 
     def set_pixel(self, x: Any, y: Any, val: Any) -> None:
         from pyfiji.ij1.image_plus import COLOR_RGB
@@ -2555,7 +2565,8 @@ class _MacroRuntime:
                 if rt is not None:
                     return rt
             if t in _mb_at._NAMED_TABLES:
-                return _mb_at._NAMED_TABLES[t]
+                tbl: Any = _mb_at._NAMED_TABLES[t]
+                return tbl
             rt = ResultsTable()
             _mb_at._NAMED_TABLES[t] = rt
             return rt
@@ -2566,7 +2577,8 @@ class _MacroRuntime:
             if rt is not None:
                 return rt
         if _mb_at._NAMED_TABLES:
-            return next(reversed(_mb_at._NAMED_TABLES.values()))
+            last_tbl: Any = next(reversed(_mb_at._NAMED_TABLES.values()))
+            return last_tbl
         return analyzer.get_results_table()
 
     def _active_table_name(self) -> str:
@@ -2661,7 +2673,7 @@ class _MacroRuntime:
         n = rt.size()
         out: list[Any] = []
         for i in range(n):
-            v = rt.get_value(c, i)
+            v: Any = rt.get_value(c, i)
             if isinstance(v, float) and math.isnan(v):
                 sv = rt.get_string_value(c, i)
                 out.append(sv if sv else v)
@@ -2709,7 +2721,7 @@ class _MacroRuntime:
         self._eval_ijm(f"Table.saveColumnHeaders({_ijm_lit(bool(flag))});")
 
     def table_set_selection(self, start: Any, end: Any, title: Any = None) -> None:
-        rt = self._get_table(title)
+        rt: Any = self._get_table(title)
         rt._selection_start = int(start)
         rt._selection_end = int(end)
 
@@ -2735,6 +2747,7 @@ class _MacroRuntime:
 
         o, n = self.to_str(old), self.to_str(new)
         frame = WindowManager.get_frame(o)
+        rt: Any
         if o == "Results":
             rt = analyzer.get_results_table()
             rt.title = n
@@ -2772,7 +2785,11 @@ class _MacroRuntime:
         self._eval_ijm("Table.list;")
 
     def table_delete_rows(self, i1: Any, i2: Any, title: Any = None) -> None:
-        self._get_table(title).delete_rows(int(i1), int(i2))
+        rt = self._get_table(title)
+        lo = max(0, int(i1))
+        hi = min(rt.get_counter() - 1, int(i2))
+        for idx in range(hi, lo - 1, -1):
+            rt.delete_row(idx)
 
     # -- Stack.* ------------------------------------------------------------
     def stack_set_dimensions(self, c: Any, z: Any, t: Any) -> None:
@@ -3146,7 +3163,8 @@ class _MacroRuntime:
         )
 
         p = self._ensure_plot()
-        if _macro_mod.is_batch_mode() or _pw_mod.show_listener is not None or _ip_mod.show_listener is not None:
+        pw_listener: Any = getattr(_pw_mod, "show_listener", None)
+        if _macro_mod.is_batch_mode() or pw_listener is not None or _ip_mod.show_listener is not None:
             win = p.show()
             imp = win.imp if (win is not None and hasattr(win, "imp")) else getattr(p, "imp", None)
             if imp is None:
@@ -3454,7 +3472,7 @@ class _MacroRuntime:
         if ext is None:
             from pyfiji.ij1 import executer
 
-            cand = executer.COMMANDS.get(name)
+            cand: Any = executer.COMMANDS.get(name)
             if isinstance(cand, MacroExtension) or (
                 isinstance(cand, type) and issubclass(cand, MacroExtension)
             ):
@@ -3469,7 +3487,8 @@ class _MacroRuntime:
             is MacroExtension.get_extension_functions
             and hasattr(ext, "getExtensionFunctions")
         ):
-            get_fns = ext.getExtensionFunctions
+            ext_any: Any = ext
+            get_fns = ext_any.getExtensionFunctions
         self._ext_registry = {desc.name: desc for desc in get_fns()}
 
     def _dispatch_ext(self, fn_name: str, args: list[Any]) -> tuple[Any, list[Any]]:
@@ -3480,7 +3499,8 @@ class _MacroRuntime:
                 desc = interp.pgm.extensionRegistry.get(fn_name)
         if desc is None:
             raise RuntimeError(f"Ext.{fn_name}: extension function not registered")
-        arg_types = list(desc.arg_types) if desc.arg_types is not None else []
+        raw_arg_types: Any = desc.arg_types
+        arg_types = list(raw_arg_types) if raw_arg_types is not None else []
         packed: list[Any] = []
         out_positions: set[int] = set()
         for i in range(max(len(args), len(arg_types))):
@@ -4398,8 +4418,12 @@ def _translate_expr(expr: str) -> str:
         ),
     )
     for mfn in ("floor", "ceil", "sqrt", "exp", "sin", "cos", "tan", "atan", "log"):
-        masked = _rewrite_expr_call(masked, mfn, lambda a, _f=mfn: f"math.{_f}(float({a[0]}))" if a else "0.0")
-        masked = _rewrite_expr_call(masked, f"Math.{mfn}", lambda a, _f=mfn: f"math.{_f}(float({a[0]}))" if a else "0.0")
+        def _mk_math_rewriter(fn_name: str) -> Callable[[list[str]], str]:
+            return lambda a: f"math.{fn_name}(float({a[0]}))" if a else "0.0"
+
+        rewriter = _mk_math_rewriter(mfn)
+        masked = _rewrite_expr_call(masked, mfn, rewriter)
+        masked = _rewrite_expr_call(masked, f"Math.{mfn}", rewriter)
     masked = _rewrite_expr_call(
         masked, "pow", lambda a: f"math.pow(float({a[0]}), float({a[1]}))" if len(a) >= 2 else "0.0"
     )
@@ -5059,7 +5083,7 @@ def _translate_single_statement(stmt: str) -> list[str]:
             is_measure = cmd_lower in ("measure", "analyze particles...")
             if len(args) >= 2:
                 out = [f"api.run({cmd_arg}, {args[1]})"]
-            elif cmd_lower.endswith("...") or cmd_lower.endswith("... "):
+            elif cmd_lower.endswith(("...", "... ")):
                 out = [f"api.run({cmd_arg}, '')"]
             else:
                 out = [f"api.run({cmd_arg})"]
