@@ -45,7 +45,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3", "scale")
+VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3", "scale", "hotspots")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1839,6 +1839,120 @@ def _bench_scale_3d_watershed() -> ApiBenchRow:
     )
 
 
+def _bench_hotspots() -> list[ApiBenchRow]:
+    """Realistic-scale hotspot benchmarks covering display, Layer-B cliffs, Layer-A, and macros."""
+    from pyfiji.ext import smlm, spectral, timeseries, tracking, volumes
+    from pyfiji.ij1 import (
+        composite_image,
+        image_math,
+        image_plus,
+        image_processor,
+        interpreter,
+        rank_filters,
+        slicer,
+    )
+
+    rng = np.random.default_rng(7)
+    rows: list[ApiBenchRow] = []
+
+    # 1. 3-ch 1024x1024 uint16 CompositeImage SUM render
+    stack3 = rng.integers(0, 65536, size=(3, 1024, 1024), dtype=np.uint16)
+    imp3 = image_plus.ImagePlus.from_array("comp3", stack3)
+    imp3.set_dimensions(3, 1, 1)
+    composite_image.set_mode(imp3, composite_image.COMPOSITE)
+    composite_image.update_image(imp3)
+    t0 = time.perf_counter()
+    composite_image.update_image(imp3)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_composite_3ch_1024", "composite_image.update_image (3x1024^2 u16 SUM)", ms, f"{1000.0 / max(ms, 1e-6):.1f} FPS", 0.0, "3-ch 16-bit"))
+
+    # 2. 32x512x512 uint16 3D volume projection at 30 deg
+    vol = rng.integers(0, 4096, size=(32, 512, 512), dtype=np.uint16)
+    t0 = time.perf_counter()
+    proj = volumes.project_volume_3d(vol, angle_deg=30.0, axis="y", mode="max")
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_project_volume_3d", "volumes.project_volume_3d (32x512^2 u16, 30 deg)", ms, f"{vol.size / 1e6 / max(ms / 1000.0, 1e-9):.2f} MVox/s", 0.0, f"out={tuple(proj.shape)}"))
+
+    # 3. 3x512x512 spectral NNLS unmixing
+    spec_img = rng.random((3, 512, 512), dtype=np.float64) * 100.0
+    ref_mat = np.array([[0.9, 0.2, 0.05], [0.1, 0.85, 0.15], [0.05, 0.1, 0.9]], dtype=np.float64)
+    t0 = time.perf_counter()
+    _ = spectral.unmix_spectral(spec_img, ref_mat, method="nnls")
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_spectral_nnls_512", "spectral.unmix_spectral (3x512^2 nnls)", ms, f"{(512 * 512) / 1e6 / max(ms / 1000.0, 1e-9):.2f} MP/s", 0.0, "K=3 NNLS"))
+
+    # 4. SMLM superres rendering (500 emitters, sigma_px=35 -> fixed_sigma=3.5 at pixel_size=0.1)
+    xs = rng.uniform(4.0, 47.0, size=500)
+    ys = rng.uniform(4.0, 47.0, size=500)
+    spots_smlm = [
+        smlm.Emitter(frame=0, x=float(x), y=float(y), photons=1000.0, background=0.0,
+                     sigma_x=1.2, sigma_y=1.2, uncertainty_xy=3.5, snr=20.0)
+        for x, y in zip(xs, ys, strict=True)
+    ]
+    t0 = time.perf_counter()
+    _ = smlm.render_superres(spots_smlm, shape=(512, 512), pixel_size=0.1, mode="gaussian", fixed_sigma=3.5)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_smlm_render", "smlm.render_superres (500 emitters, sigma_px=35)", ms, f"{500 / max(ms / 1000.0, 1e-9):.0f} emitters/s", 0.0, "512x512 gaussian"))
+
+    # 5. Sparse LAP tracking with gap closing (400 spots/frame x 10 frames)
+    base_xy = rng.uniform(10, 500, size=(400, 2))
+    trk_spots = []
+    sid = 0
+    for f in range(10):
+        pos = base_xy + f * np.array([1.2, -0.7]) + rng.normal(0.0, 0.3, size=(400, 2))
+        for i in range(400):
+            if f == 4 and i % 10 == 0:
+                continue
+            trk_spots.append(tracking.Spot(id=sid, frame=f, y=float(pos[i, 1]), x=float(pos[i, 0]), intensity=100.0))
+            sid += 1
+    t0 = time.perf_counter()
+    tracks = tracking.link_tracks(trk_spots, max_distance=10.0, max_gap_frames=2, max_gap_distance=18.0)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_link_tracks_400x10", "tracking.link_tracks (400/f x 10f, gap=2)", ms, f"{len(trk_spots) / max(ms / 1000.0, 1e-9):.0f} spots/s", 0.0, f"tracks={len(tracks)}"))
+
+    # 6. Calcium AR(1) OASIS deconvolution (50 traces x 500 frames)
+    traces = np.maximum(0.0, rng.normal(0.0, 0.1, size=(50, 500)))
+    for tr_i in range(50):
+        traces[tr_i, 50::80] += 3.0
+        for t in range(1, 500):
+            traces[tr_i, t] += 0.9 * traces[tr_i, t - 1]
+    t0 = time.perf_counter()
+    _ = timeseries.deconvolve_calcium_ar1(traces, gamma=0.9, lam=0.2)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_oasis_ar1_50x500", "timeseries.deconvolve_calcium_ar1 (50x500)", ms, f"{50 / max(ms / 1000.0, 1e-9):.0f} traces/s", 0.0, "OASIS active-set"))
+
+    # 7. Layer-A orthogonal Slicer reslice (32x512^2 u16)
+    imp_vol = image_plus.ImagePlus.from_array("vol32", vol)
+    t0 = time.perf_counter()
+    resliced = slicer.Slicer().reslice(imp_vol)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_slicer_reslice_32x512", "Slicer.reslice (32x512^2 u16)", ms, f"{vol.size / 1e6 / max(ms / 1000.0, 1e-9):.1f} MVox/s", 0.0, f"slices={resliced.n_slices}"))
+
+    # 8. Layer-A RankFilters Despeckle / 3x3 median (1024^2 u8)
+    u8_1k = rng.integers(0, 256, size=(1024, 1024), dtype=np.uint8)
+    p_u8 = image_processor.Plane(u8_1k, image_plus.GRAY8)
+    t0 = time.perf_counter()
+    _ = rank_filters.rank(p_u8, 1.0, rank_filters.MEDIAN)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_rank_despeckle_1024", "RankFilters MEDIAN r=1 / Despeckle (1024^2 u8)", ms, f"{(1024 * 1024) / 1e6 / max(ms / 1000.0, 1e-9):.1f} MP/s", 0.0, "19-compare network"))
+
+    # 9. Layer-A ImageMath.apply_macro branching expression (512^2 u8)
+    p_u8_512 = image_processor.Plane(u8_1k[:512, :512], image_plus.GRAY8)
+    t0 = time.perf_counter()
+    _ = image_math.ImageMath.apply_macro(p_u8_512, "if (v > 100) v = 255; else v = 0;", False)
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_image_math_if_512", "ImageMath.apply_macro if/else (512^2 u8)", ms, f"{(512 * 512) / 1e6 / max(ms / 1000.0, 1e-9):.1f} MP/s", 0.0, "vectorized AST/tokens"))
+
+    # 10. Macro engine tight 100k loop
+    t0 = time.perf_counter()
+    interp = interpreter.Interpreter()
+    interp.run("s=0; for (i=0; i<100000; i++) s = s + i;")
+    ms = (time.perf_counter() - t0) * 1000.0
+    rows.append(ApiBenchRow("hotspot_macro_for_100k", "Interpreter.run tight for(100k)", ms, f"{100000 / max(ms / 1000.0, 1e-9):.0f} iter/s", 0.0, f"s={int(interp.get_variable('s'))}"))
+
+    return rows
+
+
 def _run_scale_rows() -> list[ApiBenchRow]:
     return [
         _bench_scale_2d(1024),
@@ -1896,6 +2010,16 @@ def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
             "suite": "scale",
             "total_wall_ms": sum(r.wall_ms for r in scale_rows),
             "benchmarks": [dataclasses.asdict(r) for r in scale_rows],
+        }
+
+    if suite == "hotspots":
+        hot_rows = _bench_hotspots()
+        display_free = _assert_display_free(qt_before)
+        return {
+            "display_free": display_free,
+            "suite": "hotspots",
+            "total_wall_ms": sum(r.wall_ms for r in hot_rows),
+            "benchmarks": [dataclasses.asdict(r) for r in hot_rows],
         }
 
     if suite == "bioimaging":

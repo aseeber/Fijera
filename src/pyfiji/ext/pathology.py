@@ -524,6 +524,28 @@ def _filter_mask_components_rle(
     """Remove 4-connected True components with pixel area < `min_area` using RLE + Union-Find."""
     if min_area <= 1 or mask.size == 0:
         return np.array(mask, dtype=np.bool_)
+
+    if mask.size >= 4096:
+        from pyfiji.ext._common import scipy_ndimage
+
+        ndimage = scipy_ndimage()
+        if ndimage is not None:
+            mask_b = np.asarray(mask, dtype=np.bool_)
+            labels, n_comp = ndimage.label(mask_b)
+            if n_comp == 0:
+                return np.zeros_like(mask_b, dtype=np.bool_)
+            areas_arr = np.bincount(labels.ravel(), minlength=n_comp + 1)
+            keep_lut = areas_arr >= min_area
+            keep_lut[0] = False
+            if keep_border_components:
+                border_ids = np.unique(
+                    np.concatenate((labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]))
+                )
+                border_ids = border_ids[border_ids > 0]
+                if border_ids.size > 0:
+                    keep_lut[border_ids] = True
+            return keep_lut[labels]
+
     h, w = mask.shape
     padded = np.zeros((h, w + 2), dtype=np.int8)
     padded[:, 1:-1] = mask.astype(np.int8)
@@ -616,8 +638,39 @@ def rgb_to_optical_density(
     """Convert `(H, W, 3)` RGB array or `COLOR_RGB` `ImagePlus` to Beer-Lambert optical density."""
     wl = _validate_positive_float(white_level, "white_level")
     eps_val = _validate_nonneg_float(eps, "eps")
-    rgb = _extract_rgb_float64(image, "image")
     denom = wl + eps_val
+    rgb_u8: np.ndarray | None = None
+    raw_img: Any = image
+    if isinstance(raw_img, ImagePlus):
+        nT, nZ, nC, h, w = raw_img.planes.shape
+        if raw_img.image_type != COLOR_RGB:
+            raise ValueError(
+                f"image ImagePlus must have image_type=COLOR_RGB; got {raw_img.image_type}"
+            )
+        if nT != 1 or nZ != 1 or nC != 1:
+            raise ValueError(
+                f"image must be a single 2D COLOR_RGB plane; got shape {(nT, nZ, nC, h, w)}"
+            )
+        if h <= 0 or w <= 0:
+            raise ValueError(f"image cannot be empty; got shape {(h, w)}")
+        from pyfiji.ext._common import unpack_rgb_uint8
+
+        rgb_u8 = unpack_rgb_uint8(raw_img.plane(c=1, z=1, t=1))
+    elif isinstance(raw_img, np.ndarray) and raw_img.dtype == np.uint8:
+        if raw_img.ndim != 3 or raw_img.shape[2] != 3 or raw_img.shape[0] <= 0 or raw_img.shape[1] <= 0:
+            raise ValueError(
+                f"image must have shape (H, W, 3) with H, W > 0; got {raw_img.shape}"
+            )
+        rgb_u8 = raw_img
+
+    if rgb_u8 is not None:
+        numer_lut = np.arange(256, dtype=np.float64) + eps_val
+        if eps_val == 0.0:
+            numer_lut = np.maximum(numer_lut, _EPS)
+        od_lut = -np.log10(numer_lut / denom)
+        return od_lut[rgb_u8]
+
+    rgb = _extract_rgb_float64(image, "image")
     numer = np.maximum(rgb, 0.0) + eps_val
     if eps_val == 0.0:
         numer = np.maximum(numer, _EPS)

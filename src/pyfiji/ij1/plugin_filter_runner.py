@@ -566,6 +566,8 @@ class PlugInFilterRunner:
             threads = prefs.get_threads()
             if threads > slices_to_do:
                 threads = slices_to_do
+        if threads > 1 and hasattr(self.imp, "materialise_stack"):
+            self.imp.materialise_stack()
         start_slice = 1                                               # :138
         workers = []
         for i in range(1, threads):                                   # :139-147

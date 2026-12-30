@@ -270,28 +270,120 @@ def _bilateral_2d_array(
     if not math.isfinite(inv_2r2):
         inv_2r2 = 1e300
 
-    num = np.zeros((h, w), dtype=np.float64)
-    den = np.zeros((h, w), dtype=np.float64)
-    diff = np.empty((h, w), dtype=np.float64)
-    weight = np.empty((h, w), dtype=np.float64)
+    num = arr.copy()
+    den = np.ones((h, w), dtype=np.float64)
     rad2 = rad * rad
 
     with np.errstate(over="ignore", invalid="ignore"):
-        for dy in range(-rad, rad + 1):
-            dy2 = dy * dy
-            for dx in range(-rad, rad + 1):
-                if dy2 + dx * dx > rad2:
-                    continue
-                w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
-                shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
-                np.subtract(shifted, arr, out=diff)
-                np.multiply(diff, diff, out=weight)
-                weight *= -inv_2r2
-                np.exp(weight, out=weight)
-                weight *= w_spatial
-                den += weight
-                weight *= shifted
-                num += weight
+        if h > 2 * rad and w > 2 * rad:
+            # Exploit exact (dy, dx) <-> (-dy, -dx) pair symmetry on the shared overlap
+            # to halve np.exp evaluations, handling only the thin reflected border strips.
+            diff_buf = np.empty((h, w), dtype=np.float64)
+            w_buf = np.empty((h, w), dtype=np.float64)
+            prod_buf = np.empty((h, w), dtype=np.float64)
+            for dy in range(rad + 1):
+                dy2 = dy * dy
+                dx_start = 1 if dy == 0 else -rad
+                for dx in range(dx_start, rad + 1):
+                    if dy2 + dx * dx > rad2:
+                        continue
+                    w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
+                    # Overlap where both (y, x) and (y + dy, x + dx) lie inside [0, h) x [0, w)
+                    y0_a = 0
+                    y1_a = h - dy
+                    y0_b = dy
+                    y1_b = h
+                    if dx >= 0:
+                        x0_a, x1_a = 0, w - dx
+                        x0_b, x1_b = dx, w
+                    else:
+                        x0_a, x1_a = -dx, w
+                        x0_b, x1_b = 0, w + dx
+
+                    oh = y1_a - y0_a
+                    ow = x1_a - x0_a
+                    a_view = arr[y0_a:y1_a, x0_a:x1_a]
+                    b_view = arr[y0_b:y1_b, x0_b:x1_b]
+                    dv = diff_buf[:oh, :ow]
+                    wv = w_buf[:oh, :ow]
+                    pv = prod_buf[:oh, :ow]
+                    np.subtract(b_view, a_view, out=dv)
+                    np.multiply(dv, dv, out=wv)
+                    wv *= -inv_2r2
+                    np.exp(wv, out=wv)
+                    wv *= w_spatial
+
+                    den[y0_a:y1_a, x0_a:x1_a] += wv
+                    np.multiply(wv, b_view, out=pv)
+                    num[y0_a:y1_a, x0_a:x1_a] += pv
+
+                    den[y0_b:y1_b, x0_b:x1_b] += wv
+                    np.multiply(wv, a_view, out=pv)
+                    num[y0_b:y1_b, x0_b:x1_b] += pv
+
+                    # Reflected border strips for (+dy, +dx) and (-dy, -dx)
+                    for sdy, sdx in ((dy, dx), (-dy, -dx)):
+                        # Rows outside overlap along y
+                        if sdy > 0:
+                            r_sl = slice(h - sdy, h)
+                            sh_r = padded[rad + h : rad + h + sdy, rad + sdx : rad + sdx + w]
+                            ar_r = arr[r_sl, :]
+                            wr = np.exp(-inv_2r2 * (sh_r - ar_r) ** 2) * w_spatial
+                            den[r_sl, :] += wr
+                            num[r_sl, :] += wr * sh_r
+                            y_rem = slice(0, h - sdy)
+                        elif sdy < 0:
+                            r_sl = slice(0, -sdy)
+                            sh_r = padded[rad + sdy : rad, rad + sdx : rad + sdx + w]
+                            ar_r = arr[r_sl, :]
+                            wr = np.exp(-inv_2r2 * (sh_r - ar_r) ** 2) * w_spatial
+                            den[r_sl, :] += wr
+                            num[r_sl, :] += wr * sh_r
+                            y_rem = slice(-sdy, h)
+                        else:
+                            y_rem = slice(0, h)
+
+                        # Columns outside overlap along x (within remaining y_rem rows)
+                        yr0 = y_rem.start
+                        yr1 = y_rem.stop
+                        if sdx > 0:
+                            c_sl = slice(w - sdx, w)
+                            sh_c = padded[
+                                rad + yr0 + sdy : rad + yr1 + sdy,
+                                rad + w : rad + w + sdx,
+                            ]
+                            ar_c = arr[y_rem, c_sl]
+                            wc = np.exp(-inv_2r2 * (sh_c - ar_c) ** 2) * w_spatial
+                            den[y_rem, c_sl] += wc
+                            num[y_rem, c_sl] += wc * sh_c
+                        elif sdx < 0:
+                            c_sl = slice(0, -sdx)
+                            sh_c = padded[
+                                rad + yr0 + sdy : rad + yr1 + sdy,
+                                rad + sdx : rad,
+                            ]
+                            ar_c = arr[y_rem, c_sl]
+                            wc = np.exp(-inv_2r2 * (sh_c - ar_c) ** 2) * w_spatial
+                            den[y_rem, c_sl] += wc
+                            num[y_rem, c_sl] += wc * sh_c
+        else:
+            diff = np.empty((h, w), dtype=np.float64)
+            weight = np.empty((h, w), dtype=np.float64)
+            for dy in range(-rad, rad + 1):
+                dy2 = dy * dy
+                for dx in range(-rad, rad + 1):
+                    if (dy == 0 and dx == 0) or (dy2 + dx * dx > rad2):
+                        continue
+                    w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
+                    shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
+                    np.subtract(shifted, arr, out=diff)
+                    np.multiply(diff, diff, out=weight)
+                    weight *= -inv_2r2
+                    np.exp(weight, out=weight)
+                    weight *= w_spatial
+                    den += weight
+                    weight *= shifted
+                    num += weight
 
     return np.divide(num, den, out=arr.copy(), where=den > _EPS)
 

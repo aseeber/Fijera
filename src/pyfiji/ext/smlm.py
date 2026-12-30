@@ -1683,11 +1683,17 @@ def render_superres(
     out = np.zeros((h, w), dtype=np.float64)
 
     if mode_norm == "histogram":
-        for em in emitters:
-            ix = int(math.floor(float(em.x) / px))
-            iy = int(math.floor(float(em.y) / px))
-            if 0 <= iy < h and 0 <= ix < w:
-                out[iy, ix] += 1.0
+        if emitters:
+            xs = np.fromiter((float(em.x) for em in emitters), dtype=np.float64, count=len(emitters))
+            ys = np.fromiter((float(em.y) for em in emitters), dtype=np.float64, count=len(emitters))
+            with np.errstate(invalid="ignore", over="ignore"):
+                fx = np.floor(xs / px)
+                fy = np.floor(ys / px)
+                valid = (fy >= 0.0) & (fy < float(h)) & (fx >= 0.0) & (fx < float(w))
+            if np.any(valid):
+                iy = fy[valid].astype(np.intp)
+                ix = fx[valid].astype(np.intp)
+                np.add.at(out, (iy, ix), 1.0)
         return out.astype(np.float32)
 
     for em in emitters:
@@ -1720,10 +1726,10 @@ def render_superres(
             full_sum_1d = math.sqrt(2.0 * math.pi) * sigma_sr * math.erf(4.0 / math.sqrt(2.0))
             if not math.isfinite(full_sum_1d) or full_sum_1d <= 0.0:
                 continue
-            yy, xx = np.mgrid[y0:y1, x0:x1]
             with np.errstate(over="ignore", under="ignore"):
-                patch = np.exp(-0.5 * (((xx - cx) / sigma_sr) ** 2 + ((yy - cy) / sigma_sr) ** 2))
-                out[y0:y1, x0:x1] += (patch / full_sum_1d) / full_sum_1d
+                fx = np.exp(-0.5 * ((np.arange(x0, x1, dtype=np.float64) - cx) / sigma_sr) ** 2)
+                fy = np.exp(-0.5 * ((np.arange(y0, y1, dtype=np.float64) - cy) / sigma_sr) ** 2)
+                out[y0:y1, x0:x1] += np.outer(fy / full_sum_1d, fx / full_sum_1d)
             continue
 
         inv_2s2 = 0.5 / (sigma_sr * sigma_sr)
@@ -1731,9 +1737,9 @@ def render_superres(
         full_y = np.exp(-inv_2s2 * (np.arange(uy0, uy1, dtype=np.float64) - cy) ** 2)
         full_sum = float(np.sum(full_x)) * float(np.sum(full_y))
         if full_sum > 0.0:
-            yy, xx = np.mgrid[y0:y1, x0:x1]
-            patch = np.exp(-inv_2s2 * ((xx - cx) ** 2 + (yy - cy) ** 2))
-            out[y0:y1, x0:x1] += patch / full_sum
+            fx = full_x[x0 - ux0 : x1 - ux0]
+            fy = full_y[y0 - uy0 : y1 - uy0] * (1.0 / full_sum)
+            out[y0:y1, x0:x1] += np.outer(fy, fx)
 
     return out.astype(np.float32)
 

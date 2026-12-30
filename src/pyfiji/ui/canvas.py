@@ -225,17 +225,27 @@ class Canvas(QWidget):
             if cm is not None and not cm.is_default():
                 pal = cm.palette
                 if cm.is_grayscale():
-                    disp = np.ascontiguousarray(pal[np.clip(disp, 0, len(pal) - 1), 0])
+                    if disp.dtype == np.uint8 and len(pal) >= 256:
+                        disp = np.ascontiguousarray(pal[:, 0][disp])
+                    else:
+                        disp = np.ascontiguousarray(pal[np.clip(disp, 0, len(pal) - 1), 0])
                     self._disp = disp
                     self._qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
                                         QIMAGE_FORMAT[color_model])
                     return
-                table = [
-                    (0xFF << 24) | (int(r) << 16) | (int(g) << 8) | int(b)
-                    for r, g, b in pal
-                ]
-                if len(table) < 256:
-                    table.extend([0xFF000000] * (256 - len(table)))
+                pal_key = (len(pal), pal.tobytes())
+                cached_key = getattr(cm, "_qt_color_table_key", None)
+                if cached_key == pal_key:
+                    table = cm._qt_color_table
+                else:
+                    table = [
+                        (0xFF << 24) | (int(r) << 16) | (int(g) << 8) | int(b)
+                        for r, g, b in pal
+                    ]
+                    if len(table) < 256:
+                        table.extend([0xFF000000] * (256 - len(table)))
+                    cm._qt_color_table_key = pal_key
+                    cm._qt_color_table = table
                 qimg = QImage(disp.data, self.iw, self.ih, disp.strides[0],
                               QImage.Format_Indexed8)
                 qimg.setColorTable(table)
@@ -355,20 +365,44 @@ class Canvas(QWidget):
             overlay.scalable_labels() if hasattr(overlay, "scalable_labels") else False
         )
         self.state.label_rects = [None] * len(overlay) if draw_labels else None
+        font_cache: dict[tuple[int, bool], tuple] = {}
+        sx0, sy0, sw, sh = self.src
+        mag = self.mag if self.mag > 0 else 1.0
+        do_cull = sw > 0 and sh > 0 and len(overlay) > 32
+        if do_cull:
+            cull_margin = max(16.0, 64.0 / mag)
+            vx0 = sx0 - cull_margin
+            vy0 = sy0 - cull_margin
+            vx1 = sx0 + sw + cull_margin
+            vy1 = sy0 + sh + cull_margin
         for i, element in enumerate(overlay):
             if not single and not image_canvas.ImageCanvas._on_this_plane(
                     element, current):
                 continue
+            if do_cull and getattr(element, "sub_type", 0) != roi.SUBTYPE_TEXT:
+                rx, ry, rw, rh = element.bounds_rect()
+                x_lo, x_hi = (rx, rx + rw) if rw >= 0 else (rx + rw, rx)
+                y_lo, y_hi = (ry, ry + rh) if rh >= 0 else (ry + rh, ry)
+                sw_pad = float(getattr(element, "stroke_width", 0.0) or 0.0)
+                if (
+                    x_hi + sw_pad < vx0
+                    or x_lo - sw_pad > vx1
+                    or y_hi + sw_pad < vy0
+                    or y_lo - sw_pad > vy1
+                ):
+                    continue
             self._paint_roi(qp, element, show_handles=False)
             if draw_labels:
                 self._paint_overlay_label(
                     qp, i, element, draw_names=draw_names,
                     label_color=label_color, bg_color=bg_color,
                     ovl_font=ovl_font, scalable=scalable,
+                    font_cache=font_cache,
                 )
 
     def _paint_overlay_label(
         self, qp, index, element, *, draw_names, label_color, bg_color, ovl_font, scalable,
+        font_cache=None,
     ):
         """Paint one overlay ROI label onto ``qp`` (`ImageCanvas.drawRoiLabel`, `:436-502`)."""
         if getattr(element, "is_cursor", False):
@@ -403,8 +437,14 @@ class Canvas(QWidget):
             eff = float(fsize) * mag if (scalable and mag != 1.0) else float(fsize)
             size = max(1, int(eff))
             scaled_font_size = eff
-        qfont = ij_font(size, bold=bold)
-        fm = QFontMetrics(qfont)
+        fkey = (size, bold)
+        if font_cache is not None and fkey in font_cache:
+            qfont, fm = font_cache[fkey]
+        else:
+            qfont = ij_font(size, bold=bold)
+            fm = QFontMetrics(qfont)
+            if font_cache is not None:
+                font_cache[fkey] = (qfont, fm)
         w = fm.horizontalAdvance(label)
         h = fm.ascent() + fm.descent()
         x = x + int(width / 2) - int(w / 2)

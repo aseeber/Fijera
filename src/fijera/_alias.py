@@ -8,7 +8,6 @@ eagerly.
 from __future__ import annotations
 
 import importlib
-import importlib.abc
 import importlib.machinery
 import importlib.util
 import sys
@@ -91,7 +90,7 @@ class _AliasModule(types.ModuleType):
         return sorted(set(object.__dir__(self)) | set(dir(target)))
 
 
-class _AliasLoader(importlib.abc.Loader):
+class _AliasLoader:
     """Loader returning an `_AliasModule` bound to a canonical `pyfiji.*` module."""
 
     def __init__(self, target_name: str) -> None:
@@ -116,7 +115,7 @@ class _AliasLoader(importlib.abc.Loader):
         object.__setattr__(module, "__all__", exports)
 
 
-class _FijeraAliasFinder(importlib.abc.MetaPathFinder):
+class _FijeraAliasFinder:
     """`sys.meta_path` finder resolving `fijera.<root>(.*)` against `pyfiji.<root>(.*)`."""
 
     def find_spec(self, fullname: str, path=None, target=None):
@@ -133,7 +132,7 @@ class _FijeraAliasFinder(importlib.abc.MetaPathFinder):
         is_pkg = target_spec.submodule_search_locations is not None
         spec = importlib.machinery.ModuleSpec(
             fullname,
-            _AliasLoader(target_name),
+            _AliasLoader(target_name),  # type: ignore[arg-type]
             is_package=is_pkg,
         )
         if is_pkg:

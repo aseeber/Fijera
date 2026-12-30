@@ -779,6 +779,72 @@ class Slicer:
         # `:430` — `boolean isStack = imp.getStackSize()>1` is assigned and never read.
         IJ.reset_escape()                                        # :431
         is_macro = IJ.is_macro()                                 # :432
+
+        # Bit-exact pure-NumPy orthogonal reslice fast path (z_spacing == 1.0, output_z_spacing == 1.0,
+        # in-bounds RECTANGLE ROI on in-memory ArrayPlanes, no canvas/progress observers).
+        from pyfiji.ij1.image_plus import (
+            COLOR_RGB as _COLOR_RGB,
+            GRAY8 as _GRAY8,
+            GRAY16 as _GRAY16,
+            GRAY32 as _GRAY32,
+            ArrayPlanes as _ArrayPlanes,
+            ImagePlus as _ImagePlus,
+        )
+        from pyfiji.ij1.lut import Lut as _Lut
+
+        if (
+            roi.type == roi_module.RECTANGLE
+            and not virtual_stack
+            and isinstance(imp.planes, _ArrayPlanes)
+            and self.output_z_spacing == 1.0
+            and imp.calibration.pixel_width != 0.0
+            and (self.input_z_spacing / imp.calibration.pixel_width) == 1.0
+            and (is_macro or imp.get_canvas() is None)
+            and IJ.progress_listener is None
+            and not IJ.escape_pressed()
+        ):
+            r_rect = roi.bounds_rect()
+            rx, ry, rw, rh = int(r_rect[0]), int(r_rect[1]), int(r_rect[2]), int(r_rect[3])
+            if rx >= 0 and ry >= 0 and rw > 0 and rh > 0 and rx + rw <= imp.width and ry + rh <= imp.height:
+                stack_size = imp.stack_size()
+                src3 = imp.planes.array.reshape(stack_size, imp.height, imp.width)
+                sub = src3[:, ry : ry + rh, rx : rx + rw]
+                if self.flip:
+                    sub = sub[::-1]
+                if self.start_at == STARTS[0]:  # Top
+                    out3 = sub.transpose(1, 2, 0) if self.rotate else sub.transpose(1, 0, 2)
+                elif self.start_at == STARTS[2]:  # Bottom
+                    sub_b = sub[:, ::-1, :]
+                    out3 = sub_b.transpose(1, 2, 0) if self.rotate else sub_b.transpose(1, 0, 2)
+                elif self.start_at == STARTS[1]:  # Left
+                    out3 = sub.transpose(2, 1, 0) if self.rotate else sub.transpose(2, 0, 1)
+                else:  # Right
+                    sub_r = sub[:, :, ::-1]
+                    out3 = sub_r.transpose(2, 1, 0) if self.rotate else sub_r.transpose(2, 0, 1)
+                out3 = np.ascontiguousarray(out3)
+                if self.rgb:
+                    # Match Slicer.putRow/putColumn alpha stripping (`rgbPixel & 0xffffff`).
+                    out3 = (out3.astype(np.uint32, copy=False) & np.uint32(0x00FFFFFF))
+                bit_depth = imp.bit_depth()
+                out_type = (
+                    _COLOR_RGB if bit_depth == 24 else (
+                        _GRAY8 if bit_depth == 8 else (_GRAY16 if bit_depth == 16 else _GRAY32)
+                    )
+                )
+                d2, h2, w2 = out3.shape
+                IJ.show_status("Reslice... (press 'Esc' to abort)")
+                res_imp = _ImagePlus(
+                    "Reslice of " + imp.short_title(),
+                    out3.reshape(1, d2, 1, h2, w2),
+                    out_type,
+                )
+                first_pal = imp.processor().palette if not self.rgb else None
+                if first_pal is not None:
+                    res_imp.color_model = _Lut(first_pal)
+                if is_macro:
+                    IJ.show_progress(1.0)
+                return res_imp
+
         for i in range(self.output_slices):                      # :433
             if virtual_stack:                                    # :434-435
                 status = f"{i + 1}/{self.output_slices}, " if self.output_slices > 1 else ""

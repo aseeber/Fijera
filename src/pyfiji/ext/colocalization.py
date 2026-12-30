@@ -268,6 +268,22 @@ def costes_threshold(
     if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
+    def _r_from_sums(
+        cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
+    ) -> float:
+        if cnt < 2:
+            return 0.0
+        inv_n = 1.0 / float(cnt)
+        vx = sxx - sx * sx * inv_n
+        vy = syy - sy * sy * inv_n
+        if vx <= 0.0 or vy <= 0.0:
+            return 0.0
+        denom = math.sqrt(vx * vy)
+        if denom <= 0.0 or not math.isfinite(denom):
+            return 0.0
+        r_val = (sxy - sx * sy * inv_n) / denom
+        return max(-1.0, min(1.0, r_val))
+
     def _r_below(t1_val: float) -> float:
         t2_val = slope * t1_val + intercept
         below = (x <= t1_val) | (y <= t2_val)
@@ -282,11 +298,80 @@ def costes_threshold(
     if _r_below(lo) > 0.0:
         lo = min(x_min, (y_min - intercept) / slope) - 1e-9 * max(1.0, abs(x_min))
 
+    # Since slope > 0, (x <= t1) | (y <= slope * t1 + intercept) is equivalent to
+    # key <= t1 where key = min(x, (y - intercept) / slope). Maintain cumulative
+    # centered sums for elements with key <= lo and shrink the active window (lo, hi].
+    key = np.minimum(x, (y - intercept) / slope)
+    mx = float(np.mean(x))
+    my = float(np.mean(y))
+    xc = x - mx
+    yc = y - my
+
+    lo_mask = key <= lo
+    cnt_lo = int(np.count_nonzero(lo_mask))
+    if cnt_lo > 0:
+        xl = xc[lo_mask]
+        yl = yc[lo_mask]
+        sx_lo = float(np.sum(xl))
+        sy_lo = float(np.sum(yl))
+        sxx_lo = float(np.dot(xl, xl))
+        syy_lo = float(np.dot(yl, yl))
+        sxy_lo = float(np.dot(xl, yl))
+    else:
+        sx_lo = sy_lo = sxx_lo = syy_lo = sxy_lo = 0.0
+
+    act_mask = (~lo_mask) & (key <= hi)
+    ak = key[act_mask]
+    ax = xc[act_mask]
+    ay = yc[act_mask]
+
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if _r_below(mid) <= 0.0:
+        if ak.size == 0:
+            r_mid = _r_from_sums(cnt_lo, sx_lo, sy_lo, sxx_lo, syy_lo, sxy_lo)
+            if r_mid <= 0.0:
+                lo = mid
+            else:
+                hi = mid
+            continue
+        m = ak <= mid
+        cnt_m = int(np.count_nonzero(m))
+        if cnt_m > 0:
+            xm = ax[m]
+            ym = ay[m]
+            sx_m = float(np.sum(xm))
+            sy_m = float(np.sum(ym))
+            sxx_m = float(np.dot(xm, xm))
+            syy_m = float(np.dot(ym, ym))
+            sxy_m = float(np.dot(xm, ym))
+        else:
+            sx_m = sy_m = sxx_m = syy_m = sxy_m = 0.0
+        r_mid = _r_from_sums(
+            cnt_lo + cnt_m,
+            sx_lo + sx_m,
+            sy_lo + sy_m,
+            sxx_lo + sxx_m,
+            syy_lo + syy_m,
+            sxy_lo + sxy_m,
+        )
+        if r_mid <= 0.0:
+            cnt_lo += cnt_m
+            sx_lo += sx_m
+            sy_lo += sy_m
+            sxx_lo += sxx_m
+            syy_lo += syy_m
+            sxy_lo += sxy_m
+            if cnt_m > 0:
+                keep = ~m
+                ak = ak[keep]
+                ax = ax[keep]
+                ay = ay[keep]
             lo = mid
         else:
+            if cnt_m < ak.size:
+                ak = ak[m]
+                ax = ax[m]
+                ay = ay[m]
             hi = mid
 
     t1 = float(lo)
@@ -535,6 +620,78 @@ def costes_significance(
     mean_y = float(np.mean(y_obs))
     denom = math.sqrt(sxx * syy)
     below_count = 0
+
+    if mask_bool is None:
+        ndim = arr2.ndim
+        counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape, strict=False))
+        n_blocks = 1
+        for c in counts:
+            n_blocks *= c
+        eff_b = list(block_shape)
+        while n_blocks < 2 and any(b > 1 for b in eff_b):
+            max_axis = max(range(ndim), key=lambda ax: eff_b[ax])
+            eff_b[max_axis] = max(1, eff_b[max_axis] // 2)
+            counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b, strict=False))
+            n_blocks = 1
+            for c in counts:
+                n_blocks *= c
+
+        if n_blocks >= 2:
+            core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b, strict=False))
+            dx_full = (arr1 - float(np.mean(x_obs)))
+            dy_full = (arr2 - mean_y)
+            if ndim == 2:
+                ny, nx = counts
+                by, bx = eff_b
+                b_size = by * bx
+                bx_blocks = np.ascontiguousarray(
+                    dx_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                )
+                by_blocks = np.ascontiguousarray(
+                    dy_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                )
+            else:
+                nz, ny, nx = counts
+                bz, by, bx = eff_b
+                b_size = bz * by * bx
+                bx_blocks = np.ascontiguousarray(
+                    dx_full[core_slices]
+                    .reshape(nz, bz, ny, by, nx, bx)
+                    .transpose(0, 2, 4, 1, 3, 5)
+                    .reshape(n_blocks, b_size)
+                )
+                by_blocks = np.ascontiguousarray(
+                    dy_full[core_slices]
+                    .reshape(nz, bz, ny, by, nx, bx)
+                    .transpose(0, 2, 4, 1, 3, 5)
+                    .reshape(n_blocks, b_size)
+                )
+            has_rem = any(c * b < dim for c, b, dim in zip(counts, eff_b, arr2.shape, strict=False))
+            if has_rem:
+                rem_mask = np.ones(arr2.shape, dtype=bool)
+                rem_mask[core_slices] = False
+                rem_dx = np.ascontiguousarray(dx_full[rem_mask])
+                rem_dy = np.ascontiguousarray(dy_full[rem_mask])
+            else:
+                rem_dx = None
+                rem_dy = None
+
+            bx_flat = bx_blocks.ravel()
+            tmp_blocks = np.empty_like(by_blocks)
+            tmp_flat = tmp_blocks.ravel()
+            for _ in range(n_rand):
+                perm = rng.permutation(n_blocks)
+                np.take(by_blocks, perm, axis=0, out=tmp_blocks)
+                dot_val = float(np.dot(bx_flat, tmp_flat))
+                if rem_dx is not None and rem_dy is not None:
+                    if rem_dy.size > 1:
+                        dot_val += float(np.dot(rem_dx, rng.permutation(rem_dy)))
+                    elif rem_dy.size == 1:
+                        dot_val += float(rem_dx[0] * rem_dy[0])
+                if (dot_val / denom) < r_obs:
+                    below_count += 1
+            return float(below_count) / float(n_rand)
+
     for _ in range(n_rand):
         if mask_bool is None:
             y_shuf = _shuffle_ch2_blocks_unmasked(arr2, block_shape, rng).ravel()

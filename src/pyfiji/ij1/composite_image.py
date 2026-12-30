@@ -1009,6 +1009,167 @@ def _make_inverted_composite(imp, z: int, t: int, active: list[bool]) -> np.ndar
     return color_processor.pack_rgb(np.stack((new_r, new_g, new_b), axis=-1))
 
 
+def _pack_single_channel_lut_bgra(palette: np.ndarray, idx: np.ndarray) -> np.ndarray:
+    """Pack an 8-bit display plane + `(mapSize, 3)` palette into `(H, W)` `uint32` `0xFFrrggbb`."""
+    import sys
+
+    if sys.byteorder == "little" and palette.ndim == 2 and palette.shape[1] == 3:
+        h, w = idx.shape
+        bgra = np.empty((h, w, 4), dtype=np.uint8)
+        p0 = palette[:, 0]
+        p1 = palette[:, 1]
+        p2 = palette[:, 2]
+        if np.array_equal(p0, p1) and np.array_equal(p0, p2):
+            g = p0[idx]
+            bgra[..., 0] = g
+            bgra[..., 1] = g
+            bgra[..., 2] = g
+        else:
+            bgra[..., 2] = p0[idx]
+            bgra[..., 1] = p1[idx]
+            bgra[..., 0] = p2[idx]
+        bgra[..., 3] = 255
+        return bgra.view(np.uint32).reshape(h, w)
+    from pyfiji.ij1 import color_processor
+
+    r, g, b = _lut_rgb(palette, idx)
+    return color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
+
+
+_COMPOSITE_IDENTITY_256 = np.arange(256, dtype=np.uint8)
+
+
+def _classify_composite_palette(palette: np.ndarray):
+    """Classify a `(256, 3)` LUT for zero-skip, pure-channel, and grayscale fast paths."""
+    if palette.shape != (256, 3) or palette.dtype != np.uint8:
+        return None
+    pr = palette[:, 0]
+    pg = palette[:, 1]
+    pb = palette[:, 2]
+    r_nz = bool(pr.any())
+    g_nz = bool(pg.any())
+    b_nz = bool(pb.any())
+    r_id = r_nz and np.array_equal(pr, _COMPOSITE_IDENTITY_256)
+    g_id = g_nz and np.array_equal(pg, _COMPOSITE_IDENTITY_256)
+    b_id = b_nz and np.array_equal(pb, _COMPOSITE_IDENTITY_256)
+    is_gray = np.array_equal(pr, pg) and np.array_equal(pr, pb)
+    return (pr, pg, pb, r_nz, g_nz, b_nz, r_id, g_id, b_id, is_gray)
+
+
+def _render_composite_band(
+    imp,
+    active_specs: list[tuple[np.ndarray, float, float, np.ndarray, tuple | None]],
+    projection: str,
+    y0: int,
+    y1: int,
+    out_bgra: np.ndarray,
+    disjoint_pure_sum: bool,
+    use_u16_sum: bool,
+) -> None:
+    """Render rows `[y0:y1]` of a multi-channel `COMPOSITE` image into `out_bgra`."""
+    w = out_bgra.shape[1]
+    strip_h = max(16, min(64, 65536 // max(w, 1)))
+    if disjoint_pure_sum:
+        for sy0 in range(y0, y1, strip_h):
+            sy1 = min(sy0 + strip_h, y1)
+            band = out_bgra[sy0:sy1]
+            band[..., 0] = 0
+            band[..., 1] = 0
+            band[..., 2] = 0
+            band[..., 3] = 255
+            for plane, lo, hi, _pal, info in active_specs:
+                idx = _to_display_8bit(imp, plane[sy0:sy1], lo, hi)
+                _, _, _, r_nz, g_nz, b_nz, _, _, _, _ = info
+                if r_nz:
+                    band[..., 2] = idx
+                if g_nz:
+                    band[..., 1] = idx
+                if b_nz:
+                    band[..., 0] = idx
+        return
+
+    acc_dtype = np.uint8 if projection in ("MAX", "MIN") else (np.uint16 if use_u16_sum else np.int32)
+    init_val = 255 if projection == "MIN" else 0
+    sh_max = min(strip_h, y1 - y0)
+    r_buf = np.empty((sh_max, w), dtype=acc_dtype)
+    g_buf = np.empty((sh_max, w), dtype=acc_dtype)
+    b_buf = np.empty((sh_max, w), dtype=acc_dtype)
+
+    for sy0 in range(y0, y1, strip_h):
+        sy1 = min(sy0 + strip_h, y1)
+        sh = sy1 - sy0
+        r_acc = r_buf[:sh]
+        g_acc = g_buf[:sh]
+        b_acc = b_buf[:sh]
+        r_acc[:] = init_val
+        g_acc[:] = init_val
+        b_acc[:] = init_val
+
+        for plane, lo, hi, pal, info in active_specs:
+            idx = _to_display_8bit(imp, plane[sy0:sy1], lo, hi)
+            if info is not None:
+                pr, pg, pb, r_nz, g_nz, b_nz, r_id, g_id, b_id, is_gray = info
+                if is_gray:
+                    gv = idx if r_id else pr[idx]
+                    if projection == "SUM":
+                        if r_nz:
+                            r_acc += gv
+                            g_acc += gv
+                            b_acc += gv
+                    elif projection == "MAX":
+                        if r_nz:
+                            np.maximum(r_acc, gv, out=r_acc)
+                            np.maximum(g_acc, gv, out=g_acc)
+                            np.maximum(b_acc, gv, out=b_acc)
+                    else:
+                        np.minimum(r_acc, gv, out=r_acc)
+                        np.minimum(g_acc, gv, out=g_acc)
+                        np.minimum(b_acc, gv, out=b_acc)
+                else:
+                    if projection == "SUM":
+                        if r_nz:
+                            r_acc += idx if r_id else pr[idx]
+                        if g_nz:
+                            g_acc += idx if g_id else pg[idx]
+                        if b_nz:
+                            b_acc += idx if b_id else pb[idx]
+                    elif projection == "MAX":
+                        if r_nz:
+                            np.maximum(r_acc, idx if r_id else pr[idx], out=r_acc)
+                        if g_nz:
+                            np.maximum(g_acc, idx if g_id else pg[idx], out=g_acc)
+                        if b_nz:
+                            np.maximum(b_acc, idx if b_id else pb[idx], out=b_acc)
+                    else:
+                        np.minimum(r_acc, idx if r_id else (pr[idx] if r_nz else 0), out=r_acc)
+                        np.minimum(g_acc, idx if g_id else (pg[idx] if g_nz else 0), out=g_acc)
+                        np.minimum(b_acc, idx if b_id else (pb[idx] if b_nz else 0), out=b_acc)
+            else:
+                cr, cg, cb = _lut_rgb(pal, idx)
+                if projection == "SUM":
+                    r_acc += cr
+                    g_acc += cg
+                    b_acc += cb
+                elif projection == "MAX":
+                    np.maximum(r_acc, cr, out=r_acc)
+                    np.maximum(g_acc, cg, out=g_acc)
+                    np.maximum(b_acc, cb, out=b_acc)
+                else:
+                    np.minimum(r_acc, cr, out=r_acc)
+                    np.minimum(g_acc, cg, out=g_acc)
+                    np.minimum(b_acc, cb, out=b_acc)
+
+        band = out_bgra[sy0:sy1]
+        if projection == "SUM":
+            np.minimum(r_acc, 255, out=r_acc)
+            np.minimum(g_acc, 255, out=g_acc)
+            np.minimum(b_acc, 255, out=b_acc)
+        band[..., 2] = r_acc
+        band[..., 1] = g_acc
+        band[..., 0] = b_acc
+        band[..., 3] = 255
+
+
 def update_image(imp) -> np.ndarray:
     """CompositeImage.updateImage, `:210-338` + `ImageProcessor.updateComposite`.
 
@@ -1024,7 +1185,10 @@ def update_image(imp) -> np.ndarray:
       `SUM` (default, additive RGB clamped to `[0, 255]`), `MAX`, `MIN`, or `INVERT`
       (selected via the `"CompositeProjection"` image property).
     """
-    from pyfiji.ij1 import color_processor
+    import os
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+
     from pyfiji.ij1.image_plus import COLOR_RGB
 
     c, z, t = imp.position
@@ -1048,8 +1212,7 @@ def update_image(imp) -> np.ndarray:
             idx = _to_display_8bit(imp, plane, lo, hi)
             palette = (imp.luts[current_channel].palette if mode == COLOR
                        else imp.color_model.palette)
-        r, g, b = _lut_rgb(palette, idx)
-        rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
+        rgb_pixels = _pack_single_channel_lut_bgra(palette, idx)
         imp._composite_rgb = rgb_pixels
         return rgb_pixels
 
@@ -1060,8 +1223,7 @@ def update_image(imp) -> np.ndarray:
             plane = imp.plane(1, z, t)
             lo, hi = _channel_range(imp, 0, plane)
             idx = _to_display_8bit(imp, plane, lo, hi)
-        r, g, b = _lut_rgb(imp.color_model.palette, idx)
-        rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
+        rgb_pixels = _pack_single_channel_lut_bgra(imp.color_model.palette, idx)
         imp._composite_rgb = rgb_pixels
         return rgb_pixels
 
@@ -1082,27 +1244,104 @@ def update_image(imp) -> np.ndarray:
         return rgb_pixels
 
     h, w = imp.height, imp.width
-    if active[0]:                                                   # :321-322
-        plane0 = imp.plane(1, z, t)
-        lo0, hi0 = _channel_range(imp, 0, plane0)
-        idx0 = _to_display_8bit(imp, plane0, lo0, hi0)
-        r0, g0, b0 = _lut_rgb(imp.luts[0].palette, idx0)
-        r_acc = r0.astype(np.int32)
-        g_acc = g0.astype(np.int32)
-        b_acc = b0.astype(np.int32)
-    else:                                                           # :323-327
-        fill = 255 if projection == "MIN" else 0
-        r_acc = np.full((h, w), fill, dtype=np.int32)
-        g_acc = np.full((h, w), fill, dtype=np.int32)
-        b_acc = np.full((h, w), fill, dtype=np.int32)
-
-    for i in range(1, n_channels):                                  # :330-331
+    active_specs = []
+    for i in range(n_channels):
         if not active[i]:
             continue
         plane_i = imp.plane(i + 1, z, t)
         lo_i, hi_i = _channel_range(imp, i, plane_i)
+        pal_i = imp.luts[i].palette
+        active_specs.append((plane_i, lo_i, hi_i, pal_i, _classify_composite_palette(pal_i)))
+
+    if sys.byteorder == "little":
+        out_bgra = np.empty((h, w, 4), dtype=np.uint8)
+        if not active_specs:
+            fill = 255 if projection == "MIN" else 0
+            out_bgra[..., 0] = fill
+            out_bgra[..., 1] = fill
+            out_bgra[..., 2] = fill
+            out_bgra[..., 3] = 255
+            rgb_pixels = out_bgra.view(np.uint32).reshape(h, w)
+            imp._composite_rgb = rgb_pixels
+            return rgb_pixels
+
+        # Check if all active channels write to disjoint pure identity R/G/B lanes in SUM mode.
+        disjoint_pure_sum = False
+        if projection == "SUM" and len(active_specs) <= 3:
+            seen_lanes = 0
+            ok = True
+            for _p, _lo, _hi, _pal, info in active_specs:
+                if info is None:
+                    ok = False
+                    break
+                _, _, _, r_nz, g_nz, b_nz, r_id, g_id, b_id, _ = info
+                if (r_nz and not r_id) or (g_nz and not g_id) or (b_nz and not b_id):
+                    ok = False
+                    break
+                mask = (1 if r_nz else 0) | (2 if g_nz else 0) | (4 if b_nz else 0)
+                if mask == 0 or (seen_lanes & mask):
+                    ok = False
+                    break
+                seen_lanes |= mask
+            disjoint_pure_sum = ok
+
+        # Pre-warm any 16-bit display LUT once on the main thread before parallel bands.
+        from pyfiji.ij1.image_plus import GRAY16
+        if imp.image_type == GRAY16 and h * w >= 32768:
+            from pyfiji.ij1 import short_processor
+            warm_rows = min(h, (32768 + w - 1) // max(w, 1))
+            for plane_i, lo_i, hi_i, _pal, _info in active_specs:
+                if (float(lo_i), float(hi_i)) not in short_processor._DISPLAY_LUT_CACHE:
+                    short_processor.to_display(plane_i[:warm_rows], lo_i, hi_i)
+
+        use_u16_sum = len(active_specs) <= 257 and all(
+            pal.dtype == np.uint8 for _p, _lo, _hi, pal, _info in active_specs
+        )
+        n_threads = min(8, os.cpu_count() or 1)
+        if h * w >= 512 * 512 and h >= n_threads * 16 and n_threads > 1:
+            band_h = (h + n_threads - 1) // n_threads
+            ranges = [(y, min(y + band_h, h)) for y in range(0, h, band_h)]
+            with ThreadPoolExecutor(max_workers=len(ranges)) as pool:
+                futs = [
+                    pool.submit(
+                        _render_composite_band,
+                        imp,
+                        active_specs,
+                        projection,
+                        y0,
+                        y1,
+                        out_bgra,
+                        disjoint_pure_sum,
+                        use_u16_sum,
+                    )
+                    for y0, y1 in ranges
+                ]
+                for fut in futs:
+                    fut.result()
+        else:
+            _render_composite_band(
+                imp,
+                active_specs,
+                projection,
+                0,
+                h,
+                out_bgra,
+                disjoint_pure_sum,
+                use_u16_sum,
+            )
+        rgb_pixels = out_bgra.view(np.uint32).reshape(h, w)
+        imp._composite_rgb = rgb_pixels
+        return rgb_pixels
+
+    from pyfiji.ij1 import color_processor
+
+    fill = 255 if projection == "MIN" else 0
+    r_acc = np.full((h, w), fill, dtype=np.int32)
+    g_acc = np.full((h, w), fill, dtype=np.int32)
+    b_acc = np.full((h, w), fill, dtype=np.int32)
+    for plane_i, lo_i, hi_i, pal_i, _info in active_specs:
         idx_i = _to_display_8bit(imp, plane_i, lo_i, hi_i)
-        cr, cg, cb = _lut_rgb(imp.luts[i].palette, idx_i)
+        cr, cg, cb = _lut_rgb(pal_i, idx_i)
         cr_i, cg_i, cb_i = cr.astype(np.int32), cg.astype(np.int32), cb.astype(np.int32)
         if projection == "SUM":                                     # ImageProcessor:2760-2771
             r_acc = np.minimum(r_acc + cr_i, 255)

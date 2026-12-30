@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from pyfiji import api, ext
-from pyfiji.ij1 import analyzer, executer, macro
+from pyfiji.ij1 import analyzer, macro
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
@@ -761,6 +761,8 @@ def _execute_single_item(
             _check_ij_abort_or_error()
 
         if run_command is not None:
+            from pyfiji.ij1 import executer
+
             executer.run(run_command)
             _check_ij_abort_or_error()
 

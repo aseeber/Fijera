@@ -115,8 +115,201 @@ from pyfiji.ij1 import macro, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 
+_MISSING = object()
+_DICT_GET = dict.__dict__["get"]
+_DICT_SETITEM = dict.__dict__["__setitem__"]
+_DICT_GETITEM = dict.__dict__["__getitem__"]
+_DICT_DELITEM = dict.__dict__["__delitem__"]
+_DICT_CONTAINS = dict.__dict__["__contains__"]
+_DICT_KEYS = dict.__dict__["keys"]
+_DICT_VALUES = dict.__dict__["values"]
+_DICT_ITEMS = dict.__dict__["items"]
+
+
+class _LazyCommandRef:
+    """Deferred reference to an `ij1` command module's `MENU_COMMAND` class.
+
+    Stored inside `_LazyCommandDict` / `_LazyClassDict` until a caller resolves the entry
+    (via `COMMANDS[label]`, `COMMANDS.get(label)`, `ANY_ARGUMENT[cls]`, etc.), avoiding
+    an eager 290-module import cascade on `import pyfiji.ij1.executer` while preserving
+    exact `factory is module.MENU_COMMAND` identity on every resolved lookup.
+    """
+
+    __slots__ = ("_built_labels", "_cls_name", "_mod_name", "_resolved", "_rows")
+
+    def __init__(self, module_name, class_name, built_labels=None, rows=None):
+        self._mod_name = module_name
+        self._cls_name = class_name
+        self._built_labels = built_labels
+        self._rows = rows
+        self._resolved = None
+
+    @property
+    def __module__(self):
+        return self._mod_name
+
+    @property
+    def __name__(self):
+        return self._cls_name
+
+    def _materialize_cls(self):
+        cls = self._resolved
+        if cls is None:
+            mod = importlib.import_module(self._mod_name)
+            cls = mod.MENU_COMMAND
+            self._resolved = cls
+        return cls
+
+    def __call__(self, *args, **kwargs):
+        return self._materialize_cls()(*args, **kwargs)
+
+    def __eq__(self, other):
+        if self is other:
+            return True
+        if isinstance(other, _LazyCommandRef):
+            return self._mod_name == other._mod_name and self._cls_name == other._cls_name
+        if isinstance(other, type) and other in REFUSALS:
+            return False
+        return self._materialize_cls() == other
+
+    def __hash__(self):
+        return hash(self._materialize_cls())
+
+    def __repr__(self):
+        return f"<_LazyCommandRef {self._mod_name}.{self._cls_name}>"
+
+
+class _LazyCommandDict(dict):
+    """`COMMANDS` mapping that materializes `_LazyCommandRef` factories on first read."""
+
+    def __getitem__(self, key):
+        val = _DICT_GETITEM(self, key)
+        factory = val[0]
+        if isinstance(factory, _LazyCommandRef):
+            resolved = (factory._materialize_cls(), val[1])
+            _DICT_SETITEM(self, key, resolved)
+            return resolved
+        return val
+
+    def get(self, key, default=None):
+        val = _DICT_GET(self, key, _MISSING)
+        if val is _MISSING:
+            return default
+        factory = val[0]
+        if isinstance(factory, _LazyCommandRef):
+            resolved = (factory._materialize_cls(), val[1])
+            _DICT_SETITEM(self, key, resolved)
+            return resolved
+        return val
+
+    def setdefault(self, key, default=None):
+        if _DICT_CONTAINS(self, key):
+            return self[key]
+        _DICT_SETITEM(self, key, default)
+        return default
+
+    def pop(self, key, *args):
+        if _DICT_CONTAINS(self, key):
+            val = self[key]
+            _DICT_DELITEM(self, key)
+            return val
+        if args:
+            return args[0]
+        raise KeyError(key)
+
+    def popitem(self):
+        k, val = dict.popitem(self)
+        factory = val[0]
+        if isinstance(factory, _LazyCommandRef):
+            val = (factory._materialize_cls(), val[1])
+        return (k, val)
+
+    def values(self):
+        for k in list(_DICT_KEYS(self)):
+            self[k]
+        return _DICT_VALUES(self)
+
+    def items(self):
+        for k in list(_DICT_KEYS(self)):
+            self[k]
+        return _DICT_ITEMS(self)
+
+    def __eq__(self, other):
+        if not isinstance(other, dict) or len(self) != len(other):
+            return False
+        for k in _DICT_KEYS(self):
+            if not _DICT_CONTAINS(other, k):
+                return False
+            if _DICT_GETITEM(self, k) != _DICT_GETITEM(other, k):
+                return False
+        return True
+
+
+class _LazyClassDict(dict):
+    """`ANY_ARGUMENT` mapping that materializes `_LazyCommandRef` classes on first read."""
+
+    def __getitem__(self, key):
+        val = _DICT_GETITEM(self, key)
+        if isinstance(val, _LazyCommandRef):
+            resolved = val._materialize_cls()
+            _DICT_SETITEM(self, key, resolved)
+            return resolved
+        return val
+
+    def get(self, key, default=None):
+        val = _DICT_GET(self, key, _MISSING)
+        if val is _MISSING:
+            return default
+        if isinstance(val, _LazyCommandRef):
+            resolved = val._materialize_cls()
+            _DICT_SETITEM(self, key, resolved)
+            return resolved
+        return val
+
+    def setdefault(self, key, default=None):
+        if _DICT_CONTAINS(self, key):
+            return self[key]
+        _DICT_SETITEM(self, key, default)
+        return default
+
+    def pop(self, key, *args):
+        if _DICT_CONTAINS(self, key):
+            val = self[key]
+            _DICT_DELITEM(self, key)
+            return val
+        if args:
+            return args[0]
+        raise KeyError(key)
+
+    def popitem(self):
+        k, val = dict.popitem(self)
+        if isinstance(val, _LazyCommandRef):
+            val = val._materialize_cls()
+        return (k, val)
+
+    def values(self):
+        for k in list(_DICT_KEYS(self)):
+            self[k]
+        return _DICT_VALUES(self)
+
+    def items(self):
+        for k in list(_DICT_KEYS(self)):
+            self[k]
+        return _DICT_ITEMS(self)
+
+    def __eq__(self, other):
+        if not isinstance(other, dict) or len(self) != len(other):
+            return False
+        for k in _DICT_KEYS(self):
+            if not _DICT_CONTAINS(other, k):
+                return False
+            if _DICT_GETITEM(self, k) != _DICT_GETITEM(other, k):
+                return False
+        return True
+
+
 #: label -> (factory, argument). Populated by `register`; see `_register_builtins`.
-COMMANDS: dict[str, tuple] = {}
+COMMANDS: dict[str, tuple] = _LazyCommandDict()
 
 #: label -> the command-table entry `register_menu_rows` **derived that label's answer from**,
 #: and nothing else is in here ([#151](https://github.com/aseeber/PyFiji/issues/151)).
@@ -1379,6 +1572,12 @@ def is_built(factory, label):
     bug ran in, and reading cannot answer it: eleven confident readings of a class name is
     exactly what #141 found.
     """
+    if isinstance(factory, _LazyCommandRef):
+        if factory._built_labels is None or (
+            factory._rows is not None and label not in factory._rows
+        ):
+            return True
+        return label in factory._built_labels
     if factory in REFUSALS:
         return False
     module = sys.modules.get(factory.__module__)
@@ -1471,7 +1670,7 @@ def owes_a_ticket(command):
     """
     if is_repeat(command):
         return False
-    entry = COMMANDS.get(command)
+    entry = _DICT_GET(COMMANDS, command)
     if entry is None:
         return False
     factory = entry[0]
@@ -1608,7 +1807,7 @@ MECHANISM_GAPS: dict[str, str] = {}
 #: deliberately does not transcribe** — 17 `ImageMath` opcodes, 10 `Writer` formats, 7
 #: `Commands` verbs. No predicate over the registry separates the one from the 43, which is
 #: measured in `docs/wayfinder/the-install-only-row.md` and is why this is a declaration.
-ANY_ARGUMENT: dict[str, type] = {}
+ANY_ARGUMENT: dict[str, type] = _LazyClassDict()
 
 #: The rows of `File ▸ Open Samples` that **open an image** — #45's whole scope, and by #60
 #: all of them. Every one is `ij.plugin.URLOpener` at a sample name or an absolute URL, and
@@ -1889,6 +2088,154 @@ def _register_module(module, claimed, classes):
         register(label, command, argument)
 
 
+_MANIFEST_VERSION = 1
+
+
+def _ij1_source_fingerprint():
+    """Return `(cache_path, fingerprint)` for `pyfiji.ij1/*.py`, or `(None, None)` if frozen."""
+    from pyfiji import ij1
+
+    paths = list(getattr(ij1, "__path__", ()))
+    if len(paths) != 1:
+        return None, None
+    ij1_dir = paths[0]
+    if not os.path.isdir(ij1_dir):
+        return None, None
+    entries = []
+    try:
+        with os.scandir(ij1_dir) as it:
+            for e in it:
+                name = e.name
+                if name.endswith(".py") and name != "__init__.py" and e.is_file():
+                    st = e.stat()
+                    entries.append([name, st.st_size, st.st_mtime_ns])
+    except OSError:
+        return None, None
+    if not entries:
+        return None, None
+    entries.sort(key=lambda item: item[0])
+    cache_path = os.path.join(ij1_dir, "__pycache__", "_fijera_cmd_manifest_v1.json")
+    return cache_path, entries
+
+
+def _user_manifest_cache_path(ij1_dir):
+    """Fallback user-writable manifest cache path keyed by package path hash."""
+    import hashlib
+
+    env_dir = os.environ.get("FIJERA_CACHE_DIR")
+    if env_dir:
+        base_dir = env_dir
+    elif sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA") or os.path.join(
+            os.path.expanduser("~"), "AppData", "Local"
+        )
+        base_dir = os.path.join(local_app, "fijera", "cache")
+    elif sys.platform == "darwin":
+        base_dir = os.path.join(os.path.expanduser("~"), "Library", "Caches", "fijera")
+    else:
+        xdg = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+            os.path.expanduser("~"), ".cache"
+        )
+        base_dir = os.path.join(xdg, "fijera")
+    key = hashlib.sha256(bytes(os.path.normcase(os.path.abspath(ij1_dir)), "utf-8")).hexdigest()[:16]
+    return os.path.join(base_dir, f"_fijera_cmd_manifest_v{_MANIFEST_VERSION}_{key}.json")
+
+
+def _read_manifest_file(path, fingerprint):
+    """Return cached module list from `path` when `fingerprint` matches, else `None`."""
+    if not path or not os.path.isfile(path):
+        return None
+    import json
+
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if (
+        not isinstance(data, dict)
+        or data.get("version") != _MANIFEST_VERSION
+        or data.get("fingerprint") != fingerprint
+    ):
+        return None
+    mods = data.get("modules")
+    if not isinstance(mods, list):
+        return None
+    if not all(isinstance(rec, dict) and isinstance(rec.get("module"), str) for rec in mods):
+        return None
+    return mods
+
+
+def _write_manifest_file(path, payload):
+    """Atomically write `payload` JSON to `path`; return True on success, False on OSError."""
+    import json
+
+    tmp = None
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(payload, fh, separators=(",", ":"))
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+
+
+def _load_command_manifest(cache_path, fingerprint):
+    """Return cached manifest module list if `fingerprint` matches, else `None`.
+
+    Checks `__pycache__` first; if absent or stale (e.g. read-only `site-packages`),
+    falls back to the per-package-path user cache directory.
+    """
+    if cache_path is None or fingerprint is None:
+        return None
+    mods = _read_manifest_file(cache_path, fingerprint)
+    if mods is not None:
+        return mods
+    ij1_dir = os.path.dirname(os.path.dirname(cache_path))
+    return _read_manifest_file(_user_manifest_cache_path(ij1_dir), fingerprint)
+
+
+def _save_command_manifest(cache_path, fingerprint, modules):
+    """Persist scanned command declarations into `__pycache__`, falling back to user cache."""
+    if cache_path is None or fingerprint is None:
+        return
+    records = []
+    for mod in modules:
+        gaps = getattr(mod, "MENU_GAPS", None)
+        rows = getattr(mod, "MENU_ROWS", None)
+        dotted = getattr(mod, "MENU_ANY_ARGUMENT", None)
+        if not gaps and rows is None and dotted is None:
+            continue
+        cmd = getattr(mod, "MENU_COMMAND", None)
+        built = getattr(mod, "BUILT_LABELS", None)
+        records.append({
+            "module": mod.__name__,
+            "command": getattr(cmd, "__name__", None) if cmd is not None else None,
+            "rows": [[k, v] for k, v in (rows or {}).items()],
+            "gaps": [[k, v] for k, v in (gaps or {}).items()],
+            "any_argument": dotted,
+            "built_labels": sorted(built) if built is not None else None,
+        })
+    payload = {
+        "version": _MANIFEST_VERSION,
+        "fingerprint": fingerprint,
+        "modules": records,
+    }
+    if not _write_manifest_file(cache_path, payload):
+        ij1_dir = os.path.dirname(os.path.dirname(cache_path))
+        _write_manifest_file(_user_manifest_cache_path(ij1_dir), payload)
+
+
+_ORIG_COMMAND_MODULES = command_modules
+
+
 def _register_command_modules():
     """Every row a module claims, and every mechanism gap a module names.
 
@@ -1899,8 +2246,57 @@ def _register_command_modules():
     """
     claimed: dict[str, str] = {}
     classes: dict[str, str] = {}
-    for module in command_modules():
+    cache_path = None
+    fingerprint = None
+    if command_modules is _ORIG_COMMAND_MODULES:
+        cache_path, fingerprint = _ij1_source_fingerprint()
+        cached = _load_command_manifest(cache_path, fingerprint)
+        if cached is not None:
+            for rec in cached:
+                mod_name = rec["module"]
+                for label, mechanism in rec.get("gaps") or ():
+                    owner = claimed.get(label)
+                    if owner is not None:
+                        raise MisdeclaredRows(
+                            f"{mod_name} and {owner} both declare {label!r}; a label has one owner"
+                        )
+                    claimed[label] = mod_name
+                    MECHANISM_GAPS[label] = mechanism
+                rows = rec.get("rows") or ()
+                dotted = rec.get("any_argument")
+                if not rows and dotted is None:
+                    continue
+                built_list = rec.get("built_labels")
+                ref = _LazyCommandRef(
+                    mod_name,
+                    rec.get("command") or "",
+                    built_labels=frozenset(built_list) if built_list is not None else None,
+                    rows=frozenset(lbl for lbl, _ in rows),
+                )
+                if dotted is not None:
+                    owner = classes.get(dotted)
+                    if owner is not None:
+                        raise MisdeclaredRows(
+                            f"{mod_name} and {owner} both declare MENU_ANY_ARGUMENT = {dotted!r}; "
+                            f"a class has one owner"
+                        )
+                    classes[dotted] = mod_name
+                    ANY_ARGUMENT[dotted] = ref
+                for label, argument in rows:
+                    owner = claimed.get(label)
+                    if owner is not None:
+                        raise MisdeclaredRows(
+                            f"{mod_name} and {owner} both declare {label!r}; a label has one owner"
+                        )
+                    claimed[label] = mod_name
+                    register(label, ref, argument)
+            return claimed
+
+    mods = command_modules()
+    for module in mods:
         _register_module(module, claimed, classes)
+    if command_modules is _ORIG_COMMAND_MODULES:
+        _save_command_manifest(cache_path, fingerprint, mods)
     return claimed
 
 
@@ -1943,15 +2339,18 @@ def register_open_samples():
     # would otherwise be transcribed twice, and a typo in the second copy would open a
     # *different sample* under the right label — the one kind of drift no test of the
     # registration itself could see.
-    from pyfiji.ij1 import menus, url_opener
-    from pyfiji.ij1.url_opener import URLOpener
+    from pyfiji.ij1 import menus
+
+    url_opener_ref = _LazyCommandRef("pyfiji.ij1.url_opener", "URLOpener")
     open_samples = dict(menus.props_commands("Open Samples"))
     open_samples.update(FIJI_SAMPLE_ROWS)
     for label, ij1_class in open_samples.items():
         if label in COMMANDS:
             continue
         if label in OPEN_SAMPLES_BUILT:
-            register(label, URLOpener, url_opener.sample_name(ij1_class))
+            parts = ij1_class.split('"')
+            arg = parts[1] if len(parts) == 3 else None
+            register(label, url_opener_ref, arg)
             continue
         gap = OPEN_SAMPLES_GAPS.get(label)
         if gap is None:
@@ -2103,7 +2502,7 @@ def register_menu_rows():
         # `tests/test_command_registry.py` already pins against the measured inventory.
         # See `ANY_ARGUMENT` for what it costs to declare it wrongly.
         ij1_class, argument = split_entry(entry)
-        command = ANY_ARGUMENT.get(ij1_class)
+        command = _DICT_GET(ANY_ARGUMENT, ij1_class)
         if command is not None:
             register(label, command, argument)
         else:

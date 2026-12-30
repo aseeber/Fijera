@@ -64,6 +64,7 @@ MAX_PROGRAM_SIZE = 650
 #: `:15`'s static, built on first use. See the module docstring on why this is rebuilt from
 #: the constants rather than cached off a program.
 _SYSTEM_TABLE: list[Symbol] | None = None
+_SYSTEM_WORD_INDEX: dict[str, int] | None = None
 
 
 def system_table() -> list[Symbol]:
@@ -74,12 +75,25 @@ def system_table() -> list[Symbol]:
     each walks its table front to back, so this is six concatenations and the order is the
     whole of it.
     """
-    global _SYSTEM_TABLE
+    global _SYSTEM_TABLE, _SYSTEM_WORD_INDEX
     if _SYSTEM_TABLE is None:
         _SYSTEM_TABLE = [Symbol(identifier, name)
                          for table in mc.SYSTEM_TABLES
                          for name, identifier in table]
+        _SYSTEM_WORD_INDEX = None
     return _SYSTEM_TABLE
+
+
+def _system_word_index() -> dict[str, int]:
+    """First-slot word index for `_SYSTEM_TABLE`, skipping `STRING_CONSTANT`."""
+    global _SYSTEM_WORD_INDEX
+    if _SYSTEM_WORD_INDEX is None:
+        idx: dict[str, int] = {}
+        for i, sym in enumerate(system_table()):
+            if sym is not None and sym.type != mc.STRING_CONSTANT and sym.str is not None:
+                idx.setdefault(sym.str, i)
+        _SYSTEM_WORD_INDEX = idx
+    return _SYSTEM_WORD_INDEX
 
 
 def set_system_table(table) -> None:
@@ -92,8 +106,9 @@ def set_system_table(table) -> None:
     fills it, so the interpreter's own table and the static are not the same object
     afterwards and a later `add_symbol` on the program does not reach back into the static.
     """
-    global _SYSTEM_TABLE
+    global _SYSTEM_TABLE, _SYSTEM_WORD_INDEX
     _SYSTEM_TABLE = list(table)
+    _SYSTEM_WORD_INDEX = None
 
 
 def reset_system_table() -> None:
@@ -105,8 +120,9 @@ def reset_system_table() -> None:
     application never calls this and `tests/test_interactive_interpreter.py`'s fixture
     always does.
     """
-    global _SYSTEM_TABLE
+    global _SYSTEM_TABLE, _SYSTEM_WORD_INDEX
     _SYSTEM_TABLE = None
+    _SYSTEM_WORD_INDEX = None
 
 
 class Program:
@@ -123,11 +139,11 @@ class Program:
         self.pc = -1
         self.table: list[Symbol] = [None] * MAX_SYMBOLS
         sys_table = system_table()
-        if len(sys_table) > len(self.table):
+        while len(sys_table) > len(self.table):
             self._enlarge_symbol_table()
         self.stLoc = len(sys_table) - 1                               # :30
-        for i in range(self.stLoc + 1):
-            self.table[i] = sys_table[i]
+        self.table[:self.stLoc + 1] = sys_table
+        self._word_index: dict[str, int] = dict(_system_word_index())
         self.symTabLoc = 0
         self.code = [0] * MAX_PROGRAM_SIZE
         self.lineNumbers = [0] * MAX_PROGRAM_SIZE
@@ -150,6 +166,8 @@ class Program:
         if self.stLoc == len(self.table):
             self._enlarge_symbol_table()
         self.table[self.stLoc] = sym
+        if sym.type != mc.STRING_CONSTANT and sym.str is not None and sym.str not in self._word_index:
+            self._word_index[sym.str] = self.stLoc
 
     def _enlarge_symbol_table(self) -> None:
         """`:92-98` — double, copy, and leave the tail null."""
@@ -180,10 +198,11 @@ class Program:
         makes the **first** matching slot win when a user function has overridden a
         built-in and both spellings are in the table.
         """
-        for i in range(self.stLoc + 1):
-            symbol = self.table[i]
-            if symbol.type != mc.STRING_CONSTANT and string == symbol.str:
-                self.symTabLoc = i
+        idx = self._word_index.get(string)
+        if idx is not None and idx <= self.stLoc:
+            symbol = self.table[idx]
+            if symbol is not None and symbol.type != mc.STRING_CONSTANT and symbol.str == string:
+                self.symTabLoc = idx
                 return symbol
         return None
 

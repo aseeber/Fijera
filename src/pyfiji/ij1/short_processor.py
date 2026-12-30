@@ -6,9 +6,17 @@ and the one word that separates this file's `copyBits` from `ByteProcessor`'s is
 finding `docs/wayfinder/image-calculator.md` §1 is about.
 """
 
+import math
+import threading
+
 import numpy as np
 
 from pyfiji.ij1 import float_processor, image_plus, image_processor
+
+_DISPLAY_LUT_CACHE: dict[tuple[float, float], np.ndarray] = {}
+_DISPLAY_LUT_LOCK = threading.Lock()
+_DISPLAY_LUT_MAX = 64
+_U16_RAMP: np.ndarray | None = None
 
 
 def to_display(img16, dmin, dmax):
@@ -28,11 +36,46 @@ def to_display(img16, dmin, dmax):
     16-bit data is untouched, so widening the range back recovers everything.
     8-bit and 32-bit use two *different* formulas, not this one.
     """
+    global _U16_RAMP
+    fmin = float(dmin)
+    fmax = float(dmax)
+    denom = fmax - fmin + 1.0
+    if (
+        isinstance(img16, np.ndarray)
+        and img16.dtype == np.uint16
+        and denom != 0.0
+        and math.isfinite(fmin)
+        and math.isfinite(fmax)
+        and abs(fmin) < 2147418112.0
+    ):
+        key = (fmin, fmax)
+        lut = _DISPLAY_LUT_CACHE.get(key)
+        if lut is not None:
+            return lut[img16]
+        if img16.size >= 32768:
+            with _DISPLAY_LUT_LOCK:
+                lut = _DISPLAY_LUT_CACHE.get(key)
+                if lut is None:
+                    if _U16_RAMP is None:
+                        _U16_RAMP = np.arange(65536, dtype=np.int32)
+                    scale = 256.0 / (dmax - dmin + 1)
+                    v = _U16_RAMP - int(dmin)
+                    np.clip(v, 0, None, out=v)
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        vf = v * scale + 0.5
+                    np.clip(vf, 0.0, 255.0, out=vf)
+                    lut = vf.astype(np.uint8)
+                    if len(_DISPLAY_LUT_CACHE) >= _DISPLAY_LUT_MAX:
+                        _DISPLAY_LUT_CACHE.pop(next(iter(_DISPLAY_LUT_CACHE)))
+                    _DISPLAY_LUT_CACHE[key] = lut
+            return lut[img16]
     scale = 256.0 / (dmax - dmin + 1)
-    v = img16.astype(np.int32) - int(dmin)
+    v = img16.astype(np.int64) - int(dmin)
     np.clip(v, 0, None, out=v)
-    v = (v * scale + 0.5).astype(np.int32)
-    return np.clip(v, 0, 255).astype(np.uint8)
+    with np.errstate(over="ignore", invalid="ignore"):
+        vf = v * scale + 0.5
+    np.clip(vf, 0.0, 255.0, out=vf)
+    return vf.astype(np.uint8)
 
 
 def set_pixels_from_float(pixels32):

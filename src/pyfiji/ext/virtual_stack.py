@@ -8,7 +8,9 @@ LRU caches and deterministic resource cleanup.
 """
 from __future__ import annotations
 
+import atexit
 import collections
+import concurrent.futures
 import itertools
 import math
 import os
@@ -37,6 +39,32 @@ from pyfiji.ij1.image_plus import (
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.lut import Lut, grayscale, inverting
 from pyfiji.ij1.virtual_stack import VirtualStack
+
+_ZARR_IO_POOL_LOCK = threading.Lock()
+_ZARR_IO_POOL: concurrent.futures.ThreadPoolExecutor | None = None
+
+
+def _shutdown_zarr_io_pool() -> None:
+    global _ZARR_IO_POOL
+    pool = _ZARR_IO_POOL
+    _ZARR_IO_POOL = None
+    if pool is not None:
+        pool.shutdown(wait=False)
+
+
+def _get_zarr_io_pool() -> concurrent.futures.ThreadPoolExecutor:
+    global _ZARR_IO_POOL
+    pool = _ZARR_IO_POOL
+    if pool is not None:
+        return pool
+    with _ZARR_IO_POOL_LOCK:
+        if _ZARR_IO_POOL is None:
+            workers = min(8, os.cpu_count() or 1)
+            _ZARR_IO_POOL = concurrent.futures.ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="fijera-zarr-io"
+            )
+            atexit.register(_shutdown_zarr_io_pool)
+        return _ZARR_IO_POOL
 
 __all__ = [
     "H5VirtualStack",
@@ -1153,64 +1181,82 @@ class ZarrVirtualStack(VirtualStack):
                 st.cache_hits += 1
                 return st.cache[chunk_idx]
 
-            st.cache_misses += 1
             if st.zarr_arr is not None:
+                st.cache_misses += 1
                 slices = tuple(
                     slice(k * c, min((k + 1) * c, s))
                     for k, c, s in zip(chunk_idx, st.chunk_shape, st.shape, strict=False)
                 )
                 chunk_arr = np.asarray(st.zarr_arr[slices], dtype=st.native_dtype)
-            else:
-                assert st.zarr_store is not None
-                if st.zarr_format == 3:
-                    if st.enc_name == "default":
-                        parts = ["c"] + [str(k) for k in chunk_idx]
-                        rel = st.sep.join(parts)
-                    else:
-                        rel = st.sep.join(str(k) for k in chunk_idx)
-                    raw_chunk = st.zarr_store.read_bytes(
-                        readers._join_store_path(st.arr_prefix, rel)
-                    )
-                    if raw_chunk is None:
-                        chunk_arr = np.full(st.chunk_shape, st.fill_value, dtype=st.native_dtype)
-                    else:
-                        assert st.v3_codecs is not None
-                        decoded = readers._decode_v3_chunk(
-                            raw_chunk,
-                            st.v3_codecs,
-                            st.chunk_shape,
-                            st.raw_dtype,
-                            where=rel,
-                            fill_value=st.fill_value,
-                        )
-                        chunk_arr = np.asarray(decoded, dtype=st.native_dtype)
-                else:
-                    rel = st.sep.join(str(k) for k in chunk_idx)
-                    raw_chunk = st.zarr_store.read_bytes(
-                        readers._join_store_path(st.arr_prefix, rel)
-                    )
-                    if raw_chunk is None:
-                        chunk_arr = np.full(st.chunk_shape, st.fill_value, dtype=st.native_dtype)
-                    else:
-                        raw = readers._decompress_bytes(raw_chunk, st.codec_id)
-                        decoded = readers._zarr_chunk_array(
-                            raw,
-                            st.raw_dtype,
-                            st.chunk_shape,
-                            order=st.order,
-                            where=rel,
-                        )
-                        if decoded.dtype != st.native_dtype:
-                            chunk_arr = np.ascontiguousarray(decoded, dtype=st.native_dtype)
-                        else:
-                            chunk_arr = np.ascontiguousarray(decoded)
+                if st.cache_size > 0:
+                    st.cache[chunk_idx] = chunk_arr
+                    st.cache.move_to_end(chunk_idx)
+                    while len(st.cache) > st.cache_size:
+                        st.cache.popitem(last=False)
+                return chunk_arr
 
-            if st.cache_size > 0:
+            # Capture immutable read parameters and release `st.lock` during disk I/O + decode.
+            zarr_store = st.zarr_store
+            zarr_format = st.zarr_format
+            enc_name = st.enc_name
+            sep = st.sep
+            arr_prefix = st.arr_prefix
+            chunk_shape = st.chunk_shape
+            fill_value = st.fill_value
+            native_dtype = st.native_dtype
+            raw_dtype = st.raw_dtype
+            v3_codecs = st.v3_codecs
+            codec_id = st.codec_id
+            order = st.order
+
+        assert zarr_store is not None
+        if zarr_format == 3:
+            if enc_name == "default":
+                parts = ["c"] + [str(k) for k in chunk_idx]
+                rel = sep.join(parts)
+            else:
+                rel = sep.join(str(k) for k in chunk_idx)
+            raw_chunk = zarr_store.read_bytes(readers._join_store_path(arr_prefix, rel))
+            if raw_chunk is None:
+                chunk_arr = np.full(chunk_shape, fill_value, dtype=native_dtype)
+            else:
+                assert v3_codecs is not None
+                decoded = readers._decode_v3_chunk(
+                    raw_chunk,
+                    v3_codecs,
+                    chunk_shape,
+                    raw_dtype,
+                    where=rel,
+                    fill_value=fill_value,
+                )
+                chunk_arr = np.asarray(decoded, dtype=native_dtype)
+        else:
+            rel = sep.join(str(k) for k in chunk_idx)
+            raw_chunk = zarr_store.read_bytes(readers._join_store_path(arr_prefix, rel))
+            if raw_chunk is None:
+                chunk_arr = np.full(chunk_shape, fill_value, dtype=native_dtype)
+            else:
+                raw = readers._decompress_bytes(raw_chunk, codec_id)
+                decoded = readers._zarr_chunk_array(
+                    raw,
+                    raw_dtype,
+                    chunk_shape,
+                    order=order,
+                    where=rel,
+                )
+                if decoded.dtype != native_dtype:
+                    chunk_arr = np.ascontiguousarray(decoded, dtype=native_dtype)
+                else:
+                    chunk_arr = np.ascontiguousarray(decoded)
+
+        with st.lock:
+            st.cache_misses += 1
+            if st.cache_size > 0 and not st.closed:
                 st.cache[chunk_idx] = chunk_arr
                 st.cache.move_to_end(chunk_idx)
                 while len(st.cache) > st.cache_size:
                     st.cache.popitem(last=False)
-            return chunk_arr
+        return chunk_arr
 
     def _read_plane_at(self, t: int, z: int, c: int) -> np.ndarray:
         """Assemble one 2-D `(H, W)` (or packed RGB) plane from only intersecting chunks."""
@@ -1236,8 +1282,19 @@ class ZarrVirtualStack(VirtualStack):
         out_shape = tuple(shape[d] for d in sliced_axes)
         buf = np.full(out_shape, st.fill_value, dtype=st.native_dtype)
 
-        for chunk_idx in itertools.product(*axis_chunk_ranges):
-            chunk_arr = self._read_chunk(chunk_idx)
+        chunk_indices = list(itertools.product(*axis_chunk_ranges))
+        if (
+            len(chunk_indices) >= 4
+            and st.zarr_arr is None
+            and st.zarr_store is not None
+            and not st.zarr_store.is_remote
+        ):
+            pool = _get_zarr_io_pool()
+            chunk_arrays = list(pool.map(self._read_chunk, chunk_indices))
+        else:
+            chunk_arrays = [self._read_chunk(idx) for idx in chunk_indices]
+
+        for chunk_idx, chunk_arr in zip(chunk_indices, chunk_arrays, strict=True):
             chunk_sel: list[int | slice] = []
             buf_sel: list[slice] = []
             for d in range(len(shape)):

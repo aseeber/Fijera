@@ -13,6 +13,7 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -94,26 +95,39 @@ def estimate_shift(
     ):
         return tuple(0.0 for _ in range(ref.ndim))
 
+    from pyfiji.ext._common import scipy_fft
+
+    sp_fft = scipy_fft()
     ref_zm = ref - float(np.mean(ref))
     mov_zm = mov - float(np.mean(mov))
 
-    ref_f = np.fft.fftn(ref_zm)
-    mov_f = np.fft.fftn(mov_zm)
+    ref_f = sp_fft.fftn(ref_zm, workers=-1) if sp_fft is not None else np.fft.fftn(ref_zm)
+    return _estimate_shift_from_ref_fft(ref_f, mov_zm, ref.shape, factor, sp_fft)
+
+
+def _estimate_shift_from_ref_fft(
+    ref_f: np.ndarray,
+    mov_zm: np.ndarray,
+    shape: tuple[int, ...],
+    factor: int,
+    sp_fft: Any = None,
+) -> tuple[float, ...]:
+    mov_f = sp_fft.fftn(mov_zm, workers=-1) if sp_fft is not None else np.fft.fftn(mov_zm)
     cross_power = ref_f * np.conj(mov_f)
     mag = np.abs(cross_power)
     mag_max = float(np.max(mag))
     if mag_max == 0.0:
-        return tuple(0.0 for _ in range(ref.ndim))
+        return tuple(0.0 for _ in range(len(shape)))
 
     reg = 1e-3 * mag_max
     with np.errstate(invalid="ignore", over="ignore"):
         norm_cp = cross_power / (mag + reg)
 
-    cc = np.real(np.fft.ifftn(norm_cp))
+    cc = np.real(sp_fft.ifftn(norm_cp, workers=-1) if sp_fft is not None else np.fft.ifftn(norm_cp))
     peak_idx = np.unravel_index(int(np.argmax(cc)), cc.shape)
     shifts = [
         float(idx - dim) if idx > dim // 2 else float(idx)
-        for idx, dim in zip(peak_idx, ref.shape, strict=False)
+        for idx, dim in zip(peak_idx, shape, strict=False)
     ]
 
     if factor == 1:
@@ -331,15 +345,42 @@ def register_stack(
     ]
 
     shifts: list[tuple[float, float]] = []
+    from pyfiji.ext._common import scipy_fft
+
+    sp_fft = scipy_fft()
+    up_factor = int(upsample_factor)
+
+    def _est_cached(anchor_arr: np.ndarray, anchor_f: np.ndarray | None, cur_arr: np.ndarray) -> tuple[float, float]:
+        if anchor_f is None:
+            dy, dx = estimate_shift(anchor_arr, cur_arr, upsample_factor=up_factor)
+            return float(dy), float(dx)
+        if not np.isfinite(cur_arr).all():
+            raise ValueError("reference and moving arrays must contain only finite values")
+        if float(np.ptp(cur_arr)) <= 1e-12 * float(np.max(np.abs(cur_arr))):
+            return (0.0, 0.0)
+        dy, dx = _estimate_shift_from_ref_fft(
+            anchor_f, cur_arr - float(np.mean(cur_arr)), cur_arr.shape, up_factor, sp_fft
+        )
+        return float(dy), float(dx)
+
+    def _precompute_ref_fft(anchor_arr: np.ndarray) -> np.ndarray | None:
+        if any(dim == 0 for dim in anchor_arr.shape):
+            return None
+        if not np.isfinite(anchor_arr).all():
+            raise ValueError("reference and moving arrays must contain only finite values")
+        if float(np.ptp(anchor_arr)) <= 1e-12 * float(np.max(np.abs(anchor_arr))):
+            return None
+        zm = anchor_arr - float(np.mean(anchor_arr))
+        return sp_fft.fftn(zm, workers=-1) if sp_fft is not None else np.fft.fftn(zm)
 
     if reference == "first":
         anchor = ref_planes[0]
+        anchor_f = _precompute_ref_fft(anchor) if len(ref_planes) > 1 else None
         for idx, cur in enumerate(ref_planes):
             if idx == 0:
                 shifts.append((0.0, 0.0))
             else:
-                dy, dx = estimate_shift(anchor, cur, upsample_factor=upsample_factor)
-                shifts.append((float(dy), float(dx)))
+                shifts.append(_est_cached(anchor, anchor_f, cur))
     elif reference == "previous":
         prev_aligned = ref_planes[0]
         for idx, cur in enumerate(ref_planes):
@@ -347,7 +388,7 @@ def register_stack(
                 shifts.append((0.0, 0.0))
             else:
                 dy, dx = estimate_shift(
-                    prev_aligned, cur, upsample_factor=upsample_factor
+                    prev_aligned, cur, upsample_factor=up_factor
                 )
                 shift = (float(dy), float(dx))
                 shifts.append(shift)
@@ -356,21 +397,38 @@ def register_stack(
                 )
     else:  # "mean"
         mean_ref = np.mean(np.stack(ref_planes, axis=0), axis=0)
+        mean_f = _precompute_ref_fft(mean_ref)
         for cur in ref_planes:
-            dy, dx = estimate_shift(mean_ref, cur, upsample_factor=upsample_factor)
-            shifts.append((float(dy), float(dx)))
+            shifts.append(_est_cached(mean_ref, mean_f, cur))
 
     out_dtype = np.dtype(imp.planes.dtype)
     out_arr = np.empty((nT, nZ, nC, h, w), dtype=out_dtype)
 
+    tasks: list[tuple[int, int, int, tuple[float, float]]] = []
     frame_idx = 0
     for t in range(nT):
         for z in range(nZ):
             shift = shifts[frame_idx]
             frame_idx += 1
             for c in range(nC):
-                plane = imp.planes.plane(t, z, c)
-                out_arr[t, z, c] = _shift_plane(plane, shift, is_rgb=is_rgb)
+                tasks.append((t, z, c, shift))
+
+    if len(tasks) >= 4 and h * w >= 128 * 128:
+        import concurrent.futures
+        import os
+
+        def _shift_task(item: tuple[int, int, int, tuple[float, float]]) -> None:
+            ti, zi, ci, sh = item
+            out_arr[ti, zi, ci] = _shift_plane(imp.planes.plane(ti, zi, ci), sh, is_rgb=is_rgb)
+
+        workers = min(8, os.cpu_count() or 1, len(tasks))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_shift_task, item) for item in tasks]
+            for fut in futs:
+                fut.result()
+    else:
+        for t, z, c, shift in tasks:
+            out_arr[t, z, c] = _shift_plane(imp.planes.plane(t, z, c), shift, is_rgb=is_rgb)
 
     aligned_imp = ImagePlus(
         f"Aligned_{imp.title}" if imp.title else "Aligned",

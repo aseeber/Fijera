@@ -18,25 +18,22 @@ This module sits on the extension side of PyFiji's one-way import boundary:
 """
 from __future__ import annotations
 
-import ast
-import bz2
+import concurrent.futures
 import gzip
 import importlib
-import inspect
 import itertools
 import json
-import lzma
 import math
 import os
 import pathlib
 import re
 import struct
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import xml.parsers.expat as _expat
-import zipfile
 import zlib
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -2320,6 +2317,8 @@ def _read_pylibczi(
 
     read_fn = doc.read
     try:
+        import inspect
+
         read_sig = inspect.signature(read_fn)
         accepts_scene = "scene" in read_sig.parameters or any(
             p.kind == inspect.Parameter.VAR_KEYWORD for p in read_sig.parameters.values()
@@ -4127,8 +4126,11 @@ def _preflight_v2_codecs(meta: Mapping[str, Any]) -> str | None:
         raise _UnsupportedPureZarrCodec(
             f"Zarr v2 compressor {compressor.get('id')!r} is not decoded by the pure-Python reader"
         )
-    if codec_id == "lzma" and (compressor.get("filters") or compressor.get("format") == lzma.FORMAT_RAW):
-        raise _UnsupportedPureZarrCodec("Raw-format Zarr v2 lzma chunks are not decoded by the pure-Python reader")
+    if codec_id == "lzma":
+        import lzma
+
+        if compressor.get("filters") or compressor.get("format") == lzma.FORMAT_RAW:
+            raise _UnsupportedPureZarrCodec("Raw-format Zarr v2 lzma chunks are not decoded by the pure-Python reader")
     if codec_id == "zstd" and not _has_zstd_runtime():
         raise _UnsupportedPureZarrCodec(
             "Zarr v2 'zstd' compressor requires `zstandard`, `numcodecs`, or `imagecodecs` (pip install zstandard)"
@@ -4147,8 +4149,12 @@ def _decompress_bytes(raw: bytes, codec_id: str | None) -> bytes:
     if cid == "gzip":
         return gzip.decompress(raw)
     if cid == "bz2":
+        import bz2
+
         return bz2.decompress(raw)
     if cid == "lzma":
+        import lzma
+
         return lzma.decompress(raw)
     if cid == "crc32c":
         return _decode_crc32c(raw)
@@ -4199,16 +4205,31 @@ def _read_pure_zarr_v2_array_from_store(store: _ZarrStore, prefix: str) -> np.nd
         return out
 
     counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape, strict=False)]
-    for idx in itertools.product(*(range(n) for n in counts)):
+    chunk_indices = list(itertools.product(*(range(n) for n in counts)))
+
+    def _load_v2_chunk(idx: tuple[int, ...]) -> None:
         rel = sep.join(str(k) for k in idx)
         raw = store.read_bytes(_join_store_path(prefix, rel))
         if raw is None:
-            continue
+            return
         raw = _decompress_bytes(raw, codec_id)
         chunk_arr = _zarr_chunk_array(raw, dtype, chunk_shape, order=order, where=rel)
-        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
+        slices = tuple(
+            slice(k * c, min((k + 1) * c, s))
+            for k, c, s in zip(idx, chunk_shape, shape, strict=False)
+        )
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
         out[slices] = chunk_arr[sub_slices]
+
+    if len(chunk_indices) >= 8 and not store.is_remote:
+        workers = min(8, os.cpu_count() or 1, len(chunk_indices))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_load_v2_chunk, idx) for idx in chunk_indices]
+            for fut in futs:
+                fut.result()
+    else:
+        for idx in chunk_indices:
+            _load_v2_chunk(idx)
 
     return np.ascontiguousarray(out, dtype=dtype.newbyteorder("="))
 
@@ -4345,8 +4366,11 @@ def _validate_v3_codec_chain(
         else:
             if a2b_name is None:
                 raise ValueError(f"Zarr v3 bytes->bytes codec {name!r} must follow the 'bytes' codec")
-            if name == "lzma" and (cfg.get("filters") or cfg.get("format") in ("raw", lzma.FORMAT_RAW)):
-                raise _UnsupportedPureZarrCodec("Raw-format Zarr v3 lzma chunks are not decoded by the pure-Python reader")
+            if name == "lzma":
+                import lzma
+
+                if cfg.get("filters") or cfg.get("format") in ("raw", lzma.FORMAT_RAW):
+                    raise _UnsupportedPureZarrCodec("Raw-format Zarr v3 lzma chunks are not decoded by the pure-Python reader")
             if name == "zstd" and not _has_zstd_runtime():
                 raise _UnsupportedPureZarrCodec(
                     "Zarr v3 'zstd' codec requires `zstandard`, `numcodecs`, or `imagecodecs` (pip install zstandard)"
@@ -4553,7 +4577,9 @@ def _read_pure_zarr_v3_array_from_store(store: _ZarrStore, prefix: str) -> np.nd
         return out
 
     counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape, strict=False)]
-    for idx in itertools.product(*(range(n) for n in counts)):
+    chunk_indices = list(itertools.product(*(range(n) for n in counts)))
+
+    def _load_v3_chunk(idx: tuple[int, ...]) -> None:
         if enc_name == "default":
             parts = ["c"] + [str(k) for k in idx]
             rel = sep.join(parts)
@@ -4561,13 +4587,26 @@ def _read_pure_zarr_v3_array_from_store(store: _ZarrStore, prefix: str) -> np.nd
             rel = sep.join(str(k) for k in idx)
         raw_chunk = store.read_bytes(_join_store_path(prefix, rel))
         if raw_chunk is None:
-            continue
+            return
         chunk_arr = _decode_v3_chunk(
             raw_chunk, codecs, chunk_shape, dtype, where=rel, fill_value=fill_val
         )
-        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
+        slices = tuple(
+            slice(k * c, min((k + 1) * c, s))
+            for k, c, s in zip(idx, chunk_shape, shape, strict=False)
+        )
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
         out[slices] = chunk_arr[sub_slices]
+
+    if len(chunk_indices) >= 8 and not store.is_remote:
+        workers = min(8, os.cpu_count() or 1, len(chunk_indices))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_load_v3_chunk, idx) for idx in chunk_indices]
+            for fut in futs:
+                fut.result()
+    else:
+        for idx in chunk_indices:
+            _load_v3_chunk(idx)
 
     return np.ascontiguousarray(out, dtype=native_dtype)
 
@@ -4699,29 +4738,64 @@ class _LocalZarrStore(_ZarrStore):
         self._root = pathlib.Path(root)
         self.root_path = self._root
         self._resolved_root = self._root.resolve()
+        self._verified_dirs: frozenset[pathlib.Path] = frozenset({self._root})
+        self._dir_lock = threading.Lock()
         self.label = str(self._root)
         self.is_remote = False
+
+    def _verify_dir(self, directory: pathlib.Path, rel_path: str) -> None:
+        verified = self._verified_dirs
+        if directory in verified:
+            return
+        # Check ancestors from root downward once per unique directory to block
+        # symlink/junction traversal without calling `Path.resolve()` on every chunk file.
+        ancestors: list[pathlib.Path] = []
+        cur = directory
+        while cur not in verified:
+            ancestors.append(cur)
+            parent = cur.parent
+            if parent == cur:
+                break
+            cur = parent
+        for anc in reversed(ancestors):
+            if os.path.islink(anc):
+                if not anc.resolve().is_relative_to(self._resolved_root):
+                    raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
+        if not directory.resolve().is_relative_to(self._resolved_root):
+            raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
+        with self._dir_lock:
+            self._verified_dirs = self._verified_dirs.union(ancestors)
 
     def _resolve(self, rel_path: str) -> pathlib.Path:
         parts = _validate_zarr_rel_path(rel_path)
         if not parts:
             return self._root
         target = self._root.joinpath(*parts)
-        resolved = target.resolve()
-        if not resolved.is_relative_to(self._resolved_root):
-            raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
+        parent = target.parent
+        if parent not in self._verified_dirs:
+            self._verify_dir(parent, rel_path)
+        if os.path.islink(target):
+            if not target.resolve().is_relative_to(self._resolved_root):
+                raise ValueError(f"Path traversal escapes Zarr store root: {rel_path!r}")
         return target
 
     def read_bytes(self, rel_path: str) -> bytes | None:
         target = self._resolve(rel_path)
-        if not target.is_file():
+        try:
+            with open(target, "rb") as fh:
+                return fh.read()
+        except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
             return None
-        return target.read_bytes()
+        except PermissionError:
+            if target.is_dir():
+                return None
+            raise
 
     def list_level_prefixes(self, prefix: str, zarr_format: int) -> list[str]:
         base = self._resolve(prefix)
         if not base.is_dir():
             return []
+        self._verify_dir(base, prefix)
         return [
             _join_store_path(prefix, child.name)
             for child in _discover_zarr_level_dirs(base, zarr_format)
@@ -6429,6 +6503,8 @@ def _read_npy_header_info(stream: Any) -> tuple[list[int], str]:
     if len(raw) != header_len:
         raise ValueError("truncated NPY header")
     try:
+        import ast
+
         header = ast.literal_eval(raw.decode("utf-8" if major == 3 else "latin1"))
         if not isinstance(header, dict) or "shape" not in header or "descr" not in header:
             raise ValueError("NPY header lacks 'shape' and 'descr'")
@@ -6458,6 +6534,8 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
             shape, dtype = _read_npy_header_info(fh)
         fmt = "NPY"
     else:
+        import zipfile
+
         with zipfile.ZipFile(p, "r") as zf:
             members = zf.namelist()
             keys = [m[:-4] if m.endswith(".npy") else m for m in members]

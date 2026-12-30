@@ -59,6 +59,8 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
+import re
+
 #: `:133-148` — the four `ttype` sentinels. **`TT_EOL` is `'\n'`, not a negative number**,
 #: which matters only because a transcription that made all four negative would let a
 #: newline read as end-of-line in a tokenizer that never asked for one. `eolIsSignificantP`
@@ -83,6 +85,117 @@ CT_COMMENT = 16
 #: test them apart and a single sentinel would merge two different states.
 NEED_CHAR = 2147483647
 SKIP_LF = 2147483646
+
+_ORD_LF = 10
+_ORD_CR = 13
+_ORD_MINUS = 45
+_ORD_DOT = 46
+_ORD_SLASH = 47
+_ORD_STAR = 42
+_ORD_0 = 48
+_ORD_3 = 51
+_ORD_7 = 55
+_ORD_9 = 57
+_ORD_BSLASH = 92
+
+_NUM_RE = re.compile(r"[0-9]+(?:\.[0-9]*)?")
+_LINE_RE = re.compile(r"[^\r\n]*")
+_NEWLINE_RE = re.compile(r"\r\n|\r|\n")
+_POW10 = tuple(10.0 ** k for k in range(23))
+_SYNTAX_CACHE: dict[tuple[int, ...], tuple[re.Pattern[str] | None, re.Pattern[str], dict[int, re.Pattern[str]]]] = {}
+
+
+def _char_class(codes: list[int]) -> str:
+    """Build a regex character class body from sorted code points in 0..255."""
+    parts: list[str] = []
+    i = 0
+    n = len(codes)
+    while i < n:
+        lo = codes[i]
+        hi = lo
+        while i + 1 < n and codes[i + 1] == hi + 1:
+            i += 1
+            hi = codes[i]
+        if lo == hi:
+            parts.append(re.escape(chr(lo)))
+        else:
+            parts.append(f"{re.escape(chr(lo))}-{re.escape(chr(hi))}")
+        i += 1
+    return "".join(parts)
+
+
+def _get_syntax_patterns(
+    ct: list[int],
+) -> tuple[re.Pattern[str] | None, re.Pattern[str], dict[int, re.Pattern[str]]]:
+    """Return cached `(ws_re, word_re, quote_res)` compiled for syntax table `ct`."""
+    key = tuple(ct)
+    cached = _SYNTAX_CACHE.get(key)
+    if cached is not None:
+        return cached
+    ws_codes = [i for i, v in enumerate(ct) if v & CT_WHITESPACE]
+    if ws_codes and (ct[_ORD_LF] & CT_WHITESPACE) and (ct[_ORD_CR] & CT_WHITESPACE):
+        ws_re: re.Pattern[str] | None = re.compile(f"[{_char_class(ws_codes)}]+")
+    else:
+        ws_re = None
+    word_codes = [i for i, v in enumerate(ct) if v & (CT_ALPHA | CT_DIGIT)]
+    word_body = _char_class(word_codes)
+    word_re = re.compile(f"[{word_body}\\u0100-\\U0010ffff]+")
+    quote_res: dict[int, re.Pattern[str]] = {}
+    for i, v in enumerate(ct):
+        if v & CT_QUOTE:
+            quote_res[i] = re.compile(f"[^\\r\\n\\\\{re.escape(chr(i))}]*")
+    res = (ws_re, word_re, quote_res)
+    _SYNTAX_CACHE[key] = res
+    return res
+
+
+def _parse_java_number(s: str) -> float:
+    """Bit-exact Java `StreamTokenizer` decimal accumulation for digit/dot string `s`."""
+    dot = s.find(".")
+    if dot < 0:
+        if len(s) <= 15:
+            return float(int(s))
+        v = 0.0
+        for ch in s:
+            v = v * 10 + (ord(ch) - _ORD_0)
+        return v
+    int_part = s[:dot]
+    frac_part = s[dot + 1:]
+    decexp = len(frac_part)
+    total_digits = len(int_part) + decexp
+    if total_digits <= 15 and decexp <= 22:
+        val = float(int(int_part + frac_part)) if total_digits else 0.0
+        return val / _POW10[decexp] if decexp else val
+    v = 0.0
+    for ch in int_part:
+        v = v * 10 + (ord(ch) - _ORD_0)
+    for ch in frac_part:
+        v = v * 10 + (ord(ch) - _ORD_0)
+    if decexp != 0:
+        denom = 10.0
+        decexp -= 1
+        while decexp > 0:
+            denom *= 10
+            decexp -= 1
+        v = v / denom
+    return v
+
+
+_LIST_SETITEM = list.__dict__["__setitem__"]
+
+
+class _SyntaxTable(list):
+    """256-entry syntax table that invalidates cached regexes on direct mutation."""
+
+    __slots__ = ("_cache_box",)
+
+    def __init__(self, cache_box: list[object]) -> None:
+        super().__init__([0] * 256)
+        self._cache_box = cache_box
+
+    def __setitem__(self, key, value) -> None:
+        _LIST_SETITEM(self, key, value)
+        self._cache_box[0] = None
 
 
 class StreamTokenizer:
@@ -111,7 +224,9 @@ class StreamTokenizer:
         self.sval: str | None = None
         self.nval = 0.0
         #: `:94` — 256 entries, which is why `:555` sends everything above that to `CT_ALPHA`.
-        self.ctype = [0] * 256
+        self._syntax_box: list[object] = [None]
+        self.ctype: list[int] = _SyntaxTable(self._syntax_box)
+        self._syntax_ctype: list[int] = self.ctype
         # `:188-197`, the private constructor, in order. The order matters: `whitespaceChars`
         # and `commentChar` *assign* where `wordChars` and `parseNumbers` *or* in, so
         # running them out of sequence gives a different table.
@@ -128,10 +243,12 @@ class StreamTokenizer:
 
     def word_chars(self, low: int, hi: int) -> None:
         """`:274-281` — *or* in `CT_ALPHA`, leaving every other attribute alone."""
+        ct = self.ctype
         low = max(low, 0)
-        hi = min(hi, len(self.ctype) - 1)
+        hi = min(hi, len(ct) - 1)
         for i in range(low, hi + 1):
-            self.ctype[i] |= CT_ALPHA
+            _LIST_SETITEM(ct, i, ct[i] | CT_ALPHA)
+        self._syntax_box[0] = None
 
     def whitespace_chars(self, low: int, hi: int) -> None:
         """`:295-302` — **assigns**, so it clears whatever else the range carried.
@@ -139,32 +256,42 @@ class StreamTokenizer:
         That is why `Tokenizer.java:24`'s `whitespaceChars(128,255)` undoes the
         constructor's own `wordChars(160,255)` rather than adding to it.
         """
+        ct = self.ctype
         low = max(low, 0)
-        hi = min(hi, len(self.ctype) - 1)
+        hi = min(hi, len(ct) - 1)
         for i in range(low, hi + 1):
-            self.ctype[i] = CT_WHITESPACE
+            _LIST_SETITEM(ct, i, CT_WHITESPACE)
+        self._syntax_box[0] = None
 
     def ordinary_char(self, ch: int) -> None:
         """`:341-344` — zero the entry, so the character becomes a one-character token."""
-        if 0 <= ch < len(self.ctype):
-            self.ctype[ch] = 0
+        ct = self.ctype
+        if 0 <= ch < len(ct):
+            _LIST_SETITEM(ct, ch, 0)
+        self._syntax_box[0] = None
 
     def comment_char(self, ch: int) -> None:
         """`:355-358`."""
-        if 0 <= ch < len(self.ctype):
-            self.ctype[ch] = CT_COMMENT
+        ct = self.ctype
+        if 0 <= ch < len(ct):
+            _LIST_SETITEM(ct, ch, CT_COMMENT)
+        self._syntax_box[0] = None
 
     def quote_char(self, ch: int) -> None:
         """`:384-387`."""
-        if 0 <= ch < len(self.ctype):
-            self.ctype[ch] = CT_QUOTE
+        ct = self.ctype
+        if 0 <= ch < len(ct):
+            _LIST_SETITEM(ct, ch, CT_QUOTE)
+        self._syntax_box[0] = None
 
     def parse_numbers(self) -> None:
         """`:409-414` — *or* `CT_DIGIT` onto the ten digits, the dot and the minus."""
-        for i in range(ord('0'), ord('9') + 1):
-            self.ctype[i] |= CT_DIGIT
-        self.ctype[ord('.')] |= CT_DIGIT
-        self.ctype[ord('-')] |= CT_DIGIT
+        ct = self.ctype
+        for i in range(_ORD_0, _ORD_9 + 1):
+            _LIST_SETITEM(ct, i, ct[i] | CT_DIGIT)
+        _LIST_SETITEM(ct, _ORD_DOT, ct[_ORD_DOT] | CT_DIGIT)
+        _LIST_SETITEM(ct, _ORD_MINUS, ct[_ORD_MINUS] | CT_DIGIT)
+        self._syntax_box[0] = None
 
     def slash_star_comments(self, flag: bool) -> None:
         """`:455-457`."""
@@ -196,66 +323,195 @@ class StreamTokenizer:
         of a long file would otherwise recurse once per comment. The arms are marked below;
         everything else is straight-line.
         """
+        if self.pushedBack:                                               # :526-529
+            self.pushedBack = False
+            return self.ttype
+
+        src = self._source
+        n_src = len(src)
+        ct = self.ctype
+        patterns = self._syntax_box[0] if ct is self._syntax_ctype else None
+        if patterns is None:
+            patterns = _get_syntax_patterns(ct)
+            if ct is self._syntax_ctype:
+                self._syntax_box[0] = patterns
+        ws_re, word_re, quote_res = patterns
+        eol_sig = self.eolIsSignificantP
+
         while True:
-            if self.pushedBack:                                           # :526-529
-                self.pushedBack = False
-                return self.ttype
-            ct = self.ctype
             self.sval = None
 
             c = self.peekc                                                # :533
-            if c < 0:
-                c = NEED_CHAR
-            if c == SKIP_LF:                                              # :536-542
-                c = self._read()
-                if c < 0:
-                    self.ttype = TT_EOF
-                    return self.ttype
-                if c == ord('\n'):
-                    c = NEED_CHAR
             if c == NEED_CHAR:                                            # :543-547
-                c = self._read()
-                if c < 0:
+                pos = self._pos
+                if pos >= n_src:
                     self.ttype = TT_EOF
-                    return self.ttype
-            self.ttype = c                                                # :548
-            self.peekc = NEED_CHAR                                        # :553
-
-            ctype = self._ct(c)
-            while ctype & CT_WHITESPACE:                                  # :556-578
-                if c == ord('\r'):
-                    self.LINENO += 1
-                    if self.eolIsSignificantP:
-                        self.peekc = SKIP_LF
-                        self.ttype = TT_EOL
-                        return self.ttype
-                    c = self._read()
-                    if c == ord('\n'):
-                        c = self._read()
+                    return TT_EOF
+                c = ord(src[pos])
+                pos += 1
+                self._pos = pos
+                from_src = True
+            else:
+                if c < 0:
+                    pos = self._pos
+                    if pos >= n_src:
+                        self.peekc = NEED_CHAR
+                        self.ttype = TT_EOF
+                        return TT_EOF
+                    c = ord(src[pos])
+                    pos += 1
+                    self._pos = pos
+                    from_src = True
+                elif c == SKIP_LF:                                        # :536-542
+                    pos = self._pos
+                    if pos >= n_src:
+                        self.peekc = NEED_CHAR
+                        self.ttype = TT_EOF
+                        return TT_EOF
+                    c = ord(src[pos])
+                    pos += 1
+                    if c == _ORD_LF:
+                        if pos >= n_src:
+                            self._pos = pos
+                            self.peekc = NEED_CHAR
+                            self.ttype = TT_EOF
+                            return TT_EOF
+                        c = ord(src[pos])
+                        pos += 1
+                    self._pos = pos
+                    from_src = True
                 else:
-                    if c == ord('\n'):
-                        self.LINENO += 1
-                        if self.eolIsSignificantP:
-                            self.ttype = TT_EOL
-                            return self.ttype
-                    c = self._read()
-                if c < 0:
-                    self.ttype = TT_EOF
-                    return self.ttype
-                ctype = self._ct(c)
+                    pos = self._pos
+                    from_src = pos > 0 and ord(src[pos - 1]) == c
+                self.peekc = NEED_CHAR                                    # :553
+
+            self.ttype = c                                                # :548
+            ctype = ct[c] if c < 256 else CT_ALPHA
+            if ctype == 0:
+                if c != _ORD_SLASH or not (self.slashSlashCommentsP or self.slashStarCommentsP):
+                    return c
+            if ctype & CT_WHITESPACE:                                     # :556-578
+                if not eol_sig and ws_re is not None and from_src:
+                    # Single-space fast path avoids regex overhead between adjacent tokens.
+                    if c == 32 and pos < n_src:
+                        c2 = ord(src[pos])
+                        ct2 = ct[c2] if c2 < 256 else CT_ALPHA
+                        if not (ct2 & CT_WHITESPACE):
+                            c = c2
+                            pos += 1
+                            self._pos = pos
+                            self.ttype = c
+                            ctype = ct2
+                            if ctype == 0 and (
+                                c != _ORD_SLASH
+                                or not (self.slashSlashCommentsP or self.slashStarCommentsP)
+                            ):
+                                return c
+                        else:
+                            m = ws_re.match(src, pos - 1)
+                            assert m is not None
+                            chunk = m.group(0)
+                            if "\n" in chunk or "\r" in chunk:
+                                self.LINENO += len(_NEWLINE_RE.findall(chunk))
+                            pos = m.end()
+                            if pos >= n_src:
+                                self._pos = pos
+                                self.ttype = TT_EOF
+                                return TT_EOF
+                            c = ord(src[pos])
+                            pos += 1
+                            self._pos = pos
+                            self.ttype = c
+                            ctype = ct[c] if c < 256 else CT_ALPHA
+                    else:
+                        m = ws_re.match(src, pos - 1)
+                        assert m is not None
+                        chunk = m.group(0)
+                        if "\n" in chunk or "\r" in chunk:
+                            self.LINENO += len(_NEWLINE_RE.findall(chunk))
+                        pos = m.end()
+                        if pos >= n_src:
+                            self._pos = pos
+                            self.ttype = TT_EOF
+                            return TT_EOF
+                        c = ord(src[pos])
+                        pos += 1
+                        self._pos = pos
+                        self.ttype = c
+                        ctype = ct[c] if c < 256 else CT_ALPHA
+                    if ctype == 0 and (
+                        c != _ORD_SLASH
+                        or not (self.slashSlashCommentsP or self.slashStarCommentsP)
+                    ):
+                        return c
+                else:
+                    while ctype & CT_WHITESPACE:
+                        if c == _ORD_CR:
+                            self.LINENO += 1
+                            if eol_sig:
+                                self.peekc = SKIP_LF
+                                self.ttype = TT_EOL
+                                return TT_EOL
+                            c = self._read()
+                            if c == _ORD_LF:
+                                c = self._read()
+                        else:
+                            if c == _ORD_LF:
+                                self.LINENO += 1
+                                if eol_sig:
+                                    self.ttype = TT_EOL
+                                    return TT_EOL
+                            c = self._read()
+                        if c < 0:
+                            self.ttype = TT_EOF
+                            return TT_EOF
+                        ctype = ct[c] if c < 256 else CT_ALPHA
+                    pos = self._pos
+                    from_src = pos > 0 and ord(src[pos - 1]) == c
+
+            if ctype & CT_ALPHA:                                          # :618-633
+                if not (ctype & CT_DIGIT):
+                    if from_src:
+                        m = word_re.match(src, pos - 1)
+                        assert m is not None
+                        self._pos = m.end()
+                        sval = m.group(0)
+                        self.sval = sval.lower() if self.forceLower else sval
+                        self.ttype = TT_WORD
+                        return TT_WORD
+                    chars = []
+                    while True:
+                        chars.append(chr(c))
+                        c = self._read()
+                        ctype = CT_WHITESPACE if c < 0 else (ct[c] if c < 256 else CT_ALPHA)
+                        if not (ctype & (CT_ALPHA | CT_DIGIT)):
+                            break
+                    self.peekc = c
+                    self.sval = "".join(chars)
+                    if self.forceLower:
+                        self.sval = self.sval.lower()
+                    self.ttype = TT_WORD
+                    return TT_WORD
 
             if ctype & CT_DIGIT:                                          # :580-616
+                if _ORD_0 <= c <= _ORD_9 and from_src:
+                    m = _NUM_RE.match(src, pos - 1)
+                    assert m is not None
+                    self._pos = m.end()
+                    self.nval = _parse_java_number(m.group(0))
+                    self.ttype = TT_NUMBER
+                    return TT_NUMBER
                 neg = False
-                if c == ord('-'):
+                if c == _ORD_MINUS:
                     # Unreachable under ij1's table -- `ordinaryChar('-')` cleared the bit --
                     # and kept because the arm is what makes `-` numeric for any *other*
                     # configuration of this class, and deleting it would make the next
                     # reader think the minus is handled somewhere else.
                     c = self._read()
-                    if c != ord('.') and (c < ord('0') or c > ord('9')):
+                    if c != _ORD_DOT and (c < _ORD_0 or c > _ORD_9):
                         self.peekc = c
-                        self.ttype = ord('-')
-                        return self.ttype
+                        self.ttype = _ORD_MINUS
+                        return _ORD_MINUS
                     neg = True
                 v = 0.0
                 decexp = 0
@@ -264,10 +520,10 @@ class StreamTokenizer:
                     # **`c == '.'` and not `ctype[c] & CT_DIGIT`.** This is the literal test
                     # the module docstring calls out: `ordinaryChar('.')` does not reach it,
                     # so `1.5` survives a configuration that says the dot is ordinary.
-                    if c == ord('.') and seendot == 0:
+                    if c == _ORD_DOT and seendot == 0:
                         seendot = 1
-                    elif ord('0') <= c <= ord('9'):
-                        v = v * 10 + (c - ord('0'))
+                    elif _ORD_0 <= c <= _ORD_9:
+                        v = v * 10 + (c - _ORD_0)
                         decexp += seendot
                     else:
                         break
@@ -285,105 +541,117 @@ class StreamTokenizer:
                     v = v / denom
                 self.nval = -v if neg else v
                 self.ttype = TT_NUMBER
-                return self.ttype
-
-            if ctype & CT_ALPHA:                                          # :618-633
-                chars = []
-                while True:
-                    chars.append(chr(c))
-                    c = self._read()
-                    ctype = CT_WHITESPACE if c < 0 else self._ct(c)
-                    if not (ctype & (CT_ALPHA | CT_DIGIT)):
-                        break
-                self.peekc = c
-                self.sval = "".join(chars)
-                if self.forceLower:
-                    self.sval = self.sval.lower()
-                self.ttype = TT_WORD
-                return self.ttype
+                return TT_NUMBER
 
             if ctype & CT_QUOTE:                                          # :635-704
                 self.ttype = c
-                chars = []
+                q_re = quote_res.get(c)
+                if q_re is not None:
+                    pos = self._pos
+                    m = q_re.match(src, pos)
+                    assert m is not None
+                    end = m.end()
+                    if end < n_src and ord(src[end]) == c:
+                        self._pos = end + 1
+                        self.sval = m.group(0)
+                        return c
+                    if end >= n_src or src[end] in "\r\n":
+                        self._pos = end
+                        self.sval = m.group(0)
+                        return c
+                    chars = [m.group(0)]
+                    self._pos = end
+                else:
+                    chars = []
                 d = self._read()
-                while d >= 0 and d != self.ttype and d != ord('\n') and d != ord('\r'):
-                    if d == ord('\\'):
-                        c = self._read()
-                        first = c                      # "To allow \377, but not \477"
-                        if ord('0') <= c <= ord('7'):
-                            c = c - ord('0')
+                while d >= 0 and d != c and d != _ORD_LF and d != _ORD_CR:
+                    if d == _ORD_BSLASH:
+                        ec = self._read()
+                        first = ec                     # "To allow \377, but not \477"
+                        if _ORD_0 <= ec <= _ORD_7:
+                            ec = ec - _ORD_0
                             c2 = self._read()
-                            if ord('0') <= c2 <= ord('7'):
-                                c = (c << 3) + (c2 - ord('0'))
+                            if _ORD_0 <= c2 <= _ORD_7:
+                                ec = (ec << 3) + (c2 - _ORD_0)
                                 c2 = self._read()
-                                if ord('0') <= c2 <= ord('7') and first <= ord('3'):
-                                    c = (c << 3) + (c2 - ord('0'))
+                                if _ORD_0 <= c2 <= _ORD_7 and first <= _ORD_3:
+                                    ec = (ec << 3) + (c2 - _ORD_0)
                                     d = self._read()
                                 else:
                                     d = c2
                             else:
                                 d = c2
                         else:
-                            c = _ESCAPES.get(c, c)
+                            ec = _ESCAPES.get(ec, ec)
                             d = self._read()
                     else:
-                        c = d
+                        ec = d
                         d = self._read()
-                    chars.append(chr(c))
-                self.peekc = NEED_CHAR if d == self.ttype else d          # :700
+                    chars.append(chr(ec))
+                self.peekc = NEED_CHAR if d == c else d                   # :700
                 self.sval = "".join(chars)
-                return self.ttype
+                return c
 
-            if c == ord('/') and (self.slashSlashCommentsP               # :706-743
-                                  or self.slashStarCommentsP):
-                c = self._read()
-                if c == ord('*') and self.slashStarCommentsP:
-                    prevc = 0
-                    while True:
-                        c = self._read()
-                        if c == ord('/') and prevc == ord('*'):
-                            break
-                        if c == ord('\r'):
-                            self.LINENO += 1
+            if c == _ORD_SLASH and (self.slashSlashCommentsP              # :706-743
+                                    or self.slashStarCommentsP):
+                pos = self._pos
+                if pos < n_src:
+                    nc = ord(src[pos])
+                    if nc == _ORD_STAR and self.slashStarCommentsP:
+                        start_body = pos + 1
+                        end_idx = src.find("*/", start_body)
+                        if (
+                            end_idx != -1
+                            and "\n" not in src[start_body:end_idx]
+                            and "\r" not in src[start_body:end_idx]
+                        ):
+                            self._pos = end_idx + 2
+                            continue                                      # :727
+                        self._pos = start_body
+                        prevc = 0
+                        while True:
                             c = self._read()
-                            if c == ord('\n'):
+                            if c == _ORD_SLASH and prevc == _ORD_STAR:
+                                break
+                            if c == _ORD_CR:
+                                self.LINENO += 1
                                 c = self._read()
-                        elif c == ord('\n'):
-                            self.LINENO += 1
-                            c = self._read()
-                        if c < 0:
-                            self.ttype = TT_EOF
-                            return self.ttype
-                        prevc = c
-                    continue                                              # :727
-                if c == ord('/') and self.slashSlashCommentsP:
-                    while True:
-                        c = self._read()
-                        if c == ord('\n') or c == ord('\r') or c < 0:
-                            break
-                    self.peekc = c
-                    continue                                              # :731
-                if ct[ord('/')] & CT_COMMENT:                             # :734
-                    while True:
-                        c = self._read()
-                        if c == ord('\n') or c == ord('\r') or c < 0:
-                            break
-                    self.peekc = c
+                                if c == _ORD_LF:
+                                    c = self._read()
+                            elif c == _ORD_LF:
+                                self.LINENO += 1
+                                c = self._read()
+                            if c < 0:
+                                self.ttype = TT_EOF
+                                return TT_EOF
+                            prevc = c
+                        continue                                          # :727
+                    if nc == _ORD_SLASH and self.slashSlashCommentsP:
+                        m = _LINE_RE.match(src, pos + 1)
+                        assert m is not None
+                        self._pos = m.end()
+                        continue                                          # :731
+                    if ct[_ORD_SLASH] & CT_COMMENT:                       # :734
+                        # Java `:707` already consumed `src[pos]` before entering `:735`.
+                        m = _LINE_RE.match(src, pos + 1)
+                        assert m is not None
+                        self._pos = m.end()
+                        continue                                          # :737
+                    self.ttype = _ORD_SLASH
+                    return _ORD_SLASH
+                if ct[_ORD_SLASH] & CT_COMMENT:                           # :734
                     continue                                              # :737
-                self.peekc = c
-                self.ttype = ord('/')
-                return self.ttype
+                self.ttype = _ORD_SLASH
+                return _ORD_SLASH
 
             if ctype & CT_COMMENT:                                        # :745-749
-                while True:
-                    c = self._read()
-                    if c == ord('\n') or c == ord('\r') or c < 0:
-                        break
-                self.peekc = c
+                m = _LINE_RE.match(src, self._pos)
+                assert m is not None
+                self._pos = m.end()
                 continue
 
             self.ttype = c                                                # :751
-            return self.ttype
+            return c
 
     def push_back(self) -> None:
         """`:765-768`. The `TT_NOTHING` guard is `NOT TRANSCRIBED` above."""

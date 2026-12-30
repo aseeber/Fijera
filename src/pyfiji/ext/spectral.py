@@ -284,27 +284,63 @@ def _solve_nnls_fista(
     y_mat: np.ndarray,
     n_iter: int,
 ) -> np.ndarray:
-    """Vectorized FISTA with per-pixel adaptive restart for `min_{x >= 0} ||M x - y||_2^2`."""
+    """Solve `min_{x >= 0} ||M x - y||_2^2` with OLS prefilter, exact small-K active-set, or FISTA."""
     _, n_fluor = mixing_matrix.shape
     n_pixels = y_mat.shape[1]
+    if n_fluor == 0 or n_pixels == 0:
+        return np.zeros((n_fluor, n_pixels), dtype=np.float64)
+
+    x_ols = np.linalg.pinv(mixing_matrix) @ y_mat
+    # Pixels whose unconstrained OLS solution is already >= 0 satisfy KKT conditions exactly
+    # (even when M is rank-deficient, since pinv(M) solves the normal equations M^T M x = M^T y).
+    neg_mask = np.any(x_ols < 0.0, axis=0)
+    if not np.any(neg_mask):
+        return x_ols
 
     gram = mixing_matrix.T @ mixing_matrix
-    rhs = mixing_matrix.T @ y_mat
-    x_cur = np.maximum(np.linalg.pinv(mixing_matrix) @ y_mat, 0.0)
-
     eigs = np.linalg.eigvalsh(gram)
     lip = float(eigs[-1]) if eigs.size > 0 else 0.0
     if not math.isfinite(lip) or lip <= _EPS:
-        return x_cur
+        return np.maximum(x_ols, 0.0)
 
+    y_sub = y_mat[:, neg_mask]
+    rhs_sub = mixing_matrix.T @ y_sub
+    n_sub = int(y_sub.shape[1])
+
+    # Exact vectorized combinatorial active-set solver for full-rank small K (1..6).
+    # Only needs 2^K - 2 proper non-empty subsets (full set is already known infeasible on y_sub).
+    if 1 <= n_fluor <= 6 and float(eigs[0]) > 1e-12 * lip and n_iter >= 100:
+        best_x = np.zeros((n_fluor, n_sub), dtype=np.float64)
+        best_score = np.zeros(n_sub, dtype=np.float64)
+        full_mask = (1 << n_fluor) - 1
+        for mask in range(1, full_mask):
+            idx = [k for k in range(n_fluor) if (mask >> k) & 1]
+            g_ss = gram[np.ix_(idx, idx)]
+            rhs_s = rhs_sub[idx, :]
+            x_s = np.linalg.solve(g_ss, rhs_s)
+            feas = np.all(x_s >= 0.0, axis=0)
+            if not np.any(feas):
+                continue
+            score = np.sum(x_s * rhs_s, axis=0)
+            better = feas & (score > best_score)
+            if np.any(better):
+                best_score[better] = score[better]
+                best_x[:, better] = 0.0
+                for row_i, k in enumerate(idx):
+                    best_x[k, better] = x_s[row_i, better]
+        out = x_ols.copy()
+        out[:, neg_mask] = best_x
+        return out
+
+    x_cur = np.maximum(x_ols[:, neg_mask], 0.0)
     inv_lip = 1.0 / lip
     z_cur = x_cur.copy()
-    t_cur = np.ones(n_pixels, dtype=np.float64)
-    scale = max(1.0, float(np.max(np.abs(y_mat)))) if y_mat.size > 0 else 1.0
+    t_cur = np.ones(n_sub, dtype=np.float64)
+    scale = max(1.0, float(np.max(np.abs(y_sub)))) if y_sub.size > 0 else 1.0
     tol = 1e-12 * scale
 
     for it in range(n_iter):
-        grad = gram @ z_cur - rhs
+        grad = gram @ z_cur - rhs_sub
         x_next = np.maximum(z_cur - inv_lip * grad, 0.0)
         diff = x_next - x_cur
 
@@ -321,9 +357,9 @@ def _solve_nnls_fista(
         x_cur = x_next
         t_cur = t_next
 
-    if n_fluor == 0:
-        return x_cur
-    return np.maximum(x_cur, 0.0)
+    out = x_ols.copy()
+    out[:, neg_mask] = np.maximum(x_cur, 0.0)
+    return out
 
 
 def _unmix_pixel_matrix(

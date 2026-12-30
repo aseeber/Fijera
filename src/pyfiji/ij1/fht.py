@@ -557,59 +557,59 @@ class FHT:
         * `:346-349` the inverse scaling, one division by `maxN`.
         """
         n_log2 = _log2(max_n)                                   # :285
-        rows[:] = rows[:, self.bitrev]                          # :286, BitRevRArr :379-384
+        n_rows = rows.shape[0]
+        tile_rows = 32 if n_rows > 32 else n_rows
+        for r0 in range(0, n_rows, tile_rows):
+            sub = rows[r0 : r0 + tile_rows]
+            sub[:] = sub[:, self.bitrev]                        # :286, BitRevRArr :379-384
 
-        num_gps = max_n // 4                                    # :288
-        quad = rows.reshape(-1, num_gps, 4)                     # gpSize = 2, :287
-        a1 = quad[:, :, 0].copy()                               # :290, x[Ad1]
-        a2 = quad[:, :, 1].copy()                               # :291, x[Ad2]
-        a3 = quad[:, :, 2].copy()                               # :292, x[Ad3]
-        a4 = quad[:, :, 3].copy()                               # :293, x[Ad4]
-        rt1 = a1 + a2                                           # :294
-        rt2 = a1 - a2                                           # :295
-        rt3 = a3 + a4                                           # :296
-        rt4 = a3 - a4                                           # :297
-        quad[:, :, 0] = rt1 + rt3                               # :298
-        quad[:, :, 1] = rt2 + rt4                               # :299
-        quad[:, :, 2] = rt1 - rt3                               # :300
-        quad[:, :, 3] = rt2 - rt4                               # :301
+            num_gps = max_n // 4                                # :288
+            quad = sub.reshape(-1, num_gps, 4)                  # gpSize = 2, :287
+            a1 = quad[:, :, 0].copy()                           # :290, x[Ad1]
+            a2 = quad[:, :, 1].copy()                           # :291, x[Ad2]
+            a3 = quad[:, :, 2].copy()                           # :292, x[Ad3]
+            a4 = quad[:, :, 3].copy()                           # :293, x[Ad4]
+            rt1 = a1 + a2                                       # :294
+            rt2 = a1 - a2                                       # :295
+            rt3 = a3 + a4                                       # :296
+            rt4 = a3 - a4                                       # :297
+            quad[:, :, 0] = rt1 + rt3                           # :298
+            quad[:, :, 1] = rt2 + rt4                           # :299
+            quad[:, :, 2] = rt1 - rt3                           # :300
+            quad[:, :, 3] = rt2 - rt4                           # :301
 
-        if n_log2 > 2:                                          # :304
-            gp_size = 4                                         # :306
-            num_bfs = 2                                         # :307
-            num_gps = num_gps // 2                              # :308
-            for _stage in range(2, n_log2):                     # :309
-                blk = rows.reshape(-1, num_gps, 2 * gp_size)    # :311, Ad0 = gpNum*gpSize*2
-                half = gp_size // 2
-                # :312-321, the first butterfly of every group: Ad1=0, Ad2=gpSize,
-                # Ad3=gpSize/2, Ad4=Ad3+gpSize, and no table read.
-                t = blk[:, :, 0].copy()                         # :316
-                blk[:, :, 0] = t + blk[:, :, gp_size]           # :317
-                blk[:, :, gp_size] = t - blk[:, :, gp_size]     # :318
-                t = blk[:, :, half].copy()                      # :319
-                blk[:, :, half] = t + blk[:, :, half + gp_size]         # :320
-                blk[:, :, half + gp_size] = t - blk[:, :, half + gp_size]  # :321
-                for bf_num in range(1, num_bfs):                # :322
-                    ad1 = bf_num                                # :324
-                    ad2 = ad1 + gp_size                         # :325
-                    ad3 = gp_size - bf_num                      # :326
-                    ad4 = ad3 + gp_size                         # :327
-                    cs_ad = bf_num * num_gps                    # :329
-                    cc = self.C[cs_ad]
-                    ss = self.S[cs_ad]
-                    x2 = blk[:, :, ad2]
-                    x4 = blk[:, :, ad4]
-                    rt1 = x2 * cc + x4 * ss                     # :330
-                    rt2 = x4 * cc - x2 * ss                     # :331
-                    x1 = blk[:, :, ad1].copy()
-                    x3 = blk[:, :, ad3].copy()
-                    blk[:, :, ad2] = x1 - rt1                   # :333
-                    blk[:, :, ad1] = x1 + rt1                   # :334
-                    blk[:, :, ad4] = x3 + rt2                   # :335
-                    blk[:, :, ad3] = x3 - rt2                   # :336
-                gp_size *= 2                                    # :340
-                num_bfs *= 2                                    # :341
-                num_gps = num_gps // 2                          # :342
+            if n_log2 > 2:                                      # :304
+                gp_size = 4                                     # :306
+                num_bfs = 2                                     # :307
+                num_gps = num_gps // 2                          # :308
+                for _stage in range(2, n_log2):                 # :309
+                    blk = sub.reshape(-1, num_gps, 2 * gp_size) # :311, Ad0 = gpNum*gpSize*2
+                    half = gp_size // 2
+                    # :312-321, the first butterfly of every group: Ad1=0, Ad2=gpSize,
+                    # Ad3=gpSize/2, Ad4=Ad3+gpSize, and no table read.
+                    t = blk[:, :, 0].copy()                     # :316
+                    blk[:, :, 0] = t + blk[:, :, gp_size]       # :317
+                    blk[:, :, gp_size] = t - blk[:, :, gp_size] # :318
+                    t = blk[:, :, half].copy()                  # :319
+                    blk[:, :, half] = t + blk[:, :, half + gp_size]        # :320
+                    blk[:, :, half + gp_size] = t - blk[:, :, half + gp_size]  # :321
+                    if num_bfs > 1:                             # :322 (vectorized over bf_num)
+                        cs_slice = slice(num_gps, num_bfs * num_gps, num_gps)
+                        cc = self.C[cs_slice]                   # :329
+                        ss = self.S[cs_slice]
+                        x2 = blk[:, :, gp_size + 1 : gp_size + num_bfs]
+                        x4 = blk[:, :, 2 * gp_size - 1 : 2 * gp_size - num_bfs : -1]
+                        rt1_b = x2 * cc + x4 * ss               # :330
+                        rt2_b = x4 * cc - x2 * ss               # :331
+                        x1 = blk[:, :, 1:num_bfs].copy()
+                        x3 = blk[:, :, gp_size - 1 : gp_size - num_bfs : -1].copy()
+                        blk[:, :, gp_size + 1 : gp_size + num_bfs] = x1 - rt1_b   # :333
+                        blk[:, :, 1:num_bfs] = x1 + rt1_b                         # :334
+                        blk[:, :, 2 * gp_size - 1 : 2 * gp_size - num_bfs : -1] = x3 + rt2_b  # :335
+                        blk[:, :, gp_size - 1 : gp_size - num_bfs : -1] = x3 - rt2_b          # :336
+                    gp_size *= 2                                # :340
+                    num_bfs *= 2                                # :341
+                    num_gps = num_gps // 2                      # :342
 
         if inverse:                                             # :346-349
             rows /= np.float32(max_n)

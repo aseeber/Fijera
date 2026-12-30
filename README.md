@@ -70,7 +70,7 @@ pip install "fijera[formats]"      # .nd2/.czi/.lif readers (OME-Zarr, .lsm/.svs
 pip install "fijera[codecs]"       # LZW TIFF support
 pip install "fijera[fast]"         # scipy acceleration + LZW TIFF codecs
 pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
-pip install "fijera[all]"          # GUI, codecs, and formats together
+pip install "fijera[all]"          # GUI, scipy acceleration, codecs, and formats together
 ```
 
 `pip install fijera` is the one to use on a server, in CI or in a container: it installs the

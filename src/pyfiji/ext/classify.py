@@ -166,19 +166,9 @@ def _reflect_indices(length: int, pad: int) -> np.ndarray:
 
 def _convolve_axis_1d(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
     """Convolve `arr` along `axis` with 1D `kernel` using mirror reflection."""
-    n = arr.shape[axis]
-    rad = (len(kernel) - 1) // 2
-    if rad == 0:
-        return np.array(arr, dtype=np.float64)
-    idx = _reflect_indices(n, rad)
-    moved = np.moveaxis(arr, axis, 0)
-    padded = moved[idx]
-    acc = np.zeros_like(moved, dtype=np.float64)
-    for k_idx in range(len(kernel)):
-        coeff = float(kernel[k_idx])
-        if coeff != 0.0:
-            acc += coeff * padded[k_idx : k_idx + n]
-    return np.moveaxis(acc, 0, axis)
+    from pyfiji.ext._common import convolve_1d_axis
+
+    return convolve_1d_axis(arr, kernel, axis, mode="mirror")
 
 
 def _gaussian_blur_nd(arr: np.ndarray, sigma: float) -> np.ndarray:

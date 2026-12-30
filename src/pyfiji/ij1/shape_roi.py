@@ -99,6 +99,11 @@ SEG_MOVETO, SEG_LINETO, SEG_QUADTO, SEG_CUBICTO, SEG_CLOSE = 0, 1, 2, 3, 4
 _SEG_TYPE = {"M": SEG_MOVETO, "L": SEG_LINETO, "Q": SEG_QUADTO, "C": SEG_CUBICTO, "Z": SEG_CLOSE}
 
 
+_F32_STRUCT = struct.Struct("f")
+_F32_PACK = _F32_STRUCT.pack
+_F32_UNPACK = _F32_STRUCT.unpack
+
+
 def f32(value: float) -> float:
     """One `double` through a `float`, which is what every coordinate of a `GeneralPath` is.
 
@@ -110,7 +115,7 @@ def f32(value: float) -> float:
     Public here where it was `grid._f32`, because two modules read it now and a private name
     crossing a module boundary is a name that has outgrown its underscore.
     """
-    return struct.unpack("f", struct.pack("f", value))[0]
+    return _F32_UNPACK(_F32_PACK(value))[0]
 
 
 def float_text(value: float) -> str:
@@ -219,15 +224,45 @@ class Path:
         what `bounds` below has to reproduce: `(double)(x2f-x1f)` is not `(double)x2f -
         (double)x1f`.
         """
-        xs = []
-        ys = []
-        for x, y in self.coordinates():
-            xs.append(x)
-            ys.append(y)
-        if not xs:
+        first = True
+        x1 = x2 = y1 = y2 = 0.0
+        for seg in self.segments:
+            n = len(seg)
+            if n == 3:
+                x = seg[1]
+                y = seg[2]
+                if first:
+                    x1 = x2 = x
+                    y1 = y2 = y
+                    first = False
+                else:
+                    if x < x1:
+                        x1 = x
+                    elif x > x2:
+                        x2 = x
+                    if y < y1:
+                        y1 = y
+                    elif y > y2:
+                        y2 = y
+            elif n > 1:
+                for i in range(1, n, 2):
+                    x = seg[i]
+                    y = seg[i + 1]
+                    if first:
+                        x1 = x2 = x
+                        y1 = y2 = y
+                        first = False
+                    else:
+                        if x < x1:
+                            x1 = x
+                        elif x > x2:
+                            x2 = x
+                        if y < y1:
+                            y1 = y
+                        elif y > y2:
+                            y2 = y
+        if first:
             return 0.0, 0.0, 0.0, 0.0
-        x1, x2 = min(xs), max(xs)
-        y1, y2 = min(ys), max(ys)
         return x1, y1, f32(x2 - x1), f32(y2 - y1)
 
     def bounds(self):
@@ -269,15 +304,48 @@ class Path:
         `ThresholdToSelection` path into solid pixels at `get_mask`.
         """
         out = Path(self.winding)
-        for seg in self.segments:
-            if seg[0] == "Z":
-                out.segments.append(seg)
+        segs = self.segments
+        if len(segs) >= 64:
+            all_mlz = True
+            for seg in segs:
+                if len(seg) not in (1, 3):
+                    all_mlz = False
+                    break
+            if all_mlz:
+                import numpy as np
+
+                xs = [seg[1] for seg in segs if len(seg) == 3]
+                ys = [seg[2] for seg in segs if len(seg) == 3]
+                if xs:
+                    # Match `f32(seg[i] + dx)` bit-for-bit: float64 add then float32 narrow.
+                    with np.errstate(over="ignore", invalid="ignore"):
+                        tx = (np.asarray(xs, dtype=np.float64) + float(dx)).astype(np.float32).tolist()
+                        ty = (np.asarray(ys, dtype=np.float64) + float(dy)).astype(np.float32).tolist()
+                    k = 0
+                    out_segs = []
+                    append = out_segs.append
+                    for seg in segs:
+                        if len(seg) == 3:
+                            append((seg[0], tx[k], ty[k]))
+                            k += 1
+                        else:
+                            append(seg)
+                    out.segments = out_segs
+                    return out
+        out_segs = out.segments
+        for seg in segs:
+            op = seg[0]
+            if op == "Z":
+                out_segs.append(seg)
+                continue
+            if len(seg) == 3:
+                out_segs.append((op, f32(seg[1] + dx), f32(seg[2] + dy)))
                 continue
             coords = []
             for i in range(1, len(seg), 2):
                 coords.append(f32(seg[i] + dx))
                 coords.append(f32(seg[i + 1] + dy))
-            out.segments.append((seg[0], *coords))
+            out_segs.append((op, *coords))
         return out
 
     def text(self) -> str:

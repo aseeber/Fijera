@@ -432,6 +432,67 @@ class Duplicator:
         # transcribed and the calls follow it.
         show_progress = virtual_stack or (float(n) * stack.width * stack.height
                                           >= 209715200.0)
+        if not show_progress and n >= 1 and isinstance(imp.planes, image_plus.ArrayPlanes):
+            import numpy as np
+
+            arr5 = imp.planes.array
+            ip1 = image_processor.crop(stack.get_processor(1), rect)
+            if rect is None:
+                new_arr = arr5.copy()
+            else:
+                rx, ry, rw, rh = rect
+                x0 = max(0, int(rx))
+                y0 = max(0, int(ry))
+                x1 = min(imp.width, int(rx) + int(rw))
+                y1 = min(imp.height, int(ry) + int(rh))
+                if x0 < x1 and y0 < y1 and (x1 - x0) == ip1.width and (y1 - y0) == ip1.height:
+                    new_arr = np.ascontiguousarray(arr5[..., y0:y1, x0:x1])
+                else:
+                    new_arr = None
+            if new_arr is not None:
+                IJ.show_progress(1.0)
+                h2, w2 = new_arr.shape[-2], new_arr.shape[-1]
+                itype = COLOR_RGB if imp.image_type == COLOR_RGB else (
+                    GRAY8 if imp.image_type in (GRAY8, COLOR_256) else imp.image_type
+                )
+                pal = imp.processor().palette
+                luts = [image_plus.Lut(pal)] if pal is not None else None
+                imp2 = ImagePlus(
+                    f"DUP_{imp.title}",
+                    image_plus.ArrayPlanes(new_arr.reshape(1, n, 1, h2, w2)),
+                    image_type=itype,
+                    luts=luts,
+                )
+                labels = tuple(stack.get_slice_label(i) for i in range(1, n + 1))
+                imp2.slice_labels = None if all(lbl is None for lbl in labels) else labels
+                if ip1.dmin is not None:
+                    imp2.set_display_range(ip1.dmin, ip1.dmax)
+                imp2.set_calibration(imp.calibration)              # :2652
+                info = imp.get_property("Info")                    # :2653
+                if info is not None:                               # :2654-2655
+                    imp2.set_property("Info", info)
+                imp2.set_properties(imp.properties_as_array())     # :2656
+                fi = imp.original_file_info()                      # :2657
+                if fi is not None:                                 # :2658-2663
+                    fi = copy.copy(fi)
+                    fi.directory = None
+                    fi.url = None
+                    imp2.file_info = fi
+                dim = imp.dimensions()                             # :269
+                imp2.set_dimensions(dim[2], dim[3], dim[4])        # :270
+                if imp.composite:                                  # :271-274
+                    composite_image.wrap(imp2, 0)                  # :272
+                    composite_image.copy_luts(imp2, imp)           # :273
+                if imp.is_hyperstack():                            # :277-278
+                    imp2.open_as_hyperstack = True
+                if imp.overlay is not None and not imp.get_hide_overlay():  # :279-281
+                    imp2.set_overlay(overlay_mod.crop_rect(imp.overlay, rect))
+                if IJ.recording():                                 # :282
+                    if imp.roi is None or self.ignore_selection:   # :283
+                        recorder.record_call("imp = imp.duplicate();")     # :284
+                    else:                                          # :285
+                        recorder.record_call('imp = imp.crop("stack");')   # :286
+                return imp2                                        # :288
         for i in range(1, n + 1):                                  # :245
             if show_progress:                                      # :246-249
                 IJ.show_status(f"Duplicating: {i}/{n}")

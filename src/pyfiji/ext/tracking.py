@@ -372,22 +372,89 @@ def _detect_frame_spots(
     results: list[tuple[float, float, float, float, float]] = []
     min_sep_sq = float(min_sep) ** 2
     sp_weights = axis_spacing if axis_spacing is not None else tuple(1.0 for _ in range(arr.ndim))
+    use_grid = min_sep > 0.0 and len(candidates) > 64 and math.isfinite(min_sep)
+    grid: dict[tuple[int, ...], list[tuple[float, ...]]] = {}
+    inv_cell = (1.0 / float(min_sep)) if use_grid else 0.0
+    ndim = arr.ndim
+    nbr_offsets_2d: tuple[tuple[int, int], ...] = (
+        (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, -1), (1, 0), (1, 1),
+    )
+    nbr_offsets_3d: tuple[tuple[int, int, int], ...] = tuple(
+        (dz, dy, dx)
+        for dz in (-1, 0, 1)
+        for dy in (-1, 0, 1)
+        for dx in (-1, 0, 1)
+    )
 
     for qual, refined, _idx in candidates:
         if min_sep > 0.0 and kept_coords:
             too_close = False
-            for kc in kept_coords:
-                d2 = sum(
-                    (float(w) * (a - b)) ** 2
-                    for w, a, b in zip(sp_weights, refined, kc, strict=False)
-                )
-                if d2 < min_sep_sq:
-                    too_close = True
-                    break
+            if use_grid:
+                if ndim == 2:
+                    wy, wx = float(sp_weights[0]), float(sp_weights[1])
+                    sy_p = wy * refined[0]
+                    sx_p = wx * refined[1]
+                    cy = int(math.floor(sy_p * inv_cell))
+                    cx = int(math.floor(sx_p * inv_cell))
+                    for dy_o, dx_o in nbr_offsets_2d:
+                        bucket = grid.get((cy + dy_o, cx + dx_o))
+                        if bucket is None:
+                            continue
+                        for kc in bucket:
+                            d_y = sy_p - wy * kc[0]
+                            d_x = sx_p - wx * kc[1]
+                            if d_y * d_y + d_x * d_x < min_sep_sq:
+                                too_close = True
+                                break
+                        if too_close:
+                            break
+                else:
+                    wz, wy, wx = float(sp_weights[0]), float(sp_weights[1]), float(sp_weights[2])
+                    sz_p = wz * refined[0]
+                    sy_p = wy * refined[1]
+                    sx_p = wx * refined[2]
+                    cz = int(math.floor(sz_p * inv_cell))
+                    cy = int(math.floor(sy_p * inv_cell))
+                    cx = int(math.floor(sx_p * inv_cell))
+                    for dz_o, dy_o, dx_o in nbr_offsets_3d:
+                        bucket = grid.get((cz + dz_o, cy + dy_o, cx + dx_o))
+                        if bucket is None:
+                            continue
+                        for kc in bucket:
+                            d_z = sz_p - wz * kc[0]
+                            d_y = sy_p - wy * kc[1]
+                            d_x = sx_p - wx * kc[2]
+                            if d_z * d_z + d_y * d_y + d_x * d_x < min_sep_sq:
+                                too_close = True
+                                break
+                        if too_close:
+                            break
+            else:
+                for kc in kept_coords:
+                    d2 = sum(
+                        (float(w) * (a - b)) ** 2
+                        for w, a, b in zip(sp_weights, refined, kc, strict=False)
+                    )
+                    if d2 < min_sep_sq:
+                        too_close = True
+                        break
             if too_close:
                 continue
 
         kept_coords.append(refined)
+        if use_grid:
+            if ndim == 2:
+                key_cell: tuple[int, ...] = (
+                    int(math.floor(float(sp_weights[0]) * refined[0] * inv_cell)),
+                    int(math.floor(float(sp_weights[1]) * refined[1] * inv_cell)),
+                )
+            else:
+                key_cell = (
+                    int(math.floor(float(sp_weights[0]) * refined[0] * inv_cell)),
+                    int(math.floor(float(sp_weights[1]) * refined[1] * inv_cell)),
+                    int(math.floor(float(sp_weights[2]) * refined[2] * inv_cell)),
+                )
+            grid.setdefault(key_cell, []).append(refined)
         intensity = _interpolate_intensity(arr, refined)
         if arr.ndim == 2:
             y_val, x_val = refined
@@ -780,6 +847,111 @@ def _solve_gated_lap_sparse(
         kr = len(comp_r)
         kc = len(comp_c)
         c_to_local = {c: idx for idx, c in enumerate(comp_c)}
+
+        # Sparse shortest-augmenting-path (Dijkstra with Johnson potentials) for non-trivial
+        # components with non-negative costs: O(kr * E log kr) instead of O(kr^2 * (kc + kr)).
+        if kr >= 16 and dummy_cost >= 0.0:
+            local_adj: list[list[tuple[int, float]]] = []
+            all_nonneg = True
+            for gr in comp_r:
+                edges = [(c_to_local[gc], float(d2)) for gc, d2 in row_adj[gr]]
+                if any(c_val < 0.0 for _, c_val in edges):
+                    all_nonneg = False
+                    break
+                local_adj.append(edges)
+            if all_nonneg:
+                import heapq
+
+                u_pot = [0.0] * kr
+                v_pot = [0.0] * kc
+                match_col = [-1] * kc
+                row_match = [-1] * kr
+                inf = float("inf")
+                heappush = heapq.heappush
+                heappop = heapq.heappop
+
+                for r0 in range(kr):
+                    dist_r = [inf] * kr
+                    dist_c = [inf] * kc
+                    prev_r = [-1] * kc
+                    settled_r: list[int] = []
+                    settled_c: list[int] = []
+                    dist_r[r0] = 0.0
+                    pq: list[tuple[float, int]] = [(0.0, r0)]
+                    best_dist = inf
+                    best_kind = 0  # 0=dummy, 1=real col
+                    best_target = r0
+
+                    while pq:
+                        d, r = heappop(pq)
+                        if d > dist_r[r]:
+                            continue
+                        if d >= best_dist:
+                            break
+                        settled_r.append(r)
+                        ur = u_pot[r]
+                        cand_dummy = d + (dummy_cost - ur)
+                        if cand_dummy < best_dist:
+                            best_dist = cand_dummy
+                            best_kind = 0
+                            best_target = r
+                            if d >= best_dist:
+                                break
+                        for lc, c_val in local_adj[r]:
+                            w_red = c_val - ur - v_pot[lc]
+                            if w_red < 0.0:
+                                w_red = 0.0
+                            nd = d + w_red
+                            if nd < dist_c[lc] and nd < best_dist:
+                                if dist_c[lc] == inf:
+                                    settled_c.append(lc)
+                                dist_c[lc] = nd
+                                prev_r[lc] = r
+                                mr = match_col[lc]
+                                if mr == -1:
+                                    best_dist = nd
+                                    best_kind = 1
+                                    best_target = lc
+                                elif nd < dist_r[mr]:
+                                    dist_r[mr] = nd
+                                    heappush(pq, (nd, mr))
+
+                    for r in settled_r:
+                        dr = dist_r[r]
+                        if dr < best_dist:
+                            u_pot[r] += best_dist - dr
+                    for lc in settled_c:
+                        dc = dist_c[lc]
+                        if dc < best_dist:
+                            v_pot[lc] -= best_dist - dc
+
+                    if best_kind == 1:
+                        cur_c = best_target
+                        while cur_c != -1:
+                            pr = prev_r[cur_c]
+                            prev_c = row_match[pr]
+                            match_col[cur_c] = pr
+                            row_match[pr] = cur_c
+                            cur_c = prev_c
+                    else:
+                        # Augmented via dummy edge at row `best_target`
+                        cur_r = best_target
+                        cur_c = row_match[cur_r]
+                        row_match[cur_r] = -1
+                        while cur_r != r0:
+                            # `cur_r` was reached through its matched column `cur_c`
+                            pr = prev_r[cur_c]
+                            prev_c = row_match[pr]
+                            match_col[cur_c] = pr
+                            row_match[pr] = cur_c
+                            cur_r = pr
+                            cur_c = prev_c
+
+                for lr, lc in enumerate(row_match):
+                    if 0 <= lc < kc:
+                        links.append((comp_r[lr], comp_c[lc]))
+                continue
+
         local_forb = (kr + 2) * dummy_cost + 1000.0
         cost = np.full((kr, kc + kr), local_forb, dtype=np.float64)
         valid_local = np.zeros((kr, kc), dtype=bool)
@@ -1296,16 +1468,26 @@ def link_tracks(
     # Stage 2: segment end -> start gap closing across `1..max_gap` missing frames
     if max_gap > 0 and len(active_segments) > 1:
         k = len(active_segments)
-        end_frames = np.array([seg[-1].frame for seg in active_segments], dtype=np.int64)
-        start_frames = np.array([seg[0].frame for seg in active_segments], dtype=np.int64)
-        end_xyz = (
+        gap_ends_by_frame: dict[int, list[int]] = {}
+        gap_starts_by_frame: dict[int, list[int]] = {}
+        for idx_s, seg in enumerate(active_segments):
+            gap_ends_by_frame.setdefault(int(seg[-1].frame), []).append(idx_s)
+            gap_starts_by_frame.setdefault(int(seg[0].frame), []).append(idx_s)
+
+        if max_gd is not None:
+            dummy_gap = max_gd * max_gd + 1.0
+        else:
+            max_limit = max_d * float(max_gap + 1)
+            dummy_gap = max_limit * max_limit + 1.0
+
+        end_xyz_all = (
             np.array(
                 [[seg[-1].x, seg[-1].y, seg[-1].z] for seg in active_segments],
                 dtype=np.float64,
             )
             * sp_scale
         )
-        start_xyz = (
+        start_xyz_all = (
             np.array(
                 [[seg[0].x, seg[0].y, seg[0].z] for seg in active_segments],
                 dtype=np.float64,
@@ -1313,24 +1495,31 @@ def link_tracks(
             * sp_scale
         )
 
-        # Missing frames `gap = start_frames[j] - end_frames[i] - 1`
-        gaps = start_frames[None, :] - end_frames[:, None] - 1
-        valid_gap = (gaps >= 1) & (gaps <= max_gap)
+        gap_pairs: list[tuple[int, int, float]] = []
+        for ef, src_idxs in gap_ends_by_frame.items():
+            for gap_val in range(1, max_gap + 1):
+                sf = ef + gap_val + 1
+                dst_idxs = gap_starts_by_frame.get(sf)
+                if not dst_idxs:
+                    continue
+                limit = max_gd if max_gd is not None else max_d * float(gap_val + 1)
+                src_sub = end_xyz_all[src_idxs]
+                dst_sub = start_xyz_all[dst_idxs]
+                sub_pairs = _gated_pairs_from_coords(src_sub, dst_sub, limit)
+                if sub_pairs is None:
+                    with np.errstate(invalid="ignore", over="ignore"):
+                        diff = src_sub[:, None, :] - dst_sub[None, :, :]
+                        d2_sub = np.sum(diff * diff, axis=2)
+                    lim_sq = limit * limit
+                    rs, cs = np.nonzero(d2_sub <= lim_sq)
+                    for r_l, c_l in zip(rs.tolist(), cs.tolist(), strict=True):
+                        gap_pairs.append((src_idxs[r_l], dst_idxs[c_l], float(d2_sub[r_l, c_l])))
+                else:
+                    for r_l, c_l, d2_v in sub_pairs:
+                        gap_pairs.append((src_idxs[r_l], dst_idxs[c_l], d2_v))
 
-        if np.any(valid_gap):
-            with np.errstate(invalid="ignore", over="ignore"):
-                diff = end_xyz[:, None, :] - start_xyz[None, :, :]
-                d_sq = np.sum(diff * diff, axis=2)
-            if max_gd is not None:
-                gate_sq: np.ndarray | float = np.where(valid_gap, max_gd * max_gd, -1.0)
-                dummy_gap = max_gd * max_gd + 1.0
-            else:
-                limit = max_d * (np.maximum(gaps, 0) + 1.0)
-                gate_sq = np.where(valid_gap, limit * limit, -1.0)
-                max_limit = max_d * float(max_gap + 1)
-                dummy_gap = max_limit * max_limit + 1.0
-
-            gap_links = _solve_gated_lap(d_sq, gate_sq, dummy_gap)
+        if gap_pairs:
+            gap_links = _solve_gated_lap_sparse(k, k, gap_pairs, dummy_gap)
             next_seg: dict[int, int] = {}
             has_prev: set[int] = set()
             for i, j in gap_links:

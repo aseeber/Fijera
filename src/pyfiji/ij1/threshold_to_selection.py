@@ -198,16 +198,26 @@ class Outline:
 
     def append(self, x, y):
         """`append(int,int)`, :92-102 — *"adds point x, y at the end of the list"*."""
-        if self.last - self.first >= 2 and collinear(
-                self.x[self.last - 2], self.y[self.last - 2],
-                self.x[self.last - 1], self.y[self.last - 1], x, y):        # :93
-            self.x[self.last - 1] = x                                       # :94
-            self.y[self.last - 1] = y                                       # :95
-        else:
-            self.needs(0, 1)                                                # :97
-            self.x[self.last] = x                                           # :98
-            self.y[self.last] = y                                           # :99
-            self.last += 1                                                  # :100
+        last = self.last
+        xs = self.x
+        ys = self.y
+        if last - self.first >= 2:                                          # :93
+            x1 = xs[last - 2]
+            y1 = ys[last - 2]
+            x2 = xs[last - 1]
+            y2 = ys[last - 1]
+            if (x2 - x1) * (y - y2) == (y2 - y1) * (x - x2):
+                xs[last - 1] = x                                            # :94
+                ys[last - 1] = y                                            # :95
+                return
+        if last >= self.reserved:                                           # :97
+            self.needs(0, 1)
+            last = self.last
+            xs = self.x
+            ys = self.y
+        xs[last] = x                                                        # :98
+        ys[last] = y                                                        # :99
+        self.last = last + 1                                                # :100
 
     def prepend(self, x, y):
         """`prepend(int,int)`, :105-115 — *"adds point x, y at the beginning of the list"*.
@@ -216,16 +226,27 @@ class Outline:
         (`x[first+1]`, then `x[first]`, then the new point), which is the same *"inside on the
         left"* orientation looked at from the other end of the deque.
         """
-        if self.last - self.first >= 2 and collinear(
-                self.x[self.first + 1], self.y[self.first + 1],
-                self.x[self.first], self.y[self.first], x, y):              # :106
-            self.x[self.first] = x                                          # :107
-            self.y[self.first] = y                                          # :108
-        else:
-            self.needs(1, 0)                                                # :110
-            self.first -= 1                                                 # :111
-            self.x[self.first] = x                                          # :112
-            self.y[self.first] = y                                          # :113
+        first = self.first
+        xs = self.x
+        ys = self.y
+        if self.last - first >= 2:                                          # :106
+            x1 = xs[first + 1]
+            y1 = ys[first + 1]
+            x2 = xs[first]
+            y2 = ys[first]
+            if (x2 - x1) * (y - y2) == (y2 - y1) * (x - x2):
+                xs[first] = x                                               # :107
+                ys[first] = y                                               # :108
+                return
+        if first <= 0:                                                      # :110
+            self.needs(1, 0)
+            first = self.first
+            xs = self.x
+            ys = self.y
+        first -= 1                                                          # :111
+        self.first = first
+        xs[first] = x                                                       # :112
+        ys[first] = y                                                       # :113
 
     def append_outline(self, o):
         """`append(Outline)`, :118-135 — *"merge with another Outline by adding it at the end.
@@ -289,32 +310,39 @@ class Outline:
         `append_polygon` takes exactly this triple.
         """
         x, y = self.x, self.y
-        j = self.first + 1                                                  # :159
-        i = self.first + 1
-        while i + 1 < self.last:                                            # :160
-            if collinear(x[j - 1], y[j - 1], x[j], y[j], x[j + 1], y[j + 1]):   # :161
-                self.last -= 1                                              # :163
+        first = self.first
+        last = self.last
+        j = first + 1                                                       # :159
+        i = first + 1
+        while i + 1 < last:                                                 # :160
+            xj = x[j]
+            yj = y[j]
+            if (xj - x[j - 1]) * (y[j + 1] - yj) == (yj - y[j - 1]) * (x[j + 1] - xj):  # :161
+                last -= 1                                                   # :163
                 j += 1                                                      # the for's j++
                 continue                                                    # :164
             if i != j:                                                      # :166
-                x[i] = x[j]                                                 # :167
-                y[i] = y[j]                                                 # :168
+                x[i] = xj                                                   # :167
+                y[i] = yj                                                   # :168
             i += 1                                                          # :170
             j += 1                                                          # the for's j++
-        if collinear(x[j - 1], y[j - 1], x[j], y[j],
-                     x[self.first], y[self.first]):                         # :173
-            self.last -= 1                                                  # :174
+        xj = x[j]
+        yj = y[j]
+        if (xj - x[j - 1]) * (y[first] - yj) == (yj - y[j - 1]) * (x[first] - xj):  # :173
+            last -= 1                                                       # :174
         else:
-            x[i] = x[j]                                                     # :176
-            y[i] = y[j]                                                     # :177
-        if self.last - self.first > 2 and collinear(
-                x[self.last - 1], y[self.last - 1],
-                x[self.first], y[self.first],
-                x[self.first + 1], y[self.first + 1]):                      # :179
-            self.first += 1                                                 # :180
-        count = self.last - self.first                                      # :182
-        return (list(x[self.first:self.last]),                              # :183-187
-                list(y[self.first:self.last]), count)
+            x[i] = xj                                                       # :176
+            y[i] = yj                                                       # :177
+        if last - first > 2:                                                # :179
+            xf = x[first]
+            yf = y[first]
+            if (xf - x[last - 1]) * (y[first + 1] - yf) == (yf - y[last - 1]) * (x[first + 1] - xf):
+                first += 1                                                  # :180
+        self.first = first
+        self.last = last
+        count = last - first                                                # :182
+        return (x[first:last],                                              # :183-187
+                y[first:last], count)
 
 
 def _values(plane):
@@ -483,128 +511,153 @@ def get_roi(selected, w, h, show_status=False):
         IJ.show_status("Converting threshold to selection")                 # :235
     polygons = []                                                           # :237
     progress_inc = max(h // 50, 1)                                          # :239
-    prev_row = [False] * (w + 2)                                            # :241
-    this_row = [False] * (w + 2)                                            # :242
+    sel_arr = np.asarray(selected, dtype=bool)
+    if h <= 0 or w <= 0 or not sel_arr[:h, :w].any():
+        if show_status and h > 0:
+            for y in range(0, h + 1, progress_inc):
+                IJ.show_progress(y * (PROGRESS_FRACTION_OUTLINING / h))
+        return None
+
+    # Padded sentinel grid so row `y` has `prev_row = sel[y]` and `this_row = sel[y + 1]`
+    # with False sentinels at columns `0` and `w + 1` (:241-254).
+    sel = np.zeros((h + 2, w + 2), dtype=bool)
+    sel[1:h + 1, 1:w + 1] = sel_arr[:h, :w]
+    # Only columns where `(this_row[x+1] != prev_row[x+1]) or (this_row[x+1] != this_row[x])`
+    # enter any branch of :256-388; skipping unchanged runs is 0-ULP bit-exact.
+    this_rows = sel[1:, 1:]
+    active = (this_rows != sel[:-1, 1:]) | (this_rows != sel[1:, :-1])
+    act_ys, act_xs = np.nonzero(active)
+    row_counts = np.bincount(act_ys, minlength=h + 1).tolist()
+    act_xs_list = act_xs.tolist()
     outline = [None] * (w + 1)                                              # :243
+    cursor = 0
 
     for y in range(h + 1):                                                  # :245
-        prev_row, this_row = this_row, prev_row                             # :246
-        x_after_lower_right_corner = -1                                     # :247
-        o_after_lower_right_corner = None                                   # :248
-        this_row[1] = selected[y][0] if y < h else False                    # :249
-        for x in range(w + 1):                                              # :250
-            if y < h and x < w - 1:                                         # :251
-                this_row[x + 2] = bool(selected[y][x + 1])                  # :252
-            elif x < w - 1:                                                 # :253
-                this_row[x + 2] = False                                     # :254
-            if this_row[x + 1]:                                             # :256
-                if not prev_row[x + 1]:                                     # :257
-                    # Upper edge of a selected area — ij1's five cases at :258-263.
-                    if outline[x] is None:                                  # :264
-                        if outline[x + 1] is None:                          # :265
-                            outline[x + 1] = outline[x] = Outline()         # :266
-                            outline[x].append(x + 1, y)                     # :267
-                            outline[x].append(x, y)                         # :268
-                        else:
-                            outline[x] = outline[x + 1]                     # :270
-                            outline[x + 1] = None                           # :271
-                            outline[x].append(x, y)                         # :272
-                    elif outline[x + 1] is None:                            # :274
-                        if x == x_after_lower_right_corner:                 # :275
-                            outline[x + 1] = outline[x]                     # :276
-                            outline[x] = o_after_lower_right_corner         # :277
-                            outline[x].append(x, y)                         # :278
-                            outline[x + 1].prepend(x + 1, y)                # :279
-                        else:
-                            outline[x + 1] = outline[x]                     # :281
-                            outline[x] = None                               # :282
-                            outline[x + 1].prepend(x + 1, y)                # :283
-                    elif outline[x + 1] is outline[x]:                      # :285
-                        if (x < w - 1 and y < h and x != x_after_lower_right_corner
-                                and not this_row[x + 2] and prev_row[x + 2]):   # :286-287
-                            outline[x] = None                               # :288
-                            outline[x + 1].prepend(x + 1, y)                # :290
-                            x_after_lower_right_corner = x + 1              # :291
-                            o_after_lower_right_corner = outline[x + 1]     # :292
-                        else:
-                            polygons.append(outline[x].get_polygon())       # :295, MINUS
-                            outline[x + 1] = None                           # :296
-                            outline[x] = (o_after_lower_right_corner        # :297
-                                          if x == x_after_lower_right_corner else None)
-                    else:
-                        outline[x].prepend_outline(outline[x + 1])          # :300, merge
-                        for x1 in range(w + 1):                             # :301
-                            if x1 != x + 1 and outline[x1] is outline[x + 1]:   # :302
-                                outline[x1] = outline[x]                    # :303
-                                outline[x + 1] = None                       # :304
-                                outline[x] = (o_after_lower_right_corner    # :305
+        rc = row_counts[y]
+        if rc:
+            prev_row = sel[y].tolist()
+            this_row = sel[y + 1].tolist()
+            x_after_lower_right_corner = -1                                 # :247
+            o_after_lower_right_corner = None                               # :248
+            end_cursor = cursor + rc
+            for x in act_xs_list[cursor:end_cursor]:                        # :250
+                if this_row[x + 1]:                                         # :256
+                    if not prev_row[x + 1]:                                 # :257
+                        # Upper edge of a selected area — ij1's five cases at :258-263.
+                        ox = outline[x]
+                        ox1 = outline[x + 1]
+                        if ox is None:                                      # :264
+                            if ox1 is None:                                 # :265
+                                o_new = Outline()
+                                outline[x + 1] = outline[x] = o_new         # :266
+                                o_new.append(x + 1, y)                      # :267
+                                o_new.append(x, y)                          # :268
+                            else:
+                                outline[x] = ox1                            # :270
+                                outline[x + 1] = None                       # :271
+                                ox1.append(x, y)                            # :272
+                        elif ox1 is None:                                   # :274
+                            if x == x_after_lower_right_corner:             # :275
+                                outline[x + 1] = ox                         # :276
+                                outline[x] = o_after_lower_right_corner     # :277
+                                o_after_lower_right_corner.append(x, y)     # :278
+                                ox.prepend(x + 1, y)                        # :279
+                            else:
+                                outline[x + 1] = ox                         # :281
+                                outline[x] = None                           # :282
+                                ox.prepend(x + 1, y)                        # :283
+                        elif ox1 is ox:                                     # :285
+                            if (x < w - 1 and y < h and x != x_after_lower_right_corner
+                                    and not this_row[x + 2] and prev_row[x + 2]):   # :286-287
+                                outline[x] = None                           # :288
+                                ox1.prepend(x + 1, y)                       # :290
+                                x_after_lower_right_corner = x + 1          # :291
+                                o_after_lower_right_corner = ox1            # :292
+                            else:
+                                polygons.append(ox.get_polygon())           # :295, MINUS
+                                outline[x + 1] = None                       # :296
+                                outline[x] = (o_after_lower_right_corner    # :297
                                               if x == x_after_lower_right_corner else None)
-                                break                                       # :306
-                        if outline[x + 1] is not None:                      # :308
-                            raise AssertionError("assertion failed")        # :309
-                if not this_row[x]:                                         # :312
-                    # left edge
-                    if outline[x] is None:                                  # :314
-                        raise AssertionError("assertion failed")            # :315
-                    outline[x].append(x, y + 1)                             # :316
-            else:                                                           # :318
-                if prev_row[x + 1]:                                         # :319
-                    # Lower edge of a selected area — ij1's five cases at :320-325.
-                    if outline[x] is None:                                  # :326
-                        if outline[x + 1] is None:                          # :327
-                            outline[x] = outline[x + 1] = Outline()         # :328
-                            outline[x].append(x, y)                         # :329
-                            outline[x].append(x + 1, y)                     # :330
                         else:
-                            outline[x] = outline[x + 1]                     # :332
-                            outline[x + 1] = None                           # :333
-                            outline[x].prepend(x, y)                        # :334
-                    elif outline[x + 1] is None:                            # :336
-                        if x == x_after_lower_right_corner:                 # :337
-                            outline[x + 1] = outline[x]                     # :338
-                            outline[x] = o_after_lower_right_corner         # :339
-                            outline[x].prepend(x, y)                        # :340
-                            outline[x + 1].append(x + 1, y)                 # :341
-                        else:
-                            outline[x + 1] = outline[x]                     # :343
-                            outline[x] = None                               # :344
-                            outline[x + 1].append(x + 1, y)                 # :345
-                    elif outline[x + 1] is outline[x]:                      # :347
-                        if (x < w - 1 and y < h and x != x_after_lower_right_corner
-                                and this_row[x + 2] and not prev_row[x + 2]):   # :349-350
-                            outline[x] = None                               # :351
-                            outline[x + 1].append(x + 1, y)                 # :353
-                            x_after_lower_right_corner = x + 1              # :354
-                            o_after_lower_right_corner = outline[x + 1]     # :355
-                        else:
-                            polygons.append(outline[x].get_polygon())       # :357, PLUS
-                            outline[x + 1] = None                           # :358
-                            outline[x] = (o_after_lower_right_corner        # :359
+                            ox.prepend_outline(ox1)                         # :300, merge
+                            outline[x + 1] = None
+                            try:
+                                x1 = outline.index(ox1)                     # :301-306
+                            except ValueError:
+                                outline[x + 1] = ox1
+                                raise AssertionError("assertion failed") from None  # :308-309
+                            outline[x1] = ox                                # :303
+                            outline[x] = (o_after_lower_right_corner        # :305
                                           if x == x_after_lower_right_corner else None)
-                    else:
-                        if (x < w - 1 and y < h and x != x_after_lower_right_corner
-                                and this_row[x + 2] and not prev_row[x + 2]):   # :362-363
-                            outline[x].append(x + 1, y)                     # :364
-                            outline[x + 1].prepend(x + 1, y)                # :365
-                            x_after_lower_right_corner = x + 1              # :366
-                            o_after_lower_right_corner = outline[x]         # :367
-                            outline[x] = None                               # :369
+                    if not this_row[x]:                                     # :312
+                        # left edge
+                        ox = outline[x]
+                        if ox is None:                                      # :314
+                            raise AssertionError("assertion failed")        # :315
+                        ox.append(x, y + 1)                                 # :316
+                else:                                                       # :318
+                    if prev_row[x + 1]:                                     # :319
+                        # Lower edge of a selected area — ij1's five cases at :320-325.
+                        ox = outline[x]
+                        ox1 = outline[x + 1]
+                        if ox is None:                                      # :326
+                            if ox1 is None:                                 # :327
+                                o_new = Outline()
+                                outline[x] = outline[x + 1] = o_new         # :328
+                                o_new.append(x, y)                          # :329
+                                o_new.append(x + 1, y)                      # :330
+                            else:
+                                outline[x] = ox1                            # :332
+                                outline[x + 1] = None                       # :333
+                                ox1.prepend(x, y)                           # :334
+                        elif ox1 is None:                                   # :336
+                            if x == x_after_lower_right_corner:             # :337
+                                outline[x + 1] = ox                         # :338
+                                outline[x] = o_after_lower_right_corner     # :339
+                                o_after_lower_right_corner.prepend(x, y)    # :340
+                                ox.append(x + 1, y)                         # :341
+                            else:
+                                outline[x + 1] = ox                         # :343
+                                outline[x] = None                           # :344
+                                ox.append(x + 1, y)                         # :345
+                        elif ox1 is ox:                                     # :347
+                            if (x < w - 1 and y < h and x != x_after_lower_right_corner
+                                    and this_row[x + 2] and not prev_row[x + 2]):   # :349-350
+                                outline[x] = None                           # :351
+                                ox1.append(x + 1, y)                        # :353
+                                x_after_lower_right_corner = x + 1          # :354
+                                o_after_lower_right_corner = ox1            # :355
+                            else:
+                                polygons.append(ox.get_polygon())           # :357, PLUS
+                                outline[x + 1] = None                       # :358
+                                outline[x] = (o_after_lower_right_corner    # :359
+                                              if x == x_after_lower_right_corner else None)
                         else:
-                            outline[x].append_outline(outline[x + 1])       # :371, merge
-                            for x1 in range(w + 1):                         # :372
-                                if x1 != x + 1 and outline[x1] is outline[x + 1]:   # :373
-                                    outline[x1] = outline[x]                # :374
-                                    outline[x + 1] = None                   # :375
-                                    outline[x] = (o_after_lower_right_corner    # :376
-                                                  if x == x_after_lower_right_corner else None)
-                                    break                                   # :377
-                            if outline[x + 1] is not None:                  # :379
-                                raise AssertionError("assertion failed")    # :380
-                if this_row[x]:                                             # :384
-                    # right edge
-                    if outline[x] is None:                                  # :386
-                        raise AssertionError("assertion failed")            # :387
-                    outline[x].prepend(x, y + 1)                            # :388
+                            if (x < w - 1 and y < h and x != x_after_lower_right_corner
+                                    and this_row[x + 2] and not prev_row[x + 2]):   # :362-363
+                                ox.append(x + 1, y)                         # :364
+                                ox1.prepend(x + 1, y)                       # :365
+                                x_after_lower_right_corner = x + 1          # :366
+                                o_after_lower_right_corner = ox             # :367
+                                outline[x] = None                           # :369
+                            else:
+                                ox.append_outline(ox1)                      # :371, merge
+                                outline[x + 1] = None
+                                try:
+                                    x1 = outline.index(ox1)                 # :372-377
+                                except ValueError:
+                                    outline[x + 1] = ox1
+                                    raise AssertionError("assertion failed") from None  # :379-380
+                                outline[x1] = ox                            # :374
+                                outline[x] = (o_after_lower_right_corner    # :376
+                                              if x == x_after_lower_right_corner else None)
+                    if this_row[x]:                                         # :384
+                        # right edge
+                        ox = outline[x]
+                        if ox is None:                                      # :386
+                            raise AssertionError("assertion failed")        # :387
+                        ox.prepend(x, y + 1)                                # :388
+            cursor = end_cursor
         if y % progress_inc == 0:                                           # :392
             # `:393`'s `Thread.currentThread().isInterrupted()` has no way in under ADR 0009;
             # see the module docstring.
@@ -616,13 +669,28 @@ def get_roi(selected, w, h, show_status=False):
     if show_status:                                                         # :401
         IJ.show_status("Converting threshold to selection...")
     path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)                  # :402
-    progress_inc = max(len(polygons) // 10, 1)                              # :403
-    for i in range(len(polygons)):                                          # :404
-        path.append_polygon(*polygons[i])                                   # :405
+    n_polys = len(polygons)
+    progress_inc = max(n_polys // 10, 1)                                    # :403
+    segs = path.segments
+    exact_int_f32 = (w <= 16777216 and h <= 16777216)
+    for i, (pxs, pys, n) in enumerate(polygons):                            # :404
+        if n > 0:                                                           # :405
+            if exact_int_f32:
+                segs.append(("M", float(pxs[0]), float(pys[0])))
+                if n > 1:
+                    segs.extend(("L", float(pxs[k]), float(pys[k])) for k in range(1, n))
+                segs.append(("Z",))
+            else:
+                fx = np.asarray(pxs[:n], dtype=np.float32).tolist()
+                fy = np.asarray(pys[:n], dtype=np.float32).tolist()
+                segs.append(("M", fx[0], fy[0]))
+                if n > 1:
+                    segs.extend(("L", fx[k], fy[k]) for k in range(1, n))
+                segs.append(("Z",))
         # `:406`'s interrupt test, as above.
         if show_status and i % progress_inc == 0:                           # :407
             IJ.show_progress(PROGRESS_FRACTION_OUTLINING                    # :408
-                             + i * (1.0 - PROGRESS_FRACTION_OUTLINING) / len(polygons))
+                             + i * (1.0 - PROGRESS_FRACTION_OUTLINING) / n_polys)
 
     shape = shape_roi.new(path)                                             # :411
     roi = shape_roi.try_simplify(shape)                                     # :412

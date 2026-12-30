@@ -2038,16 +2038,37 @@ def _phase_shift_2d(
     upsample_factor: int = 1,
 ) -> tuple[float, float]:
     """Estimate `(dy, dx)` shifting zero-mean `mov_zm` onto `ref_fft_win` via phase correlation."""
-    mov_f = np.fft.fft2(mov_zm * win)
+    from pyfiji.ext._common import scipy_fft
+
+    sp_fft = scipy_fft()
+    h, w = mov_zm.shape
+    if int(upsample_factor) <= 1 and ref_fft_win.shape[1] == (w // 2 + 1):
+        mov_f = sp_fft.rfft2(mov_zm * win) if sp_fft is not None else np.fft.rfft2(mov_zm * win)
+        cp = ref_fft_win * np.conj(mov_f)
+        mag = np.abs(cp)
+        mag_max = float(np.max(mag))
+        if mag_max == 0.0:
+            return 0.0, 0.0
+        ncp = cp / (mag + 1e-3 * mag_max)
+        cc = (
+            sp_fft.irfft2(ncp, s=(h, w))
+            if sp_fft is not None
+            else np.fft.irfft2(ncp, s=(h, w))
+        )
+        py, px = np.unravel_index(int(np.argmax(cc)), cc.shape)
+        dy = float(py - h) if py > h // 2 else float(py)
+        dx = float(px - w) if px > w // 2 else float(px)
+        return float(dy), float(dx)
+
+    mov_f = sp_fft.fft2(mov_zm * win) if sp_fft is not None else np.fft.fft2(mov_zm * win)
     cp = ref_fft_win * np.conj(mov_f)
     mag = np.abs(cp)
     mag_max = float(np.max(mag))
     if mag_max == 0.0:
         return 0.0, 0.0
     ncp = cp / (mag + 1e-3 * mag_max)
-    cc = np.real(np.fft.ifft2(ncp))
+    cc = np.real(sp_fft.ifft2(ncp) if sp_fft is not None else np.fft.ifft2(ncp))
     py, px = np.unravel_index(int(np.argmax(cc)), cc.shape)
-    h, w = cc.shape
     dy = float(py - h) if py > h // 2 else float(py)
     dx = float(px - w) if px > w // 2 else float(px)
 
@@ -2062,6 +2083,13 @@ def _phase_shift_2d(
         dx += (int(sx) - half + ox_par) / float(factor)
 
     return float(dy), float(dx)
+
+
+def _downsample_block_mean_2d(arr: np.ndarray, factor: int) -> np.ndarray:
+    """Downsample 2D float64 array by integer `factor` via block averaging."""
+    h, w = arr.shape
+    nh, nw = h // factor, w // factor
+    return arr[: nh * factor, : nw * factor].reshape(nh, factor, nw, factor).mean(axis=(1, 3))
 
 
 def estimate_rigid_transform(
@@ -2105,24 +2133,46 @@ def estimate_rigid_transform(
     if float(np.max(np.abs(ref_zm))) == 0.0 or float(np.max(np.abs(mov_zm))) == 0.0:
         return 0.0, 0.0, 0.0, np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float64)
 
-    win = np.hanning(h)[:, None] * np.hanning(w)[None, :]
-    ref_fft_win = np.fft.fft2(ref_zm * win)
+    from pyfiji.ext._common import scipy_fft
 
-    def _evaluate_angle(ang: float, upsample: int) -> tuple[float, float, float, np.ndarray]:
-        m_rot = _rigid_matrix_2x3(ang, 0.0, 0.0, center)
-        rot_zm, _ = _warp_with_mask(mov_zm, m_rot, order=1, cval=0.0)
-        dy, dx = _phase_shift_2d(ref_fft_win, rot_zm, win, upsample_factor=upsample)
-        mat = _rigid_matrix_2x3(ang, dy, dx, center)
-        warped, wmask = _warp_with_mask(mov, mat, order=1, cval=0.0)
+    sp_fft = scipy_fft()
+    win = np.hanning(h)[:, None] * np.hanning(w)[None, :]
+    ref_rfft_win = sp_fft.rfft2(ref_zm * win) if sp_fft is not None else np.fft.rfft2(ref_zm * win)
+    ref_fft_win: np.ndarray | None = None
+
+    def _evaluate_angle_on(
+        ref_arr: np.ndarray,
+        mov_arr: np.ndarray,
+        mov_zm_arr: np.ndarray,
+        win_arr: np.ndarray,
+        spec_rfft: np.ndarray,
+        spec_fft: np.ndarray | None,
+        ctr: tuple[float, float],
+        ang: float,
+        upsample: int,
+    ) -> tuple[float, float, float, np.ndarray]:
+        m_rot = _rigid_matrix_2x3(ang, 0.0, 0.0, ctr)
+        rot_zm, _ = _warp_with_mask(mov_zm_arr, m_rot, order=1, cval=0.0)
+        spec_use = spec_rfft if upsample <= 1 else spec_fft
+        assert spec_use is not None
+        dy, dx = _phase_shift_2d(spec_use, rot_zm, win_arr, upsample_factor=upsample)
+        mat = _rigid_matrix_2x3(ang, dy, dx, ctr)
+        warped, wmask = _warp_with_mask(mov_arr, mat, order=1, cval=0.0)
         if int(np.sum(wmask)) < 16:
             return -1.0, dy, dx, mat
-        r_v = ref[wmask]
+        r_v = ref_arr[wmask]
         w_v = warped[wmask]
         r_c = r_v - float(np.mean(r_v))
         w_c = w_v - float(np.mean(w_v))
         denom = math.sqrt(float(np.sum(r_c * r_c)) * float(np.sum(w_c * w_c)))
         ncc = float(np.sum(r_c * w_c)) / denom if denom > 1e-12 else 0.0
         return ncc, dy, dx, mat
+
+    def _evaluate_angle(ang: float, upsample: int) -> tuple[float, float, float, np.ndarray]:
+        nonlocal ref_fft_win
+        if upsample > 1 and ref_fft_win is None:
+            ref_fft_win = sp_fft.fft2(ref_zm * win) if sp_fft is not None else np.fft.fft2(ref_zm * win)
+        return _evaluate_angle_on(ref, mov, mov_zm, win, ref_rfft_win, ref_fft_win, center, ang, upsample)
 
     step = float(angle_step)
     angles = np.arange(a_lo, a_hi + 0.5 * step, step, dtype=np.float64)
@@ -2133,11 +2183,61 @@ def estimate_rigid_transform(
 
     best_score = -2.0
     best_ang = float(angles[0])
-    for ang in angles:
-        score, _, _, _ = _evaluate_angle(float(ang), upsample=1)
-        if score > best_score:
-            best_score = score
-            best_ang = float(ang)
+
+    # Coarse-to-fine pyramid angle sweep for larger images with >= 5 candidate angles.
+    ds = 4 if min(h, w) >= 256 else (2 if min(h, w) >= 128 else 1)
+    if ds > 1 and len(angles) >= 5:
+        ref_c = _downsample_block_mean_2d(ref, ds)
+        mov_c = _downsample_block_mean_2d(mov, ds)
+        ref_c_zm = ref_c - float(np.mean(ref_c))
+        mov_c_zm = mov_c - float(np.mean(mov_c))
+        if float(np.max(np.abs(ref_c_zm))) > 0.0 and float(np.max(np.abs(mov_c_zm))) > 0.0:
+            ch, cw = ref_c.shape
+            c_ctr = ((ch - 1) / 2.0, (cw - 1) / 2.0)
+            c_win = np.hanning(ch)[:, None] * np.hanning(cw)[None, :]
+            c_rfft = sp_fft.rfft2(ref_c_zm * c_win) if sp_fft is not None else np.fft.rfft2(ref_c_zm * c_win)
+            coarse_scores = [
+                (
+                    _evaluate_angle_on(
+                        ref_c, mov_c, mov_c_zm, c_win, c_rfft, None, c_ctr, float(ang), upsample=1
+                    )[0],
+                    float(ang),
+                )
+                for ang in angles
+            ]
+            coarse_scores.sort(key=lambda item: item[0], reverse=True)
+            # Pick up to 3 well-separated top coarse peaks + immediate +/- step neighbors at full res.
+            verify_angles: list[float] = []
+            min_sep_deg = max(2.0 * step, 3.0)
+            for sc, ang_c in coarse_scores:
+                if sc <= -1.0:
+                    break
+                if all(abs(ang_c - prev) >= min_sep_deg for prev in verify_angles):
+                    verify_angles.append(ang_c)
+                    if len(verify_angles) >= 3:
+                        break
+            if not verify_angles:
+                verify_angles = [float(angles[0])]
+            cand_full: list[float] = []
+            for peak_a in verify_angles:
+                for off in (-step, 0.0, step):
+                    cand_a = min(a_hi, max(a_lo, peak_a + off))
+                    if all(abs(cand_a - prev) > 1e-9 for prev in cand_full):
+                        cand_full.append(cand_a)
+            for ang_f in cand_full:
+                score, _, _, _ = _evaluate_angle(ang_f, upsample=1)
+                if score > best_score:
+                    best_score = score
+                    best_ang = ang_f
+        else:
+            ds = 1
+
+    if ds == 1 or len(angles) < 5:
+        for ang in angles:
+            score, _, _, _ = _evaluate_angle(float(ang), upsample=1)
+            if score > best_score:
+                best_score = score
+                best_ang = float(ang)
 
     if best_score <= -1.0:
         return 0.0, 0.0, 0.0, np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=np.float64)

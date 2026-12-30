@@ -318,11 +318,14 @@ class StandardDeviation(RayFunction):
         self.num = num
         self.sum = np.zeros(shape, dtype=np.float64)       # :821-822
         self.sum2 = np.zeros(shape, dtype=np.float64)
+        self._buf = np.empty(shape, dtype=np.float64)
+        self._sq = np.empty(shape, dtype=np.float64)
 
     def project_slice(self, plane):
-        v = plane.astype(np.float64)                       # :835-840, `double v`
-        self.sum += v
-        self.sum2 += v * v
+        np.copyto(self._buf, plane, casting="unsafe")      # :835-840, `double v`
+        self.sum += self._buf
+        np.multiply(self._buf, self._buf, out=self._sq)
+        self.sum2 += self._sq
         return self.f
 
     def post_process(self):
@@ -768,12 +771,31 @@ class ZProjector:
                 return
             ray = RAY_FUNCTIONS[self.method](
                 (imp.height, imp.width), self.slice_count)  # :326-328
-            for n in range(self.start_slice, self.stop_slice + 1, self.increment):
-                if not self.is_hyperstack:                 # :351-354
-                    IJ.show_status(f"ZProjection {self.color}: {n}/{self.stop_slice}")
-                    IJ.show_progress_index(n - self.start_slice,
-                                           self.stop_slice - self.start_slice)
-                ray.project_slice(self._slice(n))          # :355
+            # Bit-exact fast path for 8/16-bit MAX/MIN over in-memory ArrayPlanes:
+            # integer max/min has no NaN or signed-zero tie ambiguity.
+            from pyfiji.ij1.image_plus import ArrayPlanes as _ArrayPlanes
+            if (
+                self.method in (MAX_METHOD, MIN_METHOD)
+                and imp.image_type in (GRAY8, COLOR_256, GRAY16)
+                and isinstance(imp.planes, _ArrayPlanes)
+                and self.slice_count >= 1
+            ):
+                if not self.is_hyperstack:                     # :351-354
+                    for n in range(self.start_slice, self.stop_slice + 1, self.increment):
+                        IJ.show_status(f"ZProjection {self.color}: {n}/{self.stop_slice}")
+                        IJ.show_progress_index(n - self.start_slice,
+                                               self.stop_slice - self.start_slice)
+                flat = imp.planes.array.reshape(-1, imp.height, imp.width)
+                sl_vol = flat[self.start_slice - 1 : self.stop_slice : self.increment]
+                res_int = sl_vol.max(axis=0) if self.method == MAX_METHOD else sl_vol.min(axis=0)
+                ray.f = res_int.astype(np.float32)
+            else:
+                for n in range(self.start_slice, self.stop_slice + 1, self.increment):
+                    if not self.is_hyperstack:                 # :351-354
+                        IJ.show_status(f"ZProjection {self.color}: {n}/{self.stop_slice}")
+                        IJ.show_progress_index(n - self.start_slice,
+                                               self.stop_slice - self.start_slice)
+                    ray.project_slice(self._slice(n))          # :355
             if self.method == SUM_METHOD:                  # :360-364
                 f = ray.f
                 if imp.calibration.is_signed_16bit():      # :361-362

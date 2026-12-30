@@ -151,10 +151,11 @@ packaging = [
 formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
 # Documentation site tooling (`mkdocs build --strict` / `mkdocs serve`).
 docs = ["mkdocs-material>=9.5"]
-# Everything a desktop user wants: `gui` + `codecs` + `formats`, spelled out.
+# Everything a desktop user wants: `gui` + `codecs` + `fast` + `formats`, spelled out.
 all = [
     "PySide6-Essentials>=6.5,!=6.12.0; sys_platform == 'linux' and python_version < '3.11'",
     "PySide6-Essentials>=6.5; sys_platform != 'linux' or python_version >= '3.11'",
+    "scipy>=1.10",
     "imagecodecs>=2024.12.30",
     "nd2>=0.10",
     "czifile>=2019.7",

@@ -514,43 +514,83 @@ class _BitWriter:
 
 def _category(value: int) -> int:
     """The number of bits `value`'s magnitude needs — `jchuff.c`'s `while (temp) nbits++`."""
-    n = 0
-    temp = abs(value)
-    while temp:
-        n += 1
-        temp >>= 1
-    return n
+    return (-value if value < 0 else value).bit_length()
+
+
+_NATURAL_ORDER_ARR = np.array(NATURAL_ORDER, dtype=np.intp)
 
 
 def _encode_block(bw: _BitWriter, block, last_dc: int, dc_tbl, ac_tbl) -> int:
     """`encode_one_block`, returning the new DC predictor."""
-    flat = block.reshape(64)
-    diff = int(flat[0]) - last_dc
-    nbits = _category(diff)
+    zz = block if isinstance(block, list) else block.reshape(64)[_NATURAL_ORDER_ARR].tolist()
+    dc = zz[0]
+    diff = dc - last_dc
+    nbits = (-diff if diff < 0 else diff).bit_length()
     code, size = dc_tbl[nbits]
-    bw.emit(code, size)
+    buf = (bw._buffer << size) | code
+    bits = bw._bits + size
     if nbits:
-        bw.emit(diff - 1 if diff < 0 else diff, nbits)
+        val_bits = (diff - 1) if diff < 0 else diff
+        buf = (buf << nbits) | (val_bits & ((1 << nbits) - 1))
+        bits += nbits
 
+    out = bw.out
+    out_append = out.append
+    while bits >= 8:
+        bits -= 8
+        byte = (buf >> bits) & 0xFF
+        out_append(byte)
+        if byte == 0xFF:
+            out_append(0x00)
+    buf &= (1 << bits) - 1
+
+    zrl_code, zrl_size = ac_tbl[0xF0]
     run = 0
     for k in range(1, 64):
-        value = int(flat[NATURAL_ORDER[k]])
+        value = zz[k]
         if value == 0:
             run += 1
             continue
         while run > 15:
-            code, size = ac_tbl[0xF0]
-            bw.emit(code, size)
+            buf = (buf << zrl_size) | zrl_code
+            bits += zrl_size
+            while bits >= 8:
+                bits -= 8
+                byte = (buf >> bits) & 0xFF
+                out_append(byte)
+                if byte == 0xFF:
+                    out_append(0x00)
+            buf &= (1 << bits) - 1
             run -= 16
-        nbits = _category(value)
+        nbits = (-value if value < 0 else value).bit_length()
         code, size = ac_tbl[(run << 4) + nbits]
-        bw.emit(code, size)
-        bw.emit(value - 1 if value < 0 else value, nbits)
+        val_bits = (value - 1) if value < 0 else value
+        buf = (((buf << size) | code) << nbits) | (val_bits & ((1 << nbits) - 1))
+        bits += size + nbits
+        while bits >= 8:
+            bits -= 8
+            byte = (buf >> bits) & 0xFF
+            out_append(byte)
+            if byte == 0xFF:
+                out_append(0x00)
+        buf &= (1 << bits) - 1
         run = 0
+
     if run > 0:
         code, size = ac_tbl[0x00]
-        bw.emit(code, size)
-    return int(flat[0])
+        buf = (buf << size) | code
+        bits += size
+        while bits >= 8:
+            bits -= 8
+            byte = (buf >> bits) & 0xFF
+            out_append(byte)
+            if byte == 0xFF:
+                out_append(0x00)
+        buf &= (1 << bits) - 1
+
+    bw._buffer = buf
+    bw._bits = bits
+    return dc
 
 
 # ---------------------------------------------------------------------------
@@ -635,23 +675,31 @@ def write(bi: BufferedImage, quality: int, subsampling: str = YUV420) -> bytes:
         samples = _expand_bottom(samples, bh_ * 8)
 
         grid = samples.reshape(bh_, 8, bw_, 8).swapaxes(1, 2).reshape(bh_ * bw_, 8, 8)
-        coefficients.append(_forward_dct(grid, tables[ci]).reshape(bh_, bw_, 8, 8))
+        dct_blocks = _forward_dct(grid, tables[ci]).reshape(bh_, bw_, 64)
+        coefficients.append(dct_blocks[:, :, _NATURAL_ORDER_ARR].tolist())
 
     bw = _BitWriter()
     last_dc = [0] * len(planes)
-    zero_block = np.zeros((8, 8), dtype=np.int64)
+    zero_block = [0] * 64
     for my in range(mcu_rows):
         for mx in range(mcus_across):
             for ci, (h_samp, v_samp) in enumerate(sampling):
                 dc_tbl = _DERIVED[huff_of[ci][0]]
                 ac_tbl = _DERIVED[huff_of[ci][1]]
+                comp_rows = coefficients[ci]
+                bd = blocks_down[ci]
+                ba = blocks_across[ci]
                 for by in range(v_samp):
+                    row = my * v_samp + by
+                    if row >= bd:
+                        for _ in range(h_samp):
+                            _encode_block(bw, zero_block, 0, dc_tbl, ac_tbl)
+                        continue
+                    comp_row = comp_rows[row]
                     for bx in range(h_samp):
-                        row = my * v_samp + by
                         col = mx * h_samp + bx
-                        if row < blocks_down[ci] and col < blocks_across[ci]:
-                            block = coefficients[ci][row][col]
-                            last_dc[ci] = _encode_block(bw, block, last_dc[ci],
+                        if col < ba:
+                            last_dc[ci] = _encode_block(bw, comp_row[col], last_dc[ci],
                                                         dc_tbl, ac_tbl)
                         else:
                             # `compress_data`'s dummy blocks: all-zero AC with the DC copied

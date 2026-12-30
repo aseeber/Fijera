@@ -630,7 +630,46 @@ def watershed_3d(
     sub_fg = fg[z0:z1, y0:y1, x0:x1] if cropped else fg
     sZ, sY, sX = sub_fg.shape
 
-    edt = distance_transform_3d(sub_fg, spacing=spacing_3d)
+    # On sparse 3D volumes without SciPy, compute EDT per 26-connected component tight
+    # bbox (avoiding full-background EDT) while keeping seed separation global.
+    edt: np.ndarray | None = None
+    if (
+        not is_2d
+        and sub_fg.size >= 16384
+        and int(np.count_nonzero(sub_fg)) * 4 < sub_fg.size
+        and _scipy_ndimage() is None
+    ):
+        comp_lbl, n_comp = label_objects_3d(sub_fg, connectivity=26)
+        if n_comp >= 2:
+            cz, cy, cx = np.nonzero(comp_lbl)
+            cids = comp_lbl[cz, cy, cx]
+            z_min = np.full(n_comp + 1, sZ, dtype=np.intp)
+            z_max = np.zeros(n_comp + 1, dtype=np.intp)
+            y_min = np.full(n_comp + 1, sY, dtype=np.intp)
+            y_max = np.zeros(n_comp + 1, dtype=np.intp)
+            x_min = np.full(n_comp + 1, sX, dtype=np.intp)
+            x_max = np.zeros(n_comp + 1, dtype=np.intp)
+            np.minimum.at(z_min, cids, cz)
+            np.maximum.at(z_max, cids, cz)
+            np.minimum.at(y_min, cids, cy)
+            np.maximum.at(y_max, cids, cy)
+            np.minimum.at(x_min, cids, cx)
+            np.maximum.at(x_max, cids, cx)
+            edt = np.zeros(sub_fg.shape, dtype=np.float32)
+            for cid in range(1, n_comp + 1):
+                bz0 = max(0, int(z_min[cid]) - 1)
+                bz1 = min(sZ, int(z_max[cid]) + 2)
+                by0 = max(0, int(y_min[cid]) - 1)
+                by1 = min(sY, int(y_max[cid]) + 2)
+                bx0 = max(0, int(x_min[cid]) - 1)
+                bx1 = min(sX, int(x_max[cid]) + 2)
+                c_mask = comp_lbl[bz0:bz1, by0:by1, bx0:bx1] == cid
+                c_edt = distance_transform_3d(c_mask, spacing=spacing_3d)
+                edt_slice = edt[bz0:bz1, by0:by1, bx0:bx1]
+                edt_slice[c_mask] = c_edt[c_mask]
+
+    if edt is None:
+        edt = distance_transform_3d(sub_fg, spacing=spacing_3d)
     cand_mask = _local_maxima_mask_3d(edt, sub_fg, float(min_distance))
     seeds = _select_separated_seeds(cand_mask, edt, spacing_3d, float(min_distance))
     n_objects = int(seeds.max())

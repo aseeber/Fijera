@@ -459,23 +459,9 @@ def _gaussian_kernels_1d(sigma: float, truncate: float = 4.0) -> tuple[np.ndarra
 
 def _convolve_1d_axis(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
     """Correlate `arr` along `axis` with 1D `kernel` using edge replication."""
-    r = len(kernel) // 2
-    if r == 0:
-        return arr * float(kernel[0])
-    pad_width = [(0, 0)] * arr.ndim
-    pad_width[axis] = (r, r)
-    padded = np.pad(arr, pad_width, mode="edge")
-    out = np.zeros(arr.shape, dtype=np.float64)
-    n = arr.shape[axis]
-    sl = [slice(None)] * arr.ndim
-    for k_idx, w in enumerate(kernel):
-        w_f = float(w)
-        if w_f == 0.0:
-            continue
-        sl[axis] = slice(k_idx, k_idx + n)
-        with np.errstate(invalid="ignore", over="ignore"):
-            out += w_f * padded[tuple(sl)]
-    return out
+    from pyfiji.ext._common import convolve_1d_axis
+
+    return convolve_1d_axis(arr, kernel, axis, mode="nearest")
 
 
 def _gaussian_smooth(arr: np.ndarray, sigma: float) -> np.ndarray:

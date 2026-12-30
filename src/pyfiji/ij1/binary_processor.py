@@ -102,6 +102,74 @@ TABLE2 = (
 #: fact a reader can check against the Java, rather than eight lines of `|=`.
 INDEX_WEIGHTS = ((0, 1), (1, 2), (2, 4), (5, 8), (8, 16), (7, 32), (6, 64), (3, 128))
 
+_TABLE_ARR = np.asarray(TABLE, dtype=np.uint8)
+_TABLE2_ARR = np.asarray(TABLE2, dtype=np.uint8)
+_TABLE_LUTS = (
+    (_TABLE_ARR == 1) | (_TABLE_ARR == 3),
+    (_TABLE_ARR == 2) | (_TABLE_ARR == 3),
+)
+_TABLE2_LUTS = (
+    (_TABLE2_ARR == 1) | (_TABLE2_ARR == 3),
+    (_TABLE2_ARR == 2) | (_TABLE2_ARR == 3),
+)
+_THIN_STRIP_ROWS = 64
+
+
+def _thin_lut(table, pass_):
+    """Return the 256-entry bool deletion LUT for `(table, pass_ & 1)`."""
+    if table is TABLE:
+        return _TABLE_LUTS[pass_ & 1]
+    if table is TABLE2:
+        return _TABLE2_LUTS[pass_ & 1]
+    t_arr = np.asarray(table, dtype=np.int16)
+    if pass_ & 1:
+        return (t_arr == 2) | (t_arr == 3)
+    return (t_arr == 1) | (t_arr == 3)
+
+
+def _thin_dense_pass(fg, fg_u8, out, bg, lut, idx_buf, del_buf):
+    """Apply one synchronous thinning pass over `fg`/`fg_u8` in L2-hot strips.
+
+    Reads only from `fg`/`fg_u8` and writes deleted pixels to `out` (and marks them in a
+    deferred list or separate pass on `fg` by caller), returning `(removed_count, del_strips)`.
+    """
+    height, _width = out.shape
+    y_end = height - 1
+    total = 0
+    strips = []
+    for y0 in range(1, y_end, _THIN_STRIP_ROWS):
+        y1 = min(y0 + _THIN_STRIP_ROWS, y_end)
+        fg_strip = fg[y0:y1, 1:-1]
+        if not fg_strip.any():
+            continue
+        rows = y1 - y0
+        idx = idx_buf[:rows]
+        del_mask = del_buf[:rows]
+        # Pack 8-neighbour bits MSB->LSB (p4=128, p7=64, p8=32, p9=16, p6=8, p3=4, p2=2, p1=1).
+        np.copyto(idx, fg_u8[y0:y1, :-2])
+        idx <<= 1
+        idx |= fg_u8[y0 + 1:y1 + 1, :-2]
+        idx <<= 1
+        idx |= fg_u8[y0 + 1:y1 + 1, 1:-1]
+        idx <<= 1
+        idx |= fg_u8[y0 + 1:y1 + 1, 2:]
+        idx <<= 1
+        idx |= fg_u8[y0:y1, 2:]
+        idx <<= 1
+        idx |= fg_u8[y0 - 1:y1 - 1, 2:]
+        idx <<= 1
+        idx |= fg_u8[y0 - 1:y1 - 1, 1:-1]
+        idx <<= 1
+        idx |= fg_u8[y0 - 1:y1 - 1, :-2]
+        np.take(lut, idx, out=del_mask)
+        del_mask &= fg_strip
+        cnt = int(np.count_nonzero(del_mask))
+        if cnt:
+            out[y0:y1, 1:-1][del_mask] = bg
+            strips.append((y0, y1, np.array(del_mask, copy=True)))
+            total += cnt
+    return total, strips
+
 
 def _window(src, x_min, x_max, y_min, y_max):
     """The nine shifted views of one array that ij1's sliding `p1..p9` walk produces.
@@ -176,26 +244,21 @@ def thin(pixels, pass_, table, foreground):
     interior — and `skeletonize2` has already painted the border background, so no border
     pixel is a deletion candidate and none is ever read as a foreground neighbour.
     """
-    src = np.array(pixels, dtype=np.uint8, copy=True)          # :205
-    out = np.array(pixels, dtype=np.uint8, copy=True)
+    out = np.array(pixels, dtype=np.uint8, copy=True)          # :205
     height, width = out.shape
     if height < 3 or width < 3:
         return out, 0
     bg = 255 - foreground                                      # :203, as a uint8
-    x_min, x_max, y_min, y_max = 1, width - 2, 1, height - 2
-    win = _window(src, x_min, x_max, y_min, y_max)
-    centre = win[4]                                            # :213-214
-    index = np.zeros(centre.shape, dtype=np.int16)
-    for i, weight in INDEX_WEIGHTS:                            # :224-232
-        index += np.where(win[i] != bg, weight, 0)
-    code = np.asarray(table, dtype=np.int16)[index]            # :233
-    if pass_ & 1:                                              # :234-238, odd
-        deletes = (code == 2) | (code == 3)
-    else:                                                      # :239-244, even
-        deletes = (code == 1) | (code == 3)
-    removed = (centre != bg) & deletes                         # :215's guard, then :236/:241
-    out[y_min:y_max + 1, x_min:x_max + 1] = np.where(removed, bg, centre)   # :246
-    return out, int(removed.sum())                             # :249
+    fg = out != bg
+    if not fg[1:-1, 1:-1].any():
+        return out, 0
+    fg_u8 = fg.view(np.uint8)
+    lut = _thin_lut(table, pass_)                              # :233-244
+    strip_h = min(_THIN_STRIP_ROWS, height - 2)
+    idx_buf = np.empty((strip_h, width - 2), dtype=np.uint8)
+    del_buf = np.empty((strip_h, width - 2), dtype=bool)
+    removed, _ = _thin_dense_pass(fg, fg_u8, out, bg, lut, idx_buf, del_buf)
+    return out, removed                                        # :249
 
 
 def _has_edge_pixels(pixels, foreground):
@@ -279,18 +342,81 @@ def _skeletonize2(pixels, foreground):
     out[0, :] = background                                     # :128
     out[:, -1] = background                                    # :129
     out[-1, :] = background                                    # :130
+    height, width = out.shape
+    if height < 3 or width < 3:
+        return out
+    fg = out != background
+    fg_u8 = fg.view(np.uint8)
+    interior_size = (height - 2) * (width - 2)
+    n_fg = int(np.count_nonzero(fg[1:-1, 1:-1]))
+    if n_fg == 0:
+        return out
+    strip_h = min(_THIN_STRIP_ROWS, height - 2)
+    idx_buf = np.empty((strip_h, width - 2), dtype=np.uint8)
+    del_buf = np.empty((strip_h, width - 2), dtype=bool)
+    ry = None
+    rx = None
+    # Switch from dense L2-tiled sweeps to tracked active coordinates once fg is sparse.
+    sparse_thresh = max(4096, interior_size // 5)
+
+    def _run_pass(luts, p):
+        nonlocal n_fg, ry, rx
+        lut = luts[p & 1]
+        if n_fg == 0:
+            return 0
+        if ry is None and n_fg <= sparse_thresh:
+            iy, ix = np.nonzero(fg[1:-1, 1:-1])
+            ry = iy + 1
+            rx = ix + 1
+        if ry is not None:
+            if ry.size == 0:
+                return 0
+            idx = np.array(fg_u8[ry, rx - 1], copy=True)
+            idx <<= 1
+            idx |= fg_u8[ry + 1, rx - 1]
+            idx <<= 1
+            idx |= fg_u8[ry + 1, rx]
+            idx <<= 1
+            idx |= fg_u8[ry + 1, rx + 1]
+            idx <<= 1
+            idx |= fg_u8[ry, rx + 1]
+            idx <<= 1
+            idx |= fg_u8[ry - 1, rx + 1]
+            idx <<= 1
+            idx |= fg_u8[ry - 1, rx]
+            idx <<= 1
+            idx |= fg_u8[ry - 1, rx - 1]
+            rem = lut[idx]
+            cnt = int(np.count_nonzero(rem))
+            if cnt:
+                del_y = ry[rem]
+                del_x = rx[rem]
+                fg[del_y, del_x] = False
+                out[del_y, del_x] = background
+                keep = ~rem
+                ry = ry[keep]
+                rx = rx[keep]
+                n_fg -= cnt
+            return cnt
+        cnt, strips = _thin_dense_pass(fg, fg_u8, out, background, lut, idx_buf, del_buf)
+        if cnt:
+            for y0, y1, mask in strips:
+                fg[y0:y1, 1:-1][mask] = False
+            n_fg -= cnt
+        return cnt
+
     pass_ = 0                                                  # :122
     while True:                                                # :135-142
-        out, removed = thin(out, pass_, TABLE, foreground)
+        removed = _run_pass(_TABLE_LUTS, pass_)
         pass_ += 1
-        out, more = thin(out, pass_, TABLE, foreground)
+        more = _run_pass(_TABLE_LUTS, pass_)
         pass_ += 1
         if removed + more <= 0:
             break
     while True:                                                # :143-150
-        out, removed = thin(out, pass_, TABLE2, foreground)
+        removed = _run_pass(_TABLE2_LUTS, pass_)
         pass_ += 1
-        out, more = thin(out, pass_, TABLE2, foreground)
+        more = _run_pass(_TABLE2_LUTS, pass_)
         pass_ += 1
         if removed + more <= 0:
             break

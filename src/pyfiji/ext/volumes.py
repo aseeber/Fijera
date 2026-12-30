@@ -908,76 +908,299 @@ def _project_scalar_volume_3d(
     yp_coords = (np.arange(out_h, dtype=np.float64) - 0.5 * (out_h - 1)) * step
     xp_coords = (np.arange(out_w, dtype=np.float64) - 0.5 * (out_w - 1)) * step
 
-    yy_p, xx_p = np.meshgrid(yp_coords, xp_coords, indexing="ij")
-    vol_f = vol.astype(np.float64, copy=False)
-
     inv_dz = 1.0 / dz
     inv_dy = 1.0 / dy
     inv_dx = 1.0 / dx
+    tol = 1e-9
 
-    acc_max = np.full((out_h, out_w), -np.inf, dtype=np.float64) if mode == "max" else None
-    acc_min = np.full((out_h, out_w), np.inf, dtype=np.float64) if mode == "min" else None
-    acc_sum = np.zeros((out_h, out_w), dtype=np.float64)
-    acc_sq = np.zeros((out_h, out_w), dtype=np.float64) if mode == "std" else None
-    acc_cnt = np.zeros((out_h, out_w), dtype=np.int64)
+    if axis == "y":
+        iy_1d = yp_coords * inv_dy + center_idx[1]
+        y_in = (iy_1d >= -tol) & (iy_1d <= (height_h - 1) + tol)
+        y_idx_out = np.flatnonzero(y_in)
+        if y_idx_out.size == 0:
+            if mode in ("max", "min"):
+                return _cast_to_dtype(np.zeros((out_h, out_w), dtype=np.float64), vol.dtype)
+            return np.zeros((out_h, out_w), dtype=np.float64)
 
-    chunk_size = 16
-    for z_start in range(0, n_rays_z, chunk_size):
-        z_chunk = zp_coords[z_start : z_start + chunk_size]
-        zz_c = z_chunk[:, None, None]
-        yy_c = yy_p[None, :, :]
-        xx_c = xx_p[None, :, :]
+        if order == 0:
+            iy_nn = np.clip(np.rint(iy_1d[y_idx_out]).astype(np.intp), 0, height_h - 1)
+            vol_y = vol[:, iy_nn, :].astype(np.float64, copy=False)
+        else:
+            yc = np.clip(iy_1d[y_idx_out], 0.0, float(height_h - 1))
+            if y_idx_out.size == height_h and np.allclose(
+                yc, np.arange(height_h, dtype=np.float64), rtol=0.0, atol=1e-12
+            ):
+                vol_y = vol.astype(np.float64, copy=False)
+            else:
+                y0 = np.floor(yc).astype(np.intp)
+                y1 = np.minimum(y0 + 1, height_h - 1)
+                fy = (yc - y0)[None, :, None]
+                vol_y = (1.0 - fy) * vol[:, y0, :] + fy * vol[:, y1, :]
 
-        phys_z = rot_inv[0, 0] * zz_c + rot_inv[0, 1] * yy_c + rot_inv[0, 2] * xx_c
-        phys_y = rot_inv[1, 0] * zz_c + rot_inv[1, 1] * yy_c + rot_inv[1, 2] * xx_c
-        phys_x = rot_inv[2, 0] * zz_c + rot_inv[2, 1] * yy_c + rot_inv[2, 2] * xx_c
+        # Store as (depth_z, width_w, n_y_in) contiguous so vol_zx[z, x] is a contiguous 1D slice.
+        vol_zx = np.ascontiguousarray(np.transpose(vol_y, (0, 2, 1)))
+        n_y_in = int(y_idx_out.size)
 
-        iz = phys_z * inv_dz + center_idx[0]
-        iy = phys_y * inv_dy + center_idx[1]
-        ix = phys_x * inv_dx + center_idx[2]
-
-        vals, in_mask = _sample_volume_points(
-            vol_f, iz, iy, ix, order=order, cval=0.0, return_mask=True
+        iz_2d = (rot_inv[0, 0] * zp_coords[:, None] + rot_inv[0, 2] * xp_coords[None, :]) * inv_dz + center_idx[0]
+        ix_2d = (rot_inv[2, 0] * zp_coords[:, None] + rot_inv[2, 2] * xp_coords[None, :]) * inv_dx + center_idx[2]
+        in_zx = (
+            (iz_2d >= -tol)
+            & (iz_2d <= (depth_z - 1) + tol)
+            & (ix_2d >= -tol)
+            & (ix_2d <= (width_w - 1) + tol)
         )
-        assert in_mask is not None
+        # Transpose so nonzero returns (x_valid, r_valid) grouped monotonically by x_valid.
+        x_valid, r_valid = np.nonzero(in_zx.T)
+        out_arr = np.zeros((out_h, out_w), dtype=np.float64)
+        if x_valid.size == 0:
+            return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+        # Target ~8M float64s per batch to keep working set cache-friendly.
+        max_pairs = max(256, min(int(x_valid.size), 1_000_000 // max(n_y_in, 1)))
+        col_bounds = np.flatnonzero(np.concatenate(([True], x_valid[1:] != x_valid[:-1], [True])))
+        n_hit_cols = int(col_bounds.size) - 1
+        c_cursor = 0
+        while c_cursor < n_hit_cols:
+            c_end = c_cursor + 1
+            p0 = int(col_bounds[c_cursor])
+            while c_end < n_hit_cols and int(col_bounds[c_end + 1]) - p0 <= max_pairs:
+                c_end += 1
+            p1 = int(col_bounds[c_end])
+            rv = r_valid[p0:p1]
+            xv = x_valid[p0:p1]
+            iz_v = iz_2d[rv, xv]
+            ix_v = ix_2d[rv, xv]
+            if order == 0:
+                z_nn = np.clip(np.rint(iz_v).astype(np.intp), 0, depth_z - 1)
+                x_nn = np.clip(np.rint(ix_v).astype(np.intp), 0, width_w - 1)
+                vals = vol_zx[z_nn, x_nn]
+            else:
+                zc_c = np.clip(iz_v, 0.0, float(depth_z - 1))
+                xc_c = np.clip(ix_v, 0.0, float(width_w - 1))
+                z0 = np.floor(zc_c).astype(np.intp)
+                x0 = np.floor(xc_c).astype(np.intp)
+                z1 = np.minimum(z0 + 1, depth_z - 1)
+                x1 = np.minimum(x0 + 1, width_w - 1)
+                fz = (zc_c - z0)[:, None]
+                fx = (xc_c - x0)[:, None]
+                wz0 = 1.0 - fz
+                wx0 = 1.0 - fx
+                vals = (
+                    (wz0 * wx0) * vol_zx[z0, x0]
+                    + (wz0 * fx) * vol_zx[z0, x1]
+                    + (fz * wx0) * vol_zx[z1, x0]
+                    + (fz * fx) * vol_zx[z1, x1]
+                )
+            seg_starts = col_bounds[c_cursor:c_end] - p0
+            hit_cols = x_valid[col_bounds[c_cursor:c_end]]
+            seg_counts = (col_bounds[c_cursor + 1 : c_end + 1] - col_bounds[c_cursor:c_end]).astype(np.float64)
+            if mode == "max":
+                reduced = np.maximum.reduceat(vals, seg_starts, axis=0)
+            elif mode == "min":
+                reduced = np.minimum.reduceat(vals, seg_starts, axis=0)
+            elif mode == "sum":
+                reduced = np.add.reduceat(vals, seg_starts, axis=0)
+            elif mode == "mean":
+                reduced = np.add.reduceat(vals, seg_starts, axis=0) / seg_counts[:, None]
+            else:
+                s1 = np.add.reduceat(vals, seg_starts, axis=0) / seg_counts[:, None]
+                s2 = np.add.reduceat(vals * vals, seg_starts, axis=0) / seg_counts[:, None]
+                reduced = np.sqrt(np.maximum(s2 - s1 * s1, 0.0))
+            out_arr[np.ix_(y_idx_out, hit_cols)] = reduced.T
+            c_cursor = c_end
+
+        return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+    if axis == "x":
+        ix_1d = xp_coords * inv_dx + center_idx[2]
+        x_in = (ix_1d >= -tol) & (ix_1d <= (width_w - 1) + tol)
+        x_idx_out = np.flatnonzero(x_in)
+        if x_idx_out.size == 0:
+            if mode in ("max", "min"):
+                return _cast_to_dtype(np.zeros((out_h, out_w), dtype=np.float64), vol.dtype)
+            return np.zeros((out_h, out_w), dtype=np.float64)
+
+        if order == 0:
+            ix_nn = np.clip(np.rint(ix_1d[x_idx_out]).astype(np.intp), 0, width_w - 1)
+            vol_x = np.ascontiguousarray(vol[:, :, ix_nn].astype(np.float64, copy=False))
+        else:
+            xc = np.clip(ix_1d[x_idx_out], 0.0, float(width_w - 1))
+            if x_idx_out.size == width_w and np.allclose(
+                xc, np.arange(width_w, dtype=np.float64), rtol=0.0, atol=1e-12
+            ):
+                vol_x = np.ascontiguousarray(vol.astype(np.float64, copy=False))
+            else:
+                x0 = np.floor(xc).astype(np.intp)
+                x1 = np.minimum(x0 + 1, width_w - 1)
+                fx = (xc - x0)[None, None, :]
+                vol_x = np.ascontiguousarray((1.0 - fx) * vol[:, :, x0] + fx * vol[:, :, x1])
+
+        n_x_in = int(x_idx_out.size)
+        iz_2d = (rot_inv[0, 0] * zp_coords[:, None] + rot_inv[0, 1] * yp_coords[None, :]) * inv_dz + center_idx[0]
+        iy_2d = (rot_inv[1, 0] * zp_coords[:, None] + rot_inv[1, 1] * yp_coords[None, :]) * inv_dy + center_idx[1]
+        in_zy = (
+            (iz_2d >= -tol)
+            & (iz_2d <= (depth_z - 1) + tol)
+            & (iy_2d >= -tol)
+            & (iy_2d <= (height_h - 1) + tol)
+        )
+        y_valid, r_valid = np.nonzero(in_zy.T)
+        out_arr = np.zeros((out_h, out_w), dtype=np.float64)
+        if y_valid.size == 0:
+            return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+        max_pairs = max(256, min(int(y_valid.size), 1_000_000 // max(n_x_in, 1)))
+        row_bounds = np.flatnonzero(np.concatenate(([True], y_valid[1:] != y_valid[:-1], [True])))
+        n_hit_rows = int(row_bounds.size) - 1
+        r_cursor = 0
+        while r_cursor < n_hit_rows:
+            r_end = r_cursor + 1
+            p0 = int(row_bounds[r_cursor])
+            while r_end < n_hit_rows and int(row_bounds[r_end + 1]) - p0 <= max_pairs:
+                r_end += 1
+            p1 = int(row_bounds[r_end])
+            rv = r_valid[p0:p1]
+            yv = y_valid[p0:p1]
+            iz_v = iz_2d[rv, yv]
+            iy_v = iy_2d[rv, yv]
+            if order == 0:
+                z_nn = np.clip(np.rint(iz_v).astype(np.intp), 0, depth_z - 1)
+                y_nn = np.clip(np.rint(iy_v).astype(np.intp), 0, height_h - 1)
+                vals = vol_x[z_nn, y_nn]
+            else:
+                zc_c = np.clip(iz_v, 0.0, float(depth_z - 1))
+                yc_c = np.clip(iy_v, 0.0, float(height_h - 1))
+                z0 = np.floor(zc_c).astype(np.intp)
+                y0 = np.floor(yc_c).astype(np.intp)
+                z1 = np.minimum(z0 + 1, depth_z - 1)
+                y1 = np.minimum(y0 + 1, height_h - 1)
+                fz = (zc_c - z0)[:, None]
+                fy = (yc_c - y0)[:, None]
+                wz0 = 1.0 - fz
+                wy0 = 1.0 - fy
+                vals = (
+                    (wz0 * wy0) * vol_x[z0, y0]
+                    + (wz0 * fy) * vol_x[z0, y1]
+                    + (fz * wy0) * vol_x[z1, y0]
+                    + (fz * fy) * vol_x[z1, y1]
+                )
+            seg_starts = row_bounds[r_cursor:r_end] - p0
+            hit_rows = y_valid[row_bounds[r_cursor:r_end]]
+            seg_counts = (row_bounds[r_cursor + 1 : r_end + 1] - row_bounds[r_cursor:r_end]).astype(np.float64)
+            if mode == "max":
+                reduced = np.maximum.reduceat(vals, seg_starts, axis=0)
+            elif mode == "min":
+                reduced = np.minimum.reduceat(vals, seg_starts, axis=0)
+            elif mode == "sum":
+                reduced = np.add.reduceat(vals, seg_starts, axis=0)
+            elif mode == "mean":
+                reduced = np.add.reduceat(vals, seg_starts, axis=0) / seg_counts[:, None]
+            else:
+                s1 = np.add.reduceat(vals, seg_starts, axis=0) / seg_counts[:, None]
+                s2 = np.add.reduceat(vals * vals, seg_starts, axis=0) / seg_counts[:, None]
+                reduced = np.sqrt(np.maximum(s2 - s1 * s1, 0.0))
+            out_arr[np.ix_(hit_rows, x_idx_out)] = reduced
+            r_cursor = r_end
+
+        return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+    # axis == "z": iz depends only on zp; (iy, ix) depends only on (yp, xp).
+    iz_1d = zp_coords * inv_dz + center_idx[0]
+    z_in = (iz_1d >= -tol) & (iz_1d <= (depth_z - 1) + tol)
+    z_vals = iz_1d[z_in]
+    out_arr = np.zeros((out_h, out_w), dtype=np.float64)
+    if z_vals.size == 0:
+        return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+    iy_2d = (rot_inv[1, 1] * yp_coords[:, None] + rot_inv[1, 2] * xp_coords[None, :]) * inv_dy + center_idx[1]
+    ix_2d = (rot_inv[2, 1] * yp_coords[:, None] + rot_inv[2, 2] * xp_coords[None, :]) * inv_dx + center_idx[2]
+    in_yx = (
+        (iy_2d >= -tol)
+        & (iy_2d <= (height_h - 1) + tol)
+        & (ix_2d >= -tol)
+        & (ix_2d <= (width_w - 1) + tol)
+    )
+    if not np.any(in_yx):
+        return _cast_to_dtype(out_arr, vol.dtype) if mode in ("max", "min") else out_arr
+
+    yv_in = iy_2d[in_yx]
+    xv_in = ix_2d[in_yx]
+    vol_f = vol.astype(np.float64, copy=False)
+    n_pix = int(yv_in.size)
+    if order == 0:
+        y_nn = np.clip(np.rint(yv_in).astype(np.intp), 0, height_h - 1)
+        x_nn = np.clip(np.rint(xv_in).astype(np.intp), 0, width_w - 1)
+    else:
+        yc_c = np.clip(yv_in, 0.0, float(height_h - 1))
+        xc_c = np.clip(xv_in, 0.0, float(width_w - 1))
+        y0 = np.floor(yc_c).astype(np.intp)
+        x0 = np.floor(xc_c).astype(np.intp)
+        y1 = np.minimum(y0 + 1, height_h - 1)
+        x1 = np.minimum(x0 + 1, width_w - 1)
+        fy = yc_c - y0
+        fx = xc_c - x0
+        w00 = (1.0 - fy) * (1.0 - fx)
+        w01 = (1.0 - fy) * fx
+        w10 = fy * (1.0 - fx)
+        w11 = fy * fx
+
+    acc_max = np.full(n_pix, -np.inf, dtype=np.float64) if mode == "max" else None
+    acc_min = np.full(n_pix, np.inf, dtype=np.float64) if mode == "min" else None
+    acc_sum = np.zeros(n_pix, dtype=np.float64) if mode in ("sum", "mean", "std") else None
+    acc_sq = np.zeros(n_pix, dtype=np.float64) if mode == "std" else None
+
+    for iz_s in z_vals:
+        if order == 0:
+            z_nn = int(np.clip(round(float(iz_s)), 0, depth_z - 1))
+            plane_v = vol_f[z_nn, y_nn, x_nn]
+        else:
+            zc_s = min(max(float(iz_s), 0.0), float(depth_z - 1))
+            z0_s = int(math.floor(zc_s))
+            z1_s = min(z0_s + 1, depth_z - 1)
+            fz_s = zc_s - z0_s
+            p0 = vol_f[z0_s]
+            v0 = w00 * p0[y0, x0] + w01 * p0[y0, x1] + w10 * p0[y1, x0] + w11 * p0[y1, x1]
+            if fz_s == 0.0 or z1_s == z0_s:
+                plane_v = v0
+            else:
+                p1 = vol_f[z1_s]
+                v1 = w00 * p1[y0, x0] + w01 * p1[y0, x1] + w10 * p1[y1, x0] + w11 * p1[y1, x1]
+                plane_v = (1.0 - fz_s) * v0 + fz_s * v1
 
         if mode == "max":
             assert acc_max is not None
-            masked = np.where(in_mask, vals, -np.inf)
-            acc_max = np.maximum(acc_max, np.max(masked, axis=0))
+            np.maximum(acc_max, plane_v, out=acc_max)
         elif mode == "min":
             assert acc_min is not None
-            masked = np.where(in_mask, vals, np.inf)
-            acc_min = np.minimum(acc_min, np.min(masked, axis=0))
+            np.minimum(acc_min, plane_v, out=acc_min)
         else:
-            masked = np.where(in_mask, vals, 0.0)
-            acc_sum += np.sum(masked, axis=0)
+            assert acc_sum is not None
+            acc_sum += plane_v
             if acc_sq is not None:
-                acc_sq += np.sum(masked * masked, axis=0)
-        acc_cnt += np.sum(in_mask, axis=0)
+                acc_sq += plane_v * plane_v
 
-    has_hit = acc_cnt > 0
+    n_hits = float(z_vals.size)
     if mode == "max":
         assert acc_max is not None
-        out = np.where(has_hit, acc_max, 0.0)
-        return _cast_to_dtype(out, vol.dtype)
+        out_arr[in_yx] = acc_max
+        return _cast_to_dtype(out_arr, vol.dtype)
     if mode == "min":
         assert acc_min is not None
-        out = np.where(has_hit, acc_min, 0.0)
-        return _cast_to_dtype(out, vol.dtype)
+        out_arr[in_yx] = acc_min
+        return _cast_to_dtype(out_arr, vol.dtype)
     if mode == "sum":
-        return acc_sum
+        assert acc_sum is not None
+        out_arr[in_yx] = acc_sum
+        return out_arr
     if mode == "mean":
-        out = np.zeros((out_h, out_w), dtype=np.float64)
-        np.divide(acc_sum, acc_cnt, out=out, where=has_hit)
-        return out
-    assert acc_sq is not None
-    mean_arr = np.zeros((out_h, out_w), dtype=np.float64)
-    np.divide(acc_sum, acc_cnt, out=mean_arr, where=has_hit)
-    mean_sq = np.zeros((out_h, out_w), dtype=np.float64)
-    np.divide(acc_sq, acc_cnt, out=mean_sq, where=has_hit)
-    var = np.maximum(mean_sq - mean_arr * mean_arr, 0.0)
-    return np.sqrt(var)
+        assert acc_sum is not None
+        out_arr[in_yx] = acc_sum / n_hits
+        return out_arr
+    assert acc_sum is not None and acc_sq is not None
+    mean_v = acc_sum / n_hits
+    mean_sq_v = acc_sq / n_hits
+    out_arr[in_yx] = np.sqrt(np.maximum(mean_sq_v - mean_v * mean_v, 0.0))
+    return out_arr
 
 
 def project_volume_3d(

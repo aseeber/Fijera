@@ -351,26 +351,9 @@ def _convolve_1d_axis(
     axis: int,
 ) -> np.ndarray:
     """Apply 1D correlation kernel along `axis` with reflect (or edge for size 1) padding."""
-    k = np.asarray(kernel, dtype=np.float64)
-    radius = (k.size - 1) // 2
-    if radius == 0:
-        return arr * float(k[0])
+    from pyfiji.ext._common import convolve_1d_axis
 
-    pad_widths = [(0, 0)] * arr.ndim
-    pad_widths[axis] = (radius, radius)
-    mode: Any = "edge" if arr.shape[axis] <= 1 else "reflect"
-    padded = np.pad(arr, pad_widths, mode=mode)
-
-    dim_len = arr.shape[axis]
-    out = np.zeros_like(arr, dtype=np.float64)
-    sl = [slice(None)] * arr.ndim
-    for offset in range(k.size):
-        weight = float(k[offset])
-        if weight == 0.0:
-            continue
-        sl[axis] = slice(offset, offset + dim_len)
-        out += weight * padded[tuple(sl)]
-    return out
+    return convolve_1d_axis(arr, kernel, axis, mode="mirror")
 
 
 def _hessian_2d_components(

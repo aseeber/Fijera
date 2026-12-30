@@ -127,6 +127,73 @@ _DOT = ord('.')
 _ASSIGN = ord('=')
 _PLUS = ord('+')
 _MINUS = ord('-')
+_STAR = ord('*')
+_SLASH = ord('/')
+_PERCENT = ord('%')
+_AMP = ord('&')
+_PIPE = ord('|')
+_CARET = ord('^')
+_BANG = ord('!')
+_TILDE = ord('~')
+
+_TOK_MASK = mc.TOK_MASK
+_TOK_SHIFT = mc.TOK_SHIFT
+_EOF = mc.EOF
+_WORD = mc.WORD
+_NUMBER = mc.NUMBER
+_STRING_CONSTANT = mc.STRING_CONSTANT
+_STRING_FUNCTION = mc.STRING_FUNCTION
+_VARIABLE_FUNCTION = mc.VARIABLE_FUNCTION
+_NUMERIC_FUNCTION = mc.NUMERIC_FUNCTION
+_ARRAY_FUNCTION = mc.ARRAY_FUNCTION
+_USER_FUNCTION = mc.USER_FUNCTION
+_PREDEFINED_FUNCTION = mc.PREDEFINED_FUNCTION
+_PLUS_PLUS = mc.PLUS_PLUS
+_MINUS_MINUS = mc.MINUS_MINUS
+_EQ = mc.EQ
+_NEQ = mc.NEQ
+_GT = mc.GT
+_GTE = mc.GTE
+_LT = mc.LT
+_LTE = mc.LTE
+_LOGICAL_AND = mc.LOGICAL_AND
+_LOGICAL_OR = mc.LOGICAL_OR
+_SHIFT_RIGHT = mc.SHIFT_RIGHT
+_SHIFT_LEFT = mc.SHIFT_LEFT
+_VAL_VALUE = variable_module.VALUE
+_VAL_ARRAY = variable_module.ARRAY
+_VAL_STRING = variable_module.STRING
+_TERM_OPS = frozenset((_STAR, _SLASH, _PERCENT, _AMP, _PIPE, _CARET, _SHIFT_RIGHT, _SHIFT_LEFT))
+_ASSIGN_OPS = frozenset((_ASSIGN, mc.PLUS_EQUAL, mc.MINUS_EQUAL, mc.MUL_EQUAL, mc.DIV_EQUAL))
+
+
+def _sync_var_maps(interp: Interpreter) -> None:
+    """Rebuild O(1) scope-aware stack indices whenever stack boundaries shift."""
+    vm: dict[int, Variable] = {}
+    lm: dict[int, Variable] = {}
+    stk = interp.stack
+    tos = interp.topOfStack
+    tog = interp.topOfGlobals
+    sol = interp.startOfLocals
+    if stk is not None and tos >= 0:
+        for i in range(tos + 1):
+            v = stk[i]
+            vm[v.symTabIndex] = v
+        if tog >= 0:
+            hi_g = tog if tog <= tos else tos
+            for i in range(hi_g + 1):
+                v = stk[i]
+                lm[v.symTabIndex] = v
+        if sol <= tos:
+            lo_l = sol if sol >= 0 else 0
+            for i in range(lo_l, tos + 1):
+                v = stk[i]
+                lm[v.symTabIndex] = v
+    interp._var_map = vm
+    interp._local_map = lm
+    interp._idx_tos = tos
+    interp._idx_sol = sol
+    interp._idx_tog = tog
 
 
 class MacroCanceled(RuntimeError):
@@ -206,6 +273,11 @@ class Interpreter:
         self.topOfStack = -1
         self.topOfGlobals = -1
         self.startOfLocals = 0
+        self._var_map: dict[int, Variable] = {}
+        self._local_map: dict[int, Variable] = {}
+        self._idx_tos = -2
+        self._idx_sol = -1
+        self._idx_tog = -2
         self.done = False
         self.pgm = None
         self.func = None
@@ -486,25 +558,30 @@ class Interpreter:
         """
         if self.done:
             return
-        self.pc += 1
-        token = self.pgm.code[self.pc]
-        self.token = token
+        pc = self.pc + 1
+        self.pc = pc
+        pgm = self.pgm
+        token = pgm.code[pc]
         if token <= 127:
+            self.token = token
             return
-        self.tokenAddress = token >> mc.TOK_SHIFT
-        self.token = token & mc.TOK_MASK
-        sym = self.pgm.table[self.tokenAddress]
+        addr = token >> _TOK_SHIFT
+        tok = token & _TOK_MASK
+        self.tokenAddress = addr
+        self.token = tok
+        sym = pgm.table[addr]
         self.tokenString = sym.str
         self.tokenValue = sym.value
-        self.done = self.token == mc.EOF
+        if tok == _EOF:
+            self.done = True
 
     def next_token(self) -> int:
         """`:248-250`."""
-        return self.pgm.code[self.pc + 1] & mc.TOK_MASK
+        return self.pgm.code[self.pc + 1] & _TOK_MASK
 
     def next_next_token(self) -> int:
         """`:252-254`."""
-        return self.pgm.code[self.pc + 2] & mc.TOK_MASK
+        return self.pgm.code[self.pc + 2] & _TOK_MASK
 
     def put_token_back(self) -> None:
         """`:256-262` — and it **un-finishes** the program when the token was EOF."""
@@ -536,12 +613,27 @@ class Interpreter:
             self.debugger.debug(self, self.debug_mode)
             if self.done:
                 return
-        if token == mc.VAR:
-            self.do_var()
-        elif token == mc.PREDEFINED_FUNCTION:
+        if token == _WORD:
+            if self.pgm.code[self.pc + 1] == _DOT:                # :295
+                self.do_string_function()
+            else:
+                self.do_assignment()
+        elif token == _LBRACE:
+            self.put_token_back()
+            self.do_block()
+            return
+        elif token == mc.IF:
+            self.do_if()
+            return
+        elif token == _PREDEFINED_FUNCTION:
             self.func.do_function(self.pgm.table[self.tokenAddress].type)
-        elif token == mc.USER_FUNCTION:
+        elif token == _USER_FUNCTION:
             self.run_user_function()
+        elif token == mc.FOR:
+            self.do_for()
+            return
+        elif token == mc.VAR:
+            self.do_var()
         elif token == mc.RETURN:
             self.do_return()
         elif token == mc.BREAK:
@@ -550,19 +642,8 @@ class Interpreter:
         elif token == mc.CONTINUE:
             if self.inLoop:
                 raise MacroException(mc.CONTINUE)
-        elif token == mc.WORD:
-            if self.pgm.code[self.pc + 1] == _DOT:                # :295
-                self.do_string_function()
-            else:
-                self.do_assignment()
-        elif token == mc.IF:
-            self.do_if()
-            return
         elif token == mc.ELSE:
             self.error("Else without if")
-            return
-        elif token == mc.FOR:
-            self.do_for()
             return
         elif token == mc.WHILE:
             self.do_while()
@@ -577,10 +658,6 @@ class Interpreter:
             self.skip_function()
             return
         elif token == _SEMI:
-            return
-        elif token == _LBRACE:
-            self.put_token_back()
-            self.do_block()
             return
         elif token in (mc.NUMBER, mc.NUMERIC_FUNCTION, mc.STRING_FUNCTION,
                        mc.STRING_CONSTANT, mc.VARIABLE_FUNCTION, _LPAREN):
@@ -807,6 +884,7 @@ class Interpreter:
                 if self.token != _COMMA:
                     break
             self.put_token_back()
+        self._idx_tos = -2
         if count != 0:
             self.error(f"{n_args} argument{'' if n_args == 1 else 's'} expected")
         self.get_right_paren()
@@ -1132,15 +1210,7 @@ class Interpreter:
             self.do_array_element_assignment()
             return
         vtype = self.get_expression_type()
-        if vtype == variable_module.STRING:
-            self.do_string_assignment()
-        elif vtype == variable_module.ARRAY:
-            self.do_array_assignment()
-        elif vtype == mc.USER_FUNCTION:
-            self.do_user_function_assignment()
-        elif vtype == mc.STRING_FUNCTION:
-            self.do_numeric_string_assignment()
-        else:
+        if vtype == _VAL_VALUE:
             self.put_token_back()
             value = self.get_assignment_expression()
             if self.evaluating:
@@ -1148,6 +1218,19 @@ class Interpreter:
                 # same correction, for the same reason. **This is the arm every `expr` case
                 # of `macro-reference.tsv` takes**, because each one is `v=<expression>`, so
                 # the committed `d` field is literally what this statement must produce.
+                self.log(java_math.double_string(value))
+        elif vtype == _VAL_STRING:
+            self.do_string_assignment()
+        elif vtype == _VAL_ARRAY:
+            self.do_array_assignment()
+        elif vtype == _USER_FUNCTION:
+            self.do_user_function_assignment()
+        elif vtype == _STRING_FUNCTION:
+            self.do_numeric_string_assignment()
+        else:
+            self.put_token_back()
+            value = self.get_assignment_expression()
+            if self.evaluating:
                 self.log(java_math.double_string(value))
 
     def get_expression_type(self) -> int:
@@ -1162,65 +1245,64 @@ class Interpreter:
         """
         right_side_token = self.pgm.code[self.pc + 2]
         tok = right_side_token & 0xFF
-        if tok == mc.STRING_CONSTANT:
-            return variable_module.STRING
-        if tok == mc.STRING_FUNCTION:
-            address = right_side_token >> mc.TOK_SHIFT
+        if tok == _WORD:
+            v = self.lookup_variable_at(right_side_token >> _TOK_SHIFT)
+            if v is None or (v._array is None and v._str is None):
+                return _VAL_VALUE
+            if v._array is None:
+                if self.is_string(self.pc + 2):
+                    return _VAL_STRING
+                return _VAL_VALUE
+            if self.pgm.code[self.pc + 3] == _DOT:
+                return _VAL_VALUE
+            if self.pgm.code[self.pc + 3] != _LBRACKET:
+                return _VAL_ARRAY
+            save_pc = self.pc
+            self.get_token()
+            self.get_token()
+            self.checkingType = True
+            index = self.get_index()
+            self.checkingType = False
+            self.pc = save_pc - 1
+            self.get_token()
+            array = v.get_array()
+            if index < 0 or index >= len(array):
+                return _VAL_VALUE
+            return array[index].get_type()
+        if tok == _NUMBER:
+            return _VAL_VALUE
+        if tok == _STRING_CONSTANT:
+            return _VAL_STRING
+        if tok == _STRING_FUNCTION:
+            address = right_side_token >> _TOK_SHIFT
             ftype = self.pgm.table[address].type
             if ftype == mc.DIALOG:
-                name = self.pgm.table[self.pgm.code[self.pc + 4] >> mc.TOK_SHIFT].str
+                name = self.pgm.table[self.pgm.code[self.pc + 4] >> _TOK_SHIFT].str
                 if name in ("getNumber", "getCheckbox"):
-                    return mc.STRING_FUNCTION
+                    return _STRING_FUNCTION
             elif ftype == mc.FILE:
-                name = self.pgm.table[self.pgm.code[self.pc + 4] >> mc.TOK_SHIFT].str
+                name = self.pgm.table[self.pgm.code[self.pc + 4] >> _TOK_SHIFT].str
                 if name in ("exists", "isDirectory", "length", "getLength",
                             "rename", "delete"):
-                    return mc.STRING_FUNCTION
+                    return _STRING_FUNCTION
             elif ftype == mc.LIST:
-                name = self.pgm.table[self.pgm.code[self.pc + 4] >> mc.TOK_SHIFT].str
+                name = self.pgm.table[self.pgm.code[self.pc + 4] >> _TOK_SHIFT].str
                 if name == "getValue":
-                    return mc.STRING_FUNCTION
+                    return _STRING_FUNCTION
             elif self.numeric_string_function(self.pc + 2):
-                return variable_module.VALUE
-            return variable_module.STRING
-        if tok == mc.ARRAY_FUNCTION:
-            return variable_module.ARRAY
-        if tok == mc.USER_FUNCTION:
-            return mc.USER_FUNCTION
-        if tok == mc.VARIABLE_FUNCTION:
+                return _VAL_VALUE
+            return _VAL_STRING
+        if tok == _ARRAY_FUNCTION:
+            return _VAL_ARRAY
+        if tok == _USER_FUNCTION:
+            return _USER_FUNCTION
+        if tok == _VARIABLE_FUNCTION:
             if self.is_string(self.pc + 2):
-                return variable_module.STRING
-            name = self.pgm.table[self.pgm.code[self.pc + 4] >> mc.TOK_SHIFT].str
+                return _VAL_STRING
+            name = self.pgm.table[self.pgm.code[self.pc + 4] >> _TOK_SHIFT].str
             if name in ("getColumn", "toArray"):
-                return variable_module.ARRAY
-        if tok != mc.WORD:
-            return variable_module.VALUE
-        v = self.lookup_variable_at(right_side_token >> mc.TOK_SHIFT)
-        if v is None:
-            return variable_module.VALUE
-        vtype = v.get_type()
-        if vtype == variable_module.VALUE:
-            return variable_module.VALUE
-        if vtype == variable_module.STRING:
-            if self.is_string(self.pc + 2):
-                return variable_module.STRING
-            return variable_module.VALUE
-        if self.pgm.code[self.pc + 3] == _DOT:
-            return variable_module.VALUE
-        if self.pgm.code[self.pc + 3] != _LBRACKET:
-            return variable_module.ARRAY
-        save_pc = self.pc
-        self.get_token()
-        self.get_token()
-        self.checkingType = True
-        index = self.get_index()
-        self.checkingType = False
-        self.pc = save_pc - 1
-        self.get_token()
-        array = v.get_array()
-        if index < 0 or index >= len(array):
-            return variable_module.VALUE
-        return array[index].get_type()
+                return _VAL_ARRAY
+        return _VAL_VALUE
 
     def do_numeric_string_assignment(self) -> None:
         """`:918-926` — `n = Dialog.getNumber()` and its five siblings."""
@@ -1461,17 +1543,17 @@ class Interpreter:
         error rather than true, and the combination is an integer `&` or `|`.
         """
         v1 = self.get_boolean_expression()
-        nxt = self.next_token()
-        if nxt not in (mc.LOGICAL_AND, mc.LOGICAL_OR):
+        nxt = self.pgm.code[self.pc + 1] & _TOK_MASK
+        if nxt != _LOGICAL_AND and nxt != _LOGICAL_OR:
             return v1
         self.check_boolean(v1)
         self.get_token()
         op = self.token
         v2 = self.get_logical_expression()
         self.check_boolean(v2)
-        if op == mc.LOGICAL_AND:
+        if op == _LOGICAL_AND:
             return float(java_math.cast_int(v1) & java_math.cast_int(v2))
-        if op == mc.LOGICAL_OR:
+        if op == _LOGICAL_OR:
             return float(java_math.cast_int(v1) | java_math.cast_int(v2))
         return v1
 
@@ -1485,34 +1567,36 @@ class Interpreter:
         """
         v1 = 0.0
         s1 = None
-        nxt = self.pgm.code[self.pc + 1]
-        tok = nxt & mc.TOK_MASK
-        if (tok in (mc.STRING_CONSTANT, mc.STRING_FUNCTION)
-                or self.is_string(self.pc + 1)):
+        code = self.pgm.code
+        nxt = code[self.pc + 1]
+        tok = nxt & _TOK_MASK
+        if (tok == _STRING_CONSTANT or tok == _STRING_FUNCTION
+                or ((tok == _WORD or (nxt & 0xFF) == _VARIABLE_FUNCTION)
+                    and self.is_string(self.pc + 1))):
             if self.numeric_string_function(self.pc + 1):
                 v1 = self.get_expression()
             else:
                 s1 = self.get_string()
         else:
             v1 = self.get_expression()
-        nxt = self.next_token()
-        if mc.EQ <= nxt <= mc.LTE:
+        nxt = code[self.pc + 1] & _TOK_MASK
+        if _EQ <= nxt <= _LTE:
             self.get_token()
             op = self.token
             if s1 is not None:
                 return self.compare_strings(s1, self.get_string(), op)
             v2 = self.get_expression()
-            if op == mc.EQ:
+            if op == _EQ:
                 v1 = 1.0 if v1 == v2 else 0.0
-            elif op == mc.NEQ:
+            elif op == _NEQ:
                 v1 = 1.0 if v1 != v2 else 0.0
-            elif op == mc.GT:
+            elif op == _GT:
                 v1 = 1.0 if v1 > v2 else 0.0
-            elif op == mc.GTE:
+            elif op == _GTE:
                 v1 = 1.0 if v1 >= v2 else 0.0
-            elif op == mc.LT:
+            elif op == _LT:
                 v1 = 1.0 if v1 < v2 else 0.0
-            elif op == mc.LTE:
+            elif op == _LTE:
                 v1 = 1.0 if v1 <= v2 else 0.0
         elif s1 is not None:
             if s1 == "true":
@@ -1547,30 +1631,31 @@ class Interpreter:
 
     def is_string(self, pc_loc: int) -> bool:
         """`:1222-1246`."""
-        from pyfiji.ij1.functions import Functions
+        code = self.pgm.code
+        tok = code[pc_loc]
+        if (tok & _TOK_MASK) == _WORD:
+            v = self.lookup_variable_at(tok >> _TOK_SHIFT)
+            if v is None or (v._array is None and v._str is None):
+                return False
+            if code[pc_loc + 1] == _LBRACKET:
+                array = v.get_array()
+                if array is not None and len(array) > 0:
+                    return array[0].get_type() == _VAL_STRING
+            if v._array is not None:
+                return False
+            if ((code[pc_loc + 1] & 0xFF) == _DOT
+                    and (code[pc_loc + 2] & 0xFF) != _STRING_FUNCTION):
+                return False
+            return True
+        if (tok & 0xFF) == _VARIABLE_FUNCTION:
+            from pyfiji.ij1.functions import Functions
 
-        tok = self.pgm.code[pc_loc]
-        if (tok & 0xFF) == mc.VARIABLE_FUNCTION:
-            address = tok >> mc.TOK_SHIFT
+            address = tok >> _TOK_SHIFT
             ftype = self.pgm.table[address].type
-            name = self.pgm.table[self.pgm.code[pc_loc + 2] >> mc.TOK_SHIFT].str
+            name = self.pgm.table[code[pc_loc + 2] >> _TOK_SHIFT].str
             if Functions.is_string_function(name, ftype):
                 return True
-        if (tok & mc.TOK_MASK) != mc.WORD:
-            return False
-        v = self.lookup_variable_at(tok >> mc.TOK_SHIFT)
-        if v is None:
-            return False
-        if self.pgm.code[pc_loc + 1] == _LBRACKET:
-            array = v.get_array()
-            if array is not None and len(array) > 0:
-                return array[0].get_type() == variable_module.STRING
-        vtype = v.get_type()
-        if (vtype == variable_module.STRING
-                and (self.pgm.code[pc_loc + 1] & 0xFF) == _DOT
-                and (self.pgm.code[pc_loc + 2] & 0xFF) != mc.STRING_FUNCTION):
-            return False
-        return vtype == variable_module.STRING
+        return False
 
     @staticmethod
     def compare_strings(s1: str, s2: str, op: int) -> float:
@@ -1602,30 +1687,32 @@ class Interpreter:
 
     def get_assignment_expression(self) -> float:
         """`:1275-1301`."""
-        tok_plus2 = self.pgm.code[self.pc + 2]
-        if ((self.pgm.code[self.pc + 1] & 0xFF) == mc.WORD
-                and tok_plus2 in (_ASSIGN, mc.PLUS_EQUAL, mc.MINUS_EQUAL,
-                                  mc.MUL_EQUAL, mc.DIV_EQUAL)):
+        code = self.pgm.code
+        tok_plus2 = code[self.pc + 2]
+        if ((code[self.pc + 1] & 0xFF) == _WORD
+                and tok_plus2 in _ASSIGN_OPS):
             self.get_token()
-            v = self.lookup_local_variable(self.tokenAddress)
             save_address = self.tokenAddress
+            v = self.lookup_local_variable(save_address)
             self.get_token()
-            value = 0.0
-            if self.token == _ASSIGN:
+            op = self.token
+            if op == _ASSIGN:
                 value = self.get_assignment_expression()
             else:
-                value = v.get_value() if v is not None else 0.0
-                if self.token == mc.PLUS_EQUAL:
+                value = (v._value if v._str is None else v.get_value()) if v is not None else 0.0
+                if op == mc.PLUS_EQUAL:
                     value += self.get_assignment_expression()
-                elif self.token == mc.MINUS_EQUAL:
+                elif op == mc.MINUS_EQUAL:
                     value -= self.get_assignment_expression()
-                elif self.token == mc.MUL_EQUAL:
+                elif op == mc.MUL_EQUAL:
                     value *= self.get_assignment_expression()
-                elif self.token == mc.DIV_EQUAL:
+                elif op == mc.DIV_EQUAL:
                     value = java_math.divide(value, self.get_assignment_expression())
             if v is None:
                 v = self.push(save_address, 0.0, None)
-            v.set_value(value)
+            v._value = value
+            v._str = None
+            v._array = None
             return value
         return self.get_logical_expression()
 
@@ -1838,8 +1925,9 @@ class Interpreter:
     def get_expression(self) -> float:
         """`:1582-1597` — `+` and `-`, left to right."""
         value = self.get_term()
+        code = self.pgm.code
         while True:
-            nxt = self.next_token()
+            nxt = code[self.pc + 1] & _TOK_MASK
             if nxt == _PLUS:
                 self.get_token()
                 value += self.get_term()
@@ -1847,8 +1935,7 @@ class Interpreter:
                 self.get_token()
                 value -= self.get_term()
             else:
-                break
-        return value
+                return value
 
     def get_term(self) -> float:
         """`:1599-1618` — `*`, `/`, `%` **and the five bitwise operators**.
@@ -1858,35 +1945,28 @@ class Interpreter:
         the five bitwise ones because each is a pair of `(int)` casts over a 32-bit result.
         """
         value = self.get_factor()
+        code = self.pgm.code
         while True:
-            nxt = self.next_token()
-            if nxt == ord('*'):
-                self.get_token()
+            nxt = code[self.pc + 1] & _TOK_MASK
+            if nxt not in _TERM_OPS:
+                return value
+            self.get_token()
+            if nxt == _STAR:
                 value *= self.get_factor()
-            elif nxt == ord('/'):
-                self.get_token()
+            elif nxt == _SLASH:
                 value = java_math.divide(value, self.get_factor())
-            elif nxt == ord('%'):
-                self.get_token()
+            elif nxt == _PERCENT:
                 value = java_math.remainder(value, self.get_factor())
-            elif nxt == ord('&'):
-                self.get_token()
+            elif nxt == _AMP:
                 value = java_math.band(value, self.get_factor())
-            elif nxt == ord('|'):
-                self.get_token()
+            elif nxt == _PIPE:
                 value = java_math.bor(value, self.get_factor())
-            elif nxt == ord('^'):
-                self.get_token()
+            elif nxt == _CARET:
                 value = java_math.bxor(value, self.get_factor())
-            elif nxt == mc.SHIFT_RIGHT:
-                self.get_token()
+            elif nxt == _SHIFT_RIGHT:
                 value = java_math.shift_right(value, self.get_factor())
-            elif nxt == mc.SHIFT_LEFT:
-                self.get_token()
+            elif nxt == _SHIFT_LEFT:
                 value = java_math.shift_left(value, self.get_factor())
-            else:
-                break
-        return value
 
     def get_factor(self) -> float:
         """`:1620-1738` — literals, variables, calls, parentheses and the four prefixes.
@@ -1896,17 +1976,62 @@ class Interpreter:
         *inner* call is what applies it (`:1694-1697`), and `checkingType` suppresses it
         when `getExpressionType` is only looking.
         """
-        value = 0.0
-        v = None
         self.get_token()
         token = self.token
-        if token == mc.NUMBER:
-            value = self.tokenValue
-        elif token == mc.STRING_CONSTANT:
-            value = _parse_double(self.tokenString)
-        elif token == mc.NUMERIC_FUNCTION:
+        if token == _WORD:
+            v = self.lookup_variable()
+            if v is None:
+                return 0.0
+            nxt = self.pgm.code[self.pc + 1] & _TOK_MASK
+            if nxt != _LBRACKET and nxt != _DOT:
+                if v._array is not None:
+                    self.get_token()
+                    self.error("'[' or '.' expected")
+                value = v._value if v._str is None else v.get_value()
+                if self.prefixValue != 0 and not self.checkingType:
+                    value += self.prefixValue
+                    v._value = value
+                    v._str = None
+                    v._array = None
+                    self.prefixValue = 0
+                if nxt == _PLUS_PLUS or nxt == _MINUS_MINUS:
+                    self.get_token()
+                    if not self.checkingType:
+                        v._value = value + (1 if self.token == _PLUS_PLUS else -1)
+                        v._str = None
+                        v._array = None
+                return value
+            if nxt == _LBRACKET:
+                v = self.get_array_element(v)
+                value = v.get_value()
+                nxt = self.pgm.code[self.pc + 1] & _TOK_MASK
+                if nxt == _DOT:
+                    value = self.run_numeric_function(v)
+                    nxt = self.pgm.code[self.pc + 1] & _TOK_MASK
+            else:
+                value = self.run_numeric_function(v)
+                nxt = self.pgm.code[self.pc + 1] & _TOK_MASK
+            if nxt == _PLUS_PLUS or nxt == _MINUS_MINUS:
+                self.get_token()
+                step = 0 if self.checkingType else 1
+                if self.token == _PLUS_PLUS:
+                    v.set_value(v.get_value() + step)
+                else:
+                    v.set_value(v.get_value() - step)
+            return value
+        if token == _NUMBER:
+            return self.tokenValue
+        value = 0.0
+        if token == _LPAREN:
+            value = self.get_logical_expression()
+            self.get_right_paren()
+        elif token == _MINUS:
+            value = -self.get_factor()
+        elif token == _NUMERIC_FUNCTION:
             value = self.func.get_function_value(self.pgm.table[self.tokenAddress].type)
-        elif token == mc.STRING_FUNCTION:
+        elif token == _STRING_CONSTANT:
+            value = _parse_double(self.tokenString)
+        elif token == _STRING_FUNCTION:
             s = self.func.get_string_function(self.pgm.table[self.tokenAddress].type)
             if self.next_token() == _DOT:
                 self.get_token()
@@ -1918,7 +2043,7 @@ class Interpreter:
                 value = float("nan")
             elif math.isnan(value):
                 self.error("Numeric value expected")
-        elif token == mc.VARIABLE_FUNCTION:
+        elif token == _VARIABLE_FUNCTION:
             v = self.func.get_variable_function(self.pgm.table[self.tokenAddress].type)
             if v is None:
                 self.error("No return value")
@@ -1926,7 +2051,7 @@ class Interpreter:
                 self.error("Numeric return value expected")
             else:
                 value = v.get_value()
-        elif token == mc.USER_FUNCTION:
+        elif token == _USER_FUNCTION:
             v = self.run_user_function()
             if v is None:
                 self.error("No return value")
@@ -1944,54 +2069,19 @@ class Interpreter:
             value = math.pi
         elif token == mc.NaN:
             value = float("nan")
-        elif token == mc.WORD:
-            v = self.lookup_variable()
-            if v is None:
-                return 0.0
-            nxt = self.next_token()
-            if nxt == _LBRACKET:
-                v = self.get_array_element(v)
-                value = v.get_value()
-                nxt = self.next_token()
-                if nxt == _DOT:
-                    value = self.run_numeric_function(v)
-                    nxt = self.next_token()
-            elif nxt == _DOT:
-                value = self.run_numeric_function(v)
-                nxt = self.next_token()
-            else:
-                if v.get_array() is not None:
-                    self.get_token()
-                    self.error("'[' or '.' expected")
-                if self.prefixValue != 0 and not self.checkingType:
-                    v.set_value(v.get_value() + self.prefixValue)
-                    self.prefixValue = 0
-                value = v.get_value()
-            if nxt in (mc.PLUS_PLUS, mc.MINUS_MINUS):
-                self.get_token()
-                step = 0 if self.checkingType else 1
-                if self.token == mc.PLUS_PLUS:
-                    v.set_value(v.get_value() + step)
-                else:
-                    v.set_value(v.get_value() - step)
-        elif token == _LPAREN:
-            value = self.get_logical_expression()
-            self.get_right_paren()
-        elif token == mc.PLUS_PLUS:
+        elif token == _PLUS_PLUS:
             self.prefixValue = 1
             value = self.get_factor()
-        elif token == mc.MINUS_MINUS:
+        elif token == _MINUS_MINUS:
             self.prefixValue = -1
             value = self.get_factor()
-        elif token == ord('!'):
+        elif token == _BANG:
             value = self.get_factor()
             if value == 0.0 or value == 1.0:
                 value = 1.0 if value == 0.0 else 0.0
             else:
                 self.error("Boolean expected")
-        elif token == _MINUS:
-            value = -self.get_factor()
-        elif token == ord('~'):
+        elif token == _TILDE:
             value = java_math.bnot(self.get_factor())
         else:
             self.error("Number or numeric function expected")
@@ -2085,17 +2175,11 @@ class Interpreter:
 
     def lookup_local_variable(self, sym_tab_address: int) -> Variable | None:
         """`:1823-1841` — locals from the top down, then globals from the bottom up."""
-        v = None
-        for i in range(self.topOfStack, self.startOfLocals - 1, -1):
-            if self.stack[i].symTabIndex == sym_tab_address:
-                v = self.stack[i]
-                break
-        if v is None:
-            for i in range(self.topOfGlobals, -1, -1):
-                if self.stack[i].symTabIndex == sym_tab_address:
-                    v = self.stack[i]
-                    break
-        return v
+        if (self._idx_tos != self.topOfStack
+                or self._idx_sol != self.startOfLocals
+                or self._idx_tog != self.topOfGlobals):
+            _sync_var_maps(self)
+        return self._local_map.get(sym_tab_address)
 
     def lookup_variable_at(self, sym_tab_address: int) -> Variable | None:
         """`lookupVariable(int)`, `:1844-1853` — the **whole** stack, top down.
@@ -2105,20 +2189,32 @@ class Interpreter:
         """
         if self.stack is None:
             return None
-        for i in range(self.topOfStack, -1, -1):
-            if self.stack[i].symTabIndex == sym_tab_address:
-                return self.stack[i]
-        return None
+        if (self._idx_tos != self.topOfStack
+                or self._idx_sol != self.startOfLocals
+                or self._idx_tog != self.topOfGlobals):
+            _sync_var_maps(self)
+        return self._var_map.get(sym_tab_address)
 
     def push_variable(self, var: Variable) -> Variable:
         """`push(Variable,Interpreter)`, `:1855-1864`."""
         if self.stack is None:
             self.stack = [None] * STACK_SIZE
-        if self.topOfStack >= STACK_SIZE - 2:
+        prev_tos = self.topOfStack
+        if prev_tos >= STACK_SIZE - 2:
             self.error("Stack overflow")
         else:
-            self.topOfStack += 1
+            self.topOfStack = prev_tos + 1
         self.stack[self.topOfStack] = var
+        if (self._idx_tos == prev_tos
+                and self._idx_sol == self.startOfLocals
+                and self._idx_tog == self.topOfGlobals):
+            addr = var.symTabIndex
+            self._var_map[addr] = var
+            if self.topOfStack >= self.startOfLocals or self.topOfStack <= self.topOfGlobals:
+                self._local_map[addr] = var
+            self._idx_tos = self.topOfStack
+        else:
+            self._idx_tos = -2
         return var
 
     def push_globals(self) -> None:
@@ -2131,17 +2227,28 @@ class Interpreter:
             self.topOfStack += 1
             self.stack[self.topOfStack] = g
         self.topOfGlobals = self.topOfStack
+        self._idx_tos = -2
 
     def push(self, sym_tab_loc: int, value: float, string: str | None) -> Variable:
         """`push(int,double,String,Interpreter)`, `:1879-1889`."""
         var = Variable(sym_tab_loc, value, string)
         if self.stack is None:
             self.stack = [None] * STACK_SIZE
-        if self.topOfStack >= STACK_SIZE - 2:
+        prev_tos = self.topOfStack
+        if prev_tos >= STACK_SIZE - 2:
             self.error("Stack overflow")
         else:
-            self.topOfStack += 1
+            self.topOfStack = prev_tos + 1
         self.stack[self.topOfStack] = var
+        if (self._idx_tos == prev_tos
+                and self._idx_sol == self.startOfLocals
+                and self._idx_tog == self.topOfGlobals):
+            self._var_map[sym_tab_loc] = var
+            if self.topOfStack >= self.startOfLocals or self.topOfStack <= self.topOfGlobals:
+                self._local_map[sym_tab_loc] = var
+            self._idx_tos = self.topOfStack
+        else:
+            self._idx_tos = -2
         return var
 
     def trim_stack(self, previous_tos: int, previous_start_of_locals: int) -> None:
@@ -2150,21 +2257,21 @@ class Interpreter:
             self.stack[i] = None
         self.topOfStack = previous_tos
         self.startOfLocals = previous_start_of_locals
+        self._idx_tos = -2
 
     def lookup_variable(self) -> Variable | None:
         """`lookupVariable()`, `:1900-1917` — the current token's variable, or `undefined`."""
-        v = None
         if self.stack is None:
             self.undefined()
-            return v
-        found = False
-        for i in range(self.topOfStack, -1, -1):
-            v = self.stack[i]
-            if v.symTabIndex == self.tokenAddress:
-                found = True
-                break
-        if not found:
+            return None
+        if (self._idx_tos != self.topOfStack
+                or self._idx_sol != self.startOfLocals
+                or self._idx_tog != self.topOfGlobals):
+            _sync_var_maps(self)
+        v = self._var_map.get(self.tokenAddress)
+        if v is None:
             self.undefined()
+            return self.stack[0] if self.topOfStack >= 0 else None
         return v
 
     def lookup_string_variable(self) -> str | None:

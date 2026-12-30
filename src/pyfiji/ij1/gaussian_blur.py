@@ -452,74 +452,83 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
     merge them: the *reason* they agree is a property of the kernel's normalisation, not of
     the code.
     """
-    length = inp.shape[1]                                           # :450
-    first = inp[:, 0:1]                                             # :451
-    last = inp[:, length - 1:length]                                # :452
+    n_lines, length = inp.shape                                     # :450
     kern, kern_sum = kernel                                         # :453, :456
     kern0 = kern[0]                                                 # :454
     k_radius = len(kern)                                            # :457
     first_part = k_radius if k_radius < length else length          # :458
 
-    i = write_from                                                  # :462
+    # L2-resident line tiling with preallocated `out=` buffers (0-ULP bit-exact float32 order).
+    tile = 32 if n_lines > 32 else n_lines
     with np.errstate(invalid="ignore", over="ignore"):
-        # --- region 1: while the sum would include pixels < 0, :463-473
-        if first_part > i:
-            result = inp[:, i:first_part] * kern0                   # :464
-            result = result + kern_sum[i:first_part] * first        # :465
-            # `:466` `i+kRadius>length` holds from `t0` on. A Java `if` never evaluates the
-            # subscript it guards, and the reversed slice covers `length-j-1` only for the
-            # pixels where it holds. Same at `:485` in region 3.
-            t0 = max(i, length - k_radius + 1)
-            if t0 < first_part:
-                result[:, t0 - i:] = (
-                    result[:, t0 - i:]
-                    + kern_sum[length - first_part:length - t0][::-1] * last)
-            v = np.empty_like(result)
-            for k in range(1, k_radius):                            # :467
-                v[:] = 0.0                                          # :468
-                l0 = i if i >= k else k                             # :469
-                if l0 < first_part:
-                    v[:, l0 - i:] += inp[:, l0 - k:first_part - k]
-                r1 = first_part if first_part <= length - k else length - k  # :470
-                if r1 > i:
-                    v[:, :r1 - i] += inp[:, i + k:r1 + k]
-                result = result + kern[k] * v                       # :471
-            out[:, i:first_part] = result                           # :473
-            i = first_part
+        for r0 in range(0, n_lines, tile):
+            r1 = r0 + tile if r0 + tile < n_lines else n_lines
+            inp_t = inp[r0:r1]
+            out_t = out[r0:r1]
+            first = inp_t[:, 0:1]                                   # :451
+            last = inp_t[:, length - 1:length]                      # :452
+            i = write_from                                          # :462
 
-        # --- region 2: only pixels within the line, the easy case, :475-481
-        i_end_inside = (length - k_radius) if (length - k_radius) < write_to else write_to
-        if i_end_inside > i:                                        # :476
-            result = inp[:, i:i_end_inside] * kern0                 # :477
-            for k in range(1, k_radius):                            # :478
-                result = result + kern[k] * (
-                    inp[:, i - k:i_end_inside - k]
-                    + inp[:, i + k:i_end_inside + k])               # :479
-            out[:, i:i_end_inside] = result                         # :480
-            i = i_end_inside
+            # --- region 1: while the sum would include pixels < 0, :463-473
+            if first_part > i:
+                result = inp_t[:, i:first_part] * kern0             # :464
+                result += kern_sum[i:first_part] * first            # :465
+                t0 = max(i, length - k_radius + 1)
+                if t0 < first_part:
+                    result[:, t0 - i:] += (
+                        kern_sum[length - first_part:length - t0][::-1] * last)
+                v = np.empty_like(result)
+                for k in range(1, k_radius):                        # :467
+                    v[:] = 0.0                                      # :468
+                    l0 = i if i >= k else k                         # :469
+                    if l0 < first_part:
+                        v[:, l0 - i:] += inp_t[:, l0 - k:first_part - k]
+                    r1_e = first_part if first_part <= length - k else length - k  # :470
+                    if r1_e > i:
+                        v[:, :r1_e - i] += inp_t[:, i + k:r1_e + k]
+                    v *= kern[k]
+                    result += v                                     # :471
+                out_t[:, i:first_part] = result                     # :473
+                i = first_part
 
-        # --- region 3: while the sum would include pixels >= length, :482-493
-        if write_to > i:
-            result = inp[:, i:write_to] * kern0                     # :483
-            h1 = write_to if write_to < k_radius else k_radius      # :484
-            if h1 > i:
-                result[:, :h1 - i] = result[:, :h1 - i] + kern_sum[i:h1] * first
-            t0 = max(i, length - k_radius)                          # :485
-            if t0 < write_to:
-                result[:, t0 - i:] = (
-                    result[:, t0 - i:]
-                    + kern_sum[length - write_to:length - t0][::-1] * last)
-            v = np.empty_like(result)
-            for k in range(1, k_radius):                            # :486
-                v[:] = 0.0                                          # :487
-                l0 = i if i >= k else k                             # :488
-                if l0 < write_to:
-                    v[:, l0 - i:] += inp[:, l0 - k:write_to - k]
-                r1 = write_to if write_to <= length - k else length - k  # :489
-                if r1 > i:
-                    v[:, :r1 - i] += inp[:, i + k:r1 + k]
-                result = result + kern[k] * v                       # :490
-            out[:, i:write_to] = result                             # :492
+            # --- region 2: only pixels within the line, the easy case, :475-481
+            i_end_inside = (length - k_radius) if (length - k_radius) < write_to else write_to
+            if i_end_inside > i:                                    # :476
+                result = inp_t[:, i:i_end_inside] * kern0           # :477
+                tmp = np.empty_like(result)
+                for k in range(1, k_radius):                        # :478
+                    np.add(
+                        inp_t[:, i - k:i_end_inside - k],
+                        inp_t[:, i + k:i_end_inside + k],
+                        out=tmp,
+                    )
+                    tmp *= kern[k]
+                    result += tmp                                   # :479
+                out_t[:, i:i_end_inside] = result                   # :480
+                i = i_end_inside
+
+            # --- region 3: while the sum would include pixels >= length, :482-493
+            if write_to > i:
+                result = inp_t[:, i:write_to] * kern0               # :483
+                h1 = write_to if write_to < k_radius else k_radius  # :484
+                if h1 > i:
+                    result[:, :h1 - i] += kern_sum[i:h1] * first
+                t0 = max(i, length - k_radius)                      # :485
+                if t0 < write_to:
+                    result[:, t0 - i:] += (
+                        kern_sum[length - write_to:length - t0][::-1] * last)
+                v = np.empty_like(result)
+                for k in range(1, k_radius):                        # :486
+                    v[:] = 0.0                                      # :487
+                    l0 = i if i >= k else k                         # :488
+                    if l0 < write_to:
+                        v[:, l0 - i:] += inp_t[:, l0 - k:write_to - k]
+                    r1_e = write_to if write_to <= length - k else length - k  # :489
+                    if r1_e > i:
+                        v[:, :r1_e - i] += inp_t[:, i + k:r1_e + k]
+                    v *= kern[k]
+                    result += v                                     # :490
+                out_t[:, i:write_to] = result                       # :492
 
 
 def downscale_lines(lines: np.ndarray, cache: np.ndarray, kernel: np.ndarray,
@@ -1087,19 +1096,39 @@ class GaussianBlur:
         if line_to > line_from:
             lines = lines_all[line_from:line_to]
             n = line_to - line_from
-            cache1 = np.zeros((n, new_length), dtype=np.float32)      # :283
-            if do_downscaling:
-                cache2 = np.zeros((n, new_length), dtype=np.float32)  # :284
-                downscale_lines(lines, cache1, downscale_kernel, reduce_by,
-                                unscaled0, length, new_length)        # :298
-                convolve_lines(cache1, cache2, gauss_kernel, 0, new_length, 1,
-                               new_length - 1)                        # :299
-                upscale_lines(cache2, lines, upscale_kernel, reduce_by, unscaled0,
-                              write_from, write_to)                   # :300
+            from pyfiji.ij1 import prefs as _prefs
+            n_threads = min(8, max(1, int(_prefs.get_threads())))
+            if not do_downscaling and n * length >= 256 * 256 and n >= n_threads * 16 and n_threads > 1:
+                import concurrent.futures
+
+                band_h = (n + n_threads - 1) // n_threads
+                bands = [(b0, min(b0 + band_h, n)) for b0 in range(0, n, band_h)]
+
+                def _blur_band(b0: int, b1: int) -> None:
+                    sub_lines = lines[b0:b1]
+                    c1 = np.zeros((b1 - b0, new_length), dtype=np.float32)
+                    c1[:, read_from:read_to] = sub_lines[:, read_from:read_to]
+                    convolve_lines(c1, sub_lines, gauss_kernel, read_from, read_to,
+                                   write_from, write_to)
+
+                with concurrent.futures.ThreadPoolExecutor(max_workers=len(bands)) as pool:
+                    futs = [pool.submit(_blur_band, b0, b1) for b0, b1 in bands]
+                    for fut in futs:
+                        fut.result()
             else:
-                cache1[:, read_from:read_to] = lines[:, read_from:read_to]   # :303-305
-                convolve_lines(cache1, lines, gauss_kernel, read_from, read_to,
-                               write_from, write_to)                  # :306
+                cache1 = np.zeros((n, new_length), dtype=np.float32)      # :283
+                if do_downscaling:
+                    cache2 = np.zeros((n, new_length), dtype=np.float32)  # :284
+                    downscale_lines(lines, cache1, downscale_kernel, reduce_by,
+                                    unscaled0, length, new_length)        # :298
+                    convolve_lines(cache1, cache2, gauss_kernel, 0, new_length, 1,
+                                   new_length - 1)                        # :299
+                    upscale_lines(cache2, lines, upscale_kernel, reduce_by, unscaled0,
+                                  write_from, write_to)                   # :300
+                else:
+                    cache1[:, read_from:read_to] = lines[:, read_from:read_to]   # :303-305
+                    convolve_lines(cache1, lines, gauss_kernel, read_from, read_to,
+                                   write_from, write_to)                  # :306
         self._show_progress(1.0)                                      # :315
         self.pass_ += 1                                               # :316
         if self.pass_ > self.n_passes:                                # :317

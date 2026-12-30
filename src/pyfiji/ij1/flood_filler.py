@@ -463,7 +463,15 @@ class FloodFiller:
         # `:146`'s `mask.setColor(255)` is the colour `_fill_mask_line` writes.
         self.stack_size = 0                                    # :147
         self._push(x, y)                                       # :148
+        pixels = self.pixels
         is_float = self.is_float
+        fill_val = np.float32(color) if is_float else color
+        mask_h, mask_w = mask.shape
+        bw = bounds[2] if len(bounds) >= 3 else mask_w
+        base_lo = max(0, bx - 1)
+        base_hi = min(width, bx + bw + 1)
+        ext_step = max(bw, 64)
+        push = self._push
         while True:                                            # :149
             x = self._popx()                                   # :150
             if x == -1:                                        # :151
@@ -471,41 +479,158 @@ class FloodFiller:
             y = self._popy()                                   # :152
             if not (0 <= x < width and 0 <= y < height):       # :153
                 continue
-            row = self.pixels[y]
-            row_cmp = row.astype(np.float64, copy=False) if is_float else row
-            if not (level1 <= float(row_cmp[x]) <= level2):    # :153
+            if not (level1 <= float(pixels[y, x]) <= level2):  # :153
                 continue
-            row_in = (row_cmp >= level1) & (row_cmp <= level2)
-            bad_left = np.flatnonzero(~row_in[:x])             # :155-156
-            x1 = int(bad_left[-1]) + 1 if bad_left.size else 0
-            bad_right = np.flatnonzero(~row_in[x + 1:])        # :157-158
-            x2 = (x + int(bad_right[0])) if bad_right.size else (width - 1)
-            _fill_mask_line(mask, x1 - bx, x2 - bx, y - by)    # :159
-            self.fill_line(x1, x2, y, color)                   # :160
+
+            # Guarded scanline window `[max(0, bx-1) : min(w, bx+bw+1)]`, widened to
+            # contain `x` and extended outward whenever a run reaches either boundary
+            # (handles 8-connected bounds-escaping fills bit-for-bit).
+            win_lo = base_lo if x > base_lo else max(0, x - 1)
+            win_hi = base_hi if x + 1 < base_hi else min(width, x + 2)
+            sub = pixels[y, win_lo:win_hi]
+            if win_hi - win_lo <= 64:
+                vals = sub.tolist()
+                rx = x - win_lo
+                i = rx - 1
+                while i >= 0 and level1 <= vals[i] <= level2:
+                    i -= 1
+                if i >= 0:
+                    x1 = win_lo + i + 1
+                elif win_lo == 0:
+                    x1 = 0
+                else:
+                    lo_end = win_lo
+                    while lo_end > 0:
+                        lo_start = max(0, lo_end - ext_step)
+                        ext = pixels[y, lo_start:lo_end]
+                        ext_cmp = ext.astype(np.float64, copy=False) if is_float else ext
+                        ext_bad = np.flatnonzero(~((ext_cmp >= level1) & (ext_cmp <= level2)))
+                        if ext_bad.size:
+                            x1 = lo_start + int(ext_bad[-1]) + 1
+                            break
+                        lo_end = lo_start
+                    else:
+                        x1 = 0
+                n_vals = len(vals)
+                j = rx + 1
+                while j < n_vals and level1 <= vals[j] <= level2:
+                    j += 1
+                if j < n_vals:
+                    x2 = win_lo + j - 1
+                elif win_hi == width:
+                    x2 = width - 1
+                else:
+                    hi_start = win_hi
+                    while hi_start < width:
+                        hi_end = min(width, hi_start + ext_step)
+                        ext = pixels[y, hi_start:hi_end]
+                        ext_cmp = ext.astype(np.float64, copy=False) if is_float else ext
+                        ext_bad = np.flatnonzero(~((ext_cmp >= level1) & (ext_cmp <= level2)))
+                        if ext_bad.size:
+                            x2 = hi_start + int(ext_bad[0]) - 1
+                            break
+                        hi_start = hi_end
+                    else:
+                        x2 = width - 1
+            else:
+                sub_cmp = sub.astype(np.float64, copy=False) if is_float else sub
+                sub_in = (sub_cmp >= level1) & (sub_cmp <= level2)
+                rx = x - win_lo
+                bad_left = np.flatnonzero(~sub_in[:rx])        # :155-156
+                if bad_left.size:
+                    x1 = win_lo + int(bad_left[-1]) + 1
+                elif win_lo == 0:
+                    x1 = 0
+                else:
+                    lo_end = win_lo
+                    while lo_end > 0:
+                        lo_start = max(0, lo_end - ext_step)
+                        ext = pixels[y, lo_start:lo_end]
+                        ext_cmp = ext.astype(np.float64, copy=False) if is_float else ext
+                        ext_bad = np.flatnonzero(~((ext_cmp >= level1) & (ext_cmp <= level2)))
+                        if ext_bad.size:
+                            x1 = lo_start + int(ext_bad[-1]) + 1
+                            break
+                        lo_end = lo_start
+                    else:
+                        x1 = 0
+                bad_right = np.flatnonzero(~sub_in[rx + 1:])   # :157-158
+                if bad_right.size:
+                    x2 = x + int(bad_right[0])
+                elif win_hi == width:
+                    x2 = width - 1
+                else:
+                    hi_start = win_hi
+                    while hi_start < width:
+                        hi_end = min(width, hi_start + ext_step)
+                        ext = pixels[y, hi_start:hi_end]
+                        ext_cmp = ext.astype(np.float64, copy=False) if is_float else ext
+                        ext_bad = np.flatnonzero(~((ext_cmp >= level1) & (ext_cmp <= level2)))
+                        if ext_bad.size:
+                            x2 = hi_start + int(ext_bad[0]) - 1
+                            break
+                        hi_start = hi_end
+                    else:
+                        x2 = width - 1
+
+            my = y - by
+            if 0 <= my < mask_h:                               # :159
+                mlo = x1 - bx
+                if mlo < 0:
+                    mlo = 0
+                mhi = x2 - bx
+                if mhi >= mask_w:
+                    mhi = mask_w - 1
+                if mlo <= mhi:
+                    mask[my, mlo:mhi + 1] = 255
+            pixels[y, x1:x2 + 1] = fill_val                    # :160
             if x1 > 0:                                         # :162
                 x1 -= 1
             if x2 < width - 1:
                 x2 += 1
+            span_len = x2 - x1 + 1
             if y > 0:                                          # :163-167
-                above = self.pixels[y - 1, x1:x2 + 1]
-                above_cmp = above.astype(np.float64, copy=False) if is_float else above
-                sub = (above_cmp >= level1) & (above_cmp <= level2)
-                if sub.any():
-                    if sub[0]:
-                        self._push(x1, y - 1)
-                    if sub.size > 1:
-                        for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
-                            self._push(x1 + idx, y - 1)
+                ny = y - 1
+                if span_len <= 64:
+                    in_run = False
+                    for idx, v in enumerate(pixels[ny, x1:x2 + 1].tolist()):
+                        if level1 <= v <= level2:
+                            if not in_run:
+                                push(x1 + idx, ny)
+                                in_run = True
+                        elif in_run:
+                            in_run = False
+                else:
+                    above = pixels[ny, x1:x2 + 1]
+                    above_cmp = above.astype(np.float64, copy=False) if is_float else above
+                    sub_n = (above_cmp >= level1) & (above_cmp <= level2)
+                    if sub_n.any():
+                        if sub_n[0]:
+                            push(x1, ny)
+                        if sub_n.size > 1:
+                            for idx in (np.flatnonzero(~sub_n[:-1] & sub_n[1:]) + 1).tolist():
+                                push(x1 + idx, ny)
             if y < height - 1:                                 # :170-174
-                below = self.pixels[y + 1, x1:x2 + 1]
-                below_cmp = below.astype(np.float64, copy=False) if is_float else below
-                sub = (below_cmp >= level1) & (below_cmp <= level2)
-                if sub.any():
-                    if sub[0]:
-                        self._push(x1, y + 1)
-                    if sub.size > 1:
-                        for idx in (np.flatnonzero(~sub[:-1] & sub[1:]) + 1).tolist():
-                            self._push(x1 + idx, y + 1)
+                ny = y + 1
+                if span_len <= 64:
+                    in_run = False
+                    for idx, v in enumerate(pixels[ny, x1:x2 + 1].tolist()):
+                        if level1 <= v <= level2:
+                            if not in_run:
+                                push(x1 + idx, ny)
+                                in_run = True
+                        elif in_run:
+                            in_run = False
+                else:
+                    below = pixels[ny, x1:x2 + 1]
+                    below_cmp = below.astype(np.float64, copy=False) if is_float else below
+                    sub_n = (below_cmp >= level1) & (below_cmp <= level2)
+                    if sub_n.any():
+                        if sub_n[0]:
+                            push(x1, ny)
+                        if sub_n.size > 1:
+                            for idx in (np.flatnonzero(~sub_n[:-1] & sub_n[1:]) + 1).tolist():
+                                push(x1 + idx, ny)
 
 
 def _fill_mask_line(mask, x1, x2, y):

@@ -1202,7 +1202,12 @@ class _PureZarrArrayWriter:
     def write_full(self, arr: np.ndarray) -> None:
         src = np.ascontiguousarray(arr, dtype=self.dtype)
         outer = self._outer_chunk_shape
-        for idx in _iter_chunk_indices(self.shape, outer):
+        indices = list(_iter_chunk_indices(self.shape, outer))
+        parents = {self._chunk_path(idx).parent for idx in indices}
+        for parent in parents:
+            parent.mkdir(parents=True, exist_ok=True)
+
+        def _write_one(idx: tuple[int, ...]) -> None:
             sl, sub_shape = _chunk_bounds(idx, self.shape, outer)
             sub = src[sl]
             if sub_shape == outer:
@@ -1210,9 +1215,19 @@ class _PureZarrArrayWriter:
             else:
                 buf = np.full(outer, self._fill_value, dtype=self.dtype)
                 buf[tuple(slice(0, d) for d in sub_shape)] = sub
-            chunk_path = self._chunk_path(idx)
-            chunk_path.parent.mkdir(parents=True, exist_ok=True)
-            chunk_path.write_bytes(self._encode_outer_chunk(buf))
+            self._chunk_path(idx).write_bytes(self._encode_outer_chunk(buf))
+
+        if len(indices) >= 8:
+            import concurrent.futures
+
+            workers = min(8, os.cpu_count() or 1, len(indices))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = [pool.submit(_write_one, idx) for idx in indices]
+                for fut in futs:
+                    fut.result()
+        else:
+            for idx in indices:
+                _write_one(idx)
 
     def __setitem__(self, key: Any, value: Any) -> None:
         if not isinstance(key, tuple):
@@ -1256,7 +1271,12 @@ class _PureZarrArrayWriter:
         if len(chunk_ranges) != len(self.shape):
             return
 
-        for idx in itertools.product(*chunk_ranges):
+        indices = list(itertools.product(*chunk_ranges))
+        parents = {self._chunk_path(idx).parent for idx in indices}
+        for parent in parents:
+            parent.mkdir(parents=True, exist_ok=True)
+
+        def _update_one(idx: tuple[int, ...]) -> None:
             c_slices, _ = _chunk_bounds(idx, self.shape, outer)
             chunk_path = self._chunk_path(idx)
             if chunk_path.is_file():
@@ -1273,8 +1293,19 @@ class _PureZarrArrayWriter:
                 local_src.append(slice(inter_start - r_start, inter_stop - r_start))
 
             buf[tuple(local_dst)] = val_arr[tuple(local_src)]
-            chunk_path.parent.mkdir(parents=True, exist_ok=True)
             chunk_path.write_bytes(self._encode_outer_chunk(buf))
+
+        if len(indices) >= 8:
+            import concurrent.futures
+
+            workers = min(8, os.cpu_count() or 1, len(indices))
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = [pool.submit(_update_one, idx) for idx in indices]
+                for fut in futs:
+                    fut.result()
+        else:
+            for idx in indices:
+                _update_one(idx)
 
 
 class _PureZarrGroup:

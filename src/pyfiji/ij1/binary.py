@@ -615,6 +615,37 @@ class Binary:
         takes it as its third argument and that module's docstring is the ruling.
         """
         height, width = pixels.shape                              # :185-186
+        if (
+            height > 0
+            and width > 0
+            and height * width >= 4096
+            and background != 127
+            and not (pixels == 127).any()
+        ):
+            import sys as _sys
+
+            _ndimage = None
+            if not ("scipy" in _sys.modules and _sys.modules["scipy"] is None):
+                _ndimage = _sys.modules.get("scipy.ndimage")
+                if _ndimage is None and "scipy.ndimage" not in _sys.modules:
+                    try:
+                        from scipy import ndimage as _ndimage
+                    except Exception:
+                        _ndimage = None
+            if _ndimage is not None:
+                bg_mask = pixels == background
+                border_seed = np.zeros_like(bg_mask)
+                border_seed[0, :] = bg_mask[0, :]
+                border_seed[-1, :] = bg_mask[-1, :]
+                border_seed[:, 0] = bg_mask[:, 0]
+                border_seed[:, -1] = bg_mask[:, -1]
+                outside = (
+                    _ndimage.binary_propagation(border_seed, mask=bg_mask)
+                    if border_seed.any()
+                    else border_seed
+                )
+                pixels[outside] = 127
+                return np.where(outside, background, foreground).astype(np.uint8)
         ff = flood_filler.FloodFiller(pixels)                     # :187
         for y in range(height):                                   # :189
             if ff.get_pixel(0, y) == background:                  # :190

@@ -62,23 +62,7 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_panel import append_rows
 from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ui import (
-    channel_arranger as channel_arranger_ui,
-    clipboard as clipboard_ui,
-    crash_log,
-    directory_chooser as directory_chooser_ui,
-    drag_and_drop as drag_and_drop_ui,
-    generic_dialog as generic_dialog_ui,
-    html_dialog as html_dialog_ui,
-    lut_editor as lut_editor_ui,
-    open_dialog as open_dialog_ui,
-    plot_window as plot_window_ui,
-    printer_qt as printer_qt_ui,
-    save_dialog as save_dialog_ui,
-    screen_grabber as screen_grabber_ui,
-    theme,
-    yes_no_cancel_dialog as yes_no_cancel_ui,
-)
+from pyfiji.ui import crash_log, theme
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -385,6 +369,17 @@ class MainWindow(QWidget):
         self._connect_marshal(self.marshal.progress, self._show_progress)
         self._connect_marshal(self.marshal.beep, self._beep)
         menus.update_menus_listener = self._check_type_row
+        from pyfiji.ui import (
+            clipboard as clipboard_ui,
+            directory_chooser as directory_chooser_ui,
+            generic_dialog as generic_dialog_ui,
+            open_dialog as open_dialog_ui,
+            printer_qt as printer_qt_ui,
+            save_dialog as save_dialog_ui,
+            screen_grabber as screen_grabber_ui,
+            yes_no_cancel_dialog as yes_no_cancel_ui,
+        )
+
         # The dialog seam, which is the only one that asks rather than tells: a
         # command calling `GenericDialog.show_dialog` blocks until the answer comes
         # back. `ui/generic_dialog` owns both ends because the reason for the hop is
@@ -623,6 +618,14 @@ class MainWindow(QWidget):
         # through `ControlPanel.new_panel` and therefore through this same seam, which is
         # the first window here that is reached from inside another window of its own class.
         control_panel.show_listener = self._open_control_panel
+        from pyfiji.ui import (
+            channel_arranger as channel_arranger_ui,
+            drag_and_drop as drag_and_drop_ui,
+            html_dialog as html_dialog_ui,
+            lut_editor as lut_editor_ui,
+            plot_window as plot_window_ui,
+        )
+
         # Wire the five additional Qt dialogs/panels thread-safely and cache the
         # GUI-thread font family list for `ij1/text.get_fonts()` (called off-thread
         # by `SimpleCommands.showFonts`).

@@ -765,6 +765,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         if new_rgb_image:                                          # :349
             min2 = 0.0                                             # :350
             max2 = 255.0                                           # :351
+        raw_stats = None
         if imp.bit_depth() in (16, 32):                            # :354
             roi = imp.roi                                          # :355
             imp.roi = None                                         # :356, deleteRoi
@@ -772,6 +773,8 @@ class ContrastAdjusterWindow(PlugInDialog):
                 stats = imp.get_raw_statistics()                   # :357
                 self.default_min = stats.min                       # :358
                 self.default_max = stats.max                       # :359
+                if (roi is None or not roi.is_area()) and not imp.calibration.calibrated() and not imp.is_threshold():
+                    raw_stats = stats
             finally:
                 imp.roi = roi                                      # :360
         else:                                                      # :361
@@ -791,7 +794,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         if self.balance:                                           # :386
             self._setup_balance_choice(imp)
         if not self.do_reset:                                      # :404
-            self._plot_histogram(imp)                              # :405
+            self._plot_histogram(imp, precomputed_stats=raw_stats)  # :405
         self.auto_threshold = 0                                    # :406
         # `:407-408`'s `IJ.setKeyUp(KeyEvent.VK_SHIFT)` clears a modifier ij1 polls at
         # `:1151`; `ij1/ij.py` has no key-state table, which is the same absence
@@ -841,7 +844,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         else:
             imp.set_display_range(minimum, maximum)                # :416
 
-    def _plot_histogram(self, imp):
+    def _plot_histogram(self, imp, precomputed_stats=None):
         """`plotHistogram(ImagePlus)`, ContrastAdjuster.java:607-637 — what the bars are."""
         from pyfiji.ij1 import image_statistics
         from pyfiji.ij1.image_plus import ImagePlus
@@ -864,7 +867,10 @@ class ContrastAdjusterWindow(PlugInDialog):
                 stats = image_statistics.stack_statistics(           # :629
                     temp, 256, 0.0, 2.0 ** value_range)
             if stats is None:                                      # :630-631
-                stats = imp.get_statistics()
+                if precomputed_stats is not None:
+                    stats = precomputed_stats
+                else:
+                    stats = imp.get_statistics()
         self.plot.set_histogram(stats, QColor(128, 128, 128))      # :633, :636
 
     def apply_theme(self, spec):

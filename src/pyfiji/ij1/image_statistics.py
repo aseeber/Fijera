@@ -822,16 +822,35 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
         indices = np.where(indices >= st.n_bins, st.n_bins - 1, indices)  # :112-113
         counts = sub[visit]
         np.add.at(st.histogram, indices, counts)                          # :114
-        for i, count in zip(bins, counts, strict=True):
-            i = int(i)
-            count = int(count)
-            if count > local_max_count:                  # :103-106
-                local_max_count = count
-                st.dmode = float(i)
-            total += count
-            value = float(i) if c_table is None else float(c_table[i])    # :108
-            acc += value * count                                          # :109
-            acc2 += (value * value) * count                               # :110
+        used_exact_int = False
+        if c_table is None and counts.size > 0:
+            total_i = int(counts.sum())
+            if total_i < (1 << 31):
+                bins_i64 = bins.astype(np.int64, copy=False)
+                cnt_i64 = counts.astype(np.int64, copy=False)
+                max_b = int(bins_i64[-1])
+                if max_b * max_b * total_i < (1 << 53):
+                    acc_i = int(np.dot(bins_i64, cnt_i64))
+                    acc2_i = int(np.dot(bins_i64 * bins_i64, cnt_i64))
+                    if acc2_i < (1 << 53):
+                        best_pos = int(np.argmax(counts))
+                        local_max_count = int(counts[best_pos])
+                        st.dmode = float(int(bins[best_pos]))
+                        total = total_i
+                        acc = float(acc_i)
+                        acc2 = float(acc2_i)
+                        used_exact_int = True
+        if not used_exact_int:
+            for i, count in zip(bins, counts, strict=True):
+                i = int(i)
+                count = int(count)
+                if count > local_max_count:                  # :103-106
+                    local_max_count = count
+                    st.dmode = float(i)
+                total += count
+                value = float(i) if c_table is None else float(c_table[i])    # :108
+                acc += value * count                                          # :109
+                acc2 += (value * value) * count                               # :110
     st.pixel_count = total
     st.long_pixel_count = total
     st.area = total * st.pw * st.ph                      # :116
@@ -942,28 +961,45 @@ def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     # `roiMin`/`roiMax` start at +/-Double.MAX_VALUE and a value outside the thresholds
     # never touches them, so an all-NaN roi leaves them there — which is a `min` above
     # `max` and, unlike the integer paths, is not a state any later line here repairs.
-    inside = (flat >= min_threshold) & (flat <= max_threshold)       # :69
-    if inside.any():
-        st.min = float(flat[inside].min())                           # :79
-        st.max = float(flat[inside].max())
-    else:
-        st.min = float(np.finfo(np.float64).max)                     # :61-62
-        st.max = -float(np.finfo(np.float64).max)
-    if st.hist_min == 0.0 and st.hist_max == 0.0:                    # :80-83
+    # Fast path when unthresholded, default histogram range, and all pixels finite:
+    # skips allocating two boolean masks and two full-array fancy-index copies.
+    unthresholded = (min_threshold == -FLOAT_MAX and max_threshold == FLOAT_MAX)
+    if (
+        unthresholded
+        and st.hist_min == 0.0
+        and st.hist_max == 0.0
+        and flat.size > 0
+        and bool(np.isfinite(flat).all())
+    ):
+        st.min = float(flat.min())
+        st.max = float(flat.max())
         st.hist_min = st.min
         st.hist_max = st.max
+        st.bin_size = (st.hist_max - st.hist_min) / st.n_bins            # :89
+        scale = _div(float(st.n_bins), st.hist_max - st.hist_min)        # :92
+        kept = flat
     else:
-        st.min = max(st.min, st.hist_min)                            # :84-87
-        st.max = min(st.max, st.hist_max)
-    st.bin_size = (st.hist_max - st.hist_min) / st.n_bins            # :89
-    scale = _div(float(st.n_bins), st.hist_max - st.hist_min)        # :92
-
-    counted = inside & (flat >= st.hist_min) & (flat <= st.hist_max)  # :101
-    kept = flat[counted]
+        inside = (flat >= min_threshold) & (flat <= max_threshold)       # :69
+        if inside.any():
+            st.min = float(flat[inside].min())                           # :79
+            st.max = float(flat[inside].max())
+        else:
+            st.min = float(np.finfo(np.float64).max)                     # :61-62
+            st.max = -float(np.finfo(np.float64).max)
+        if st.hist_min == 0.0 and st.hist_max == 0.0:                    # :80-83
+            st.hist_min = st.min
+            st.hist_max = st.max
+        else:
+            st.min = max(st.min, st.hist_min)                            # :84-87
+            st.max = min(st.max, st.hist_max)
+        st.bin_size = (st.hist_max - st.hist_min) / st.n_bins            # :89
+        scale = _div(float(st.n_bins), st.hist_max - st.hist_min)        # :92
+        counted = inside & (flat >= st.hist_min) & (flat <= st.hist_max)  # :101
+        kept = flat[counted]
     st.pixel_count = int(kept.size)                                  # :102
     st.long_pixel_count = st.pixel_count
     acc = float(kept.sum())                                          # :103
-    acc2 = float((kept * kept).sum())                                # :104
+    acc2 = float(np.dot(kept, kept))                                 # :104
     if kept.size:
         # `scale` is `+inf` on a single-valued roi and `kept - histMin` is then 0, so this
         # is `inf*0.0` — `NaN`, which `java_int` turns into 0. numpy warns where Java is
@@ -1105,6 +1141,35 @@ def _accumulate_moments(st: ImageStatistics, vals: np.ndarray,
 def _calculate_moments_byte(st: ImageStatistics, plane, rect, mask, cal,
                             min_threshold: int, max_threshold: int, c_table) -> None:
     """`ByteStatistics.calculateMoments`, `ByteStatistics.java:123-159`."""
+    from pyfiji.ij1 import image_processor
+
+    x, y, w, h = image_processor.set_roi(plane, rect)
+    if mask is None and min_threshold <= 0 and max_threshold >= 255 and w > 0 and h > 0:
+        box = np.asarray(plane.pixels[y:y + h, x:x + w], dtype=np.uint8)
+        hist = np.bincount(box.ravel(), minlength=256).astype(np.float64)
+        lut = (
+            np.asarray(c_table, dtype=np.float64)[:256]
+            if c_table is not None
+            else np.arange(256, dtype=np.float64)
+        ) + _DOUBLE_MIN_VALUE
+        lut2 = lut * lut
+        sum1 = float(np.dot(hist, lut))
+        sum2 = float(np.dot(hist, lut2))
+        sum3 = float(np.dot(hist, lut * lut2))
+        sum4 = float(np.dot(hist, lut2 * lut2))
+        xs_1d = np.arange(x, x + w, dtype=np.float64)
+        ys_1d = np.arange(y, y + h, dtype=np.float64)
+        if c_table is None:
+            col_int = box.sum(axis=0, dtype=np.int64).astype(np.float64)
+            row_int = box.sum(axis=1, dtype=np.int64).astype(np.float64)
+            xsum = float(np.dot(xs_1d, col_int + (h * _DOUBLE_MIN_VALUE)))
+            ysum = float(np.dot(ys_1d, row_int + (w * _DOUBLE_MIN_VALUE)))
+        else:
+            mapped = lut[box]
+            xsum = float(np.dot(xs_1d, mapped.sum(axis=0)))
+            ysum = float(np.dot(ys_1d, mapped.sum(axis=1)))
+        _finish_moments(st, sum1, sum2, sum3, sum4, xsum, ysum, cal)
+        return
     xs, ys, keep = _centroid_grid(plane, rect, mask)
     raw = np.asarray(plane.pixels[ys, xs], dtype=np.int64) & 0xFF
     in_band = keep & (raw >= min_threshold) & (raw <= max_threshold)

@@ -489,6 +489,10 @@ def _blur_more(p):
     return float_processor.java_int_div(total + 4, 9)             # :600
 
 
+_ISQRT_255_LUT: np.ndarray | None = None
+_ORIG_JAVA_INT = None
+
+
 def _find_edges(p):
     """`case FIND_EDGES`, ByteProcessor.java:602-607 and :711-716 — a 3x3 Sobel, clamped high.
 
@@ -507,12 +511,26 @@ def _find_edges(p):
     16-bit and 32-bit versions of this arm clamp differently again — the short one clamps at
     65535 and computes in `double` throughout, and the float one **does not clamp at all**.
     """
+    global _ISQRT_255_LUT, _ORIG_JAVA_INT
     from pyfiji.ij1 import float_processor
 
+    if _ORIG_JAVA_INT is None:
+        _ORIG_JAVA_INT = float_processor.java_int
     sum1 = p[0] + 2 * p[1] + p[2] - p[6] - 2 * p[7] - p[8]        # :603
     sum2 = p[0] + 2 * p[3] + p[6] - p[2] - 2 * p[5] - p[8]        # :604
+    sq = sum1 * sum1 + sum2 * sum2
+    if float_processor.java_int is _ORIG_JAVA_INT:
+        if isinstance(sq, np.ndarray):
+            if _ISQRT_255_LUT is None:
+                import math
+                _ISQRT_255_LUT = np.fromiter(
+                    (math.isqrt(i) for i in range(65026)), dtype=np.uint8, count=65026
+                )
+            return _ISQRT_255_LUT[np.minimum(sq, 65025)]          # :605-606 (bit-exact 0..255)
+        import math
+        return min(math.isqrt(int(sq)), 255)                      # :605-606
     total = float_processor.java_int(np.sqrt(np.asarray(
-        sum1 * sum1 + sum2 * sum2, dtype=np.float64)))            # :605
+        sq, dtype=np.float64)))                                   # :605
     return np.minimum(total, 255)                                 # :606
 
 
@@ -660,6 +678,32 @@ def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
             + pixels2[yp, xp].astype(np.int32)
         )
         pixels[ys, xs] = ((total + 4) // 9).astype(pixels.dtype)
+        return
+    if filter_type == FIND_EDGES:                             # :701-704, :711-716
+        if n <= 0:
+            return
+        height, width = pixels2.shape
+        idx = np.arange(n, dtype=np.intp)
+        xs = x + idx * xinc
+        ys = y + idx * yinc
+        xm = np.clip(xs - 1, 0, width - 1)
+        x0 = np.clip(xs, 0, width - 1)
+        xp = np.clip(xs + 1, 0, width - 1)
+        ym = np.clip(ys - 1, 0, height - 1)
+        y0 = np.clip(ys, 0, height - 1)
+        yp = np.clip(ys + 1, 0, height - 1)
+        p_edge = (
+            pixels2[ym, xm].astype(np.int32),
+            pixels2[ym, x0].astype(np.int32),
+            pixels2[ym, xp].astype(np.int32),
+            pixels2[y0, xm].astype(np.int32),
+            pixels2[y0, x0].astype(np.int32),
+            pixels2[y0, xp].astype(np.int32),
+            pixels2[yp, xm].astype(np.int32),
+            pixels2[yp, x0].astype(np.int32),
+            pixels2[yp, xp].astype(np.int32),
+        )
+        pixels[ys, xs] = _find_edges(p_edge).astype(pixels.dtype)
         return
     fg = 255 - binary_background                              # :688
     bg = binary_background                                    # :689

@@ -249,12 +249,17 @@ def _prepare_fft_kernel(
     fft_shape: tuple[int, ...],
 ) -> np.ndarray:
     """Embed `psf` into `fft_shape` with its center `(K // 2)` shifted to index `0`."""
+    from pyfiji.ext._common import scipy_fft
+
     ker = np.asarray(psf, dtype=np.float64)
     padded = np.zeros(fft_shape, dtype=np.float64)
     slices = tuple(slice(0, k) for k in ker.shape)
     padded[slices] = ker
     shifts = tuple(-(k // 2) for k in ker.shape)
     shifted = np.roll(padded, shift=shifts, axis=tuple(range(ker.ndim)))
+    sp_fft = scipy_fft()
+    if sp_fft is not None:
+        return sp_fft.rfftn(shifted, workers=-1)
     return np.fft.rfftn(shifted)
 
 
@@ -317,13 +322,24 @@ def _convolve_with_fft(
     boundary: str,
 ) -> np.ndarray:
     """Execute FFT convolution with precomputed kernel spectrum and crop to `img_shape`."""
+    from pyfiji.ext._common import scipy_fft
+
     padded = _pad_array(arr, pad_before, pad_after, boundary)
     if padded.shape != fft_shape:
         # Zero-pad remainder when wrap padding did not fill `fft_shape`
         extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape, strict=False))
         padded = np.pad(padded, extra, mode="constant", constant_values=0.0)
     axes = tuple(range(len(fft_shape)))
-    out_full = np.fft.irfftn(np.fft.rfftn(padded, axes=axes) * psf_fft, s=fft_shape, axes=axes)
+    sp_fft = scipy_fft()
+    if sp_fft is not None:
+        out_full = sp_fft.irfftn(
+            sp_fft.rfftn(padded, axes=axes, workers=-1) * psf_fft,
+            s=fft_shape,
+            axes=axes,
+            workers=-1,
+        )
+    else:
+        out_full = np.fft.irfftn(np.fft.rfftn(padded, axes=axes) * psf_fft, s=fft_shape, axes=axes)
     crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img_shape, strict=False))
     return out_full[crop]
 

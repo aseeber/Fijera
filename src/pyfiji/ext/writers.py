@@ -28,7 +28,7 @@ import tifffile
 
 from pyfiji.ext import readers
 from pyfiji.ext._common import unpack_rgb_uint8 as _unpack_rgb
-from pyfiji.ij1 import colors, composite_image, executer, macro
+from pyfiji.ij1 import colors, composite_image, macro
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (
@@ -933,6 +933,8 @@ def install(menus=None) -> None:
         cmds = menus.get_commands()
         if not isinstance(cmds, dict) or COMMAND_LABEL not in cmds:
             return
+    from pyfiji.ij1 import executer
+
     executer.DERIVED_FROM.pop(COMMAND_LABEL, None)
     executer.register(COMMAND_LABEL, OmeTiffWriter, "")
 

@@ -663,20 +663,43 @@ def gabor_filter_bank_2d(
     )
     max_rad = max(1, int(math.ceil(3.0 * max(max_sigma, max_sigma / gamma))))
 
+    from pyfiji.ext._common import scipy_fft
+
+    sp_fft = scipy_fft()
     h, w = arr.shape
     padded, top, left, fh, fw = _pad_for_fft(arr, max_rad, max_rad, "reflect")
-    img_fft = np.fft.fft2(padded)
+    img_fft = sp_fft.fft2(padded, workers=-1) if sp_fft is not None else np.fft.fft2(padded)
 
     responses = np.empty((n_ori, len(wl_list), h, w), dtype=np.complex128)
+    k_pad = np.zeros((fh, fw), dtype=np.complex128)
     for o_idx, theta in enumerate(ori_rad):
         for l_idx, lam in enumerate(wl_list):
             kernel = _complex_gabor_kernel(lam, float(theta), gamma, bw)
             kh, kw = kernel.shape
-            k_pad = np.zeros((fh, fw), dtype=np.complex128)
-            k_pad[:kh, :kw] = kernel
-            k_shifted = np.roll(k_pad, shift=(-(kh // 2), -(kw // 2)), axis=(0, 1))
-            conv = np.fft.ifft2(img_fft * np.fft.fft2(k_shifted))
+            hh = kh // 2
+            hw = kw // 2
+            # Write the 4 wrapped quadrants directly instead of np.roll over full (fh, fw).
+            k_pad[: kh - hh, : kw - hw] = kernel[hh:, hw:]
+            if hw > 0:
+                k_pad[: kh - hh, fw - hw :] = kernel[hh:, :hw]
+            if hh > 0:
+                k_pad[fh - hh :, : kw - hw] = kernel[:hh, hw:]
+                if hw > 0:
+                    k_pad[fh - hh :, fw - hw :] = kernel[:hh, :hw]
+            if sp_fft is not None:
+                k_fft = sp_fft.fft2(k_pad, workers=-1)
+                conv = sp_fft.ifft2(img_fft * k_fft, workers=-1)
+            else:
+                conv = np.fft.ifft2(img_fft * np.fft.fft2(k_pad))
             responses[o_idx, l_idx] = conv[top : top + h, left : left + w]
+            # Zero only the 4 touched corners for the next kernel.
+            k_pad[: kh - hh, : kw - hw] = 0.0
+            if hw > 0:
+                k_pad[: kh - hh, fw - hw :] = 0.0
+            if hh > 0:
+                k_pad[fh - hh :, : kw - hw] = 0.0
+                if hw > 0:
+                    k_pad[fh - hh :, fw - hw :] = 0.0
 
     mag_sq = responses.real * responses.real + responses.imag * responses.imag
     energy = np.sqrt(np.sum(mag_sq, axis=(0, 1)))
@@ -945,8 +968,11 @@ def retrieve_phase_tie(
     i0_sym = np.maximum(_mirror_neumann_expand(i_zero), min_int)
     fh, fw = rhs_sym.shape
 
+    from pyfiji.ext._common import scipy_fft
+
+    sp_fft = scipy_fft()
     ky = 2.0 * math.pi * np.fft.fftfreq(fh, d=px_um)[:, None]
-    kx = 2.0 * math.pi * np.fft.fftfreq(fw, d=px_um)[None, :]
+    kx = 2.0 * math.pi * np.fft.rfftfreq(fw, d=px_um)[None, :]
     k2 = ky * ky + kx * kx
 
     k_ref = 2.0 * math.pi / (float(min(h, w)) * px_um)
@@ -958,17 +984,26 @@ def retrieve_phase_tie(
     inv_lap[nonzero] = -k2[nonzero] / denom[nonzero]
     inv_lap[0, 0] = 0.0
 
-    # First Poisson solve: nabla^2(psi) = rhs
-    psi_hat = np.fft.fft2(rhs_sym) * inv_lap
-    grad_y_psi = np.fft.ifft2(1j * ky * psi_hat).real
-    grad_x_psi = np.fft.ifft2(1j * kx * psi_hat).real
+    # First Poisson solve: nabla^2(psi) = rhs using half-spectrum rfft2/irfft2.
+    if sp_fft is not None:
+        psi_hat = sp_fft.rfft2(rhs_sym, workers=-1) * inv_lap
+        grad_y_psi = sp_fft.irfft2(1j * ky * psi_hat, s=(fh, fw), workers=-1)
+        grad_x_psi = sp_fft.irfft2(1j * kx * psi_hat, s=(fh, fw), workers=-1)
+        qy = grad_y_psi / i0_sym
+        qx = grad_x_psi / i0_sym
+        div_hat = (
+            1j * ky * sp_fft.rfft2(qy, workers=-1)
+            + 1j * kx * sp_fft.rfft2(qx, workers=-1)
+        )
+        phi_sym = sp_fft.irfft2(div_hat * inv_lap, s=(fh, fw), workers=-1)
+    else:
+        psi_hat = np.fft.rfft2(rhs_sym) * inv_lap
+        grad_y_psi = np.fft.irfft2(1j * ky * psi_hat, s=(fh, fw))
+        grad_x_psi = np.fft.irfft2(1j * kx * psi_hat, s=(fh, fw))
+        qy = grad_y_psi / i0_sym
+        qx = grad_x_psi / i0_sym
+        div_hat = 1j * ky * np.fft.rfft2(qy) + 1j * kx * np.fft.rfft2(qx)
+        phi_sym = np.fft.irfft2(div_hat * inv_lap, s=(fh, fw))
 
-    # Divide flux by in-focus intensity and take divergence
-    qy = grad_y_psi / i0_sym
-    qx = grad_x_psi / i0_sym
-    div_hat = 1j * ky * np.fft.fft2(qy) + 1j * kx * np.fft.fft2(qx)
-
-    # Second Poisson solve: nabla^2(phi) = div(I_0^{-1} nabla(psi))
-    phi_sym = np.fft.ifft2(div_hat * inv_lap).real
     phi = phi_sym[:h, :w]
     return np.asarray(phi - np.mean(phi), dtype=np.float64)

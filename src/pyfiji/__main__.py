@@ -61,16 +61,12 @@ unambiguous `--ijpath=DIR` or `--ijpath DIR`; ij1 takes the value as the next ar
 and blanks it (`:745`) so its own macro-file scan does not then try to open the path
 as a macro, which is a problem `argparse` does not have.
 """
-import argparse
 import contextlib
-import difflib
-import importlib.metadata
 import importlib.util
 import io
 import json
 import os
 import pathlib
-import platform
 import re
 import sys
 import time
@@ -142,6 +138,8 @@ _CONVERT_FORMAT_ALIASES: dict[str, str] = {
 
 def _dist_version(name: str) -> str | None:
     """Return installed distribution version via `importlib.metadata`, or `None`."""
+    import importlib.metadata
+
     try:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
@@ -230,6 +228,8 @@ def _discover_directory_plugins(
 
 def _discover_entry_point_plugins() -> list[dict[str, str]]:
     """Discover `fijera.plugins` / `pyfiji.plugins` entry points without loading them."""
+    import importlib.metadata
+
     raw = importlib.metadata.entry_points()
     items: list[dict[str, str]] = []
     seen: set[tuple[object, str, str]] = set()
@@ -254,6 +254,8 @@ def collect_info(
     ijpath: str | None = None, *, theme_override: str | None = None, no_prefs: bool = False
 ) -> dict[str, Any]:
     """Collect display-free environment, codec, format, and plugin diagnostics."""
+    import platform
+
     from pyfiji import __version__
     from pyfiji.ext import readers
     from pyfiji.ui import crash_log, theme
@@ -492,6 +494,8 @@ def _format_cli_macro_diagnostics(
         or "undefined" in low
         or "not found" in low
     ):
+        import difflib
+
         suggestions: list[str] = []
         for token in quoted:
             matches = difflib.get_close_matches(token, cmd_list, n=3, cutoff=0.55)
@@ -1334,6 +1338,13 @@ def _run_pipeline_cli(args, *, prog: str = "pyfiji"):
 def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     from pyfiji import __version__
 
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    if len(raw_argv) == 1 and raw_argv[0] in ("-V", "--version"):
+        print(f"{brand} {__version__}")
+        return 0
+
+    import argparse
+
     ap = argparse.ArgumentParser(
         prog=prog,
         description=f"{brand} — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.")
@@ -1904,7 +1915,6 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         try:
             from PySide6.QtWidgets import QApplication
 
-            from pyfiji import ext
             from pyfiji.ij1 import imagej
             from pyfiji.ui.main_window import MainWindow
         except ImportError as exc:
@@ -1934,7 +1944,6 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         crash_log.install(app=app, show_dialog=True, enable_faulthandler=True)
         try:
             win = MainWindow()
-            ext.install(None)
             open_targets: list[str] = []
             if args.open:
                 open_targets.append(args.open)

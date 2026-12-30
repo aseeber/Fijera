@@ -1076,6 +1076,29 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         # RGB48. It is now read (`rgb48_channels`), and there is no second type ADR 0012's
         # reader has to stop on the header alone — `_image_type` refuses on the array's
         # own dtype and shape, which is where the remaining gaps are.
+        if (
+            silent_mode
+            and n > 1
+            and IJ.progress_listener is None
+            and not IJ.escape_pressed()
+            and tf.series
+            and len(tf.series) == 1
+        ):
+            s0 = tf.series[0]
+            p0 = pages[0]
+            comp0 = int(p0.compression)
+            if (
+                s0.ndim >= 3
+                and s0.shape[0] == n
+                and s0.shape[1:] == p0.shape
+                and s0.dtype == p0.dtype
+                and comp0 != TIFF_LZW
+                and all(int(pg.compression) == comp0 for pg in pages)
+            ):
+                refuse_compression(comp0, 1)
+                arr = s0.asarray()
+                IJ.show_progress(1.0)
+                return list(arr), header
         for i, page in enumerate(pages):
             if not silent_mode:
                 IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849

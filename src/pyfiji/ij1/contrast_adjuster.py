@@ -226,9 +226,14 @@ def to_int(value):
     them to `0` and `Integer.MAX_VALUE`; Python raises `ValueError` and `OverflowError`.
     A port that raised would be refusing an image ij1 opens a window on.
     """
-    from pyfiji.ij1.float_processor import java_int
-
-    return int(java_int([float(value)])[0])
+    f = float(value)
+    if f != f:  # NaN -> 0 (JLS 5.1.3)
+        return 0
+    if f >= 2147483647.0:
+        return 2147483647
+    if f <= -2147483648.0:
+        return -2147483648
+    return int(f)
 
 
 def divide(numerator, denominator):

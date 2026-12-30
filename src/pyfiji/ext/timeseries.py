@@ -1539,6 +1539,66 @@ def deconvolve_calcium_ar1(
             return denoised[0], s_curr[0]
         return denoised, s_curr
 
+    if nonneg_flag and n_iter >= 200:
+        # Exact O(N * T) OASIS active-set Pool Adjacent Violators solver for
+        #   min_{s >= 0} 0.5 * ||H s - y||_2^2 + lam * sum(s)
+        # where c = H s satisfies c[0] = s[0] >= 0, c[t] = g * c[t-1] + s[t] >= g * c[t-1].
+        # Shifting y_tilde[0..T-2] = y - lam * (1 - g), y_tilde[T-1] = y - lam absorbs the
+        # L1 penalty identically into the quadratic objective 0.5 * ||c - y_tilde||_2^2.
+        n_rois = arr2d.shape[0]
+        denoised = np.empty((n_rois, n_t), dtype=np.float64)
+        s_out = np.empty((n_rois, n_t), dtype=np.float64)
+        g_pows = np.power(g_val, np.arange(n_t + 1, dtype=np.float64))
+        g2_pows = g_pows * g_pows
+        mu_inner = lam_val * (1.0 - g_val)
+
+        for r_idx in range(n_rois):
+            y_row = arr2d[r_idx]
+            y_tilde = y_row - mu_inner
+            y_tilde[-1] = y_row[-1] - lam_val
+            yt_list = y_tilde.tolist()
+            # Pools: [num, weight, start_t, length, val]
+            pools: list[list[Any]] = []
+            for t_i in range(n_t):
+                num_i = yt_list[t_i]
+                v_i = num_i if t_i > 0 else (num_i if num_i > 0.0 else 0.0)
+                pools.append([num_i, 1.0, t_i, 1, v_i])
+                while len(pools) >= 2:
+                    p_prev = pools[-2]
+                    p_cur = pools[-1]
+                    l_prev = p_prev[3]
+                    if p_cur[4] < p_prev[4] * g_pows[l_prev]:
+                        gp = float(g_pows[l_prev])
+                        g2p = float(g2_pows[l_prev])
+                        new_num = p_prev[0] + gp * p_cur[0]
+                        new_w = p_prev[1] + g2p * p_cur[1]
+                        new_v = new_num / new_w
+                        if p_prev[2] == 0 and new_v < 0.0:
+                            new_v = 0.0
+                        p_prev[0] = new_num
+                        p_prev[1] = new_w
+                        p_prev[3] = l_prev + p_cur[3]
+                        p_prev[4] = new_v
+                        pools.pop()
+                    else:
+                        break
+
+            c_row = denoised[r_idx]
+            s_row = s_out[r_idx]
+            s_row[:] = 0.0
+            prev_c_end = 0.0
+            for _num, _w, t0, length, v_pool in pools:
+                c_row[t0 : t0 + length] = v_pool * g_pows[:length]
+                if t0 == 0:
+                    s_row[0] = v_pool
+                else:
+                    s_row[t0] = max(0.0, v_pool - g_val * prev_c_end)
+                prev_c_end = v_pool * float(g_pows[length - 1])
+
+        if was_1d:
+            return denoised[0], s_out[0]
+        return denoised, s_out
+
     # Vectorized AR(1) operator: dense BLAS Gram matrix for moderate T (<= 1024),
     # exact padded FFT convolution for long traces (T > 1024).
     _fwd_final: Any

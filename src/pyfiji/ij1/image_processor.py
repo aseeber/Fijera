@@ -1838,16 +1838,72 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
     if plane.width < 4 or plane.height < 4 or edge.all():
         return get_bilinear_interpolated_pixel(plane, xs, ys, background)
     values = _gather_samples(plane)
+    out_shape = np.broadcast(xs, ys).shape
+    if low == 0 and np.asarray(xs).shape == out_shape and np.asarray(ys).shape == out_shape:
+        # Branch-specialized direct-distance evaluation ONLY on interior (`~edge`) pixels.
+        # Uses exact direct differences `xs - (u0 - 1)`, `xs - u0`, `(u0 + 1) - xs`,
+        # `(u0 + 2) - xs` (0 IEEE-754 bit diffs vs `_cubic_array(xs - u)`).
+        interior = ~edge
+        xs_i = xs[interior]
+        ys_i = ys[interior]
+        u0_i = u0[interior]
+        v0_i = v0[interior]
+        a = CUBIC_A
+        c1a = -a + 2.0
+        c1b = a - 3.0
+        a5 = 5.0 * a
+        a8 = 8.0 * a
+        a4 = 4.0 * a
+        with np.errstate(invalid="ignore"):
+            # x cubic weights: d0, d3 in [1, 2]; d1, d2 in [0, 1]
+            d0 = xs_i - (u0_i - 1)
+            d1 = xs_i - u0_i
+            d2 = (u0_i + 1) - xs_i
+            d3 = (u0_i + 2) - xs_i
+            cx0 = -a * d0 * d0 * d0 + a5 * d0 * d0 - a8 * d0 + a4
+            cx1 = d1 * d1 * (d1 * c1a + c1b) + 1.0
+            cx2 = d2 * d2 * (d2 * c1a + c1b) + 1.0
+            cx3 = -a * d3 * d3 * d3 + a5 * d3 * d3 - a8 * d3 + a4
+            # y cubic weights: dy0, dy3 in [1, 2]; dy1, dy2 in [0, 1]
+            dy0 = ys_i - (v0_i - 1)
+            dy1 = ys_i - v0_i
+            dy2 = (v0_i + 1) - ys_i
+            dy3 = (v0_i + 2) - ys_i
+            cy = (
+                -a * dy0 * dy0 * dy0 + a5 * dy0 * dy0 - a8 * dy0 + a4,
+                dy1 * dy1 * (dy1 * c1a + c1b) + 1.0,
+                dy2 * dy2 * (dy2 * c1a + c1b) + 1.0,
+                -a * dy3 * dy3 * dy3 + a5 * dy3 * dy3 - a8 * dy3 + a4,
+            )
+            u_m1 = u0_i - 1
+            u_p1 = u0_i + 1
+            u_p2 = u0_i + 2
+            q_i = np.zeros_like(xs_i, dtype=np.float64)
+            p_buf = np.empty_like(q_i)
+            t_buf = np.empty_like(q_i)
+            for j in range(4):
+                v = v0_i - 1 + j
+                np.multiply(values[v, u_m1], cx0, out=p_buf)
+                np.multiply(values[v, u0_i], cx1, out=t_buf)
+                p_buf += t_buf
+                np.multiply(values[v, u_p1], cx2, out=t_buf)
+                p_buf += t_buf
+                np.multiply(values[v, u_p2], cx3, out=t_buf)
+                p_buf += t_buf
+                p_buf *= cy[j]
+                q_i += p_buf
+        if not edge.any():
+            return q_i.reshape(out_shape)
+        res = np.empty(out_shape, dtype=np.float64)
+        res[interior] = q_i
+        res[edge] = get_bilinear_interpolated_pixel(plane, xs[edge], ys[edge], background)
+        return res
+
     # Where `edge` is true ij1 has already returned and these indices are never formed; the
     # clip keeps the gather in bounds so the whole window can be read at once and thrown away.
     u0_safe = np.clip(u0, 1, max(plane.width - 3, 1))
     v0_safe = np.clip(v0, 1, max(plane.height - 3, 1))
-    q = np.zeros(np.broadcast(xs, ys).shape, dtype=np.float64)  # :2037
-    # `inf * 0.0` is where a NaN is **minted** rather than copied: `cubic` is exactly zero
-    # outside its support, so a specimen carrying an infinity produces one on every window
-    # that reaches past it — which ij1 does too, silently. The warning is numpy's.
-    # `cubic(x0 - u)` depends on `i` alone, so the four x-weights are formed once instead of
-    # once per row — the same values, summed in the same order.
+    q = np.zeros(out_shape, dtype=np.float64)                   # :2037
     us = [u0_safe - 1 + i for i in range(4)]                    # :2042
     with np.errstate(invalid="ignore"):
         cx = [_cubic_array(xs - u) for u in us]                 # :2043

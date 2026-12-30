@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import auto_thresholder, executer, image_processor, image_stack, macro, undo
+from pyfiji.ij1 import auto_thresholder, image_processor, image_stack, macro, undo
 from pyfiji.ij1.generic_dialog import GenericDialog, is_match
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
@@ -319,5 +319,7 @@ def install(menus=None) -> None:
         cmds = menus.get_commands()
         if not isinstance(cmds, dict) or "Auto Threshold" not in cmds:
             return
+    from pyfiji.ij1 import executer
+
     executer.DERIVED_FROM.pop("Auto Threshold", None)
     executer.register("Auto Threshold", AutoThreshold, "")

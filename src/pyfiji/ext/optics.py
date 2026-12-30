@@ -1095,19 +1095,37 @@ def deconvolve_hyperstack(
     return out_imp
 
 
-def _compute_z_gains(vol: np.ndarray, method: str, reference_slice: int) -> np.ndarray:
-    """Compute per-slice multiplicative gain factors for a `(Z, H, W)` volume."""
-    n_z = vol.shape[0]
+def _slice_level(sl: np.ndarray, method: str) -> float:
+    """Compute per-slice scalar summary level (mean or median over finite pixels)."""
+    if sl.size == 0:
+        return 0.0
+    is_int = np.issubdtype(sl.dtype, np.integer) or np.issubdtype(sl.dtype, np.bool_)
+    if method == "median":
+        if sl.dtype == np.uint8 or sl.dtype == np.uint16:
+            hist = np.bincount(sl.ravel())
+            cdf = np.cumsum(hist)
+            n = int(sl.size)
+            v1 = int(np.searchsorted(cdf, (n - 1) // 2 + 1))
+            v2 = int(np.searchsorted(cdf, n // 2 + 1))
+            return 0.5 * float(v1 + v2)
+        if is_int or bool(np.isfinite(sl).all()):
+            return float(np.median(sl))
+        finite = sl[np.isfinite(sl)]
+        return float(np.median(finite)) if finite.size > 0 else 0.0
+    # "mean", "linear", "exponential" all summarize slice level by mean.
+    if is_int:
+        return float(np.mean(sl, dtype=np.float64))
+    if bool(np.isfinite(sl).all()):
+        return float(np.mean(sl, dtype=np.float64))
+    finite = sl[np.isfinite(sl)]
+    return float(np.mean(finite, dtype=np.float64)) if finite.size > 0 else 0.0
+
+
+def _gains_from_levels(levels: np.ndarray, method: str, reference_slice: int) -> np.ndarray:
+    """Compute per-slice multiplicative gain factors from 1D per-slice `levels`."""
+    n_z = int(levels.shape[0])
     if n_z <= 1:
         return np.ones(n_z, dtype=np.float64)
-
-    stat_fn: Any = np.median if method == "median" else np.mean
-
-    levels = np.empty(n_z, dtype=np.float64)
-    for z in range(n_z):
-        sl = vol[z]
-        finite = sl[np.isfinite(sl)]
-        levels[z] = float(stat_fn(finite)) if finite.size > 0 else 0.0
 
     z_idx = np.arange(n_z, dtype=np.float64)
 
@@ -1156,6 +1174,70 @@ def _compute_z_gains(vol: np.ndarray, method: str, reference_slice: int) -> np.n
     return np.clip(gains, 1e-3, 1e3)
 
 
+def _compute_z_gains(vol: np.ndarray, method: str, reference_slice: int) -> np.ndarray:
+    """Compute per-slice multiplicative gain factors for a `(Z, H, W)` volume."""
+    n_z = vol.shape[0]
+    if n_z <= 1:
+        return np.ones(n_z, dtype=np.float64)
+    levels = np.empty(n_z, dtype=np.float64)
+    for z in range(n_z):
+        levels[z] = _slice_level(vol[z], method)
+    return _gains_from_levels(levels, method, reference_slice)
+
+
+def _stream_apply_z_gains(
+    get_slice: Any,
+    out_vol: np.ndarray,
+    gains: np.ndarray,
+    out_dtype: np.dtype[Any],
+) -> None:
+    """Apply `gains` slice-by-slice into `out_vol` using a single reusable float32/float64 buffer."""
+    n_z = int(gains.shape[0])
+    if n_z == 0:
+        return
+    # Use float32 streaming for <=16-bit integer / float32 volumes to avoid full-volume float64 copies;
+    # retain float64 streaming for float64 and >=32-bit integer dtypes where precision exceeds 24 bits.
+    use_f32 = out_dtype in (
+        np.dtype(np.uint8),
+        np.dtype(np.uint16),
+        np.dtype(np.int8),
+        np.dtype(np.int16),
+        np.dtype(np.float32),
+        np.dtype(np.bool_),
+    )
+    work_dtype = np.float32 if use_f32 else np.float64
+    is_int = np.issubdtype(out_dtype, np.integer)
+    is_bool = out_dtype == np.dtype(bool)
+    if is_int:
+        info = np.iinfo(out_dtype)
+        lo = float(info.min)
+        hi = float(info.max)
+        if int(hi) > info.max:
+            hi = math.nextafter(hi, 0.0)
+    else:
+        lo = 0.0
+        hi = 0.0
+
+    slice_shape = out_vol.shape[1:]
+    buf = np.empty(slice_shape, dtype=work_dtype)
+    for z in range(n_z):
+        sl = get_slice(z)
+        g = float(gains[z])
+        if g == 1.0:
+            np.copyto(out_vol[z], sl, casting="unsafe")
+            continue
+        np.copyto(buf, sl, casting="unsafe")
+        buf *= work_dtype(g)
+        if is_int:
+            np.rint(buf, out=buf)
+            np.clip(buf, work_dtype(lo), work_dtype(hi), out=buf)
+            np.copyto(out_vol[z], buf, casting="unsafe")
+        elif is_bool:
+            out_vol[z] = buf >= work_dtype(0.5)
+        else:
+            np.copyto(out_vol[z], buf, casting="unsafe")
+
+
 def correct_z_attenuation(
     imp: ImagePlus | np.ndarray,
     *,
@@ -1183,25 +1265,44 @@ def correct_z_attenuation(
         for t in range(n_t):
             for c in range(n_c):
                 if not is_rgb:
-                    vol = np.stack(
-                        [np.asarray(imp.planes.plane(t, z, c), dtype=np.float64) for z in range(n_z)],
-                        axis=0,
-                    )
-                    gains = _compute_z_gains(vol, method_norm, ref_z)
-                    corr = vol * gains[:, None, None]
-                    out_arr[t, :, c] = deconvolution._cast_to_dtype(corr, out_dtype)
-                else:
-                    rgb_vol = np.stack(
-                        [deconvolution._unpack_rgb_planes(imp.planes.plane(t, z, c)).astype(np.float64) for z in range(n_z)],
-                        axis=0,
-                    )
-                    luma = 0.299 * rgb_vol[..., 0] + 0.587 * rgb_vol[..., 1] + 0.114 * rgb_vol[..., 2]
-                    gains = _compute_z_gains(luma, method_norm, ref_z)
-                    corr_rgb = deconvolution._cast_to_dtype(
-                        rgb_vol * gains[:, None, None, None], np.dtype(np.uint8)
-                    )
+                    levels = np.empty(n_z, dtype=np.float64)
                     for z in range(n_z):
-                        out_arr[t, z, c] = color_processor.pack_rgb(corr_rgb[z])
+                        levels[z] = _slice_level(imp.planes.plane(t, z, c), method_norm)
+                    gains = _gains_from_levels(levels, method_norm, ref_z)
+                    _stream_apply_z_gains(
+                        lambda z, _t=t, _c=c: imp.planes.plane(_t, z, _c),
+                        out_arr[t, :, c],
+                        gains,
+                        out_dtype,
+                    )
+                else:
+                    levels = np.empty(n_z, dtype=np.float64)
+                    luma_buf = np.empty((h, w), dtype=np.float32)
+                    rgb_buf = np.empty((h, w, 3), dtype=np.float32)
+                    for z in range(n_z):
+                        rgb_z = deconvolution._unpack_rgb_planes(imp.planes.plane(t, z, c))
+                        np.copyto(rgb_buf, rgb_z, casting="unsafe")
+                        np.multiply(rgb_buf[..., 0], np.float32(0.299), out=luma_buf)
+                        luma_buf += rgb_buf[..., 1] * np.float32(0.587)
+                        luma_buf += rgb_buf[..., 2] * np.float32(0.114)
+                        levels[z] = _slice_level(luma_buf, method_norm)
+                    gains = _gains_from_levels(levels, method_norm, ref_z)
+                    u8_buf = np.empty((h, w, 3), dtype=np.uint8)
+                    for z in range(n_z):
+                        g = float(gains[z])
+                        if g == 1.0:
+                            out_arr[t, z, c] = (
+                                np.asarray(imp.planes.plane(t, z, c), dtype=np.uint32)
+                                | np.uint32(0xFF000000)
+                            )
+                            continue
+                        rgb_z = deconvolution._unpack_rgb_planes(imp.planes.plane(t, z, c))
+                        np.copyto(rgb_buf, rgb_z, casting="unsafe")
+                        rgb_buf *= np.float32(g)
+                        np.rint(rgb_buf, out=rgb_buf)
+                        np.clip(rgb_buf, np.float32(0.0), np.float32(255.0), out=rgb_buf)
+                        np.copyto(u8_buf, rgb_buf, casting="unsafe")
+                        out_arr[t, z, c] = color_processor.pack_rgb(u8_buf)
 
         title = f"ZCorrected_{imp.title}" if imp.title else "ZCorrected"
         out_imp = ImagePlus(title, ArrayPlanes(out_arr), image_type=imp.image_type)
@@ -1218,20 +1319,21 @@ def correct_z_attenuation(
     if ref_z < 0 or ref_z >= n_z:
         raise IndexError(f"reference_slice {ref_z} out of range for nZ={n_z}")
 
-    arr_f = arr.astype(np.float64, copy=False)
+    out_dtype = np.dtype(arr.dtype)
+    out = np.empty(arr.shape, dtype=out_dtype)
     if arr.ndim == 3:
-        gains = _compute_z_gains(arr_f, method_norm, ref_z)
-        out_f = arr_f * gains[:, None, None]
+        gains = _compute_z_gains(arr, method_norm, ref_z)
+        _stream_apply_z_gains(lambda z: arr[z], out, gains, out_dtype)
     elif arr.ndim == 4:
-        out_f = np.empty_like(arr_f)
         for t in range(arr.shape[0]):
-            gains = _compute_z_gains(arr_f[t], method_norm, ref_z)
-            out_f[t] = arr_f[t] * gains[:, None, None]
+            sub = arr[t]
+            gains = _compute_z_gains(sub, method_norm, ref_z)
+            _stream_apply_z_gains(lambda z, _s=sub: _s[z], out[t], gains, out_dtype)
     else:
-        out_f = np.empty_like(arr_f)
         for t in range(arr.shape[0]):
             for c in range(arr.shape[2]):
-                gains = _compute_z_gains(arr_f[t, :, c], method_norm, ref_z)
-                out_f[t, :, c] = arr_f[t, :, c] * gains[:, None, None]
+                sub = arr[t, :, c]
+                gains = _compute_z_gains(sub, method_norm, ref_z)
+                _stream_apply_z_gains(lambda z, _s=sub: _s[z], out[t, :, c], gains, out_dtype)
 
-    return deconvolution._cast_to_dtype(out_f, arr.dtype)
+    return out

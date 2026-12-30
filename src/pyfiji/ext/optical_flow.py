@@ -152,20 +152,9 @@ def _gaussian_kernel_1d(sigma: float, radius: int | None = None) -> np.ndarray:
 
 def _convolve_1d_reflect(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
     """Convolve a 2D `float64` array along `axis` with reflection boundary padding."""
-    r = kernel.size // 2
-    n = arr.shape[axis]
-    idx = _reflect_indices(np.arange(-r, n + r, dtype=np.intp), n)
-    padded = np.take(arr, idx, axis=axis)
-    out = np.zeros_like(arr, dtype=np.float64)
-    if axis == 0:
-        for offset, weight in enumerate(kernel):
-            if weight != 0.0:
-                out += float(weight) * padded[offset : offset + n, :]
-    else:
-        for offset, weight in enumerate(kernel):
-            if weight != 0.0:
-                out += float(weight) * padded[:, offset : offset + n]
-    return out
+    from pyfiji.ext._common import convolve_1d_axis
+
+    return convolve_1d_axis(arr, kernel, axis, mode="mirror")
 
 
 def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
@@ -838,51 +827,64 @@ def piv_flow(
     f1_pad = np.pad(f1, rad, mode="edge") if rad > 0 else f1
     span = 2 * rad + 1
 
-    for iy, y0 in enumerate(y_starts):
-        for ix, x0 in enumerate(x_starts):
-            with np.errstate(invalid="ignore", over="ignore"):
-                w0 = f0[y0 : y0 + bsize, x0 : x0 + bsize]
-                mean0 = float(np.sum(weights * w0)) / w_sum
-                dw0 = w0 - mean0
-                e0 = float(np.sum(weights * dw0 * dw0))
-                if e0 <= 1e-12:
-                    continue
+    # Batched sliding-window FFT correlation per grid row (eliminates ny*nx per-patch FFT calls).
+    w0_all = np.lib.stride_tricks.sliding_window_view(f0, (bsize, bsize))[::step, ::step]
+    s_all = np.lib.stride_tricks.sliding_window_view(f1_pad, (fft_n, fft_n))[::step, ::step]
+    w_b = weights[None, :, :]
+    spec_w_b = spec_w_conj[None, :, :]
 
-                kern = weights * dw0
-                s_patch = f1_pad[y0 : y0 + fft_n, x0 : x0 + fft_n]
+    for iy in range(ny):
+        with np.errstate(invalid="ignore", over="ignore"):
+            w0_row = w0_all[iy]  # (nx, bsize, bsize)
+            mean0 = np.sum(w_b * w0_row, axis=(1, 2)) / w_sum
+            dw0 = w0_row - mean0[:, None, None]
+            e0 = np.sum(w_b * dw0 * dw0, axis=(1, 2))
+            active_ix = np.flatnonzero(e0 > 1e-12)
+            if active_ix.size == 0:
+                continue
 
-                spec_k_conj = np.conj(np.fft.rfft2(kern, s=(fft_n, fft_n)))
-                spec_s1 = np.fft.rfft2(s_patch, s=(fft_n, fft_n))
-                spec_s2 = np.fft.rfft2(s_patch * s_patch, s=(fft_n, fft_n))
+            kerns = w_b * dw0[active_ix]
+            s_patches = s_all[iy, active_ix]
+            e0_act = e0[active_ix]
 
-                num = np.fft.irfft2(spec_s1 * spec_k_conj, s=(fft_n, fft_n))[:span, :span]
-                sum_s1 = np.fft.irfft2(spec_s1 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
-                sum_s2 = np.fft.irfft2(spec_s2 * spec_w_conj, s=(fft_n, fft_n))[:span, :span]
+            spec_k_conj = np.conj(np.fft.rfft2(kerns, s=(fft_n, fft_n), axes=(-2, -1)))
+            spec_s1 = np.fft.rfft2(s_patches, s=(fft_n, fft_n), axes=(-2, -1))
+            spec_s2 = np.fft.rfft2(s_patches * s_patches, s=(fft_n, fft_n), axes=(-2, -1))
 
-                e1 = np.maximum(0.0, sum_s2 - (sum_s1 * sum_s1) / w_sum)
-                denom = np.sqrt(e0 * e1)
-                if not np.any(denom > 1e-12):
-                    continue
-                sub_cc = np.divide(
-                    num,
-                    denom,
-                    out=np.zeros_like(num, dtype=np.float64),
-                    where=denom > 1e-12,
-                )
+            num = np.fft.irfft2(spec_s1 * spec_k_conj, s=(fft_n, fft_n), axes=(-2, -1))[:, :span, :span]
+            sum_s1 = np.fft.irfft2(spec_s1 * spec_w_b, s=(fft_n, fft_n), axes=(-2, -1))[:, :span, :span]
+            sum_s2 = np.fft.irfft2(spec_s2 * spec_w_b, s=(fft_n, fft_n), axes=(-2, -1))[:, :span, :span]
 
-            py, px = np.unravel_index(int(np.argmax(sub_cc)), sub_cc.shape)
+            e1 = np.maximum(0.0, sum_s2 - (sum_s1 * sum_s1) / w_sum)
+            denom = np.sqrt(e0_act[:, None, None] * e1)
+            sub_ccs = np.divide(
+                num,
+                denom,
+                out=np.zeros_like(num, dtype=np.float64),
+                where=denom > 1e-12,
+            )
+            has_valid = np.any(denom > 1e-12, axis=(1, 2))
+
+        flat_idx = np.argmax(sub_ccs.reshape(active_ix.size, -1), axis=1)
+        pys, pxs = np.unravel_index(flat_idx, (span, span))
+        for k_i, ix in enumerate(active_ix.tolist()):
+            if not has_valid[k_i]:
+                continue
+            py = int(pys[k_i])
+            px = int(pxs[k_i])
+            sub_cc = sub_ccs[k_i]
             peak_corr = float(sub_cc[py, px])
-            dy = float(int(py) - rad)
-            dx = float(int(px) - rad)
+            dy = float(py - rad)
+            dx = float(px - rad)
 
             if upsample:
-                if 0 < py < sub_cc.shape[0] - 1:
+                if 0 < py < span - 1:
                     dy += _parabolic_peak_1d(
                         float(sub_cc[py - 1, px]),
                         peak_corr,
                         float(sub_cc[py + 1, px]),
                     )
-                if 0 < px < sub_cc.shape[1] - 1:
+                if 0 < px < span - 1:
                     dx += _parabolic_peak_1d(
                         float(sub_cc[py, px - 1]),
                         peak_corr,

@@ -22,8 +22,12 @@ from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "cast_to_dtype",
+    "convolve_1d_axis",
     "copy_image_metadata",
+    "scipy_csgraph",
+    "scipy_fft",
     "scipy_ndimage",
+    "scipy_spatial",
     "unpack_rgb_float",
     "unpack_rgb_luminance",
     "unpack_rgb_uint8",
@@ -32,19 +36,153 @@ __all__ = [
 ]
 
 
-def scipy_ndimage() -> Any | None:
-    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
+def _lazy_scipy_submodule(subname: str) -> Any | None:
+    """Lazily load `scipy.<subname>` when available, respecting test `sys.modules` blocks."""
     if "scipy" in sys.modules and sys.modules["scipy"] is None:
         return None
-    cached = sys.modules.get("scipy.ndimage")
+    full = f"scipy.{subname}"
+    cached = sys.modules.get(full)
     if cached is not None:
         return cached
-    if "scipy.ndimage" in sys.modules:
+    if full in sys.modules:
         return None
     try:
-        return importlib.import_module("scipy.ndimage")
+        return importlib.import_module(full)
     except Exception:
         return None
+
+
+def scipy_ndimage() -> Any | None:
+    """Lazily load `scipy.ndimage` when available, returning `None` otherwise."""
+    return _lazy_scipy_submodule("ndimage")
+
+
+def scipy_fft() -> Any | None:
+    """Lazily load `scipy.fft` when available, returning `None` otherwise."""
+    return _lazy_scipy_submodule("fft")
+
+
+def scipy_spatial() -> Any | None:
+    """Lazily load `scipy.spatial` when available, returning `None` otherwise."""
+    return _lazy_scipy_submodule("spatial")
+
+
+def scipy_csgraph() -> Any | None:
+    """Lazily load `scipy.sparse.csgraph` when available, returning `None` otherwise."""
+    return _lazy_scipy_submodule("sparse.csgraph")
+
+
+def _mirror_pad_indices(length: int, pad_left: int, pad_right: int | None = None) -> np.ndarray:
+    """Symmetric mirror indices (`d c b | a b c d | c b a`), matching SciPy `mode='mirror'`."""
+    pr = pad_left if pad_right is None else pad_right
+    if length <= 1:
+        return np.zeros(length + pad_left + pr, dtype=np.intp)
+    idx: np.ndarray = np.arange(-pad_left, length + pr, dtype=np.intp)
+    period = 2 * (length - 1)
+    idx = np.mod(idx, period)
+    return np.where(idx >= length, period - idx, idx)
+
+
+def convolve_1d_axis(
+    arr: np.ndarray,
+    kernel: np.ndarray,
+    axis: int,
+    *,
+    mode: str = "mirror",
+) -> np.ndarray:
+    """Apply 1D correlation kernel along `axis` with symmetric/antisymmetric folding.
+
+    Supports ``mode="mirror"`` (``d c b | a b c d | c b a``, matching NumPy ``reflect``
+    and SciPy ``mirror``) and ``mode="nearest"`` (edge replication, matching NumPy
+    ``edge`` and SciPy ``nearest``). Uses ``scipy.ndimage.correlate1d`` when available
+    and otherwise runs an allocation-free folded ``out=`` pure-NumPy pass.
+    """
+    k = np.asarray(kernel, dtype=np.float64).ravel()
+    klen = int(k.size)
+    arr_f = np.asarray(arr, dtype=np.float64)
+    if klen == 0:
+        return np.zeros_like(arr_f, dtype=np.float64)
+    if klen == 1:
+        with np.errstate(invalid="ignore", over="ignore"):
+            return arr_f * float(k[0])
+
+    ax = axis % arr_f.ndim
+    n = arr_f.shape[ax]
+    if n == 0:
+        return np.empty_like(arr_f, dtype=np.float64)
+
+    if arr_f.size >= 4096:
+        ndimage = scipy_ndimage()
+        if ndimage is not None:
+            sp_mode = "nearest" if (mode == "nearest" or n <= 1) else "mirror"
+            with np.errstate(invalid="ignore", over="ignore"):
+                return np.asarray(
+                    ndimage.correlate1d(arr_f, k, axis=ax, mode=sp_mode, output=np.float64),
+                    dtype=np.float64,
+                )
+
+    pad_left = klen // 2
+    pad_right = klen - 1 - pad_left
+    if mode == "nearest" or n <= 1:
+        pad_widths = [(0, 0)] * arr_f.ndim
+        pad_widths[ax] = (pad_left, pad_right)
+        padded = np.pad(arr_f, pad_widths, mode="edge")
+    else:
+        idx = _mirror_pad_indices(n, pad_left, pad_right)
+        padded = np.take(arr_f, idx, axis=ax)
+
+    out = np.empty(arr_f.shape, dtype=np.float64)
+    tmp = np.empty(arr_f.shape, dtype=np.float64)
+    sl_a: list[slice] = [slice(None)] * arr_f.ndim
+    sl_b: list[slice] = [slice(None)] * arr_f.ndim
+
+    rad = (klen - 1) // 2
+    is_odd = (klen & 1) == 1
+    symmetric = is_odd and bool(np.allclose(k, k[::-1], rtol=0.0, atol=1e-15))
+    antisym = (
+        not symmetric
+        and is_odd
+        and bool(np.allclose(k, -k[::-1], rtol=0.0, atol=1e-15))
+    )
+
+    with np.errstate(invalid="ignore", over="ignore"):
+        if symmetric or antisym:
+            c_w = float(k[rad])
+            if c_w == 0.0:
+                out.fill(0.0)
+            else:
+                sl_a[ax] = slice(rad, rad + n)
+                np.multiply(padded[tuple(sl_a)], c_w, out=out)
+            if symmetric:
+                for d in range(1, rad + 1):
+                    w = float(k[rad + d])
+                    if w == 0.0:
+                        continue
+                    sl_a[ax] = slice(rad - d, rad - d + n)
+                    sl_b[ax] = slice(rad + d, rad + d + n)
+                    np.add(padded[tuple(sl_a)], padded[tuple(sl_b)], out=tmp)
+                    tmp *= w
+                    out += tmp
+            else:
+                for d in range(1, rad + 1):
+                    w = float(k[rad + d])
+                    if w == 0.0:
+                        continue
+                    sl_a[ax] = slice(rad + d, rad + d + n)
+                    sl_b[ax] = slice(rad - d, rad - d + n)
+                    np.subtract(padded[tuple(sl_a)], padded[tuple(sl_b)], out=tmp)
+                    tmp *= w
+                    out += tmp
+        else:
+            out.fill(0.0)
+            for offset in range(klen):
+                w = float(k[offset])
+                if w == 0.0:
+                    continue
+                sl_a[ax] = slice(offset, offset + n)
+                np.multiply(padded[tuple(sl_a)], w, out=tmp)
+                out += tmp
+    return out
 
 
 def unpack_rgb_uint8(arr: np.ndarray) -> np.ndarray:

@@ -474,71 +474,178 @@ def colocalize_by_label(
     and channel sums/means for every positive label ID without per-cell Python pixel loops.
     """
     lbl = _to_label_nd(labels, "labels")
-    arr1 = _to_signal_nd(ch1, lbl.shape, "ch1")
-    arr2 = _to_signal_nd(ch2, lbl.shape, "ch2")
     t1 = _require_non_bool_float(threshold1, "threshold1")
     t2 = _require_non_bool_float(threshold2, "threshold2")
 
+    # Validate ch1/ch2 shapes without eagerly copying entire background into float64 when ndarray.
+    def _extract_fg_signal(
+        img: ImagePlus | np.ndarray, fg_mask: np.ndarray | None, name: str
+    ) -> tuple[np.ndarray, bool]:
+        if isinstance(img, ImagePlus):
+            arr = _to_signal_nd(img, lbl.shape, name)
+            return (arr[fg_mask] if fg_mask is not None else np.empty(0, dtype=np.float64)), False
+        raw = np.asarray(img)
+        if raw.shape != lbl.shape:
+            raise ValueError(
+                f"{name} shape {raw.shape} does not match labels shape {lbl.shape}"
+            )
+        is_int = np.issubdtype(raw.dtype, np.integer) or np.issubdtype(raw.dtype, np.bool_)
+        if fg_mask is None:
+            if not (is_int or np.issubdtype(raw.dtype, np.floating)):
+                np.asarray(raw, dtype=np.float64)
+            return np.empty(0, dtype=np.float64), is_int
+        return np.ascontiguousarray(raw[fg_mask], dtype=np.float64), is_int
+
     fg = lbl > 0
     if not np.any(fg):
+        # Still validate ch1/ch2 shapes/types consistently.
+        _extract_fg_signal(ch1, None, "ch1")
+        _extract_fg_signal(ch2, None, "ch2")
         return []
 
     l_fg = lbl[fg]
-    x = arr1[fg]
-    y = arr2[fg]
-    unique_labels, inv = np.unique(l_fg, return_inverse=True)
-    n_obj = int(unique_labels.size)
+    x, x_is_int = _extract_fg_signal(ch1, fg, "ch1")
+    y, y_is_int = _extract_fg_signal(ch2, fg, "ch2")
 
-    counts = np.bincount(inv, minlength=n_obj)
-    finite_x = np.isfinite(x)
-    finite_y = np.isfinite(y)
-    obj_finite_x = np.bincount(inv, weights=(~finite_x).astype(np.intp), minlength=n_obj) == 0
-    obj_finite_y = np.bincount(inv, weights=(~finite_y).astype(np.intp), minlength=n_obj) == 0
-    obj_both_finite = obj_finite_x & obj_finite_y
+    # O(N) direct label binning when label IDs are reasonably compact (avoids O(N log N) unique).
+    max_lbl = int(l_fg.max())
+    if max_lbl <= max(65536, 4 * l_fg.size):
+        counts_raw = np.bincount(l_fg, minlength=max_lbl + 1)
+        unique_labels = np.flatnonzero(counts_raw)
+        if unique_labels.size == max_lbl and unique_labels[0] == 1:
+            # Contiguous 1..N labels: shift by -1 for zero-gap bin indices.
+            inv = l_fg - 1
+            n_obj = max_lbl
+            counts = counts_raw[1:]
+        else:
+            remap = np.empty(max_lbl + 1, dtype=np.intp)
+            remap[unique_labels] = np.arange(unique_labels.size, dtype=np.intp)
+            inv = remap[l_fg]
+            n_obj = int(unique_labels.size)
+            counts = counts_raw[unique_labels]
+    else:
+        unique_labels, inv = np.unique(l_fg, return_inverse=True)
+        n_obj = int(unique_labels.size)
+        counts = np.bincount(inv, minlength=n_obj)
 
-    x_fin = np.where(obj_finite_x[inv], x, 0.0)
-    y_fin = np.where(obj_finite_y[inv], y, 0.0)
-    sum_x = np.bincount(inv, weights=x_fin, minlength=n_obj)
-    sum_y = np.bincount(inv, weights=y_fin, minlength=n_obj)
-    mean_x = sum_x / counts
-    mean_y = sum_y / counts
+    all_fin_x = x_is_int or bool(np.isfinite(x).all())
+    all_fin_y = y_is_int or bool(np.isfinite(y).all())
 
-    # Scale per object by max(|value|) before centering/squaring to prevent float64
-    # overflow on huge inputs (e.g. 1e300) and invalid subtract on inf/NaN objects.
-    x_clean = np.where(obj_both_finite[inv], x, 0.0)
-    y_clean = np.where(obj_both_finite[inv], y, 0.0)
-    max_ax = np.zeros(n_obj, dtype=np.float64)
-    max_ay = np.zeros(n_obj, dtype=np.float64)
-    np.maximum.at(max_ax, inv, np.abs(x_clean))
-    np.maximum.at(max_ay, inv, np.abs(y_clean))
-    sx_scale = np.where(max_ax > 0.0, max_ax, 1.0)
-    sy_scale = np.where(max_ay > 0.0, max_ay, 1.0)
+    use_direct = False
+    if all_fin_x and all_fin_y:
+        # Direct unscaled sums are overflow- and underflow-free only when every non-zero
+        # value (across all objects, not merely the global max) lies within [1e-100, 1e100].
+        if x_is_int:
+            max_ax_all = float(max(abs(float(x.min())), abs(float(x.max()))))
+            x_ok = max_ax_all == 0.0 or max_ax_all <= 1e100
+        else:
+            ax_abs = np.abs(x)
+            max_ax_all = float(ax_abs.max())
+            x_ok = max_ax_all == 0.0 or (
+                1e-100 <= max_ax_all <= 1e100
+                and not bool(np.any((ax_abs > 0.0) & (ax_abs < 1e-100)))
+            )
+        if x_ok:
+            if y_is_int:
+                max_ay_all = float(max(abs(float(y.min())), abs(float(y.max()))))
+                y_ok = max_ay_all == 0.0 or max_ay_all <= 1e100
+            else:
+                ay_abs = np.abs(y)
+                max_ay_all = float(ay_abs.max())
+                y_ok = max_ay_all == 0.0 or (
+                    1e-100 <= max_ay_all <= 1e100
+                    and not bool(np.any((ay_abs > 0.0) & (ay_abs < 1e-100)))
+                )
+            use_direct = y_ok
 
-    xs = x_clean / sx_scale[inv]
-    ys = y_clean / sy_scale[inv]
-    mean_xs = np.bincount(inv, weights=xs, minlength=n_obj) / counts
-    mean_ys = np.bincount(inv, weights=ys, minlength=n_obj) / counts
-    dx = xs - mean_xs[inv]
-    dy = ys - mean_ys[inv]
+    if use_direct:
+        obj_finite_x = np.ones(n_obj, dtype=bool)
+        obj_finite_y = np.ones(n_obj, dtype=bool)
+        sum_x = np.bincount(inv, weights=x, minlength=n_obj)
+        sum_y = np.bincount(inv, weights=y, minlength=n_obj)
+        mean_x = sum_x / counts
+        mean_y = sum_y / counts
 
-    sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
-    syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
-    sxy = np.bincount(inv, weights=dx * dy, minlength=n_obj)
-    pos_pdm = np.bincount(inv, weights=((dx * dy) > 0.0).astype(np.float64), minlength=n_obj)
-    dx_nz = np.bincount(inv, weights=(dx != 0.0).astype(np.float64), minlength=n_obj)
-    dy_nz = np.bincount(inv, weights=(dy != 0.0).astype(np.float64), minlength=n_obj)
+        dx = x - mean_x[inv]
+        dy = y - mean_y[inv]
+        dxy = dx * dy
+        sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
+        syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
+        sxy = np.bincount(inv, weights=dxy, minlength=n_obj)
+        pos_pdm = np.bincount(inv[dxy > 0.0], minlength=n_obj)
+        dx_nz = np.bincount(inv[dx != 0.0], minlength=n_obj)
+        dy_nz = np.bincount(inv[dy != 0.0], minlength=n_obj)
 
-    pos1 = x_fin > 0.0
-    pos2 = y_fin > 0.0
-    x_pos = np.where(pos1, x_fin / sx_scale[inv], 0.0)
-    y_pos = np.where(pos2, y_fin / sy_scale[inv], 0.0)
+        x_nonneg = float(x.min()) >= 0.0
+        y_nonneg = float(y.min()) >= 0.0
+        pos1 = x > 0.0
+        pos2 = y > 0.0
+        denom1 = sum_x if x_nonneg else np.bincount(inv[pos1], weights=x[pos1], minlength=n_obj)
+        denom2 = sum_y if y_nonneg else np.bincount(inv[pos2], weights=y[pos2], minlength=n_obj)
+        both_pos = pos1 & pos2
+        inv_both = inv[both_pos]
+        m1_num = np.bincount(inv_both, weights=x[both_pos], minlength=n_obj)
+        m2_num = np.bincount(inv_both, weights=y[both_pos], minlength=n_obj)
+        if t2 == 0.0:
+            tm1_num = m1_num
+        else:
+            m_t2 = pos1 & (y > t2)
+            tm1_num = np.bincount(inv[m_t2], weights=x[m_t2], minlength=n_obj)
+        if t1 == 0.0:
+            tm2_num = m2_num
+        else:
+            m_t1 = pos2 & (x > t1)
+            tm2_num = np.bincount(inv[m_t1], weights=y[m_t1], minlength=n_obj)
+    else:
+        finite_x = np.isfinite(x)
+        finite_y = np.isfinite(y)
+        obj_finite_x = np.bincount(inv, weights=(~finite_x).astype(np.intp), minlength=n_obj) == 0
+        obj_finite_y = np.bincount(inv, weights=(~finite_y).astype(np.intp), minlength=n_obj) == 0
+        obj_both_finite = obj_finite_x & obj_finite_y
 
-    denom1 = np.bincount(inv, weights=x_pos, minlength=n_obj)
-    denom2 = np.bincount(inv, weights=y_pos, minlength=n_obj)
-    m1_num = np.bincount(inv, weights=np.where(pos1 & pos2, x_fin / sx_scale[inv], 0.0), minlength=n_obj)
-    m2_num = np.bincount(inv, weights=np.where(pos1 & pos2, y_fin / sy_scale[inv], 0.0), minlength=n_obj)
-    tm1_num = np.bincount(inv, weights=np.where(pos1 & (y_fin > t2), x_fin / sx_scale[inv], 0.0), minlength=n_obj)
-    tm2_num = np.bincount(inv, weights=np.where(pos2 & (x_fin > t1), y_fin / sy_scale[inv], 0.0), minlength=n_obj)
+        x_fin = np.where(obj_finite_x[inv], x, 0.0)
+        y_fin = np.where(obj_finite_y[inv], y, 0.0)
+        sum_x = np.bincount(inv, weights=x_fin, minlength=n_obj)
+        sum_y = np.bincount(inv, weights=y_fin, minlength=n_obj)
+        mean_x = sum_x / counts
+        mean_y = sum_y / counts
+
+        # Scale per object by max(|value|) before centering/squaring to prevent float64
+        # overflow on huge inputs (e.g. 1e300) and invalid subtract on inf/NaN objects.
+        x_clean = np.where(obj_both_finite[inv], x, 0.0)
+        y_clean = np.where(obj_both_finite[inv], y, 0.0)
+        max_ax = np.zeros(n_obj, dtype=np.float64)
+        max_ay = np.zeros(n_obj, dtype=np.float64)
+        np.maximum.at(max_ax, inv, np.abs(x_clean))
+        np.maximum.at(max_ay, inv, np.abs(y_clean))
+        sx_scale = np.where(max_ax > 0.0, max_ax, 1.0)
+        sy_scale = np.where(max_ay > 0.0, max_ay, 1.0)
+
+        xs = x_clean / sx_scale[inv]
+        ys = y_clean / sy_scale[inv]
+        mean_xs = np.bincount(inv, weights=xs, minlength=n_obj) / counts
+        mean_ys = np.bincount(inv, weights=ys, minlength=n_obj) / counts
+        dx = xs - mean_xs[inv]
+        dy = ys - mean_ys[inv]
+
+        sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
+        syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
+        sxy = np.bincount(inv, weights=dx * dy, minlength=n_obj)
+        pos_pdm = np.bincount(inv, weights=((dx * dy) > 0.0).astype(np.float64), minlength=n_obj)
+        dx_nz = np.bincount(inv, weights=(dx != 0.0).astype(np.float64), minlength=n_obj)
+        dy_nz = np.bincount(inv, weights=(dy != 0.0).astype(np.float64), minlength=n_obj)
+
+        pos1 = x_fin > 0.0
+        pos2 = y_fin > 0.0
+        x_pos = np.where(pos1, x_fin / sx_scale[inv], 0.0)
+        y_pos = np.where(pos2, y_fin / sy_scale[inv], 0.0)
+
+        denom1 = np.bincount(inv, weights=x_pos, minlength=n_obj)
+        denom2 = np.bincount(inv, weights=y_pos, minlength=n_obj)
+        m1_num = np.bincount(inv, weights=np.where(pos1 & pos2, x_fin / sx_scale[inv], 0.0), minlength=n_obj)
+        m2_num = np.bincount(inv, weights=np.where(pos1 & pos2, y_fin / sy_scale[inv], 0.0), minlength=n_obj)
+        tm1_num = np.bincount(inv, weights=np.where(pos1 & (y_fin > t2), x_fin / sx_scale[inv], 0.0), minlength=n_obj)
+        tm2_num = np.bincount(inv, weights=np.where(pos2 & (x_fin > t1), y_fin / sy_scale[inv], 0.0), minlength=n_obj)
 
     rows: list[dict[str, Any]] = []
     for idx in range(n_obj):
@@ -1163,48 +1270,112 @@ def _subtract_background_plane(
     raise ValueError(f"Unsupported background_method {method!r}; expected {_VALID_BG_METHODS}")
 
 
+def _convex_hull_area_from_extremes(
+    n_pix: int,
+    xs_col: list[int],
+    y_mins: list[int],
+    y_maxs: list[int],
+) -> float:
+    """Monotone-chain convex hull area from sorted column `(x, y_min, y_max)` extremes."""
+    if n_pix <= 2 or len(xs_col) <= 1:
+        return float(n_pix)
+
+    lower: list[tuple[int, int]] = []
+    for x, y in zip(xs_col, y_mins, strict=True):
+        while len(lower) >= 2:
+            o0, o1 = lower[-2]
+            a0, a1 = lower[-1]
+            if (a1 - o1) * (y - o0) - (a0 - o0) * (x - o1) <= 0:
+                lower.pop()
+            else:
+                break
+        lower.append((y, x))
+
+    upper: list[tuple[int, int]] = []
+    for i in range(len(xs_col) - 1, -1, -1):
+        x = xs_col[i]
+        y = y_maxs[i]
+        while len(upper) >= 2:
+            o0, o1 = upper[-2]
+            a0, a1 = upper[-1]
+            if (a1 - o1) * (y - o0) - (a0 - o0) * (x - o1) <= 0:
+                upper.pop()
+            else:
+                break
+        upper.append((y, x))
+
+    if lower[-1] == upper[0]:
+        hull = lower[:-1] + upper
+    else:
+        hull = lower + upper
+    if len(hull) > 1 and hull[-1] == hull[0]:
+        hull.pop()
+
+    m = len(hull)
+    if m < 3:
+        return float(n_pix)
+
+    shoelace2 = 0.0
+    perim = 0.0
+    y0, x0 = hull[-1]
+    for y1, x1 in hull:
+        shoelace2 += float(x0 * y1 - y0 * x1)
+        perim += math.hypot(float(x1 - x0), float(y1 - y0))
+        y0, x0 = y1, x1
+    return max(float(n_pix), 0.5 * abs(shoelace2) + 0.5 * perim)
+
+
 def _convex_hull_area_2d(pts: np.ndarray) -> float:
     """Compute 2D convex hull area of integer pixel centers (padded by 0.5 px square approximation)."""
     n = int(pts.shape[0])
     if n <= 2:
         return float(n)
-    # Monotone chain convex hull on unique sorted (x, y) coordinates.
+    # Reduce to per-column (y_min, y_max) extremes so interior pixels never enter the hull loop.
     order = np.lexsort((pts[:, 0], pts[:, 1]))
-    sorted_pts = pts[order].tolist()
-
-    def _cross(o: list[float], a: list[float], b: list[float]) -> float:
-        return (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1])
-
-    lower: list[list[float]] = []
-    for p in sorted_pts:
-        while len(lower) >= 2 and _cross(lower[-2], lower[-1], p) <= 0.0:
-            lower.pop()
-        lower.append(p)
-
-    upper: list[list[float]] = []
-    for p in reversed(sorted_pts):
-        while len(upper) >= 2 and _cross(upper[-2], upper[-1], p) <= 0.0:
-            upper.pop()
-        upper.append(p)
-
-    hull = lower[:-1] + upper[:-1]
-    if len(hull) < 3:
+    sy = pts[order, 0]
+    sx = pts[order, 1]
+    if sx.size <= 1:
         return float(n)
-    xs = np.asarray([p[1] for p in hull], dtype=np.float64)
-    ys = np.asarray([p[0] for p in hull], dtype=np.float64)
-    shoelace = 0.5 * abs(float(np.dot(xs, np.roll(ys, -1)) - np.dot(ys, np.roll(xs, -1))))
-    # Add discrete boundary pixel half-width contribution so single-row/convex blobs >= area.
-    perim = float(np.sum(np.hypot(np.roll(xs, -1) - xs, np.roll(ys, -1) - ys)))
-    return max(float(n), shoelace + 0.5 * perim)
+    change = np.empty(sx.size, dtype=bool)
+    change[0] = True
+    change[1:] = sx[1:] != sx[:-1]
+    starts = np.flatnonzero(change)
+    ends = np.empty_like(starts)
+    ends[:-1] = starts[1:] - 1
+    ends[-1] = sx.size - 1
+    return _convex_hull_area_from_extremes(
+        n,
+        sx[starts].tolist(),
+        sy[starts].tolist(),
+        sy[ends].tolist(),
+    )
+
+
+def _convex_hull_area_mask_2d(mask: np.ndarray, n_pix: int) -> float:
+    """Fast 2D convex hull area directly from a boolean bounding-box mask (no lexsort)."""
+    if n_pix <= 2:
+        return float(n_pix)
+    h, _w = mask.shape
+    col_any = mask.any(axis=0)
+    cols = np.flatnonzero(col_any)
+    if cols.size <= 1:
+        return float(n_pix)
+    sub = mask[:, cols]
+    y_mins = np.argmax(sub, axis=0).tolist()
+    y_maxs = (h - 1 - np.argmax(sub[::-1], axis=0)).tolist()
+    return _convex_hull_area_from_extremes(n_pix, cols.tolist(), y_mins, y_maxs)
 
 
 def _perimeter_2d_crof(mask: np.ndarray, sy: float, sx: float) -> float:
     """Estimate 2D physical perimeter from orthogonal & diagonal foreground boundary transitions."""
-    pad = np.pad(mask, 1, mode="constant", constant_values=False)
-    c = pad[1:-1, 1:-1]
-    # Exposed edges on 4-connectivity weighted cleanly by pixel spacing.
-    up_dn = int(np.count_nonzero(c & (~pad[:-2, 1:-1]))) + int(np.count_nonzero(c & (~pad[2:, 1:-1])))
-    lt_rt = int(np.count_nonzero(c & (~pad[1:-1, :-2]))) + int(np.count_nonzero(c & (~pad[1:-1, 2:])))
+    if mask.size == 0:
+        return 0.0
+    up_dn = int(np.count_nonzero(mask[0, :])) + int(np.count_nonzero(mask[-1, :]))
+    if mask.shape[0] > 1:
+        up_dn += int(np.count_nonzero(mask[:-1, :] != mask[1:, :]))
+    lt_rt = int(np.count_nonzero(mask[:, 0])) + int(np.count_nonzero(mask[:, -1]))
+    if mask.shape[1] > 1:
+        lt_rt += int(np.count_nonzero(mask[:, :-1] != mask[:, 1:]))
     # Simple Crofton-like smoothing on diagonal corners to reduce staircase overcounting.
     orth = up_dn * sx + lt_rt * sy
     return orth * (math.pi / 4.0) if orth > 0.0 else 0.0
@@ -1216,10 +1387,34 @@ def _shape_moments_nd(coords_phys: np.ndarray) -> tuple[float, float, float]:
     if n < 2:
         return (0.0, 0.0, 0.0)
     centered = coords_phys - np.mean(coords_phys, axis=0, keepdims=True)
-    cov = (centered.T @ centered) / float(n)
-    evals = np.linalg.eigvalsh(cov)
-    lam_max = max(0.0, float(evals[-1]))
-    lam_min = max(0.0, float(evals[0]))
+    if coords_phys.shape[1] == 2:
+        cy = centered[:, 0]
+        cx = centered[:, 1]
+        inv_n = 1.0 / float(n)
+        a = float(np.dot(cy, cy)) * inv_n
+        c = float(np.dot(cx, cx)) * inv_n
+        b = float(np.dot(cy, cx)) * inv_n
+        scale = max(a, c)
+        if scale > 0.0 and math.isfinite(scale):
+            a_s = a / scale
+            c_s = c / scale
+            b_s = b / scale
+            tr_s = a_s + c_s
+            disc_s = math.hypot(a_s - c_s, 2.0 * b_s)
+            lam_max_s = max(0.0, 0.5 * (tr_s + disc_s))
+            lam_min_s = max(0.0, (a_s * c_s - b_s * b_s) / lam_max_s) if lam_max_s > 0.0 else 0.0
+            lam_max = lam_max_s * scale
+            lam_min = lam_min_s * scale
+        else:
+            tr = a + c
+            disc = math.hypot(a - c, 2.0 * b)
+            lam_max = max(0.0, 0.5 * (tr + disc))
+            lam_min = max(0.0, 0.5 * (tr - disc))
+    else:
+        cov = (centered.T @ centered) / float(n)
+        evals = np.linalg.eigvalsh(cov)
+        lam_max = max(0.0, float(evals[-1]))
+        lam_min = max(0.0, float(evals[0]))
     major = 4.0 * math.sqrt(lam_max)
     minor = 4.0 * math.sqrt(lam_min)
     ecc = math.sqrt(max(0.0, 1.0 - lam_min / lam_max)) if lam_max > 1e-15 else 0.0
@@ -1734,9 +1929,24 @@ def measure_objects(
 
     coords = np.nonzero(fg)
     fg_lbls = lbl[coords]
-    unique_labels, inv = np.unique(fg_lbls, return_inverse=True)
-    n_obj = int(unique_labels.size)
-    counts = np.bincount(inv, minlength=n_obj)
+    max_lbl = int(fg_lbls.max())
+    if max_lbl <= max(65536, 4 * fg_lbls.size):
+        counts_raw = np.bincount(fg_lbls, minlength=max_lbl + 1)
+        unique_labels = np.flatnonzero(counts_raw)
+        if unique_labels.size == max_lbl and unique_labels[0] == 1:
+            inv = fg_lbls - 1
+            n_obj = max_lbl
+            counts = counts_raw[1:]
+        else:
+            remap = np.empty(max_lbl + 1, dtype=np.intp)
+            remap[unique_labels] = np.arange(unique_labels.size, dtype=np.intp)
+            inv = remap[fg_lbls]
+            n_obj = int(unique_labels.size)
+            counts = counts_raw[unique_labels]
+    else:
+        unique_labels, inv = np.unique(fg_lbls, return_inverse=True)
+        n_obj = int(unique_labels.size)
+        counts = np.bincount(inv, minlength=n_obj)
 
     sum_axes = [
         np.bincount(inv, weights=coords[ax].astype(np.float64), minlength=n_obj)
@@ -1830,21 +2040,55 @@ def measure_objects(
     # Neighbor contacts & nearest centroid distances.
     contacts: dict[int, set[int]] = {}
     touch_faces: dict[int, int] = {}
-    nn_dist_arr = np.full(n_obj, math.inf, dtype=np.float64)
-    nn_id_arr = np.zeros(n_obj, dtype=np.int64)
+    nn_dist_arr: np.ndarray = np.full(n_obj, math.inf, dtype=np.float64)
+    nn_id_arr: np.ndarray = np.zeros(n_obj, dtype=np.int64)
     if measure_neighbors:
         contacts, touch_faces = _compute_neighbor_contacts(lbl, unique_labels)
         if n_obj >= 2:
             centroids_phys = np.column_stack(
                 [(sum_axes[ax] / counts) * eff_spacing[ax] for ax in range(ndim)]
             )
-            for i in range(n_obj):
-                diff = centroids_phys - centroids_phys[i]
-                dists = np.sqrt(np.sum(diff * diff, axis=1))
-                dists[i] = math.inf
-                best_j = int(np.argmin(dists))
-                nn_dist_arr[i] = float(dists[best_j])
-                nn_id_arr[i] = int(unique_labels[best_j])
+            used_kdtree = False
+            if n_obj >= 64 and np.all(np.isfinite(centroids_phys)):
+                max_coord = float(np.max(np.abs(centroids_phys)))
+                if max_coord <= 1e140:
+                    try:
+                        spatial = importlib.import_module("scipy.spatial")
+                        ckdtree_cls = getattr(spatial, "cKDTree", None)
+                    except ImportError:
+                        ckdtree_cls = None
+                    if ckdtree_cls is not None:
+                        tree = ckdtree_cls(centroids_phys)
+                        d2, idx2 = tree.query(centroids_phys, k=2)
+                        if bool(np.all(idx2 < n_obj)):
+                            self_idx = np.arange(n_obj)
+                            pick0 = idx2[:, 1] == self_idx
+                            nn_idx = np.where(pick0, idx2[:, 0], idx2[:, 1]).astype(np.intp)
+                            nn_dist_arr = np.where(pick0, d2[:, 0], d2[:, 1]).astype(np.float64)
+                            # Resolve exact equidistant/coincident ties deterministically so
+                            # SciPy matches bare-NumPy `np.argmin` (smallest label ID wins).
+                            balls = tree.query_ball_point(
+                                centroids_phys, r=nn_dist_arr * (1.0 + 1e-12)
+                            )
+                            for i, nbrs in enumerate(balls):
+                                if len(nbrs) > 2:
+                                    cands = sorted(j for j in nbrs if j != i)
+                                    if cands:
+                                        diff_c = centroids_phys[cands] - centroids_phys[i]
+                                        dists_c = np.sqrt(np.sum(diff_c * diff_c, axis=1))
+                                        best_c = int(np.argmin(dists_c))
+                                        nn_idx[i] = cands[best_c]
+                                        nn_dist_arr[i] = float(dists_c[best_c])
+                            nn_id_arr = unique_labels[nn_idx].astype(np.int64)
+                            used_kdtree = True
+            if not used_kdtree:
+                for i in range(n_obj):
+                    diff = centroids_phys - centroids_phys[i]
+                    dists = np.sqrt(np.sum(diff * diff, axis=1))
+                    dists[i] = math.inf
+                    best_j = int(np.argmin(dists))
+                    nn_dist_arr[i] = float(dists[best_j])
+                    nn_id_arr[i] = int(unique_labels[best_j])
 
     # 3D surface area via face differences when ndim == 3.
     surface_areas_3d: np.ndarray | None = None
@@ -1883,11 +2127,43 @@ def measure_objects(
             perim = _perimeter_2d_crof(sub_mask, sy, sx)
             area_phys = float(cnt) * sy * sx
             circ = min(1.0, (4.0 * math.pi * area_phys) / (perim * perim)) if perim > 0.0 else 0.0
-            pts_y, pts_x = np.nonzero(sub_mask)
-            hull_area = _convex_hull_area_2d(np.column_stack((pts_y, pts_x)))
+            hull_area = _convex_hull_area_mask_2d(sub_mask, cnt)
             solidity = min(1.0, float(cnt) / hull_area) if hull_area > 0.0 else 1.0
-            phys_pts = np.column_stack((pts_y.astype(np.float64) * sy, pts_x.astype(np.float64) * sx))
-            major, minor, ecc = _shape_moments_nd(phys_pts)
+            pts_y, pts_x = np.nonzero(sub_mask)
+            if cnt < 2:
+                major = minor = ecc = 0.0
+            else:
+                dy_c = pts_y.astype(np.float64) * sy
+                dx_c = pts_x.astype(np.float64) * sx
+                dy_c -= float(np.mean(dy_c))
+                dx_c -= float(np.mean(dx_c))
+                inv_cnt = 1.0 / float(cnt)
+                a_m = float(np.dot(dy_c, dy_c)) * inv_cnt
+                c_m = float(np.dot(dx_c, dx_c)) * inv_cnt
+                b_m = float(np.dot(dy_c, dx_c)) * inv_cnt
+                scale_m = max(a_m, c_m)
+                if scale_m > 0.0 and math.isfinite(scale_m):
+                    a_s = a_m / scale_m
+                    c_s = c_m / scale_m
+                    b_s = b_m / scale_m
+                    tr_s = a_s + c_s
+                    disc_s = math.hypot(a_s - c_s, 2.0 * b_s)
+                    lam_max_s = max(0.0, 0.5 * (tr_s + disc_s))
+                    lam_min_s = (
+                        max(0.0, (a_s * c_s - b_s * b_s) / lam_max_s)
+                        if lam_max_s > 0.0
+                        else 0.0
+                    )
+                    lam_max = lam_max_s * scale_m
+                    lam_min = lam_min_s * scale_m
+                else:
+                    tr_m = a_m + c_m
+                    disc_m = math.hypot(a_m - c_m, 2.0 * b_m)
+                    lam_max = max(0.0, 0.5 * (tr_m + disc_m))
+                    lam_min = max(0.0, 0.5 * (tr_m - disc_m))
+                major = 4.0 * math.sqrt(lam_max)
+                minor = 4.0 * math.sqrt(lam_min)
+                ecc = math.sqrt(max(0.0, 1.0 - lam_min / lam_max)) if lam_max > 1e-15 else 0.0
             aspect = (major / minor) if minor > 1e-12 else 1.0
 
             row: dict[str, Any] = {

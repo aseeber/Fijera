@@ -111,6 +111,79 @@ from pyfiji.ij1 import image_processor, plugin_filter, shortfall
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.image_processor import Plane
 
+
+def _get_scipy_ndimage():
+    """Return optional `scipy.ndimage` if available, respecting `sys.modules` blocks."""
+    import sys as _sys
+
+    if "scipy" in _sys.modules and _sys.modules["scipy"] is None:
+        return None
+    cached = _sys.modules.get("scipy.ndimage")
+    if cached is not None:
+        return cached
+    if "scipy.ndimage" in _sys.modules:
+        return None
+    try:
+        from scipy import ndimage as _nd
+        return _nd
+    except Exception:
+        return None
+
+
+def _median9_banded(pad: np.ndarray, offsets: list[tuple[int, int]],
+                    out_2d: np.ndarray, roi_h: int, roi_w: int) -> None:
+    """Bit-exact 19-compare median-of-9 sorting network in L2-resident row bands."""
+    band = max(1, min(roi_h, (1 << 18) // max(1, roi_w)))
+    (iy0, ix0), (iy1, ix1), (iy2, ix2), (iy3, ix3), (iy4, ix4), (
+        iy5, ix5), (iy6, ix6), (iy7, ix7), (iy8, ix8) = offsets
+    for y0 in range(0, roi_h, band):
+        y1 = min(roi_h, y0 + band)
+        bh = y1 - y0
+        p0 = pad[y0 + iy0:y0 + iy0 + bh, ix0:ix0 + roi_w]
+        p1 = pad[y0 + iy1:y0 + iy1 + bh, ix1:ix1 + roi_w]
+        p2 = pad[y0 + iy2:y0 + iy2 + bh, ix2:ix2 + roi_w]
+        p3 = pad[y0 + iy3:y0 + iy3 + bh, ix3:ix3 + roi_w]
+        p4 = pad[y0 + iy4:y0 + iy4 + bh, ix4:ix4 + roi_w]
+        p5 = pad[y0 + iy5:y0 + iy5 + bh, ix5:ix5 + roi_w]
+        p6 = pad[y0 + iy6:y0 + iy6 + bh, ix6:ix6 + roi_w]
+        p7 = pad[y0 + iy7:y0 + iy7 + bh, ix7:ix7 + roi_w]
+        p8 = pad[y0 + iy8:y0 + iy8 + bh, ix8:ix8 + roi_w]
+        # Sort 3 triples (9 compares -> 3 sorted triples (a0<=a1<=a2), (b0<=b1<=b2), (c0<=c1<=c2))
+        t_lo = np.minimum(p0, p1)
+        t_hi = np.maximum(p0, p1)
+        a2 = np.maximum(t_hi, p2)
+        t_mid = np.minimum(t_hi, p2)
+        a0 = np.minimum(t_lo, t_mid)
+        a1 = np.maximum(t_lo, t_mid)
+
+        t_lo = np.minimum(p3, p4)
+        t_hi = np.maximum(p3, p4)
+        b2 = np.maximum(t_hi, p5)
+        t_mid = np.minimum(t_hi, p5)
+        b0 = np.minimum(t_lo, t_mid)
+        b1 = np.maximum(t_lo, t_mid)
+
+        t_lo = np.minimum(p6, p7)
+        t_hi = np.maximum(p6, p7)
+        c2 = np.maximum(t_hi, p8)
+        t_mid = np.minimum(t_hi, p8)
+        c0 = np.minimum(t_lo, t_mid)
+        c1 = np.maximum(t_lo, t_mid)
+
+        # max of mins (2 compares), min of maxes (2 compares)
+        max_min = np.maximum(a0, b0)
+        np.maximum(max_min, c0, out=max_min)
+        min_max = np.minimum(a2, b2)
+        np.minimum(min_max, c2, out=min_max)
+        # median of medians (3 compares -> 4 ufuncs)
+        m_lo = np.minimum(a1, b1)
+        m_hi = np.maximum(a1, b1)
+        med_med = np.maximum(m_lo, np.minimum(m_hi, c1))
+        # median of (max_min, med_med, min_max) (3 compares -> 4 ufuncs)
+        f_lo = np.minimum(max_min, med_med)
+        f_hi = np.maximum(max_min, med_med)
+        np.maximum(f_lo, np.minimum(f_hi, min_max), out=out_2d[y0:y1])
+
 #: `:25-26`, and the two at the end have no `IJ_Props.txt` argument: `setup` cannot reach
 #: `OPEN` or `CLOSE` (`:75-106`), so they are public API and nothing else. `TOP_HAT` runs
 #: them both.
@@ -800,16 +873,29 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                             p2_hi = np.maximum(other, e)
                             out_2d[y0:y1] = np.minimum(np.maximum(p1_lo, p2_lo),
                                                        np.minimum(p1_hi, p2_hi))
+                    elif k_points == 9:
+                        _median9_banded(pad, offsets, out_2d, roi_h, roi_w)
                     else:
-                        band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
-                        half = k_points // 2
-                        for y0 in range(0, roi_h, band):
-                            y1 = min(roi_h, y0 + band)
-                            bh = y1 - y0
-                            stack = np.empty((k_points, bh, roi_w), dtype=np.float32)
-                            for idx_o, (iy, ix) in enumerate(offsets):
-                                stack[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
-                            out_2d[y0:y1] = np.partition(stack, half, axis=0)[half]
+                        nd = _get_scipy_ndimage() if (roi_h * roi_w >= 4096 and kh == 2 * kr + 1) else None
+                        if nd is not None:
+                            fp = np.zeros((kh, 2 * kr + 1), dtype=bool)
+                            for iy, ix in offsets:
+                                fp[iy, ix] = True
+                            out_2d = nd.median_filter(
+                                pad, footprint=fp, mode="nearest"
+                            )[kr:kr + roi_h, kr:kr + roi_w]
+                        else:
+                            band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
+                            half = k_points // 2
+                            stack = np.empty((k_points, min(band, roi_h), roi_w), dtype=np.float32)
+                            for y0 in range(0, roi_h, band):
+                                y1 = min(roi_h, y0 + band)
+                                bh = y1 - y0
+                                s_view = stack[:, :bh, :]
+                                for idx_o, (iy, ix) in enumerate(offsets):
+                                    s_view[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
+                                s_view.partition(half, axis=0)
+                                out_2d[y0:y1] = s_view[half]
                     src_2d[roi_y:roi_y + roi_h, roi_x:roi_x + roi_w] = out_2d
                     return
             elif non_float_outliers and is_sym:
@@ -992,16 +1078,29 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                         p2_hi = np.maximum(other, e)
                         out_2d[y0:y1] = np.minimum(np.maximum(p1_lo, p2_lo),
                                                    np.minimum(p1_hi, p2_hi))
+                elif k_points == 9:
+                    _median9_banded(pad, offsets, out_2d, roi_h, roi_w)
                 else:
-                    band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
-                    half = k_points // 2
-                    for y0 in range(0, roi_h, band):
-                        y1 = min(roi_h, y0 + band)
-                        bh = y1 - y0
-                        stack = np.empty((k_points, bh, roi_w), dtype=pad.dtype)
-                        for idx_o, (iy, ix) in enumerate(offsets):
-                            stack[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
-                        out_2d[y0:y1] = np.partition(stack, half, axis=0)[half]
+                    nd = _get_scipy_ndimage() if (roi_h * roi_w >= 4096 and kh == 2 * kr + 1) else None
+                    if nd is not None:
+                        fp = np.zeros((kh, 2 * kr + 1), dtype=bool)
+                        for iy, ix in offsets:
+                            fp[iy, ix] = True
+                        out_2d = nd.median_filter(
+                            pad, footprint=fp, mode="nearest"
+                        )[kr:kr + roi_h, kr:kr + roi_w]
+                    else:
+                        band = max(1, min(roi_h, (1 << 20) // max(1, k_points * roi_w)))
+                        half = k_points // 2
+                        stack = np.empty((k_points, min(band, roi_h), roi_w), dtype=pad.dtype)
+                        for y0 in range(0, roi_h, band):
+                            y1 = min(roi_h, y0 + band)
+                            bh = y1 - y0
+                            s_view = stack[:, :bh, :]
+                            for idx_o, (iy, ix) in enumerate(offsets):
+                                s_view[idx_o] = pad[y0 + iy:y0 + iy + bh, ix:ix + roi_w]
+                            s_view.partition(half, axis=0)
+                            out_2d[y0:y1] = s_view[half]
                 if roi_w == width:
                     _write_line_to_pixels(out_2d.reshape(-1), pixels, roi_y * width,
                                           roi_h * width, color_channel, image_type)

@@ -666,14 +666,81 @@ class Convolver:
         self.pass_ += 1                                      # :251, isMainThread
         self.show_progress(1.0)                              # :272
         kern = np.asarray(kernel, dtype=np.float32)
-        total = np.zeros((y2 - y1, x2 - x1), dtype=np.float64)
-        i = 0
-        for v in range(-vc, vc + 1):                         # :280
-            for u in range(-uc, uc + 1):                     # :282
-                total += _tap(pixels2, v, u, kern[i])[y1:y2, x1:x2]            # :286, :288
-                i += 1
         out = np.array(plane.pixels, copy=True)
-        out[y1:y2, x1:x2] = (total * scale).astype(np.float32)                 # :291
+        roi_h = y2 - y1
+        roi_w = x2 - x1
+        if roi_h <= 0 or roi_w <= 0:
+            return plane.like(out)
+        if _tap is not _ORIG_TAP:
+            total = np.zeros((roi_h, roi_w), dtype=np.float64)
+            i = 0
+            for v in range(-vc, vc + 1):
+                for u in range(-uc, uc + 1):
+                    total += _tap(pixels2, v, u, kern[i])[y1:y2, x1:x2]
+                    i += 1
+            out[y1:y2, x1:x2] = (total * scale).astype(np.float32)
+            return plane.like(out)
+        padded = np.pad(
+            pixels2.astype(np.float32, copy=False),
+            ((vc, vc), (uc, uc)),
+            mode="edge",
+        )
+        # Preserve exact IJ1 float32 product + row-major float64 accumulation order
+        # (`Convolver.java:280-291`) inside L2-resident row bands, optionally across threads.
+        from pyfiji.ij1 import prefs as _prefs
+        n_threads = min(8, max(1, int(_prefs.get_threads())))
+        strip_h = max(16, min(64, 131072 // max(roi_w, 1)))
+        if roi_h * roi_w >= 256 * 256 and kw * kh >= 9 and n_threads > 1 and roi_h >= n_threads * 16:
+            import concurrent.futures
+
+            band_h = (roi_h + n_threads - 1) // n_threads
+            bands = [(y1 + off, min(y1 + off + band_h, y2)) for off in range(0, roi_h, band_h)]
+
+            def _run_band(by0: int, by1: int) -> None:
+                acc_buf = np.empty((min(strip_h, by1 - by0), roi_w), dtype=np.float64)
+                prod_buf = np.empty((min(strip_h, by1 - by0), roi_w), dtype=np.float32)
+                for sy0 in range(by0, by1, strip_h):
+                    sy1 = min(sy0 + strip_h, by1)
+                    sh = sy1 - sy0
+                    acc = acc_buf[:sh]
+                    prod = prod_buf[:sh]
+                    acc[:] = 0.0
+                    idx_k = 0
+                    for v in range(-vc, vc + 1):
+                        py0 = sy0 + vc + v
+                        py1 = sy1 + vc + v
+                        for u in range(-uc, uc + 1):
+                            px0 = x1 + uc + u
+                            np.multiply(padded[py0:py1, px0 : px0 + roi_w], kern[idx_k], out=prod)
+                            acc += prod
+                            idx_k += 1
+                    acc *= scale
+                    out[sy0:sy1, x1:x2] = acc.astype(np.float32)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(bands)) as pool:
+                futs = [pool.submit(_run_band, b0, b1) for b0, b1 in bands]
+                for fut in futs:
+                    fut.result()
+        else:
+            acc_buf = np.empty((min(strip_h, roi_h), roi_w), dtype=np.float64)
+            prod_buf = np.empty((min(strip_h, roi_h), roi_w), dtype=np.float32)
+            for sy0 in range(y1, y2, strip_h):
+                sy1 = min(sy0 + strip_h, y2)
+                sh = sy1 - sy0
+                acc = acc_buf[:sh]
+                prod = prod_buf[:sh]
+                acc[:] = 0.0
+                idx_k = 0
+                for v in range(-vc, vc + 1):
+                    py0 = sy0 + vc + v
+                    py1 = sy1 + vc + v
+                    for u in range(-uc, uc + 1):
+                        px0 = x1 + uc + u
+                        np.multiply(padded[py0:py1, px0 : px0 + roi_w], kern[idx_k], out=prod)
+                        acc += prod
+                        idx_k += 1
+                acc *= scale
+                out[sy0:sy1, x1:x2] = acc.astype(np.float32)
         return plane.like(out)
 
     def convolve_float_1d(self, plane, kernel, kw: int, kh: int, scale=None,
@@ -1212,6 +1279,9 @@ def _tap(pixels: np.ndarray, dy: int, dx: int, coefficient) -> np.ndarray:
     where eight of the nine taps multiply a zero.
     """
     return (_replicated(pixels, dy, dx) * np.float32(coefficient)).astype(np.float64)
+
+
+_ORIG_TAP = _tap
 
 
 def _current_thread():

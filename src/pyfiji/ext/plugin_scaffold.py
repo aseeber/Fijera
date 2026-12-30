@@ -18,7 +18,6 @@ from typing import Any
 
 from pyfiji import plugins as dir_plugins
 from pyfiji.ext import entry_points
-from pyfiji.ij1 import executer
 
 _CHECK_DIR_PACKAGE = "pyfiji._plugins_check"
 _CHECK_EP_PACKAGE = "pyfiji._ext_plugins_check"
@@ -114,6 +113,8 @@ def _parse_config_line_strict(
 
     if '("' in after_comma and not after_comma.endswith('")'):
         return None, f"line {lineno}: unterminated argument string in {after_comma!r}"
+
+    from pyfiji.ij1 import executer
 
     target, arg = executer.split_entry(after_comma)
     target = target.strip()
@@ -408,6 +409,8 @@ def _validate_descriptor(ep_name: str, desc: Any) -> tuple[dict[str, Any] | None
         return None, f"descriptor {label!r} missing 'command'"
 
     if isinstance(command, str):
+        from pyfiji.ij1 import executer
+
         target, split_arg = executer.split_entry(command)
         target = target.strip()
         if split_arg and not arg:
@@ -594,6 +597,8 @@ def _audit_ep_path(
 
 def _is_host_command(label: str) -> bool:
     """True if `label` is already registered by the host (not a plugin)."""
+    from pyfiji.ij1 import executer
+
     entry = executer.COMMANDS.get(label)
     if entry is None:
         return False

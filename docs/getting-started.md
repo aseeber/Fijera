@@ -16,7 +16,7 @@ pip install "fijera[formats]"      # Nikon .nd2, Zeiss .czi, Leica .lif readers 
 pip install "fijera[codecs]"       # imagecodecs for LZW-compressed TIFF support
 pip install "fijera[fast]"         # optional scipy acceleration + LZW TIFF codecs
 pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
-pip install "fijera[all]"          # gui + formats + codecs together
+pip install "fijera[all]"          # gui + fast (scipy + codecs) + formats together
 ```
 
 OME-NGFF / OME-Zarr reading and writing (both v0.4 / Zarr v2 and v0.5 / Zarr v3) are **built into the base install** — no extra package is required.
