@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from pyfiji import api
-from pyfiji.ext import analysis3d, registration
+from pyfiji.ext import analysis3d, optics, registration
 from pyfiji.ij1 import analyzer, composite_image
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ArrayPlanes, ImagePlus
@@ -430,6 +430,57 @@ def test_public_api_wrappers_end_to_end():
     aligned_imp, shifts = api.register_stack(imp_stack, reference="first", show=True)
     assert len(shifts) == 2
     assert api.active_image() is aligned_imp
+
+
+def test_monotone_edt_overflow_keeps_packed_search_linear(monkeypatch):
+    n = 2048
+    lines = np.full((2, n), np.inf)
+    lines[0, [1, n - 2]] = 1.79e308
+    lines[1, n // 2] = 0
+    d2 = np.full(n, np.inf)
+    d2[:2] = [0, 1e306]
+    repeat = np.repeat
+
+    def bounded_repeat(indices, counts):
+        assert counts.sum() <= 2 * lines.size
+        return repeat(indices, counts)
+
+    monkeypatch.setattr(np, "repeat", bounded_repeat)
+    with np.errstate(over="raise"):
+        result = analysis3d._monotone_edt(lines, d2)
+    expected = lines.copy()
+    expected[1, [n // 2 - 1, n // 2 + 1]] = 1e306
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_numpy_edt_huge_spacing_preserves_finite_distances(monkeypatch):
+    monkeypatch.setattr(analysis3d, "_scipy_ndimage", lambda: None)
+    with np.errstate(over="raise", invalid="raise"):
+        result = analysis3d.distance_transform_3d(np.array([[1, 1], [0, 0]]), spacing=(1.0, 1e154))
+    np.testing.assert_array_equal(result, [[1, 1], [0, 0]])
+
+
+def test_numpy_edt_bounds_small_volume_batches(monkeypatch):
+    monkeypatch.setattr(analysis3d, "_scipy_ndimage", lambda: None)
+    transform = analysis3d._binary_1d_sq_edt_last_axis
+
+    def bounded_transform(fg, step, inf_val):
+        assert fg.size <= 16384
+        return transform(fg, step, inf_val)
+
+    monkeypatch.setattr(analysis3d, "_binary_1d_sq_edt_last_axis", bounded_transform)
+    mask = np.ones((16, 64, 64), dtype=bool)
+    mask[:, :, ::2] = False
+    np.testing.assert_array_equal(analysis3d.distance_transform_3d(mask), mask)
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64])
+def test_z_attenuation_saturates_at_exact_integer_limits(dtype):
+    info = np.iinfo(dtype)
+    # Median gain of two saturates the endpoints while preserving interior values.
+    volume = np.array([[[4, 4, 4, 4, 4]], [[info.min, 1, 2, 3, info.max]]], dtype=dtype)
+    corrected = optics.correct_z_attenuation(volume, method="median")
+    np.testing.assert_array_equal(corrected[1, 0], np.array([info.min, 2, 4, 6, info.max], dtype=dtype))
 
 
 def test_w3_1_verifier_analysis3d_edge_cases(monkeypatch):

@@ -9,6 +9,7 @@ import sys
 import numpy as np
 import pytest
 
+from pyfiji.ext import denoise
 from pyfiji.ext.segmentation import (
     _squared_distance_tiles,
     clark_evans_index,
@@ -131,6 +132,21 @@ def test_segment_nuclei_dumbbell_and_triple_cluster_and_filtering():
     lbl_const = segment_nuclei(const)
     assert lbl_const.dtype == np.int32
     assert np.all(lbl_const == 0)
+
+
+@pytest.mark.parametrize("smooth", [0.0, 1.0])
+def test_variance_focus_retains_sharper_plane_at_large_scale(smooth):
+    checker = (np.indices((9, 9)).sum(axis=0) % 2).astype(np.float64)
+    stack = np.stack((0.5 * checker, checker))
+    with np.errstate(over="raise", invalid="raise"):
+        variance = denoise._compute_focus_map(1e154 * checker, "variance", 5)
+    np.testing.assert_allclose(variance / 1e308, denoise._compute_focus_map(checker, "variance", 5))
+    for scale in (1.0, 1e154):
+        fused, heights = denoise.extended_depth_of_field(
+            stack * scale, method="variance", smooth_height_sigma=smooth
+        )
+        np.testing.assert_array_equal(heights, 1.0)
+        np.testing.assert_array_equal(fused, stack[1] * scale)
 
 
 def test_expand_labels_bounded_radius_voronoi_invariance_and_mask():

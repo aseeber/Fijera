@@ -808,8 +808,13 @@ def _compute_focus_map(plane: np.ndarray, method: str, window_size: int) -> np.n
             )
             u = np.subtract(win, plane[y0:y1, :, None, None], dtype=np.float64)
             u -= np.mean(u, axis=(-2, -1), keepdims=True)
+            # The sum of squares can overflow even for a finite variance.
+            # Scale each window independently so distant outliers have no effect.
+            scale = np.max(np.abs(u), axis=(-2, -1))
+            scale[scale == 0.0] = 1.0
+            u /= scale[..., None, None]
             u *= u
-            variance[y0:y1] = np.mean(u, axis=(-2, -1))
+            variance[y0:y1] = np.mean(u, axis=(-2, -1)) * scale * scale
         return variance
 
     padded = np.pad(plane, 1, mode=mode)
@@ -852,6 +857,15 @@ def _compute_height_and_weights(
     z_len, h, w = focus_vol.shape
     if z_len == 1:
         return None, np.zeros((h, w), dtype=np.intp), np.zeros((h, w), dtype=np.float32)
+
+    if method == "variance":
+        # Leave headroom for smoothing and interpolating the scores, even
+        # when the variances themselves exceed float64. Keep one scale for Z.
+        peak_abs = max(abs(float(focus_vol.min())), abs(float(focus_vol.max())))
+        _, exponent = math.frexp(peak_abs)
+        if exponent > 500:
+            # Keep squared values below 2**1000 without rounding the significand.
+            focus_vol = np.ldexp(focus_vol, 500 - exponent)
 
     with np.errstate(over="ignore", invalid="ignore"):
         scores = np.stack(

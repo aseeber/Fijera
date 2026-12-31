@@ -304,7 +304,6 @@ def _solve_nnls_fista(
         return np.maximum(x_ols, 0.0)
 
     y_sub = y_mat[:, neg_mask]
-    rhs_sub = mixing_matrix.T @ y_sub
     n_sub = int(y_sub.shape[1])
 
     # Exact vectorized combinatorial active-set solver for full-rank small K (1..6).
@@ -316,16 +315,18 @@ def _solve_nnls_fista(
         full_mask = (1 << n_fluor) - 1
         for mask in range(1, full_mask):
             idx = [k for k in range(n_fluor) if (mask >> k) & 1]
-            g_ss = gram[np.ix_(idx, idx)]
-            rhs_s = rhs_sub[idx, :]
-            x_s = np.linalg.solve(g_ss, rhs_s)
+            # Factor the active spectra directly. Forming their normal equations
+            # can lose a weak component before the residual comparison runs.
+            active = mixing_matrix[:, idx]
+            q, r = np.linalg.qr(active, mode="reduced")
+            x_s = np.linalg.solve(r, q.T @ y_sub)
             feas = np.all(x_s >= 0.0, axis=0)
             if not np.any(feas):
                 continue
             # Compare ||r_cand||^2 - ||r_best||^2 = (M(x_cand - x_best))^T (r_cand + r_best)
             # directly so neither a dominant matched signal nor a huge irreducible
             # residual can wash out a real improvement.
-            residual = mixing_matrix[:, idx] @ x_s
+            residual = active @ x_s
             residual -= y_sub
             x_diff = -best_x
             for row_i, k in enumerate(idx):
@@ -342,6 +343,7 @@ def _solve_nnls_fista(
         out[:, neg_mask] = best_x
         return out
 
+    rhs_sub = mixing_matrix.T @ y_sub
     x_cur = np.maximum(x_ols[:, neg_mask], 0.0)
     inv_lip = 1.0 / lip
     z_cur = x_cur.copy()
