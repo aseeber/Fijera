@@ -262,6 +262,8 @@ def test_fijera_spec_qt_excludes_pruning_and_narrow_imagecodecs() -> None:
         "pyfiji/licenses/GPL-3.0.txt",
         "pyfiji/licenses/NOTICE.md",
         "pyfiji/licenses/OFL-1.1.txt",
+        "pyfiji/licenses/PSF-2.0.txt",
+        "pyfiji/licenses/FDLIBM.txt",
         "LICENSE",
         "imagecodecs-2026.11.11.dist-info/licenses/LICENSE",
         "numpy-2.2.6.dist-info/LICENSE.txt",
@@ -290,8 +292,12 @@ def _make_bundle(
     (internal / "pyfiji" / "CITATION.cff").write_text(
         'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n', encoding="utf-8"
     )
-    for fname in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
+    builder = _load_module("_wave1_build_onefolder", BUILD_ONEFOLDER_PATH)
+    for fname in builder.REQUIRED_LICENSE_FILES:
         (licenses_dir / fname).write_text(f"{fname}\n", encoding="utf-8")
+    (licenses_dir / "LGPL-SOURCE-MANIFEST.txt").write_text(
+        builder.source_manifest_text("6.8.2", "6.8.2", "6.8.2"), encoding="utf-8"
+    )
 
     qt_lib_dir = internal / "PySide6" / "Qt" / "lib"
     qt_lib_dir.mkdir(parents=True, exist_ok=True)

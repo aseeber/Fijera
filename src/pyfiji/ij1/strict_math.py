@@ -1,5 +1,12 @@
 """TRANSCRIPTION — `java.lang.StrictMath.log`, which is fdlibm's `__ieee754_log`.
 
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+
 The third module here whose target is another implementation rather than ij1 —
 [ADR 0015](../../../docs/adr/0015-evidence-for-another-implementation.md) — and the only one
 of the three whose target is a **published algorithm** rather than a black box. That

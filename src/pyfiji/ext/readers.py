@@ -10,7 +10,8 @@ This module sits on the extension side of PyFiji's one-way import boundary:
      `.npy`, `.npz`, `.bmp`, `.dib`, `.webp`
    - Optional vendor microscope formats (lazy-imported; install `fijera[formats]`):
      `.nd2` (Nikon via `nd2`), `.czi` (Zeiss via `pylibCZIrw` or `czifile`),
-     `.lif` (Leica via `readlif`), `.ome.zarr` / `.zarr` (OME-NGFF via `zarr`).
+     `.ome.zarr` / `.zarr` (OME-NGFF via `zarr`).
+   - Leica `.lif` via GPLv3 `readlif` uses the separate `fijera[lif-gpl]` extra.
 2. `enrich_ome_tiff` and its page selector into `opener.register_tiff_postprocessor(...)`,
    decoding only the mapped IFDs in logical plane order and populating
    spatial calibration (`PhysicalSizeX/Y/Z`, units), time increment, hyperstack
@@ -129,7 +130,7 @@ def _missing_format_error(
     extra: str = "formats",
 ) -> ImportError:
     extra_desc = (
-        "all optional microscope format readers"
+        "the optional microscope format readers"
         if extra == "formats"
         else f'the optional "{extra}" extras'
     )
@@ -2106,6 +2107,24 @@ def _lif_scenes_from_file(lif: Any) -> list[dict[str, Any]]:
     return scenes
 
 
+def _lif_file_class() -> Any:
+    """Resolve both readlif layouts for opening and metadata inspection."""
+    def missing_reader() -> ImportError:
+        return _missing_format_error(".lif", "readlif (GPLv3)", "readlif", extra="lif-gpl")
+
+    try:
+        reader = importlib.import_module("readlif.reader")
+    except ImportError:
+        try:
+            reader = importlib.import_module("readlif")
+        except ImportError as exc:
+            raise missing_reader() from exc
+    lif_cls = getattr(reader, "LifFile", None)
+    if lif_cls is None:
+        raise missing_reader()
+    return lif_cls
+
+
 def open_lif(
     path: str | os.PathLike[str],
     *,
@@ -2114,18 +2133,7 @@ def open_lif(
 ) -> ImagePlus:
     """Open a Leica `.lif` file via the optional `readlif` package."""
     selected = _resolve_scene_arg(scene, position)
-    try:
-        readlif_reader = importlib.import_module("readlif.reader")
-    except ImportError:
-        try:
-            readlif_reader = importlib.import_module("readlif")
-        except ImportError as exc:
-            raise _missing_format_error(".lif", "readlif", "readlif") from exc
-
-    lif_cls = getattr(readlif_reader, "LifFile", None)
-    if lif_cls is None:
-        raise _missing_format_error(".lif", "readlif", "readlif")
-
+    lif_cls = _lif_file_class()
     path = pathlib.Path(path)
     lif = lif_cls(str(path))
     scenes = _lif_scenes_from_file(lif)
@@ -6438,18 +6446,7 @@ def _inspect_czi_metadata(p: pathlib.Path) -> dict[str, Any]:
 
 def _inspect_lif_metadata(p: pathlib.Path) -> dict[str, Any]:
     """Inspect Leica `.lif` metadata header-only without calling `get_frame`."""
-    try:
-        readlif_reader = importlib.import_module("readlif.reader")
-    except ImportError:
-        try:
-            readlif_reader = importlib.import_module("readlif")
-        except ImportError as exc:
-            raise _missing_format_error(".lif", "readlif", "readlif") from exc
-
-    lif_cls = getattr(readlif_reader, "LifFile", None)
-    if lif_cls is None:
-        raise _missing_format_error(".lif", "readlif", "readlif")
-
+    lif_cls = _lif_file_class()
     lif = lif_cls(str(p))
     scenes = _lif_scenes_from_file(lif)
     img0 = lif.get_image(0) if hasattr(lif, "get_image") else None

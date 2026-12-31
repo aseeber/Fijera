@@ -103,17 +103,23 @@ The constant is **driven, not read**: the probe calls `Java2.setAntialiasedText`
 
 `Arrow.getBounds` (`:287-292`) returns `getShapeRoi().getBounds()`, and that is three steps:
 `getPath()` → `BasicStroke(w, CAP_BUTT, JOIN_MITER).createStrokedShape` →
-`ShapeRoi(path).or(ShapeRoi(stroked))`. Only the box survives, so what has to be reproduced
-is the extremes of the stroked outline — segment-rectangle corners plus in-limit miter
-points, from `sun.java2d.pisces.Stroker`, the OpenJDK renderer JDK 8 uses.
+`ShapeRoi(path).or(ShapeRoi(stroked))`. Only the box survives. The original
+investigation used OpenJDK 8's Pisces renderer (`sun.java2d.pisces.Stroker`)
+to understand the joins. Those historical Git commits still need provenance
+review by the owner before the repository goes public.
 
-**Two things in it would have been got wrong by reasoning alone, and the sweep is what
-caught both.**
+The replacement in `ij1/arrow.py` derives the envelope independently from planar
+geometry and the public [Java 2D BasicStroke specification](https://docs.oracle.com/javase/8/docs/api/java/awt/BasicStroke.html).
+Offset both ends of each nonzero segment by half the width along each normal.
+Those four corners account for the butt caps. At a join, the sign of the
+determinant of the incoming and outgoing vectors `u` and `v` selects the outside
+offsets `a` and `b`, measured from the vertex. Solving `a + t u = b + s v` gives
+`t = det(b − a, v) / det(u, v)`. Parallel lines add no corner. Keep the
+intersection only within ten half-widths of the vertex.
 
-*One miter per join, not two.* `drawJoin` (`Stroker.java:503-528`) picks the side from the
-turn direction and `drawMiter` emits a single point. Emitting both symmetric intersections
-passes 3889 of 4620 cases — the wrong side sits inside the shape for a *shallow* join and
-changes no bound — and fails wherever the arrowhead is sharp. At the tip of a size-3 head on
+*One outer miter per turn.* In the original sweep, emitting both symmetric intersections
+passed 3889 of 4620 cases. The wrong side sits inside the shape for a *shallow* join and
+changes no bound. It fails wherever the arrowhead is sharp. At the tip of a size-3 head on
 a 15 px shaft it lands 3 px outside the true box.
 
 *The extra pixel is a float32 round trip, not geometry.* An arrow pointing **east** and the

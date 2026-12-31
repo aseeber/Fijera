@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import ast
+import importlib.metadata
 import importlib.util
 import os
 import pathlib
 import subprocess
 import sys
+import tarfile
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,12 +21,14 @@ except ImportError:  # Python 3.10
     import tomli as tomllib
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+NOTICES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt", "PSF-2.0.txt", "FDLIBM.txt")
 WHEEL_REQUIREMENTS = (
     "numpy>=1.24",
     "tifffile>=2023.7.10",
     "Pillow>=10",
     "simplejpeg>=1.9",
     "imagecodecs>=2024.12.30; extra == 'codecs'",
+    "readlif>=0.6.5; extra == 'lif-gpl'",
     "PySide6-Essentials>=6.5; (sys_platform != 'linux' or python_version >= '3.11') and extra == 'gui'",
 )
 
@@ -105,10 +110,7 @@ def _make_synthetic_wheel(
         "pyfiji/ij1/glyph_rotated_grey.txt": "data\n",
         "pyfiji/ij1/glyph_serif.txt": "data\n",
         "pyfiji/ij1/text_blend.txt": "data\n",
-        "pyfiji/licenses/NOTICE.md": "notices\n",
-        "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
-        "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
-        "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
+        **{f"pyfiji/licenses/{name}": name for name in NOTICES},
         f"fijera-{version}.dist-info/METADATA": (
             f"Metadata-Version: 2.3\nName: {name}\nVersion: {version}\n"
             "Requires-Python: >=3.10\n"
@@ -117,6 +119,7 @@ def _make_synthetic_wheel(
             "Provides-Extra: fast\n"
             "Provides-Extra: science\n"
             "Provides-Extra: formats\n"
+            "Provides-Extra: lif-gpl\n"
             "Provides-Extra: all\n"
             "Provides-Extra: dev\n"
             "Provides-Extra: docs\n"
@@ -144,8 +147,20 @@ def test_mitnc_license_file_and_third_party_notices() -> None:
     assert "Copyright (c) 2026 A. Seeber and Fijera contributors" in text
 
     licenses_dir = REPO_ROOT / "licenses"
-    for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
+    for name in NOTICES:
         assert (licenses_dir / name).is_file(), f"licenses/{name} must remain intact"
+    notice = (licenses_dir / "NOTICE.md").read_text(encoding="utf-8")
+    sun = (licenses_dir / "FDLIBM.txt").read_text(encoding="utf-8").strip()
+    assert "Copyright (C) 1993 by Sun Microsystems, Inc." in sun
+    assert sun in notice
+    assert sun in (REPO_ROOT / "src/pyfiji/ij1/strict_math.py").read_text(encoding="utf-8")
+    assert "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" in (
+        licenses_dir / "PSF-2.0.txt"
+    ).read_text(encoding="utf-8")
+    for module in _load_build_onefolder().REQUIRED_QT_MODULES:
+        assert f"Qt{module}" in notice and f"Qt6{module}" in notice
+    for term in ("LGPL-SOURCE-MANIFEST.txt", "PSF-2.0.txt", "FDLIBM.txt", "qwindows"):
+        assert term in notice
 
 
 def test_pyproject_packaging_metadata() -> None:
@@ -163,6 +178,12 @@ def test_pyproject_packaging_metadata() -> None:
     assert project["scripts"]["pyfiji"] == "pyfiji.__main__:main"
 
     extras = project["optional-dependencies"]
+    assert extras["lif-gpl"] == ["readlif>=0.6.5"]
+    assert not any(dep.lower().startswith("readlif") for dep in project["dependencies"])
+    assert {
+        name for name, deps in extras.items()
+        if any(dep.lower().startswith("readlif") for dep in deps)
+    } == {"lif-gpl"}
     assert "packaging" in extras
     assert any("pyinstaller" in dep.lower() for dep in extras["packaging"])
 
@@ -216,6 +237,7 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
 
     build_onefolder = _load_build_onefolder()
     assert "OFL-1.1.txt" in build_onefolder.REQUIRED_LICENSE_FILES
+    assert "lif-gpl" in build_onefolder.REQUIRED_WHEEL_EXTRAS
     assert "PrintSupport" in build_onefolder.REQUIRED_QT_MODULES
     assert build_onefolder.check_prerequisites(require_pyinstaller=False) == []
 
@@ -260,6 +282,7 @@ def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
         "fijera/py.typed", "pyfiji/py.typed", "ij/py.typed",
         "pyfiji/ij1/IJ_Props.txt", "pyfiji/ij1/dicom_dictionary.txt",
         "pyfiji/ij1/font_advances.txt",
+        "pyfiji/licenses/PSF-2.0.txt", "pyfiji/licenses/FDLIBM.txt",
     ):
         whl = _make_synthetic_wheel(
             tmp_path / f"no_{entry.replace('/', '_')}.whl", omit={entry}
@@ -342,6 +365,101 @@ def test_verify_wheel_requires_headless_dependency_metadata(
     wheel = _make_synthetic_wheel(tmp_path / "dependencies.whl", requirements=requirements)
     (error,) = _load_build_onefolder().verify_wheel(wheel, expected_version="0.7.0")
     assert expected in error
+
+
+def _make_bundle(root: pathlib.Path, internal: bool) -> pathlib.Path:
+    bundle = root / "fijera"
+    data = bundle / "_internal" if internal else bundle
+    licenses = data / "pyfiji" / "licenses"
+    licenses.mkdir(parents=True)
+    for name in NOTICES:
+        (licenses / name).write_text(name, encoding="utf-8")
+    for name in (
+        "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "Qt6PrintSupport.dll",
+        "LICENSE", "pyfiji/CITATION.cff",
+    ):
+        (data / name).touch()
+    (bundle / "fijera.exe").touch()
+    return licenses
+
+
+@pytest.mark.parametrize("internal", [True, False])
+def test_source_manifest_tracks_each_bundled_version_and_offer(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, internal: bool,
+) -> None:
+    mod = _load_build_onefolder()
+    licenses = _make_bundle(tmp_path, internal)
+    manifest = licenses / "LGPL-SOURCE-MANIFEST.txt"
+    (error,) = mod.verify_bundle(tmp_path, platform="win32")
+    assert manifest.name in error
+
+    # Deliberately different versions catch reuse of one distribution's version for all three.
+    versions = {"PySide6-Essentials": "6.8.2.1", "shiboken6": "6.8.2"}
+    monkeypatch.setattr(importlib.metadata, "version", versions.__getitem__)
+    qt = SimpleNamespace(QtCore=SimpleNamespace(__version__="6.8.1"))
+    monkeypatch.setitem(sys.modules, "PySide6", qt)
+    assert mod.write_lgpl_source_manifest(tmp_path / "fijera") == manifest
+    assert mod.verify_bundle(tmp_path, platform="win32") == []
+    text = manifest.read_text(encoding="utf-8")
+    assert b"\r\n" not in manifest.read_bytes()
+    assert "PySide6-Essentials 6.8.2.1" in text and "shiboken6 6.8.2" in text
+    assert "Qt6 6.8.1" in text and f"CPython {sys.version}" in text
+    assert "PySide6-6.8.2.1-src/pyside-setup-everywhere-src-6.8.2.1.tar.xz" in text
+    assert "PySide6-6.8.2-src/pyside-setup-everywhere-src-6.8.2.tar.xz" in text
+    assert "qt/6.8/6.8.1/single/qt-everywhere-src-6.8.1.tar.xz" in text
+    assert "LGPLv3 §4(d)" in text and "written offer" in text.lower()
+    assert "at least 3 years" in text and "Corresponding Source" in text
+    for invalid in (
+        "", " \n", "PySide6 shiboken6 Qt https://example.org",
+        text.replace("PySide6", "binding"), text.replace("shiboken6", "binding"),
+        text.replace("Qt6 ", "toolkit "), text.replace("https://", "http://"),
+        text.replace("qt-everywhere-src-6.8.1", "qt-everywhere-src-6.7.0"),
+        text.replace("LGPLv3", "license"), text.replace("3 years", "1 day"),
+        text.replace("Corresponding Source", "binaries"),
+    ):
+        manifest.write_text(invalid, encoding="utf-8")
+        (error,) = mod.verify_bundle(tmp_path, platform="win32")
+        assert manifest.name in error
+
+    # The two bindings normally use the same source archive. One good link
+    # must not hide a broken link in the other component's entry.
+    versions["shiboken6"] = versions["PySide6-Essentials"]
+    mod.write_lgpl_source_manifest(tmp_path / "fijera")
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(text.replace("https://", "http://", 1), encoding="utf-8")
+    (error,) = mod.verify_bundle(tmp_path, platform="win32")
+    assert "PySide6-Essentials" in error
+
+
+def test_verify_sdist_requires_notices_and_excludes_staging_test(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    archive = tmp_path / "fijera-test.tar.gz"
+
+    def check(*, missing=None, staging=None):
+        with tarfile.open(archive, "w:gz") as tar:
+            for name in NOTICES:
+                directory = "elsewhere" if name == missing else "licenses"
+                tar.add(REPO_ROOT / "licenses" / name, f"fijera-test/{directory}/{name}")
+            if staging:
+                tar.addfile(tarfile.TarInfo(staging))
+        return mod.verify_sdist(archive)
+
+    assert check() == []
+    for name in NOTICES:
+        assert check(missing=name) == [f"sdist missing required entry: licenses/{name}"]
+    for prefix in ("fijera-test/", ""):
+        staging = prefix + "tests/test_website_staging.py"
+        assert f"sdist contains excluded entry: {staging}" in check(staging=staging)
+
+
+def test_sdist_notices_must_belong_to_the_same_distribution(tmp_path: pathlib.Path) -> None:
+    archive = tmp_path / "fijera-test.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name in NOTICES:
+            root = "other" if name == "FDLIBM.txt" else "fijera-test"
+            tar.add(REPO_ROOT / "licenses" / name, f"{root}/licenses/{name}")
+    errors = _load_build_onefolder().verify_sdist(archive)
+    assert "sdist missing required entry: licenses/FDLIBM.txt" in errors
 
 
 def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Path) -> None:
@@ -484,6 +602,8 @@ def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
     assert "pyfiji/licenses/GPL-3.0.txt" in names
     assert "pyfiji/licenses/NOTICE.md" in names
     assert "pyfiji/licenses/OFL-1.1.txt" in names
+    assert "pyfiji/licenses/PSF-2.0.txt" in names
+    assert "pyfiji/licenses/FDLIBM.txt" in names
     assert any(
         n.endswith(".dist-info/licenses/LICENSE") or n.endswith(".dist-info/LICENSE")
         for n in names
