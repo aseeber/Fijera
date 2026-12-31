@@ -293,6 +293,28 @@ def test_costes_repeated_blocks_in_one_channel_always_tie(scale, reverse) -> Non
         assert result.costes_p_value == 0.0
 
 
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306, 3.7e305, 1e-50, 1e50])
+def test_costes_keeps_both_pixels_at_a_shared_threshold_event(scale):
+    x = np.array([[2.0, 8.0, 9.0, 10.0, 20.0]]) * scale
+    y = np.array([[12.0, 6.0, 14.0, 13.0, 24.0]]) * scale
+    result = api.colocalize(x, y)
+
+    # (9, 14) enters through X and (10, 13) through Y at the same point on y = x + 4.
+    assert x[0, 1] <= result.costes_threshold_ch1 < x[0, 2]
+    assert y[0, 0] <= result.costes_threshold_ch2 < y[0, 3]
+    assert result.manders_tM1 == 39 / 49
+    assert result.manders_tM2 == 51 / 69
+
+
+def test_costes_step_below_x_event_cannot_round_back_onto_y_event():
+    x = np.array([2, 8, 9, 10, 20])
+    y = np.array([16, 10, 18, 17, 28])
+    t1, t2, slope, intercept = costes_threshold(x, y)
+    assert t1 == math.nextafter(9.0, -math.inf)
+    assert slope * t1 + intercept == 17.0
+    assert t2 == math.nextafter(17.0, -math.inf)
+
+
 @pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
 def test_costes_identical_channels_keep_the_middle_pixel_at_every_scale(scale):
     x = np.array([[14.0, 15.0, 16.0]]) * scale

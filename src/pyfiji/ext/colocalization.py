@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -104,15 +105,49 @@ def _intensity_scale(peak: float) -> float:
     return math.ldexp(1.0, max(-990, min(exponent, 990)))
 
 
-def _count_unit(peak: float, scale: float) -> float:
-    """Candidate decimal count spacing expressed in the binary-scaled units."""
-    return 10.0 ** max(-300, 3 * math.floor(math.log10(peak) / 3)) / scale
+def _exact_counts(
+    x: np.ndarray, y: np.ndarray, peak: float,
+) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """Recover a common count unit only if it reproduces every intensity exactly."""
+    if not 0.0 < peak < math.inf:
+        return None
 
+    limit = 65535
+    if peak <= limit and peak.is_integer() and all(np.array_equal(a, np.rint(a)) for a in (x, y)):
+        return None  # Already in counts.
 
-def _exact_counts(values: np.ndarray, unit: float) -> np.ndarray | None:
-    """Use integer counts for statistics only if they reproduce every sample."""
-    counts = np.rint(values / unit)
-    return counts if np.array_equal(counts * unit, values) else None
+    # For up to 16-bit counts, each intensity / peak has a denominator
+    # dividing peak_count. Refine it using the least well represented pixel.
+    # Each refinement at least doubles the candidate, limiting the passes.
+    peak_count = 1
+    for channel in (x, y):
+        while True:
+            with np.errstate(under="ignore"):
+                scaled = channel / peak * peak_count
+            value = float(channel[np.argmax(np.abs(scaled - np.rint(scaled)))])
+            if not math.isfinite(value):
+                return None
+            ratio = Fraction(value / peak).limit_denominator(limit)
+            refined = math.lcm(peak_count, ratio.denominator)
+            if refined == peak_count:
+                break
+            peak_count = refined
+            if peak_count > limit:
+                return None
+
+    unit = peak / peak_count
+    if unit == 1.0:
+        return None
+    # Dividing the rounded peak can miss the original unit by one ULP.
+    for step in (unit, math.nextafter(unit, 0.0), math.nextafter(unit, math.inf)):
+        if step * peak_count != peak:
+            continue
+        with np.errstate(under="ignore", over="ignore"):
+            cx = np.rint(x / step)
+            cy = np.rint(y / step)
+            if np.array_equal(cx * step, x) and np.array_equal(cy * step, y):
+                return cx, cy, step
+    return None
 
 
 def _shift_from_min(values: np.ndarray) -> np.ndarray:
@@ -226,14 +261,10 @@ def manders_coefficients(
         signal = channel[positive]
         if not signal.size:
             return 0.0
-        # Gate in the original units. The scale cancels from both sums.
         peak = float(signal.max())
         scale = _intensity_scale(peak)
         if scale != 1.0:
             signal /= scale
-            counts = _exact_counts(signal, _count_unit(peak, scale))
-            if counts is not None:
-                signal = counts
         ratio = float(np.sum(signal[gate[positive]])) / float(np.sum(signal))
         return max(0.0, min(1.0, ratio))
 
@@ -241,6 +272,11 @@ def manders_coefficients(
     gate2 = x > float(threshold1)
     if joint_threshold:
         gate1 = gate2 = gate1 & gate2
+    # Gate in the original units. The count spacing cancels from both sums.
+    peak = max(float(np.max(np.abs(x))), float(np.max(np.abs(y))))
+    counts = _exact_counts(x, y, peak)
+    if counts is not None:
+        x, y, _ = counts
     return fraction(x, gate1), fraction(y, gate2)
 
 
@@ -456,8 +492,11 @@ def _costes_candidates(keys: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.nda
     return np.flatnonzero(candidates)[::-1]
 
 
-def _restore_threshold(value: float, scale: float) -> float:
+def _restore_threshold(value: float, event: float, scale: float) -> float:
     """Keep a strict cut below the next event when converting back to image units."""
+    # Scaling a predecessor directly can land on the event or skip a float.
+    if math.isfinite(event) and value == math.nextafter(event, -math.inf):
+        return math.nextafter(event * scale, -math.inf)
     threshold = value * scale
     if threshold / scale > value:
         return math.nextafter(threshold, -math.inf)
@@ -473,8 +512,9 @@ def costes_threshold(
 
     Fits orthogonal (Total Least Squares / Deming) regression `ch2 = slope * ch1 + intercept`
     on signal pixels within `mask`, then scans down the regression line to find the
-    highest threshold pair `(t1, slope * t1 + intercept)` for which pixels below threshold
-    (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`.
+    highest threshold pair for which pixels below threshold
+    (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`. Both cuts stay strictly
+    below the next event, even if projecting `t1` rounds onto that event in channel 2.
 
     Handles degenerate, flat, and negatively correlated inputs safely without raising.
     """
@@ -497,8 +537,12 @@ def costes_threshold(
     # all line evaluations in these units, even if the reported intercept
     # itself is outside float64 range.
     peak = max(abs(x_min), abs(x_max), abs(y_min), abs(y_max))
-    scale = _intensity_scale(peak)
-    xs, ys = (x, y) if scale == 1.0 else (x / scale, y / scale)
+    counts = _exact_counts(x, y, peak)
+    if counts is not None:
+        xs, ys, scale = counts
+    else:
+        scale = _intensity_scale(peak)
+        xs, ys = (x, y) if scale == 1.0 else (x / scale, y / scale)
 
     # Prefer positive-signal pixels when non-negative images contain exact zero background,
     # provided the nonzero subset itself has positive variance in both channels.
@@ -513,16 +557,7 @@ def costes_threshold(
                 reg_x, reg_y = cand_x, cand_y
 
     def fit(a: np.ndarray, b: np.ndarray) -> tuple[float, float, bool]:
-        # Preserve exact slopes for count data, but never round the event
-        # coordinates or convert the thresholds through decimal units.
-        fit_unit = 1.0
-        if scale != 1.0:
-            unit = _count_unit(peak, scale)
-            ca, cb = _exact_counts(a, unit), _exact_counts(b, unit)
-            if ca is not None and cb is not None:
-                a, b, fit_unit = ca, cb, unit
         slope, intercept, _, _, s_xy = _tls_regression(a, b)
-        intercept *= fit_unit
         usable = s_xy > 0.0 and 0.0 < slope < math.inf and math.isfinite(intercept)
         return slope, intercept, usable
 
@@ -547,11 +582,16 @@ def costes_threshold(
     order = np.argsort(keys, kind="stable")
     keys = keys[order]
     for count in _costes_candidates(keys, xs[order], ys[order]):
-        t1 = math.nextafter(float(keys[count]), -math.inf)
+        x_event = float(keys[count])
+        y_event = slope * x_event + intercept
+        t1 = math.nextafter(x_event, -math.inf)
         t2 = slope * t1 + intercept
+        # A step below the X event can round back onto the Y event.
+        if math.isfinite(y_event) and t2 >= y_event:
+            t2 = math.nextafter(y_event, -math.inf)
         if scale != 1.0:
-            t1 = _restore_threshold(t1, scale)
-            t2 = _restore_threshold(t2, scale)
+            t1 = _restore_threshold(t1, x_event, scale)
+            t2 = _restore_threshold(t2, y_event, scale)
         below_raw = (x_raw <= t1) | (y_raw <= t2)
         if pearson_r(x, y, mask=below_raw) <= 0.0:
             below_f64 = (x <= t1) | (y <= t2)

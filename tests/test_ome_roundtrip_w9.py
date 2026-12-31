@@ -12,7 +12,8 @@ import pytest
 import tifffile
 
 from pyfiji import api
-from pyfiji.ext import readers
+from pyfiji.__main__ import format_inspect_text
+from pyfiji.ext import readers, reporting
 from pyfiji.ij1 import file_info_virtual_stack, image_plus, opener
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
@@ -354,10 +355,10 @@ def test_tiff_description_containing_ome_requires_an_ome_root(tmp_path, descript
 
 @pytest.mark.parametrize("spacing,unit", [
     ('PhysicalSizeX="0.125" PhysicalSizeY="0.375"', "µm"),
-    ('PhysicalSizeY="0.375"', "µm"),
-    ('', "nm"),
+    ('PhysicalSizeY="0.375"', "cm"),
+    ('', "cm"),
 ])
-def test_ome_inspector_uses_first_specified_axis_unit(tmp_path, spacing, unit):
+def test_ome_inspector_uses_first_resolved_axis_unit(tmp_path, spacing, unit):
     path = _write_thumbnail_tiff(
         tmp_path, (8, 8), f'{spacing} PhysicalSizeZ="2.5" PhysicalSizeZUnit="nm"',
         resolutionunit=3,
@@ -374,6 +375,52 @@ def test_ome_inspector_uses_first_specified_axis_unit(tmp_path, spacing, unit):
         with closing(api.open_image(path)) as imp:
             assert imp.calibration.unit == "cm"
             assert imp.calibration.get_y_unit() == ("µm" if spacing else "cm")
+
+
+@pytest.mark.parametrize("spacing", [
+    'PhysicalSizeXUnit="nm"',
+    'PhysicalSizeX="0" PhysicalSizeXUnit="nm" PhysicalSizeZUnit="nm"',
+])
+def test_orphan_ome_unit_preserves_tiff_resolution(tmp_path, spacing):
+    path = tmp_path / "orphan-unit.ome.tif"
+    xml = (
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        f'SizeX="5" SizeY="4" SizeC="1" SizeZ="1" SizeT="2" {spacing}>'
+        '<Channel ID="Channel:0:0"/><TiffData IFD="0" PlaneCount="2"/></Pixels></Image></OME>'
+    )
+    tifffile.imwrite(
+        path, np.zeros((2, 4, 5), np.uint16), photometric="minisblack", description=xml,
+        metadata=None, resolution=(20000, 40000), resolutionunit=tifffile.RESUNIT.CENTIMETER,
+    )
+    meta = api.inspect_metadata(path)
+    assert meta["unit"] == "cm"
+    assert meta["voxel_units"] == {"x": "cm", "y": "cm", "z": None}
+    expected = "Voxel size: x=5e-05, y=2.5e-05 (unit: cm)"
+    assert expected in format_inspect_text(meta).splitlines()
+    assert expected in format_inspect_text({**meta, "unit": "nm"}).splitlines()
+
+    def check_sidecar(source):
+        sidecar = reporting.bids_sidecar(source)
+        assert sidecar["PixelSize"] == [5e-5, 2.5e-5]
+        assert sidecar["PixelSizeUnits"] == "cm"
+
+    check_sidecar(meta)
+    readers.install()
+    for scene, virtual, n in (
+        (None, False, None), (None, True, None), (0, False, None), (0, True, None), (None, False, 2),
+    ):
+        image = opener.open_image(path, n=n) if n else api.open_image(path, scene=scene, virtual=virtual)
+        with closing(image) as imp:
+            assert imp.planes.is_virtual() is virtual
+            cal = imp.calibration
+            assert (cal.pixel_width, cal.pixel_height, cal.unit) == (5e-5, 2.5e-5, "cm")
+            check_sidecar(imp)
+
+
+def test_inspect_uses_legacy_unit_only_for_missing_axis_entries():
+    meta = {"voxel_size": {"x": 1, "y": 2}, "voxel_units": {"y": None}, "unit": "cm"}
+    assert "Voxel size: x=1 cm, y=2" in format_inspect_text(meta).splitlines()
 
 
 def test_thumbnail_ome_spacing_overrides_biological_tiff_resolution(tmp_path):
