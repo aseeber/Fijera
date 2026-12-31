@@ -103,21 +103,20 @@ commands with one `open=` path. Only these literal options may surround it.
 - `stack_order=XYCZT`, `stack_order=Default`
 
 The scanner decodes macro escapes before checking the options. It accepts
-literal paths and these dynamic forms.
+static strings such as `"open=/a.nd2"` and `"open=[/a b.nd2] autoscale"`.
+Every dynamic path must have literal brackets around the entire expression,
+as in `"open=[" + dir + file + "] autoscale"`. Inside the brackets, `+` can
+join strings, variables, array lookups with a variable or integer index,
+and `getDirectory("…")` with a literal argument. Supply only path text at
+runtime. The scanner cannot inspect the values of variables.
 
-- `"open=[" + dir + file + "] autoscale"` encloses the path in literal
-  brackets. Inside them, `+` can join strings, variables, array lookups with
-  a variable or integer index, and `getDirectory("…")` with a literal argument.
-- `"open=/data/" + stem + ".czi quiet"` uses one such dynamic term in a bare
-  path ending in a literal extension (a dot followed by letters or digits).
-- `"open=" + path` or `"open=" + path + " autoscale"` uses a single variable
-  for the entire bare path.
+The doctor refuses all unbracketed dynamic paths, including `"open=" + path`,
+`"open=" + path + " autoscale"` and `"open=/data/" + stem + ".czi"`.
+Even one variable could contain `a.nd2 series_2`, which would lose the series
+selection on conversion to `open(...)`. The doctor also refuses dynamic options
+and unsupported options such as `series_*`, `split_channels`, channel, Z or
+time ranges, `crop`, and `use_virtual_stack`.
 
-These checks cover the expression's structure. The scanner cannot inspect
-runtime values. Supply only path text, using brackets for paths with spaces.
-Bare concatenations such as `"open=" + dir + file` and `"open=" + dir + opts`
-are refused, as are dynamic options and unsupported options such as `series_*`,
-`split_channels`, channel, Z or time ranges, `crop`, and `use_virtual_stack`.
 The scanner flags importer names assembled from string literals and dynamic
 command expressions containing a `Bio-Formats` literal fragment. It cannot
 identify an importer named solely by a variable.

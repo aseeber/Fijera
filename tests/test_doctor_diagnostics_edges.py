@@ -45,6 +45,23 @@ def test_rewrite_cli_refuses_mixed_file_without_touching_input(tmp_path, capsys,
     assert "open=" in item["skipped"][1]["reason"]
 
 
+@pytest.mark.parametrize("in_place", [True, False])
+def test_rewrite_cli_refuses_hidden_series_in_unbracketed_path(tmp_path, capsys, in_place):
+    macro = tmp_path / "hidden.ijm"
+    original = (
+        b'run("Bio-Formats Importer", "open=/safe.nd2");\r\n'
+        b'opts = "a.nd2 series_2"; run("Bio-Formats Importer", "open=" + opts);\r\n'
+    )
+    macro.write_bytes(original)
+    target = tmp_path / "output.ijm"
+    flags = ["--in-place"] if in_place else ["-o", str(target)]
+    rc = cli.main(["--no-prefs", "--doctor", str(macro), "--rewrite-bioformats", *flags])
+    assert rc == 1
+    assert macro.read_bytes() == original
+    assert not target.exists()
+    assert "unbracketed dynamic open=" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("unsafe", [
     r'run("Bio-Formats Importer", "open=/a.nd2\040series_2");',
     'opts = " series_2"; dir = "a.nd2"; run("Bio-Formats Importer", "open=" + dir + opts);',

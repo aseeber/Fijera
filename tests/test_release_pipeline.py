@@ -256,8 +256,103 @@ def test_github_release_notes_config_is_valid_yaml() -> None:
         assert isinstance(cats, list) and len(cats) >= 1
 
 
+def _assert_job_rejected(tmp_path, job, original, replacement, expected=""):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    block = _job_block(text, job)
+    assert original in block
+    mutated = text.replace(block, block.replace(original, replacement, 1))
+    path = tmp_path / "release.yml"
+    path.write_text(mutated, encoding="utf-8", newline="\n")
+    errors = _load_release_check().check_release_workflow(path)
+    assert any(f" {job}: " in error and expected in error for error in errors), errors
+
+
+@pytest.mark.parametrize("job", RELEASE_JOBS)
+def test_release_check_rejects_disabled_job(tmp_path, job):
+    block = _job_block(RELEASE_WORKFLOW.read_text(encoding="utf-8"), job)
+    guard = re.search(r"^    if: .*", block, re.M)
+    if guard:
+        _assert_job_rejected(tmp_path, job, guard[0], "    if: false", "job-level if")
+    else:
+        _assert_job_rejected(tmp_path, job, "    name:", "    if: false\n    name:", "job-level if")
+
+
+@pytest.mark.parametrize("job", ["publish-pypi", "publish-pypi-accel"])
+def test_release_check_rejects_modified_pypi_guard(tmp_path, job):
+    condition = "vars.ENABLE_PYPI_PUBLISH == 'true'"
+    _assert_job_rejected(tmp_path, job, condition, condition + " && false", "job-level if")
+
+
+@pytest.mark.parametrize("job", ["build-accel-wheels", "build-onefolder"])
+@pytest.mark.parametrize("replacement", ["fail-fast: true", ""])
+def test_release_check_requires_complete_matrix_runs(tmp_path, job, replacement):
+    _assert_job_rejected(tmp_path, job, "fail-fast: false", replacement, "fail-fast")
+
+
+@pytest.mark.parametrize("job", ["publish-pypi", "publish-pypi-accel"])
+def test_release_check_rejects_missing_pypi_publish_step(tmp_path, job):
+    block = _job_block(RELEASE_WORKFLOW.read_text(encoding="utf-8"), job)
+    steps = re.split(r"(?m)(?=^      - )", block)
+    (publish,) = [step for step in steps if "uses: pypa/gh-action-pypi-publish@" in step]
+    _assert_job_rejected(tmp_path, job, publish, "", "pypa/gh-action-pypi-publish")
+
+
+@pytest.mark.parametrize("job", ["publish-pypi", "publish-pypi-accel"])
+@pytest.mark.parametrize("override", ["if: false", "continue-on-error: true"])
+def test_release_check_requires_blocking_pypi_publish_step(tmp_path, job, override):
+    action = "uses: pypa/gh-action-pypi-publish@"
+    _assert_job_rejected(tmp_path, job, action, f"{override}\n        {action}", "pypa/gh-action-pypi-publish")
+
+
+@pytest.mark.parametrize(("job", "original", "replacement"), [
+    ("publish-pypi", "uses: pypa/gh-action-pypi-publish@",
+     "with:\n          packages-dir: dist-accel/\n        uses: pypa/gh-action-pypi-publish@"),
+    ("publish-pypi", "uses: pypa/gh-action-pypi-publish@",
+     "with: {packages-dir: dist-accel/}\n        uses: pypa/gh-action-pypi-publish@"),
+    ("publish-pypi-accel", "packages-dir: dist-accel/", "packages-dir: dist/"),
+    ("publish-pypi-accel", "with:\n          packages-dir: dist-accel/", ""),
+])
+def test_release_check_requires_correct_pypi_packages_dir(tmp_path, job, original, replacement):
+    _assert_job_rejected(tmp_path, job, original, replacement, "packages-dir")
+
+
+@pytest.mark.parametrize("replacement", [
+    "", 'CIBW_TEST_COMMAND: ""', "CIBW_TEST_COMMAND: echo pytest",
+    "CIBW_TEST_COMMAND: python -m pip install pytest",
+])
+def test_release_check_requires_wheel_tests(tmp_path, replacement):
+    job = "build-accel-wheels"
+    block = _job_block(RELEASE_WORKFLOW.read_text(encoding="utf-8"), job)
+    command = re.search(r"CIBW_TEST_COMMAND: .*(?:\n            .*)*", block)
+    assert command is not None
+    _assert_job_rejected(tmp_path, job, command[0], replacement, "CIBW_TEST_COMMAND")
+
+
+@pytest.mark.parametrize("pattern", [
+    "cp310-*", "cp311-*", "cp312-*", "cp313-*", "*",
+    "*-manylinux_x86_64", "cp31?-macosx_arm64", "cp31[02]-macosx_x86_64", "*-win_amd64",
+])
+def test_release_check_rejects_skipping_required_wheels(tmp_path, pattern):
+    _assert_job_rejected(
+        tmp_path, "build-accel-wheels", 'CIBW_SKIP: "', f'CIBW_SKIP: "{pattern} ', f"CIBW_SKIP {pattern}",
+    )
+
+
+def test_release_check_rejects_skipping_wheel_tests_at_job_level(tmp_path):
+    _assert_job_rejected(
+        tmp_path, "build-accel-wheels", "    steps:",
+        '    env:\n      CIBW_TEST_SKIP: "cp311-*"\n    steps:', "CIBW_TEST_SKIP cp311-*",
+    )
+
+
 @pytest.mark.parametrize(("job", "original", "replacement"), [
     ("verify", "actions: read", "# actions: read"),
+    ("verify", "    name:", "    if: always()\n    name:"),
+    ("verify", "    name:", '    "if": false\n    name:'),
+    ("publish-pypi", "    name:", "    if: false\n    name:"),
+    ("verify", "shell: bash", "continue-on-error: true\n        shell: bash"),
+    ("verify", "run: |\n          python packaging/release_check.py",
+     "continue-on-error: true\n        run: |\n          python packaging/release_check.py"),
     ("verify", "if: ${{ startsWith(github.ref, 'refs/tags/v')", "if: ${{ false"),
     ("verify", "ci.yml ij-conformance.yml", "ci.yml"),
     ("verify", '.event == "push"', '.event == "pull_request"'),
@@ -285,6 +380,9 @@ def test_github_release_notes_config_is_valid_yaml() -> None:
     ("build-onefolder", 'rglob("LGPL-SOURCE-MANIFEST.txt")', 'rglob("other.txt")'),
     ("build-onefolder", 'raise SystemExit(f"{archive_name} does not preserve', 'print(f"{archive_name} does not preserve'),
     ("github-release", "build-accel-wheels, build-onefolder]", "build-onefolder]"),
+    ("github-release", "inputs.dry_run", "false"),
+    ("github-release", "name: Publish GitHub Release",
+     "name: Publish GitHub Release\n        continue-on-error: true"),
     ("github-release", "sha256sum -- * > SHA256SUMS.txt", "touch SHA256SUMS.txt"),
     ("publish-pypi", "- github-release", "- build-dist"),
     ("publish-pypi", "id-token: write", "id-token: read"),
@@ -296,14 +394,7 @@ def test_github_release_notes_config_is_valid_yaml() -> None:
     ("publish-pypi-accel", "id-token: write", "id-token: read"),
 ])
 def test_release_check_rejects_broken_job(tmp_path, job, original, replacement):
-    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
-    block = _job_block(text, job)
-    assert original in block
-    mutated = text.replace(block, block.replace(original, replacement, 1))
-    path = tmp_path / "release.yml"
-    path.write_text(mutated, encoding="utf-8", newline="\n")
-    errors = _load_release_check().check_release_workflow(path)
-    assert any(f" {job}: " in error for error in errors), errors
+    _assert_job_rejected(tmp_path, job, original, replacement)
 
 
 def test_release_check_workflow_helper_and_cli_gate(tmp_path: pathlib.Path) -> None:

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import email.parser
+import fnmatch
 import importlib.util
 import json
 import os
@@ -55,7 +56,23 @@ _RELEASE_NEEDS = {
     "publish-pypi-accel": ("build-accel-sdist", "build-accel-wheels", "github-release"),
 }
 _RELEASE_OSES = ("ubuntu-latest", "macos-latest", "windows-latest")
+_RELEASE_CONDITION = (
+    "startsWith(github.ref, 'refs/tags/v') && "
+    "!(github.event_name == 'workflow_dispatch' && inputs.dry_run)"
+)
+_RELEASE_GUARD = "${{ " + _RELEASE_CONDITION + " }}"
+_PYPI_GUARD = "${{ " + _RELEASE_CONDITION + " && vars.ENABLE_PYPI_PUBLISH == 'true' }}"
+_JOB_GUARDS = {
+    "github-release": _RELEASE_GUARD,
+    "publish-pypi": _PYPI_GUARD,
+    "publish-pypi-accel": _PYPI_GUARD,
+}
 _ACCEL_ABIS = ("cp310", "cp311", "cp312", "cp313")
+_ACCEL_TARGETS = tuple(
+    f"{abi}-{platform}"
+    for abi in _ACCEL_ABIS
+    for platform in ("manylinux_x86_64", "macosx_arm64", "macosx_x86_64", "win_amd64")
+)
 
 REQUIRED_ACCEL_SDIST_FILES = (
     "pyproject.toml",
@@ -468,8 +485,8 @@ def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
 def _workflow_fields(block: str) -> dict[str, str]:
     """Read one level of the workflow's two-space mappings, retaining nested blocks."""
     fields = {}
-    for match in re.finditer(r"(?m)^([\w-]+): *(.*)((?:\n  .*)*)", block):
-        key, value, children = match.groups()
+    for match in re.finditer(r"""(?m)^(['"]?)([\w-]+)\1 *: *(.*)((?:\n  .*)*)""", block):
+        _, key, value, children = match.groups()
         if children:
             fields[key] = children.replace("\n  ", "\n").lstrip("\n")
         else:
@@ -488,11 +505,7 @@ def _workflow_items(value: str) -> set[str]:
 
 def _checks_release_runs(step: dict[str, str]) -> bool:
     """Check both workflows against the tag SHA in the same verification step."""
-    release_guard = (
-        "${{ startsWith(github.ref, 'refs/tags/v') && "
-        "!(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}"
-    )
-    if step.get("if") not in (None, release_guard):
+    if step.get("if") not in (None, _RELEASE_GUARD):
         return False
     env = _workflow_fields(step.get("env", ""))
     run = step.get("run", "")
@@ -522,6 +535,30 @@ def _script_lines(script: str) -> str:
     return "\n" + "\n".join(line.strip() for line in script.splitlines()) + "\n"
 
 
+def _accel_wheel_env_errors(env: dict[str, str]) -> list[str]:
+    """Check cibuildwheel's build and test selection for every release target."""
+    errors = []
+    targets = env.get("CIBW_BUILD", "").split()
+    for abi in _ACCEL_ABIS:
+        if f"{abi}-*" not in targets:
+            errors.append(f"CIBW_BUILD missing {abi}-*")
+
+    # Installing pytest or mentioning it in an echo does not run the wheel tests.
+    if not re.search(
+        r"(?:^|&&)\s*(?:python\s+(?:-I\s+)?-m\s+)?(?:pytest|verify_accel_wheel)(?:\s|$)",
+        env.get("CIBW_TEST_COMMAND", ""),
+    ):
+        errors.append("CIBW_TEST_COMMAND must run pytest or verify_accel_wheel")
+
+    for key in ("CIBW_SKIP", "CIBW_TEST_SKIP"):
+        for pattern in env.get(key, "").split():
+            for target in _ACCEL_TARGETS:
+                if fnmatch.fnmatchcase(target, pattern):
+                    errors.append(f"{key} {pattern} excludes required target {target}")
+                    break
+    return errors
+
+
 def _release_job_errors(name: str, block: str) -> list[str]:
     """Check job configuration and executable steps separately from labels and comments."""
     job = _workflow_fields(block)
@@ -535,8 +572,24 @@ def _release_job_errors(name: str, block: str) -> list[str]:
             if not any(f"\n{command}\n" in script for script in scripts):
                 errors.append(f"missing command {command!r}")
 
+    def require_action(action: str) -> dict[str, str] | None:
+        for step in steps:
+            if "if" not in step and step.get("uses", "").startswith(f"{action}@"):
+                return step
+        errors.append(f"missing unconditional, blocking {action} action")
+        return None
+
     if job.get("continue-on-error", "false") != "false":
         errors.append("job must fail on errors")
+
+    # Only publishing jobs have tag/dry-run guards. Reject duplicate conditions
+    # too, even if the last one would overwrite an earlier "if: false".
+    guard = _JOB_GUARDS.get(name)
+    if guard is None:
+        if "if" in job:
+            errors.append("job-level if is not allowed")
+    elif job.get("if") != guard or len(re.findall(r"""(?m)^['"]?if['"]? *:""", block)) != 1:
+        errors.append(f"expected job-level if: {guard}")
 
     needs = _workflow_items(job.get("needs", ""))
     for dependency in _RELEASE_NEEDS[name]:
@@ -545,6 +598,8 @@ def _release_job_errors(name: str, block: str) -> list[str]:
 
     if name in ("build-accel-wheels", "build-onefolder"):
         strategy = _workflow_fields(job.get("strategy", ""))
+        if strategy.get("fail-fast") != "false":
+            errors.append("matrix strategy must set fail-fast: false")
         matrix = _workflow_fields(strategy.get("matrix", ""))
         systems = _workflow_items(matrix.get("os", ""))
         if matrix.get("exclude") not in (None, "[]"):
@@ -556,6 +611,7 @@ def _release_job_errors(name: str, block: str) -> list[str]:
                 errors.append(f"matrix.os missing {system}")
 
     if name == "verify":
+        require_commands("python packaging/release_check.py")
         if permissions.get("actions") != "read":
             errors.append("missing actions: read permission")
         if not any(_checks_release_runs(step) for step in steps):
@@ -574,17 +630,11 @@ def _release_job_errors(name: str, block: str) -> list[str]:
             'venv/bin/python -I -m pytest -q "${GITHUB_WORKSPACE}/tests/test_fijera_accel.py" -p no:cacheprovider',
         )
     elif name == "build-accel-wheels":
-        builder = next((
-            step for step in steps
-            if "if" not in step and step.get("uses", "").startswith("pypa/cibuildwheel@")
-        ), None)
-        if builder is None:
-            errors.append("missing pypa/cibuildwheel action")
-        else:
-            targets = _workflow_fields(builder.get("env", "")).get("CIBW_BUILD", "").split()
-            for abi in _ACCEL_ABIS:
-                if f"{abi}-*" not in targets:
-                    errors.append(f"CIBW_BUILD missing {abi}-*")
+        builder = require_action("pypa/cibuildwheel")
+        if builder is not None:
+            env = _workflow_fields(job.get("env", ""))
+            env.update(_workflow_fields(builder.get("env", "")))
+            errors.extend(_accel_wheel_env_errors(env))
         require_commands(
             "for wheel in dist-accel-wheels/*.whl; do\n"
             'python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"\n'
@@ -607,13 +657,26 @@ def _release_job_errors(name: str, block: str) -> list[str]:
         if not any("\nif archived != manifest.read_bytes():\nraise SystemExit(" in run for run in scripts):
             errors.append("must fail if the archived LGPL source manifest differs")
     elif name == "github-release":
-        require_commands("sha256sum -- * > SHA256SUMS.txt")
+        require_commands(
+            "sha256sum -- * > SHA256SUMS.txt",
+            'gh release create "$TAG" release-upload/* --verify-tag --generate-notes '
+            '--notes-file "$RUNNER_TEMP/release-body.md"',
+        )
     elif name in ("publish-pypi", "publish-pypi-accel"):
         if permissions.get("id-token") != "write":
             errors.append("missing id-token: write permission")
         environment = name.removeprefix("publish-")
         if job.get("environment") != environment:
             errors.append(f"expected environment: {environment}")
+        publisher = require_action("pypa/gh-action-pypi-publish")
+        if publisher is not None:
+            # Only assume the action's default when there is no input block.
+            directory = "dist/"
+            if "with" in publisher:
+                directory = _workflow_fields(publisher["with"]).get("packages-dir", "")
+            expected = "dist/" if name == "publish-pypi" else "dist-accel/"
+            if directory != expected:
+                errors.append(f"expected PyPI publish packages-dir: {expected}")
     return errors
 
 

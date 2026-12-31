@@ -264,6 +264,16 @@ def test_rewrite_bioformats_rejects_unsafe_flags_and_values(option):
     assert skipped[0]["unsafe_options"] == option.split()
 
 
+def test_rewrite_bioformats_refuses_a_variable_that_can_hide_series_selection():
+    call = 'run("Bio-Formats Importer", "open=" + opts);'
+    src = 'opts = "a.nd2 series_2"; ' + call
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    (skip,) = skipped
+    assert skip["original"] == call
+    assert skip["reason"] == "unbracketed dynamic open= expression may carry hidden options"
+
+
 def test_rewrite_bioformats_decodes_macro_escapes_before_checking_options():
     unsafe = r'run("Bio-Formats Importer", "open=/a.nd2\040series_2");'
     safe = r'run("Bio-\106ormats Importer", "open=[/\q\7\77\377\400\a\b\f\n\r\t\v.nd2]");'
@@ -339,7 +349,7 @@ def test_rewrite_bioformats_rewrites_literals_and_preserves_comments():
         '    run("Bio-Formats Importer", "open=/data/cell.nd2 autoscale color_mode=Default");\n'
         'run("Bio-Formats Windowless Importer", "open=[/data/my stack.czi] view=Hyperstack");\n'
         'run("Bio-Formats Importer", "open=C:\\\\data\\\\win.nd2 autoscale");\n'
-        'run("Bio-Formats Importer", "open=" + dynPath);\n'
+        'run("Bio-Formats Importer", "open=[" + dynPath + "]");\n'
         'run("Bio-Formats Importer", opaqueOpts);\n'
         'run("Gaussian Blur...", "sigma=2");\n'
     )

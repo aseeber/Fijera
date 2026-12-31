@@ -34,7 +34,7 @@ import os
 import pathlib
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 __all__ = [
     "BIOFORMATS_COMMANDS",
@@ -1065,10 +1065,15 @@ def _is_bioformats_path_term(term: Sequence[re.Match[str]]) -> bool:
     )
 
 
+class _BioformatsSkip(NamedTuple):
+    unsafe_options: list[str]
+    reason: str = "unsafe or unknown importer options"
+
+
 def _extract_bioformats_dynamic_expr(
     macro_text: str,
     opt_tokens: Sequence[re.Match[str]],
-) -> tuple[str | None, bool, list[str]]:
+) -> tuple[str, bool] | _BioformatsSkip:
     """Validate the full options expression and recover a literal path or IJ1 expression.
 
     Substitute a non-whitespace marker for each variable term so the same parser
@@ -1079,36 +1084,33 @@ def _extract_bioformats_dynamic_expr(
     expressions: list[str] = []
     for term in _split_top_level_plus(opt_tokens):
         if not term:
-            return None, False, ["empty expression"]
+            return _BioformatsSkip(["empty expression"])
         if len(term) == 1 and term[0].lastgroup == "string":
             literal = _unescape_macro_string(term[0][0])
             if marker in literal:
-                return None, False, ["invalid NUL in options"]
+                return _BioformatsSkip(["invalid NUL in options"])
             literals.append(literal)
         else:
             source = macro_text[term[0].start() : term[-1].end()]
             if not _is_bioformats_path_term(term):
-                return None, False, [source]
+                return _BioformatsSkip([source])
             expressions.append(source)
             literals.append(marker)
 
     path, path_kind, unsafe = _parse_bioformats_options("".join(literals))
     if any(marker in option for option in unsafe):
         # Show the actual expression when an option depends on a runtime value.
-        return None, False, [macro_text[opt_tokens[0].start() : opt_tokens[-1].end()]]
-    if unsafe or path is None or path.count(marker) != len(expressions):
-        return None, False, unsafe
+        return _BioformatsSkip([macro_text[opt_tokens[0].start() : opt_tokens[-1].end()]])
+    if unsafe:
+        return _BioformatsSkip(unsafe)
+    if path is None or path.count(marker) != len(expressions):
+        return _BioformatsSkip([], "missing open= path")
     if not expressions:
-        return path, False, []
+        return path, False
 
-    # A second variable can supply options regardless of how either is named.
-    # Require brackets for compound paths, except for a single dynamic stem
-    # followed by a literal file extension.
+    # Even one variable can expand to a path followed by acquisition options.
     if path_kind != "bracketed":
-        single_variable = path == marker and expressions[0].isidentifier()
-        has_extension = len(expressions) == 1 and re.search(r"\.[a-zA-Z0-9]+$", path)
-        if path_kind != "bare" or not (single_variable or has_extension):
-            return None, False, [expressions[-1]]
+        return _BioformatsSkip([], "unbracketed dynamic open= expression may carry hidden options")
 
     parts = []
     for i, literal in enumerate(path.split(marker)):
@@ -1116,7 +1118,7 @@ def _extract_bioformats_dynamic_expr(
             parts.append(expressions[i - 1])
         if literal:
             parts.append(f'"{_escape_macro_string(literal)}"')
-    return " + ".join(parts), True, []
+    return " + ".join(parts), True
 
 
 def rewrite_bioformats(macro_text: str) -> tuple[str, list[dict[str, Any]]]:
@@ -1176,11 +1178,11 @@ def rewrite_bioformats_detailed(
                 **call, "unsafe_options": [], "reason": "expected one options argument with open=",
             })
             continue
-        path_val, is_dynamic, unsafe = _extract_bioformats_dynamic_expr(macro_text, call_args[1])
-        if path_val is None:
-            reason = "unsafe or unknown importer options" if unsafe else "missing open= path"
-            skipped.append({**call, "unsafe_options": unsafe, "reason": reason})
+        result = _extract_bioformats_dynamic_expr(macro_text, call_args[1])
+        if isinstance(result, _BioformatsSkip):
+            skipped.append({**call, "unsafe_options": result.unsafe_options, "reason": result.reason})
             continue
+        path_val, is_dynamic = result
         argument = path_val if is_dynamic else f'"{_escape_macro_string(path_val)}"'
         new_stmt = f"open({argument})" + (";" if has_semi else "")
         replacements.append((span_start, span_end, new_stmt))
