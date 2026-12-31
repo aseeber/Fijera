@@ -174,6 +174,52 @@ def test_detect_spots_nms_min_separation_threshold_and_edge_cases():
         detect_spots(np.zeros((2, 2, 2, 2, 2)))
 
 
+@pytest.mark.parametrize("side", [8, 9])
+@pytest.mark.parametrize("is_3d", [False, True])
+def test_calibrated_nms_keeps_grid_at_exact_separation(side: int, is_3d: bool) -> None:
+    size = 4 * (side + 1)
+    if is_3d:
+        image = np.zeros((size, 5, size))
+        image[4::4, 2, 4::4] = 100
+        spacing = (0.1, 1.0, 0.1)
+    else:
+        image = np.zeros((size, size))
+        image[4::4, 4::4] = 100
+        spacing = (1.0, 0.1, 0.1)
+
+    spots = detect_spots(
+        image, radius=0.05, threshold=1, subpixel=False,
+        min_separation=0.4, voxel_size=spacing, is_3d=is_3d,
+    )
+    assert len(spots) == side**2
+    expected = np.argwhere(image if is_3d else image[None])
+    np.testing.assert_array_equal([(s.z, s.y, s.x) for s in spots], expected)
+
+
+@pytest.mark.parametrize("shape", [(40, 40), (10, 16, 16)])
+def test_calibrated_subpixel_nms_matches_brute_force(shape: tuple[int, ...]) -> None:
+    image = np.random.default_rng(38).normal(size=shape)
+    spacing = (0.25, 0.15, 0.1)
+    separation = 0.45
+
+    def detect(distance: float) -> list[Spot]:
+        return detect_spots(
+            image, radius=0.05, subpixel=True, min_separation=distance,
+            voxel_size=spacing, is_3d=image.ndim == 3,
+        )
+
+    peaks = detect(0.0)
+    assert len(peaks) > 64
+    kept: list[np.ndarray] = []
+    for peak in sorted(peaks, key=lambda s: -s.quality):
+        p = np.array([peak.z, peak.y, peak.x])
+        if all(np.linalg.norm((p - q) * spacing) >= separation for q in kept):
+            kept.append(p)
+
+    assert 0 < len(kept) < len(peaks)
+    assert {(s.z, s.y, s.x) for s in detect(separation)} == {tuple(p) for p in kept}
+
+
 def test_hungarian_rectangular_matches_brute_force():
     """Pure-NumPy rectangular LAP solver matches exact brute-force minimum cost."""
     rng = np.random.default_rng(123)
@@ -535,3 +581,31 @@ def test_results_table_csv_and_trackmate_xml_roundtrip(tmp_path: Path):
     filtered = model.find("FilteredTracks")
     assert filtered is not None
     assert [el.attrib["TRACK_ID"] for el in filtered.findall("TrackID")] == ["0", "1"]
+
+
+def test_nms_grid_does_not_miss_boundary_neighbors_with_fractional_spacing():
+    """Grid cell sizing must not split neighbors within min_sep across 2 cells (x=8,12 spacing=0.1)."""
+    # Build >64 peaks so the spatial-hash grid activates, including two spots at
+    # x=8 and x=12 (distance 0.4 at spacing=0.1) with min_sep = nextafter(0.4, +inf).
+    img = np.zeros((28, 220), dtype=np.float64)
+    img[4, 8] = 100.0
+    img[4, 12] = 90.0
+    for idx in range(70):
+        row = 10 + (idx // 35) * 6
+        col = 4 + (idx % 35) * 6
+        img[row, col] = 50.0
+    min_sep = math.nextafter(0.4, math.inf)
+    from pyfiji.ext.tracking import _detect_frame_spots
+
+    spots = _detect_frame_spots(
+        img,
+        frame=0,
+        radius=0.1,
+        threshold=1.0,
+        method="log",
+        min_sep=min_sep,
+        subpixel=False,
+        axis_spacing=(0.1, 0.1),
+    )
+    row4_xs = [s[3] for s in spots if abs(s[2] - 4.0) < 0.5]
+    assert row4_xs == [8.0]

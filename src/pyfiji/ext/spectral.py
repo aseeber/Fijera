@@ -311,7 +311,8 @@ def _solve_nnls_fista(
     # Only needs 2^K - 2 proper non-empty subsets (full set is already known infeasible on y_sub).
     if 1 <= n_fluor <= 6 and float(eigs[0]) > 1e-12 * lip and n_iter >= 100:
         best_x = np.zeros((n_fluor, n_sub), dtype=np.float64)
-        best_score = np.zeros(n_sub, dtype=np.float64)
+        # Track the exact residual r = M x - y of the current best candidate.
+        best_r = -y_sub.copy()
         full_mask = (1 << n_fluor) - 1
         for mask in range(1, full_mask):
             idx = [k for k in range(n_fluor) if (mask >> k) & 1]
@@ -321,13 +322,22 @@ def _solve_nnls_fista(
             feas = np.all(x_s >= 0.0, axis=0)
             if not np.any(feas):
                 continue
-            score = np.sum(x_s * rhs_s, axis=0)
-            better = feas & (score > best_score)
+            # Compare ||r_cand||^2 - ||r_best||^2 = (M(x_cand - x_best))^T (r_cand + r_best)
+            # directly so neither a dominant matched signal nor a huge irreducible
+            # residual can wash out a real improvement.
+            residual = mixing_matrix[:, idx] @ x_s
+            residual -= y_sub
+            x_diff = -best_x
+            for row_i, k in enumerate(idx):
+                x_diff[k, :] += x_s[row_i, :]
+            delta_r = mixing_matrix @ x_diff
+            delta_sse = np.einsum("ij,ij->j", delta_r, residual + best_r)
+            better = feas & (delta_sse < 0.0)
             if np.any(better):
-                best_score[better] = score[better]
                 best_x[:, better] = 0.0
                 for row_i, k in enumerate(idx):
                     best_x[k, better] = x_s[row_i, better]
+                best_r[:, better] = residual[:, better]
         out = x_ols.copy()
         out[:, neg_mask] = best_x
         return out

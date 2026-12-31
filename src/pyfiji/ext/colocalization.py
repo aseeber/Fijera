@@ -89,16 +89,26 @@ def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
     n = x.size
     if n < 2:
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    sxx = float(np.dot(dx, dx))
-    syy = float(np.dot(dy, dy))
+    x0 = x - float(np.min(x))
+    y0 = y - float(np.min(y))
+    if not np.any(x0 != 0.0) or not np.any(y0 != 0.0):
+        return 0.0
+    dx = x0 - float(np.mean(x0))
+    dy = y0 - float(np.mean(y0))
+    sx_d = float(np.sum(dx))
+    sy_d = float(np.sum(dy))
+    inv_n = 1.0 / float(n)
+    sxx = float(np.dot(dx, dx)) - sx_d * sx_d * inv_n
+    syy = float(np.dot(dy, dy)) - sy_d * sy_d * inv_n
     if sxx <= 0.0 or syy <= 0.0:
         return 0.0
-    denom = math.sqrt(sxx * syy)
+    denom = math.sqrt(sxx) * math.sqrt(syy)
     if denom <= 0.0 or not math.isfinite(denom):
         return 0.0
-    r = float(np.dot(dx, dy)) / denom
+    sxy = float(np.dot(dx, dy)) - sx_d * sy_d * inv_n
+    if abs(sxy) <= 32.0 * np.finfo(np.float64).eps * denom:
+        return 0.0
+    r = sxy / denom
     if not math.isfinite(r):
         return 0.0
     if r > 1.0:
@@ -184,11 +194,22 @@ def li_icq(
     n = x.size
     if n == 0:
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    if not np.any(dx != 0.0) or not np.any(dy != 0.0):
+    x_min = float(np.min(x))
+    y_min = float(np.min(y))
+    span_x = float(np.max(x)) - x_min
+    span_y = float(np.max(y)) - y_min
+    if span_x <= 0.0 or span_y <= 0.0:
         return 0.0
-    positive_pdm = int(np.count_nonzero((dx * dy) > 0.0))
+    x0 = x - x_min
+    y0 = y - y_min
+    dx = x0 - float(np.mean(x0))
+    dy = y0 - float(np.mean(y0))
+    tol_scale = max(64.0, float(n)) * np.finfo(np.float64).eps
+    tol_x = tol_scale * span_x
+    tol_y = tol_scale * span_y
+    positive_pdm = int(
+        np.count_nonzero(((dx * dy) > 0.0) & (np.abs(dx) > tol_x) & (np.abs(dy) > tol_y))
+    )
     return float(positive_pdm) / float(n) - 0.5
 
 
@@ -197,10 +218,16 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
 
     Returns `(slope, intercept, s_xx, s_yy, s_xy)`.
     """
-    mean_x = float(np.mean(x))
-    mean_y = float(np.mean(y))
-    dx = x - mean_x
-    dy = y - mean_y
+    x_off = float(np.min(x))
+    y_off = float(np.min(y))
+    x0 = x - x_off
+    y0 = y - y_off
+    m_x0 = float(np.mean(x0))
+    m_y0 = float(np.mean(y0))
+    mean_x = x_off + m_x0
+    mean_y = y_off + m_y0
+    dx = x0 - m_x0
+    dy = y0 - m_y0
     s_xx = float(np.dot(dx, dx))
     s_yy = float(np.dot(dy, dy))
     s_xy = float(np.dot(dx, dy))
@@ -268,33 +295,39 @@ def costes_threshold(
     if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
+    def _r_below(t1_val: float) -> float:
+        t2_val = slope * t1_val + intercept
+        below = (x <= t1_val) | (y <= t2_val)
+        xb, yb = x[below], y[below]
+        # The mean of identical floats need not equal the repeated value.
+        if xb.size < 2 or np.all(xb == xb[0]) or np.all(yb == yb[0]):
+            return 0.0
+        return _pearson_1d(xb, yb)
+
     def _r_from_sums(
-        cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
+        t1_val: float, cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
     ) -> float:
         if cnt < 2:
             return 0.0
         inv_n = 1.0 / float(cnt)
         vx = sxx - sx * sx * inv_n
         vy = syy - sy * sy * inv_n
-        if vx <= 0.0 or vy <= 0.0:
-            return 0.0
-        denom = math.sqrt(vx * vy)
+        # Cancellation in either variance or the covariance can flip the
+        # sign that determines which half of the search interval survives.
+        if vx <= 1e-12 * sxx or vy <= 1e-12 * syy:
+            return _r_below(t1_val)
+        denom = math.sqrt(vx) * math.sqrt(vy)
         if denom <= 0.0 or not math.isfinite(denom):
-            return 0.0
+            return _r_below(t1_val)
         r_val = (sxy - sx * sy * inv_n) / denom
+        if abs(r_val) <= 1e-6:
+            return _r_below(t1_val)
         return max(-1.0, min(1.0, r_val))
 
-    def _r_below(t1_val: float) -> float:
-        t2_val = slope * t1_val + intercept
-        below = (x <= t1_val) | (y <= t2_val)
-        return _pearson_1d(x[below], y[below])
-
+    # At x_max every pixel is included, so the positive sign is known from
+    # the whole-image Pearson check above.
     lo = x_min
     hi = x_max
-
-    if _r_below(hi) <= 0.0:
-        return (hi, slope * hi + intercept, float(slope), float(intercept))
-
     if _r_below(lo) > 0.0:
         lo = min(x_min, (y_min - intercept) / slope) - 1e-9 * max(1.0, abs(x_min))
 
@@ -302,10 +335,10 @@ def costes_threshold(
     # key <= t1 where key = min(x, (y - intercept) / slope). Maintain cumulative
     # centered sums for elements with key <= lo and shrink the active window (lo, hi].
     key = np.minimum(x, (y - intercept) / slope)
-    mx = float(np.mean(x))
-    my = float(np.mean(y))
-    xc = x - mx
-    yc = y - my
+    x_shifted = x - x_min
+    y_shifted = y - y_min
+    xc = x_shifted - float(np.mean(x_shifted))
+    yc = y_shifted - float(np.mean(y_shifted))
 
     lo_mask = key <= lo
     cnt_lo = int(np.count_nonzero(lo_mask))
@@ -327,51 +360,38 @@ def costes_threshold(
 
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if ak.size == 0:
-            r_mid = _r_from_sums(cnt_lo, sx_lo, sy_lo, sxx_lo, syy_lo, sxy_lo)
-            if r_mid <= 0.0:
-                lo = mid
-            else:
-                hi = mid
-            continue
+        if mid == lo or mid == hi:
+            break
         m = ak <= mid
         cnt_m = int(np.count_nonzero(m))
-        if cnt_m > 0:
-            xm = ax[m]
-            ym = ay[m]
-            sx_m = float(np.sum(xm))
-            sy_m = float(np.sum(ym))
-            sxx_m = float(np.dot(xm, xm))
-            syy_m = float(np.dot(ym, ym))
-            sxy_m = float(np.dot(xm, ym))
-        else:
-            sx_m = sy_m = sxx_m = syy_m = sxy_m = 0.0
-        r_mid = _r_from_sums(
-            cnt_lo + cnt_m,
-            sx_lo + sx_m,
-            sy_lo + sy_m,
-            sxx_lo + sxx_m,
-            syy_lo + syy_m,
-            sxy_lo + sxy_m,
-        )
+        # Reuse the known sign at either endpoint when membership is unchanged.
+        if cnt_m == 0:
+            lo = mid
+            continue
+        if cnt_m == ak.size:
+            hi = mid
+            continue
+        xm = ax[m]
+        ym = ay[m]
+        sx_mid = sx_lo + float(np.sum(xm))
+        sy_mid = sy_lo + float(np.sum(ym))
+        sxx_mid = sxx_lo + float(np.dot(xm, xm))
+        syy_mid = syy_lo + float(np.dot(ym, ym))
+        sxy_mid = sxy_lo + float(np.dot(xm, ym))
+        r_mid = _r_from_sums(mid, cnt_lo + cnt_m, sx_mid, sy_mid, sxx_mid, syy_mid, sxy_mid)
         if r_mid <= 0.0:
             cnt_lo += cnt_m
-            sx_lo += sx_m
-            sy_lo += sy_m
-            sxx_lo += sxx_m
-            syy_lo += syy_m
-            sxy_lo += sxy_m
-            if cnt_m > 0:
-                keep = ~m
-                ak = ak[keep]
-                ax = ax[keep]
-                ay = ay[keep]
+            sx_lo, sy_lo = sx_mid, sy_mid
+            sxx_lo, syy_lo, sxy_lo = sxx_mid, syy_mid, sxy_mid
+            keep = ~m
+            ak = ak[keep]
+            ax = ax[keep]
+            ay = ay[keep]
             lo = mid
         else:
-            if cnt_m < ak.size:
-                ak = ak[m]
-                ax = ax[m]
-                ay = ay[m]
+            ak = ak[m]
+            ax = xm
+            ay = ym
             hi = mid
 
     t1 = float(lo)

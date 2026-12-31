@@ -559,6 +559,7 @@ def colocalize_by_label(
             use_direct = y_ok
 
     if use_direct:
+        x_clean, y_clean = x, y
         obj_finite_x = np.ones(n_obj, dtype=bool)
         obj_finite_y = np.ones(n_obj, dtype=bool)
         sum_x = np.bincount(inv, weights=x, minlength=n_obj)
@@ -566,15 +567,33 @@ def colocalize_by_label(
         mean_x = sum_x / counts
         mean_y = sum_y / counts
 
-        dx = x - mean_x[inv]
-        dy = y - mean_y[inv]
+        low_x = np.full(n_obj, np.inf)
+        high_x = np.full(n_obj, -np.inf)
+        low_y = np.full(n_obj, np.inf)
+        high_y = np.full(n_obj, -np.inf)
+        np.minimum.at(low_x, inv, x)
+        np.maximum.at(high_x, inv, x)
+        np.minimum.at(low_y, inv, y)
+        np.maximum.at(high_y, inv, y)
+        span_x = high_x - low_x
+        span_y = high_y - low_y
+        both_vary = (low_x < high_x) & (low_y < high_y)
+
+        x_shift = x - low_x[inv]
+        y_shift = y - low_y[inv]
+        dx = x_shift - (np.bincount(inv, weights=x_shift, minlength=n_obj) / counts)[inv]
+        dy = y_shift - (np.bincount(inv, weights=y_shift, minlength=n_obj) / counts)[inv]
         dxy = dx * dy
         sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
         syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
         sxy = np.bincount(inv, weights=dxy, minlength=n_obj)
-        pos_pdm = np.bincount(inv[dxy > 0.0], minlength=n_obj)
-        dx_nz = np.bincount(inv[dx != 0.0], minlength=n_obj)
-        dy_nz = np.bincount(inv[dy != 0.0], minlength=n_obj)
+        tol_scale = np.maximum(64.0, counts.astype(np.float64)) * np.finfo(np.float64).eps
+        tol_x = tol_scale * span_x
+        tol_y = tol_scale * span_y
+        pos_pdm = np.bincount(
+            inv[(dxy > 0.0) & (np.abs(dx) > tol_x[inv]) & (np.abs(dy) > tol_y[inv])],
+            minlength=n_obj,
+        )
 
         x_nonneg = float(x.min()) >= 0.0
         y_nonneg = float(y.min()) >= 0.0
@@ -623,17 +642,38 @@ def colocalize_by_label(
 
         xs = x_clean / sx_scale[inv]
         ys = y_clean / sy_scale[inv]
-        mean_xs = np.bincount(inv, weights=xs, minlength=n_obj) / counts
-        mean_ys = np.bincount(inv, weights=ys, minlength=n_obj) / counts
-        dx = xs - mean_xs[inv]
-        dy = ys - mean_ys[inv]
+        low_xs = np.full(n_obj, np.inf)
+        high_xs = np.full(n_obj, -np.inf)
+        low_ys = np.full(n_obj, np.inf)
+        high_ys = np.full(n_obj, -np.inf)
+        np.minimum.at(low_xs, inv, xs)
+        np.maximum.at(high_xs, inv, xs)
+        np.minimum.at(low_ys, inv, ys)
+        np.maximum.at(high_ys, inv, ys)
+        span_xs = high_xs - low_xs
+        span_ys = high_ys - low_ys
+        both_vary = (low_xs < high_xs) & (low_ys < high_ys)
+
+        xs_shift = xs - low_xs[inv]
+        ys_shift = ys - low_ys[inv]
+        mean_xs = np.bincount(inv, weights=xs_shift, minlength=n_obj) / counts
+        mean_ys = np.bincount(inv, weights=ys_shift, minlength=n_obj) / counts
+        dx = xs_shift - mean_xs[inv]
+        dy = ys_shift - mean_ys[inv]
 
         sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
         syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
         sxy = np.bincount(inv, weights=dx * dy, minlength=n_obj)
-        pos_pdm = np.bincount(inv, weights=((dx * dy) > 0.0).astype(np.float64), minlength=n_obj)
-        dx_nz = np.bincount(inv, weights=(dx != 0.0).astype(np.float64), minlength=n_obj)
-        dy_nz = np.bincount(inv, weights=(dy != 0.0).astype(np.float64), minlength=n_obj)
+        tol_scale = np.maximum(64.0, counts.astype(np.float64)) * np.finfo(np.float64).eps
+        tol_xs = tol_scale * span_xs
+        tol_ys = tol_scale * span_ys
+        pos_pdm = np.bincount(
+            inv,
+            weights=(
+                ((dx * dy) > 0.0) & (np.abs(dx) > tol_xs[inv]) & (np.abs(dy) > tol_ys[inv])
+            ).astype(np.float64),
+            minlength=n_obj,
+        )
 
         pos1 = x_fin > 0.0
         pos2 = y_fin > 0.0
@@ -646,7 +686,6 @@ def colocalize_by_label(
         m2_num = np.bincount(inv, weights=np.where(pos1 & pos2, y_fin / sy_scale[inv], 0.0), minlength=n_obj)
         tm1_num = np.bincount(inv, weights=np.where(pos1 & (y_fin > t2), x_fin / sx_scale[inv], 0.0), minlength=n_obj)
         tm2_num = np.bincount(inv, weights=np.where(pos2 & (x_fin > t1), y_fin / sy_scale[inv], 0.0), minlength=n_obj)
-
     rows: list[dict[str, Any]] = []
     for idx in range(n_obj):
         n_pix = int(counts[idx])
@@ -657,16 +696,15 @@ def colocalize_by_label(
 
         vx = float(sxx[idx])
         vy = float(syy[idx])
-        if n_pix < 2 or vx <= 0.0 or vy <= 0.0:
+        if not both_vary[idx] or vx <= 0.0 or vy <= 0.0:
             r_val = 0.0
-        else:
-            denom_r = math.sqrt(vx * vy)
-            r_raw = float(sxy[idx]) / denom_r if denom_r > 0.0 else 0.0
-            r_val = max(-1.0, min(1.0, r_raw)) if math.isfinite(r_raw) else 0.0
-
-        if dx_nz[idx] <= 0.0 or dy_nz[idx] <= 0.0:
             icq = 0.0
         else:
+            # The product of the variances can overflow or underflow even
+            # when both standard deviations and their product are finite.
+            denom_r = math.sqrt(vx) * math.sqrt(vy)
+            r_raw = float(sxy[idx]) / denom_r if denom_r > 0.0 else 0.0
+            r_val = max(-1.0, min(1.0, r_raw)) if math.isfinite(r_raw) else 0.0
             icq = float(pos_pdm[idx]) / float(n_pix) - 0.5
 
         d1 = float(denom1[idx])
