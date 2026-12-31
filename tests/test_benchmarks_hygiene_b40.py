@@ -164,3 +164,61 @@ def test_python_api_and_cli_suite_selection_and_markdown_table(
         for name in md_expected:
             assert f"`{name}`" in md
         assert f"{len(md_expected)}/{len(md_expected)} benchmarks passed" in md
+
+
+def test_perf_targets_cli_validates_all_four_workloads(capsys):
+    assert api_bench.main(["--suite", "perf_targets", "--json", "-"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    rows = payload["benchmarks"]
+    assert payload["suite"] == "perf_targets"
+    assert payload["display_free"]
+    _assert_rows_valid(rows, {
+        "perf_tiff_single_plane_and_eager",
+        "perf_edt_3d_numpy",
+        "perf_rolling_ball_2d",
+        "perf_spatial_ripley_nn",
+    })
+    assert all(row["passed"] and row["peak_kb"] > 0 for row in rows)
+    assert payload["backend_info"].keys() == {"fijera_accel_active", "macro_jit_active", "scipy_available"}
+    assert all(isinstance(value, bool) for value in payload["backend_info"].values())
+    tiff = next(row for row in rows if row["name"] == "perf_tiff_single_plane_and_eager")
+    assert tiff["measurements"].keys() == {"single_plane", "eager"}
+    for mode in tiff["measurements"].values():
+        assert mode["wall_ms"] > 0
+        assert mode["peak_kb"] > 0
+        assert len(mode["sha256"]) == 64
+
+
+def test_hotspots_validate_outputs_and_measure_memory():
+    payload = api_bench.run_all_benchmarks(suite="hotspots")
+    assert payload["display_free"]
+    rows = {row["name"]: row for row in payload["benchmarks"]}
+    assert len(rows) == 10
+    assert all(row["passed"] and row["wall_ms"] > 0 and row["peak_kb"] > 0 for row in rows.values())
+    assert rows["hotspot_macro_for_100k"]["detail"] == "s=4999950000"
+    assert rows["hotspot_rank_despeckle_1024"]["detail"] in {"backend=fijera_accel", "backend=pure_python"}
+
+
+def test_markdown_counts_failed_rows(fresh_default_run):
+    _, payload = fresh_default_run
+    core = [dict(row) for row in payload["benchmarks"]]
+    core[0]["passed"] = False
+    assert "21/22 benchmarks passed" in api_bench.format_markdown_table(dict(payload, benchmarks=core))
+    assert "4/5 benchmarks passed" in api_bench.format_markdown_table(dict(payload, suite="core", benchmarks=core))
+
+
+def test_measure_uses_one_warmup_and_a_separate_traced_pass():
+    import tracemalloc
+
+    trace_states = []
+
+    def workload():
+        trace_states.append(tracemalloc.is_tracing())
+        return bytearray(4096)
+
+    result, wall_ms, peak = api_bench._measure(workload, warmup=True)
+    assert trace_states == [False, False, True]
+    assert len(result) == 4096
+    assert wall_ms >= 0
+    assert peak >= 4096
+    assert not tracemalloc.is_tracing()

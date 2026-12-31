@@ -90,6 +90,36 @@ def test_cli_filter_and_markdown_summary(capsys):
     assert "1/1 passed" in out
 
 
+@pytest.mark.parametrize("option", ["--filter", "--only"])
+def test_cli_rejects_empty_selection(option, capsys, monkeypatch):
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("empty selection reached the runner")
+
+    monkeypatch.setattr(_mc, "run_corpus", unexpected_run)
+    assert corpus_main([option, "no-such-macro"]) != 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "No macros match 'no-such-macro'" in captured.err
+
+
+@pytest.mark.parametrize(
+    "prefix, key, value, literal",
+    [
+        ("88_", "closed_ok", "closed_ok", "1"),
+        ("112_", "unit", "vunit", "OD"),
+        ("198_", "kymo_w", "kw", "32"),
+    ],
+)
+def test_corpus_metrics_are_measured(prefix, key, value, literal):
+    spec = next(spec for spec in MACROS if spec.id.startswith(prefix))
+    assert f'print("METRIC {key}=" + {value});' in spec.ijm
+    assert f'print("METRIC {key}={literal}");' not in spec.ijm
+    result = run_single_macro(spec, measure_memory=True)
+    assert not result.errors, result.errors
+    assert result.passed, result.detail
+    assert result.metrics[key] == literal
+
+
 def test_parse_metrics_and_markdown_formatter():
     parsed = parse_metrics(["ignored line", "METRIC count=15", "METRIC label=EXP04-B03\nMETRIC ok=1"])
     assert parsed == {"count": "15", "label": "EXP04-B03", "ok": "1"}

@@ -113,3 +113,11 @@ def test_layerb2_markdown_reports_all_passed(payload: dict) -> None:
 def test_layerb2_never_imports_pyside6(payload: dict) -> None:
     assert payload["display_free"] is True
     assert len(payload["benchmarks"]) == 4
+
+
+def test_registration_benchmark_rejects_a_no_op(monkeypatch):
+    from pyfiji import api
+
+    monkeypatch.setattr(api, "register_rigid_stack", lambda stack, **kwargs: (stack, [None] * len(stack)))
+    with pytest.raises(AssertionError, match="registration did not reduce error"):
+        api_bench._bench_registration()
