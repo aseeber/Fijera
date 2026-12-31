@@ -824,7 +824,8 @@ def test_rank_large_gray16_variance_double_accumulation(monkeypatch: pytest.Monk
 @pytest.mark.parametrize("scalar", [float, np.float16, np.float32, np.float64])
 def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar):
     pixels = np.ones((3, 3), dtype=np.float32)
-    # Adding 0.5 to this value in float32 rounds up to the median, losing the strict <.
+    # RankFilters.java:583-587 evaluates v*sign + threshold < max in float32, where
+    # 0x3effffff + 0.5f rounds to 1.0f (not < 1.0f), preserving the center pixel.
     pixels[1, 1] = np.nextafter(np.float32(0.5), np.float32(0))
     native, fallback = _run_pair(
         monkeypatch,
@@ -834,7 +835,46 @@ def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scala
         ).pixels,
     )
     _assert_bit_identical(native, fallback)
-    _assert_bit_identical(native, np.ones_like(pixels))
+    _assert_bit_identical(native, pixels)
+
+
+def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.MonkeyPatch):
+    # MaximumFinder.java:614 computes globalMax - globalMin in float32; 3e38f - (-3e38f)
+    # overflows to +inf so vFactor = (float)(2e9 / +inf) = 0.0f and maxima sort by offset.
+    pixels = np.array([[-3.0e38, 0.0, 3.0e38, 0.0, 2.0e38]], dtype=np.float32)
+
+    def _run():
+        mf = maximum_finder.MaximumFinder()
+        mf.find_maxima(
+            pixels.copy(),
+            tolerance=0.0,
+            strict=False,
+            threshold=maximum_finder.NO_THRESHOLD,
+            output_type=maximum_finder.LIST,
+            exclude_on_edges=False,
+            is_edm=False,
+        )
+        return list(mf.xy_coordinates)
+
+    native, fallback = _run_pair(monkeypatch, _run)
+    assert native == fallback == [(4, 0), (2, 0)]
+
+
+def test_flood_fill_particle_signaling_nan_parity(monkeypatch: pytest.MonkeyPatch):
+    snan = np.frombuffer(np.uint32(0x7F800001).tobytes(), dtype=np.float32)[0]
+    base = np.full((4, 4), 5.0, dtype=np.float32)
+
+    def _run():
+        arr = base.copy()
+        mask = np.zeros((4, 4), dtype=np.uint8)
+        flood_filler.FloodFiller(arr).particle_analyzer_fill(
+            1, 1, 4.0, 6.0, mask, (0, 0, 4, 4), snan,
+        )
+        return arr, mask
+
+    (nat_arr, nat_mask), (fb_arr, fb_mask) = _run_pair(monkeypatch, _run)
+    _assert_bit_identical(nat_arr, fb_arr)
+    _assert_bit_identical(nat_mask, fb_mask)
 
 
 def test_rank_median_no_accel_with_and_without_scipy(monkeypatch: pytest.MonkeyPatch):

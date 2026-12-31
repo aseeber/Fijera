@@ -810,7 +810,9 @@ class MaximumFinder:
         global_min = np.fmin.reduce(sub, axis=None, initial=limit)
         global_max = np.fmax.reduce(sub, axis=None, initial=-limit)
         maximum_possible = bool(global_max > global_min)                 # `:506`
-        if strict and maximum_possible and global_max - global_min <= tolerance:  # `:507-508`
+        with np.errstate(over="ignore"):
+            global_range = java_float(float(global_max) - float(global_min))
+        if strict and maximum_possible and global_range <= tolerance:    # `:507-508`
             maximum_possible = False
 
         if threshold != NO_THRESHOLD:                                    # `:510-511`
@@ -825,9 +827,10 @@ class MaximumFinder:
                       if maximum_possible else np.empty(0, dtype=np.int64))  # `:517-518`
         max_sorting_error = np.float32(0)                               # `:521-523`
         if plane.dtype == np.float32 and maximum_possible:
-            max_sorting_error = java_float(np.float32(1.1) * (
-                SQRT2 / np.float32(2) if is_edm
-                else (global_max - global_min) / np.float32(2e9)))
+            with np.errstate(over="ignore"):
+                max_sorting_error = java_float(np.float32(1.1) * (
+                    SQRT2 / np.float32(2) if is_edm
+                    else global_range / np.float32(2e9)))
         self._analyze_and_mark_maxima(values, true_heights, types, max_points,
                                       exclude_edges_now, is_edm, global_min,
                                       tolerance, strict, output_type,
@@ -934,8 +937,11 @@ class MaximumFinder:
         if offsets.size:
             np.frombuffer(types, dtype=np.uint8)[offsets] = MAXIMUM
 
-        # `:614`. The division is `double`, the cast to float32 comes after.
-        v_factor = java_float(2e9 / (float(global_max) - float(global_min)))
+        # `:614`. `globalMax - globalMin` is `float` subtraction (can overflow
+        # to +inf); the division is `double`, the cast to float32 comes after.
+        with np.errstate(over="ignore"):
+            v_range = float(java_float(float(global_max) - float(global_min)))
+        v_factor = java_float(2e9 / v_range)
         if v_factor == 0:
             # An infinite range maps every sort key to zero (Java casts NaN
             # to 0 too). The offsets are already in ascending raster order.

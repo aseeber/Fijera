@@ -685,7 +685,8 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
     from scratch. Without it a single NaN would blank the rest of the line, and `nan32` is
     the specimen that would have shown it.
     """
-    threshold = float(threshold)
+    sign_f = np.float32(sign)
+    threshold_f = np.float32(threshold)
     roi_x, _roi_y, roi_w, _roi_h = roi
     values_p = roi_x + y * width if is_float else 0          # :531
     maximum = 0.0                                            # :532
@@ -744,10 +745,10 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
             values[values_p] = median                        # :581
         elif filter_type == OUTLIERS:                        # :582
             v = cache[cache_line_p + x]                      # :583
-            if v * sign + threshold < maximum:               # :584
+            if np.float32(v * sign_f + threshold_f) < np.float32(maximum):  # :584
                 median = _get_median(cache, x, cache_pointers, median_buf1, median_buf2,
                                      k_points, median)
-                if v * sign + threshold < median * sign:     # :586
+                if np.float32(v * sign_f + threshold_f) < np.float32(median * sign_f):  # :586
                     v = median                               # :587
             values[values_p] = v                             # :589
         elif filter_type == REMOVE_NAN:                      # :590
@@ -795,6 +796,9 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
         and roi_h > 0
         and pixels.flags.c_contiguous
         and filter_type in (MEAN, MIN, MAX, VARIANCE, MEDIAN, OUTLIERS, REMOVE_NAN)
+        # fijera-accel 0.1.0 evaluated OUTLIERS threshold comparisons in double;
+        # require API_VERSION >= 2 so float32 arithmetic matches RankFilters.java:583-587.
+        and (filter_type != OUTLIERS or getattr(_fijera_accel, "API_VERSION", 1) >= 2)
         # Multiple NaNs can propagate different payloads in C and Python. Use the
         # same ordered sum for both backends when a float plane contains NaNs.
         and not (image_type == GRAY32 and filter_type in (MEAN, VARIANCE)

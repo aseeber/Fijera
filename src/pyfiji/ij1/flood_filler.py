@@ -505,6 +505,8 @@ class FloodFiller:
         """
         width, height = self.width, self.height                # :137-138
         level1, level2 = float(level1), float(level2)
+        if self.is_float:
+            color = float(color)
         bx, by = bounds[0], bounds[1]
         if (
             _fijera_accel is not None
