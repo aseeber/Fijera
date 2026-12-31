@@ -73,6 +73,7 @@ _ACCEL_TARGETS = tuple(
     for abi in _ACCEL_ABIS
     for platform in ("manylinux_x86_64", "macosx_arm64", "macosx_x86_64", "win_amd64")
 )
+_CIBW_PATTERN_LIMIT = 1000
 
 REQUIRED_ACCEL_SDIST_FILES = (
     "pyproject.toml",
@@ -535,13 +536,99 @@ def _script_lines(script: str) -> str:
     return "\n" + "\n".join(line.strip() for line in script.splitlines()) + "\n"
 
 
+def _cibw_brace_range(expression: str) -> list[str]:
+    """Expand an inclusive shell range without materializing an oversized sequence."""
+    match = re.fullmatch(
+        r"(-?[0-9]+|[a-zA-Z])\.\.(-?[0-9]+|[a-zA-Z])(?:\.\.(-?[0-9]+))?", expression,
+    )
+    if not match or match[1].isalpha() != match[2].isalpha():
+        raise ValueError("unsupported brace expression")
+    first, last, stride = match.groups()
+    letters = first.isalpha()
+    start, stop = (ord(first), ord(last)) if letters else (int(first), int(last))
+    step = abs(int(stride or 1)) or 1
+    if abs(stop - start) // step >= _CIBW_PATTERN_LIMIT:
+        raise ValueError("too many brace expansions")
+    direction = 1 if start <= stop else -1
+    values = range(start, stop + direction, direction * step)
+    if letters:
+        return [chr(value) for value in values]
+    padded = any(re.match(r"-?0[0-9]", part) for part in (first, last))
+    width = max(len(first), len(last)) if padded else 0
+    return [str(value).zfill(width) for value in values]
+
+
+def _expand_cibw_braces(pattern: str) -> list[str]:
+    """Expand one cibuildwheel selector, bounding nesting and each Cartesian product."""
+    if len(pattern) > 1024:
+        raise ValueError("selector too long")
+    tokens = iter(re.findall(r"[^,{}]+|[,{}]", pattern))
+
+    def expand(depth: int) -> list[str]:
+        if depth > 32:
+            raise ValueError("brace nesting too deep")
+        alternatives: list[str] = []
+        prefixes = [""]
+        for token in tokens:
+            if token == "}":
+                if not depth:
+                    raise ValueError("unmatched closing brace")
+                if not alternatives and len(prefixes) == 1:
+                    return _cibw_brace_range(prefixes[0])
+                return alternatives + prefixes
+            if token == "," and depth:
+                # Only a comma in this group ends an alternative.
+                alternatives.extend(prefixes)
+                prefixes = [""]
+                if len(alternatives) >= _CIBW_PATTERN_LIMIT:
+                    raise ValueError("too many brace expansions")
+                continue
+            parts = expand(depth + 1) if token == "{" else [token]
+            if len(alternatives) + len(prefixes) * len(parts) > _CIBW_PATTERN_LIMIT:
+                raise ValueError("too many brace expansions")
+            prefixes = [prefix + part for prefix in prefixes for part in parts]
+        if depth:
+            raise ValueError("unmatched opening brace")
+        return prefixes
+
+    return expand(0)
+
+
 def _accel_wheel_env_errors(env: dict[str, str]) -> list[str]:
     """Check cibuildwheel's build and test selection for every release target."""
-    errors = []
-    targets = env.get("CIBW_BUILD", "").split()
+    errors: list[str] = []
+
+    def patterns(key: str) -> list[str]:
+        expanded: list[str] = []
+        for token in env.get(key, "").split():
+            try:
+                expanded.extend(_expand_cibw_braces(token.strip("\"'")))
+                if len(expanded) > _CIBW_PATTERN_LIMIT:
+                    raise ValueError("too many selectors")
+            except ValueError as exc:
+                errors.append(f"{key} invalid selector {token[:80]!r}: {exc}")
+                break
+        return expanded
+
+    targets = patterns("CIBW_BUILD")
     for abi in _ACCEL_ABIS:
         if f"{abi}-*" not in targets:
             errors.append(f"CIBW_BUILD missing {abi}-*")
+
+    # Platform-specific options override CIBW_ARCHS. Each release runner is 64-bit.
+    for platform, required in (
+        ("LINUX", ("x86_64",)),
+        ("MACOS", ("arm64", "x86_64")),
+        ("WINDOWS", ("AMD64",)),
+    ):
+        key = f"CIBW_ARCHS_{platform}"
+        if key not in env:
+            key = "CIBW_ARCHS"
+        archs = set(re.split(r"[\s,]+", env.get(key, "auto")))
+        if not archs.intersection({"auto", "auto64", "native", "all"}):
+            for arch in required:
+                if arch not in archs:
+                    errors.append(f"{key} missing {arch} for {platform}")
 
     # Installing pytest or mentioning it in an echo does not run the wheel tests.
     if not re.search(
@@ -551,15 +638,14 @@ def _accel_wheel_env_errors(env: dict[str, str]) -> list[str]:
         errors.append("CIBW_TEST_COMMAND must run pytest or verify_accel_wheel")
 
     for key in ("CIBW_SKIP", "CIBW_TEST_SKIP"):
-        for pattern in env.get(key, "").split():
+        for pattern in patterns(key):
             for target in _ACCEL_TARGETS:
                 if fnmatch.fnmatchcase(target, pattern):
                     errors.append(f"{key} {pattern} excludes required target {target}")
-                    break
     return errors
 
 
-def _release_job_errors(name: str, block: str) -> list[str]:
+def _release_job_errors(name: str, block: str, *, workflow_env: dict[str, str]) -> list[str]:
     """Check job configuration and executable steps separately from labels and comments."""
     job = _workflow_fields(block)
     permissions = _workflow_fields(job.get("permissions", ""))
@@ -632,9 +718,9 @@ def _release_job_errors(name: str, block: str) -> list[str]:
     elif name == "build-accel-wheels":
         builder = require_action("pypa/cibuildwheel")
         if builder is not None:
-            env = _workflow_fields(job.get("env", ""))
-            env.update(_workflow_fields(builder.get("env", "")))
-            errors.extend(_accel_wheel_env_errors(env))
+            job_env = _workflow_fields(job.get("env", ""))
+            step_env = _workflow_fields(builder.get("env", ""))
+            errors.extend(_accel_wheel_env_errors({**workflow_env, **job_env, **step_env}))
         require_commands(
             "for wheel in dist-accel-wheels/*.whl; do\n"
             'python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"\n'
@@ -705,12 +791,14 @@ def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[st
 
     lines = (re.sub(r" +#.*$", "", line).rstrip() for line in text.splitlines())
     workflow = _workflow_fields("\n".join(line for line in lines if line and not line.startswith("#")))
+    workflow_env = _workflow_fields(workflow.get("env", ""))
     jobs = _workflow_fields(workflow.get("jobs", ""))
     for name in _RELEASE_NEEDS:
         if name not in jobs:
             errors.append(f"{rel} missing release job {name}")
             continue
-        errors.extend(f"{rel} {name}: {error}" for error in _release_job_errors(name, jobs[name]))
+        job_errors = _release_job_errors(name, jobs[name], workflow_env=workflow_env)
+        errors.extend(f"{rel} {name}: {error}" for error in job_errors)
 
     return errors
 
