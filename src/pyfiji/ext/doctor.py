@@ -169,31 +169,13 @@ def _literal_argument(tokens: Sequence[re.Match[str]], delimiters: str) -> str |
 
 
 def _unescape_macro_string(token_text: str) -> str:
-    """Decode a quoted ImageJ macro string literal token."""
-    inner = token_text[1:-1]
-    out: list[str] = []
-    i = 0
-    n = len(inner)
-    while i < n:
-        ch = inner[i]
-        if ch == "\\" and i + 1 < n:
-            nxt = inner[i + 1]
-            if nxt == "n":
-                out.append("\n")
-            elif nxt == "r":
-                out.append("\r")
-            elif nxt == "t":
-                out.append("\t")
-            elif nxt in ('"', "'", "\\"):
-                out.append(nxt)
-            else:
-                out.append("\\")
-                out.append(nxt)
-            i += 2
-        else:
-            out.append(ch)
-            i += 1
-    return "".join(out)
+    """Use the interpreter's tokenizer, including its octal escape width rules."""
+    from pyfiji.ij1.java_stream_tokenizer import StreamTokenizer
+
+    tokenizer = StreamTokenizer(token_text)
+    tokenizer.next_token()
+    assert tokenizer.sval is not None
+    return tokenizer.sval
 
 
 def _escape_macro_string(text: str) -> str:
@@ -965,7 +947,7 @@ def format_doctor_text(report: dict[str, Any], *, prog: str = "fijera") -> str:
 # Consume every nonblank token. An unmatched quote/bracket or junk after a
 # delimited path must fall through to the unknown-option case.
 _BIOFORMATS_OPTION = re.compile(
-    r"""open=(?:\[([^\]]+)\]|"([^"]+)"|'([^']+)'|(?P<bare>[^\s\["']\S*))(?=\s|$)"""
+    r"""open=(?:\[(?P<bracketed>[^\]]+)\]|"([^"]+)"|'([^']+)'|(?P<bare>[^\s\["']\S*))(?=\s|$)"""
     r"|view=(?:Standard ImageJ|\[Standard ImageJ\])(?=\s|$)|\S+"
 )
 _SAFE_BIOFORMATS_OPTIONS = frozenset({
@@ -976,18 +958,18 @@ _SAFE_BIOFORMATS_OPTIONS = frozenset({
 })
 
 
-def _parse_bioformats_options(options: str) -> tuple[str | None, bool, list[str]]:
+def _parse_bioformats_options(options: str) -> tuple[str | None, str | None, list[str]]:
     """Recognize exactly one path and collect all unapproved options in source order."""
     path = None
-    bare = False
+    path_kind = None
     unsafe = []
     for match in _BIOFORMATS_OPTION.finditer(options):
         if match.lastindex and path is None and match[match.lastindex].strip():
             path = match[match.lastindex]
-            bare = match.lastgroup == "bare"
+            path_kind = match.lastgroup
         elif match[0] not in _SAFE_BIOFORMATS_OPTIONS:
             unsafe.append(match[0])
-    return path, bare, unsafe
+    return path, path_kind, unsafe
 
 
 def _extract_bioformats_open_path(options_token: str) -> str | None:
@@ -999,7 +981,7 @@ def _extract_bioformats_open_path(options_token: str) -> str | None:
 def _split_macro_call_args(
     tokens: Sequence[re.Match[str]],
     open_paren_idx: int,
-) -> tuple[list[list[re.Match[str]]], int] | None:
+) -> tuple[list[list[re.Match[str]]], int | None]:
     """Split tokens inside `(...)` starting at `open_paren_idx` into top-level argument token lists."""
     args: list[list[re.Match[str]]] = []
     cur: list[re.Match[str]] = []
@@ -1022,7 +1004,25 @@ def _split_macro_call_args(
             cur = []
         else:
             cur.append(tok)
-    return None
+    # Keep the command available for diagnostics even without a closing paren.
+    args.append(cur)
+    return args, None
+
+
+def _bioformats_importer_command(
+    macro_text: str, tokens: Sequence[re.Match[str]],
+) -> str | None:
+    """Identify literal importers and computed commands that may name one."""
+    literals = "".join(_unescape_macro_string(t[0]) for t in tokens if t.lastgroup == "string")
+    if "Bio-Formats" not in literals:
+        return None
+    # Fold literal concatenations for identification only. Other Bio-Formats
+    # commands (e.g. the exporter) are outside the importer's rewrite scope.
+    if len(tokens) % 2 and all(
+        t[0] == "+" if i % 2 else t.lastgroup == "string" for i, t in enumerate(tokens)
+    ):
+        return literals if literals in _BIOFORMATS_IMPORTERS else None
+    return macro_text[tokens[0].start() : tokens[-1].end()]
 
 
 def _split_top_level_plus(
@@ -1092,7 +1092,7 @@ def _extract_bioformats_dynamic_expr(
             expressions.append(source)
             literals.append(marker)
 
-    path, bare, unsafe = _parse_bioformats_options("".join(literals))
+    path, path_kind, unsafe = _parse_bioformats_options("".join(literals))
     if any(marker in option for option in unsafe):
         # Show the actual expression when an option depends on a runtime value.
         return None, False, [macro_text[opt_tokens[0].start() : opt_tokens[-1].end()]]
@@ -1101,14 +1101,13 @@ def _extract_bioformats_dynamic_expr(
     if not expressions:
         return path, False, []
 
-    # A trailing variable after an unquoted filename could be an entire
-    # options string. Keep the recorder's directory + filename idiom.
-    if bare and path.endswith(marker):
-        prefix = path[:-1]
-        directory_term = prefix == marker and (
-            expressions[0] in {"dir", "directory", "folder"} or expressions[0].startswith("getDirectory(")
-        )
-        if prefix and not prefix.endswith(("/", "\\")) and not directory_term:
+    # A second variable can supply options regardless of how either is named.
+    # Require brackets for compound paths, except for a single dynamic stem
+    # followed by a literal file extension.
+    if path_kind != "bracketed":
+        single_variable = path == marker and expressions[0].isidentifier()
+        has_extension = len(expressions) == 1 and re.search(r"\.[a-zA-Z0-9]+$", path)
+        if path_kind != "bare" or not (single_variable or has_extension):
             return None, False, [expressions[-1]]
 
     parts = []
@@ -1146,25 +1145,21 @@ def rewrite_bioformats_detailed(
             continue
         if i and tokens[i - 1][0] == ".":
             continue
-        if tokens[i + 2].lastgroup != "string":
+        call_args, close_idx = _split_macro_call_args(tokens, i + 1)
+        if not call_args:
             continue
-        cmd = _unescape_macro_string(tokens[i + 2][0])
-        if cmd not in _BIOFORMATS_IMPORTERS:
+        cmd = _bioformats_importer_command(macro_text, call_args[0])
+        if cmd is None:
             continue
         line += macro_text.count("\n", offset, token.start())
         offset = token.start()
 
-        split = _split_macro_call_args(tokens, i + 1)
-        if split is None:
+        if close_idx is None:
             skipped.append({
                 "line": line, "command": cmd, "original": macro_text[token.start():],
                 "unsafe_options": [], "reason": "unterminated importer call",
             })
             break
-        call_args, close_idx = split
-        if len(call_args[0]) != 1:
-            continue
-
         # A skipped call must stay verbatim even if it contains another run().
         next_token = close_idx + 1
         span_start = token.start()
@@ -1173,6 +1168,9 @@ def rewrite_bioformats_detailed(
         if has_semi:
             span_end += 1
         call = {"line": line, "command": cmd, "original": macro_text[span_start:span_end]}
+        if len(call_args[0]) != 1:
+            skipped.append({**call, "unsafe_options": [], "reason": "computed importer command"})
+            continue
         if len(call_args) != 2:
             skipped.append({
                 **call, "unsafe_options": [], "reason": "expected one options argument with open=",

@@ -135,6 +135,9 @@ def test_release_requires_same_commit_gates_and_regressions() -> None:
     assert "ci.yml ij-conformance.yml" in verify
     assert "TAG_SHA: ${{ github.sha }}" in verify
     assert "gh api" in verify and "head_sha=${TAG_SHA}" in verify
+    assert 'select(.event == "push" or .event == "workflow_dispatch")' in verify
+    assert r'"\(.head_sha) \(.status) \(.conclusion)"' in verify
+    assert ".workflow_runs[0]" not in verify
     assert '!= "$TAG_SHA completed success"' in verify
     for suite in (
         "macro_jit", "scientific_workflows_e2e", "colocalization_b38", "ome_roundtrip_w9",
@@ -253,6 +256,56 @@ def test_github_release_notes_config_is_valid_yaml() -> None:
         assert isinstance(cats, list) and len(cats) >= 1
 
 
+@pytest.mark.parametrize(("job", "original", "replacement"), [
+    ("verify", "actions: read", "# actions: read"),
+    ("verify", "if: ${{ startsWith(github.ref, 'refs/tags/v')", "if: ${{ false"),
+    ("verify", "ci.yml ij-conformance.yml", "ci.yml"),
+    ("verify", '.event == "push"', '.event == "pull_request"'),
+    ("verify", "completed success", "completed failure"),
+    ("build-dist", "twine check dist/*", "echo skipped"),
+    ("build-dist", "--sdist dist/fijera-*.tar.gz", ""),
+    ("build-accel-sdist", "--sdist packages/fijera-accel", "--sdist ."),
+    ("build-accel-sdist", "--accel-sdist", "--sdist"),
+    ("build-accel-sdist", '"${GITHUB_WORKSPACE}"/dist-accel-sdist/fijera_accel-*.tar.gz', "fijera-accel"),
+    ("build-accel-sdist", "tests/test_fijera_accel.py", "tests/test_other.py"),
+    ("build-accel-wheels", "[ubuntu-latest, macos-latest, windows-latest]", "[windows-latest]"),
+    ("build-accel-wheels", "matrix:\n", "matrix:\n        exclude: [{os: ubuntu-latest}]\n"),
+    ("build-accel-wheels", "cp311-* ", ""),
+    ("build-accel-wheels", "uses: pypa/cibuildwheel@", "uses: example/action@"),
+    ("build-accel-wheels", "shell: bash", "continue-on-error: true\n        shell: bash"),
+    ("build-accel-wheels", "shell: bash", "if: false\n        shell: bash"),
+    ("build-accel-wheels", 'python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"',
+     'echo "verify_accel_wheel"'),
+    ("build-accel-wheels",
+     '  python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"\n          done',
+     '  :\n          done\n          python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"'),
+    ("build-accel-wheels", "win_amd64", "win32"),
+    ("build-accel-wheels", "${abi}-${abi}-${platform}", "${abi}-${abi}-*"),
+    ("build-onefolder", "          - macos-latest", ""),
+    ("build-onefolder", 'rglob("LGPL-SOURCE-MANIFEST.txt")', 'rglob("other.txt")'),
+    ("build-onefolder", 'raise SystemExit(f"{archive_name} does not preserve', 'print(f"{archive_name} does not preserve'),
+    ("github-release", "build-accel-wheels, build-onefolder]", "build-onefolder]"),
+    ("github-release", "sha256sum -- * > SHA256SUMS.txt", "touch SHA256SUMS.txt"),
+    ("publish-pypi", "- github-release", "- build-dist"),
+    ("publish-pypi", "id-token: write", "id-token: read"),
+    ("publish-pypi-accel", "needs: [build-accel-sdist, build-accel-wheels, github-release]", "needs: verify"),
+    ("publish-pypi-accel", "build-accel-sdist, ", ""),
+    ("publish-pypi-accel", "build-accel-wheels, ", ""),
+    ("publish-pypi-accel", ", github-release]", "]"),
+    ("publish-pypi-accel", "environment: pypi-accel", "environment: pypi"),
+    ("publish-pypi-accel", "id-token: write", "id-token: read"),
+])
+def test_release_check_rejects_broken_job(tmp_path, job, original, replacement):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    block = _job_block(text, job)
+    assert original in block
+    mutated = text.replace(block, block.replace(original, replacement, 1))
+    path = tmp_path / "release.yml"
+    path.write_text(mutated, encoding="utf-8", newline="\n")
+    errors = _load_release_check().check_release_workflow(path)
+    assert any(f" {job}: " in error for error in errors), errors
+
+
 def test_release_check_workflow_helper_and_cli_gate(tmp_path: pathlib.Path) -> None:
     mod = _load_release_check()
 
@@ -269,12 +322,12 @@ def test_release_check_workflow_helper_and_cli_gate(tmp_path: pathlib.Path) -> N
     crlf_errs = mod.check_release_workflow(crlf_wf)
     assert any("LF line endings" in err for err in crlf_errs), crlf_errs
 
-    # Missing required token rejected
+    # Missing jobs rejected
     incomplete_wf = tmp_path / "incomplete.yml"
     incomplete_wf.write_text("name: Release\non: push\njobs:\n  build: {}\n", encoding="utf-8")
-    tok_errs = mod.check_release_workflow(incomplete_wf)
-    assert any("windows-latest" in err for err in tok_errs), tok_errs
-    assert any("SHA256SUMS" in err for err in tok_errs), tok_errs
+    errors = mod.check_release_workflow(incomplete_wf)
+    for job in RELEASE_JOBS:
+        assert any(err.endswith(f"missing release job {job}") for err in errors), errors
 
     # End-to-end `python packaging/release_check.py` exits 0
     proc = subprocess.run(

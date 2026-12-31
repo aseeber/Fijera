@@ -1,8 +1,10 @@
 """Cross-platform GitHub Actions CI, SIL OFL-1.1 license, and Liberation Sans fallback tests (B13-4)."""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import textwrap
 
 import pytest
 
@@ -118,6 +120,57 @@ def test_all_external_actions_are_pinned_to_full_commit_shas() -> None:
             assert re.fullmatch(r"[^@\s]+@[0-9a-fA-F]{40}", action), (
                 f"{workflow.name}:{lineno} must pin the action to a full commit SHA: {line}"
             )
+
+
+def test_portable_exact_match_gate_also_runs_on_manual_full_sweeps(tmp_path, monkeypatch):
+    text = CI_WORKFLOW.with_name("ij-conformance.yml").read_text(encoding="utf-8")
+    step = text.split("      - name: Run and assert the portable extended subset\n")[1]
+    step = step.split("\n      - name:")[0]
+    assert not re.search(r"^        (if|continue-on-error):", step, re.M)
+    assert '--only "$PORTABLE_IDS"' in step
+    assert "inputs.full_sweep" in step
+    source = step.split("python - <<'PY'\n")[1].split("\n          PY")[0]
+    validator = compile(textwrap.dedent(source), "ij-conformance.yml", "exec")
+    manifest = REPO_ROOT / "benchmarks" / "ij_portable.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    extended = data["extended_initial"] + data["stage_a"]
+    portable = data["core"] + extended
+    assert len(set(portable)) == data["expected_counts"]["active_total"] == 148
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FULL_SWEEP", "true")
+    monkeypatch.setenv("PORTABLE_MANIFEST", str(manifest))
+    monkeypatch.setenv("PORTABLE_REPORT", "rows.json")
+    monkeypatch.setenv("PORTABLE_CONTRACT", "contract.json")
+    rows = [{"id": name, "classification": "MATCH_EXACT"} for name in extended]
+    contract = {
+        "schema_version": "1.0", "harness_version": "test", "fijera_version": "test",
+        "template_hash": "sha256:test", "evidence_tier": "imagej-verified",
+        "release_date": "2026-01-01",
+        "results": [{"template_id": name, "seed": 0, "outcome": "pass", "metrics": {},
+                     "classification": "MATCH_EXACT"} for name in portable],
+    }
+    sweep_path = tmp_path / "ij-conformance-report.json"
+    sweep_path.write_text(json.dumps(contract), encoding="utf-8")
+    (tmp_path / "contract.json").write_text(json.dumps({
+        **contract, "results": contract["results"][len(data["core"]):],
+    }), encoding="utf-8")
+    report = tmp_path / "rows.json"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    exec(validator, {})
+
+    rows[0]["classification"] = "MATCH_CLOSE"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="MATCH_EXACT"):
+        exec(validator, {})
+    rows[0]["classification"] = "MATCH_EXACT"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    for index in (0, -1):
+        contract["results"][index]["classification"] = "MATCH_CLOSE"
+        sweep_path.write_text(json.dumps(contract), encoding="utf-8")
+        with pytest.raises(SystemExit, match="MATCH_EXACT"):
+            exec(validator, {})
+        contract["results"][index]["classification"] = "MATCH_EXACT"
 
 
 def test_release_builds_native_packages_and_checks_the_archived_source_offer() -> None:

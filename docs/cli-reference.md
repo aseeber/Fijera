@@ -94,18 +94,38 @@ checks so macro errors and compatibility findings produce a failing exit status.
 ### Rewriting Bio-Formats imports
 
 `--doctor FILE --rewrite-bioformats` reads each input as strict UTF-8. It
-accepts a literal path and only the following importer options.
+rewrites literal `Bio-Formats Importer` and `Bio-Formats Windowless Importer`
+commands with one `open=` path. Only these literal options may surround it.
 
 - `autoscale`, `roimanager`, `windowless`, `quiet`
 - `color_mode=Default`, `color_mode=Composite`, `color_mode=Grayscale`
 - `view=Hyperstack`, `view=Standard ImageJ`, `view=[Standard ImageJ]`
 - `stack_order=XYCZT`, `stack_order=Default`
 
-Dynamic calls and unsupported options such as `series_*`, `split_channels`,
-channel, Z or time ranges, `crop`, and `use_virtual_stack` are refused. An
-unsafe call or invalid UTF-8 in any input exits with code `1` and leaves all
-input and destination files untouched, including with `--in-place` or
-`--output`. `--output` accepts a single input macro.
+The scanner decodes macro escapes before checking the options. It accepts
+literal paths and these dynamic forms.
+
+- `"open=[" + dir + file + "] autoscale"` encloses the path in literal
+  brackets. Inside them, `+` can join strings, variables, array lookups with
+  a variable or integer index, and `getDirectory("…")` with a literal argument.
+- `"open=/data/" + stem + ".czi quiet"` uses one such dynamic term in a bare
+  path ending in a literal extension (a dot followed by letters or digits).
+- `"open=" + path` or `"open=" + path + " autoscale"` uses a single variable
+  for the entire bare path.
+
+These checks cover the expression's structure. The scanner cannot inspect
+runtime values. Supply only path text, using brackets for paths with spaces.
+Bare concatenations such as `"open=" + dir + file` and `"open=" + dir + opts`
+are refused, as are dynamic options and unsupported options such as `series_*`,
+`split_channels`, channel, Z or time ranges, `crop`, and `use_virtual_stack`.
+The scanner flags importer names assembled from string literals and dynamic
+command expressions containing a `Bio-Formats` literal fragment. It cannot
+identify an importer named solely by a variable.
+
+A flagged call or invalid UTF-8 in any input exits with code `1` before any
+file is written. `--output` accepts a single input macro. Both `--in-place`
+and `--output` stage the text beside each destination, then replace each
+file atomically. A failure during replacement can leave earlier files updated.
 
 ## GUI Startup & Preferences
 

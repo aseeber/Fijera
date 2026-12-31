@@ -6,6 +6,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -42,6 +43,84 @@ def test_rewrite_cli_refuses_mixed_file_without_touching_input(tmp_path, capsys,
     assert [skip["line"] for skip in item["skipped"]] == [3, 4]
     assert item["skipped"][0]["unsafe_options"] == ["series_2"]
     assert "open=" in item["skipped"][1]["reason"]
+
+
+@pytest.mark.parametrize("unsafe", [
+    r'run("Bio-Formats Importer", "open=/a.nd2\040series_2");',
+    'opts = " series_2"; dir = "a.nd2"; run("Bio-Formats Importer", "open=" + dir + opts);',
+    'run("Bio-Formats " + "Importer", "open=/a.nd2 series_2");',
+    'run("Bio-Formats " + kind, "open=/a.nd2");',
+])
+def test_rewrite_cli_blocks_mixed_file_with_disguised_importer(tmp_path, capsys, unsafe):
+    macro = tmp_path / "mixed.ijm"
+    original = f'run("Bio-Formats Importer", "open=/safe.nd2");\r\n{unsafe}\r\n'.encode()
+    macro.write_bytes(original)
+    rc = cli.main(["--no-prefs", "--doctor", str(macro), "--rewrite-bioformats", "--in-place", "--json"])
+    assert rc == 1
+    assert macro.read_bytes() == original
+    (item,) = json.loads(capsys.readouterr().out)["rewrites"]
+    assert item["rewritten_count"] == 1
+    assert [skip["line"] for skip in item["skipped"]] == [2]
+
+
+@pytest.mark.parametrize("in_place", [True, False])
+def test_rewrite_cli_stages_complete_sibling_and_cleans_up_failed_replace(
+    tmp_path, monkeypatch, capsys, in_place,
+):
+    macro = tmp_path / "input.ijm"
+    original = b'run("Bio-Formats Importer", "open=/a.nd2");\r\n'
+    macro.write_bytes(original)
+    target = macro if in_place else tmp_path / "output.ijm"
+    if not in_place:
+        target.write_bytes(b"previous output")
+    previous = target.read_bytes()
+    flags = ["--in-place"] if in_place else ["-o", str(target)]
+
+    def fail_replace(src, dst):
+        staged = pathlib.Path(src)
+        assert pathlib.Path(dst) == target
+        assert staged.parent == target.parent and staged not in (macro, target)
+        assert staged.read_bytes() == b'open("/a.nd2");\n'
+        assert target.read_bytes() == previous
+        raise OSError("simulated replacement failure")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    rc = cli.main(["--no-prefs", "--doctor", str(macro), "--rewrite-bioformats", *flags])
+    assert rc == 1
+    assert "simulated replacement failure" in capsys.readouterr().err
+    assert macro.read_bytes() == original
+    assert target.read_bytes() == previous
+    assert set(tmp_path.iterdir()) == {macro, target}
+
+
+def test_rewrite_cli_partial_write_does_not_replace_any_input(tmp_path, monkeypatch, capsys):
+    macros = [tmp_path / "first.ijm", tmp_path / "second.ijm"]
+    original = b'run("Bio-Formats Importer", "open=/a.nd2");\r\n'
+    for macro in macros:
+        macro.write_bytes(original)
+    create_temp = tempfile.NamedTemporaryFile
+    staged = []
+
+    def simulate_disk_full(*args, **kwargs):
+        stream = create_temp(*args, **kwargs)
+        staged.append(stream.name)
+        if len(staged) == 2:
+            write = stream.write
+
+            def partial_write(text):
+                write(text[:3])
+                raise OSError("disk full")
+
+            stream.write = partial_write
+        return stream
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", simulate_disk_full)
+    rc = cli.main(["--no-prefs", "--doctor", *map(str, macros), "--rewrite-bioformats", "--in-place"])
+    assert rc == 1
+    assert "disk full" in capsys.readouterr().err
+    assert len(set(staged)) == 2
+    assert all(macro.read_bytes() == original for macro in macros)
+    assert set(tmp_path.iterdir()) == set(macros)
 
 
 def test_rewrite_cli_reports_all_skips_before_writing_any_file(tmp_path, capsys):

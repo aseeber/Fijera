@@ -264,6 +264,30 @@ def test_rewrite_bioformats_rejects_unsafe_flags_and_values(option):
     assert skipped[0]["unsafe_options"] == option.split()
 
 
+def test_rewrite_bioformats_decodes_macro_escapes_before_checking_options():
+    unsafe = r'run("Bio-Formats Importer", "open=/a.nd2\040series_2");'
+    safe = r'run("Bio-\106ormats Importer", "open=[/\q\7\77\377\400\a\b\f\n\r\t\v.nd2]");'
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(unsafe + "\n" + safe)
+    assert rewritten.startswith(unsafe + "\nopen(")
+    assert skipped[0]["unsafe_options"] == ["series_2"]
+    assert changes[0]["path"] == "/q\7?\xff 0\a\b\f\n\r\t\v.nd2"
+
+
+@pytest.mark.parametrize("command", [
+    '"Bio-Formats " + "Importer"', '"Bio-" + "Formats Windowless " + "Importer"',
+    '"Bio-Formats " + kind', 'prefix + "Bio-Formats Importer"',
+])
+def test_rewrite_bioformats_reports_computed_importer_commands(command):
+    call = f'run({command}, "open=/a.nd2");'
+    other = 'run("Bio-Formats " + "Exporter", "save=/out.tif");'
+    src = other + "\n" + call
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    assert [s["original"] for s in skipped] == [call]
+    assert skipped[0]["line"] == 2
+    assert "command" in skipped[0]["reason"]
+
+
 @pytest.mark.parametrize("options", [
     '"open="', '"open=[]"', '"open=[/a.nd2"', '"open=[/a.nd2]series_2"',
     '"open=[" + p', '"open=" + path + " series_" + n',
@@ -271,6 +295,9 @@ def test_rewrite_bioformats_rejects_unsafe_flags_and_values(option):
     '"open=[" + p + "]" + opts', '"open=" + p + " open=" + q',
     '"open=/a.nd2 " + "split_channels"', '"open=/a.nd2" + opts',
     'prefix + "open=" + p', 'opts', '"open=" + (p + " series_2")', '"open=" + p + opts',
+    '"open=" + dir + opts', '"open=" + folder + file + " quiet"',
+    '"open=" + getDirectory("home") + file', '"open=" + dir + "/" + opts',
+    '"open=" + dir + opts + "tail"', '"open=/data/" + opts',
     '"open=" + getOptions()', '"open=" + p +', '"open=[" + p + "]" + " crop"',
 ])
 def test_rewrite_bioformats_refuses_malformed_or_opaque_options(options):
