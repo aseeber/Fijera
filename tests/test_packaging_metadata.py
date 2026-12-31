@@ -151,6 +151,8 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
     assert all(isinstance(v, list) and v for v in extras.values()), "empty optional-dependency extra"
     assert "docs" in extras and any("mkdocs-material" in dep for dep in extras["docs"])
     urls = project.get("urls", {})
+    assert urls.get("Homepage") == "https://fijera.com"
+    assert urls.get("Repository") == "https://github.com/aseeber/Fijera"
     assert urls.get("Documentation") == "https://aseeber.github.io/Fijera/"
 
     pytest_cfg = data["tool"]["pytest"]["ini_options"]
@@ -182,6 +184,8 @@ def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
 
     notice_text = (REPO_ROOT / "licenses" / "NOTICE.md").read_text(encoding="utf-8")
     assert "(../" not in notice_text
+    assert "Both items remain open" not in notice_text
+    assert "## Pre-publication review" not in notice_text
 
     release_yml = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(
         encoding="utf-8"

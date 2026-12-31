@@ -162,7 +162,7 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/aseeber/Fijera"
+Homepage = "https://fijera.com"
 Documentation = "https://aseeber.github.io/Fijera/"
 Repository = "https://github.com/aseeber/Fijera"
 Issues = "https://github.com/aseeber/Fijera/issues"

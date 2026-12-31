@@ -110,13 +110,17 @@ attribution only.
 
 - Upstream: <https://github.com/imagej/ImageJ>
 
-## Pre-publication review
+## Provenance & release governance
 
-Release governance still requires owner clearance for the bundled Windows
-font glyph bitmap tables (B12), including validation of the Liberation
-replacement and review of Git history. The owner must also review historical
-commits predating the clean-room macro lexer, `text_reader` tokenizer, and
-arrow stroke geometry before publishing the repository. Both items remain open.
+- **Pre-rendered Java2D glyph coverage tables:** `src/pyfiji/ij1/glyph_*.txt`
+  store pre-measured Java2D raster coverage matrices and advance metrics for
+  exact headless text rendering. No proprietary `.ttf` font files are
+  redistributed; Liberation Sans (OFL-1.1) remains the bundled fallback font
+  per [ADR 0003](https://github.com/aseeber/Fijera/blob/main/docs/adr/0003-font-faces.md).
+- **Clean-room replacements and release sign-off:** The macro lexer
+  (`java_stream_tokenizer.py`), `text_reader` tokenizer, and arrow stroke
+  geometry were replaced with clean-room implementations on `main`, and the
+  repository owner has completed pre-release governance sign-off for `v0.7.0`.
 
 ## Baseline runtime & bundled third-party Python dependencies
 
