@@ -989,12 +989,21 @@ def measure_objects_3d(
     return rows
 
 
+class _ObjectResultsTable(ResultsTable):
+    """Accept ImageJ's 'Label' lookup without duplicating the 'label' column in CSV."""
+
+    def get_string_value(self, column, row: int) -> str:
+        if column == "Label" and not self.column_exists("Label") and self.column_exists("label"):
+            column = "label"
+        return super().get_string_value(column, row)
+
+
 def objects_3d_to_results_table(
     rows: list[dict[str, Any]],
     show: bool = False,
 ) -> ResultsTable:
-    """Convert measurements to a ResultsTable, storing IDs beyond ±2**53 as text."""
-    rt = ResultsTable()
+    """Convert measurements to a ResultsTable, preserving exact decimal label IDs."""
+    rt = _ObjectResultsTable()
     rt.title = "Results"
     for row in rows:
         rt.increment_counter()
@@ -1009,8 +1018,12 @@ def objects_3d_to_results_table(
                 rt.add_value(str(key), math.nan)
             elif isinstance(val, str):
                 rt.add_value(str(key), val)
-            elif key == "label" and isinstance(val, (int, np.integer)) and abs(int(val)) > (1 << 53):
-                rt.add_value(key, str(val))
+            elif key in ("label", "Label") and isinstance(val, (int, np.integer)):
+                # IJ1 auto-formats only Java int values as bare digits. Larger
+                # numbers can pin the entire column to fixed precision or round
+                # to scientific notation, even when a double holds the exact ID.
+                label = int(val)
+                rt.add_value(key, label if -(2**31) <= label < 2**31 else str(label))
             else:
                 rt.add_value(str(key), float(val))
 

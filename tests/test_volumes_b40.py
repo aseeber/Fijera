@@ -73,6 +73,26 @@ def test_lf_only_bytes_on_write_set():
         assert b"\r\n" not in raw, f"CRLF bytes found in {rel}"
 
 
+@pytest.mark.parametrize("z", [2, [2], slice(2, 3), slice(2, 3, 4)])
+def test_slice_hyperstack_single_plane_preserves_voxel_volume(z):
+    from pyfiji import api
+
+    imp = _make_calibrated_stack(np.ones((4, 2, 2), dtype=np.uint8), image_type=GRAY8)
+    sub = volumes.slice_hyperstack(imp, z=z)
+    assert sub.calibration.pixel_depth == 2.0
+    _, (row,) = api.analyze_objects_3d(sub, is_labels=True)
+    assert row["centroid_phys_z"] == 4.0
+    assert row["volume"] == 2.0
+
+
+def test_slice_hyperstack_single_frame_preserves_frame_interval():
+    imp = volumes.numpy_to_image_axes(
+        np.ones((4, 2, 2), dtype=np.uint8), axes="TYX", calibration={"frame_interval": 2.5}
+    )
+    sub = volumes.slice_hyperstack(imp, t=slice(2, 3, 4))
+    assert sub.calibration.frame_interval == 2.5
+
+
 def test_resample_volume_3d_modes_and_calibration():
     """resample_volume_3d supports scale_factors, output_shape, target_spacing, and ImagePlus calibration."""
     # Linear ramp test: trilinear resampling recovers exact interior linear values
