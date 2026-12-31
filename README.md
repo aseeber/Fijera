@@ -13,7 +13,7 @@
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.7.0+).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `241` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.)
+> **Status: alpha (v0.7.0+).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `247` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.)
 
 ## Why Fijera?
 
@@ -47,8 +47,8 @@ napari.Viewer().add_image(data, **layer_kwargs)    # layer_type == "image"
 - **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
 - **Fiji's bundled plugins are not included.** Fijera covers ImageJ 1.x itself plus its own cleanroom Python extensions.
 - **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
-- **Vendor format support.** Install `fijera[formats]` for `.nd2`, `.czi`, and `.lif` (OME-Zarr v0.4 / Zarr v2 and v0.5 / Zarr v3 — including `sharding_indexed` (`crc32c`, `blosc`/`zstd`), HCS plates via `open_ome_zarr_plate`/`save_ome_zarr_plate`, chunk-LRU `ZarrVirtualStack`, and remote `.ome.zarr` URLs — plus `.lsm`, `.svs`, and `.qptiff` via `tifffile` are built into the base install; `.ims` and `.h5` are supported via optional `h5py` in `fijera[science]`). Use `api.list_scenes()` and `open_image(..., scene=..., position=..., level=...)` for multi-scene/multi-position and pyramidal containers. Formats such as `.vsi`, `.oir`, `.ndpi`, and `.sld` have no Fijera reader. See [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro) for supported inputs.
-- **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p (including `--suite scale` for `2048x2048` 2D and `64x512x512` 3D workloads). Layer B is pure NumPy with optional lazy `scipy.ndimage` acceleration when `scipy` is installed (`analysis3d`, `morphology3d`, `segmentation`, `denoise`), and no GPU path: large whole-slide or light-sheet volumes benefit from lazy streaming (`virtual=True`, `ZarrVirtualStack`, `to_dask`, `to_xarray(lazy=True)`) or a dedicated accelerated library.
+- **Vendor format support.** Install `fijera[formats]` for `.nd2`, `.czi`, and `.lif`, or `fijera[science]` for `.ims` and `.h5` via `h5py`. Local OME-Zarr v0.4 and v0.5, HCS plates, and `.lsm`, `.svs`, and `.qptiff` are supported in the base install. Remote OME-Zarr requires `zarr` and `fsspec` with any cloud driver needed for the URL. See the [installation guide](docs/getting-started.md#installation-options) for codec dependencies. Use `api.list_scenes()` and `open_image(..., scene=..., position=..., level=...)` for multi-scene/multi-position and pyramidal containers. Formats such as `.vsi`, `.oir`, `.ndpi`, and `.sld` have no Fijera reader. See [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro) for supported inputs.
+- **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) reports timings for the headless ImageJ 1.54p macro comparison. The `api_bench.py` suites `--suite scale` (large 2D, 3D, and streaming workloads), `--suite hotspots`, and `--suite perf_targets` benchmark Fijera directly. Layer B is pure NumPy with optional lazy `scipy.ndimage` acceleration when `scipy` is installed (`analysis3d`, `morphology3d`, `segmentation`, `denoise`), and no GPU path: large whole-slide or light-sheet volumes benefit from lazy streaming (`virtual=True`, `ZarrVirtualStack`, `to_dask`, `to_xarray(lazy=True)`) or a dedicated accelerated library.
 - **Containers & HPC workflows.** Headless and offscreen-Qt Dockerfiles (`packaging/docker/Dockerfile`), an Apptainer `.def` (`packaging/apptainer/fijera.def`), a split `fijera-headless` conda recipe (`packaging/conda-recipe/meta.yaml`), and Snakemake / Nextflow / Slurm templates (`examples/hpc/`) are documented in [`docs/hpc-containers.md`](docs/hpc-containers.md).
 - **Layer B is validated analytically, not against Fiji plugins.** The cleanroom `fijera.ext` modules are checked against closed-form ground truths and published invariants ([`docs/validation.md`](docs/validation.md)), not against TrackMate, Coloc 2 or DeconvolutionLab output; they are independent implementations of the same published methods, so numbers will not match those plugins digit for digit.
 
@@ -67,7 +67,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install fijera                 # headless library + CLI, no Qt, no display
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
 pip install "fijera[formats]"      # .nd2/.czi/.lif readers (OME-Zarr, .lsm/.svs/.qptiff built in)
-pip install "fijera[codecs]"       # LZW TIFF support
+pip install "fijera[codecs]"       # imagecodecs for writing LZW-compressed TIFF
 pip install "fijera[fast]"         # scipy acceleration + LZW TIFF codecs
 pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
 pip install "fijera[all]"          # GUI, scipy acceleration, codecs, and formats together
@@ -82,6 +82,13 @@ codec diagnostics. Use `--doctor` to check one or more `.ijm` files before runni
 fijera --info
 fijera --doctor segment_nuclei.ijm --json
 ```
+
+The optional `fijera-accel 0.2.0` wheel exports `API_VERSION = 2` and
+`CAPABILITIES` for its Layer-A native kernels. Fijera automatically uses compatible
+kernels from legacy `0.1.0` and falls back to pure Python for unavailable kernels
+or when `FIJERA_NO_ACCEL=1`. The macro interpreter automatically uses its Macro JIT
+for eligible code. Set `FIJERA_NO_MACRO_JIT=1` to use the interpreter path. Run
+`fijera --info --json` to see the `"acceleration"` diagnostics.
 
 The scanner checks literal `run("command", "options")` and `open("path")` calls without
 executing the macro. It flags dynamic calls, unsupported commands and formats, and missing
@@ -109,12 +116,12 @@ pip install -e ".[dev,codecs,formats]"
 Optional extras, defined in [`pyproject.toml`](pyproject.toml):
 
 - **`gui`** (`PySide6-Essentials`) — the desktop window; omit it for headless installs
-- **`all`** — `gui`, `codecs` and `formats` together
-- **`codecs`** (`imagecodecs`) — LZW-compressed TIFF support
+- **`all`** — `gui`, `fast` (`scipy` and `imagecodecs`), and `formats` together
+- **`codecs`** (`imagecodecs`) — required for LZW TIFF writes and other TIFF compression codecs that depend on `imagecodecs`. Pillow provides the LZW TIFF read fallback in the base install. Uncompressed and Deflate TIFF writes also work in the base install.
 - **`fast`** (`scipy`, `imagecodecs`) — optional `scipy.ndimage` acceleration plus LZW TIFF codecs
 - **`science`** (`scipy`, `dask[array]`, `xarray`, `pandas`, `anndata`, `h5py`) — scientific Python stack and optional `.ims`/`.h5` HDF5 reading
 - **`formats`** (`nd2`, `czifile`, `readlif`, `zarr`) — Nikon `.nd2`, Zeiss `.czi`, and Leica `.lif` microscope readers (plus optional `zarr` package interop; OME-NGFF `.ome.zarr` / `.zarr` read/write and `.lsm`/`.svs`/`.qptiff` are built into the base install)
-- **`dev`** (`pytest`, `mypy`) — test runner and type checker
+- **`dev`** (`pytest>=7`, `ruff==0.17.6`, `mypy>=1.11`, `PySide6-Essentials` with the same platform constraints as `gui`) — development and test tools
 - **`packaging`** (`pyinstaller`) — build the standalone one-folder app yourself (see [`packaging/README.md`](packaging/README.md))
 
 Core runtime dependencies are `numpy`, `tifffile`, `Pillow`, and `simplejpeg`. The GUI adds `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which adds ~437 MB of unused add-ons including Chromium — see [ADR 0004](docs/adr/0004-lgpl-compliance.md)).
@@ -192,7 +199,11 @@ Run `.py` scripts from **`Plugins > Macros > Run...`**, the built-in **Editor** 
 ### 3. Calibrated headless workflow (`fijera.api`)
 
 This example uses the base install. It wraps a NumPy stack, saves its physical
-calibration in OME-TIFF, and reads one plane back lazily.
+calibration in OME-TIFF, and reads one plane back lazily. With `virtual=True`, a
+fixed-size TIFF LRU plane cache bounds decoded pixel RAM at O(1) in stack depth
+for a fixed plane size. The per-plane TIFF image file directory (IFD) and
+slice-label metadata tables grow linearly with stack depth. Opening may warm
+plane 1. Each later cache miss decodes one plane on demand.
 
 ```python
 import numpy as np
@@ -282,9 +293,9 @@ Fijera keeps its public-domain transcription core strictly separated from permis
 - **Layer B (`fijera.ext` / `pyfiji.ext` + `fijera.api` / `pyfiji.api`):**
   Cleanroom, permissive-Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
-  - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]` / `[science]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, built-in `.ome.zarr`/`.zarr` (v0.4 and v0.5), `.lsm`, pyramidal `.svs`/`.qptiff`, `.npy`/`.npz`, `.bmp`/`.webp`, optional HDF5 `.ims`/`.h5` via `pip install "fijera[science]"` (`h5py`), and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
+  - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]` / `[science]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, built-in `.ome.zarr`/`.zarr` (v0.4 and v0.5), `.lsm`, pyramidal `.svs`/`.qptiff`, `.npy`/`.npz`, `.bmp`/`.webp`, optional HDF5 `.ims`/`.h5` via `pip install "fijera[science]"` (`h5py`), and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`). TIFF readers fall back to Pillow for LZW when `imagecodecs` is unavailable.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)), plus the opt-in consolidated bioimaging GUI suite (`pyfiji.ext.bioimaging_plugins`, enabled with `--with-bioimaging` or `FIJERA_BIOIMAGING_SUITE=1`).
-  - **42-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 241 API exports):** Direct `to_numpy` / `from_numpy`, chunk-aligned lazy `to_dask` / `from_dask` / `to_xarray(lazy=True)` / `to_napari_layer(lazy=True)`, `npe2` Napari reader/writer plugin (`ext.napari_npe2`, `napari.yaml`), `SpatialData` bridge (`to_spatialdata` / `from_spatialdata` in `ext.spatialdata_bridge`), `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `load_rois`/`save_rois` + QuPath GeoJSON + Cellpose `*_seg.npy` + OME-NGFF labels + multi-type Napari layers (`ext.annotations`), `results_to_dicts` / `dicts_to_results`, `open_image` (`virtual=True` via `ZarrVirtualStack`/`TiffVirtualStack`, `level=`, `scene=`, `position=`, remote `.ome.zarr` URLs), `list_scenes`, `inspect_metadata`, `save_ome_tiff` (O(plane) streaming), `save_ome_zarr` (NGFF v0.4 & v0.5 `sharding_indexed`), `open_ome_zarr_plate` / `save_ome_zarr_plate`, `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack` (O(1)-RAM virtual streaming) / `apply_tiled` (O(slab)-RAM 3D streaming with `.ome.tif`/`.ome.zarr` `out_path` disk sinks), `set_channel_display`, `measure_rois`, `line_profile`, `render_composite_rgb` / `build_channel_montage` / vector SVG publication figures (`build_figure_svg`, `export_figure`), pure-Python NIfTI-1/MRC/NRRD volume I/O, zero-Qt Jupyter/IPython display (`show_notebook` & `_repr_*_` via `ext.display`), single-cell spatial & `to_anndata` (`obsm["spatial"]`) / `from_anndata` (`ext.single_cell`), plate/4PL/Z'/SSMD/heatmap assay QC (`ext.assay_qc`), bead PSF & chromatic calibration (`ext.optics`), Jaqaman split/merge tracking & TrackMate XML import, colocalization, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D/3D grid & stage-coordinate stitching (`order_tiles_grid`, `stitch_grid`, `stitch_stage_positions`) & calibrated `warp_affine_2d`/registration, filament tracing, 2D/3D cell & nuclear segmentation (`segment_nuclei_3d`, `segment_cytoplasm_3d`), optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, process-parallel batch & declarative pipelines (`run_macro`, `debug_macro`, `macro_to_python`, `macro_to_pipeline_yaml`, `check_plugins`, `init_plugin`), opt-in GUI plugin suite (`ext.bioimaging_plugins`), and QUAREP-LiMi `record_provenance()` / `ProvenanceRecorder` (with `to_pipeline_yaml()` export), Methods & citation generation (`generate_methods_text`, `format_citation`) — see [`docs/api-reference.md`](docs/api-reference.md).
+  - **42-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 247 API exports):** Direct `to_numpy` / `from_numpy`, chunk-aligned lazy `to_dask` / `from_dask` / `to_xarray(lazy=True)` / `to_napari_layer(lazy=True)`, `npe2` Napari reader/writer plugin (`ext.napari_npe2`, `napari.yaml`), `SpatialData` bridge (`to_spatialdata` / `from_spatialdata` in `ext.spatialdata_bridge`), `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `load_rois`/`save_rois` + QuPath GeoJSON + Cellpose `*_seg.npy` + OME-NGFF labels + multi-type Napari layers (`ext.annotations`), `results_to_dicts` / `dicts_to_results`, `open_image` (`virtual=True` via `ZarrVirtualStack`/`TiffVirtualStack`, `level=`, `scene=`, `position=`, remote `.ome.zarr` URLs), `list_scenes`, `inspect_metadata`, `save_ome_tiff` (O(plane) streaming), `save_ome_zarr` (NGFF v0.4 & v0.5 `sharding_indexed`), `open_ome_zarr_plate` / `save_ome_zarr_plate`, `split_channels` / `merge_channels` / `slice_hyperstack` / `project_hyperstack` (plane-wise virtual streaming) / `apply_tiled` (O(slab)-RAM 3D streaming with `.ome.tif`/`.ome.zarr` `out_path` disk sinks), `set_channel_display`, `measure_rois`, `line_profile`, `render_composite_rgb` / `build_channel_montage` / vector SVG publication figures (`build_figure_svg`, `export_figure`), pure-Python NIfTI-1/MRC/NRRD volume I/O, zero-Qt Jupyter/IPython display (`show_notebook` & `_repr_*_` via `ext.display`), single-cell spatial & `to_anndata` (`obsm["spatial"]`) / `from_anndata` (`ext.single_cell`), plate/4PL/Z'/SSMD/heatmap assay QC (`ext.assay_qc`), bead PSF & chromatic calibration (`ext.optics`), Jaqaman split/merge tracking & TrackMate XML import, colocalization, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D/3D grid & stage-coordinate stitching (`order_tiles_grid`, `stitch_grid`, `stitch_stage_positions`) & calibrated `warp_affine_2d`/registration, filament tracing, 2D/3D cell & nuclear segmentation (`segment_nuclei_3d`, `segment_cytoplasm_3d`), optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, process-parallel batch & declarative pipelines (`run_macro`, `debug_macro`, `macro_to_python`, `macro_to_pipeline_yaml`, `check_plugins`, `init_plugin`), opt-in GUI plugin suite (`ext.bioimaging_plugins`), and QUAREP-LiMi `record_provenance()` / `ProvenanceRecorder` (with `to_pipeline_yaml()` export), Methods & citation generation (`generate_methods_text`, `format_citation`) — see [`docs/api-reference.md`](docs/api-reference.md).
 
   - **Grading & conformance core (`fijera.bench_core`, [ADR 0024](docs/adr/0024-bench-core-and-contracts.md)):** Display-free deterministic synthetic image generators, isolated macro/script runtime, metric/result parsers, differential ImageJ 1.54p oracle runner, and `CONTRACT_SCHEMA_VERSION = "1.0"` validators shared by `benchmarks/macro_corpus.py`, `benchmarks/python_script_corpus.py`, `ij-conformance`, and `fijera-bench` (specified in [`docs/bench-contracts.md`](docs/bench-contracts.md)).
 
@@ -303,15 +314,21 @@ python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage, run the **240-macro** in-repo regression benchmark
-corpus (**240/240 passing** in the verified post-Tiers-1–3 snapshot, including **14/14** unpatched `ij-1.54p.jar` oracle matches). The post-Tiers-1–3 (`b2be2dfd`) headless ImageJ 1.54p
-conformance sweep recorded `3/3` canaries, `10/10` core subset (`100.0%`), 148/148 portable 3-jar CI specs (`100.0%`), and `154/240` full 548-jar matches (`154/161` = `95.65%` comparable, `7` divergences, `8` errors, `1` headless-blocked `#143`, `11` Layer-B/Fiji-ext, `59` Fijera-ext, `0` invalid evidence; historical `v0.6.0` at `ce9bf067` recorded 153 exact matches and 148/148 portable 3-jar CI specs). See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
+The in-repo Fijera regression corpus (`benchmarks/macro_corpus.py`) recorded **240/240** passing its assertions. The Java equivalence measurements use three distinct scopes.
+
+- **Unpatched headless oracle (`--compare-fiji`).** **14/14** macros matched `ij-1.54p.jar` across **93/93** checked metrics.
+- **Portable three-jar CI conformance (`benchmarks/ij_portable.json`).** **148/148** specs matched exactly.
+- **Patched 548-jar local-Fiji sweep (2026-12-27, `b2be2dfd`).** **154/161** comparable macros matched exactly (**95.65%**), or **154/181** of the non-extension ceiling and **154/240** of the full corpus. The sweep recorded seven documented non-actionable upstream, JDK, or headless divergences.
+
+See [`benchmarks/README.md`](benchmarks/README.md) for the measurements and commands.
 
 ```bash
 python benchmarks/macro_corpus.py
 ```
 
-Query the live menu surface, remaining command backlog, and verification instruments directly from the repository (rather than relying on static numbers in prose):
+The live port barrier scans **399 modules** with **60 refusing definitions** (6 whole-body and 54 branch). Its method census counts **1,219 built**, **1,755 refuses**, and **10 unresolved**. The release check probes **51 display-free modules**. Tier-1 CI lists **417 unique test paths** across the Python 3.10 and 3.12 test matrix. The packaging job runs on Python 3.12 and 3.13 and builds, verifies, and imports the optional accelerator wheel.
+
+Query the menu surface, backlog, and port barrier from the repository with these commands.
 
 ```bash
 python tools/command_survey.py --pane pyfiji
@@ -344,7 +361,7 @@ What keeps that honest is measurement rather than trust: every module opens with
 
 For users:
 
-- [`docs/getting-started.md`](docs/getting-started.md), [`docs/migrating-from-fiji.md`](docs/migrating-from-fiji.md), [`docs/cookbook.md`](docs/cookbook.md), [`docs/cli-reference.md`](docs/cli-reference.md), [`docs/hpc-containers.md`](docs/hpc-containers.md), and [`docs/api-reference.md`](docs/api-reference.md) — MkDocs Material user docs covering installation, migration from Fiji/Bio-Formats, all 7 cookbook workflows, CLI flags, containers/HPC recipes, and all 241 `fijera.api` exports
+- [`docs/getting-started.md`](docs/getting-started.md), [`docs/migrating-from-fiji.md`](docs/migrating-from-fiji.md), [`docs/cookbook.md`](docs/cookbook.md), [`docs/cli-reference.md`](docs/cli-reference.md), [`docs/hpc-containers.md`](docs/hpc-containers.md), and [`docs/api-reference.md`](docs/api-reference.md) — MkDocs Material user docs covering installation, migration from Fiji/Bio-Formats, all 7 cookbook workflows, CLI flags, containers/HPC recipes, and all 247 `fijera.api` exports
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/bench-contracts.md`](docs/bench-contracts.md) — normative v1.0 metric, template-manifest, and result-report contracts implemented in `fijera.bench_core` ([ADR 0024](docs/adr/0024-bench-core-and-contracts.md))
 - [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
