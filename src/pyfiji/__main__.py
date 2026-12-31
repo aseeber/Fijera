@@ -1067,6 +1067,14 @@ def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
             prog, str(exc), json_output=bool(args.json), kind="ValueError"
         )
 
+    if not args.overwrite and (out_path.exists() or out_path.is_symlink()):
+        return _emit_cli_error(
+            prog,
+            f"Destination already exists: {out_path}. Pass --overwrite to replace it.",
+            json_output=bool(args.json),
+            kind="FileExistsError",
+        )
+
     raw_in = str(args.convert)
     in_target: str | pathlib.Path = (
         raw_in.strip() if _URL_SCHEME_RE.match(raw_in.strip()) else pathlib.Path(raw_in)
@@ -1106,22 +1114,12 @@ def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
                     pyramid_levels=pyr_levels,
                     downsample_mode=ds_mode,
                     zarr_format=zarr_fmt,
-                    overwrite=True,
+                    overwrite=bool(args.overwrite),
                 )
-            elif fmt == "ome-tiff":
-                api.save_ome_tiff(imp, out_path)
-            elif fmt == "tiff":
-                IJ.save_as(imp, "Tiff", str(out_path))
-            elif fmt == "png":
-                IJ.save_as(imp, "PNG", str(out_path))
-            elif fmt == "jpeg":
-                IJ.save_as(imp, "Jpeg", str(out_path))
-            elif fmt == "nifti":
-                api.save_nifti(imp, out_path)
-            elif fmt == "mrc":
-                api.save_mrc(imp, out_path)
-            elif fmt == "nrrd":
-                api.save_nrrd(imp, out_path)
+            else:
+                from pyfiji.ext.batch import _export_image_file
+
+                _export_image_file(imp, out_path, fmt, overwrite=bool(args.overwrite))
 
             ij_err = IJ.get_error_message()
             if ij_err:
@@ -1389,6 +1387,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                            help="exit non-zero when --doctor finds compatibility issues or --batch hits a macro error")
     mod_group.add_argument("-o", "--output", metavar="PATH",
                            help="output path for --convert, --to-python, or --doctor --rewrite-bioformats")
+    mod_group.add_argument("--overwrite", action="store_true",
+                           help="allow --convert to replace an existing file or Zarr store")
     mod_group.add_argument("--dir", metavar="DIR",
                            help="parent directory for --init-plugin scaffold creation")
     mod_group.add_argument("--license", metavar="SPDX", default=None,
@@ -1519,6 +1519,8 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         ap.error("--in-place cannot be combined with --output")
     if args.convert is not None and args.output is None:
         ap.error("--convert requires -o/--output")
+    if args.overwrite and args.convert is None:
+        ap.error("--overwrite requires --convert")
     if (
         args.output is not None
         and args.to_python is None

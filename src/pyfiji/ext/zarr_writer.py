@@ -24,6 +24,7 @@ import math
 import os
 import pathlib
 import shutil
+import stat
 import struct
 import tempfile
 import zlib
@@ -1402,6 +1403,7 @@ def save_ome_zarr(
     shards: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     overwrite: bool = True,
+    _resume_incomplete: bool = False,
 ) -> pathlib.Path:
     """Save an `ImagePlus` (or `VirtualImagePlus`) as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store.
 
@@ -1428,8 +1430,8 @@ def save_ome_zarr(
         Optional per-channel labels. When omitted, inherited from
         `imp.get_prop("OME.ChannelNames")`, repeating `slice_labels`, or defaults.
     overwrite:
-        When `True` (default), replaces an existing store at `path`. When `False`, raises
-        `FileExistsError` if `path` already exists.
+        When `True` (default), replaces an existing Zarr store or empty directory.
+        When `False`, raises `FileExistsError` if `path` already exists.
 
     Returns
     -------
@@ -1473,8 +1475,7 @@ def save_ome_zarr(
     )
 
     out_path = pathlib.Path(path)
-    if not overwrite and out_path.exists():
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    _validate_store_destination(out_path, overwrite=overwrite, resume_incomplete=_resume_incomplete)
 
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
 
@@ -1512,7 +1513,7 @@ def save_ome_zarr(
             omero_meta=omero_meta,
         )
         _validate_staged_store(staged, zarr_fmt, level_specs, axes_names, external=zarr_mod is not None)
-        _commit_staged_store(staged, out_path, overwrite=overwrite)
+        _commit_staged_store(staged, out_path, overwrite=overwrite, resume_incomplete=_resume_incomplete)
     finally:
         shutil.rmtree(staging_dir, ignore_errors=True)
     return out_path
@@ -1647,24 +1648,107 @@ def _validate_staged_store(
             raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
 
 
-def _remove_path(path: pathlib.Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    else:
-        path.unlink()
+def _is_link(path: pathlib.Path) -> bool:
+    # Windows junctions can point outside the destination even on Python without is_junction().
+    if os.name == "nt":
+        return bool(path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    return path.is_symlink()
 
 
-def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwrite: bool) -> None:
+def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
+    try:
+        if _is_link(path) or not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _only_v3_chunks(directory: pathlib.Path, dimensions: int) -> bool:
+    """A v3 chunk key is c/<index>/.../<index>, one index per dimension."""
+    for child in directory.iterdir():
+        if _is_link(child) or not child.name.isdecimal():
+            return False
+        if dimensions == 1:
+            if not child.is_file():
+                return False
+        elif not child.is_dir() or not _only_v3_chunks(child, dimensions - 1):
+            return False
+    return True
+
+
+def _is_rootless_pyramid(store: pathlib.Path) -> bool:
+    """Recognize only our numbered array levels after loss of the root group marker."""
+    if not (store / "0").is_dir():
+        return False
+    v2 = (store / ".zattrs").is_file()
+    marker = ".zarray" if v2 else "zarr.json"
+    for level in store.iterdir():
+        if v2 and level.name == ".zattrs":
+            attrs = _read_json_dict(level)
+            if not attrs or not attrs.get("multiscales"):
+                return False
+            continue
+        if _is_link(level) or not level.name.isdecimal() or not level.is_dir():
+            return False
+        metadata = _read_json_dict(level / marker)
+        if not metadata or metadata.get("zarr_format") != (2 if v2 else 3):
+            return False
+        shape = metadata.get("shape")
+        if not isinstance(shape, list) or not shape or (not v2 and metadata.get("node_type") != "array"):
+            return False
+        for child in level.iterdir():
+            if child.name == marker:
+                continue
+            if _is_link(child):
+                return False
+            if v2:
+                if child.name == ".zattrs" and _read_json_dict(child) is not None:
+                    continue
+                indices = child.name.split(".")
+                if not child.is_file() or len(indices) != len(shape) or not all(i.isdecimal() for i in indices):
+                    return False
+            elif child.name != "c" or not child.is_dir() or not _only_v3_chunks(child, len(shape)):
+                return False
+    return True
+
+
+def _validate_store_destination(
+    out_path: pathlib.Path, *, overwrite: bool, resume_incomplete: bool = False
+) -> bool:
+    """Return whether a destination exists and can safely be moved into a backup."""
+    if not out_path.exists() and not out_path.is_symlink():
+        return False
+    if not overwrite:
+        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    if _is_link(out_path) or not out_path.is_dir():
+        raise ValueError(f"Refusing to overwrite non-directory path with an OME-Zarr store: {out_path}")
+    if not any(out_path.iterdir()):
+        return True
+    markers = [out_path / name for name in (".zgroup", ".zarray", "zarr.json")]
+    present = [p for p in markers if p.exists() or p.is_symlink()]
+    if present and all(_read_json_dict(p) is not None for p in present):
+        return True
+    if not present and resume_incomplete and _is_rootless_pyramid(out_path):
+        return True
+    raise ValueError(f"Refusing to overwrite existing non-Zarr directory: {out_path}")
+
+
+def _commit_staged_store(
+    staged: pathlib.Path, out_path: pathlib.Path, *, overwrite: bool, resume_incomplete: bool = False
+) -> None:
     """Swap `staged` over `out_path`, keeping any previous destination recoverable until done.
 
-    Windows cannot `os.replace` onto a non-empty directory, so a pre-existing destination
-    (directory or file) is first moved into a unique hidden backup holder, the staged store is
+    Windows cannot `os.replace` onto a non-empty directory, so a verified destination
+    is first moved into a unique hidden backup holder, the staged store is
     moved into place, and the backup is only deleted afterwards. If the final move fails the
     backup is restored, so the previous destination survives intact.
     """
-    exists = out_path.exists() or out_path.is_symlink()
-    if exists and not overwrite:
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    # Recheck after staging in case the destination changed during a long write.
+    exists = _validate_store_destination(
+        out_path, overwrite=overwrite, resume_incomplete=resume_incomplete
+    )
     if not exists:
         os.replace(staged, out_path)
         return
@@ -1679,10 +1763,10 @@ def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwr
     try:
         os.replace(staged, out_path)
     except BaseException:
-        # Roll back: drop any partial destination and restore the original. If the restore
-        # itself fails the holder is deliberately left behind so the data is recoverable.
+        # A failed rename cannot create a partial directory. Never remove a path
+        # created concurrently. Keep the backup recoverable if restoration fails.
         if out_path.exists() or out_path.is_symlink():
-            _remove_path(out_path)
+            raise
         os.replace(backup, out_path)
         shutil.rmtree(holder, ignore_errors=True)
         raise
@@ -1755,8 +1839,7 @@ def save_ome_zarr_plate(
         raise ValueError(f"pyramid_levels must be >= 1; got {pyramid_levels!r}")
 
     out_path = pathlib.Path(path)
-    if not overwrite and out_path.exists():
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    _validate_store_destination(out_path, overwrite=overwrite)
 
     normalized_wells: list[tuple[str, str, list[tuple[str, ImagePlus]]]] = []
     seen_wells: set[tuple[str, str]] = set()

@@ -368,7 +368,9 @@ def test_save_ome_zarr_staging_is_hidden_from_batch_and_cleaned(tmp_path: pathli
     assert batch._is_hidden_or_temp(pathlib.Path(zarr_writer._STAGING_PREFIX + "abc123"))
 
     out = tmp_path / "existing.ome.zarr"
-    out.write_text("previous file", encoding="utf-8")
+    out.mkdir()
+    (out / "zarr.json").write_text('{"zarr_format": 3, "node_type": "group"}', encoding="utf-8")
+    (out / "sentinel.txt").write_text("previous file", encoding="utf-8")
     imp = api.from_numpy(np.arange(35, dtype=np.uint8).reshape(5, 7), title="partial")
 
     def boom(*args: object, **kwargs: object) -> None:
@@ -382,7 +384,7 @@ def test_save_ome_zarr_staging_is_hidden_from_batch_and_cleaned(tmp_path: pathli
     finally:
         zarr_writer._downsample_2x_array = original  # type: ignore[assignment]
 
-    assert out.read_text(encoding="utf-8") == "previous file"
+    assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous file"
     assert [p.name for p in tmp_path.iterdir()] == ["existing.ome.zarr"]
 
 
@@ -538,6 +540,66 @@ def test_cli_inspect_human_and_json_without_pyside6(tmp_path: pathlib.Path, caps
         timeout=30,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# Conversion destinations
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("suffix", [".ome.zarr", ".ome.tif", ".tif", ".png", ".jpeg", ".nii.gz", ".mrc", ".nrrd"])
+def test_convert_requires_explicit_overwrite(tmp_path, suffix, capsys):
+    source = tmp_path / "input.tif"
+    tifffile.imwrite(source, np.full((8, 8), 7, dtype=np.uint8))
+    dest = tmp_path / ("result" + suffix)
+    args = ["--convert", str(source), "-o", str(dest), "--json"]
+    assert entry.main(args) == 0
+    capsys.readouterr()
+    sentinel = dest / "sentinel.txt" if dest.is_dir() else dest
+    sentinel.write_bytes(b"prior")
+
+    assert entry.main(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["error"] == f"Destination already exists: {dest}. Pass --overwrite to replace it."
+    assert sentinel.read_bytes() == b"prior"
+    assert entry.main([*args, "--overwrite"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"]
+    if suffix == ".ome.zarr":
+        assert not sentinel.exists() and batch._target_is_complete(dest)
+    else:
+        assert dest.read_bytes() != b"prior" and dest.stat().st_size > 0
+    assert set(tmp_path.iterdir()) == {source, dest}
+
+
+@pytest.mark.parametrize("suffix", [".ome.zarr", ".png"])
+def test_convert_overwrite_refuses_unrelated_directory(tmp_path, suffix, capsys):
+    source = tmp_path / "input.tif"
+    tifffile.imwrite(source, np.zeros((8, 8), dtype=np.uint8))
+    dest = tmp_path / ("result" + suffix)
+    dest.mkdir()
+    (dest / "notes.txt").write_bytes(b"keep")
+    assert entry.main(["--convert", str(source), "-o", str(dest), "--overwrite", "--json"]) == 1
+    assert not json.loads(capsys.readouterr().out)["ok"]
+    assert (dest / "notes.txt").read_bytes() == b"keep"
+    assert set(tmp_path.iterdir()) == {source, dest}
+
+
+@pytest.mark.parametrize("failure", ["error", "silent", "truncated"])
+def test_failed_convert_overwrite_preserves_file(tmp_path, monkeypatch, capsys, failure):
+    source, dest = tmp_path / "input.tif", tmp_path / "result.tif"
+    tifffile.imwrite(source, np.zeros((8, 8), dtype=np.uint8))
+    tifffile.imwrite(dest, np.full((8, 8), 99, dtype=np.uint8))
+    before = dest.read_bytes()
+
+    def fail_save(imp, fmt, path):
+        if failure != "silent":
+            pathlib.Path(path).write_bytes(b"junk")
+        if failure == "error":
+            raise OSError("disk full")
+
+    monkeypatch.setattr(IJ, "save_as", fail_save)
+    assert entry.main(["--convert", str(source), "-o", str(dest), "--overwrite", "--json"]) == 1
+    assert not json.loads(capsys.readouterr().out)["ok"]
+    assert dest.read_bytes() == before
+    assert set(tmp_path.iterdir()) == {source, dest}
 
 
 # ---------------------------------------------------------------------------
