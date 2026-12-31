@@ -1775,10 +1775,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         return 0
     if args.inspect is not None:
         from pyfiji.ext import readers
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         try:
             meta = readers.inspect_metadata(args.inspect)
-        except (ImportError, ValueError, OSError) as exc:
+        except (ImportError, ValueError, OSError, NotTranscribed) as exc:
             return _emit_cli_error(
                 prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
             )
@@ -1791,7 +1792,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                 readers.install()
                 try:
                     imp = api.open_image(args.inspect, virtual=False)
-                except ImportError:
+                except (ImportError, NotTranscribed):
                     raise
                 except Exception:
                     imp = None
@@ -1807,7 +1808,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     title=f"{brand} QC Report - {meta.get('name') or args.inspect}",
                     metadata=meta,
                 )
-            except (ImportError, ValueError, OSError) as exc:
+            except (ImportError, ValueError, OSError, NotTranscribed) as exc:
                 return _emit_cli_error(
                     prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
                 )

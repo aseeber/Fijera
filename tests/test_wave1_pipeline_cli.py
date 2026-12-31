@@ -659,6 +659,19 @@ def test_cli_positional_files_open_in_gui_and_combine_with_open(
         assert "positional FILE" in capsys.readouterr().err
 
 
+def test_inspect_qc_reports_unsupported_tiff_compression(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = REPO_ROOT / "docs/wayfinder/tiff-specimens/compr/jpeg.tif"
+    report = tmp_path / "qc.html"
+    rc = cli.main(["--no-prefs", "--inspect", str(path), "--qc-report", str(report), "--json"])
+    response = json.loads(capsys.readouterr().out)
+    assert rc == 1 and response["ok"] is False
+    assert response["errors"][0]["kind"] == "NotTranscribed"
+    assert "TIFF compression 7" in response["error"]
+    assert not report.exists()
+
+
 def test_cli_convert_single_file_formats_scene_level_and_zero_qt(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

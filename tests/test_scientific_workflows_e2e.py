@@ -12,6 +12,7 @@ import pytest
 
 from fijera import api as public
 from pyfiji import api
+from pyfiji.ext import zarr_writer
 from pyfiji.ij1 import background_subtracter, file_info_virtual_stack, opener, threshold_adjuster
 from pyfiji.ij1.gaussian_blur import GaussianBlur
 
@@ -81,6 +82,40 @@ def test_calibrated_acquisition_to_max_projection(tmp_path: Path, format_name: s
         assert cal.time_unit == ("s" if format_name == "tiff" else "second")
         assert cal.get_x(6) + dx == pytest.approx(0.5)
         assert cal.get_y(3) + dy == pytest.approx(2500)
+
+
+@pytest.mark.parametrize("zarr_format", [2, 3])
+def test_strided_z_origin_through_virtual_stack_and_merge(tmp_path: Path, zarr_format: int) -> None:
+    raw = np.arange(6 * 4 * 5, dtype=np.uint16).reshape(6, 4, 5)
+    source = api.from_numpy(raw)
+    api.set_calibration(source, pixel_depth=2, unit="um", origin=(0, 0, 1))
+    expected = [source.calibration.get_z(z) for z in (2, 4)]
+    assert expected == [2, 6]
+    path = api.save_ome_zarr(source, tmp_path / "source.ome.zarr", zarr_format=zarr_format)
+    with closing(api.open_image(path, virtual=True)) as loaded:
+        sliced = api.slice_hyperstack(loaded, z=slice(2, 6, 2))
+    indexed = api.slice_hyperstack(source, z=[2, 4])
+    merged = api.merge_channels([sliced, indexed])
+    for img in (sliced, indexed, merged):
+        assert [img.calibration.get_z(k) for k in (0, 1)] == expected
+    ms, _ = zarr_writer.build_ome_ngff_metadata(sliced, zarr_format=zarr_format)
+    transforms = ms["datasets"][0]["coordinateTransformations"]
+    assert transforms[1] == {"type": "translation", "translation": [2, 0, 0]}
+    out = api.save_ome_zarr(sliced, tmp_path / "slice.ome.zarr", zarr_format=zarr_format)
+    with closing(api.open_image(out, virtual=True)) as reopened:
+        assert [reopened.calibration.get_z(k) for k in (0, 1)] == expected
+        np.testing.assert_array_equal(api.to_numpy(reopened), raw[2:6:2])
+    a, b = api.split_channels(merged)
+    rows = api.colocalize_by_label(a, b, np.ones_like(raw[2:6:2]))
+    assert rows[0]["pearson_r"] == pytest.approx(1)
+
+
+@pytest.mark.parametrize("z", [slice(None, None, -1), [0, 1, 3], [1, 1]])
+def test_non_affine_z_selection_refuses_misleading_calibration(z) -> None:
+    imp = api.from_numpy(np.ones((4, 3, 5), dtype=np.uint8))
+    api.set_calibration(imp, pixel_depth=2, unit="um")
+    with pytest.raises(ValueError, match="Z"):
+        api.slice_hyperstack(imp, z=z)
 
 
 def test_fluorescence_discs_to_roi_and_cylinder_measurements() -> None:
@@ -215,7 +250,7 @@ def test_public_api_identity_measurements_and_multichannel_errors() -> None:
         imp.calibration.set_y_unit("nm")
         mask, intensity = facade.split_channels(imp)
         for operands in ((imp, intensity), (mask, imp)):
-            with pytest.raises(ValueError, match="one channel and one frame .*C=2"):
+            with pytest.raises(ValueError, match=r"one channel and one frame .*C=2"):
                 facade.analyze_objects_3d(*operands)
         labels, rows = facade.analyze_objects_3d(mask, intensity)
         np.testing.assert_array_equal(labels, raw[:, 0])

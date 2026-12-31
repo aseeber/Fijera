@@ -120,13 +120,17 @@ def test_explicit_tiffdata_maps_physical_ifds_once(tmp_path: Path, tzc, order, r
             check(opened)
 
 
-def test_tiffdata_omitted_count_extends_to_remaining_planes():
+def test_explicit_ifd_without_count_maps_one_plane():
     xml = (
         '<OME><Image><Pixels DimensionOrder="XYCZT" SizeC="2" SizeZ="2" SizeT="1">'
-        '<TiffData IFD="2" FirstZ="0"/><TiffData FirstZ="1" PlaneCount="2"/>'
+        '<TiffData IFD="2" FirstZ="0"/><TiffData IFD="3" FirstC="1"/>'
+        '<TiffData FirstZ="1" PlaneCount="2"/>'
         '</Pixels></Image></OME>'
     )
     raw = np.array([30, 40, 10, 20], dtype=np.uint16).reshape(4, 1, 1)
+    incomplete = xml.replace('<TiffData IFD="3" FirstC="1"/>', "")
+    with pytest.raises(ValueError, match="TiffData"):
+        readers.enrich_ome_tiff(api.from_numpy(raw), None, incomplete)
     imp = api.from_numpy(raw)
     readers.enrich_ome_tiff(imp, None, xml)
     np.testing.assert_array_equal(imp.planes.array[0, :, :, 0, 0], [[10, 20], [30, 40]])
@@ -135,6 +139,8 @@ def test_tiffdata_omitted_count_extends_to_remaining_planes():
 @pytest.mark.parametrize("run", [
     '<TiffData IFD="1" FirstC="0" PlaneCount="1"/>',
     '<TiffData IFD="1" FirstC="1" PlaneCount="2"/>',
+    '<TiffData IFD="0" FirstC="1" PlaneCount="1"/>',
+    '<TiffData IFD="1" FirstC="1"><UUID FileName="other.ome.tif"/></TiffData>',
     "",
 ])
 def test_invalid_tiffdata_cannot_silently_mislabel_channels(run):
@@ -146,6 +152,104 @@ def test_invalid_tiffdata_cannot_silently_mislabel_channels(run):
     with pytest.raises(ValueError, match="TiffData"):
         readers.enrich_ome_tiff(imp, None, xml)
     assert imp.n_channels == len(imp.luts) == 1
+
+
+@pytest.mark.parametrize("virtual", [False, True])
+@pytest.mark.parametrize("scene", [None, 0])
+def test_rgb48_scalar_channels_keep_parent_metadata(tmp_path, virtual, scene):
+    data = np.arange(2 * 4 * 5 * 3, dtype=np.uint16).reshape(2, 4, 5, 3)
+    xml = (
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        'SizeX="5" SizeY="4" SizeZ="1" SizeC="6" SizeT="1">'
+        '<Channel ID="Channel:0:0" SamplesPerPixel="3" Name="A" Fluor="DAPI"/>'
+        '<Channel ID="Channel:0:1" SamplesPerPixel="3" Name="B" Fluor="EGFP"/>'
+        '<TiffData IFD="0" PlaneCount="2"/>'
+        '<Plane TheT="0" TheZ="0" TheC="0" DeltaT="1.5"/>'
+        '<Plane TheT="0" TheZ="0" TheC="1" DeltaT="2.5"/>'
+        '</Pixels></Image></OME>'
+    )
+    path = tmp_path / "two-rgb.ome.tif"
+    tifffile.imwrite(path, data, photometric="rgb", description=xml, metadata=None)
+    with closing(api.open_image(path, virtual=virtual, scene=scene)) as imp:
+        assert imp.planes.is_virtual() is virtual
+        assert imp.planes.shape == (1, 1, 6, 4, 5)
+        assert imp.get_prop("OME.ChannelNames").splitlines() == ["A"] * 3 + ["B"] * 3
+        assert len(json.loads(imp.get_prop("OME.Channels"))) == 6
+        assert [p["TheC"] for p in json.loads(imp.get_prop("OME.Planes"))] == list(range(6))
+        for c in range(6):
+            parent, sample = divmod(c, 3)
+            plane = imp.planes.plane(0, 0, c)
+            assert plane.dtype == np.uint16
+            np.testing.assert_array_equal(plane, data[parent, :, :, sample])
+            sub = api.slice_hyperstack(imp, c=c)
+            assert sub.get_prop("OME.ChannelNames") == ("A", "B")[parent]
+            channel, = json.loads(sub.get_prop("OME.Channels"))
+            assert channel["Fluor"] == ("DAPI", "EGFP")[parent]
+            record, = json.loads(sub.get_prop("OME.Planes"))
+            assert (record["TheC"], record["DeltaT"]) == (0, 1.5 + parent)
+
+
+@pytest.mark.parametrize("thumbnail_shape", [(2, 3), (4, 5)])
+def test_virtual_tiff_uses_first_mapped_ifd_for_geometry_and_type(tmp_path, thumbnail_shape):
+    path = tmp_path / "thumbnail.ome.tif"
+    xml = (
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        'SizeX="5" SizeY="4" SizeZ="2" SizeC="1" SizeT="1">'
+        '<Channel ID="Channel:0:0"/><TiffData IFD="1" PlaneCount="2"/>'
+        '</Pixels></Image></OME>'
+    )
+    with tifffile.TiffWriter(path) as writer:
+        writer.write(np.zeros(thumbnail_shape, np.uint8), description=xml, metadata=None)
+        for value in (1000, 2000):
+            writer.write(np.full((4, 5), value, np.uint16), metadata=None,
+                         resolution=(2, 4), resolutionunit=1)
+    with closing(api.open_image(path, virtual=True)) as imp:
+        assert imp.planes.shape == (1, 2, 1, 4, 5)
+        assert (imp.calibration.pixel_width, imp.calibration.pixel_height) == (0.5, 0.25)
+        assert imp.display_range() == (1000, 1000)
+        for z, value in enumerate((1000, 2000)):
+            plane = imp.planes.plane(0, z, 0)
+            assert plane.dtype == np.uint16
+            np.testing.assert_array_equal(plane, np.full((4, 5), value, np.uint16))
+
+
+@pytest.mark.parametrize("scene, virtual", [(None, False), (0, False), (0, True)])
+@pytest.mark.parametrize("dy, y_unit", [(0.5, "µm"), (500, "nm")])
+def test_tiff_scene_preserves_mixed_units(tmp_path, scene, virtual, dy, y_unit):
+    path = tmp_path / "mixed.ome.tif"
+    metadata = {
+        "axes": "ZYX", "PhysicalSizeX": 0.5, "PhysicalSizeXUnit": "µm",
+        "PhysicalSizeY": dy, "PhysicalSizeYUnit": y_unit,
+        "PhysicalSizeZ": 1000, "PhysicalSizeZUnit": "nm",
+    }
+    tifffile.imwrite(path, np.ones((2, 2, 2), np.uint16), photometric="minisblack",
+                     ome=True, metadata=metadata)
+    with closing(api.open_image(path, scene=scene, virtual=virtual)) as imp:
+        cal = imp.calibration
+        assert (cal.unit, cal.get_y_unit(), cal.get_z_unit()) == ("µm", y_unit, "nm")
+        _, rows = api.analyze_objects_3d(imp, is_labels=True)
+        assert rows[0]["unit"] == "µm"
+        assert rows[0]["volume"] == pytest.approx(2.0)
+
+
+@pytest.mark.parametrize("virtual", [False, True])
+def test_ome_pyramid_preserves_per_axis_units(tmp_path, virtual):
+    path = tmp_path / "pyramid.ome.tif"
+    data = np.ones((2, 8, 10), np.uint16)
+    metadata = {
+        "axes": "ZYX", "PhysicalSizeX": 0.5, "PhysicalSizeXUnit": "µm",
+        "PhysicalSizeY": 500, "PhysicalSizeYUnit": "nm",
+        "PhysicalSizeZ": 1000, "PhysicalSizeZUnit": "nm",
+    }
+    with tifffile.TiffWriter(path, ome=True) as writer:
+        writer.write(data, photometric="minisblack", metadata=metadata, subifds=1)
+        writer.write(data[:, ::2, ::2], photometric="minisblack", subfiletype=1)
+    with closing(api.open_image(path, scene=0, level=1, virtual=virtual)) as imp:
+        cal = imp.calibration
+        assert (cal.unit, cal.get_y_unit(), cal.get_z_unit()) == ("µm", "nm", "nm")
+        assert (cal.pixel_width, cal.pixel_height, cal.pixel_depth) == (1, 1000, 1000)
 
 
 def _check_file(path: Path, expected: np.ndarray, names, compression):
@@ -268,9 +372,11 @@ def test_ome_tiff_rgb48_and_unused_ifds(tmp_path: Path):
     tifffile.imwrite(
         rgb48_path, rgb48, photometric="rgb", description=rgb48_xml, metadata=None
     )
-    imp_rgb = api.open_image(rgb48_path)
-    assert imp_rgb.n_channels == 3
-    assert [int(imp_rgb.planes.plane(0, 0, c)[0, 0]) for c in range(3)] == [100, 200, 300]
+    for virtual in (False, True):
+        with closing(api.open_image(rgb48_path, virtual=virtual)) as imp_rgb:
+            assert imp_rgb.n_channels == 3
+            for c in range(3):
+                np.testing.assert_array_equal(imp_rgb.planes.plane(0, 0, c), rgb48[..., c])
 
     # 2. Unused IFD skipped by explicit TiffData (IFD 2 -> C0, IFD 0 -> C1; IFD 1 unused)
     p0 = np.full((3, 4), 20, dtype=np.uint16)

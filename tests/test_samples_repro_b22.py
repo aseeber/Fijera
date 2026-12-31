@@ -434,10 +434,30 @@ def test_session_info_reports_missing_or_legacy_acceleration(
         "native_api_version": 1 if installed else None,
         "native_compatible": False,
         "native_disabled_by_env": False,
-        "native_enabled": installed,
+        "native_enabled": False,
         "macro_jit_disabled_by_env": False,
         "macro_jit_enabled": True,
     }
+
+
+def test_session_info_installed_acceleration_fails_to_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FIJERA_NO_ACCEL", raising=False)
+    real_version = importlib.metadata.version
+    monkeypatch.setattr(
+        importlib.metadata, "version", lambda name: "0.2.0" if name == "fijera-accel" else real_version(name)
+    )
+    real_import = importlib.import_module
+
+    def broken_native(name: str, package: str | None = None):
+        if name == "fijera_accel":
+            raise OSError("failed to load native extension")
+        return real_import(name, package)
+
+    monkeypatch.setattr(importlib, "import_module", broken_native)
+    info = api.session_info()["acceleration"]
+    assert info["native_installed"] is True
+    assert info["native_compatible"] is False
+    assert info["native_enabled"] is False
 
 
 def test_package_version_metadata_only_never_imports(
