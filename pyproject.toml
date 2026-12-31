@@ -198,7 +198,6 @@ exclude = [
     "smFRETAnalyzer*.jar",
     "build",
     ".scratch",
-    "website",
 ]
 
 [dependency-groups]

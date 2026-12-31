@@ -1190,6 +1190,16 @@ def test_bicubic_legacy_nine_arg_fallback(monkeypatch: pytest.MonkeyPatch, separ
 @pytest.mark.parametrize("shape", [(8, 8), (1, 8), (8, 1), (1, 1)])
 def test_bicubic_nan_and_origin(monkeypatch: pytest.MonkeyPatch, shape):
     plane = Plane(np.full(shape, 37, dtype=np.float32), GRAY32)
+    if min(shape) < 2:
+        # Matches IJ1 `FloatProcessor.getInterpolatedValue` ArrayIndexOutOfBoundsException
+        # pinned by `tests/test_scaler.py` on singleton 1xN / Nx1 axes.
+        for flag in ("0", "1"):
+            monkeypatch.setenv("FIJERA_NO_ACCEL", flag)
+            with pytest.raises(IndexError):
+                image_processor.get_bicubic_interpolated_pixel(
+                    plane, np.array([np.nan, 0.0]), np.zeros(2), -7.0,
+                )
+        return
     enabled, disabled = _run_pair(
         monkeypatch,
         lambda: image_processor.get_bicubic_interpolated_pixel(

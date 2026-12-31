@@ -229,7 +229,12 @@ def _float_icq_signs(shifted: np.ndarray, mean: float | np.ndarray) -> np.ndarra
 def _icq_signs(values: np.ndarray) -> np.ndarray:
     if values.dtype.kind in "biu":
         return np.sign(_integer_deviations(values)).astype(np.int8)
-    shifted = _shift_from_min(np.asarray(values, dtype=np.float64))
+    arr = np.asarray(values, dtype=np.float64)
+    if not np.isfinite(arr).all():
+        with np.errstate(invalid="ignore"):
+            diff = arr - float(np.mean(arr))
+            return (diff > 0.0).astype(np.int8) - (diff < 0.0).astype(np.int8)
+    shifted = _shift_from_min(arr)
     mean = math.fsum(shifted) / values.size
     return _float_icq_signs(shifted, mean)
 

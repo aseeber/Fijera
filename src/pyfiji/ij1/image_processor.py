@@ -742,17 +742,14 @@ def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.
     """
     xbase = xs.astype(np.int64)                                 # `(int)x`
     ybase = ys.astype(np.int64)
-    # On a singleton axis the edge sample is its own neighbour.
-    xright = xbase + 1 if plane.width > 1 else xbase
-    yupper = ybase + 1 if plane.height > 1 else ybase
     x_fraction = xs - xbase
     y_fraction = ys - ybase
     if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:930
         packed = plane.pixels.astype(np.int64)
         lower_left = packed[ybase, xbase]
-        lower_right = packed[ybase, xright]
-        upper_right = packed[yupper, xright]
-        upper_left = packed[yupper, xbase]
+        lower_right = packed[ybase, xbase + 1]
+        upper_right = packed[ybase + 1, xbase + 1]
+        upper_left = packed[ybase + 1, xbase]
         xf = x_fraction
         yf = y_fraction
         out = np.full(np.broadcast(xf, yf).shape, 0xFF000000, np.int64)   # :969
@@ -769,9 +766,9 @@ def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.
         return out
     pixels = plane.pixels.astype(np.float64)
     ll = pixels[ybase, xbase]
-    lr = pixels[ybase, xright]
-    ur = pixels[yupper, xright]
-    ul = pixels[yupper, xbase]
+    lr = pixels[ybase, xbase + 1]
+    ur = pixels[ybase + 1, xbase + 1]
+    ul = pixels[ybase + 1, xbase]
     xf = x_fraction
     yf = y_fraction
     if plane.image_type != GRAY32:                              # the two integer arms

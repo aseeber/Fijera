@@ -5507,6 +5507,7 @@ def macro_to_python(macro_code: str) -> str:
     """
     tokens = _split_macro_statements(macro_code)
     body_lines: list[str] = []
+    tokens = list(tokens)
     indent = 0
     block_stack: list[dict[str, Any]] = []
 
@@ -5517,6 +5518,26 @@ def macro_to_python(macro_code: str) -> str:
     def _mark_has_code() -> None:
         if block_stack:
             block_stack[-1]["has_code"] = True
+
+    def _close_single_blocks(cur_idx: int) -> None:
+        nonlocal indent
+        next_is_else = (
+            cur_idx + 1 < len(tokens)
+            and tokens[cur_idx + 1][0] == "stmt"
+            and bool(re.match(r"^else\b", tokens[cur_idx + 1][1]))
+        )
+        while block_stack and block_stack[-1].get("single"):
+            info = block_stack.pop()
+            if not info["has_code"]:
+                _emit("pass")
+            if info.get("post_step"):
+                _emit(info["post_step"])
+            indent = max(0, indent - 1)
+            if info.get("else_stmt"):
+                _emit("else:")
+                _emit(info["else_stmt"], extra_indent=1)
+            if next_is_else and info.get("is_if"):
+                break
 
     idx = 0
     while idx < len(tokens):
@@ -5546,6 +5567,7 @@ def macro_to_python(macro_code: str) -> str:
                 if info.get("else_stmt"):
                     _emit("else:")
                     _emit(info["else_stmt"], extra_indent=1)
+            _close_single_blocks(idx)
             idx += 1
             continue
 
@@ -5560,22 +5582,20 @@ def macro_to_python(macro_code: str) -> str:
                     indent += 1
                     has_brace = idx + 1 < len(tokens) and tokens[idx + 1][0] == "block_open"
                     if inline_rest:
-                        for ln in _translate_single_statement(inline_rest):
-                            _emit(ln)
-                        indent = max(0, indent - 1)
+                        block_stack.append({"opened": True, "has_code": False, "single": True, "is_if": True, "post_step": None})
+                        tokens.insert(idx + 1, ("stmt", inline_rest))
                     elif has_brace:
-                        block_stack.append({"opened": False, "has_code": False, "post_step": None})
+                        block_stack.append({"opened": False, "has_code": False, "is_if": True, "post_step": None})
                     else:
-                        block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": None})
+                        block_stack.append({"opened": True, "has_code": False, "single": True, "is_if": True, "post_step": None})
                     idx += 1
                     continue
             _emit("else:")
             indent += 1
             has_brace = idx + 1 < len(tokens) and tokens[idx + 1][0] == "block_open"
             if rest:
-                for ln in _translate_single_statement(rest):
-                    _emit(ln)
-                indent = max(0, indent - 1)
+                block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": None})
+                tokens.insert(idx + 1, ("stmt", rest))
             elif has_brace:
                 block_stack.append({"opened": False, "has_code": False, "post_step": None})
             else:
@@ -5593,13 +5613,12 @@ def macro_to_python(macro_code: str) -> str:
                 indent += 1
                 has_brace = idx + 1 < len(tokens) and tokens[idx + 1][0] == "block_open"
                 if inline_rest:
-                    for ln in _translate_single_statement(inline_rest):
-                        _emit(ln)
-                    indent = max(0, indent - 1)
+                    block_stack.append({"opened": True, "has_code": False, "single": True, "is_if": True, "post_step": None})
+                    tokens.insert(idx + 1, ("stmt", inline_rest))
                 elif has_brace:
-                    block_stack.append({"opened": False, "has_code": False, "post_step": None})
+                    block_stack.append({"opened": False, "has_code": False, "is_if": True, "post_step": None})
                 else:
-                    block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": None})
+                    block_stack.append({"opened": True, "has_code": False, "single": True, "is_if": True, "post_step": None})
                 idx += 1
                 continue
 
@@ -5613,9 +5632,8 @@ def macro_to_python(macro_code: str) -> str:
                 indent += 1
                 has_brace = idx + 1 < len(tokens) and tokens[idx + 1][0] == "block_open"
                 if inline_rest:
-                    for ln in _translate_single_statement(inline_rest):
-                        _emit(ln)
-                    indent = max(0, indent - 1)
+                    block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": None})
+                    tokens.insert(idx + 1, ("stmt", inline_rest))
                 elif has_brace:
                     block_stack.append({"opened": False, "has_code": False, "post_step": None})
                 else:
@@ -5636,14 +5654,8 @@ def macro_to_python(macro_code: str) -> str:
                 indent += 1
                 has_brace = idx + 1 < len(tokens) and tokens[idx + 1][0] == "block_open"
                 if inline_rest:
-                    for ln in _translate_single_statement(inline_rest):
-                        _emit(ln)
-                    if post_step:
-                        _emit(post_step)
-                    indent = max(0, indent - 1)
-                    if else_stmt:
-                        _emit("else:")
-                        _emit(else_stmt, extra_indent=1)
+                    block_stack.append({"opened": True, "has_code": False, "single": True, "post_step": post_step, "else_stmt": else_stmt})
+                    tokens.insert(idx + 1, ("stmt", inline_rest))
                 elif has_brace:
                     block_stack.append({"opened": False, "has_code": False, "post_step": post_step, "else_stmt": else_stmt})
                 else:
@@ -5669,16 +5681,7 @@ def macro_to_python(macro_code: str) -> str:
             _emit(ln)
         if has_executable:
             _mark_has_code()
-        if block_stack and block_stack[-1].get("single"):
-            info = block_stack.pop()
-            if not info["has_code"]:
-                _emit("pass")
-            if info.get("post_step"):
-                _emit(info["post_step"])
-            indent = max(0, indent - 1)
-            if info.get("else_stmt"):
-                _emit("else:")
-                _emit(info["else_stmt"], extra_indent=1)
+        _close_single_blocks(idx)
         idx += 1
 
     while block_stack:
