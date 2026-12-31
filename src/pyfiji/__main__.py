@@ -172,7 +172,7 @@ def _probe_codecs() -> dict[str, dict[str, Any]]:
 
 
 def _probe_optional_formats() -> dict[str, dict[str, Any]]:
-    """Return installed status and version for `fijera[formats]` microscope packages."""
+    """Report optional microscope readers, including the separate GPLv3 opt-in."""
     result: dict[str, dict[str, Any]] = {}
     for pkg, exts in _OPTIONAL_FORMAT_PACKAGES:
         ver = _dist_version(pkg)
@@ -180,7 +180,10 @@ def _probe_optional_formats() -> dict[str, dict[str, Any]]:
             "installed": ver is not None,
             "version": ver,
             "extensions": list(exts),
+            "extra": "lif-gpl" if pkg == "readlif" else "formats",
         }
+        if pkg == "readlif":
+            result[pkg]["license"] = "GPLv3"
     return result
 
 
@@ -357,11 +360,12 @@ def format_info_text(
         tag = "optional, " if details["optional"] else ""
         lines.append(f"  {name} ({tag}{details['purpose']}): {status}")
 
-    lines.append("Optional formats (fijera[formats]):")
+    lines.append("Optional formats:")
     for name, details in info["optional_formats"].items():
         status = details["version"] if details["installed"] else "not installed"
         exts = ", ".join(details["extensions"])
-        lines.append(f"  {name} ({exts}): {status}")
+        note = f", {details['license']} opt-in" if "license" in details else ""
+        lines.append(f"  {name} ({exts}, fijera[{details['extra']}]{note}): {status}")
 
     opt_pkgs = info.get("optional_packages")
     if opt_pkgs:
@@ -511,7 +515,9 @@ def _format_cli_macro_diagnostics(
         if suggestions:
             hints.append(f"Did you mean: {', '.join(suggestions)}?")
 
-    if any(
+    if ".lif" in low or "readlif" in low:
+        hints.append('Hint: to opt in to readlif (GPLv3) for .lif files, run pip install "fijera[lif-gpl]".')
+    elif any(
         tok in low
         for tok in (
             "bio-formats",
@@ -519,7 +525,6 @@ def _format_cli_macro_diagnostics(
             "loci",
             ".czi",
             ".nd2",
-            ".lif",
             ".ims",
             "unsupported format",
             "file is not in a supported format",
@@ -1026,6 +1031,91 @@ def _emit_cli_error(
     return int(exit_code)
 
 
+def _run_rewrite_bioformats_cli(args, *, prog: str) -> int:
+    """Check every macro before opening any destination, including aliases of the input."""
+    from pyfiji.ext import doctor as doctor_mod
+
+    if args.output is not None and len(args.doctor) != 1:
+        return _emit_cli_error(
+            prog, "--output requires a single input macro with --rewrite-bioformats",
+            json_output=args.json, kind="ValueError",
+        )
+
+    rewrites: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    for macro_item in args.doctor:
+        mpath = pathlib.Path(macro_item)
+        try:
+            if not mpath.is_file():
+                raise FileNotFoundError(f"macro file not found: {mpath}")
+            original_text = mpath.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            message = str(exc)
+            if isinstance(exc, UnicodeDecodeError):
+                message = f"{mpath} is not valid UTF-8 at byte {exc.start}"
+            errors.append({"kind": type(exc).__name__, "path": str(mpath), "message": message})
+            print(f"{prog}: error: {message}", file=sys.stderr)
+            continue
+        rewritten_text, changes, skipped = doctor_mod.rewrite_bioformats_detailed(original_text)
+        rewrites.append({
+            "source": str(mpath),
+            "changes": changes,
+            "rewritten_count": len(changes),
+            "skipped": skipped,
+            "skipped_count": len(skipped),
+            "text": rewritten_text,
+        })
+
+    has_skips = any(item["skipped"] for item in rewrites)
+    ok = not errors and not has_skips
+    if ok:
+        try:
+            for item in rewrites:
+                if args.output is not None:
+                    out_p = pathlib.Path(args.output)
+                    out_p.parent.mkdir(parents=True, exist_ok=True)
+                elif args.in_place and item["changes"]:
+                    out_p = pathlib.Path(item["source"])
+                else:
+                    continue
+                out_p.write_text(item["text"], encoding="utf-8", newline="\n")
+        except OSError as exc:
+            return _emit_cli_error(prog, str(exc), json_output=args.json, kind=type(exc).__name__)
+
+    exit_code = 0 if ok else 1
+    if args.json:
+        report = {"ok": ok, "exit_code": exit_code, "rewrites": rewrites}
+        if errors:
+            report.update(error=errors[0]["message"], errors=errors)
+        print(json.dumps(report, indent=2))
+    elif has_skips:
+        for item in rewrites:
+            for skip in item["skipped"]:
+                detail = skip["reason"]
+                if skip["unsafe_options"]:
+                    detail += ": " + ", ".join(skip["unsafe_options"])
+                print(
+                    f"{item['source']}: line {skip['line']}: skipped {skip['command']} ({detail})",
+                    file=sys.stderr,
+                )
+        print(
+            "No files written. For series or virtual loading, use the Python API "
+            "api.open_image(path, scene=..., virtual=...).",
+            file=sys.stderr,
+        )
+    elif errors:
+        return exit_code
+    elif not args.in_place and args.output is None:
+        for item in rewrites:
+            txt = item["text"]
+            print(txt, end="" if txt.endswith("\n") else "\n")
+    elif not args.quiet:
+        for item in rewrites:
+            target_out = args.output if args.output is not None else item["source"]
+            print(f"rewrote {item['rewritten_count']} call(s) -> {target_out}")
+    return exit_code
+
+
 def _run_convert_cli(args, *, prog: str = "pyfiji") -> int:
     """Convert a single image file headlessly without a JVM or Qt."""
     t0 = time.perf_counter()
@@ -1394,7 +1484,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     mod_group.add_argument("--license", metavar="SPDX", default=None,
                            help="SPDX license expression for --init-plugin (default: MIT)")
     mod_group.add_argument("--rewrite-bioformats", action="store_true",
-                           help="rewrite Bio-Formats Importer run() calls to open() when used with --doctor")
+                           help="rewrite safe Bio-Formats imports to open() with --doctor, refusing writes if any are skipped")
     mod_group.add_argument("--in-place", action="store_true",
                            help="overwrite the input macro file when using --doctor --rewrite-bioformats")
     mod_group.add_argument("--level", type=int, default=None, metavar="N",
@@ -1696,53 +1786,10 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         # Display-free by construction: `pyfiji.ext.doctor` reads `executer.COMMANDS`
         # and the reader tables and imports no Qt, so `--doctor` answers from the same
         # bare wheel that `--batch` runs under.
-        from pyfiji.ext import doctor as doctor_mod
-
         if args.rewrite_bioformats:
-            if (args.in_place is False) and (args.output is not None) and len(args.doctor) != 1:
-                return _emit_cli_error(
-                    prog,
-                    "--output requires a single input macro with --rewrite-bioformats",
-                    json_output=bool(args.json),
-                    kind="ValueError",
-                )
-            rewritten_items: list[dict[str, Any]] = []
-            for macro_item in args.doctor:
-                mpath = pathlib.Path(macro_item)
-                if not mpath.is_file():
-                    return _emit_cli_error(
-                        prog,
-                        f"macro file not found: {mpath}",
-                        json_output=bool(args.json),
-                        kind="FileNotFoundError",
-                    )
-                original_text = mpath.read_text(encoding="utf-8", errors="replace")
-                rewritten_text, changes = doctor_mod.rewrite_bioformats(original_text)
-                if args.in_place and changes:
-                    mpath.write_text(rewritten_text, encoding="utf-8", newline="\n")
-                elif args.output is not None:
-                    out_p = pathlib.Path(args.output)
-                    out_p.parent.mkdir(parents=True, exist_ok=True)
-                    out_p.write_text(rewritten_text, encoding="utf-8", newline="\n")
-                rewritten_items.append(
-                    {
-                        "source": str(mpath),
-                        "changes": changes,
-                        "rewritten_count": len(changes),
-                        "text": rewritten_text,
-                    }
-                )
-            if args.json:
-                print(json.dumps({"rewrites": rewritten_items}, indent=2))
-            elif not args.in_place and args.output is None:
-                for item in rewritten_items:
-                    txt = item["text"]
-                    print(txt, end="" if txt.endswith("\n") else "\n")
-            elif not args.quiet:
-                for item in rewritten_items:
-                    target_out = args.output if args.output is not None else item["source"]
-                    print(f"rewrote {item['rewritten_count']} call(s) -> {target_out}")
-            return 0
+            return _run_rewrite_bioformats_cli(args, prog=prog)
+
+        from pyfiji.ext import doctor as doctor_mod
 
         report = doctor_mod.check_macro_files(args.doctor, ijpath=args.ijpath)
         if report["errors"]:

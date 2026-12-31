@@ -336,6 +336,14 @@ save("/data/out.tif");
     assert pipeline.validate_pipeline(spec) == []
 
 
+def test_macro_to_pipeline_yaml_keeps_bioformats_selection_options() -> None:
+    macro_code = 'run("Bio-Formats Importer", "open=[/data/sample.nd2] series_2");'
+    spec = pipeline._load_yaml_subset(scripting.macro_to_pipeline_yaml(macro_code))
+    (step,) = spec["steps"]
+    assert step["op"] == "ij.run"
+    assert step["params"]["options"] == "open=[/data/sample.nd2] series_2"
+
+
 # ---------------------------------------------------------------------------
 # 3. `java.awt.Color`, `java.io.File`, and `#@ File` in `run_fiji_python`
 # ---------------------------------------------------------------------------
