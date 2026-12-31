@@ -87,13 +87,19 @@ def _extract_masked_vectors(
     return arr1[m], arr2[m]
 
 
+def _sum_factor(peak: float, size: int) -> float:
+    """Leave room for a sum of up to size differences, each bounded by 2 * peak."""
+    if peak >= np.finfo(np.float64).max / (2 * size):
+        # A power-of-two scale preserves the low bits of large nearby values.
+        return math.ldexp(1.0, -size.bit_length() - 1)
+    return 1.0
+
+
 def _shift_from_min(values: np.ndarray) -> np.ndarray:
     """Remove a channel offset while leaving enough range to sum the differences."""
     low = float(values.min())
-    peak = max(abs(low), abs(float(values.max())))
-    if peak >= np.finfo(np.float64).max / (2 * values.size):
-        # A power-of-two scale preserves the low bits of large nearby values.
-        factor = math.ldexp(1.0, -values.size.bit_length() - 1)
+    factor = _sum_factor(max(abs(low), abs(float(values.max()))), values.size)
+    if factor != 1.0:
         return values * factor - low * factor
     return values - low
 
@@ -195,25 +201,23 @@ def manders_coefficients(
     if x.size == 0:
         return (0.0, 0.0)
 
-    t1 = float(threshold1)
-    t2 = float(threshold2)
-    pos1 = x > 0.0
-    pos2 = y > 0.0
-    denom1 = float(np.sum(x[pos1]))
-    denom2 = float(np.sum(y[pos2]))
+    def fraction(channel: np.ndarray, gate: np.ndarray) -> float:
+        positive = channel > 0.0
+        signal = channel[positive]
+        if not signal.size:
+            return 0.0
+        # The same factor cancels from both sums. Gate in the original units.
+        factor = _sum_factor(float(signal.max()), signal.size)
+        if factor != 1.0:
+            signal *= factor
+        ratio = float(np.sum(signal[gate[positive]])) / float(np.sum(signal))
+        return max(0.0, min(1.0, ratio))
 
+    gate1 = y > float(threshold2)
+    gate2 = x > float(threshold1)
     if joint_threshold:
-        both = (x > t1) & (y > t2)
-        m1 = float(np.sum(x[both & pos1])) / denom1 if denom1 > 0.0 else 0.0
-        m2 = float(np.sum(y[both & pos2])) / denom2 if denom2 > 0.0 else 0.0
-    else:
-        m1 = float(np.sum(x[pos1 & (y > t2)])) / denom1 if denom1 > 0.0 else 0.0
-        m2 = float(np.sum(y[pos2 & (x > t1)])) / denom2 if denom2 > 0.0 else 0.0
-
-    return (
-        max(0.0, min(1.0, m1)),
-        max(0.0, min(1.0, m2)),
-    )
+        gate1 = gate2 = gate1 & gate2
+    return fraction(x, gate1), fraction(y, gate2)
 
 
 def _integer_deviations(
@@ -469,14 +473,27 @@ def costes_threshold(
             if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
                 reg_x, reg_y = cand_x, cand_y
 
-    overall_r = _pearson_1d(x, y)
-    slope, intercept, _, _, s_xy = _tls_regression(reg_x, reg_y)
-    if reg_x is not x and overall_r > 0.0 and (not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0):
-        slope, intercept, _, _, s_xy = _tls_regression(x, y)
+    # Scale before computing the means. A common factor preserves the geometry
+    # of orthogonal regression, so only the intercept needs converting back.
+    factor = _sum_factor(max(abs(x_min), abs(x_max), abs(y_min), abs(y_max)), n)
 
-    # If signal has no positive correlation (or overall correlation is non-positive),
-    # Costes cannot walk down a positive-slope line; place thresholds at the upper bound.
-    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or overall_r <= 0.0:
+    def fit(a: np.ndarray, b: np.ndarray) -> tuple[float, float, bool]:
+        if factor != 1.0:
+            a, b = a * factor, b * factor
+        slope, intercept, _, _, s_xy = _tls_regression(a, b)
+        intercept /= factor
+        # A nearly vertical fit can have an unrepresentable intercept even
+        # with finite inputs. Retry with the zero background in that case.
+        usable = s_xy > 0.0 and 0.0 < slope < math.inf and math.isfinite(intercept)
+        return slope, intercept, usable
+
+    overall_r = _pearson_1d(x, y)
+    slope, intercept, usable = fit(reg_x, reg_y)
+    if reg_x is not x and overall_r > 0.0 and not usable:
+        slope, intercept, usable = fit(x, y)
+
+    # Without a usable positive-slope line, place thresholds at the upper bound.
+    if not usable or overall_r <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
     # Membership is monotone, but Pearson's sign can change multiple times.
@@ -728,6 +745,9 @@ def costes_significance(
 
     rng = np.random.default_rng(seed)
     below_count = 0
+    # Correlations are bounded by one. Allow a few rounding errors in the
+    # normalized products and the final division when testing a strict tie.
+    tie_tol = 16.0 * math.ulp(1.0)
 
     if mask_bool is None:
         uy_full = terms.uy.reshape(arr2.shape)
@@ -784,23 +804,23 @@ def costes_significance(
                 rem_x = None
                 rem_y = None
 
-            bx_flat = bx_blocks.ravel()
+            block_dots = np.empty(n_blocks, dtype=np.float64)
 
-            def block_correlation(y_flat: np.ndarray, y_edge: np.ndarray | None) -> float:
-                dot = float(np.dot(bx_flat, y_flat))
+            def block_correlation(y_blocks: np.ndarray, y_edge: np.ndarray | None) -> float:
+                # Reordering identical block pairings must leave the sum unchanged.
+                np.einsum("ij,ij->i", bx_blocks, y_blocks, out=block_dots)
+                dot = math.fsum(block_dots)
                 if rem_x is not None and y_edge is not None:
-                    dot += float(np.dot(rem_x, y_edge))
+                    dot += math.fsum(rem_x * y_edge)
                 return terms.correlation(dot)
 
-            # A row-major dot can round differently even for the identity shuffle.
-            r_obs = block_correlation(by_blocks.ravel(), rem_y)
+            r_obs = block_correlation(by_blocks, rem_y)
             tmp_blocks = np.empty_like(by_blocks)
-            tmp_flat = tmp_blocks.ravel()
             for _ in range(n_rand):
                 perm = rng.permutation(n_blocks)
                 np.take(by_blocks, perm, axis=0, out=tmp_blocks)
                 edge = rng.permutation(rem_y) if rem_y is not None and rem_y.size > 1 else rem_y
-                if block_correlation(tmp_flat, edge) < r_obs:
+                if block_correlation(tmp_blocks, edge) < r_obs - tie_tol:
                     below_count += 1
             return float(below_count) / float(n_rand)
     else:
@@ -808,14 +828,14 @@ def costes_significance(
         uy_full = np.zeros_like(arr2)
         uy_full[mask_bool] = terms.uy
 
-    r_obs = terms.correlation(float(np.dot(terms.ux, terms.uy)))
+    r_obs = terms.correlation(math.fsum(terms.ux * terms.uy))
     for _ in range(n_rand):
         if mask_bool is None:
             y_shuf = _shuffle_ch2_blocks_unmasked(uy_full, block_shape, rng).ravel()
         else:
             y_shuf = _shuffle_ch2_blocks_masked(uy_full, mask_bool, block_shape, rng)
-        r_rand = terms.correlation(float(np.dot(terms.ux, y_shuf)))
-        if r_rand < r_obs:
+        r_rand = terms.correlation(math.fsum(terms.ux * y_shuf))
+        if r_rand < r_obs - tie_tol:
             below_count += 1
 
     return float(below_count) / float(n_rand)

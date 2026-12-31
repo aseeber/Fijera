@@ -30,6 +30,7 @@ import macro_survey as ms
 
 from pyfiji.ij1 import (
     java_math,
+    java_stream_tokenizer as jst,
     macro_constants as mc,
     program as program_module,
 )
@@ -204,6 +205,63 @@ def test_the_cells_two_non_produced_keys_are_exactly_the_one_we_assert_by_hand()
 
 
 # ------------------------------------------------------------------ the pieces
+
+def test_stream_tokenizer_flags_lowercase_only_words_and_return_one_eol_per_line():
+    st = jst.StreamTokenizer('ABC\r\nxyz\n"ABC"\rEND')
+    assert not st.forceLower and not st.eolIsSignificantP
+    st.forceLower = True
+    st.eolIsSignificantP = True
+    assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, "abc", 1)
+    assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_EOL, None, 2)
+    st.push_back()
+    assert (st.next_token(), st.lineno()) == (jst.TT_EOL, 2)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "xyz")
+    assert (st.next_token(), st.lineno()) == (jst.TT_EOL, 3)
+    assert (st.next_token(), st.sval) == (ord('"'), "ABC")
+    assert (st.next_token(), st.lineno()) == (jst.TT_EOL, 4)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "end")
+    assert st.next_token() == jst.TT_EOF
+
+
+def test_stream_tokenizer_modes_can_change_between_tokens_and_after_comments():
+    st = jst.StreamTokenizer("ABC / ignored\r\nXYZ\nEND")
+    st.lower_case_mode(True)
+    st.eol_is_significant(True)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "abc")
+    assert (st.next_token(), st.lineno()) == (jst.TT_EOL, 2)
+    st.lower_case_mode(False)
+    st.eol_is_significant(False)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "XYZ")
+    assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, "END", 3)
+
+
+def test_stream_tokenizer_numeric_start_precedes_word_but_allows_embedded_minus():
+    st = jst.StreamTokenizer("-x -2 -.5 a-b -")
+    st.word_chars(ord("-"), ord("-"))
+    st.parse_numbers()
+    assert (st.next_token(), st.sval) == (ord("-"), None)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "x")
+    assert (st.next_token(), st.nval) == (jst.TT_NUMBER, -2)
+    assert (st.next_token(), st.nval) == (jst.TT_NUMBER, -0.5)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "a-b")
+    assert st.next_token() == ord("-")
+    assert st.next_token() == jst.TT_EOF
+
+
+def test_stream_tokenizer_lf_comments_scan_only_to_the_next_line():
+    from timeit import repeat
+
+    source = "// comment\n" * 16_000 + "done"
+
+    def scan():
+        st = jst.StreamTokenizer(source)
+        st.ordinary_char(ord("/"))
+        st.slash_slash_comments(True)
+        assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, "done", 16_001)
+
+    # A separate search for CR on every line scans the entire suffix each time.
+    assert min(repeat(scan, number=1, repeat=3)) < 0.030
+
 
 def test_the_system_table_is_226_symbols_and_its_order_is_the_addresses():
     """`Program`'s six `add*` calls, in order, decide every symbol-table address.

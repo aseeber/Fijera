@@ -133,6 +133,18 @@ def test_constant_channel_colocalize_joint_gating_split():
     assert res.pearson_r == 0.0
 
 
+@pytest.mark.parametrize("joint", [False, True])
+def test_thresholded_manders_keeps_gates_in_original_units_when_sums_overflow(joint):
+    # Both positive totals (200 and 256) exceed float64 range after scaling.
+    x = RAMP + 5
+    expected = manders_coefficients(x, RAMP2, 12, 19, joint_threshold=joint)
+    with np.errstate(over="raise", invalid="raise"):
+        actual = manders_coefficients(
+            x * 1e306, RAMP2 * 1e306, 12 * 1e306, 19 * 1e306, joint_threshold=joint
+        )
+    assert actual == pytest.approx(expected, abs=1e-15)
+
+
 # ------------------------------------------------------------------ NaN / Inf
 
 

@@ -271,6 +271,58 @@ def test_costes_identical_blocks_always_tie(dtype, masked: bool, seed: int) -> N
     assert result.costes_p_value == 0.0
 
 
+def _repeated_x_blocks() -> tuple[np.ndarray, np.ndarray]:
+    tile = np.array([[5, 7, 10], [12, 15, 4], [13, 1, 5]], dtype=np.uint8)
+    x = np.tile(tile, (3, 3))
+    y = np.random.default_rng(0).integers(0, 16, size=x.shape, dtype=np.uint8)
+    return x, y
+
+
+@pytest.mark.parametrize("scale", [1, 1e-300, 1e150, 1e306])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_costes_repeated_blocks_in_one_channel_always_tie(scale, reverse) -> None:
+    # Permuting distinct Y blocks only reorders the products (full dot = 5078).
+    x, y = _repeated_x_blocks()
+    if reverse:
+        x, y = y, x
+    full = np.ones_like(x, dtype=bool)
+    partial = full.copy()
+    partial[3:6, 3:6] = False
+    for mask in (None, full, partial):
+        result = api.colocalize(x * scale, y * scale, mask=mask, costes_randomizations=200, seed=42)
+        assert result.costes_p_value == 0.0
+
+
+def test_costes_regression_and_manders_survive_large_finite_sums() -> None:
+    x, y = _repeated_x_blocks()
+    ref = api.colocalize(x.astype(float), y.astype(float))
+    with np.errstate(over="raise", invalid="raise"):
+        big = api.colocalize(x * 1e306, y * 1e306)
+    assert math.isfinite(big.costes_slope) and math.isfinite(big.costes_intercept)
+    assert big.costes_slope == pytest.approx(ref.costes_slope, rel=1e-12)
+    assert big.costes_intercept / 1e306 == pytest.approx(ref.costes_intercept, rel=1e-12)
+    assert big.manders_m1 == pytest.approx(ref.manders_m1, abs=1e-15)
+    assert big.manders_m2 == pytest.approx(ref.manders_m2, abs=1e-15)
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_resolves_small_real_block_differences_at_every_scale(masked: bool) -> None:
+    # Of the two possible shuffles, only a swap lowers the dot product, by 1e-9.
+    x = np.array([[0.0, 1.0, 0.0, 1.0 + 1e-9]])
+    y = np.array([[0.0, 1.0, 0.0, 2.0]])
+    mask = np.ones_like(x, dtype=bool) if masked else None
+    rng = np.random.default_rng(42)
+    swaps = sum(rng.permutation(2)[0] == 1 for _ in range(200))
+    assert 0 < swaps < 200
+    for scale in (1.0, 1e-200, 1e-300, 1e150, 1e306):
+        result = api.colocalize(
+            x * scale, y * scale, mask=mask, psf_radius=(1, 2), costes_randomizations=200, seed=42
+        )
+        # At 1e306 the fit through just the two positive pixels would overflow.
+        assert math.isfinite(result.costes_intercept)
+        assert result.costes_p_value == swaps / 200
+
+
 @pytest.mark.parametrize("masked", [False, True])
 def test_costes_identical_blocks_shuffle_remainder_independently(masked: bool) -> None:
     a, b = _tiled_costes_channels(np.float64)

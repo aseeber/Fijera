@@ -26,6 +26,7 @@ CT_COMMENT = 16
 
 _DECIMAL = re.compile(r"-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]*)")
 _EOL = re.compile(r"\r\n?|\n")
+_LINE_COMMENT = re.compile(r"[^\r\n]*")
 _OCTAL = re.compile(r"[0-3][0-7]{2}|[0-7]{1,2}")
 _ESCAPED = dict(zip("abfnrtv", "\a\b\f\n\r\t\v", strict=True))
 
@@ -54,6 +55,8 @@ class StreamTokenizer:
         self._replay = False
         self._block_comments = False
         self._line_comments = False
+        self.forceLower = False
+        self.eolIsSignificantP = False
         self.ttype = TT_NOTHING
         self.sval: str | None = None
         self.nval = 0.0
@@ -98,6 +101,12 @@ class StreamTokenizer:
     def slash_slash_comments(self, flag: bool) -> None:
         self._line_comments = flag
 
+    def lower_case_mode(self, flag: bool) -> None:
+        self.forceLower = flag
+
+    def eol_is_significant(self, flag: bool) -> None:
+        self.eolIsSignificantP = flag
+
     def lineno(self) -> int:
         return self._line
 
@@ -108,31 +117,32 @@ class StreamTokenizer:
         code = ord(ch)
         return self.ctype[code] if code < 256 else CT_ALPHA
 
-    def _skip_separators(self) -> None:
+    def _skip_separators(self) -> bool:
+        """Consume whitespace and comments, stopping at a significant line ending."""
         text = self._text
         while self._pos < len(text):
             start = self._pos
             ch = text[start]
             flags = self._attributes(ch)
             if flags & CT_WHITESPACE:
+                self._pos += 1
                 if ch in "\r\n":
+                    if ch == "\r" and text.startswith("\n", self._pos):
+                        self._pos += 1
                     self._line += 1
-                self._pos += 2 if text.startswith("\r\n", start) else 1
+                    if self.eolIsSignificantP:
+                        return True
             elif self._block_comments and text.startswith("/*", start):
                 close = text.find("*/", start + 2)
                 self._pos = len(text) if close < 0 else close + 2
                 self._line += sum(1 for _ in _EOL.finditer(text, start, self._pos))
             elif flags & CT_COMMENT or (self._line_comments and text.startswith("//", start)):
-                nl = text.find("\n", start + 1)
-                cr = text.find("\r", start + 1)
-                if nl < 0:
-                    self._pos = len(text) if cr < 0 else cr
-                elif cr < 0:
-                    self._pos = nl
-                else:
-                    self._pos = nl if nl < cr else cr
+                comment = _LINE_COMMENT.match(text, start + 1)
+                assert comment is not None  # An empty comment also matches.
+                self._pos = comment.end()
             else:
                 break
+        return False
 
     def _quoted(self, delimiter: str) -> str:
         text = self._text
@@ -166,7 +176,9 @@ class StreamTokenizer:
             return self.ttype
 
         self.sval = None
-        self._skip_separators()
+        if self._skip_separators():
+            self.ttype = TT_EOL
+            return self.ttype
         text = self._text
         start = self._pos
         if start == len(text):
@@ -175,16 +187,23 @@ class StreamTokenizer:
 
         ch = text[start]
         flags = self._attributes(ch)
-        number = _DECIMAL.match(text, start) if flags & CT_DIGIT else None
-        if number:
-            self._pos = number.end()
-            self.nval = _decimal_value(number[0])
-            self.ttype = TT_NUMBER
+        if flags & CT_DIGIT:
+            number = _DECIMAL.match(text, start)
+            if number:
+                self._pos = number.end()
+                self.nval = _decimal_value(number[0])
+                self.ttype = TT_NUMBER
+            else:
+                # A leading minus without a number stays ordinary even if also alphabetic.
+                self._pos += 1
+                self.ttype = ord(ch)
         elif flags & CT_ALPHA:
             self._pos += 1
             while self._pos < len(text) and self._attributes(text[self._pos]) & (CT_ALPHA | CT_DIGIT):
                 self._pos += 1
             self.sval = text[start:self._pos]
+            if self.forceLower:
+                self.sval = self.sval.lower()
             self.ttype = TT_WORD
         else:
             self._pos += 1
