@@ -2343,19 +2343,38 @@ def export_report(
     return _export_report(path, images=images, extra=extra, clock=clock)
 
 
+_LENGTH_IN_NM = {"nm": 1, "µm": 1_000, "mm": 1_000_000, "cm": 10_000_000, "m": 1_000_000_000}
+
+
 def _calibration_spacing_and_unit(
     imp: ImagePlus,
     ndim: int,
+    spacing: tuple[float, ...] | None = None,
 ) -> tuple[tuple[float, ...] | None, str | None]:
+    """Express calibrated YX or ZYX spacing in the X unit unless spacing is explicit."""
+    from pyfiji.ext.readers import _normalize_unit
+
     cal = imp.calibration
     if cal is None:
-        return None, None
-    unit = str(cal.unit or "pixel")
+        return spacing, None
+    unit = _normalize_unit(cal.get_x_unit())
+    if spacing is not None or ndim not in (2, 3):
+        return spacing, unit
+
+    def in_x_unit(axis: str, axis_unit: str, size: float) -> float:
+        source = _normalize_unit(axis_unit)
+        if source == unit:
+            return float(size)
+        if source not in _LENGTH_IN_NM or unit not in _LENGTH_IN_NM:
+            raise ValueError(f"Incompatible spatial units: X={unit!r}, {axis}={source!r}")
+        return float(size) * (_LENGTH_IN_NM[source] / _LENGTH_IN_NM[unit])
+
+    width = float(cal.pixel_width)
+    height = in_x_unit("Y", cal.get_y_unit(), cal.pixel_height)
     if ndim == 2:
-        return (float(cal.pixel_height), float(cal.pixel_width)), unit
-    if ndim == 3:
-        return (float(cal.pixel_depth), float(cal.pixel_height), float(cal.pixel_width)), unit
-    return None, unit
+        return (height, width), unit
+    depth = in_x_unit("Z", cal.get_z_unit(), cal.pixel_depth)
+    return (depth, height, width), unit
 
 
 def _operand_shape(obj: ImagePlus | np.ndarray) -> tuple[int, ...]:
@@ -2393,19 +2412,9 @@ def _resolve_array_and_calibration(
 ) -> tuple[np.ndarray, tuple[float, ...] | None, str | None]:
     """Resolve a scalar YX or ZYX image before stack flattening can erase axis labels."""
     if isinstance(obj, ImagePlus):
-        if obj.image_type == COLOR_RGB or obj.n_channels != 1 or obj.n_frames != 1:
-            raise ValueError(
-                "Object analysis requires a grayscale ImagePlus with one channel and one frame "
-                f"(got C={obj.n_channels}, T={obj.n_frames}, RGB={obj.image_type == COLOR_RGB}). "
-                "Select a scalar YX or ZYX array before analysis."
-            )
-        arr = to_numpy(obj)
-        cal_spacing, cal_unit = _calibration_spacing_and_unit(obj, arr.ndim)
-        return (
-            arr,
-            cal_spacing if spacing is None else spacing,
-            cal_unit if unit is None else unit,
-        )
+        ndim = len(_operand_shape(obj))
+        spacing, cal_unit = _calibration_spacing_and_unit(obj, ndim, spacing)
+        return to_numpy(obj), spacing, cal_unit if unit is None else unit
     return np.asarray(obj), spacing, unit
 
 
@@ -2417,7 +2426,7 @@ def label_objects_3d(
     from pyfiji.ext.analysis3d import label_objects_3d as _label_objects_3d
 
     _preflight_operands(mask)
-    arr, _, _ = _resolve_array_and_calibration(mask)
+    arr = to_numpy(mask) if isinstance(mask, ImagePlus) else np.asarray(mask)
     return _label_objects_3d(arr, connectivity=connectivity)
 
 
@@ -2522,6 +2531,7 @@ def measure_objects_3d(
     """Measure morphological and intensity properties of labeled 3D (or 2D) objects."""
     from pyfiji.ext.analysis3d import measure_objects_3d as _measure_objects_3d
 
+    _preflight_operands(labels, intensity)
     lbl_arr = to_numpy(labels) if isinstance(labels, ImagePlus) else np.asarray(labels)
     int_arr = (
         to_numpy(intensity)

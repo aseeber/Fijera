@@ -342,6 +342,45 @@ def test_end_to_end_bioimaging_pipeline_and_sha256_provenance(tmp_path: pathlib.
     assert report_payload["provenance"]["output_checksums"][str(out_ome)] == _sha256_file(out_ome)
 
 
+@pytest.mark.parametrize("operand", ["mask", "labels", "intensity"])
+@pytest.mark.parametrize("axes", ["C", "T", "RGB"])
+def test_pipeline_object_steps_guard_axes_before_reading(operand, axes, monkeypatch):
+    shape = {"C": (1, 1, 2, 4, 5), "T": (2, 1, 1, 4, 5), "RGB": (4, 5, 3)}[axes]
+    image = api.from_numpy(np.ones(shape, dtype=np.uint8), rgb=axes == "RGB")
+    inputs = {operand: "${img}"}
+    step = {"id": "objects", "op": "measure_objects_3d", "inputs": inputs}
+    if operand == "mask":
+        step.update(op="label_objects_3d", params={"threshold": 1})
+    elif operand == "intensity":
+        inputs["labels"] = "${labels}"
+    labels = api.from_numpy(np.ones((2, 4, 5), dtype=np.uint8))
+    monkeypatch.setattr(api, "to_numpy", lambda *a, **kw: pytest.fail("read before preflight"))
+    with pytest.raises(ValueError, match=r"channel|frame|RGB"):
+        pipeline.run_pipeline({"steps": [step]}, variables={"img": image, "labels": labels})
+
+
+@pytest.mark.parametrize("calibrated", ["labels", "intensity"])
+def test_pipeline_measure_objects_3d_converts_spatial_units(calibrated):
+    labels = np.ones((2, 2, 2), dtype=np.uint8)
+    image = api.from_numpy(labels)
+    api.set_calibration(image, unit="um", pixel_width=0.5, pixel_height=0.5, pixel_depth=1000)
+    image.calibration.set_z_unit("nm")
+    inputs = {"labels": "${lbl}"}
+    variables: dict[str, object] = {"lbl": image}
+    if calibrated == "intensity":
+        inputs["intensity"] = "${signal}"
+        variables = {"lbl": labels, "signal": image}
+    spec = {"steps": [{"id": "obj", "op": "measure_objects_3d", "inputs": inputs}]}
+    (row,) = pipeline.run_pipeline(spec, variables=variables).outputs["obj"]
+    assert row["unit"] == "µm"
+    assert row["volume"] == 2.0
+    assert row["surface_area"] == 10.0
+    assert row["centroid_phys_z"] == 0.5
+    image.calibration.set_z_unit("sec")
+    with pytest.raises(ValueError, match="X.*µm.*Z.*sec"):
+        pipeline.run_pipeline(spec, variables=variables)
+
+
 def test_builtin_analysis_deconv_reg_tracking_macro_and_zarr_steps(tmp_path: pathlib.Path) -> None:
     # Verify remaining built-in steps execute cleanly in pipelines
     stack = np.zeros((3, 24, 24), dtype=np.float32)

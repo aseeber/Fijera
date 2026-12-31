@@ -162,11 +162,8 @@ def _estimate_noise_mad(arr: np.ndarray) -> float:
     return _IMMERKAER_MAD_SCALE * med
 
 
-def _gaussian_kernel_1d(sigma: float) -> np.ndarray:
-    """Construct a normalized 1D Gaussian kernel truncated at `ceil(3 * sigma)`."""
-    if sigma <= 0.0:
-        return np.array([1.0], dtype=np.float64)
-    rad = max(1, int(math.ceil(3.0 * sigma)))
+def _gaussian_kernel_1d(sigma: float, rad: int) -> np.ndarray:
+    """Construct a normalized 1D Gaussian kernel of the requested radius."""
     offsets = np.arange(-rad, rad + 1, dtype=np.float64)
     with np.errstate(over="ignore"):
         ker = np.exp(-0.5 * (offsets / sigma) ** 2)
@@ -177,27 +174,34 @@ def _gaussian_smooth_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian smoothing with reflection boundary padding."""
     if sigma <= 0.0:
         return arr.astype(np.float64, copy=True)
+    arr = np.asarray(arr, dtype=np.float64)
+    rad = max(1, math.ceil(3.0 * sigma))
     if int(3.0 * sigma + 0.5) >= 1 and min(arr.shape) > 1 and bool(np.isfinite(arr).all()):
         ndimage = _scipy_ndimage()
         if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
-            return np.asarray(
-                ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", truncate=3.0),
-                dtype=np.float64,
-            )
-    ker = _gaussian_kernel_1d(sigma)
-    rad = len(ker) // 2
+            try:
+                result = ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", radius=rad)
+            except TypeError as exc:
+                if "radius" not in str(exc):  # Older SciPy lacks the radius keyword.
+                    raise
+            else:
+                return np.asarray(result, dtype=np.float64)
+    ker = _gaussian_kernel_1d(sigma, rad)
     h, w = arr.shape
     mode = _reflect_pad_mode((h, w))
 
+    # Match ndimage's symmetric accumulation order, center first then outer pairs.
     pad_y = np.pad(arr, ((rad, rad), (0, 0)), mode=mode)
-    tmp = np.zeros((h, w), dtype=np.float64)
-    for idx, coeff in enumerate(ker):
-        tmp += coeff * pad_y[idx : idx + h, :]
+    tmp = ker[rad] * arr
+    for idx in range(rad):
+        opposite = 2 * rad - idx
+        tmp += ker[idx] * (pad_y[idx : idx + h] + pad_y[opposite : opposite + h])
 
     pad_x = np.pad(tmp, ((0, 0), (rad, rad)), mode=mode)
-    out = np.zeros((h, w), dtype=np.float64)
-    for idx, coeff in enumerate(ker):
-        out += coeff * pad_x[:, idx : idx + w]
+    out = ker[rad] * tmp
+    for idx in range(rad):
+        opposite = 2 * rad - idx
+        out += ker[idx] * (pad_x[:, idx : idx + w] + pad_x[:, opposite : opposite + w])
     return out
 
 
@@ -786,9 +790,27 @@ def _compute_focus_map(plane: np.ndarray, method: str, window_size: int) -> np.n
     h, w = plane.shape
     mode = _reflect_pad_mode((h, w))
     if method == "variance":
-        m1 = _box_mean_2d(plane, window_size)
-        m2 = _box_mean_2d(plane * plane, window_size)
-        return np.maximum(m2 - m1 * m1, 0.0)
+        if window_size <= 1:
+            return np.zeros((h, w), dtype=np.float64)
+        # Compute strictly local centered variance per window (subtracting each
+        # window's center pixel before the local mean) in bounded row strips so
+        # piecewise brightness shifts and distant large values cannot introduce
+        # cancellation or backend-dependent rounding drift.
+        rad = window_size // 2
+        pad_after = window_size - 1 - rad
+        padded = np.pad(plane, ((rad, pad_after), (rad, pad_after)), mode=mode)
+        variance = np.empty((h, w), dtype=np.float64)
+        strip_h = max(1, (1 << 18) // max(1, w * window_size * window_size))
+        for y0 in range(0, h, strip_h):
+            y1 = min(h, y0 + strip_h)
+            win = np.lib.stride_tricks.sliding_window_view(
+                padded[y0 : y1 + window_size - 1], (window_size, window_size)
+            )
+            u = np.subtract(win, plane[y0:y1, :, None, None], dtype=np.float64)
+            u -= np.mean(u, axis=(-2, -1), keepdims=True)
+            u *= u
+            variance[y0:y1] = np.mean(u, axis=(-2, -1))
+        return variance
 
     padded = np.pad(plane, 1, mode=mode)
     if method == "laplacian":
@@ -864,7 +886,12 @@ def _compute_height_and_weights(
         hmap = np.clip(hmap, 0.0, float(z_len - 1)).astype(np.float32)
         return weights, None, hmap
 
-    best = np.argmax(scores_s, axis=0)
+    if method == "variance":
+        # Treat roundoff in equally sharp planes as a tie, choosing the first Z.
+        peak = np.max(scores_s, axis=0)
+        best = np.argmax(scores_s >= peak - _EPS * peak, axis=0)
+    else:
+        best = np.argmax(scores_s, axis=0)
     hmap = best.astype(np.float64)
     if z_len >= 3:
         b_clip = np.clip(best, 1, z_len - 2)
