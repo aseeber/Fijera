@@ -179,6 +179,9 @@ BATCH_MAX_CELLS = 1 << 20
 #: larger one a ball offset at a time. Measured, not ij1's: the two are bit-identical.
 ROLL_BALL_WINDOW_CELLS = 1 << 8
 
+#: A float32 scratch strip fits in 256 KiB unless a single line is longer.
+FLOAT_STRIP_CELLS = 1 << 16
+
 #: `:514-517` — `corners[i]/3`, and the three is the number of **directions** each corner was
 #: estimated from (its two edges and its diagonal), not a constant of the geometry.
 CORNER_DIRECTIONS = np.float32(3)
@@ -457,6 +460,23 @@ def filter3x3(pixels: np.ndarray, width: int, height: int, filter_type: int) -> 
     """
     shift_by = 0.0
     with _quiet():
+        if filter_type == MEAN and pixels.dtype == np.float32 and width * height >= FLOAT_STRIP_CELLS:
+            # Batch the independent lines, keeping filter3's (v1 + v2) + v3
+            # order and duplicating the end pixels on both axes. Match the
+            # scratch strides to the pass so column batches stay contiguous.
+            grid = pixels.reshape(height, width)
+            buf = np.empty(max(width, height, FLOAT_STRIP_CELLS), dtype=np.float32)
+            for lines, order in ((grid, "C"), (grid.T, "F")):
+                batch = buf.size // lines.shape[1]
+                for first in range(0, len(lines), batch):
+                    src = lines[first:first + batch]
+                    dst = buf[:src.size].reshape(src.shape, order=order)
+                    np.add(src[:, 0], src[:, 0], out=dst[:, 0])
+                    np.add(src[:, :-1], src[:, 1:], out=dst[:, 1:])
+                    dst[:, :-1] += src[:, 1:]
+                    dst[:, -1] += src[:, -1]
+                    np.multiply(dst, MEAN_THIRD, out=src)
+            return 0.0
         for y in range(height):                              # :723-724
             shift_by += filter3(pixels, width, y * width, 1, filter_type)
         for x in range(width):                               # :725-726
@@ -1161,8 +1181,8 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
     ij1 reads each line of the input into a `ballWidth`-deep cache exactly once, and
     *destroys* the line it just read by filling it with `-Float.MAX_VALUE` (`:613-617`). The
     same array is then both the source (through the cache) and the accumulator. The
-    transcription below keeps two arrays instead, and the equivalence is an argument rather
-    than an assumption:
+    transcription below finishes all the minima before overwriting any source row. The
+    equivalence follows from three properties:
 
     * **Nothing is read before it is cached.** The window for ball centre `y` spans rows
       `y-radius .. y+radius`, and row `k` is cached when `y == k-radius`, so every row of the
@@ -1180,24 +1200,21 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
     `if (pixels[p] < zMin)` are both false when either side is NaN, so a NaN source pixel is
     *skipped* by the minimum — `np.fmin`, not `np.minimum` — and the accumulator, which starts
     at `-Float.MAX_VALUE` and is only ever assigned a non-NaN `zMin`, never becomes NaN at
-    all. `np.fmax` would be wrong for the second one; `np.where(out < zmin, …)` is the
-    comparison ij1 writes.
+    all. The strict comparison in the second pass keeps the first value on a tie.
     """
     z_ball = np.asarray(ball.data, dtype=np.float32)         # :597
     ball_width = ball.width                                  # :598
     radius = ball_width // 2                                 # :599
-    src = np.array(pixels.reshape(height, width), dtype=np.float32, copy=True)   # the cache, :614
-    out = np.full((height, width), np.float32(-FLOAT_MAX), dtype=np.float32)     # :616
+    src = np.asarray(pixels, dtype=np.float32).reshape(height, width)            # :614
     # Ball centre (y, x) is stored at `[y + radius, x + radius]` of `z_grid`, which spans every
     # centre `-radius .. height+radius-1`. Ball offset (by, bx) over centre (y, x) covers pixel
     # (y - radius + by, x - radius + bx), so the pixel (py, px) sees centre `py + 2*radius - by`
     # — a plain shifted window `z_grid[2*radius - by :][:height]`, one per ball offset.
-    # Both reductions run over a `sliding_window_view`, a band of rows at a time: the first
+    # Small images use a `sliding_window_view`, a band of rows at a time: the first
     # over `src` padded with NaN (which `np.fmin` skips, as it skips a NaN source pixel), the
     # second over `z_grid` against the ball turned through 180 degrees (`2*radius - by`).
-    # A large image is cheaper one ball offset at a time (a whole-image op per offset), a small
-    # one is cheaper in bands (the offsets' call overhead dominates), so the size picks.
     if height * width <= ROLL_BALL_WINDOW_CELLS:
+        out = np.full((height, width), np.float32(-FLOAT_MAX), dtype=np.float32)  # :616
         padded = np.full((height + 4 * radius, width + 4 * radius), np.nan, dtype=np.float32)
         padded[2 * radius:2 * radius + height, 2 * radius:2 * radius + width] = src
         windows = np.lib.stride_tricks.sliding_window_view(padded, (ball_width, ball_width))
@@ -1216,22 +1233,45 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
                                              cand, out[p0:p0 + band])            # :641-642
         pixels[:] = out.reshape(-1)
         return
+    if (
+        pixels.ndim != 1
+        or not pixels.flags.writeable
+        or np.shares_memory(src, z_ball)
+    ):
+        src = np.array(src, dtype=np.float32, copy=True)
     z_grid = np.full((height + 2 * radius, width + 2 * radius), np.float32(FLOAT_MAX),
                      dtype=np.float32)                       # :624
+    strip_h = min(height, max(1, FLOAT_STRIP_CELLS // width))
+    buf = np.empty((strip_h, width), dtype=np.float32)
+    mask = np.empty((strip_h, width), dtype=bool)
+    # Adjacent source strips overlap in z_grid. For a given centre, increasing
+    # source row is increasing by, so ties see the same order across a seam.
     with _quiet():
-        for by in range(ball_width):                         # :604, :620
-            y_off = 2 * radius - by
-            for bx in range(ball_width):                     # :623, :627
-                x_off = 2 * radius - bx
-                z_view = z_grid[y_off:y_off + height, x_off:x_off + width]
-                np.fmin(z_view, src - z_ball[by, bx], out=z_view)                # :633-635
-        for by in range(ball_width):
-            y_off = 2 * radius - by
-            for bx in range(ball_width):
-                x_off = 2 * radius - bx
-                cand = z_grid[y_off:y_off + height, x_off:x_off + width] + z_ball[by, bx]  # :640
-                np.copyto(out, cand, where=out < cand)                           # :641-642
-    pixels[:] = out.reshape(-1)
+        for y in range(0, height, strip_h):
+            strip = src[y:y + strip_h]
+            tmp = buf[:len(strip)]
+            for by, levels in enumerate(z_ball):             # :604, :620
+                y_off = y + 2 * radius - by
+                rows = z_grid[y_off:y_off + len(strip)]
+                for bx, level in enumerate(levels):          # :623, :627
+                    x_off = 2 * radius - bx
+                    z_view = rows[:, x_off:x_off + width]
+                    np.subtract(strip, level, out=tmp)
+                    np.fmin(z_view, tmp, out=z_view)         # :633-635
+        for y in range(0, height, strip_h):
+            out = src[y:y + strip_h]
+            out.fill(-FLOAT_MAX)                             # :616
+            tmp = buf[:len(out)]
+            take = mask[:len(out)]
+            for by, levels in enumerate(z_ball):
+                y_off = y + 2 * radius - by
+                rows = z_grid[y_off:y_off + len(out)]
+                for bx, level in enumerate(levels):
+                    x_off = 2 * radius - bx
+                    np.add(rows[:, x_off:x_off + width], level, out=tmp)         # :640
+                    np.less(out, tmp, out=take)
+                    np.copyto(out, tmp, where=take)          # :641-642
+    pixels[:] = src.reshape(-1)
 
 
 def make_interpolation_arrays(length: int, small_length: int, shrink_factor: int):
@@ -1478,7 +1518,9 @@ def rolling_ball_background(plane, radius: float, create_background: bool,
                 original = java_float(np.asarray(snapshot).reshape(height, width))
             else:
                 original = np.array(fp.pixels, dtype=np.float32, copy=True)      # :208
-        values = np.array(fp.pixels, dtype=np.float32, copy=True).reshape(-1)
+        # to_float owns its buffer or returns our private work plane, whose
+        # original values have already been snapshotted for subtraction.
+        values = np.ascontiguousarray(fp.pixels, dtype=np.float32).reshape(-1)
         if use_paraboloid:                                   # :209-210
             sliding_paraboloid_float_background(values, width, height, radius, invert,
                                                 do_presmooth, correct_corners_flag)
@@ -1495,10 +1537,16 @@ def rolling_ball_background(plane, radius: float, create_background: bool,
                 work = work.like(java_float(original - bg_pixels))
         elif work.image_type == GRAY16:                      # :223-233
             offset = rounding_offset(invert, 65535)          # :224
-            value = java_float(work.pixels.astype(np.float32) - bg_pixels) + offset
-            value = np.where(value < np.float32(0), np.float32(0), value)        # :228
-            value = np.where(value > np.float32(65535), np.float32(65535), value)  # :230
-            work.pixels[:] = java_int(value).astype(np.uint16)                   # :232
+            if width > 0 and height > 0:
+                # Reuse the finished background and bound java_int's cast buffers.
+                strip_h = max(1, FLOAT_STRIP_CELLS // width)
+                for y in range(0, height, strip_h):
+                    target = work.pixels[y:y + strip_h]
+                    value = bg_pixels[y:y + strip_h]
+                    np.subtract(target, value, out=value, dtype=np.float32)
+                    value += offset
+                    np.clip(value, np.float32(0), np.float32(65535), out=value)  # :228-230
+                    target[:] = java_int(value)              # :232
         elif work.image_type in (GRAY8, COLOR_256):          # :234-244
             offset = rounding_offset(invert, 255)            # :235
             value = java_float(work.pixels.astype(np.float32) - bg_pixels) + offset

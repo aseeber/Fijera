@@ -30,7 +30,7 @@ import pathlib
 import re
 from collections import deque
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -2099,10 +2099,119 @@ def _squared_distance_tiles(pts: np.ndarray, row_idx: np.ndarray):
             yield rs, re_, cs, d2
 
 
+class _CellGrid(NamedTuple):
+    order: np.ndarray
+    keys: np.ndarray
+    starts: np.ndarray | None
+    stride: int
+    size: float
+    clearance: np.ndarray | None
+
+
+def _cell_grid(pts: np.ndarray, radius: float | None = None) -> _CellGrid | None:
+    """Group points into contiguous runs by cell, with optional direct offsets."""
+    n = len(pts)
+    if n <= _TILE_ROWS or not np.isfinite(pts).all():
+        return None
+    origin = pts.min(axis=0)
+    ymax, xmax = pts.max(axis=0)
+    sy, sx = float(ymax) - float(origin[0]), float(xmax) - float(origin[1])
+    span = max(sy, sx)
+    if min(sy, sx) <= 0.0 or not math.isfinite(span):
+        return None
+
+    if radius is None:
+        # One point per cell on average. Limit the influence of distant outliers
+        # on the density estimate using the central 90% of each axis.
+        width = max(math.sqrt(sy * sx / n), span / n)
+        lo, hi = n // 20, n - 1 - n // 20
+        partition = np.partition(pts, (lo, hi), axis=0)
+        dy, dx = partition[hi] - partition[lo]
+        core = math.sqrt(float(dy) * float(dx) / n)
+        if core > 0.0:
+            width = min(width, max(2.0 * core, float(max(dy, dx)) / n))
+    else:
+        width = radius
+    # Subnormal squared radii can admit pairs farther apart than the radius.
+    # Leave those and unrepresentable distances to the all-pairs comparison.
+    if not np.finfo(np.float64).tiny <= width * width < math.inf:
+        return None
+    # Cover rounding in the origin shift, division and distance test. Two
+    # points within width cannot skip a cell on either axis.
+    slack = 8.0 * math.ulp(span)
+    size = width * (1.0 + 1e-12) + slack
+    if span / size > 1 << 30:  # keep the flattened keys safely inside int64
+        return None
+    with np.errstate(under="ignore"):
+        scaled = (pts - origin) / size
+    cells = scaled.astype(np.int64)
+    # Reserve two cells on each side so even the outer ring stays in bounds.
+    stride = int(cells[:, 1].max()) + 5
+    n_cells = (int(cells[:, 0].max()) + 5) * stride
+    keys = (cells[:, 0] + 2) * stride + cells[:, 1] + 2
+    order = np.argsort(keys, kind="stable")
+    # Direct cell offsets give constant-time span lookups on regular clouds.
+    # A sparse grid uses binary searches in the same sorted runs instead.
+    starts = None
+    if n_cells <= 4 * n:
+        starts = np.empty(n_cells + 1, dtype=np.intp)
+        starts[0] = 0
+        np.cumsum(np.bincount(keys, minlength=n_cells), out=starts[1:])
+    clearance = None
+    if radius is None:
+        # Distance to the nearest cell face, rounded conservatively down.
+        with np.errstate(under="ignore"):
+            frac = scaled - cells
+            clearance = np.minimum(frac, 1.0 - frac).min(axis=1)[order] * size - slack
+    return _CellGrid(order, keys[order], starts, stride, size, clearance)
+
+
+def _spatial_distance_tiles(pts: np.ndarray, rows: np.ndarray, grid: _CellGrid | None, ring: int = 1):
+    """Yield focal row indices and bounded distance tiles in cell-sorted order."""
+    if grid is None:
+        for start, stop, _, d2 in _squared_distance_tiles(pts, rows):
+            yield rows[start:stop], d2
+        return
+
+    py, px = pts.T
+    for start in range(0, len(rows), _TILE_ROWS):
+        ri = rows[start:start + _TILE_ROWS]
+        focal = ri[:, None]
+        keys = grid.keys[ri]
+        for offset in range(-ring, ring + 1):
+            # Adjacent cells in a grid row form one contiguous span.
+            middle = keys + offset * grid.stride
+            if grid.starts is None:
+                left = grid.keys.searchsorted(middle - ring)
+                right = grid.keys.searchsorted(middle + ring, side="right")
+            else:
+                left = grid.starts[middle - ring]
+                right = grid.starts[middle + ring + 1]
+            length = int((right - left).max())
+            for col in range(0, length, _TILE_COLS):
+                steps = np.arange(col, min(col + _TILE_COLS, length))
+                if left[0] == left[-1] and right[0] == right[-1]:
+                    # Identical spans (e.g. one dense cell) broadcast directly.
+                    cols = left[0] + steps
+                else:
+                    cols = left[:, None] + steps
+                    # Pad short spans with self-pairs, excluded below.
+                    cols = np.where(cols < right[:, None], cols, focal)
+                with np.errstate(over="ignore"):
+                    dy = py[focal] - py[cols]
+                    dx = px[focal] - px[cols]
+                    dy *= dy
+                    dx *= dx
+                    dy += dx
+                dy[cols == focal] = np.inf
+                yield ri, dy
+
+
 def nearest_neighbor_distances(points: np.ndarray) -> np.ndarray:
     """Compute exact Euclidean nearest-neighbor distance for each `(y, x)` point.
 
-    Works in fixed-size 2D tiles, so working memory does not grow with `N`.
+    Uses a linear-size cell index and fixed-size pair tiles. Small or degenerate
+    clouds use a tiled all-pairs scan.
 
     Parameters
     ----------
@@ -2122,10 +2231,32 @@ def nearest_neighbor_distances(points: np.ndarray) -> np.ndarray:
     if n == 1:
         return np.array([np.inf], dtype=np.float64)
 
+    grid = _cell_grid(pts)
     best = np.full(n, np.inf, dtype=np.float64)
-    for rs, re_, _cs, d2 in _squared_distance_tiles(pts, np.arange(n)):
-        np.minimum(best[rs:re_], d2.min(axis=1), out=best[rs:re_])
-    return np.sqrt(np.maximum(best, 0.0))
+    pending = np.arange(n)
+    if grid is not None:
+        assert grid.clearance is not None
+        pts = pts[grid.order]
+        for ring in (1, 2):
+            for rows, d2 in _spatial_distance_tiles(pts, pending, grid, ring):
+                best[rows] = np.minimum(best[rows], d2.min(axis=1))
+            # Any unvisited point lies beyond at least one outer face of
+            # the searched square. Keep ties and empty neighborhoods live.
+            boundary = ring * grid.size + grid.clearance[pending]
+            with np.errstate(over="ignore"):
+                pending = pending[best[pending] >= boundary * boundary]
+            if not pending.size:
+                break
+
+    # Exact completion for isolated points, also the no-grid fallback.
+    if pending.size:
+        for rows, d2 in _spatial_distance_tiles(pts, pending, None):
+            best[rows] = np.minimum(best[rows], d2.min(axis=1))
+    distances = np.sqrt(best)
+    if grid is not None:
+        best[grid.order] = distances
+        return best
+    return distances
 
 
 def ripley_k(
@@ -2190,17 +2321,16 @@ def ripley_k(
     if active:
         pair_counts = dict.fromkeys(active, 0)
         r2s = {idx: radii_list[idx] * radii_list[idx] for idx in active}
+        grid = _cell_grid(pts, max(radii_list[idx] for idx in active))
+        if grid is not None:
+            pts = pts[grid.order]
+            edge_dist = edge_dist[grid.order]
         focal_rows = np.flatnonzero(edge_dist >= min(radii_list[idx] for idx in active))
-        focal_edge = edge_dist[focal_rows]
-        # Single tiled pass over focal rows x all points; per-radius gating inside each tile.
-        for rs, re_, _cs, d2 in _squared_distance_tiles(pts, focal_rows):
-            block_edge = focal_edge[rs:re_]
+        for focal, d2 in _spatial_distance_tiles(pts, focal_rows, grid):
+            block_edge = edge_dist[focal]
             for idx in active:
-                rows = block_edge >= radii_list[idx]
-                if not rows.any():
-                    continue
-                sub = d2 if rows.all() else d2[rows]
-                pair_counts[idx] += int(np.count_nonzero(sub <= r2s[idx]))
+                rows = block_edge[:, None] >= radii_list[idx]
+                pair_counts[idx] += int(np.count_nonzero(rows & (d2 <= r2s[idx])))
         for idx in active:
             k_vals[idx] = (area * float(pair_counts[idx])) / float((n - 1) * n_inner[idx])
 
