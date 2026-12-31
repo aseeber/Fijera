@@ -790,14 +790,27 @@ def _compute_focus_map(plane: np.ndarray, method: str, window_size: int) -> np.n
     h, w = plane.shape
     mode = _reflect_pad_mode((h, w))
     if method == "variance":
-        # Remove a common offset before averaging so a brightness shift cannot
-        # change how the mean rounds. Variance is invariant to both translations.
-        centered = np.subtract(plane, plane[0, 0], dtype=np.float64)
-        centered -= np.mean(centered)
-        m1 = _box_mean_2d(centered, window_size)
-        m2 = _box_mean_2d(centered * centered, window_size)
-        variance = m2 - m1 * m1
-        return np.where(variance <= _EPS * m2, 0.0, variance)
+        if window_size <= 1:
+            return np.zeros((h, w), dtype=np.float64)
+        # Compute strictly local centered variance per window (subtracting each
+        # window's center pixel before the local mean) in bounded row strips so
+        # piecewise brightness shifts and distant large values cannot introduce
+        # cancellation or backend-dependent rounding drift.
+        rad = window_size // 2
+        pad_after = window_size - 1 - rad
+        padded = np.pad(plane, ((rad, pad_after), (rad, pad_after)), mode=mode)
+        variance = np.empty((h, w), dtype=np.float64)
+        strip_h = max(1, (1 << 18) // max(1, w * window_size * window_size))
+        for y0 in range(0, h, strip_h):
+            y1 = min(h, y0 + strip_h)
+            win = np.lib.stride_tricks.sliding_window_view(
+                padded[y0 : y1 + window_size - 1], (window_size, window_size)
+            )
+            u = np.subtract(win, plane[y0:y1, :, None, None], dtype=np.float64)
+            u -= np.mean(u, axis=(-2, -1), keepdims=True)
+            u *= u
+            variance[y0:y1] = np.mean(u, axis=(-2, -1))
+        return variance
 
     padded = np.pad(plane, 1, mode=mode)
     if method == "laplacian":

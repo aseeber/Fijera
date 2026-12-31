@@ -456,6 +456,34 @@ def test_variance_focus_ignores_brightness_but_preserves_sharpness(monkeypatch, 
         np.testing.assert_array_equal(heights, winner)
 
 
+def test_variance_focus_local_shift_and_distant_outlier(monkeypatch: pytest.MonkeyPatch):
+    """Piecewise brightness shifts and distant outliers preserve local variance parity."""
+    checker = (np.indices((8, 8)).sum(axis=0) % 2).astype(np.uint8)
+    shifted = checker.astype(np.float64) + 30.0
+    shifted[4:] += 200.0
+    stack = np.stack((checker.astype(np.float64), shifted))
+
+    _block_scipy(monkeypatch)
+    fused_np, heights_np = denoise.extended_depth_of_field(
+        stack, method="variance", window_size=5, smooth_height_sigma=0.0
+    )
+    _install_simulated_scipy(monkeypatch)
+    fused_sp, heights_sp = denoise.extended_depth_of_field(
+        stack, method="variance", window_size=5, smooth_height_sigma=0.0
+    )
+    np.testing.assert_array_equal(fused_sp, fused_np)
+    np.testing.assert_array_equal(heights_sp, heights_np)
+    # Top two rows lie strictly inside the uniform +30 region: exact tie -> Z=0.
+    np.testing.assert_array_equal(heights_np[:2, :], 0.0)
+
+    # A distant 1e8 pixel must not distort variance in unaffected windows.
+    outlier = checker.astype(np.float64).copy()
+    outlier[7, 7] = 1e8
+    var_clean = denoise._compute_focus_map(checker.astype(np.float64), "variance", 5)
+    var_outlier = denoise._compute_focus_map(outlier, "variance", 5)
+    np.testing.assert_array_equal(var_outlier[:4, :4], var_clean[:4, :4])
+
+
 def test_watershed_3d_touching_disks_numpy_and_scipy_parity(monkeypatch: pytest.MonkeyPatch):
     """`watershed_3d` separates touching 2D disks and 3D spheres identically across both paths."""
     yy2, xx2 = np.mgrid[0:32, 0:48]
