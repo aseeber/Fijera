@@ -17,10 +17,10 @@ Before running a legacy macro in batch mode, scan it statically without executin
 
 ```bash
 fijera --doctor legacy_workflow.ijm --strict
-fijera --doctor legacy_workflow.ijm --json
+fijera --doctor legacy_workflow.ijm --strict --json
 ```
 
-`--doctor` checks literal `run("command", "options")` and `open("path")` calls, flags dynamic calls, surfaces unported commands that would raise `NotTranscribed`, and reports missing optional readers (for example `.nd2`, `.czi`, or `.lif` when `fijera[formats]` is not installed). Combine with `--ijpath DIR` to include plugins installed in a local ImageJ directory.
+`--doctor` checks literal `run("command", "options")` and `open("path")` calls, flags dynamic calls, surfaces unported commands that would raise `NotTranscribed`, and reports missing optional readers (`fijera[formats]` supplies the `.nd2` and `.czi` readers, and `fijera[lif-gpl]` opts in to GPLv3 `readlif` for Leica `.lif` files). Combine with `--ijpath DIR` to include plugins installed in a local ImageJ directory.
 
 ## Step 2: Replace Bio-Formats Importer Calls
 
@@ -34,7 +34,12 @@ run("Bio-Formats Importer", "open=/data/sample.nd2 color_mode=Default view=Hyper
 open("/data/sample.nd2");
 ```
 
-The same rewrite applies to `.czi`, `.lif`, and `.ome.zarr` (OME-Zarr reading and writing are built into the base install). From Python, use `api.open_image("/data/sample.nd2")`.
+The same rewrite applies to `.czi` with `[formats]`, `.lif` with
+`[lif-gpl]`, and `.ome.zarr` with the base install. Use
+`fijera --doctor macro.ijm --rewrite-bioformats --in-place` on a UTF-8 macro
+with safe literal importer calls. Data-selecting options such as series or
+channel ranges require manual migration. See the [CLI reference](cli-reference.md#rewriting-bio-formats-imports)
+for the allowlist and exit codes. From Python, use `api.open_image("/data/sample.nd2")`.
 
 !!! note "Multi-position / multi-scene vendor files"
     For multi-position `.nd2`, multi-scene `.czi`, multi-series `.lif`, or multi-series OME-TIFF containers, inspect available entries with `api.list_scenes(path)` and open one via `api.open_image(path, scene=...)` or `position=...` (by 0-based index or scene name); opening a multi-scene file without a selector raises `ValueError`.

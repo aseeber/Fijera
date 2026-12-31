@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - release candidate
+
+Pending the final tag and PyPI publication. The candidate has 247 public
+`fijera.api` exports, 399 Python modules under `src/pyfiji` (291 under
+`src/pyfiji/ij1`), and 419 Tier-1 CI test files.
+
+### Release candidate fixes
+
+- Costes block-permutation significance handles ties when evaluating shuffled correlations.
+- Napari round trips normalize mixed spatial units and preserve pixel origins through layer translation. Hyperstack slicing preserves calibration for uniform strides, including reversed time selections.
+- 3D object measurements honor calibrated spatial origins and retain exact integer label IDs, including wide unsigned IDs.
+- Single-plane OME-TIFF reads and thumbnails select the logical image planes. Macro `do...while` loops check for cancellation.
+- Folder batch resume reconciles and atomically replaces the measurements CSV. Conversion stages exports and requires `--overwrite` to replace an existing destination.
+- Bio-Formats rewrites check UTF-8 and refuse unsafe importer options before writing. Leica LIF support opts in to GPLv3 `readlif` through `[lif-gpl]`.
+- Restored third-party notices and replaced the macro lexer and stroke helper with cleanroom implementations.
+- Prepared the `fijera-accel 0.2.0` build, verification, and publication pipeline. Diagnostics distinguish full native acceleration, partial legacy support, and fallback modes.
+
 ### Added
 
 - **Wave 4 bioimaging, examples & vertical scale bar (`batch/boost-waves-1-4`):**
@@ -34,9 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Wave 1 security, science, HPC/CLI, UI & release-cut hardening (Waves 1A–1D):** restricted Cellpose `*_seg.npy` pickle deserialization (`_RestrictedCellposeUnpickler`), `_HttpZarrStore`/`_LocalZarrStore` scheme/redirect/size/path-traversal guards, Expat `DOCTYPE`/`ENTITY`-forbidding XML parsing, interleaved RGB OME-TIFF dimension round-trip, scoped Ruff `S`/`PIE` rules, per-channel `correct_bleaching`/`deflicker_stack` + `extract_roi_traces(..., channel=)`, lowercase OME-NGFF dims in `from_xarray` + affine SpatialData `unit`/`channel_names`/`Scale`/`Translation` preservation, cancellation-free `measure_objects_3d` `std` + `centroid_phys_*`, `ImagePlus.calibration`-honoring `morphology3d`, O(1) `src/ij` `getPixelValue`/`getf` + live threshold sync, wheel/bundle `CITATION.cff` bundling, PEP 639 `setuptools>=77.0.3` + `--license` plugin scaffold, Python 3.11/3.13 classifiers, `release.yml` lint/mypy/mkdocs/release-notes wiring, HPC Slurm/Nextflow fixes + unified CLI `--json`/`--quiet`/`--help` error envelopes, and offscreen Shiboken/`Marshal` Qt lifecycle guards.
 - **Wave 2C/4C runtime bugs uncovered by `mypy` & headless pipeline execution:** fixed `annotations.py` `roi_module.of_doubles`, `scripting.py` `ResultsTable` reverse row deletion, `readers.py` `active_channels` initialization, `api.to_anndata` `exclude_spatial_from_x` drift, `pipeline.py` `ImagePlus` (`_thread.RLock`) JSON summarization, and `ndarray` truthiness checks in `_op_measure_objects_3d`/`_op_colocalize`.
 
-## [0.7.0] - 2026-12-27
+### Earlier candidate milestones
 
-Engineering after `0.6.0` (incorporating `batch/ui-theme`, `brief/w109-2`, `batch/desktop-dx-tier2`, `batch/overnight-polish`, `batch/daytime-finish`, `batch/public-polish`, `batch/github-polish`, `batch/retire-refusals`, `batch/unattended-r1-r4`, `batch/v0.7.0-closeout`, `batch/tiers-1-3`, `batch/post-tiers13-verify-docs`, `batch/hardening-tiers13`, `batch/scale-perf-capabilities`, `batch/wave1-improvements`, `batch/wave2-improvements`, `batch/wave3-improvements`, and `batch/v0.7.0-rc`): switched license to `MITNC-1.0`, migrated user storage to `~/Fijera/`, added Light/Dark/System theme + crash logger + `Log` window + `Editor` polish, expanded `fijera.api` from `169` to `241` exports across `42` cleanroom Layer-B modules (`51` display-free modules probed by `packaging/release_check.py`, all `42/42` covered by zero-Qt degenerate/contract suites), added QUAREP-LiMi reproducibility and MkDocs Material docs (`docs/api-reference.md`), lifted Tier-1 CI from `404` to `444` files (`400` at Stage 26 -> `404` Stage 27 -> `421` Stage 28 -> `428` Stage 29 -> `432` Stage 30 -> `436` Stage 31 -> `440` Stage 32 -> `444` Stage 33 under `-m "not slow"`) with blocking `mypy` `typecheck` (`17` source files with `numpy` stubs), `sp-repo-review` (`MY105`/`PP309`, `0` warnings) and `zizmor` clean, opt-in parallel non-Qt Tier-2 `batch-gate` sharding (`BATCH_GATE_WORKERS=<N|auto>`), `[fast]` & `[science]` optional extras, `240/240` `macro_to_python` strict `spec.check()` parity, `--suite scale` accelerated `38.83 s -> 10.19 s`, retired Layer-A `NotTranscribed` refusals (`75 -> 62` refusing defs = `6` whole-body + `56` branch across `397` modules / `9,886` defs / barrier `1218/1753/10` over `2,981` methods), verified headless `ij-conformance` at `154/240` `MATCH_EXACT` (`154/161` = `95.65%` comparable, `148/148` portable CI, `240/240` in-repo macros / `14/14` unpatched oracle, `248/249` graded workflow steps), and passed full Tier-2 `batch-gate` across the initial closeout (`b9c296c2`, `1,554 s` / `21,040/21,040`) and M1–M3 (`M1`: `21,380/21,380`, `M2`: `21,563/21,563`, `M3`: `21,463/21,463`, `0` unexpected reds). Release notes: [`docs/releases/v0.7.0.md`](docs/releases/v0.7.0.md).
+The early candidate starts at `b9c296c2`. The post-Tiers-1–3 conformance snapshot is recorded at `b2be2dfd`, and the Stage 33 RC snapshot at `e928a433`. See the [validation evidence](docs/validation.md) and [release notes](docs/releases/v0.7.0.md).
 
 ### Added
 
@@ -64,7 +81,7 @@ Engineering after `0.6.0` (incorporating `batch/ui-theme`, `brief/w109-2`, `batc
   - **API exports (`216 -> 231`), Jaqaman tracking, pyramidal/LSM/HDF5 readers & opt-in bioimaging suite (Track 3):** deferred eager `executer`/`OpticalQCResult`/`ProvenanceRecorder` in `api.py`; forwarded Jaqaman split/merge/gap-distance/spacing kwargs through `api.track_spots` -> `ext/tracking.track_spots` -> `link_tracks`; unblocked pyramidal `.svs`/`.qptiff`/TIFF `level=` reading & metadata inspection, added `.lsm` (`CZ_LSMINFO` calibration & multi-position scenes) and optional lazy `h5py` `.ims`/`.h5` readers (with `ext/doctor.py` classification); exported 15 curated Layer-B symbols in `fijera.api.__all__` (`216 -> 231`, `docs/api-reference.md`); added display-free, idempotent opt-in `src/pyfiji/ext/bioimaging_plugins.py` consolidating all 11 cleanroom GUI commands under `Plugins>Fijera Bioimaging` (`invented == 0` on bare startup).
   - **CI typing, `[fast]`/`[science]` extras, auto-discovered `release_check` & trimmed PyInstaller bundle (Track 4):** added blocking SHA-pinned `typecheck` job (`mypy>=1.11`, 6 source files incl. `bench_core.py` and `plugins.py`) to `.github/workflows/ci.yml` (`zizmor` 0 findings, `sp-repo-review` 100% green); declared `[fast]` and `[science]` optional extras in `pyproject.toml`; replaced hardcoded module list in `packaging/release_check.py` with `discover_display_free_modules()` (`49` display-free modules probed with 0 `PySide6`); pruned 11 unused Qt modules + `qml/`/`translations/`/`metatypes/`/`opengl32sw.dll` and narrowed `imagecodecs` to LZW + shared helpers in `packaging/fijera.spec` while adding `"PrintSupport"` to `packaging/build_onefolder.py`; admitted all 4 Wave 1 suites (`test_wave1_*.py`) to Tier-1 CI Stage 30 (`428 -> 432` files) and reconciled `port_barrier` (`395` modules / `9,384` defs / `62` refusing / `1217/1752/10`) and `test_macros_rows.py` (`(78, 395)` / `(65, 63)`).
 
-- **Post-`v0.7.0` Tiers 1–3 capabilities (`batch/tiers-1-3`, `main` @ `b2be2dfd`):**
+- **Tiers 1–3 capabilities (`batch/tiers-1-3`, `main` @ `b2be2dfd`):**
   - **Layer-A `IJ.convert()` & CLI/Macro hardening:** `IJ.convert()` (53 retired macro command aliases), `executer.run_with_options`, `--quiet` / `--eval -` / `--results-csv` / `--json` / `--strict` CLI hardening, and `api.run_macro`.
   - **Streaming & lazy I/O:** `opener.get_file_type` 132-byte header read + BigTIFF magic `43`, O(plane)-RAM streaming `save_ome_tiff`, chunk-LRU `ZarrVirtualStack`, and lazy `to_dask` / `to_xarray(lazy=True)` / `to_napari_layer(lazy=True)`.
   - **Unified Python scripting & plugin scaffold:** `run_fiji_python()` over canonical `src/ij/`, `#@` script parameters + `--set KEY=VALUE` in `--batch`/`--batch-folder`, `fijera --to-python` (`from fijera import api`), co-installable `fijera_<name>` example plugins (`fijera.plugins`), and `ext/plugin_scaffold.py` (`--check-plugins`, `--init-plugin`).

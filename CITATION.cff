@@ -2,7 +2,8 @@ cff-version: 1.2.0
 message: "If you use Fijera in your research, please cite it as below."
 title: "Fijera"
 version: "0.7.0"
-date-released: "2026-12-27"
+# Release-candidate date; finalize to the exact tag date when cutting v0.7.0.
+date-released: "2026-12-31"
 type: software
 abstract: >-
   Fijera (formerly PyFiji) is an independent, pure-Python reimplementation of
@@ -11,7 +12,7 @@ abstract: >-
 authors:
   - family-names: "Seeber"
     given-names: "A."
-url: "https://aseeber.github.io/Fijera/"
+url: "https://github.com/aseeber/Fijera"
 repository-code: "https://github.com/aseeber/Fijera"
 license-url: "https://github.com/aseeber/Fijera/blob/main/LICENSE"
 keywords:

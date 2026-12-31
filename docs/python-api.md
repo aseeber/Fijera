@@ -2,7 +2,8 @@
 
 Install with `pip install fijera` for headless scripting (`from fijera import api`) and
 the `fijera` CLI. Add `pip install "fijera[gui]"` for the desktop app,
-`pip install "fijera[formats]"` for optional `.nd2`/`.czi`/`.lif` microscope readers (OME-Zarr
+`pip install "fijera[formats]"` for optional `.nd2`/`.czi` readers,
+`pip install "fijera[lif-gpl]"` to opt in to GPLv3 `readlif` for Leica `.lif` (OME-Zarr
 reading and writing, plus `.lsm`, `.svs`, and `.qptiff` via `tifffile`, are built in),
 `pip install "fijera[fast]"` for `scipy` acceleration + LZW TIFF codecs,
 `pip install "fijera[science]"` for the scientific Python stack (`scipy`, `dask`, `xarray`,
@@ -141,7 +142,7 @@ Opening the stack may warm plane 1. Each later cache miss decodes one plane on d
 `python benchmarks/api_bench.py --scaling` observed two decodes at each of 8, 64 and
 256 planes, one at open and one for the uncached request.
 
-For eager loading across TIFF, OME-TIFF, OME-Zarr, `.lsm`, `.svs`, `.qptiff`, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, optional `h5py` formats (`.ims`, `.h5` via `pip install "fijera[science]"`), or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`), call `api.open_image(path)` with `virtual=False` (the default). Use `api.list_scenes(path)` to inspect multi-scene/multi-position containers via header-only reads and pass `scene=` or `position=` to `open_image(...)`. Use `api.open_ome_zarr_plate(...)` / `api.save_ome_zarr_plate(...)` for HCS plates, and `virtual=True` on `.ome.zarr` stores for chunk-LRU `ZarrVirtualStack` access. Multiscale OME-Zarr stores, pyramidal `.svs`/`.qptiff`/TIFF files, and Imaris `.ims` files can be opened at any pyramid level directly via `api.open_image(path, level=1)`.
+For eager loading across TIFF, OME-TIFF, OME-Zarr, `.lsm`, `.svs`, `.qptiff`, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, optional `h5py` formats (`.ims`, `.h5` via `pip install "fijera[science]"`), or optional vendor formats (`fijera[formats]` for `.nd2` and `.czi`, or `fijera[lif-gpl]` for Leica `.lif`), call `api.open_image(path)` with `virtual=False` (the default). Use `api.list_scenes(path)` to inspect multi-scene/multi-position containers via header-only reads and pass `scene=` or `position=` to `open_image(...)`. Use `api.open_ome_zarr_plate(...)` / `api.save_ome_zarr_plate(...)` for HCS plates, and `virtual=True` on `.ome.zarr` stores for chunk-LRU `ZarrVirtualStack` access. Multiscale OME-Zarr stores, pyramidal `.svs`/`.qptiff`/TIFF files, and Imaris `.ims` files can be opened at any pyramid level directly via `api.open_image(path, level=1)`.
 
 ### Hyperstacks, Channel Display, ROI Quantification, Line Profiles & Montages
 
@@ -175,6 +176,12 @@ montage_rgb = api.build_channel_montage(
     mip, include_merge=True, layout="row", gap_px=4, scale_bar_length=20.0
 )
 ```
+
+For a hyperstack with temporal calibration, `slice_hyperstack(..., t=...)`
+accepts a uniform nonzero stride in either direction. For example,
+`t=slice(None, None, -2)` reverses every other frame and doubles the positive
+`frame_interval`. Nonuniform or repeated frame indices raise `ValueError`
+when the stack has a calibrated frame interval.
 
 The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. For
 multi-scene/multi-position containers, inspect available scenes with
@@ -278,11 +285,21 @@ qc_html = api.export_qc_report(
 
 ### 3D Object Analysis, Registration, Colocalization, Tracking & Deconvolution
 
-Pure-NumPy display-free analysis primitives on `ImagePlus` or `np.ndarray`:
+`analyze_objects_3d` and `measure_objects_3d` accept spacing and a pixel-index
+`origin` in array order `(Z, Y, X)` or `(Y, X)` for 2D. `set_calibration`
+uses XYZ order. Omitted values come from the mask or labels `ImagePlus`, then
+the intensity `ImagePlus`. For uncalibrated arrays the defaults are unit
+spacing and zero origin. Physical centroids use `(index - origin) * spacing`.
+
+Pass `is_labels=True` to `analyze_objects_3d` when the input already contains
+integer IDs. The returned labels retain their dtype and exact IDs, including
+large unsigned integers. Floating-point and Boolean arrays raise `ValueError`.
+Use `0` for background and positive IDs for objects.
+
+Both functions accept `ImagePlus` and NumPy arrays.
 
 ```python
 from fijera import api
-from fijera.ext.analysis3d import measure_objects_3d
 from fijera.ext.registration import apply_shift
 
 # 3D connected components, anisotropic EDT, watershed & object measurements
@@ -290,7 +307,9 @@ labels, n_obj = api.label_objects_3d(mask_3d, connectivity=26)
 edt = api.distance_transform_3d(imp_mask_3d)
 ws_labels, n_ws = api.watershed_3d(imp_mask_3d, min_distance=2.0)
 _, rows = api.analyze_objects_3d(imp_mask_3d, intensity=imp_3d, watershed=True)
-rows_raw = measure_objects_3d(ws_labels, spacing=(1.5, 0.325, 0.325), unit="µm")
+rows_raw = api.measure_objects_3d(
+    ws_labels, spacing=(1.5, 0.325, 0.325), unit="µm", origin=(2.0, 0.0, 0.0)
+)
 
 # Subpixel translation estimation & stack/hyperstack registration
 dy, dx = api.estimate_shift(ref_2d, mov_2d, upsample_factor=10)
@@ -756,6 +775,14 @@ api.dicts_to_results(
 ```
 
 ### `napari`
+
+The Napari bridge normalizes compatible mixed spatial units to the ImageJ
+X-axis unit. For example, a Y spacing of 500 nm becomes 0.5 µm when X is in
+micrometres. The round trip preserves physical coordinates. A nonzero
+ImageJ pixel origin becomes Napari's physical `translate` using
+`translate = -origin * scale` on each spatial axis.
+`from_napari_layer(data, layer_kwargs)` recovers the origin from the transform
+and preserves the original pixel origin exactly when the transform is unchanged.
 
 ```python
 import napari

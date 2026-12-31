@@ -187,3 +187,12 @@ parity continue to import `pyfiji.ij1` directly under ADR 0020's source-citation
   Rejected: forces every script author to learn packed `0xFFRRGGBB` `uint32` buffers, 5D
   `(T, Z, C, H, W)` indexing, and sparse `ResultsTable` slot layouts. `pyfiji.api` hides those
   details without copying pixel memory.
+
+## Addendum (2026-12-31) — Leica LIF dependency
+
+Leica LIF support uses GPLv3 `readlif` through the separate, opt-in `[lif-gpl]`
+extra. `[formats]` contains the permissive Python packages `nd2`, `czifile`,
+and `zarr`. `[all]` combines `gui`, `codecs`, `fast`, and `formats`.
+`[formats]`, `[all]`, and the headless and GUI container images have no
+GPLv3 dependencies. The GUI extra and GUI container use
+`PySide6-Essentials` under LGPLv3.
