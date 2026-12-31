@@ -411,14 +411,32 @@ def test_session_info_records_backends_by_metadata_without_importing(
     assert {m for m in sys.modules if m.startswith("PySide6")} == qt_before
 
 
-@pytest.mark.parametrize("installed", [False, True])
-def test_session_info_reports_missing_or_legacy_acceleration(
-    monkeypatch: pytest.MonkeyPatch, installed: bool
+@pytest.mark.parametrize(
+    ("installed", "api_version", "disabled", "mode"),
+    [
+        (False, None, False, "unavailable"),
+        (False, None, True, "unavailable"),
+        (True, None, False, "legacy_partial"),  # Legacy modules omit API_VERSION.
+        (True, 0, False, "incompatible"),
+        (True, 1, False, "legacy_partial"),
+        (True, 1, True, "disabled"),
+        (True, 2, False, "full"),
+        (True, 2, True, "disabled"),
+    ],
+)
+def test_session_info_reports_native_acceleration_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    installed: bool,
+    api_version: int | None,
+    disabled: bool,
+    mode: str,
 ) -> None:
     native = types.ModuleType("fijera_accel")
     native.__version__ = "0.1.0"
+    if api_version is not None:
+        native.API_VERSION = api_version
     monkeypatch.setitem(sys.modules, "fijera_accel", native if installed else None)
-    monkeypatch.delenv("FIJERA_NO_ACCEL", raising=False)
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1" if disabled else "0")
     monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
     real_version = importlib.metadata.version
 
@@ -431,10 +449,12 @@ def test_session_info_reports_missing_or_legacy_acceleration(
     assert api.session_info()["acceleration"] == {
         "native_installed": installed,
         "native_version": "0.1.0" if installed else None,
-        "native_api_version": 1 if installed else None,
-        "native_compatible": False,
-        "native_disabled_by_env": False,
-        "native_enabled": False,
+        "native_api_version": 1 if installed and api_version is None else api_version,
+        "native_compatible": api_version == 2,
+        "native_disabled_by_env": disabled,
+        "native_enabled": mode == "full",
+        "native_partial_legacy": mode == "legacy_partial",
+        "native_mode": mode,
         "macro_jit_disabled_by_env": False,
         "macro_jit_enabled": True,
     }
@@ -458,6 +478,8 @@ def test_session_info_installed_acceleration_fails_to_load(monkeypatch: pytest.M
     assert info["native_installed"] is True
     assert info["native_compatible"] is False
     assert info["native_enabled"] is False
+    assert info["native_partial_legacy"] is False
+    assert info["native_mode"] == "incompatible"
 
 
 def test_package_version_metadata_only_never_imports(

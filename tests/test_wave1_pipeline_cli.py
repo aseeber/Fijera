@@ -969,6 +969,8 @@ def test_cli_info_json_reports_native_acceleration(
         "native_compatible": True,
         "native_disabled_by_env": disabled,
         "native_enabled": not disabled,
+        "native_partial_legacy": False,
+        "native_mode": "disabled" if disabled else "full",
         "macro_jit_disabled_by_env": disabled,
         "macro_jit_enabled": not disabled,
     }

@@ -98,41 +98,60 @@ def _shift_from_min(values: np.ndarray) -> np.ndarray:
     return values - low
 
 
-def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
-    """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
+@dataclass(frozen=True)
+class _PearsonTerms:
+    """Normalized deviations and scalar terms shared by all permutations."""
+
+    ux: np.ndarray
+    uy: np.ndarray
+    correction: float
+    denom: float
+    zero_tol: float
+
+    def correlation(self, dot: float) -> float:
+        sxy = dot - self.correction
+        if abs(sxy) <= self.zero_tol:
+            return 0.0
+        r = sxy / self.denom
+        if not math.isfinite(r):
+            return 0.0
+        return max(-1.0, min(1.0, r))
+
+
+def _prepare_pearson(x: np.ndarray, y: np.ndarray) -> _PearsonTerms | None:
+    """Prepare 1D float64 channels once, returning None for degenerate inputs."""
     n = x.size
     if n < 2:
-        return 0.0
-    x0 = _shift_from_min(x)
-    y0 = _shift_from_min(y)
-    if not np.any(x0 != 0.0) or not np.any(y0 != 0.0):
-        return 0.0
-    dx = x0 - float(np.mean(x0))
-    dy = y0 - float(np.mean(y0))
+        return None
+    ux = _shift_from_min(x)
+    uy = _shift_from_min(y)
+    if not np.any(ux != 0.0) or not np.any(uy != 0.0):
+        return None
+    ux -= float(np.mean(ux))
+    uy -= float(np.mean(uy))
     # Unit peak deviations bound every product and preserve tiny signals.
-    dx /= np.max(np.abs(dx))
-    dy /= np.max(np.abs(dy))
-    sx_d = float(np.sum(dx))
-    sy_d = float(np.sum(dy))
+    ux /= np.max(np.abs(ux))
+    uy /= np.max(np.abs(uy))
+    # Keep the residual sums in their original order even when shuffling blocks.
+    sux = float(np.sum(ux))
+    suy = float(np.sum(uy))
     inv_n = 1.0 / float(n)
-    sxx = float(np.dot(dx, dx)) - sx_d * sx_d * inv_n
-    syy = float(np.dot(dy, dy)) - sy_d * sy_d * inv_n
+    sxx = float(np.dot(ux, ux)) - sux * sux * inv_n
+    syy = float(np.dot(uy, uy)) - suy * suy * inv_n
     if sxx <= 0.0 or syy <= 0.0:
-        return 0.0
+        return None
     denom = math.sqrt(sxx * syy)
     if denom <= 0.0 or not math.isfinite(denom):
+        return None
+    return _PearsonTerms(ux, uy, sux * suy * inv_n, denom, 32.0 * np.finfo(np.float64).eps * denom)
+
+
+def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
+    """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
+    terms = _prepare_pearson(x, y)
+    if terms is None:
         return 0.0
-    sxy = float(np.dot(dx, dy)) - sx_d * sy_d * inv_n
-    if abs(sxy) <= 32.0 * np.finfo(np.float64).eps * denom:
-        return 0.0
-    r = sxy / denom
-    if not math.isfinite(r):
-        return 0.0
-    if r > 1.0:
-        return 1.0
-    if r < -1.0:
-        return -1.0
-    return r
+    return terms.correlation(float(np.dot(terms.ux, terms.uy)))
 
 
 def pearson_r(
@@ -703,25 +722,15 @@ def costes_significance(
         x_obs = arr1.ravel()
         y_obs = arr2.ravel()
 
-    if x_obs.size < 2:
+    terms = _prepare_pearson(x_obs, y_obs)
+    if terms is None:
         return 0.0
 
-    dx = x_obs - float(np.mean(x_obs))
-    dy = y_obs - float(np.mean(y_obs))
-    sxx = float(np.dot(dx, dx))
-    syy = float(np.dot(dy, dy))
-    if sxx <= 0.0 or syy <= 0.0:
-        return 0.0
-
-    r_obs = _pearson_1d(x_obs, y_obs)
     rng = np.random.default_rng(seed)
-
-    # Shuffling preserves the exact multiset of y values, so mean(y) and syy are invariant.
-    mean_y = float(np.mean(y_obs))
-    denom = math.sqrt(sxx * syy)
     below_count = 0
 
     if mask_bool is None:
+        uy_full = terms.uy.reshape(arr2.shape)
         ndim = arr2.ndim
         counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape, strict=False))
         n_blocks = 1
@@ -738,30 +747,29 @@ def costes_significance(
 
         if n_blocks >= 2:
             core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b, strict=False))
-            dx_full = (arr1 - float(np.mean(x_obs)))
-            dy_full = (arr2 - mean_y)
+            ux_full = terms.ux.reshape(arr1.shape)
             if ndim == 2:
                 ny, nx = counts
                 by, bx = eff_b
                 b_size = by * bx
                 bx_blocks = np.ascontiguousarray(
-                    dx_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                    ux_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
                 )
                 by_blocks = np.ascontiguousarray(
-                    dy_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                    uy_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
                 )
             else:
                 nz, ny, nx = counts
                 bz, by, bx = eff_b
                 b_size = bz * by * bx
                 bx_blocks = np.ascontiguousarray(
-                    dx_full[core_slices]
+                    ux_full[core_slices]
                     .reshape(nz, bz, ny, by, nx, bx)
                     .transpose(0, 2, 4, 1, 3, 5)
                     .reshape(n_blocks, b_size)
                 )
                 by_blocks = np.ascontiguousarray(
-                    dy_full[core_slices]
+                    uy_full[core_slices]
                     .reshape(nz, bz, ny, by, nx, bx)
                     .transpose(0, 2, 4, 1, 3, 5)
                     .reshape(n_blocks, b_size)
@@ -770,34 +778,43 @@ def costes_significance(
             if has_rem:
                 rem_mask = np.ones(arr2.shape, dtype=bool)
                 rem_mask[core_slices] = False
-                rem_dx = np.ascontiguousarray(dx_full[rem_mask])
-                rem_dy = np.ascontiguousarray(dy_full[rem_mask])
+                rem_x = ux_full[rem_mask]
+                rem_y = uy_full[rem_mask]
             else:
-                rem_dx = None
-                rem_dy = None
+                rem_x = None
+                rem_y = None
 
             bx_flat = bx_blocks.ravel()
+
+            def block_correlation(y_flat: np.ndarray, y_edge: np.ndarray | None) -> float:
+                dot = float(np.dot(bx_flat, y_flat))
+                if rem_x is not None and y_edge is not None:
+                    dot += float(np.dot(rem_x, y_edge))
+                return terms.correlation(dot)
+
+            # A row-major dot can round differently even for the identity shuffle.
+            r_obs = block_correlation(by_blocks.ravel(), rem_y)
             tmp_blocks = np.empty_like(by_blocks)
             tmp_flat = tmp_blocks.ravel()
             for _ in range(n_rand):
                 perm = rng.permutation(n_blocks)
                 np.take(by_blocks, perm, axis=0, out=tmp_blocks)
-                dot_val = float(np.dot(bx_flat, tmp_flat))
-                if rem_dx is not None and rem_dy is not None:
-                    if rem_dy.size > 1:
-                        dot_val += float(np.dot(rem_dx, rng.permutation(rem_dy)))
-                    elif rem_dy.size == 1:
-                        dot_val += float(rem_dx[0] * rem_dy[0])
-                if (dot_val / denom) < r_obs:
+                edge = rng.permutation(rem_y) if rem_y is not None and rem_y.size > 1 else rem_y
+                if block_correlation(tmp_flat, edge) < r_obs:
                     below_count += 1
             return float(below_count) / float(n_rand)
+    else:
+        # Restore the spatial grid for shuffling only the selected deviations.
+        uy_full = np.zeros_like(arr2)
+        uy_full[mask_bool] = terms.uy
 
+    r_obs = terms.correlation(float(np.dot(terms.ux, terms.uy)))
     for _ in range(n_rand):
         if mask_bool is None:
-            y_shuf = _shuffle_ch2_blocks_unmasked(arr2, block_shape, rng).ravel()
+            y_shuf = _shuffle_ch2_blocks_unmasked(uy_full, block_shape, rng).ravel()
         else:
-            y_shuf = _shuffle_ch2_blocks_masked(arr2, mask_bool, block_shape, rng)
-        r_rand = float(np.dot(dx, y_shuf - mean_y)) / denom
+            y_shuf = _shuffle_ch2_blocks_masked(uy_full, mask_bool, block_shape, rng)
+        r_rand = terms.correlation(float(np.dot(terms.ux, y_shuf)))
         if r_rand < r_obs:
             below_count += 1
 

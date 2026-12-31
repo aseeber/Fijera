@@ -255,6 +255,59 @@ def test_costes_accepts_zero_covariance_with_nonconstant_channels() -> None:
     assert t1 == t2 == math.nextafter(1000.0, -math.inf)
 
 
+def _tiled_costes_channels(dtype) -> tuple[np.ndarray, np.ndarray]:
+    a = np.array([[5, 7, 10], [12, 15, 4], [13, 1, 5]], dtype=dtype)
+    b = np.array([[2, 10, 11], [5, 8, 1], [11, 7, 8]], dtype=dtype)
+    return np.tile(a, (2, 2)), np.tile(b, (2, 2))
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32, np.float64])
+@pytest.mark.parametrize("masked", [False, True])
+@pytest.mark.parametrize("seed", [0, 42])
+def test_costes_identical_blocks_always_tie(dtype, masked: bool, seed: int) -> None:
+    a, b = _tiled_costes_channels(dtype)
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    result = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=seed)
+    assert result.costes_p_value == 0.0
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_identical_blocks_shuffle_remainder_independently(masked: bool) -> None:
+    a, b = _tiled_costes_channels(np.float64)
+    a = np.vstack((a, [1, 2, 3, 4, 5, 6]))
+    b = np.vstack((b, np.full(6, 7.0)))
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    tied = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=7)
+    assert tied.costes_p_value == 0.0
+
+    # Only the last row can change, and its ordering can improve or worsen.
+    b[-1] = [1, 5, 3, 6, 2, 4]
+    varied = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=7)
+    assert varied.costes_p_value is not None and 0.0 < varied.costes_p_value < 1.0
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_significance_is_scale_and_offset_invariant(masked: bool) -> None:
+    # Each 3x3 block holds one digit. Since permutation preserves both means
+    # and variances, we can rank the correlations exactly with integer arithmetic.
+    weights = 10 ** np.arange(9)
+    digits = np.array([1, 2, 3, 4, 9, 6, 7, 8, 5])
+    observed = weights @ digits
+    rng = np.random.default_rng(42)
+    below = sum(weights @ rng.permutation(digits) < observed for _ in range(200))
+    assert 0 < below < 200
+
+    block = np.ones((3, 3))
+    a = np.kron(weights.reshape(3, 3), block)
+    b = np.kron(digits.reshape(3, 3), block)
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    for scale, offset in [(1.0, 0.0), (1e-200, 0.0), (1e150, 0.0), (1.0, 1e9)]:
+        result = api.colocalize(
+            offset + scale * a, offset + scale * b, mask=mask, costes_randomizations=200, seed=42
+        )
+        assert result.costes_p_value == below / 200
+
+
 def test_costes_threshold_and_significance_2d():
     """Costes threshold cleanly separates correlated puncta from noise; p >= 0.95 vs random."""
     ch1, ch2 = _make_puncta_pair_2d(shape=(96, 96), seed=11, correlated=True)
