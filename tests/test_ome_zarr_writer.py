@@ -675,6 +675,13 @@ def _make_virtual_source(tmp_path: pathlib.Path, cube: np.ndarray) -> pathlib.Pa
     return tiff_path
 
 
+def _existing_store(out: pathlib.Path, marker: str = ".zgroup") -> None:
+    out.mkdir()
+    metadata = {"zarr_format": 3, "node_type": "group"} if marker == "zarr.json" else {"zarr_format": 2}
+    (out / marker).write_text(json.dumps(metadata), encoding="utf-8")
+    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+
+
 def test_virtual_plane_000_is_read_exactly_once(tmp_path: pathlib.Path) -> None:
     cube = np.arange(2 * 2 * 2 * 8 * 10, dtype=np.uint16).reshape(2, 2, 2, 8, 10)
     tiff_path = _make_virtual_source(tmp_path, cube)
@@ -701,8 +708,7 @@ def test_streaming_fallback_is_narrowed_to_unsupported_api(
     cube = np.arange(2 * 8 * 10, dtype=np.uint8).reshape(2, 1, 1, 8, 10)
     tiff_path = _make_virtual_source(tmp_path, cube)
     out = tmp_path / "keep.ome.zarr"
-    out.mkdir()
-    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+    _existing_store(out)
 
     real_create = zarr_writer._create_zarr_array
 
@@ -745,8 +751,7 @@ def test_injected_write_failure_leaves_existing_directory_intact(
     else:
         _install_fs_zarr_mock(monkeypatch, v3_api=False)
     out = tmp_path / "dest.ome.zarr"
-    out.mkdir()
-    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+    _existing_store(out)
 
     imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="boom")
 
@@ -758,23 +763,20 @@ def test_injected_write_failure_leaves_existing_directory_intact(
         api.save_ome_zarr(imp, out, levels=2)
 
     assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
-    assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
+    assert sorted(p.name for p in out.iterdir()) == [".zgroup", "sentinel.txt"]
     assert _siblings_left_behind(tmp_path) == []
 
 
-@pytest.mark.parametrize("existing_is_dir", [True, False])
+@pytest.mark.parametrize("marker", [".zgroup", "zarr.json"])
 def test_failed_swap_rolls_back_existing_destination(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    existing_is_dir: bool,
+    marker: str,
 ) -> None:
     monkeypatch.setitem(sys.modules, "zarr", None)
     out = tmp_path / "dest.ome.zarr"
-    if existing_is_dir:
-        out.mkdir()
-        (out / "sentinel.txt").write_text("previous", encoding="utf-8")
-    else:
-        out.write_text("previous", encoding="utf-8")
+    _existing_store(out, marker)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
 
     imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="swap")
     real_replace = zarr_writer.os.replace
@@ -789,33 +791,70 @@ def test_failed_swap_rolls_back_existing_destination(
         zarr_writer.save_ome_zarr(imp, out, zarr_format=3)
     monkeypatch.undo()
 
-    if existing_is_dir:
-        assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
-        assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
-    else:
-        assert out.read_text(encoding="utf-8") == "previous"
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
     assert _siblings_left_behind(tmp_path) == []
 
 
-@pytest.mark.parametrize("existing_is_dir", [True, False])
+@pytest.mark.parametrize("marker", [".zgroup", "zarr.json", None])
 def test_successful_overwrite_replaces_destination_and_cleans_up(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    existing_is_dir: bool,
+    marker: str | None,
 ) -> None:
     monkeypatch.setitem(sys.modules, "zarr", None)
     out = tmp_path / "dest.ome.zarr"
-    if existing_is_dir:
+    if marker is None:
         out.mkdir()
-        (out / "stale.txt").write_text("stale", encoding="utf-8")
     else:
-        out.write_text("stale", encoding="utf-8")
+        _existing_store(out, marker)
 
     arr = np.arange(7 * 9, dtype=np.uint8).reshape(7, 9)
     zarr_writer.save_ome_zarr(api.from_numpy(arr, title="fresh"), out, zarr_format=3)
 
-    assert out.is_dir() and not (out / "stale.txt").exists()
+    assert out.is_dir() and not (out / "sentinel.txt").exists()
     assert np.array_equal(api.to_numpy(readers.open_zarr(out)), arr)
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize("marker", [None, b"{invalid", b"[]"])
+def test_overwrite_refuses_unrelated_or_invalid_directory(tmp_path, marker):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / "notes.txt").write_bytes(b"keep")
+    if marker is not None:
+        (out / "zarr.json").write_bytes(marker)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite existing non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+def test_overwrite_refuses_regular_file(tmp_path):
+    out = tmp_path / "dest.ome.zarr"
+    out.write_bytes(b"keep")
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite non-directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert out.read_bytes() == b"keep"
+    assert _siblings_left_behind(tmp_path) == []
+
+
+def test_overwrite_rechecks_destination_after_staging(tmp_path, monkeypatch):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    validate = zarr_writer._validate_staged_store
+
+    def add_unrelated_file(*args, **kwargs):
+        validate(*args, **kwargs)
+        (out / "notes.txt").write_bytes(b"added while staging")
+
+    monkeypatch.setattr(zarr_writer, "_validate_staged_store", add_unrelated_file)
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite existing non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert (out / "notes.txt").read_bytes() == b"added while staging"
     assert _siblings_left_behind(tmp_path) == []
 
 

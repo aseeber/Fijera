@@ -9,6 +9,7 @@ from __future__ import annotations
 import concurrent.futures
 import csv
 import fnmatch
+import gzip
 import inspect
 import json
 import math
@@ -16,13 +17,16 @@ import multiprocessing
 import os
 import pathlib
 import pickle
-import shutil
+import struct
 import sys
+import tempfile
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
+import tifffile
 
 from pyfiji import api, ext
 from pyfiji.ij1 import analyzer, macro
@@ -67,7 +71,13 @@ _OUTPUT_FORMAT_EXT: dict[str, str] = {
     "ome-tiff": ".ome.tif",
     "tiff": ".tif",
     "png": ".png",
+    "jpeg": ".jpg",
+    "nifti": ".nii",
+    "mrc": ".mrc",
+    "nrrd": ".nrrd",
 }
+
+_IJ_FILE_FORMATS = {"tiff": "Tiff", "png": "PNG", "jpeg": "Jpeg"}
 
 
 def _normalize_output_format(output_format: str | None) -> str | None:
@@ -205,16 +215,10 @@ def discover_files(
     return sorted(seen.values(), key=lambda p: p.relative_to(root).as_posix())
 
 
-def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def _zarr_store_is_complete(store: pathlib.Path) -> bool:
     """True for an OME-Zarr store with root and level-0 metadata (v2 or v3 layout)."""
+    from pyfiji.ext.zarr_writer import _read_json_dict
+
     if not store.is_dir():
         return False
     v3 = (store / "zarr.json", store / "0" / "zarr.json")
@@ -239,21 +243,111 @@ def _zarr_store_is_complete(store: pathlib.Path) -> bool:
 
 
 def _target_is_complete(target: pathlib.Path) -> bool:
-    """True only when `target` is a non-empty file or a complete OME-Zarr store."""
+    """Check export headers and payload bounds without loading the image into memory."""
     try:
+        if target.is_symlink():
+            return False
         if target.is_dir():
             return target.name.lower().endswith(_ZARR_SUFFIXES) and _zarr_store_is_complete(target)
-        return target.is_file() and target.stat().st_size > 0
-    except OSError:
+        if not target.is_file() or target.name.lower().endswith(_ZARR_SUFFIXES):
+            return False
+        size = target.stat().st_size
+        if size == 0:
+            return False
+        suffix = target.suffix.lower()
+        if suffix in (".tif", ".tiff"):
+            with tifffile.TiffFile(target) as tif:
+                if not tif.pages:
+                    return False
+                for page in tif.pages:
+                    if not page.dataoffsets or any(
+                        offset <= 0 or count <= 0 or offset + count > size
+                        for offset, count in zip(page.dataoffsets, page.databytecounts, strict=True)
+                    ):
+                        return False
+            return True
+        if suffix == ".png":
+            with target.open("rb") as fh:
+                if fh.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+                    return False
+                fh.seek(-12, os.SEEK_END)
+                return size > 45 and fh.read() == b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
+        if suffix in (".jpg", ".jpeg"):
+            with target.open("rb") as fh:
+                if fh.read(2) != b"\xff\xd8":
+                    return False
+                fh.seek(-2, os.SEEK_END)
+                return size > 4 and fh.read() == b"\xff\xd9"
+        if suffix == ".nii" or target.name.lower().endswith(".nii.gz"):
+            with gzip.open(target, "rb") if suffix == ".gz" else target.open("rb") as nifti:
+                header = nifti.read(353)
+                return len(header) == 353 and header[344:348] == b"n+1\x00"
+        if suffix in (".mrc", ".map"):
+            with target.open("rb") as fh:
+                fh.seek(208)
+                return size > 1024 and fh.read(4) == b"MAP "
+        if suffix == ".nrrd":
+            with target.open("rb") as fh:
+                return size > 8 and fh.read(7) == b"NRRD000"
+        return True
+    except (OSError, EOFError, ValueError, IndexError, struct.error, tifffile.TiffFileError):
         return False
 
 
-def _remove_stale_target(target: pathlib.Path) -> None:
-    """Delete an earlier (possibly partial) artifact so a silent save failure cannot pass."""
-    if target.is_dir():
-        shutil.rmtree(target)
-    elif target.exists() or target.is_symlink():
-        target.unlink()
+@contextmanager
+def _staged_file(target: pathlib.Path, suffix: str) -> Iterator[pathlib.Path]:
+    """Reserve a unique sibling and close its handle before handing it to a writer."""
+    with tempfile.NamedTemporaryFile(
+        dir=target.parent, prefix=".fijera-", suffix=suffix, delete=False
+    ) as fh:
+        staged = pathlib.Path(fh.name)
+    try:
+        yield staged
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def _export_image_file(
+    imp: ImagePlus,
+    target: pathlib.Path,
+    fmt: str,
+    *,
+    overwrite: bool,
+    replace_empty_dir: bool = False,
+) -> None:
+    """Stage file-based batch and single-image exports using each writer's native suffix."""
+    suffix = _OUTPUT_FORMAT_EXT[fmt]
+    if fmt == "nifti" and target.name.lower().endswith(".nii.gz"):
+        suffix = ".nii.gz"
+    with _staged_file(target, suffix) as staged:
+        if fmt == "ome-tiff":
+            api.save_ome_tiff(imp, staged)
+        elif fmt in _IJ_FILE_FORMATS:
+            IJ.save_as(imp, _IJ_FILE_FORMATS[fmt], str(staged))
+        elif fmt == "nifti":
+            api.save_nifti(imp, staged)
+        elif fmt == "mrc":
+            api.save_mrc(imp, staged)
+        elif fmt == "nrrd":
+            api.save_nrrd(imp, staged)
+        _check_ij_abort_or_error()
+        if not _target_is_complete(staged):
+            raise RuntimeError(f"Export produced no complete output at {target}")
+
+        if not overwrite:
+            # Exclusive publication also protects files created after the CLI's initial check.
+            if os.name == "nt":
+                os.rename(staged, target)
+            else:
+                os.link(staged, target)
+            return
+        if target.is_symlink():
+            raise ValueError(f"Refusing to overwrite a symbolic link: {target}")
+        if target.is_dir():
+            if not replace_empty_dir:
+                raise IsADirectoryError(f"Refusing to overwrite directory with a file: {target}")
+            target.rmdir()  # Only succeeds if still empty.
+        os.replace(staged, target)
 
 
 def _validate_batch_plan(
@@ -410,33 +504,54 @@ def _harvest_results_table(
     return harvested
 
 
+def _results_key(path: str, scene: int | str | None) -> tuple[str, str]:
+    normalized = pathlib.PurePosixPath(path.replace("\\", "/")).as_posix()
+    return normalized, "" if scene is None else str(scene)
+
+
+def _read_results_csv(
+    csv_path: pathlib.Path,
+) -> tuple[list[str], dict[tuple[str, str], list[dict[str, Any]]]]:
+    """Keep the original column order and cell text, including leading zeros."""
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    try:
+        with csv_path.open(encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh, strict=True)
+            columns = list(reader.fieldnames or ())
+            if len(set(columns)) != len(columns):
+                raise ValueError(f"Duplicate column names in results CSV: {csv_path}")
+            for row in reader:
+                if None in row or None in row.values():
+                    raise ValueError(f"Invalid results CSV row at {csv_path}:{reader.line_num}")
+                path = row.get("rel_path") or row.get("file") or ""
+                groups.setdefault(_results_key(path, row.get("scene")), []).append(row)
+    except csv.Error as exc:
+        raise ValueError(f"Cannot read results CSV {csv_path}: {exc}") from exc
+    return columns, groups
+
+
 def _write_results_csv(
     csv_path: pathlib.Path,
     rows: list[dict[str, Any]],
+    prior_columns: list[str] | None = None,
 ) -> pathlib.Path:
-    """Write aggregated batch rows to an RFC-4180 LF CSV file."""
+    """Publish a complete LF CSV only after flushing and closing its sibling temp file."""
     csv_path.parent.mkdir(parents=True, exist_ok=True)
-    base_cols = ["file", "rel_path", "row_index"]
-    columns: list[str] = list(base_cols)
-    seen: set[str] = set(base_cols)
+    columns = list(prior_columns or ["file", "rel_path", "row_index"])
+    seen = set(columns)
     for row in rows:
         for key in row:
             if key not in seen:
                 seen.add(key)
                 columns.append(key)
 
-    with csv_path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(
-            fh,
-            fieldnames=columns,
-            lineterminator="\n",
-            extrasaction="ignore",
-        )
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(
-                {col: ("" if row.get(col) is None else row.get(col)) for col in columns}
-            )
+    with _staged_file(csv_path, ".tmp") as staged:
+        with staged.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=columns, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+            fh.flush()
+        os.replace(staged, csv_path)
     return csv_path
 
 
@@ -554,6 +669,7 @@ def _execute_single_item(
     fn: Callable[..., Any] | None,
     params: dict[str, Any] | None,
     virtual: bool,
+    resume: bool,
     scene: int | str | None = None,
     scene_name: str | None = None,
     norm_format: str | None,
@@ -769,8 +885,6 @@ def _execute_single_item(
         if norm_format is not None and target_out is not None:
             out_imp = WindowManager.current_image or imp
             target_out.parent.mkdir(parents=True, exist_ok=True)
-            if norm_format != "ome-zarr":
-                _remove_stale_target(target_out)
             if norm_format == "ome-zarr":
                 from pyfiji.ext.zarr_writer import save_ome_zarr
 
@@ -781,16 +895,13 @@ def _execute_single_item(
                     downsample_mode=downsample_mode,
                     zarr_format=zarr_fmt_int,
                     overwrite=True,
+                    _resume_incomplete=resume,
                 )
-            elif norm_format == "ome-tiff":
-                api.save_ome_tiff(out_imp, target_out)
-            elif norm_format == "tiff":
-                IJ.save_as(out_imp, "Tiff", str(target_out))
-            elif norm_format == "png":
-                IJ.save_as(out_imp, "PNG", str(target_out))
-            _check_ij_abort_or_error()
-            if not _target_is_complete(target_out):
-                raise RuntimeError(f"Export produced no complete output at {target_out}")
+                _check_ij_abort_or_error()
+                if not _target_is_complete(target_out):
+                    raise RuntimeError(f"Export produced no complete output at {target_out}")
+            else:
+                _export_image_file(out_imp, target_out, norm_format, overwrite=True, replace_empty_dir=True)
 
         if want_qc_preview:
             from pyfiji.ext.reporting import make_qc_preview
@@ -895,6 +1006,7 @@ def _process_batch_item_worker(task: dict[str, Any]) -> dict[str, Any]:
         fn=task["fn"],
         params=task["params"],
         virtual=task["virtual"],
+        resume=task["resume"],
         scene=task.get("scene"),
         scene_name=task.get("scene_name"),
         norm_format=task["norm_format"],
@@ -953,6 +1065,9 @@ def run_batch_folder(
 
     Supports single-process (`workers=1`) and spawned multi-process (`workers >= 2` or
     `"auto"`) execution while preserving deterministic input ordering across all outputs.
+    On resume, successful items replace their prior CSV rows, including zero-row results.
+    Skipped, failed and unstarted items keep their rows in work-item order, followed by
+    any prior groups outside this run.
     """
     norm_format = _normalize_output_format(output_format)
     if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
@@ -1119,6 +1234,12 @@ def run_batch_folder(
     batch_start = time.perf_counter()
     file_entries: list[dict[str, Any]] = []
     aggregated_results: list[dict[str, Any]] = []
+    results_by_idx: dict[int, dict[str, Any]] = {}
+    csv_out = pathlib.Path(results_csv_path) if results_csv_path is not None and not dry_run else None
+    prior_columns: list[str] = []
+    prior_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    if resume and csv_out is not None and csv_out.exists():
+        prior_columns, prior_groups = _read_results_csv(csv_out)
     qc_items: list[Any] = []
     image_metas: list[dict[str, Any]] = []
     succeeded = 0
@@ -1156,9 +1277,7 @@ def run_batch_folder(
     elif workers_int == 1:
         ext.install(None)
         total_files = len(work_items)
-        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(
-            work_items, start=1
-        ):
+        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(work_items):
             target_out = _plan_target_output(
                 file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
             )
@@ -1179,8 +1298,8 @@ def run_batch_folder(
                     skip_entry["scene"] = item_scene
                 if item_scene_name is not None:
                     skip_entry["scene_name"] = item_scene_name
-                file_entries.append(skip_entry)
-                _emit_progress(idx, total_files, file_path, "skipped", progress, quiet)
+                results_by_idx[idx] = {"entry": skip_entry}
+                _emit_progress(idx + 1, total_files, file_path, "skipped", progress, quiet)
                 continue
 
             item_res = _execute_single_item(
@@ -1202,6 +1321,7 @@ def run_batch_folder(
                 fn=fn,
                 params=resolved_params,
                 virtual=virtual,
+                resume=resume,
                 scene=item_scene,
                 scene_name=item_scene_name,
                 norm_format=norm_format,
@@ -1213,24 +1333,13 @@ def run_batch_folder(
                 want_image_meta=want_meta,
                 env_vars=resolved_env_vars,
             )
+            results_by_idx[idx] = item_res
             entry = item_res["entry"]
-            file_entries.append(entry)
-            if entry["status"] == "ok":
-                succeeded += 1
-                aggregated_results.extend(item_res["rows"])
-                if item_res["qc_preview"] is not None:
-                    qc_items.append(item_res["qc_preview"])
-                if item_res["image_meta"] is not None:
-                    image_metas.append(item_res["image_meta"])
-            else:
-                failed += 1
-
-            _emit_progress(idx, total_files, file_path, entry["status"], progress, quiet)
+            _emit_progress(idx + 1, total_files, file_path, entry["status"], progress, quiet)
             if entry["status"] == "error" and not continue_on_error:
                 break
     else:
         total_files = len(work_items)
-        results_by_idx: dict[int, dict[str, Any]] = {}
         pending_tasks: list[tuple[int, pathlib.Path, dict[str, Any]]] = []
         done_count = 0
 
@@ -1256,12 +1365,7 @@ def run_batch_folder(
                     skip_entry["scene"] = item_scene
                 if item_scene_name is not None:
                     skip_entry["scene_name"] = item_scene_name
-                results_by_idx[idx] = {
-                    "entry": skip_entry,
-                    "rows": [],
-                    "qc_preview": None,
-                    "image_meta": None,
-                }
+                results_by_idx[idx] = {"entry": skip_entry}
                 _emit_progress(done_count, total_files, file_path, "skipped", progress, quiet)
                 continue
 
@@ -1283,6 +1387,7 @@ def run_batch_folder(
                 "fn": fn,
                 "params": resolved_params,
                 "virtual": virtual,
+                "resume": resume,
                 "scene": item_scene,
                 "scene_name": item_scene_name,
                 "norm_format": norm_format,
@@ -1336,12 +1441,30 @@ def run_batch_folder(
                             aborted_early = True
                             for pending_fut in future_to_meta:
                                 pending_fut.cancel()
-                            executor.shutdown(wait=True, cancel_futures=True)
                             break
                 finally:
                     executor.shutdown(wait=True)
 
-        for idx in sorted(results_by_idx):
+                if aborted_early:
+                    # A running worker can commit an output after the first error. Shutdown
+                    # waited for it, so collect every result that cancellation couldn't stop.
+                    for fut, (idx, fp) in future_to_meta.items():
+                        if idx in results_by_idx or fut.cancelled():
+                            continue
+                        res = fut.result()
+                        results_by_idx[idx] = res
+                        done_count += 1
+                        _emit_progress(done_count, total_files, fp, res["entry"]["status"], progress, quiet)
+
+    if not dry_run:
+        for idx, (file_path, item_scene, _, _) in enumerate(work_items):
+            previous: list[dict[str, Any]] = []
+            if prior_groups:
+                rel_path = file_path.relative_to(resolved_input).as_posix()
+                previous = prior_groups.pop(_results_key(rel_path, item_scene), [])
+            if idx not in results_by_idx:  # Not started due to fail-fast.
+                aggregated_results.extend(previous)
+                continue
             res = results_by_idx[idx]
             entry = res["entry"]
             file_entries.append(entry)
@@ -1352,12 +1475,15 @@ def run_batch_folder(
                     qc_items.append(res["qc_preview"])
                 if res["image_meta"] is not None:
                     image_metas.append(res["image_meta"])
-            elif entry["status"] == "error":
-                failed += 1
+            else:
+                aggregated_results.extend(previous)
+                if entry["status"] == "error":
+                    failed += 1
 
-    csv_out: pathlib.Path | None = None
-    if results_csv_path is not None and not dry_run:
-        csv_out = _write_results_csv(pathlib.Path(results_csv_path), aggregated_results)
+    if csv_out is not None:
+        for previous in prior_groups.values():
+            aggregated_results.extend(previous)
+        _write_results_csv(csv_out, aggregated_results, prior_columns)
 
     total_elapsed_ms = round((time.perf_counter() - batch_start) * 1000.0, 3)
     summary: dict[str, Any] = {

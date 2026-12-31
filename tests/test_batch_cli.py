@@ -8,12 +8,13 @@ imports).
 """
 from __future__ import annotations
 
+import csv
 import json
 import os
 import pathlib
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -460,6 +461,171 @@ def _two_tifs(in_dir: pathlib.Path, names: tuple[str, ...]) -> None:
         _write_sample_tiff(in_dir / name, np.full((6, 6), 10 + idx, dtype=np.uint8))
 
 
+def _read_rows(path):
+    with path.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _measure_twice(imp):
+    return [{"value": int(api.to_numpy(imp)[0, 0])}, {"value": 42}]
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_full_resume_preserves_all_csv_rows(tmp_path, workers):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif", "b.tif"))
+    csv_path = tmp_path / "measurements.csv"
+    kwargs = dict(
+        out_dir=tmp_path / "out", output_format="tiff",
+        results_csv_path=str(csv_path), fn=_measure_twice,
+    )
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 2
+    before = csv_path.read_bytes()
+    assert len(_read_rows(csv_path)) == 4
+
+    resumed = batch.run_batch_folder(in_dir, resume=True, workers=workers, **kwargs)
+    assert resumed["skipped"] == 2
+    assert csv_path.read_bytes() == before
+
+
+def test_partial_resume_replaces_zero_row_success_and_keeps_failures_and_unmatched(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif", "d.tif", "other.tif"))
+    csv_path = tmp_path / "measurements.csv"
+    kwargs = dict(out_dir=out_dir, output_format="tiff", results_csv_path=csv_path)
+    batch.run_batch_folder(in_dir, fn=_measure_twice, **kwargs)
+    (out_dir / "b.tif").unlink()
+    (out_dir / "d.tif").unlink()
+    (in_dir / "other.tif").unlink()
+    _two_tifs(in_dir, ("c.tif",))
+
+    def measure(imp, path):
+        if path.name == "d.tif":
+            raise RuntimeError("measurement failed")
+        return [] if path.name == "b.tif" else {"new": "line 1,\nline 2"}
+
+    summary = batch.run_batch_folder(in_dir, resume=True, fn=measure, **kwargs)
+    assert [e["status"] for e in summary["files"]] == ["skipped", "ok", "ok", "error"]
+    rows = _read_rows(csv_path)
+    assert [(r["file"], r["value"]) for r in rows] == [
+        ("a.tif", "10"), ("a.tif", "42"), ("c.tif", ""),
+        ("d.tif", "12"), ("d.tif", "42"), ("other.tif", "13"), ("other.tif", "42"),
+    ]
+    assert rows[2]["new"] == "line 1,\nline 2"
+
+
+def test_resume_removing_last_row_keeps_original_columns(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    csv_path = tmp_path / "measurements.csv"
+    header = b"file,rel_path,row_index,Label,Mean\n"
+    csv_path.write_bytes(header + b"a.tif,a.tif,0,cell,10\n")
+    summary = batch.run_batch_folder(
+        in_dir, out_dir=tmp_path / "out", output_format="tiff",
+        resume=True, results_csv_path=csv_path,
+    )
+    assert summary["succeeded"] == 1
+    assert csv_path.read_bytes() == header
+
+
+def test_resume_csv_distinguishes_duplicate_basenames_and_normalizes_separators(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    for directory in ("dir1", "dir2"):
+        _two_tifs(in_dir / directory, ("a.tif",))
+    _two_tifs(out_dir / "dir1", ("a.tif",))
+    csv_path = tmp_path / "measurements.csv"
+    csv_path.write_text(
+        "file,rel_path,row_index,value\na.tif,dir1/a.tif,0,001\na.tif,dir2\\a.tif,0,002\n",
+        encoding="utf-8",
+    )
+    summary = batch.run_batch_folder(
+        in_dir, out_dir=out_dir, recursive=True, resume=True, output_format="tiff",
+        results_csv_path=csv_path, fn=lambda imp: {"value": 3},
+    )
+    assert summary["skipped"] == summary["succeeded"] == 1
+    assert [(r["rel_path"], r["value"]) for r in _read_rows(csv_path)] == [
+        ("dir1/a.tif", "001"), ("dir2/a.tif", "3"),
+    ]
+
+
+def test_resume_csv_replaces_only_the_rerun_scene(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    with tifffile.TiffWriter(in_dir / "multi.ome.tif", ome=True) as tw:
+        for name, value in (("left", 11), ("right", 22)):
+            tw.write(np.full((8, 8), value, dtype=np.uint8), metadata={"Name": name})
+    csv_path = tmp_path / "scenes.csv"
+    kwargs = dict(out_dir=out_dir, output_format="tiff", all_scenes=True, results_csv_path=csv_path)
+    assert batch.run_batch_folder(in_dir, fn=_measure_twice, **kwargs)["succeeded"] == 2
+    (out_dir / "multi_scene0.tif").unlink()
+    result = batch.run_batch_folder(in_dir, fn=lambda imp: {"value": 77}, resume=True, **kwargs)
+    assert [e["status"] for e in result["files"]] == ["ok", "skipped"]
+    assert [(r["scene"], r["value"]) for r in _read_rows(csv_path)] == [
+        ("0", "77"), ("1", "22"), ("1", "42"),
+    ]
+
+
+def test_parallel_fail_fast_collects_already_committed_outputs(tmp_path, monkeypatch):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif", "c.tif"))
+    (in_dir / "a.tif").write_bytes(b"invalid")
+    csv_path = tmp_path / "measurements.csv"
+    csv_path.write_text(
+        "file,row_index,value\na.tif,0,old\nb.tif,0,stale\nc.tif,0,pending\n", encoding="utf-8"
+    )
+
+    # Control scheduling without sleeps. One task fails, one is already running,
+    # and the last task must still be cancellable when the failure is delivered.
+    class ControlledPool:
+        def __init__(self):
+            self.tasks = []
+
+        def submit(self, worker, task):
+            future = Future()
+            if len(self.tasks) < 2:
+                future.set_running_or_notify_cancel()
+            if not self.tasks:
+                future.set_result(worker(task))
+            self.tasks.append((future, worker, task))
+            return future
+
+        def shutdown(self, **kwargs):
+            future, worker, task = self.tasks[1]
+            if not future.done():
+                future.set_result(worker(task))
+
+    pool = ControlledPool()
+    monkeypatch.setattr(batch.concurrent.futures, "ProcessPoolExecutor", lambda **kwargs: pool)
+    monkeypatch.setattr(batch, "_WORKER_EXT_INSTALLED", False)
+    result = batch.run_batch_folder(
+        in_dir, out_dir=out_dir, output_format="tiff", workers=2, continue_on_error=False,
+        fn=_measure_twice, results_csv_path=csv_path, resume=True,
+    )
+    assert result["failed"] == result["succeeded"] == 1
+    assert (out_dir / "b.tif").is_file()
+    assert pool.tasks[2][0].cancelled()
+    assert [(r["file"], r["value"]) for r in _read_rows(csv_path)] == [
+        ("a.tif", "old"), ("b.tif", "11"), ("b.tif", "42"), ("c.tif", "pending"),
+    ]
+
+
+def test_failed_csv_replace_preserves_prior_file(tmp_path, monkeypatch):
+    path = tmp_path / "results.csv"
+    path.write_bytes(b"file,rel_path,row_index\na.tif,a.tif,0\n")
+    before = path.read_bytes()
+
+    def fail_replace(src, dst):
+        assert pathlib.Path(src).parent == path.parent and dst == path
+        assert pathlib.Path(src).read_bytes().endswith(b"b.tif,b.tif,0\n")
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError, match="replace failed"):
+        batch._write_results_csv(path, [{"file": "b.tif", "rel_path": "b.tif", "row_index": 0}])
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
 @pytest.mark.parametrize("resume", [False, True])
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_batch_plan_rejects_tif_tiff_output_collisions(tmp_path, resume, dry_run):
@@ -590,6 +756,33 @@ def test_resume_reruns_zero_byte_and_empty_dir_outputs(tmp_path):
     assert int(api.to_numpy(api.open_image(out_dir / "c.tif"))[0, 0]) == 99
 
 
+@pytest.mark.parametrize("relative", ["notes.txt", "0/notes.txt", "0/c/notes.txt"])
+def test_resume_refuses_rootless_zarr_with_unrelated_files(tmp_path, relative):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    store = out_dir / "a.ome.zarr"
+    _make_store(store, 3)
+    (store / "zarr.json").unlink()
+    notes = store / relative
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_bytes(b"keep")
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="ome-zarr", resume=True)
+    assert summary["failed"] == 1
+    assert notes.read_bytes() == b"keep" and not (store / "zarr.json").exists()
+
+
+def test_batch_file_export_refuses_nonempty_directory(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    target = out_dir / "a.tif"
+    target.mkdir(parents=True)
+    (target / "notes.txt").write_bytes(b"keep")
+    result = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff", resume=True)
+    assert result["failed"] == 1
+    assert (target / "notes.txt").read_bytes() == b"keep"
+    assert list(out_dir.iterdir()) == [target]
+
+
 @pytest.mark.parametrize("fmt", ["tiff", "png"])
 def test_export_that_writes_nothing_is_a_failure_not_a_success(tmp_path, monkeypatch, fmt):
     in_dir = tmp_path / "in"
@@ -613,7 +806,33 @@ def test_export_silent_failure_cannot_pass_on_stale_existing_file(tmp_path, monk
 
     summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff")
     assert summary["succeeded"] == 0 and summary["failed"] == 1
-    assert not (out_dir / "a.tif").exists()
+    assert int(tifffile.imread(out_dir / "a.tif")[0, 0]) == 99
+    assert list(out_dir.iterdir()) == [out_dir / "a.tif"]
+
+
+@pytest.mark.parametrize(("fmt", "suffix"), [("tiff", ".tif"), ("ome-tiff", ".ome.tif"), ("png", ".png")])
+def test_truncated_export_preserves_prior_file(tmp_path, monkeypatch, fmt, suffix):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    kwargs = dict(out_dir=out_dir, output_format=fmt)
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
+    target = out_dir / ("a" + suffix)
+    before = target.read_bytes()
+
+    def truncate(imp, *args):
+        staged = pathlib.Path(args[-1])
+        assert staged != target and staged.parent == out_dir and staged.name.endswith(suffix)
+        staged.write_bytes(before[:16])
+
+    monkeypatch.setattr(api, "save_ome_tiff", truncate)
+    monkeypatch.setattr(IJ, "save_as", truncate)
+    summary = batch.run_batch_folder(in_dir, **kwargs)
+    assert summary["succeeded"] == 0 and summary["failed"] == 1
+    assert "no complete output" in summary["files"][0]["error"]
+    assert target.read_bytes() == before
+    assert list(out_dir.iterdir()) == [target]
+    target.write_bytes(b"junk")
+    assert not batch._target_is_complete(target)
 
 
 def test_batch_qc_items_are_bounded_compact_previews(tmp_path, monkeypatch):
@@ -705,3 +924,4 @@ def test_export_reports_ij_abort_state(tmp_path, monkeypatch):
     summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="png")
     assert summary["succeeded"] == 0 and summary["failed"] == 1
     assert "aborted" in summary["files"][0]["error"]
+    assert not list(out_dir.iterdir())
