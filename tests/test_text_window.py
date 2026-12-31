@@ -1912,10 +1912,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1801 -> 1749 (batch/tiers-1-3): -52 (`M1C` deleted `ext/scripting.py` duplicate `Shim*` classes whose `by-name` collisions had widened B38 by 52 methods `1213/1744 -> 1161/1796`, restoring those 52 methods `refuses -> built`; `1217/1749/10` over `2976` methods).
     # 1749 -> 1752 (batch/p0-core-p1-ram-transpiler): +3 (`StackWindow.image_changed`, `StackWindow.wheelEvent`, `StackWindow._key_pressed` added in `ui/stack_window.py`; `0` removed, `0` changed; `1217/1752/10` over `2979` methods).
     # 1752 -> 1753 (batch/wave2-improvements, Track 3): +1 (`RoiManager._record_add` added in `ij1/roi_manager.py`; `0` removed, `0` changed; `1218/1753/10` over `2981` methods).
+    # 1753 -> 1755 (batch/fq26-wave2, fq26-w2-5): +2 (`Interpreter._check_loop_escape` and `Interpreter._enter_loop_body` added in `ij1/interpreter.py` for deterministic R3-16 Escape polling; `0` removed, `0` changed; `1219/1755/10` over `2984` methods).
     # The call-graph population grew 2967 -> 2973 because waves 1-3 transcribed new
     # methods — `Roi.set_group`, `Plot.make_high_resolution`/`set_scale` among them — and
     # every one of the six arrived keyed on an ij1 `(class, method)` this census can see.
-    assert census["refuses"] == 1753, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 1755, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
