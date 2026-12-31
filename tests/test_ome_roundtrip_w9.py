@@ -245,3 +245,56 @@ def test_channel_name_precedence(tmp_path: Path, explicit, prop, expected):
     api.save_ome_tiff(imp, path, channel_names=explicit)
     with tifffile.TiffFile(path) as tif:
         assert [ch.get("Name") for ch in _pixels(tif).findall("{*}Channel")] == expected
+
+
+def test_ome_tiff_rgb48_and_unused_ifds(tmp_path: Path):
+    """RGB48 OME-TIFFs (SamplesPerPixel=3) and unused physical IFDs open accurately."""
+    # 1. RGB48 OME-TIFF: 1 physical IFD carrying 3 uint16 samples
+    rgb48 = np.zeros((4, 5, 3), dtype=np.uint16)
+    rgb48[..., 0] = 100
+    rgb48[..., 1] = 200
+    rgb48[..., 2] = 300
+    rgb48_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0" Name="rgb48">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        'SizeX="5" SizeY="4" SizeZ="1" SizeC="3" SizeT="1">'
+        '<Channel ID="Channel:0:0" SamplesPerPixel="3"/>'
+        '<TiffData IFD="0" FirstC="0" FirstZ="0" FirstT="0" PlaneCount="1"/>'
+        '</Pixels></Image></OME>'
+    )
+    rgb48_path = tmp_path / "rgb48.ome.tif"
+    tifffile.imwrite(
+        rgb48_path, rgb48, photometric="rgb", description=rgb48_xml, metadata=None
+    )
+    imp_rgb = api.open_image(rgb48_path)
+    assert imp_rgb.n_channels == 3
+    assert [int(imp_rgb.planes.plane(0, 0, c)[0, 0]) for c in range(3)] == [100, 200, 300]
+
+    # 2. Unused IFD skipped by explicit TiffData (IFD 2 -> C0, IFD 0 -> C1; IFD 1 unused)
+    p0 = np.full((3, 4), 20, dtype=np.uint16)
+    p1 = np.full((3, 4), 999, dtype=np.uint16)
+    p2 = np.full((3, 4), 10, dtype=np.uint16)
+    skip_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0" Name="skip">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        'SizeX="4" SizeY="3" SizeZ="1" SizeC="2" SizeT="1">'
+        '<Channel ID="Channel:0:0" Name="DAPI"/>'
+        '<Channel ID="Channel:0:1" Name="GFP"/>'
+        '<TiffData IFD="2" FirstC="0" FirstZ="0" FirstT="0" PlaneCount="1"/>'
+        '<TiffData IFD="0" FirstC="1" FirstZ="0" FirstT="0" PlaneCount="1"/>'
+        '</Pixels></Image></OME>'
+    )
+    skip_path = tmp_path / "skip_unused.ome.tif"
+    with tifffile.TiffWriter(skip_path) as tw:
+        tw.write(p0, description=skip_xml, metadata=None)
+        tw.write(p1, metadata=None)
+        tw.write(p2, metadata=None)
+    for virtual in (False, True):
+        with closing(api.open_image(skip_path, virtual=virtual)) as imp_s:
+            assert (imp_s.n_frames, imp_s.n_slices, imp_s.n_channels) == (1, 1, 2)
+            assert int(imp_s.planes.plane(0, 0, 0)[0, 0]) == 10
+            assert int(imp_s.planes.plane(0, 0, 1)[0, 0]) == 20

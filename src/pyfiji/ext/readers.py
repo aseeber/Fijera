@@ -637,32 +637,46 @@ def _ome_ifd_indexes(pixels: ET.Element, sizes: dict[str, int]) -> np.ndarray:
     axes = pixels.get("DimensionOrder", "XYCZT").upper()[2:][::-1]
     if sorted(axes) != ["C", "T", "Z"]:
         axes = "TZC"
+def _ome_ifd_indexes(
+    pixels: ET.Element,
+    sizes: dict[str, int],
+    *,
+    n_ifds: int | None = None,
+) -> np.ndarray:
+    """Map physical TIFF IFD indices into canonical `(T, Z, C)` order."""
+    order = (pixels.attrib.get("DimensionOrder") or "XYZCT").upper()
+    axes = [a for a in reversed(order) if a in ("T", "Z", "C")]
+    if len(axes) != 3:
+        axes = ["T", "Z", "C"]
     shape = tuple(sizes[axis] for axis in axes)
     total = math.prod(shape)
+    n_pages = total if n_ifds is None else int(n_ifds)
     runs = sorted(
         (el for el in pixels if _local_tag(el.tag) == "TiffData"),
         key=lambda el: int(el.get("IFD", "0")),
     )
     # Expand runs in DimensionOrder (fastest axis last in a C-order array).
-    # A missing count spans the remaining pages up to the next explicit IFD.
+    # A missing count spans up to the next explicit IFD or end of the file.
     if not runs:
-        ifds = np.arange(total)
+        if total > n_pages:
+            raise ValueError("OME plane count exceeds available TIFF pages")
+        ifds = np.arange(total, dtype=np.intp)
     else:
         ifds = np.full(total, -1, dtype=np.intp)
-        next_ifd = 0
         for i, run in enumerate(runs):
             ifd = int(run.get("IFD", "0"))
             first = tuple(int(run.get(f"First{axis}", "0")) for axis in axes)
             start = int(np.ravel_multi_index(first, shape))
-            end = int(runs[i + 1].get("IFD", "0")) if i + 1 < len(runs) else total
-            count = int(run.get("PlaneCount", str(min(end - ifd, total - start))))
-            if ifd != next_ifd or count < 0 or ifd + count > total or start + count > total:
+            end = int(runs[i + 1].get("IFD", "0")) if i + 1 < len(runs) else n_pages
+            default_count = min(max(0, end - ifd), total - start)
+            count = int(run.get("PlaneCount", str(default_count)))
+            if ifd < 0 or count < 0 or ifd + count > n_pages or start + count > total:
                 raise ValueError("OME TiffData runs do not match the TIFF page range")
             if np.any(ifds[start : start + count] != -1):
                 raise ValueError("OME TiffData assigns multiple IFDs to the same plane")
-            next_ifd = ifd + count
-            ifds[start : start + count] = np.arange(ifd, next_ifd)
-        if next_ifd != total:
+            if count:
+                ifds[start : start + count] = np.arange(ifd, ifd + count, dtype=np.intp)
+        if np.any(ifds == -1):
             raise ValueError("OME TiffData does not cover all planes")
     return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
 
@@ -702,14 +716,16 @@ def enrich_ome_tiff(
 
     attrib = pixels.attrib
     channel_elems = [child for child in pixels if _local_tag(child.tag) == "Channel"]
+    has_tiffdata = any(_local_tag(el.tag) == "TiffData" for el in pixels)
 
-    # 1. Hyperstack dimensions & DimensionOrder (only when product matches stack size).
+    # 1. Hyperstack dimensions & DimensionOrder (only when planes cover logical T*Z*C).
     size_c = _parse_positive_int(attrib.get("SizeC"), 1)
     size_z = _parse_positive_int(attrib.get("SizeZ"), 1)
     size_t = _parse_positive_int(attrib.get("SizeT"), 1)
+    spps = [_parse_positive_int(ch.attrib.get("SamplesPerPixel"), 1) for ch in channel_elems]
     eff_c = size_c
+    rgb48_spp = 1
     if imp.image_type == COLOR_RGB:
-        spps = [_parse_positive_int(ch.attrib.get("SamplesPerPixel"), 1) for ch in channel_elems]
         if channel_elems and sum(spps) == size_c and any(s > 1 for s in spps):
             eff_c = len(channel_elems)
         elif size_c * size_z * size_t != imp.stack_size():
@@ -717,18 +733,62 @@ def enrich_ome_tiff(
                 eff_c = size_c // 3
             elif size_c % 4 == 0 and (size_c // 4) * size_z * size_t == imp.stack_size():
                 eff_c = size_c // 4
+    elif (
+        channel_elems
+        and sum(spps) == size_c
+        and any(s > 1 for s in spps)
+        and len(set(spps)) == 1
+    ):
+        # Multi-sample GRAY16 (e.g. RGB48) was already expanded to `spp` planes per IFD.
+        rgb48_spp = spps[0]
     total = eff_c * size_z * size_t
-    if imp.stack_size() > 1 and total == imp.stack_size():
-        indexes = _ome_ifd_indexes(pixels, {"T": size_t, "Z": size_z, "C": eff_c})
-        # Resize channel LUTs before replacing the backing planes.
-        if (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
-            imp.set_dimensions(eff_c, size_z, size_t)
-        if not np.array_equal(indexes, np.arange(total)):
-            if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
-                imp.planes.set_indexes(indexes.tolist())
+    n_stack = imp.stack_size()
+    can_map = (
+        (n_stack > 1 or has_tiffdata)
+        and total > 0
+        and (n_stack == total or (has_tiffdata and n_stack > total))
+    )
+    if can_map:
+        if rgb48_spp > 1 and n_stack % rgb48_spp == 0:
+            phys_c = len(channel_elems)
+            phys_idx = _ome_ifd_indexes(
+                pixels,
+                {"T": size_t, "Z": size_z, "C": phys_c},
+                n_ifds=n_stack // rgb48_spp,
+            )
+            indexes = np.array(
+                [int(k) * rgb48_spp + s for k in phys_idx for s in range(rgb48_spp)],
+                dtype=np.intp,
+            )
+        else:
+            indexes = _ome_ifd_indexes(
+                pixels, {"T": size_t, "Z": size_z, "C": eff_c}, n_ifds=n_stack
+            )
+        if n_stack != total or not np.array_equal(indexes, np.arange(total)):
+            if imp.planes.is_virtual():
+                if hasattr(imp.planes, "_page_indices"):
+                    old_pages = imp.planes._page_indices
+                    imp.planes._page_indices = [old_pages[int(i)] for i in indexes]
+                    if hasattr(imp.planes, "_slice_labels") and len(imp.planes._slice_labels) == len(old_pages):
+                        imp.planes._slice_labels = [imp.planes._slice_labels[int(i)] for i in indexes]
+                    imp.planes.n_slices = total
+                    imp.planes.n_images = total
+                    imp.planes._dims = (size_t, size_z, eff_c)
+                    if hasattr(imp.planes, "set_indexes"):
+                        imp.planes.set_indexes(None)
+                    imp.set_dimensions(eff_c, size_z, size_t)
+                elif hasattr(imp.planes, "set_indexes") and n_stack == total:
+                    if (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
+                        imp.set_dimensions(eff_c, size_z, size_t)
+                    imp.planes.set_indexes(indexes.tolist())
             else:
-                flat = imp.planes.array.reshape(total, imp.height, imp.width)
-                imp.planes = ArrayPlanes(flat[indexes].reshape(imp.planes.shape))
+                flat = imp.planes.array.reshape(n_stack, imp.height, imp.width)
+                imp.planes = ArrayPlanes(
+                    flat[indexes].reshape(size_t, size_z, eff_c, imp.height, imp.width)
+                )
+                imp.set_dimensions(eff_c, size_z, size_t)
+        elif (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
+            imp.set_dimensions(eff_c, size_z, size_t)
         if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
             imp.open_as_hyperstack = True
 
@@ -740,7 +800,7 @@ def enrich_ome_tiff(
     y_unit_raw = attrib.get("PhysicalSizeYUnit")
     z_unit_raw = attrib.get("PhysicalSizeZUnit")
 
-    cal = imp.calibration
+    cal = imp.get_local_calibration()
     if px is not None or py is not None or pz is not None:
         x_unit = _normalize_unit(x_unit_raw or y_unit_raw or z_unit_raw or "µm")
         if px is not None:
@@ -5039,7 +5099,7 @@ def _zarr_store_name(path_or_url: pathlib.Path | str) -> str:
 
 def _apply_ngff_metadata(imp: ImagePlus, meta: _NgffMeta) -> None:
     """Use the same axis units, pixel origins and channel names for eager and lazy images."""
-    cal = imp.calibration
+    cal = imp.get_local_calibration()
     if meta.pixel_sizes is not None:
         px, py, pz = meta.pixel_sizes
         cal.pixel_width = px or 1.0

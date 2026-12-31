@@ -2285,6 +2285,7 @@ def merge_channels(
     if first_src is not None:
         _clone_calibration(first_src, dst)
         _copy_non_channel_props(first_src, dst)
+    _merge_ome_metadata(source_imps, dst)
 
     dst = wrap_composite(dst, mode=cm_mode, channels=n_c)
     if n_c > 1 and (dst.n_slices > 1 or dst.n_frames > 1):
@@ -2418,6 +2419,53 @@ def _resolve_axis_indices(
             )
         indices.append(idx)
     return indices, 1, None
+
+
+def _merge_ome_metadata(
+    source_imps: Sequence[ImagePlus | None],
+    dst: ImagePlus,
+) -> None:
+    """Combine per-channel `OME.Channels` and `OME.Planes` metadata across merged sources."""
+    for prop_getter in (lambda im: im.props, lambda im: im.get_properties()):
+        dst_props = prop_getter(dst)
+        if dst_props is None:
+            continue
+        dst_props.pop("OME.Channels", None)
+        dst_props.pop("OME.Planes", None)
+
+        merged_channels: list[dict[str, Any]] = []
+        any_channels = False
+        merged_planes: list[dict[str, Any]] = []
+        any_planes = False
+
+        for c_idx, src in enumerate(source_imps):
+            src_props = prop_getter(src) if src is not None else None
+            ch_entry: dict[str, Any] = {}
+            if src_props and isinstance(src_props.get("OME.Channels"), str):
+                try:
+                    recs = json.loads(src_props["OME.Channels"])
+                except (ValueError, RecursionError):
+                    recs = None
+                if isinstance(recs, list) and recs and isinstance(recs[0], dict):
+                    ch_entry = dict(recs[0])
+                    any_channels = True
+            merged_channels.append(ch_entry)
+
+            if src_props and isinstance(src_props.get("OME.Planes"), str):
+                try:
+                    precs = json.loads(src_props["OME.Planes"])
+                except (ValueError, RecursionError):
+                    precs = None
+                if isinstance(precs, list):
+                    for rec in precs:
+                        if isinstance(rec, dict):
+                            merged_planes.append({**rec, "TheC": c_idx})
+                            any_planes = True
+
+        if any_channels:
+            dst_props["OME.Channels"] = json.dumps(merged_channels, ensure_ascii=False)
+        if any_planes:
+            dst_props["OME.Planes"] = json.dumps(merged_planes, ensure_ascii=False)
 
 
 def _slice_ome_metadata(

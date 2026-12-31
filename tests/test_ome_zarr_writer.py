@@ -863,3 +863,43 @@ def test_api_facade_and_display_free_imports() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
+def test_ome_zarr_origin_preserved_under_active_global_calibration(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Global calibration must not swallow local spatial origins on eager or virtual Zarr reads."""
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    cal = Calibration()
+    cal.pixel_width = 0.5
+    cal.pixel_height = 0.25
+    cal.x_origin = 10.0
+    cal.y_origin = 20.0
+    cal.set_unit("µm")
+    imp = api.from_numpy(np.arange(16, dtype=np.uint16).reshape(4, 4), calibration=cal)
+    out = tmp_path / "global_cal_origin.ome.zarr"
+    zarr_writer.save_ome_zarr(imp, out, zarr_format=3)
+
+    gcal = Calibration()
+    gcal.pixel_width = 9.0
+    gcal.pixel_height = 9.0
+    ImagePlus.set_global_calibration(gcal)
+    try:
+        for virtual in (False, True):
+            opened = api.open_image(out, virtual=virtual)
+            try:
+                loc = opened.get_local_calibration()
+                assert loc.pixel_width == pytest.approx(0.5)
+                assert loc.pixel_height == pytest.approx(0.25)
+                assert loc.x_origin == pytest.approx(10.0)
+                assert loc.y_origin == pytest.approx(20.0)
+                assert loc.get_x(0) == pytest.approx(-5.0)
+                assert loc.get_y(0) == pytest.approx(-5.0)
+            finally:
+                if hasattr(opened, "close"):
+                    opened.close()
+    finally:
+        ImagePlus.set_global_calibration(None)

@@ -566,3 +566,26 @@ def test_project_rgb_and_lf_bytes() -> None:
 
     for rel in ("src/pyfiji/ext/volumes.py", "tests/test_hyperstack_ops_contract.py"):
         assert b"\r\n" not in (REPO_ROOT / rel).read_bytes(), f"CRLF bytes found in {rel}"
+
+
+def test_split_then_merge_channels_preserves_ome_channels_and_planes() -> None:
+    """split_channels -> merge_channels must retain fluorophores and plane timestamps for all channels."""
+    import json
+
+    arr = np.stack(
+        [np.full((4, 4), 10, dtype=np.uint16), np.full((4, 4), 20, dtype=np.uint16)],
+        axis=0,
+    )
+    imp = volumes.numpy_to_image_axes(arr, axes="CYX")
+    imp.set_prop("OME.ChannelNames", "DAPI\nGFP")
+    imp.set_prop("OME.Channels", json.dumps([{"Fluor": "DAPI"}, {"Fluor": "EGFP"}]))
+    imp.set_prop(
+        "OME.Planes",
+        json.dumps([{"TheC": 0, "TheZ": 0, "TheT": 0, "DeltaT": 0.0}, {"TheC": 1, "TheZ": 0, "TheT": 0, "DeltaT": 0.26}]),
+    )
+    parts = volumes.split_channels(imp)
+    merged = volumes.merge_channels(parts)
+    ch_meta = json.loads(merged.get_prop("OME.Channels"))
+    pl_meta = json.loads(merged.get_prop("OME.Planes"))
+    assert [c.get("Fluor") for c in ch_meta] == ["DAPI", "EGFP"]
+    assert {(p["TheC"], p["DeltaT"]) for p in pl_meta} == {(0, 0.0), (1, 0.26)}
