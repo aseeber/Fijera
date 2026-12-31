@@ -698,6 +698,49 @@ def test_resume_checks_measurements_including_zero_row_commits(tmp_path):
     assert batch.run_batch_folder(in_dir, resume=True, **kwargs)["succeeded"] == 1
 
 
+def test_image_only_export_does_not_commit_stale_csv_on_resume(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    source = _write_sample_tiff(in_dir / "a.tif", np.full((6, 6), 11, dtype=np.uint8))
+    csv_path = tmp_path / "results.csv"
+    measure = dict(results_csv_path=csv_path, fn=_measure_twice)
+    export = dict(out_dir=out_dir, output_format="tiff")
+    assert batch.run_batch_folder(in_dir, **measure)["succeeded"] == 1
+    assert _read_rows(csv_path)[0]["value"] == "11"
+    _write_sample_tiff(source, np.full((6, 6), 55, dtype=np.uint8))
+    assert batch.run_batch_folder(in_dir, **export)["succeeded"] == 1
+    image = out_dir / "a.tif"
+    assert tifffile.imread(image)[0, 0] == 55
+    # Even a later touch of the stale CSV cannot establish a commit.
+    csv_path.touch()
+    state = out_dir / ".fijera-batch-state.json"
+    assert json.loads(state.read_text(encoding="utf-8"))["outputs"]["a.tif"]["results_committed"] is False
+    assert batch.run_batch_folder(in_dir, resume=True, **measure, **export)["succeeded"] == 1
+    assert _read_rows(csv_path)[0]["value"] == "55"
+    assert json.loads(state.read_text(encoding="utf-8"))["outputs"]["a.tif"]["results_committed"] is True
+    assert batch.run_batch_folder(in_dir, resume=True, **export)["skipped"] == 1
+    assert batch.run_batch_folder(in_dir, resume=True, **measure, **export)["skipped"] == 1
+    other = tmp_path / "other.csv"
+    other.write_bytes(csv_path.read_bytes())
+    retry = batch.run_batch_folder(in_dir, resume=True, results_csv_path=other, fn=_measure_twice, **export)
+    assert retry["succeeded"] == 1
+
+
+def test_resume_reruns_legacy_image_newer_than_csv(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    _two_tifs(out_dir, ("a.tif",))
+    csv_path = tmp_path / "results.csv"
+    csv_path.write_bytes(b"file,rel_path,row_index,value\na.tif,a.tif,0,11\n")
+    os.utime(csv_path, (1_000_000_000, 1_000_000_000))
+    summary = batch.run_batch_folder(
+        in_dir, resume=True, out_dir=out_dir, output_format="tiff",
+        fn=_measure_twice, results_csv_path=csv_path,
+    )
+    assert summary["succeeded"] == 1
+    assert _read_rows(csv_path)[0]["value"] == "10"
+
+
 @pytest.mark.parametrize("fail_csv", [False, True])
 def test_parallel_fail_fast_collects_already_committed_outputs(tmp_path, monkeypatch, fail_csv):
     in_dir, out_dir = tmp_path / "in", tmp_path / "out"
@@ -859,6 +902,66 @@ def test_report_hard_link_to_input_is_rejected(tmp_path):
     assert report.read_bytes() == before
 
 
+@pytest.mark.parametrize(("source", "name", "code"), [
+    ("macro_path", "measure.ijm", b'run("Measure");'),
+    ("script_path", "run.py", b"pass"),
+])
+@pytest.mark.parametrize("alias", [
+    "results_csv_path", "report_path", "qc_report_path", "methods_path", "quarep_report_path",
+    "linked_report", "linked_image",
+])
+def test_batch_protects_program_files_before_execution(tmp_path, source, name, code, alias):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif"))
+    program = tmp_path / name
+    program.write_bytes(code)
+    options = {source: program}
+    if alias == "linked_image":
+        out_dir.mkdir()
+        (out_dir / "a.tif").hardlink_to(program)
+        options.update(out_dir=out_dir, output_format="tiff")
+    elif alias == "linked_report":
+        report = tmp_path / "report.json"
+        report.hardlink_to(program)
+        options["report_path"] = report
+    else:
+        options[alias] = program
+
+    with pytest.raises(ValueError, match=r"aliases|overwrite"):
+        batch.run_batch_folder(in_dir, limit=1, fn=lambda imp: pytest.fail("ran item"), **options)
+    assert program.read_bytes() == code
+    assert not (out_dir / ".fijera-batch-state.json").exists()
+
+
+@pytest.mark.parametrize(("name", "marker"), [
+    ("image.ome.zarr", ".zgroup"), ("image.zarr", "zarr.json"),
+    ("array", ".zarray"), ("incomplete.zarr", None),
+])
+@pytest.mark.parametrize("nested", [False, True])
+def test_batch_cannot_use_input_store_as_output_directory(tmp_path, name, marker, nested):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    store = in_dir / name
+    store.mkdir()
+    if marker:
+        (store / marker).write_bytes(b'{"zarr_format":2}')
+    before = {p: p.read_bytes() for p in store.iterdir()}
+    with pytest.raises(ValueError, match="input"):
+        batch.run_batch_folder(
+            in_dir, pattern="*.tif,*.zarr", out_dir=store / "new" if nested else store,
+            output_format="tiff", results_csv_path=store / ".zgroup",
+            fn=lambda imp: pytest.fail("ran item"),
+        )
+    assert {p: p.read_bytes() for p in store.iterdir()} == before
+
+
+def test_batch_cannot_prune_input_file_as_output_directory(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    with pytest.raises(ValueError, match="input"):
+        batch.run_batch_folder(in_dir, out_dir=in_dir / "a.tif", output_format="tiff", dry_run=True)
+
+
 def test_discover_files_skips_out_dir_nested_in_input_and_zarr_internals(tmp_path):
     in_dir = tmp_path / "in"
     _two_tifs(in_dir, ("a.tif",))
@@ -971,7 +1074,7 @@ def test_batch_file_export_refuses_nonempty_directory(tmp_path):
     result = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff", resume=True)
     assert result["failed"] == 1
     assert (target / "notes.txt").read_bytes() == b"keep"
-    assert list(out_dir.iterdir()) == [target]
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
 
 
 @pytest.mark.parametrize("fmt", ["tiff", "png"])
@@ -998,7 +1101,7 @@ def test_export_silent_failure_cannot_pass_on_stale_existing_file(tmp_path, monk
     summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff")
     assert summary["succeeded"] == 0 and summary["failed"] == 1
     assert int(tifffile.imread(out_dir / "a.tif")[0, 0]) == 99
-    assert list(out_dir.iterdir()) == [out_dir / "a.tif"]
+    assert set(out_dir.iterdir()) == {out_dir / "a.tif", out_dir / ".fijera-batch-state.json"}
 
 
 @pytest.mark.parametrize(("fmt", "suffix"), [("tiff", ".tif"), ("ome-tiff", ".ome.tif"), ("png", ".png")])
@@ -1021,7 +1124,7 @@ def test_truncated_export_preserves_prior_file(tmp_path, monkeypatch, fmt, suffi
     assert summary["succeeded"] == 0 and summary["failed"] == 1
     assert "no complete output" in summary["files"][0]["error"]
     assert target.read_bytes() == before
-    assert list(out_dir.iterdir()) == [target]
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
     target.write_bytes(b"junk")
     assert not batch._target_is_complete(target)
 
@@ -1064,36 +1167,103 @@ def test_truncation_after_readable_first_plane_preserves_prior_export(tmp_path, 
     assert header_checks == [True], (len(before), len(damaged))
     assert summary["failed"] == 1 and error in summary["files"][0]["error"]
     assert target.read_bytes() == before
-    assert list(out_dir.iterdir()) == [target]
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
 
 
-def test_wrong_ome_dimensions_preserve_prior_export(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("fmt", "suffix"), [("tiff", ".tif"), ("ome-tiff", ".ome.tif")])
+def test_wrong_tiff_dtype_preserves_prior_stack(tmp_path, monkeypatch, fmt, suffix):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    stack = np.full((2, 6, 8), 999, dtype=np.uint16)
+    _write_sample_tiff(in_dir / "a.tif", stack)
+    kwargs = dict(out_dir=out_dir, output_format=fmt)
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
+    target = out_dir / ("a" + suffix)
+    before = target.read_bytes()
+
+    def wrong_dtype(imp, *args):
+        tifffile.imwrite(args[-1], stack.astype(np.uint8), photometric="minisblack", metadata={"axes": "ZYX"})
+
+    monkeypatch.setattr(IJ, "save_as", wrong_dtype)
+    monkeypatch.setattr(api, "save_ome_tiff", wrong_dtype)
+    result = batch.run_batch_folder(in_dir, **kwargs)
+    assert result["failed"] == 1 and "uint16" in result["files"][0]["error"]
+    assert target.read_bytes() == before
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
+
+
+@pytest.mark.parametrize(("original", "replacement", "error"), [
+    (b'SizeT="1"', b'SizeT="2"', "SizeT"),
+    (b'Type="uint8"', b'Type="int16"', "Type"),
+    (b'IFD="0"', b'IFD="9"', "TiffData"),
+    (b'PlaneCount="1"', b'FirstZ="1"    ', "TiffData"),
+    (b'PlaneCount="1"', b'FirstC="1"    ', "TiffData"),
+    (b'PlaneCount="1"', b'FirstT="1"    ', "TiffData"),
+])
+def test_wrong_ome_metadata_preserves_prior_export(tmp_path, monkeypatch, original, replacement, error):
     in_dir, out_dir = tmp_path / "in", tmp_path / "out"
     _two_tifs(in_dir, ("a.tif",))
     kwargs = dict(out_dir=out_dir, output_format="ome-tiff")
     assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
     target = out_dir / "a.ome.tif"
     before = target.read_bytes()
-    damaged = before.replace(b'SizeT="1"', b'SizeT="2"')
-    assert damaged != before
+    damaged = before.replace(original, replacement)
+    assert damaged != before and len(damaged) == len(before)
     monkeypatch.setattr(api, "save_ome_tiff", lambda imp, path: path.write_bytes(damaged))
     summary = batch.run_batch_folder(in_dir, **kwargs)
-    assert summary["failed"] == 1 and "SizeT" in summary["files"][0]["error"]
+    assert summary["failed"] == 1 and error in summary["files"][0]["error"]
     assert target.read_bytes() == before
-    assert list(out_dir.iterdir()) == [target]
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
+
+
+@pytest.mark.parametrize("runs", [
+    '<TiffData IFD="0"/><TiffData IFD="0" FirstZ="1"/>',
+    '<TiffData IFD="0"/><TiffData IFD="1"/>',
+    '<TiffData IFD="0" PlaneCount="2"/><TiffData IFD="2" PlaneCount="0"/>',
+])
+def test_invalid_ome_plane_mapping_preserves_prior_export(tmp_path, monkeypatch, runs):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    _write_sample_tiff(in_dir / "a.tif", np.full((2, 6, 8), 42, dtype=np.uint16))
+    kwargs = dict(out_dir=out_dir, output_format="ome-tiff")
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
+    target = out_dir / "a.ome.tif"
+    before = target.read_bytes()
+    xml = tifffile.tiffcomment(target)
+    damaged = xml.replace('<TiffData IFD="0" PlaneCount="2"/>', runs)
+    assert damaged != xml
+
+    def invalid_mapping(imp, path):
+        path.write_bytes(before)
+        tifffile.tiffcomment(path, damaged)
+
+    monkeypatch.setattr(api, "save_ome_tiff", invalid_mapping)
+    summary = batch.run_batch_folder(in_dir, **kwargs)
+    assert summary["failed"] == 1 and "TiffData" in summary["files"][0]["error"]
+    assert target.read_bytes() == before
 
 
 @pytest.mark.parametrize("fmt", ["tiff", "ome-tiff"])
-@pytest.mark.parametrize("rgb", [False, True])
-def test_staged_verification_accepts_hyperstacks_and_rgb(tmp_path, fmt, rgb):
+@pytest.mark.parametrize(("dtype", "rgb"), [(np.uint8, False), (np.float32, False), (np.uint8, True)])
+def test_staged_verification_accepts_hyperstacks_and_rgb(tmp_path, fmt, dtype, rgb):
     in_dir, out_dir = tmp_path / "in", tmp_path / "out"
     _two_tifs(in_dir, ("a.tif",))
     shape = (2, 3, 2, 6, 8, 3) if rgb else (2, 3, 2, 6, 8)
     result = batch.run_batch_folder(
         in_dir, out_dir=out_dir, output_format=fmt,
-        fn=lambda imp: api.from_numpy(np.zeros(shape, dtype=np.uint8), rgb=rgb),
+        fn=lambda imp: api.from_numpy(np.zeros(shape, dtype=dtype), rgb=rgb),
     )
     assert result["succeeded"] == 1, result["files"]
+
+
+def test_staged_verification_accepts_packed_rgb48(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    rgb48 = np.arange(6 * 8 * 3, dtype=np.uint16).reshape(6, 8, 3)
+    tifffile.imwrite(in_dir / "rgb.tif", rgb48, photometric="rgb")
+    result = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff")
+    assert result["succeeded"] == 1, result["files"]
+    assert np.array_equal(tifffile.imread(out_dir / "rgb.tif"), rgb48)
 
 
 @pytest.mark.parametrize("damage", ["size", "idat"])
@@ -1117,7 +1287,66 @@ def test_png_must_decode_at_expected_size(tmp_path, monkeypatch, damage):
     result = batch.run_batch_folder(in_dir, **kwargs)
     assert result["failed"] == 1 and "Invalid staged png" in result["files"][0]["error"]
     assert target.read_bytes() == before
-    assert list(out_dir.iterdir()) == [target]
+    assert set(out_dir.iterdir()) == {target, out_dir / ".fijera-batch-state.json"}
+
+
+@pytest.mark.parametrize(("fmt", "suffix", "damage"), [
+    ("jpeg", ".jpg", "stub"), ("jpeg", ".jpg", "size"),
+    ("nrrd", ".nrrd", "stub"), ("nrrd", ".nrrd", "dtype"),
+    ("nrrd", ".nrrd", "size"), ("nrrd", ".nrrd", "truncated"),
+    ("nifti", ".nii", "truncated"), ("nifti", ".nii.gz", "size"),
+    ("mrc", ".mrc", "truncated"), ("mrc", ".mrc", "size"),
+])
+def test_invalid_staged_conversion_preserves_prior_file(tmp_path, monkeypatch, capsys, fmt, suffix, damage):
+    from PIL import Image
+
+    shape = (6, 8) if fmt == "jpeg" else (2, 6, 8)
+    source = _write_sample_tiff(tmp_path / "a.tif", np.full(shape, 17, dtype=np.uint8))
+    target = tmp_path / ("a" + suffix)
+    args = ["--convert", str(source), "-o", str(target), "--json"]
+    assert entry.main(args) == 0
+    capsys.readouterr()
+    before = target.read_bytes()
+    writer = IJ.save_as if fmt == "jpeg" else getattr(api, "save_" + fmt)
+
+    def invalid_export(imp, *args):
+        path = pathlib.Path(args[-1])
+        if damage == "stub":
+            path.write_bytes(b"\xff\xd8\x00\xff\xd9" if fmt == "jpeg" else b"NRRD0004\n\n")
+        elif damage == "truncated":
+            path.write_bytes(before[:-1])
+        elif fmt == "jpeg":
+            Image.new("L", (6, 8)).save(path)
+        else:
+            wrong = np.zeros(shape, np.uint16) if damage == "dtype" else np.zeros((3, 4, 8), np.uint8)
+            writer(wrong, path)
+
+    if fmt == "jpeg":
+        monkeypatch.setattr(IJ, "save_as", invalid_export)
+    else:
+        monkeypatch.setattr(api, "save_" + fmt, invalid_export)
+    assert entry.main([*args, "--overwrite"]) == 1
+    assert f"Invalid staged {fmt}" in json.loads(capsys.readouterr().out)["error"]
+    assert target.read_bytes() == before
+    assert set(tmp_path.iterdir()) == {source, target}
+
+
+def test_gzip_nrrd_checks_hyperstack_axes_and_payload(tmp_path, monkeypatch, capsys):
+    source = _write_sample_ome_tiff(tmp_path / "a.ome.tif", np.zeros((2, 3, 4, 6, 8), np.float32))
+    target = tmp_path / "a.nrrd"
+    args = ["--convert", str(source), "-o", str(target), "--overwrite", "--json"]
+    writer = api.save_nrrd
+    monkeypatch.setattr(api, "save_nrrd", lambda imp, path: writer(imp, path, encoding="gzip"))
+    assert entry.main(args) == 0
+    capsys.readouterr()
+    before = target.read_bytes()
+    swapped = before.replace(b"time list", b"list time")
+    assert swapped != before
+    for damaged in (swapped, before[:-1]):
+        monkeypatch.setattr(api, "save_nrrd", lambda imp, path, data=damaged: path.write_bytes(data))
+        assert entry.main(args) == 1
+        assert "Invalid staged nrrd" in json.loads(capsys.readouterr().out)["error"]
+        assert target.read_bytes() == before
 
 
 def test_batch_qc_items_are_bounded_compact_previews(tmp_path, monkeypatch):
@@ -1225,4 +1454,6 @@ def test_export_reports_ij_abort_state(tmp_path, monkeypatch):
     summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="png")
     assert summary["succeeded"] == 0 and summary["failed"] == 1
     assert "aborted" in summary["files"][0]["error"]
-    assert not list(out_dir.iterdir())
+    state = out_dir / ".fijera-batch-state.json"
+    assert list(out_dir.iterdir()) == [state]
+    assert json.loads(state.read_text(encoding="utf-8"))["outputs"]["a.png"] is None

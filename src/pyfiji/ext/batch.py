@@ -31,10 +31,10 @@ import numpy as np
 import tifffile
 
 from pyfiji import api, ext
-from pyfiji.ext.readers import _safe_parse_xml
+from pyfiji.ext.readers import _ome_tiff_ifds, _safe_parse_xml
 from pyfiji.ij1 import analyzer, macro
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, DTYPE, GRAY16, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
 from pyfiji.ij1.macro_runner import MACRO_CHARSET, Macro_Runner
 from pyfiji.ij1.window_manager import WindowManager
@@ -311,20 +311,73 @@ def _staged_file(target: pathlib.Path, suffix: str) -> Iterator[pathlib.Path]:
         staged.unlink(missing_ok=True)
 
 
+def _verify_payload_size(stream: Any, expected: int) -> None:
+    """Read through EOF, including gzip checksums, without allocating a second volume."""
+    remaining = expected
+    while remaining > 0:
+        block = stream.read(min(remaining, 1024 * 1024))
+        if not block:
+            raise ValueError(f"Truncated pixel payload, expected {expected} bytes")
+        remaining -= len(block)
+    if stream.read(1):
+        raise ValueError(f"Pixel payload exceeds {expected} bytes")
+
+
+def _verify_staged_volume(staged: pathlib.Path, imp: ImagePlus, fmt: str, dtype: np.dtype) -> None:
+    from pyfiji.ext.readers import _parse_mrc_header, _parse_nifti_header, _parse_nrrd_header
+
+    expected: tuple[int, ...] = (imp.width, imp.height, imp.n_slices, imp.n_frames, imp.n_channels)
+    actual: tuple[int, ...]
+    with gzip.open(staged, "rb") if staged.suffix == ".gz" else staged.open("rb") as fh:
+        if fmt == "nrrd":
+            meta = _parse_nrrd_header(fh, staged.name)
+            if meta["data_file"] or meta["encoding"] not in ("raw", "gzip", "gz"):
+                raise ValueError("Expected an embedded raw or gzip NRRD payload")
+            dims = dict(zip(meta["axes"], meta["np_shape"], strict=True))
+            if len(dims) != meta["ndim"] or not {"X", "Y"} <= dims.keys():
+                raise ValueError("Invalid NRRD axes")
+            actual = tuple(dims.get(axis, 1) for axis in "XYZTCS")
+            expected = (*expected, 3 if imp.image_type == COLOR_RGB else 1)
+        elif fmt == "nifti":
+            meta = _parse_nifti_header(fh.read(348), staged.name)
+            actual = tuple(meta["dims_raw"]) + (1,) * (5 - meta["ndim"])
+            fh.seek(meta["vox_offset"])
+        else:
+            meta = _parse_mrc_header(fh.read(1024), staged.name)
+            actual = (meta["nx"], meta["ny"], meta["nz"])
+            # The MRC writer stores a time series as sections and promotes uint8 to mode 6.
+            expected = (imp.width, imp.height, imp.stack_size())
+            if dtype == np.uint8:
+                dtype = np.dtype(np.uint16)
+            fh.seek(meta["nsymbt"], os.SEEK_CUR)
+        if actual != expected or meta["dtype"].newbyteorder("=") != dtype:
+            raise ValueError(f"Volume is {actual} {meta['dtype']}, expected {expected} {dtype}")
+        size = math.prod(expected) * dtype.itemsize
+        if fmt == "nrrd" and meta["encoding"] in ("gzip", "gz"):
+            with gzip.GzipFile(fileobj=fh, mode="rb") as payload:
+                _verify_payload_size(payload, size)
+        else:
+            _verify_payload_size(fh, size)
+
+
 def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> None:
     """Check the writer's payload against the image before publishing it."""
-    if fmt == "png":
+    if fmt in ("png", "jpeg"):
         from PIL import Image
 
         with Image.open(staged) as image:
             image.load()
-            if image.size != (imp.width, imp.height):
-                raise ValueError(f"PNG size {image.size} does not match {(imp.width, imp.height)}")
-        return
-    if fmt not in ("tiff", "ome-tiff"):
+            if image.format != fmt.upper() or image.size != (imp.width, imp.height):
+                raise ValueError(f"Expected {fmt.upper()} size {(imp.width, imp.height)}, got {image.format} {image.size}")
         return
 
     rgb = imp.image_type == COLOR_RGB
+    dtype = np.dtype(np.uint8 if rgb else DTYPE[imp.image_type])
+    if fmt in ("nrrd", "nifti", "mrc"):
+        _verify_staged_volume(staged, imp, fmt, dtype)
+        return
+    if fmt not in ("tiff", "ome-tiff"):
+        return
     expected = imp.stack_size()
     # IJ's TIFF encoder packs the three labeled 16-bit composite planes into one RGB48 IFD.
     rgb48 = (
@@ -339,9 +392,12 @@ def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> Non
         # still expose a perfectly readable first page or a synthetic ImageJ stack.
         offsets = set()
         for page in tif.pages:
-            actual_shape = page.asarray().shape
-            if actual_shape != shape:
-                raise ValueError(f"TIFF plane {page.index} has shape {actual_shape}, expected {shape}")
+            plane = page.asarray()
+            if plane.shape != shape:
+                raise ValueError(f"TIFF plane {page.index} has shape {plane.shape}, expected {shape}")
+            if plane.dtype != dtype or page.dtype != dtype:
+                raise ValueError(f"TIFF plane {page.index} has dtype {plane.dtype}, expected {dtype}")
+            del plane
             offsets.add(page.offset)
         if len(offsets) != expected:
             raise ValueError(f"TIFF has {len(offsets)} decoded planes, expected {expected}")
@@ -356,6 +412,9 @@ def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> Non
             pixels = root.findall("./{*}Image/{*}Pixels")
             if root.tag.rsplit("}", 1)[-1] != "OME" or len(pixels) != 1:
                 raise ValueError("Expected one OME-XML Image with Pixels metadata")
+            pixel_type = "float" if dtype == np.float32 else dtype.name
+            if pixels[0].get("Type") != pixel_type:
+                raise ValueError(f"OME-XML Type is {pixels[0].get('Type')!r}, expected {pixel_type}")
             # The OME writer flattens packed RGB channels into Z and stores three samples.
             sizes = {
                 "SizeX": imp.width, "SizeY": imp.height, "SizeT": imp.n_frames,
@@ -366,6 +425,17 @@ def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> Non
                 actual = pixels[0].get(key)
                 if actual != str(size):
                     raise ValueError(f"OME-XML {key} is {actual!r}, expected {size}")
+            # Even an empty run must reference a real page. Resolve the remaining
+            # mapping before tifffile can fall back to a generic series.
+            for run in pixels[0].findall("./{*}TiffData"):
+                if not 0 <= int(run.get("IFD", "0")) < len(tif.pages):
+                    raise ValueError("OME TiffData IFD is outside the TIFF page range")
+            ifds = _ome_tiff_ifds(
+                pixels[0], len(tif.pages), packed_rgb=rgb,
+                root_uuid=root.get("UUID"), file_name=staged.name,
+            )
+            if ifds is None or ifds.size != expected:
+                raise ValueError("OME TiffData does not cover the expected planes")
         # Series can contain missing or repeated references even when the IFDs
         # themselves decode. Check coverage without materializing an entire stack.
         for series in tif.series:
@@ -425,7 +495,7 @@ def _export_image_file(
 
 
 def _validate_batch_plan(
-    files: list[pathlib.Path],
+    protected_inputs: list[pathlib.Path],
     resolved_input: pathlib.Path,
     resolved_out: pathlib.Path | None,
     norm_format: str | None,
@@ -434,7 +504,7 @@ def _validate_batch_plan(
     artifacts: Mapping[str, str | os.PathLike[str] | None],
 ) -> list[pathlib.Path | None]:
     """Plan targets once and reject aliases before any output is created."""
-    inputs = {str(fp.resolve()).casefold() for fp in files}
+    inputs = {str(fp.resolve()).casefold() for fp in protected_inputs}
     owners: dict[str, str] = {}
     targets: list[pathlib.Path | None] = []
     for file_path, sc, _sc_name, sc_suffix in work_items:
@@ -444,17 +514,28 @@ def _validate_batch_plan(
         targets.append(target)
         if target is None:
             continue
-        key = str(target.resolve()).casefold()
-        if key in inputs:
+        resolved = target.resolve()
+        key = str(resolved).casefold()
+        if key in inputs or any(str(parent).casefold() in inputs for parent in resolved.parents):
             if key == str(file_path.resolve()).casefold():
                 raise ValueError(f"Output path would overwrite its own input: {file_path}")
             raise ValueError(f"Output path would overwrite another input: {target}")
+        if resolved.is_file() and resolved.stat().st_nlink > 1 and any(
+            resolved.samefile(fp) for fp in protected_inputs
+        ):
+            raise ValueError(f"Output path aliases a batch input: {target}")
         owner_label = f"{file_path}[scene={sc}]" if sc is not None else str(file_path)
         if key in owners:
             raise ValueError(
                 f"Output path collision: {owners[key]} and {owner_label} both map to {target}"
             )
         owners[key] = owner_label
+
+    # Replacing a store also removes any program files kept inside it.
+    if norm_format == "ome-zarr":
+        for fp in protected_inputs:
+            if any(str(parent).casefold() in owners for parent in fp.resolve().parents):
+                raise ValueError(f"Output store would overwrite a batch input: {fp}")
 
     shared_files: dict[tuple[int, int], str] = {}
     for label, path in artifacts.items():
@@ -476,7 +557,7 @@ def _validate_batch_plan(
                 if identity in shared_files:
                     raise ValueError(f"{label} aliases {shared_files[identity]}: {artifact}")
                 shared_files[identity] = label
-                if any(artifact.samefile(fp) for fp in files):
+                if any(artifact.samefile(fp) for fp in protected_inputs):
                     raise ValueError(f"{label} aliases a batch input: {artifact}")
                 if any(p is not None and p.exists() and artifact.samefile(p) for p in targets):
                     raise ValueError(f"{label} aliases an image output: {artifact}")
@@ -698,6 +779,11 @@ def _write_batch_state(path: pathlib.Path, outputs: dict[str, Any]) -> None:
         os.replace(staged, path)
 
 
+def _image_signature(target: pathlib.Path) -> list[int]:
+    stat = target.stat()
+    return [stat.st_ino, stat.st_size, stat.st_mtime_ns]
+
+
 def _completion_record(
     target: pathlib.Path,
     rel_path: str,
@@ -705,10 +791,9 @@ def _completion_record(
     csv_key: str | None,
     rows: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    stat = target.stat()
     record: dict[str, Any] = {
         "rel_path": rel_path, "scene": scene,
-        "image": [stat.st_ino, stat.st_size, stat.st_mtime_ns],
+        "image": _image_signature(target),
     }
     if csv_key is not None:
         # Compare CSV text per item, ignoring blank cells introduced when another
@@ -717,7 +802,7 @@ def _completion_record(
         for row in rows:
             cells = {k: str(v) for k, v in row.items() if v is not None and str(v) != ""}
             digest.update(json.dumps(cells, sort_keys=True).encode("utf-8"))
-        record["csv"] = csv_key
+        record["results_csv"] = csv_key
         record["rows"] = digest.hexdigest()
     return record
 
@@ -734,11 +819,16 @@ def _can_resume(
     if not _target_is_complete(target):
         return False
     if key not in state:
-        # Legacy images have no proof of an explicit scene. A legacy CSV must
-        # at least contain this item's measurements.
-        return scene is None and (csv_key is None or bool(rows))
+        # A legacy CSV must have rows for the item and be at least as recent
+        # as the image. There is no evidence of an explicit scene.
+        return scene is None and (
+            csv_key is None
+            or (bool(rows) and target.stat().st_mtime_ns <= pathlib.Path(csv_key).stat().st_mtime_ns)
+        )
     saved = state[key]
     if not isinstance(saved, dict):  # Still pending publication.
+        return False
+    if csv_key is not None and saved.get("results_committed") is not True:
         return False
     current = _completion_record(target, rel_path, scene, csv_key, rows)
     return all(k in saved and saved[k] == v for k, v in current.items())
@@ -1315,8 +1405,17 @@ def run_batch_folder(
     exclude_dirs: list[pathlib.Path] = []
     if resolved_out is not None:
         out_abs, in_abs = resolved_out.resolve(), resolved_input.resolve()
-        if out_abs != in_abs and out_abs.is_relative_to(in_abs):
-            exclude_dirs.append(resolved_out)
+        if out_abs.is_relative_to(in_abs):
+            from pyfiji.ext.zarr_writer import _zarr_markers
+
+            # Check before discovery can hide the store by excluding the output tree.
+            for ancestor in (out_abs, *out_abs.parents):
+                if _is_batch_target(ancestor) or (ancestor.is_dir() and _zarr_markers(ancestor)):
+                    raise ValueError(f"Cannot use a batch input file or Zarr store as out_dir: {ancestor}")
+                if ancestor == in_abs:
+                    break
+            if out_abs != in_abs:
+                exclude_dirs.append(resolved_out)
     files = discover_files(
         resolved_input, pattern=pattern, recursive=recursive, exclude_dirs=exclude_dirs
     )
@@ -1342,8 +1441,9 @@ def run_batch_folder(
         work_items = work_items[:limit_int]
 
     state_path = resolved_out / ".fijera-batch-state.json" if resolved_out is not None else None
+    programs = [pathlib.Path(p) for p in (macro_path, script_path, pipeline_path) if p is not None]
     targets = _validate_batch_plan(
-        files,
+        [*files, *programs],
         resolved_input,
         resolved_out,
         norm_format,
@@ -1446,10 +1546,10 @@ def run_batch_folder(
     # before dispatch, so even an interrupted worker or failed CSV leaves them pending.
     skip_indices: set[int] = set()
     pending: dict[int, tuple[str, str]] = {}
+    prior_images: dict[int, list[int]] = {}
     if state_path is not None:
         state = _read_batch_state(state_path)
         check_existing = resume and (csv_path is None or bool(prior_columns))
-        paired_export = csv_out is not None and norm_format is not None
         for idx, (file_path, item_scene, _, _) in enumerate(work_items):
             target = targets[idx]
             assert target is not None
@@ -1460,7 +1560,11 @@ def run_batch_folder(
                 if _can_resume(target, rel_path, item_scene, csv_key, prior, state, key):
                     skip_indices.add(idx)
                     continue
-            if not dry_run and (key in state or item_scene is not None or paired_export):
+            if not dry_run:
+                # Without a built-in export, a macro or script may write the
+                # planned image itself. Never certify an unchanged prior file.
+                if norm_format is None and target.exists():
+                    prior_images[idx] = _image_signature(target)
                 pending[idx] = key, rel_path
                 state[key] = None
         if pending:
@@ -1709,7 +1813,10 @@ def run_batch_folder(
             result = results_by_idx.get(idx)
             target = targets[idx]
             if result and result["entry"]["status"] == "ok" and target is not None and target.exists():
-                state[key] = _completion_record(target, rel_path, work_items[idx][1], csv_key, result["rows"])
+                record = _completion_record(target, rel_path, work_items[idx][1], csv_key, result["rows"])
+                if record["image"] != prior_images.get(idx):
+                    record["results_committed"] = csv_out is not None
+                    state[key] = record
         _write_batch_state(state_path, state)
 
     total_elapsed_ms = round((time.perf_counter() - batch_start) * 1000.0, 3)
