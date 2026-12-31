@@ -94,6 +94,8 @@ def _make_wheel(
         "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
         "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
         "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
+        "pyfiji/licenses/PSF-2.0.txt": "psf\n",
+        "pyfiji/licenses/FDLIBM.txt": "fdlibm\n",
         f"fijera-{version}.dist-info/METADATA": (
             f"Metadata-Version: 2.3\nName: fijera\nVersion: {version}\n"
             "Requires-Python: >=3.10\n"
@@ -102,6 +104,7 @@ def _make_wheel(
             "Provides-Extra: fast\n"
             "Provides-Extra: science\n"
             "Provides-Extra: formats\n"
+            "Provides-Extra: lif-gpl\n"
             "Provides-Extra: all\n"
             "Provides-Extra: dev\n"
             "Provides-Extra: docs\n"
@@ -111,6 +114,7 @@ def _make_wheel(
             "Requires-Dist: Pillow>=10\n"
             "Requires-Dist: simplejpeg>=1.9\n"
             "Requires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n"
+            "Requires-Dist: readlif>=0.6.5; extra == 'lif-gpl'\n"
             "Requires-Dist: PySide6-Essentials>=6.5; extra == 'gui'\n"
         ),
         f"fijera-{version}.dist-info/entry_points.txt": entry_points,

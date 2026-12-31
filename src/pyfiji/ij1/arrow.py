@@ -298,91 +298,46 @@ def _axis(lo, hi):
     return origin, math.ceil(near + extent) - math.floor(near)
 
 
+def _cross(a: complex, b: complex) -> float:
+    """Signed 2D determinant for vectors represented as x + iy."""
+    return a.real * b.imag - a.imag * b.real
+
+
 def _accumulate_chain(chain, half, xs, ys):
-    """One subpath's stroked outline, as the points its outline has corners at.
+    """Envelope of an open polyline under the Java 2D BasicStroke contract.
 
-    Transcribed from `sun.java2d.pisces.Stroker` — the OpenJDK renderer JDK 8 uses for
-    `BasicStroke.createStrokedShape` (Marlin arrived in 9, Ductus is Oracle's). Two
-    contributions, and they are the whole of `CAP_BUTT` + `JOIN_MITER`:
-
-    * per segment, the four corners of its offset rectangle — `p ± half*n` and
-      `q ± half*n`, from `computeOffset` (`Stroker.java:132-142`) and the two
-      `emitLineTo` pairs at `:377-381`. `CAP_BUTT` adds no extension along the segment,
-      so the endpoints need no special case.
-    * per interior vertex, **one** miter point — not two. `drawJoin` (`:503-528`) decides
-      the side from the turn direction:
-
-          boolean cw = isCW(pdx, pdy, dx, dy);      // pdx*dy <= pdy*dx  (:152-157)
-          drawMiter(pdx, pdy, x0, y0, dx, dy, omx, omy, mx, my, cw);
-
-      and `drawMiter` (`:318-351`) negates all four offsets when `rev`, so the emitted
-      point is `v - half*μ` when the turn is anticlockwise and `v + half*μ` when it is
-      clockwise, with `μ = (n1+n2)/(1+n1·n2)`.
-
-      **Emitting both is the error that looks right.** The other intersection is the
-      inner corner where the two offset rectangles overlap, and for a *shallow* join it
-      sits inside them and changes no bound — which is why a both-sides model gets 3889
-      of 4620 cases and fails only where the arrowhead is sharp. At the tip of a
-      size-3 head on a 15 px shaft the wrong side lands 3 px outside the box.
-
-    The limit is `lenSq < miterLimitSq` with `miterLimitSq = (miterLimit*lineWidth2)²`
-    (`:126-127`), so it is `|μ| < 10` — **strict**, and the bevel it falls back to adds
-    no point the segment corners have not already contributed. A reversal drives the
-    denominator to zero, and Pisces gets `±inf`/`NaN` out of `computeIntersection` there
-    and fails the same comparison; the guard below is that outcome spelled positively.
-
-    A zero-length segment (a repeated vertex, or a `chain` of one point as `OPEN`'s
-    middle subpath is) has no offset — `computeOffset` returns `0,0` for `len==0` — so it
-    contributes only its own position.
+    Each butt-capped segment is a rectangle. At a turn only the outside
+    edges extend beyond those rectangles. Solve for their intersection
+    relative to the shared vertex, so the miter test is translation invariant.
     """
-    if len(chain) == 1:
-        xs.append(chain[0][0])
-        ys.append(chain[0][1])
-        return
+    def include(point):
+        xs.append(point.real)
+        ys.append(point.imag)
 
-    directions, normals = [], []
-    for (px, py), (qx, qy) in itertools.pairwise(chain):
-        dx, dy = qx - px, qy - py
-        seg = math.hypot(dx, dy)
-        directions.append((dx, dy))
-        if seg == 0.0:
-            normals.append(None)
-            xs.append(px)
-            ys.append(py)
+    segments = []
+    for start, end in itertools.pairwise(complex(x, y) for x, y in chain):
+        direction = end - start
+        if not direction:
             continue
-        nx, ny = -dy / seg, dx / seg
-        normals.append((nx, ny))
-        for cx, cy in ((px, py), (qx, qy)):
-            xs.extend((cx + half * nx, cx - half * nx))
-            ys.extend((cy + half * ny, cy - half * ny))
+        # Multiplication by i rotates the segment through a quarter turn.
+        normal = 1j * direction * (half / abs(direction))
+        for endpoint in (start, end):
+            include(endpoint + normal)
+            include(endpoint - normal)
+        segments.append((start, direction, normal))
 
-    # The joins: vertex i+1 sits between segments i and i+1.
-    for i in range(len(normals) - 1):
-        n1, n2 = normals[i], normals[i + 1]
-        if n1 is None or n2 is None:            # `drawMiter`'s dx==0&&dy==0 early return
+    for (_, u, left_u), (vertex, v, left_v) in itertools.pairwise(segments):
+        turn = _cross(u, v)
+        if not turn:
             continue
-        if n1 == n2:                            # `mx==omx && my==omy` — collinear
-            continue
-        denom = 1.0 + n1[0] * n2[0] + n1[1] * n2[1]
-        # `denom == 0` is an exact reversal, where the offset lines are parallel and the
-        # intersection is at infinity: Pisces gets `NaN`/`inf` out of `computeIntersection`
-        # and fails `lenSq < miterLimitSq`, which is this `continue`. `denom < 0` is
-        # unreachable for unit normals (`n1·n2 >= -1`), so the `<=` is one live half and
-        # one arithmetic impossibility — spelled as one test because that is what the
-        # comparison against the limit does downstream anyway.
-        if denom <= 0.0:
-            continue
-        mx = (n1[0] + n2[0]) / denom
-        my = (n1[1] + n2[1]) / denom
-        if math.hypot(mx, my) >= MITER_LIMIT:
-            continue
-        (pdx, pdy), (dx, dy) = directions[i], directions[i + 1]
-        # `isCW`, `:152-157`. Pisces' own offset is `(dy, -dx)`, the negative of the
-        # normal above, so its `rev` branch and this sign are the same statement twice.
-        sign = 1.0 if pdx * dy <= pdy * dx else -1.0
-        vx, vy = chain[i + 1]
-        xs.append(vx + sign * half * mx)
-        ys.append(vy + sign * half * my)
+        # A left turn puts the outside on the right, and conversely.
+        side = -1 if turn > 0 else 1
+        a, b = side * left_u, side * left_v
+        # a + t*u = b + s*v. Taking the cross product with v eliminates s.
+        t = _cross(b - a, v) / turn
+        miter = a + t * u
+        if abs(miter) <= MITER_LIMIT * half:
+            include(vertex + miter)
 
 
 def bounds(x1, y1, x2, y2, style=FILLED, head_size=DEFAULT_HEAD_SIZE,

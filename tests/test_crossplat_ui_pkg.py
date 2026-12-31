@@ -52,14 +52,16 @@ def _make_synthetic_bundle(
         'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n', encoding="utf-8"
     )
 
-    for fname in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
+    builder = _load_build_onefolder()
+    for fname in builder.REQUIRED_LICENSE_FILES:
         if fname != omit_license:
             (licenses_dir / fname).write_text(f"{fname}\n", encoding="utf-8")
+    builder.write_lgpl_source_manifest(bundle_dir)
 
     qt_lib_dir = internal / "PySide6" / "Qt" / "lib"
     qt_lib_dir.mkdir(parents=True, exist_ok=True)
 
-    for mod in _load_build_onefolder().REQUIRED_QT_MODULES:
+    for mod in builder.REQUIRED_QT_MODULES:
         if mod == omit_qt_module:
             continue
         if platform == "win32":
@@ -213,12 +215,12 @@ def test_verify_bundle_rejects_missing_executable_qt_lib_and_licenses(
     qt_errs = mod.verify_bundle(no_qt, platform=platform)
     assert any("Widgets" in e and "LGPLv3" in e for e in qt_errs), qt_errs
 
-    # Missing OFL-1.1.txt notice
-    no_ofl = _make_synthetic_bundle(
-        tmp_path / f"no_ofl_{platform}", platform, omit_license="OFL-1.1.txt"
-    )
-    ofl_errs = mod.verify_bundle(no_ofl, platform=platform)
-    assert any("OFL-1.1.txt" in e for e in ofl_errs), ofl_errs
+    for notice in ("OFL-1.1.txt", "PSF-2.0.txt", "FDLIBM.txt"):
+        incomplete = _make_synthetic_bundle(
+            tmp_path / f"no_{notice}_{platform}", platform, omit_license=notice
+        )
+        (error,) = mod.verify_bundle(incomplete, platform=platform)
+        assert notice in error
 
     # Missing top-level LICENSE
     no_mit = _make_synthetic_bundle(

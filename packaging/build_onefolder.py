@@ -12,6 +12,7 @@ import argparse
 import ast
 import configparser
 import email.parser
+import importlib.metadata
 import importlib.util
 import pathlib
 import re
@@ -28,7 +29,9 @@ PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 CITATION_PATH = REPO_ROOT / "CITATION.cff"
 LICENSES_DIR = REPO_ROOT / "licenses"
-REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
+REQUIRED_LICENSE_FILES = (
+    "GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt", "PSF-2.0.txt", "FDLIBM.txt",
+)
 REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets", "PrintSupport")
 #: Third-party distributions frozen into the bundle whose licences — BSD-3-Clause,
 #: MIT-CMU, MIT, and the notices of native libraries vendored into their wheels —
@@ -78,7 +81,7 @@ REQUIRED_WHEEL_ENTRIES = (
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
 )
 REQUIRED_WHEEL_EXTRAS = (
-    "gui", "codecs", "fast", "science", "formats", "all", "dev", "docs", "packaging",
+    "gui", "codecs", "fast", "science", "formats", "lif-gpl", "all", "dev", "docs", "packaging",
 )
 REQUIRED_SRC_PATHS = (
     REPO_ROOT / "src" / "fijera" / "__init__.py",
@@ -227,6 +230,91 @@ def _find_missing_qt_libraries(bundle_dir: pathlib.Path, norm_platform: str) -> 
     return errors
 
 
+def _bundle_licenses(bundle_dir: pathlib.Path) -> pathlib.Path | None:
+    """Locate PyInstaller 6 data, older flat layouts, or a legacy licenses directory."""
+    for relative in ("_internal/pyfiji/licenses", "pyfiji/licenses", "licenses"):
+        directory = bundle_dir / relative
+        if directory.is_dir():
+            return directory
+    return None
+
+
+_SOURCE_MANIFEST = "LGPL-SOURCE-MANIFEST.txt"
+_SOURCE_OFFER = """Written offer under LGPLv3 §4(d)
+For at least 3 years after distribution of this bundle, anyone holding a copy
+may obtain the complete Corresponding Source for the bundled Qt, PySide6 and
+shiboken6 libraries, including build scripts and any modifications, by free
+download. Request it at https://github.com/aseeber/Fijera/issues and include
+the versions above. See NOTICE.md for shared library replacement instructions.
+"""
+
+
+def _source_url(component: str, version: str) -> str:
+    if component == "CPython":
+        return f"https://github.com/python/cpython/tree/v{version}"
+    releases = "https://download.qt.io/official_releases"
+    if component == "Qt6":
+        series = ".".join(version.split(".")[:2])
+        return f"{releases}/qt/{series}/{version}/single/qt-everywhere-src-{version}.tar.xz"
+    # PySide and Shiboken are built from the same upstream project.
+    return (
+        f"{releases}/QtForPython/pyside6/PySide6-{version}-src/"
+        f"pyside-setup-everywhere-src-{version}.tar.xz"
+    )
+
+
+def source_manifest_text(pyside: str, shiboken: str, qt: str) -> str:
+    """Record each component's release independently, including binding-only patches."""
+    versions = (
+        ("PySide6-Essentials", pyside),
+        ("shiboken6", shiboken),
+        ("Qt6", qt),
+        ("CPython", sys.version),
+    )
+    lines = ["Fijera standalone bundle sources", ""]
+    for component, version in versions:
+        lines.append(f"{component} {version}")
+        lines.append(_source_url(component, version.split()[0]))
+        lines.append("")
+    return "\n".join([*lines, _SOURCE_OFFER])
+
+
+def write_lgpl_source_manifest(bundle_dir: pathlib.Path) -> pathlib.Path:
+    """Use the same Python environment that ran PyInstaller, only after a build."""
+    directory = _bundle_licenses(bundle_dir)
+    if directory is None:
+        raise FileNotFoundError(f"missing bundled licenses/ directory under {bundle_dir}")
+
+    from PySide6 import QtCore
+
+    text = source_manifest_text(
+        importlib.metadata.version("PySide6-Essentials"),
+        importlib.metadata.version("shiboken6"),
+        QtCore.__version__,
+    )
+    path = directory / _SOURCE_MANIFEST
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def _manifest_errors(path: pathlib.Path) -> list[str]:
+    """Validate the recorded versions against their URLs, even on a different host."""
+    if not path.is_file():
+        return [f"missing bundled notice: {path}"]
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        return [f"cannot read {path}: {exc}"]
+    for component in ("PySide6-Essentials", "shiboken6", "Qt6", "CPython"):
+        # sys.version includes build details after the CPython release number.
+        match = re.search(rf"^{component} (\d+\.\d+\.\d+\S*)(?: .*)?\n(\S+)$", text, re.MULTILINE)
+        if not match or match[2] != _source_url(component, match[1]):
+            return [f"invalid {path}: missing {component} version or matching source URL"]
+    if " ".join(_SOURCE_OFFER.split()) not in " ".join(text.split()):
+        return [f"invalid {path}: missing LGPLv3 written offer for Corresponding Source"]
+    return []
+
+
 def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[str]:
     """Verify the produced one-folder bundle structure under ``dist_root/fijera``."""
     errors: list[str] = []
@@ -242,19 +330,14 @@ def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[
 
     errors.extend(_find_missing_qt_libraries(bundle_dir, norm_platform))
 
-    # PyInstaller 6 places bundled datas under _internal/; PyInstaller 5 places them at root.
-    license_candidates = (
-        bundle_dir / "_internal" / "pyfiji" / "licenses",
-        bundle_dir / "pyfiji" / "licenses",
-        bundle_dir / "licenses",
-    )
-    found_licenses = next((p for p in license_candidates if p.is_dir()), None)
+    found_licenses = _bundle_licenses(bundle_dir)
     if found_licenses is None:
         errors.append(f"missing bundled licenses/ directory under {bundle_dir}")
     else:
         for fname in REQUIRED_LICENSE_FILES:
             if not (found_licenses / fname).is_file():
                 errors.append(f"missing bundled notice: {found_licenses / fname}")
+        errors.extend(_manifest_errors(found_licenses / _SOURCE_MANIFEST))
 
     top_license_candidates = (
         bundle_dir / "_internal" / "LICENSE",
@@ -415,20 +498,31 @@ def _requires_extra(marker: str) -> bool:
 
 
 def verify_sdist(sdist_path: pathlib.Path) -> list[str]:
-    """Check a built source archive for excluded directories and local artifacts."""
+    """Check that the source archive includes notices and excludes local artifacts."""
     sdist = pathlib.Path(sdist_path)
     if not sdist.is_file():
         return [f"missing sdist file: {sdist}"]
 
     errors: list[str] = []
+    notices: set[str] = set()
+    root: str | None = None
     try:
         with tarfile.open(sdist, "r:gz") as archive:
             for member in archive:
                 path = pathlib.PurePosixPath(member.name)
-                # The first path component is the sdist's distribution/version directory.
+                if not path.parts:
+                    continue
+                # All notices must belong to the same distribution/version directory.
+                if root is None:
+                    root = path.parts[0]
                 relative = path.parts[1:]
+                if path.parts[0] != root:
+                    errors.append(f"sdist entry outside {root}/: {member.name}")
+                elif member.isfile() and relative[:-1] == ("licenses",):
+                    notices.add(path.name)
                 if (
                     (relative and relative[0] in {"packages", "website"})
+                    or path.parts[-2:] == ("tests", "test_website_staging.py")
                     or {".scratch", ".codex"}.intersection(path.parts)
                     or path.name in {"AGENTS.md", "hel1.tif"}
                     or path.match("smFRETAnalyzer*.jar")
@@ -436,6 +530,9 @@ def verify_sdist(sdist_path: pathlib.Path) -> list[str]:
                     errors.append(f"sdist contains excluded entry: {member.name}")
     except (tarfile.TarError, OSError, EOFError) as exc:
         return [f"invalid sdist archive {sdist}: {exc}"]
+    for fname in REQUIRED_LICENSE_FILES:
+        if fname not in notices:
+            errors.append(f"sdist missing required entry: licenses/{fname}")
     return errors
 
 
@@ -573,6 +670,12 @@ def main(argv: list[str] | None = None) -> int:
     result = subprocess.run(cmd, cwd=str(REPO_ROOT))
     if result.returncode != 0:
         return result.returncode
+
+    try:
+        write_lgpl_source_manifest(args.distpath / "fijera")
+    except (OSError, ImportError) as exc:
+        print(f"ERROR: cannot write {_SOURCE_MANIFEST}: {exc}", file=sys.stderr)
+        return 1
 
     bundle_errors = verify_bundle(args.distpath)
     bundle_errors += find_missing_dependency_licenses(args.distpath / "fijera")
