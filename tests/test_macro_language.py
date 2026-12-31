@@ -223,6 +223,16 @@ def test_the_system_table_is_226_symbols_and_its_order_is_the_addresses():
     assert program_module.Program().stLoc == 225
 
 
+def test_lookup_word_follows_a_renamed_symbol_and_skips_string_constants():
+    pgm = Tokenizer().tokenize('label="after"; before=1;')
+    word = pgm.lookup_word("before")
+    slot = pgm.symTabLoc
+    word.str = "after"
+    assert pgm.lookup_word("before") is None
+    assert pgm.lookup_word("after") is word
+    assert pgm.symTabLoc == slot
+
+
 def test_the_wrapper_is_exactly_twenty_three_tokens_before_the_body():
     """`ImageMath.java:235`'s hard-coded `PCStart`, derived rather than trusted.
 
