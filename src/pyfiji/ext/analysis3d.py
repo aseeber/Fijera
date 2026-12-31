@@ -2,8 +2,8 @@
 
 Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
   * `label_objects_3d`: run-length union-find 3D connected components (6, 18, and 26 connectivity).
-  * `distance_transform_3d`: exact anisotropic Euclidean distance transform via Felzenszwalb &
-    Huttenlocher 1D squared-distance parabolic lower envelope passes over Z, Y, X axes.
+  * `distance_transform_3d`: exact anisotropic Euclidean distance transform via separable
+    squared-distance passes and monotone minima of parabolas.
   * `watershed_3d`: local-maxima seed detection inside `EDT >= min_distance` followed by a
     seeded priority-queue watershed inside `mask`.
   * `measure_objects_3d`: voxel count, physical volume, spacing-weighted exposed face surface area,
@@ -38,11 +38,12 @@ _VALID_CONNECTIVITIES = (6, 18, 26)
 def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
     """Normalize a 2D or 3D mask to `(Z, Y, X)` boolean array and track whether it was 2D."""
     arr = np.asarray(mask)
-    if arr.ndim == 2:
-        return (arr != 0)[np.newaxis, :, :], True
-    if arr.ndim == 3:
-        return (arr != 0), False
-    raise ValueError(f"Expected a 2-D or 3-D mask; got shape {arr.shape}")
+    if arr.ndim not in (2, 3):
+        raise ValueError(f"Expected a 2-D or 3-D mask; got shape {arr.shape}")
+    # Always canonicalize via `!= 0` so non-canonical bool views (e.g. uint8 255
+    # viewed as bool) cannot break downstream signed-int8 run transitions.
+    fg = arr != 0
+    return (fg[np.newaxis], True) if arr.ndim == 2 else (fg, False)
 
 
 def _normalize_spacing(
@@ -262,56 +263,48 @@ def label_objects_3d(
     return out, next_label
 
 
-def _fh_1d_line(
-    f: list[float],
-    n: int,
-    h2: float,
-    two_h2: float,
-    q2_h2: list[float],
-    inf_val: float,
-    v: list[int],
-    z: list[float],
-) -> list[float] | None:
-    """Felzenszwalb & Huttenlocher 1D squared distance transform on one line.
+def _monotone_edt(lines: np.ndarray, d2: np.ndarray) -> np.ndarray:
+    """Minimize f[q] + d2[abs(p-q)] on each row in O(n log n) work per row.
 
-    Returns `None` if no finite entry exists on the line.
+    The leftmost minimizing q cannot decrease as p increases: the difference
+    between any two parabolas is linear in p. Split the output intervals at
+    their midpoints, retaining the winner in both child search intervals.
+    At each depth these intervals overlap only at endpoints, so packing all
+    candidates for a batch takes linear space, even for very uneven splits.
     """
-    k = -1
-    for q in range(n):
-        fq = f[q]
-        if fq >= inf_val:
-            continue
-        fq_plus = fq + q2_h2[q]
-        if k < 0:
-            k = 0
-            v[0] = q
-            z[0] = -inf_val
-            z[1] = inf_val
-            continue
-        while True:
-            r = v[k]
-            s = (fq_plus - (f[r] + q2_h2[r])) / (two_h2 * (q - r))
-            if s <= z[k]:
-                k -= 1
-            else:
-                break
-        k += 1
-        v[k] = q
-        z[k] = s
-        z[k + 1] = inf_val
-
-    if k < 0:
-        return None
-
-    out = [0.0] * n
-    k = 0
-    for p in range(n):
-        while z[k + 1] < p:
-            k += 1
-        vk = v[k]
-        dp = p - vk
-        out[p] = h2 * dp * dp + f[vk]
-    return out
+    m, n = lines.shape
+    f = lines.reshape(-1)
+    result = np.empty_like(f)
+    # Absolute indices keep each line's sites and outputs in its own range.
+    left = lo = np.arange(m) * n
+    right = hi = left + n - 1
+    while left.size:
+        mid = (left + right) // 2
+        # Pack ragged [lo, hi] runs back-to-back. Each group starts at
+        # starts[i] in the packed array and at lo[i] in the input.
+        counts = hi - lo + 1
+        starts = np.cumsum(counts) - counts
+        group = np.repeat(np.arange(mid.size), counts)
+        q = np.arange(group.size) + (lo - starts)[group]
+        with np.errstate(over="ignore"):
+            costs = f[q] + d2[np.abs(q - mid[group])]
+        best = np.minimum.reduceat(costs, starts)
+        result[mid] = best
+        if np.array_equal(left, right):
+            break
+        winner = np.minimum.reduceat(np.where(costs == best[group], q, f.size), starts)
+        # If every candidate overflowed to +inf at mid, monotonicity cannot
+        # safely narrow [lo, hi] without risking discarding a finite site.
+        inf_best = np.isinf(best)
+        lo_next = np.where(inf_best, lo, winner)
+        hi_next = np.where(inf_best, hi, winner)
+        lower = left < mid
+        upper = mid < right
+        left = np.concatenate((left[lower], mid[upper] + 1))
+        right = np.concatenate((mid[lower] - 1, right[upper]))
+        lo = np.concatenate((lo[lower], lo_next[upper]))
+        hi = np.concatenate((hi_next[lower], hi[upper]))
+    return result.reshape(m, n)
 
 
 def _fh_pass_axis0(
@@ -321,59 +314,50 @@ def _fh_pass_axis0(
     *,
     inplace: bool = False,
 ) -> np.ndarray:
-    """Apply the exact 1D squared Euclidean distance transform along axis 0 of `(N, M)`."""
+    """Apply the exact 1D squared Euclidean distance transform along axis 0 of (N, M)."""
     n, m = arr.shape
-    if n <= 1 or m == 0:
-        return arr if inplace else arr.copy()
-
-    # Identify active columns (skipping uniform-zero and all-infinite lines in C).
-    active_idx = np.flatnonzero(np.any(arr > 0.0, axis=0) & np.any(arr < inf_val, axis=0))
-    if active_idx.size == 0:
-        return arr if inplace else arr.copy()
-
     out = arr if inplace else arr.copy()
-    h2 = h * h
-
-    # For moderate axis lengths (n <= 192), chunked vectorized C min beats per-line Python FH.
-    if n <= 192:
-        p = np.arange(n, dtype=np.float64)
-        d2 = h2 * (p[:, None] - p[None, :]) ** 2
-        chunk = max(1, 262144 // (n * n))
-        for start in range(0, active_idx.size, chunk):
-            sub_idx = active_idx[start : start + chunk]
-            sub = arr[:, sub_idx].copy() if inplace else arr[:, sub_idx]
-            out[:, sub_idx] = np.min(sub[None, :, :] + d2[:, :, None], axis=1)
+    if n <= 1 or m == 0:
         return out
 
-    # For medium axis lengths (192 < n <= 512), p-tiled vectorized C min keeps memory
-    # bounded (~2 MB) and avoids pure-Python _fh_1d_line overhead.
-    if n <= 512:
-        p = np.arange(n, dtype=np.float64)
-        p_block = 32
-        col_chunk = max(1, min(active_idx.size, 262144 // (p_block * n)))
-        for start in range(0, active_idx.size, col_chunk):
-            sub_idx = active_idx[start : start + col_chunk]
-            sub = arr[:, sub_idx].copy() if inplace else arr[:, sub_idx]
-            for p0 in range(0, n, p_block):
-                p1 = min(n, p0 + p_block)
-                d2_blk = h2 * (p[p0:p1, None] - p[None, :]) ** 2
-                out[p0:p1, sub_idx] = np.min(sub[None, :, :] + d2_blk[:, :, None], axis=1)
+    # A site can improve a different row only if it is cheaper than its
+    # immediate neighbor in that direction. On flat stretches this leaves
+    # just the edges. Scan in blocks to avoid volume-sized boolean temporaries.
+    active_mask = np.empty(m, dtype=bool)
+    candidate = np.zeros(n, dtype=bool)
+    block_size = max(1, 262144 // n)
+    for start in range(0, m, block_size):
+        block = arr[:, start:start + block_size]
+        active_mask[start:start + block_size] = (
+            np.any(block != 0, axis=0) & np.any(block < inf_val, axis=0)
+        )
+        candidate[:-1] |= np.any(block[:-1] < block[1:], axis=1)
+        candidate[1:] |= np.any(block[1:] < block[:-1], axis=1)
+    active = np.flatnonzero(active_mask)
+    sites = np.flatnonzero(candidate)
+    if not active.size or not sites.size:
         return out
 
-    two_h2 = 2.0 * h2
-    q2_h2 = [h2 * q * q for q in range(n)]
-    v = [0] * n
-    z = [0.0] * (n + 1)
-
-    active_cols = arr[:, active_idx].T.tolist()
-    out_active = np.empty((n, active_idx.size), dtype=np.float64)
-    for k_i, col in enumerate(active_cols):
-        res = _fh_1d_line(col, n, h2, two_h2, q2_h2, inf_val, v, z)
-        if res is not None:
-            out_active[:, k_i] = res
-        else:
-            out_active[:, k_i] = col
-    out[:, active_idx] = out_active
+    d2 = (h * h) * np.arange(n, dtype=np.float64) ** 2
+    if sites.size <= 48 and n * sites.size <= 262144:
+        # The measured crossover for dense lines was between 32 and 64 sites.
+        # Reuse the distance table and bound the temporary to 2 MiB.
+        penalty = d2[np.abs(sites[:, None] - np.arange(n))]
+        chunk = max(1, 262144 // penalty.size)
+        for start in range(0, active.size, chunk):
+            idx = active[start:start + chunk]
+            values = arr[sites[:, None], idx]
+            best = np.min(penalty[:, :, None] + values[:, None, :], axis=0)
+            if sites.size < n:  # Omitted sites can still win at their own row.
+                np.minimum(best, arr[:, idx], out=best)
+            out[:, idx] = best
+    else:
+        # The ragged search holds several index arrays per input element.
+        chunk = max(1, 32768 // n)
+        for start in range(0, active.size, chunk):
+            idx = active[start:start + chunk]
+            # Advanced indexing already isolates the inputs for in-place writes.
+            out[:, idx] = _monotone_edt(arr[:, idx].T, d2).T
     return out
 
 
@@ -396,14 +380,21 @@ def _padded_fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int, bo
 def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> np.ndarray:
     """Vectorized exact 1D squared EDT along the last axis of a boolean foreground mask."""
     width = fg.shape[-1]
-    bg = ~fg
-    xs = np.arange(width, dtype=np.int32)
-    left_x = np.maximum.accumulate(np.where(bg, xs, -1), axis=-1)
-    right_x = np.minimum.accumulate(np.where(bg[..., ::-1], xs[::-1], width), axis=-1)[..., ::-1]
-    dl = np.where(left_x >= 0, xs - left_x, width + 1)
-    dr = np.where(right_x < width, right_x - xs, width + 1)
-    d1 = np.minimum(dl, dr)
-    return np.where(d1 <= width, (d1.astype(np.float64) * step) ** 2, inf_val)
+    step_f = float(step)
+    xs = np.arange(width, dtype=np.int64)
+    # Put missing sites at least a full line away, beyond every real distance.
+    left = np.where(fg, -width, xs)
+    right = np.where(fg, 2 * width, xs)
+    np.maximum.accumulate(left, axis=-1, out=left)
+    np.minimum.accumulate(right[..., ::-1], axis=-1, out=right[..., ::-1])
+    np.subtract(xs, left, out=left)
+    right -= xs
+    np.minimum(left, right, out=left)
+    missing = left >= width
+    sq = np.where(missing, 0, left) * step_f
+    np.square(sq, out=sq)
+    sq[missing] = inf_val
+    return sq
 
 
 def distance_transform_3d(
@@ -454,30 +445,26 @@ def distance_transform_3d(
     max_dist_sq = (sZ * sz) ** 2 + (sY * sy) ** 2 + (sX * sx) ** 2
     inf_val = max(1e20, 1e6 * max_dist_sq)
 
-    # Passes 1 & 2: X axis + Y axis per active Z-slice to avoid 3D transpose/copy RAM spikes.
+    # Group small slices so the X and Y operations can run across many lines
+    # at once. Bound the transposed scratch space to one plane or 64K voxels.
     sq = np.zeros((sZ, sY, sX), dtype=np.float64)
-    for z_i in range(sZ):
-        fg_z = sub_fg[z_i]
-        if not np.any(fg_z):
+    batch = max(1, 65536 // (sY * sX))
+    for start in range(0, sZ, batch):
+        block = sub_fg[start:start + batch]
+        if not np.any(block):
             continue
-        if sX > 1:
-            sq_z = _binary_1d_sq_edt_last_axis(fg_z, sx, inf_val)
-        else:
-            sq_z = np.where(fg_z, inf_val, 0.0).astype(np.float64)
+        yzx = np.ascontiguousarray(block.swapaxes(0, 1))
+        squared = _binary_1d_sq_edt_last_axis(yzx, sx, inf_val)
         if sY > 1:
-            _fh_pass_axis0(sq_z, sy, inf_val, inplace=True)
-        sq[z_i] = sq_z
+            _fh_pass_axis0(squared.reshape(sY, -1), sy, inf_val, inplace=True)
+        sq[start:start + batch] = squared.swapaxes(0, 1)
 
     # Pass 3: Z axis -> reshape `(sZ, sY * sX)` in-place
     if sZ > 1:
         _fh_pass_axis0(sq.reshape(sZ, sY * sX), sz, inf_val, inplace=True)
 
-    sub_edt = np.sqrt(np.maximum(sq, 0.0)).astype(np.float32)
-    if cropped:
-        edt = np.zeros((Z, Y, X), dtype=np.float32)
-        edt[z0:z1, y0:y1, x0:x1] = sub_edt
-    else:
-        edt = sub_edt
+    edt = np.zeros((Z, Y, X), dtype=np.float32) if cropped else np.empty(sq.shape, dtype=np.float32)
+    np.sqrt(sq, out=edt[z0:z1, y0:y1, x0:x1])
     return edt[0] if is_2d else edt
 
 

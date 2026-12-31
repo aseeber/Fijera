@@ -214,9 +214,53 @@ def test_apply_tiled_2d_3d_crop_linear_virtual_and_validation(tmp_path: pathlib.
         api.apply_tiled(img2d, lambda x: x[:1, :1], tile_size=16, overlap=2)
 
 
+@pytest.mark.parametrize("n", [1, 2, 32, 64, 192, 193, 256, 512, 513])
+def test_squared_edt_axis_against_exhaustive_search(n):
+    """Cover ties, missing sites, constant lines and nonuniform finite costs."""
+    inf_val = 1e20
+    rng = np.random.default_rng(n)
+    # One wide batch forces multiple chunks including a partial final chunk.
+    columns = 181 if n == 193 else 9
+    f = rng.integers(0, 2000, size=(n, columns)).astype(np.float64) * 0.375
+    f[:, 0] = 0
+    f[:, 1:4] = inf_val
+    f[::2, 2] = 0
+    f[[0, -1], 3] = 2.5
+    f[n // 4:3 * n // 4, 4:] = inf_val
+    f[:, 5] = 3.75
+    before = f.copy()
+    h = 1.25
+    offsets = np.arange(n)[:, None] - np.arange(n)
+    costs = (offsets * h) ** 2
+    expected = np.column_stack([(costs + col).min(axis=1) for col in f.T])
+    result = analysis3d._fh_pass_axis0(f, h, inf_val)
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(f, before)
+    assert not np.shares_memory(result, f)
+    assert analysis3d._fh_pass_axis0(f, h, inf_val, inplace=True) is f
+    np.testing.assert_array_equal(f, expected)
+
+
+def test_numpy_edt_full_extent(monkeypatch):
+    """An outer shell and isolated interior holes give two independent distance bounds."""
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+    mask = np.zeros((32, 256, 256), dtype=bool)
+    mask[1:31, 1:255, 1:255] = True
+    mask[4::8, 16::32, 16::32] = False
+    assert not analysis3d._padded_fg_bbox_3d(mask)[-1]
+    edt = api.distance_transform_3d(mask)
+    assert edt.dtype == np.float32
+    z, y, x = np.ogrid[:32, :256, :256]
+    border = np.minimum(
+        np.minimum(z, 31 - z),
+        np.minimum(np.minimum(y, 255 - y), np.minimum(x, 255 - x)),
+    )
+    holes_sq = (z % 8 - 4) ** 2 + (y % 32 - 16) ** 2 + (x % 32 - 16) ** 2
+    np.testing.assert_array_equal(edt, np.minimum(border, np.sqrt(holes_sq)).astype(np.float32))
+
+
 def test_analysis3d_medium_axis_gt_192_edt_and_watershed_parity() -> None:
     """`distance_transform_3d` (n > 192) and `watershed_3d` match exact brute-force / scalar heap."""
-    # Exercise 192 < n <= 512 p-tiled C path in _fh_pass_axis0
     mask2d = np.zeros((240, 240), dtype=bool)
     mask2d[20:220, 30:210] = True
     mask2d[100:120, 110:130] = False
