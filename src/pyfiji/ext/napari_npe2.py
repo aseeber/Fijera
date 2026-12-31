@@ -105,7 +105,7 @@ def _restore_ome_rgb_origin(imp: Any) -> None:
     xml = imp.file_info.description if imp.file_info else None
     if not isinstance(xml, str) or _OME_ORIGIN_NAMESPACE not in xml:
         return
-    elements = next(readers._ome_tiff_images(xml), None)
+    elements = next(readers._ome_tiff_images(readers._parse_ome_root(xml)), None)
     if elements is None:
         return
     root, image, _ = elements
