@@ -4,6 +4,7 @@
     python packaging/release_check.py --wheel dist/fijera-0.7.0-py3-none-any.whl
     python packaging/release_check.py --sdist dist/fijera-0.7.0.tar.gz
     python packaging/release_check.py --accel-wheel PATH
+    python packaging/release_check.py --artifacts-only --accel-sdist PATH
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder
@@ -21,7 +22,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import tarfile
 import zipfile
+import zlib
 from typing import Any
 
 try:
@@ -45,8 +48,32 @@ REQUIRED_RELEASE_WORKFLOW_TOKENS = (
     "ubuntu-latest",
     "macos-latest",
     "verify_wheel",
+    "build-accel-sdist",
+    "build-accel-wheels",
+    "cibuildwheel",
+    "verify_accel_wheel",
+    "publish-pypi-accel",
+    "fijera_accel",
     "build_onefolder.py",
     "SHA256SUMS",
+)
+
+REQUIRED_ACCEL_SDIST_FILES = (
+    "pyproject.toml",
+    "setup.py",
+    "MANIFEST.in",
+    "LICENSE",
+    "src/fijera_accel/__init__.py",
+    "src/fijera_accel/_kernels.h",
+    "src/fijera_accel/_kernels.c",
+    "src/fijera_accel/jpeg_kernel.c",
+    "src/fijera_accel/edm_kernel.c",
+    "src/fijera_accel/maxfinder_kernel.c",
+    "src/fijera_accel/floodfill_kernel.c",
+    "src/fijera_accel/binary_kernel.c",
+    "src/fijera_accel/composite_kernel.c",
+    "src/fijera_accel/filters_kernel.c",
+    "src/fijera_accel/transforms_kernel.c",
 )
 
 REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
@@ -515,6 +542,49 @@ def _is_size(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def verify_accel_sdist(sdist_path: pathlib.Path) -> list[str]:
+    """Check the companion source tree without extracting or executing its build script."""
+    sdist = pathlib.Path(sdist_path)
+    if not sdist.is_file():
+        return [f"missing accelerator sdist file: {sdist}"]
+    if not sdist.name.endswith(".tar.gz"):
+        return [f"expected a .tar.gz accelerator sdist: {sdist}"]
+
+    errors: list[str] = []
+    files: set[str] = set()
+    root: str | None = None
+    try:
+        with tarfile.open(sdist, "r:gz") as archive:
+            for member in archive:
+                path = pathlib.PurePosixPath(member.name)
+                if not path.parts:
+                    continue
+                if root is None:
+                    root = path.parts[0]
+                if (
+                    path.is_absolute()
+                    or ".." in path.parts
+                    or "\\" in member.name
+                    or path.parts[0] != root
+                    or not (member.isfile() or member.isdir())
+                ):
+                    errors.append(f"invalid accelerator sdist entry: {member.name}")
+                elif (
+                    {".scratch", ".codex", "AGENTS.md", "hel1.tif"}.intersection(path.parts)
+                    or path.suffix.lower() in {".pyd", ".so", ".o"}
+                ):
+                    errors.append(f"accelerator sdist contains excluded entry: {member.name}")
+                elif member.isfile():
+                    files.add("/".join(path.parts[1:]))
+    except (tarfile.TarError, OSError, EOFError, zlib.error) as exc:
+        return [f"invalid accelerator sdist archive {sdist}: {exc}"]
+
+    for name in REQUIRED_ACCEL_SDIST_FILES:
+        if name not in files:
+            errors.append(f"accelerator sdist missing required entry: {name}")
+    return errors
+
+
 def verify_accel_wheel(wheel_path: pathlib.Path) -> list[str]:
     """Verify a built native accelerator wheel against the companion project."""
     wheel = pathlib.Path(wheel_path)
@@ -614,11 +684,22 @@ def validate_info_payload(payload: object, expected_version: str) -> list[str]:
             "native_compatible",
             "native_disabled_by_env",
             "native_enabled",
+            "native_partial_legacy",
             "macro_jit_disabled_by_env",
             "macro_jit_enabled",
         ):
             if not isinstance(acceleration.get(key), bool):
                 errors.append(f"--info acceleration.{key} is not a bool: {acceleration.get(key)!r}")
+        mode = acceleration.get("native_mode")
+        if mode not in ("full", "legacy_partial", "disabled", "incompatible", "unavailable"):
+            errors.append(f"--info acceleration.native_mode invalid: {mode!r}")
+        else:
+            for flag, active_mode in (
+                ("native_enabled", "full"),
+                ("native_partial_legacy", "legacy_partial"),
+            ):
+                if acceleration.get(flag) != (mode == active_mode):
+                    errors.append(f"--info acceleration.{flag} inconsistent with native_mode={mode!r}")
         for key, is_valid in (("native_version", _is_nonempty_str), ("native_api_version", _is_size)):
             if key not in acceleration or (
                 acceleration[key] is not None and not is_valid(acceleration[key])
@@ -733,10 +814,13 @@ def run_release_checks(
     wheel_path: pathlib.Path | None = None,
     sdist_path: pathlib.Path | None = None,
     accel_wheel_path: pathlib.Path | None = None,
+    accel_sdist_path: pathlib.Path | None = None,
     dist_path: pathlib.Path | None = None,
+    artifacts_only: bool = False,
 ) -> tuple[list[tuple[str, bool, str]], list[str]]:
-    """Run all release checks and return ``(summary_rows, all_errors)``."""
-    build_onefolder = _load_build_onefolder()
+    """Check the checkout (unless skipped) and each supplied distribution artifact."""
+    if not artifacts_only or any((wheel_path, sdist_path, dist_path)):
+        build_onefolder = _load_build_onefolder()
     summary: list[tuple[str, bool, str]] = []
     all_errors: list[str] = []
 
@@ -747,50 +831,54 @@ def run_release_checks(
         else:
             summary.append((label, True, ok_detail))
 
-    ver_errs, version = check_version_consistency()
-    _record(
-        "version",
-        ver_errs,
-        (
-            f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__, "
-            "CITATION.cff, conda, nextflow.config, CHANGELOG.md)"
-        ),
-    )
+    if not artifacts_only:
+        ver_errs, version = check_version_consistency()
+        _record(
+            "version",
+            ver_errs,
+            (
+                f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__, "
+                "CITATION.cff, conda, nextflow.config, CHANGELOG.md)"
+            ),
+        )
 
-    gov_errs = check_governance_and_licenses()
-    _record(
-        "licenses & governance",
-        gov_errs,
-        f"{len(REQUIRED_GOVERNANCE_AND_LICENSE_FILES)} required files present",
-    )
+        gov_errs = check_governance_and_licenses()
+        _record(
+            "licenses & governance",
+            gov_errs,
+            f"{len(REQUIRED_GOVERNANCE_AND_LICENSE_FILES)} required files present",
+        )
 
-    prereq_errs = check_onefolder_prereqs(build_onefolder)
-    _record(
-        "one-folder prerequisites",
-        prereq_errs,
-        "packaging/fijera.spec and packaging paths valid",
-    )
+        prereq_errs = check_onefolder_prereqs(build_onefolder)
+        _record(
+            "one-folder prerequisites",
+            prereq_errs,
+            "packaging/fijera.spec and packaging paths valid",
+        )
 
-    wf_errs = check_release_workflow()
-    _record(
-        "release workflow",
-        wf_errs,
-        ".github/workflows/release.yml verified (LF, 3-OS, wheel, one-folder, SHA256SUMS)",
-    )
+        wf_errs = check_release_workflow()
+        _record(
+            "release workflow",
+            wf_errs,
+            ".github/workflows/release.yml verified (LF, 3-OS, wheel, one-folder, SHA256SUMS)",
+        )
 
-    import_errs = check_display_free_imports()
-    _record(
-        "display-free imports",
-        import_errs,
-        f"{len(PUBLIC_DISPLAY_FREE_MODULES)} public modules imported without PySide6",
-    )
+        import_errs = check_display_free_imports()
+        _record(
+            "display-free imports",
+            import_errs,
+            f"{len(PUBLIC_DISPLAY_FREE_MODULES)} public modules imported without PySide6",
+        )
 
-    cli_errs = check_cli_smoke(version)
-    _record(
-        "cli smoke",
-        cli_errs,
-        f"--version ('Fijera {version}' / 'PyFiji {version}') and --batch --eval ('3')",
-    )
+        cli_errs = check_cli_smoke(version)
+        _record(
+            "cli smoke",
+            cli_errs,
+            f"--version ('Fijera {version}' / 'PyFiji {version}') and --batch --eval ('3')",
+        )
+    elif wheel_path is not None:
+        # Passing a version keeps verify_wheel from importing the checkout.
+        version = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))["project"]["version"]
 
     if wheel_path is not None:
         wheel_errs = list(
@@ -806,6 +894,11 @@ def run_release_checks(
             "accelerator wheel", verify_accel_wheel(accel_wheel_path), f"{accel_wheel_path} verified"
         )
 
+    if accel_sdist_path is not None:
+        _record(
+            "accelerator sdist", verify_accel_sdist(accel_sdist_path), f"{accel_sdist_path} verified"
+        )
+
     if dist_path is not None:
         dist_errs = list(build_onefolder.verify_bundle(dist_path))
         dist_errs += build_onefolder.find_missing_dependency_licenses(
@@ -819,6 +912,11 @@ def run_release_checks(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run the Fijera pre-release verification gate."
+    )
+    parser.add_argument(
+        "--artifacts-only",
+        action="store_true",
+        help="verify only the supplied artifacts, skipping checkout imports and CLI smoke tests",
     )
     parser.add_argument(
         "--wheel",
@@ -837,18 +935,29 @@ def main(argv: list[str] | None = None) -> int:
         help="optional path to a built fijera-accel wheel to verify",
     )
     parser.add_argument(
+        "--accel-sdist",
+        type=pathlib.Path,
+        help="optional path to a built fijera-accel source distribution to verify",
+    )
+    parser.add_argument(
         "--dist",
         type=pathlib.Path,
         default=None,
         help="optional path to a PyInstaller dist root (containing fijera/) to verify",
     )
     args = parser.parse_args(argv)
+    if args.artifacts_only and not any(
+        (args.wheel, args.sdist, args.accel_wheel, args.accel_sdist, args.dist)
+    ):
+        parser.error("--artifacts-only requires at least one artifact path")
 
     summary, all_errors = run_release_checks(
         wheel_path=args.wheel,
         sdist_path=args.sdist,
         accel_wheel_path=args.accel_wheel,
+        accel_sdist_path=args.accel_sdist,
         dist_path=args.dist,
+        artifacts_only=args.artifacts_only,
     )
 
     passed = sum(1 for _, ok, _ in summary if ok)
