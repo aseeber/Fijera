@@ -2416,38 +2416,33 @@ def from_dask(
     return imp
 
 
-def _calibration_info_for_imp(imp: ImagePlus) -> dict[str, Any]:
-    cal = imp.calibration
-    if cal is None:
-        pw, ph, pd, fi = 1.0, 1.0, 1.0, 0.0
-        unit, time_unit = "pixel", "sec"
-    else:
-        pw = float(cal.pixel_width)
-        ph = float(cal.pixel_height)
-        pd = float(cal.pixel_depth)
-        fi = float(cal.frame_interval)
-        unit = str(cal.unit or "pixel")
-        time_unit = str(cal.time_unit or "sec")
+def _calibration_info_for_imp(imp: ImagePlus, *, hyperstack: bool = False) -> dict[str, Any]:
+    from pyfiji.ext.volumes import _has_spatial_z, _spatial_calibration
+
+    cal = imp.calibration or Calibration()
+    z_active = _has_spatial_z(imp)
+    (pd, ph, pw), unit = _spatial_calibration(cal, z_active=z_active)
+    fi = float(cal.frame_interval)
 
     n_t = int(imp.n_frames)
     n_z = int(imp.n_slices)
     n_c = int(imp.n_channels)
     t_scale = fi if fi > 0.0 else 1.0
-    if n_t == 1 and n_z == 1 and n_c == 1:
+    if hyperstack or sum(n > 1 for n in (n_t, n_z, n_c)) > 1:
+        axes = "TZCYX"
+        scale: tuple[float, ...] = (t_scale, pd, 1.0, ph, pw)
+    elif n_t == 1 and n_z == 1 and n_c == 1:
         axes = "YX"
-        scale: tuple[float, ...] = (ph, pw)
+        scale = (ph, pw)
     elif n_t == 1 and n_c == 1:
         axes = "ZYX"
         scale = (pd, ph, pw)
     elif n_z == 1 and n_c == 1:
         axes = "TYX"
         scale = (t_scale, ph, pw)
-    elif n_t == 1 and n_z == 1:
+    else:
         axes = "CYX"
         scale = (1.0, ph, pw)
-    else:
-        axes = "TZCYX"
-        scale = (t_scale, pd, 1.0, ph, pw)
     if imp.image_type == COLOR_RGB:
         axes = axes + "S"
         scale = (*scale, 1.0)
@@ -2465,13 +2460,37 @@ def _calibration_info_for_imp(imp: ImagePlus) -> dict[str, Any]:
         "pixel_width": pw,
         "pixel_height": ph,
         "pixel_depth": pd,
+        "x_origin": float(cal.x_origin),
+        "y_origin": float(cal.y_origin),
+        "z_origin": float(cal.z_origin),
+        "z_slice": n_z == 1 and z_active,
         "frame_interval": fi,
         "unit": unit,
-        "time_unit": time_unit,
+        "time_unit": str(cal.time_unit or "sec"),
         "axes": axes,
         "scale": scale,
         "channel_names": ch_names,
     }
+
+
+def _napari_geometry(imp: ImagePlus, *, hyperstack: bool = False) -> dict[str, Any]:
+    """Map the same spatial axes to both Napari scale and physical translation."""
+    info = _calibration_info_for_imp(imp, hyperstack=hyperstack)
+    axes = info["axes"].removesuffix("S")
+    scale = info.pop("scale")[:len(axes)]  # RGB samples have no transform axis.
+    if not hyperstack and axes == "TZCYX":
+        # The compact array flattens T, Z and C onto one leading dimension.
+        axes = "ZYX" if imp.n_slices > 1 else "TYX"
+        scale = (scale[1] if imp.n_slices > 1 else scale[0], *scale[-2:])
+        info["axes"] = axes + ("S" if imp.image_type == COLOR_RGB else "")
+    geometry = {"scale": scale, "metadata": info}
+    translate = tuple(
+        -info.get(f"{axis.lower()}_origin", 0.0) * step
+        for axis, step in zip(axes, scale, strict=True)
+    )
+    if any(translate):
+        geometry["translate"] = translate
+    return geometry
 
 
 def _image_to_napari(
@@ -2481,65 +2500,22 @@ def _image_to_napari(
     lazy: bool = False,
     extra_kwargs: Mapping[str, Any] | None = None,
 ) -> tuple[Any, dict[str, Any], str]:
+    layer_kwargs = _napari_geometry(imp, hyperstack=hyperstack)
     data: Any = (
         _image_to_dask(imp, hyperstack=hyperstack)
         if lazy
         else _image_to_numpy(imp, hyperstack=hyperstack)
     )
     is_rgb = imp.image_type == COLOR_RGB
-    cal_info = _calibration_info_for_imp(imp)
-
-    pw = float(cal_info["pixel_width"])
-    ph = float(cal_info["pixel_height"])
-    pd = float(cal_info["pixel_depth"])
-    fi = float(cal_info["frame_interval"])
-    t_scale = fi if fi > 0.0 else 1.0
-
-    n_t = int(imp.n_frames)
-    n_z = int(imp.n_slices)
-    n_c = int(imp.n_channels)
-    channel_axis: int | None = None
-
-    if hyperstack:
-        scale: tuple[float, ...] = (t_scale, pd, 1.0, ph, pw)
-        if not is_rgb and n_c > 1:
-            channel_axis = 2
-    else:
-        spatial_ndim = data.ndim - 1 if is_rgb else data.ndim
-        if spatial_ndim == 2:
-            scale = (ph, pw)
-        elif n_t == 1 and n_c == 1:
-            scale = (pd, ph, pw)
-        elif n_z == 1 and n_c == 1:
-            scale = (t_scale, ph, pw)
-        elif n_t == 1 and n_z == 1:
-            scale = (1.0, ph, pw)
-            if not is_rgb and n_c > 1:
-                channel_axis = 0
-        else:
-            lead = pd if n_z > 1 else (t_scale if n_t > 1 else 1.0)
-            scale = (lead, ph, pw)
-
-    layer_kwargs: dict[str, Any] = {
-        "name": imp.title or "Untitled",
-        "scale": scale,
-        "rgb": is_rgb,
-        "metadata": {
-            "unit": cal_info["unit"],
-            "time_unit": cal_info["time_unit"],
-            "channel_names": list(cal_info["channel_names"]),
-            "axes": cal_info["axes"],
-            "pixel_width": pw,
-            "pixel_height": ph,
-            "pixel_depth": pd,
-            "frame_interval": fi,
-        },
-    }
+    layer_kwargs.update(name=imp.title or "Untitled", rgb=is_rgb)
     dmin, dmax = imp.display_range()
     if math.isfinite(dmin) and math.isfinite(dmax) and dmin < dmax:
         layer_kwargs["contrast_limits"] = (float(dmin), float(dmax))
-    if channel_axis is not None:
-        layer_kwargs["channel_axis"] = channel_axis
+    if not is_rgb and imp.n_channels > 1:
+        if hyperstack:
+            layer_kwargs["channel_axis"] = 2
+        elif imp.n_frames == imp.n_slices == 1:
+            layer_kwargs["channel_axis"] = 0
     if extra_kwargs:
         layer_kwargs.update(extra_kwargs)
 
@@ -2585,13 +2561,8 @@ def _labels_to_napari(obj: Any, extra_kwargs: Mapping[str, Any]) -> tuple[np.nda
         arr = _image_to_numpy(obj, hyperstack=False)
         if not np.issubdtype(arr.dtype, np.integer):
             raise ValueError(f"labels ImagePlus must have integer dtype; got {arr.dtype}")
-        cal_info = _calibration_info_for_imp(obj)
         layer_meta["name"] = obj.title or "labels"
-        if arr.ndim == 2:
-            layer_meta["scale"] = (cal_info["pixel_height"], cal_info["pixel_width"])
-        elif arr.ndim == 3:
-            lead = cal_info["pixel_depth"] if obj.n_slices > 1 else (cal_info["frame_interval"] or 1.0)
-            layer_meta["scale"] = (lead, cal_info["pixel_height"], cal_info["pixel_width"])
+        layer_meta.update(_napari_geometry(obj))
     else:
         arr = np.asarray(obj)
         if arr.dtype == np.bool_:
@@ -2869,6 +2840,8 @@ def _napari_to_image(
     *,
     title: str | None,
 ) -> ImagePlus:
+    from pyfiji.ext.volumes import _Z_SLICE_PROPERTY, _spatial_calibration
+
     meta = dict(metadata) if metadata is not None else {}
     inner = meta.get("metadata")
     inner_meta = dict(inner) if isinstance(inner, Mapping) else {}
@@ -2890,6 +2863,7 @@ def _napari_to_image(
     axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper()
 
     arr = np.asarray(data)
+    data_ndim = arr.ndim
     ch_axis: int | None = None
     if channel_axis is not None:
         if isinstance(channel_axis, (bool, np.bool_)) or not isinstance(
@@ -2954,42 +2928,42 @@ def _napari_to_image(
     elif is_rgb and arr.ndim == 4 and axes_hint.startswith("T") and len(axes_hint) == 4:
         imp.set_dimensions(1, 1, arr.shape[0])
 
-    pixel_width = meta.get("pixel_width", inner_meta.get("pixel_width"))
-    pixel_height = meta.get("pixel_height", inner_meta.get("pixel_height"))
-    pixel_depth = meta.get("pixel_depth", inner_meta.get("pixel_depth"))
-    frame_interval = meta.get("frame_interval", inner_meta.get("frame_interval"))
+    fields = {**inner_meta, **meta}
 
-    raw_scale = meta.get("scale", inner_meta.get("scale"))
-    if raw_scale is not None:
-        scale_vals = [float(v) for v in raw_scale]
-        if is_rgb and len(scale_vals) == arr.ndim:
-            scale_vals = scale_vals[:-1]
-        if len(scale_vals) >= 2:
-            if pixel_height is None:
-                pixel_height = scale_vals[-2]
-            if pixel_width is None:
-                pixel_width = scale_vals[-1]
-        if len(scale_vals) == 3:
-            if imp.n_frames > 1 and imp.n_slices == 1 and imp.n_channels == 1:
-                if frame_interval is None:
-                    frame_interval = scale_vals[0]
-            elif imp.n_slices > 1 and pixel_depth is None:
-                pixel_depth = scale_vals[0]
-        elif len(scale_vals) == 4:
-            if ch_axis is not None:
-                depth_idx = 0 if ch_axis == 1 else 1
-                if pixel_depth is None:
-                    pixel_depth = scale_vals[depth_idx]
+    def transform(key: str) -> dict[str, float]:
+        """Read scale and translation in the original array order, before moving C."""
+        raw = fields.get(key)
+        if raw is None:
+            return {}
+        values = tuple(float(v) for v in raw)
+        if is_rgb and len(values) == data_ndim:
+            values = values[:-1]
+        if len(values) == 2:
+            axes = "YX"
+        elif len(values) == 3:
+            if ch_axis == 0:
+                axes = "CYX"
+            elif axes_hint.removesuffix("S") == "TYX":
+                axes = "TYX"
             else:
-                if frame_interval is None:
-                    frame_interval = scale_vals[0]
-                if pixel_depth is None:
-                    pixel_depth = scale_vals[1]
-        elif len(scale_vals) >= 5:
-            if frame_interval is None:
-                frame_interval = scale_vals[0]
-            if pixel_depth is None:
-                pixel_depth = scale_vals[1]
+                axes = "ZYX"
+        elif len(values) == 4:
+            axes = "CZYX" if ch_axis == 0 else "ZCYX" if ch_axis == 1 else "TZYX"
+        elif len(values) == 5:
+            axes = "CTZYX" if ch_axis == 0 else "TCZYX" if ch_axis == 1 else "TZCYX"
+        else:
+            raise ValueError(f"Napari {key} must have 2 to 5 components")
+        return dict(zip(axes, values, strict=True))
+
+    scale = transform("scale")
+    translate = transform("translate")
+    pixel_width = scale.get("X", fields.get("pixel_width"))
+    pixel_height = scale.get("Y", fields.get("pixel_height"))
+    pixel_depth = scale.get("Z", fields.get("pixel_depth"))
+    frame_interval = fields.get("frame_interval")
+    # Napari uses a unit step even when the image has no temporal calibration.
+    if "T" in scale and not (scale["T"] == 1 and frame_interval == 0):
+        frame_interval = scale["T"]
 
     cal = Calibration()
     if pixel_width is not None and float(pixel_width) > 0:
@@ -3000,15 +2974,42 @@ def _napari_to_image(
         cal.pixel_depth = float(pixel_depth)
     if frame_interval is not None and float(frame_interval) >= 0:
         cal.frame_interval = float(frame_interval)
-    unit = meta.get("unit", inner_meta.get("unit"))
+    unit = fields.get("unit")
     if unit is not None:
         cal.set_unit(str(unit))
-    time_unit = meta.get("time_unit", inner_meta.get("time_unit"))
+    time_unit = fields.get("time_unit")
     if time_unit is not None:
         cal.set_time_unit(str(time_unit))
+    if fields.get("z_slice"):
+        imp.set_property(_Z_SLICE_PROPERTY, True)
+    # Only sizes taken from per-axis metadata need conversion. Explicit Napari
+    # scales and translations are already expressed in the common layer unit.
+    if "Y" not in scale and fields.get("y_unit"):
+        cal.set_y_unit(fields["y_unit"])
+    if "Z" not in scale and fields.get("z_unit"):
+        cal.set_z_unit(fields["z_unit"])
+    if cal.y_unit or cal.z_unit:
+        z_active = imp.n_slices > 1 or bool(fields.get("z_slice") or fields.get("z_origin"))
+        sizes, cal.unit = _spatial_calibration(cal, z_active=z_active)
+        cal.pixel_depth, cal.pixel_height, cal.pixel_width = sizes
+        cal.y_unit = cal.z_unit = None
+
+    def origin(axis: str, step: float) -> float:
+        saved = fields.get(f"{axis.lower()}_origin")
+        if axis not in translate:
+            return 0.0 if saved is None else float(saved)
+        # Preserve the exact index when the transform is unchanged. Multiplying
+        # and then dividing by a fractional step can introduce rounding error.
+        if isinstance(saved, (int, float)) and -saved * step == translate[axis]:
+            return float(saved)
+        return -translate[axis] / step
+
+    cal.x_origin = origin("X", cal.pixel_width)
+    cal.y_origin = origin("Y", cal.pixel_height)
+    cal.z_origin = origin("Z", cal.pixel_depth)
     imp.set_calibration(cal)
 
-    channel_names = meta.get("channel_names", inner_meta.get("channel_names"))
+    channel_names = fields.get("channel_names")
     if channel_names is not None and not isinstance(channel_names, (str, bytes)):
         names = [str(n).strip() or f"Channel {i + 1}" for i, n in enumerate(channel_names)]
         if names:

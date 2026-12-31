@@ -236,6 +236,61 @@ def test_unmix_colocalize_and_track_calibrated_spots() -> None:
         assert tr.mean_speed == pytest.approx(0.1)
 
 
+def test_object_measurement_uses_one_calibration_and_explicit_overrides():
+    labels = np.zeros((2, 2, 2), dtype=np.uint8)
+    labels[0, 0, 0] = labels[1, 1, 1] = 1
+    weights = labels.copy()
+    weights[1, 1, 1] = 3
+
+    def calibrated(data):
+        imp = api.from_numpy(data)
+        api.set_calibration(
+            imp, unit="um", pixel_width=0.25, pixel_height=500, pixel_depth=2000,
+            origin=(2, -1, 0.25),
+        )
+        imp.calibration.set_y_unit("nm")
+        imp.calibration.set_z_unit("nm")
+        return imp
+
+    mask = calibrated(labels)
+    other = api.from_numpy(weights)
+    api.set_calibration(other, unit="mm", pixel_depth=17, origin=(3, 4, 5))
+    for source, signal in [(mask, other), (labels, calibrated(weights))]:
+        _, (row,) = api.analyze_objects_3d(source, signal)
+        assert api.measure_objects_3d(source, signal) == [row]
+        assert row["unit"] == "µm"
+        assert row["volume"] == 0.5
+        assert [row[f"centroid_phys_{a}"] for a in "zyx"] == [0.5, 0.75, -0.375]
+        assert [row[f"weighted_centroid_phys_{a}"] for a in "zyx"] == [1, 0.875, -0.3125]
+
+    for options, unit, volume, centroid in [
+        ({"spacing": (1, 1, 1)}, "µm", 2, [0.25, 1.5, -1.5]),
+        ({"unit": "pixel"}, "pixel", 0.5, [0.5, 0.75, -0.375]),
+        ({"origin": (0, 0, 0)}, "µm", 0.5, [1, 0.25, 0.125]),
+    ]:
+        _, (row,) = api.analyze_objects_3d(mask, other, is_labels=True, **options)
+        assert api.measure_objects_3d(mask, other, **options) == [row]
+        assert (row["unit"], row["volume"]) == (unit, volume)
+        assert [row[f"centroid_phys_{a}"] for a in "zyx"] == centroid
+
+
+@pytest.mark.parametrize("z", [0, 2])
+def test_single_plane_crop_retains_voxel_depth_and_position(z):
+    stack = api.from_numpy(np.ones((4, 2, 2), dtype=np.uint8))
+    api.set_calibration(stack, unit="um", pixel_depth=2000, origin=(1, -1, 0))
+    stack.calibration.set_z_unit("nm")
+    plane = api.slice_hyperstack(stack, z=slice(z, z + 1))
+    assert plane.calibration.z_origin == -z
+    data, kwargs, _ = api.to_napari_layer(plane)
+    for image in (plane, api.from_napari_layer(data, kwargs)):
+        labels, (row,) = api.analyze_objects_3d(image, image)
+        assert labels.shape == (2, 2)
+        assert api.measure_objects_3d(image, image) == [row]
+        assert api.measure_objects_3d(labels, image) == [row]
+        assert row["volume"] == 8
+        assert row["centroid_phys_z"] == row["weighted_centroid_phys_z"] == 2 * z
+
+
 def test_public_api_identity_measurements_and_multichannel_errors() -> None:
     # fijera.api is a live proxy exposing the same callable objects.
     for name in ("from_numpy", "set_calibration", "split_channels", "analyze_objects_3d"):
