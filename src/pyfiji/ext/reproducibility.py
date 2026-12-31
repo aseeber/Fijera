@@ -133,6 +133,18 @@ def _collect_acceleration_info() -> dict[str, bool | int | str | None]:
 
     native_compatible = native_api_version is not None and native_api_version >= 2
     native_disabled = os.environ.get("FIJERA_NO_ACCEL") == "1"
+    if not native_installed:
+        native_mode = "unavailable"
+    elif native_disabled:
+        native_mode = "disabled"
+    elif native_compatible:
+        native_mode = "full"
+    elif native_api_version is not None and native_api_version >= 1:
+        # Some kernels still run on API v1. Keep native_enabled specific to full support.
+        native_mode = "legacy_partial"
+    else:
+        native_mode = "incompatible"
+
     macro_jit_disabled = os.environ.get("FIJERA_NO_MACRO_JIT") == "1"
     return {
         "native_installed": native_installed,
@@ -140,7 +152,9 @@ def _collect_acceleration_info() -> dict[str, bool | int | str | None]:
         "native_api_version": native_api_version,
         "native_compatible": native_compatible,
         "native_disabled_by_env": native_disabled,
-        "native_enabled": bool(native_installed and native_compatible and not native_disabled),
+        "native_enabled": native_mode == "full",
+        "native_partial_legacy": native_mode == "legacy_partial",
+        "native_mode": native_mode,
         "macro_jit_disabled_by_env": macro_jit_disabled,
         "macro_jit_enabled": not macro_jit_disabled,
     }

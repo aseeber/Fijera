@@ -4,6 +4,7 @@
     python packaging/release_check.py --wheel dist/fijera-0.7.0-py3-none-any.whl
     python packaging/release_check.py --sdist dist/fijera-0.7.0.tar.gz
     python packaging/release_check.py --accel-wheel PATH
+    python packaging/release_check.py --artifacts-only --accel-sdist PATH
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import email.parser
+import fnmatch
 import importlib.util
 import json
 import os
@@ -21,7 +23,10 @@ import pathlib
 import re
 import subprocess
 import sys
+import tarfile
+import textwrap
 import zipfile
+import zlib
 from typing import Any
 
 try:
@@ -40,13 +45,52 @@ CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
 RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
-REQUIRED_RELEASE_WORKFLOW_TOKENS = (
-    "windows-latest",
-    "ubuntu-latest",
-    "macos-latest",
-    "verify_wheel",
-    "build_onefolder.py",
-    "SHA256SUMS",
+_RELEASE_NEEDS = {
+    "verify": (),
+    "build-dist": ("verify",),
+    "build-accel-sdist": ("verify", "build-dist"),
+    "build-accel-wheels": ("verify", "build-dist"),
+    "build-onefolder": ("verify",),
+    "github-release": ("build-dist", "build-accel-sdist", "build-accel-wheels", "build-onefolder"),
+    "publish-pypi": ("github-release",),
+    "publish-pypi-accel": ("build-accel-sdist", "build-accel-wheels", "github-release"),
+}
+_RELEASE_OSES = ("ubuntu-latest", "macos-latest", "windows-latest")
+_RELEASE_CONDITION = (
+    "startsWith(github.ref, 'refs/tags/v') && "
+    "!(github.event_name == 'workflow_dispatch' && inputs.dry_run)"
+)
+_RELEASE_GUARD = "${{ " + _RELEASE_CONDITION + " }}"
+_PYPI_GUARD = "${{ " + _RELEASE_CONDITION + " && vars.ENABLE_PYPI_PUBLISH == 'true' }}"
+_JOB_GUARDS = {
+    "github-release": _RELEASE_GUARD,
+    "publish-pypi": _PYPI_GUARD,
+    "publish-pypi-accel": _PYPI_GUARD,
+}
+_ACCEL_ABIS = ("cp310", "cp311", "cp312", "cp313")
+_ACCEL_TARGETS = tuple(
+    f"{abi}-{platform}"
+    for abi in _ACCEL_ABIS
+    for platform in ("manylinux_x86_64", "macosx_arm64", "macosx_x86_64", "win_amd64")
+)
+_CIBW_PATTERN_LIMIT = 1000
+
+REQUIRED_ACCEL_SDIST_FILES = (
+    "pyproject.toml",
+    "setup.py",
+    "MANIFEST.in",
+    "LICENSE",
+    "src/fijera_accel/__init__.py",
+    "src/fijera_accel/_kernels.h",
+    "src/fijera_accel/_kernels.c",
+    "src/fijera_accel/jpeg_kernel.c",
+    "src/fijera_accel/edm_kernel.c",
+    "src/fijera_accel/maxfinder_kernel.c",
+    "src/fijera_accel/floodfill_kernel.c",
+    "src/fijera_accel/binary_kernel.c",
+    "src/fijera_accel/composite_kernel.c",
+    "src/fijera_accel/filters_kernel.c",
+    "src/fijera_accel/transforms_kernel.c",
 )
 
 REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
@@ -439,8 +483,343 @@ def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
     return list(build_onefolder.check_prerequisites(require_pyinstaller=False))
 
 
+_WORKFLOW_QUOTED = r"""(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")"""
+
+
+def _workflow_flow_fields(block: str) -> dict[str, str]:
+    """Read a flow mapping, retaining nested collections for the next level."""
+    try:
+        mapping = json.loads(block)
+    except json.JSONDecodeError:
+        pass
+    else:
+        return {
+            key: value if isinstance(value, str) else json.dumps(value)
+            for key, value in mapping.items()
+        }
+
+    # YAML also allows bare keys and single quotes. Skip quoted scalars whole,
+    # and split only at commas outside nested mappings and sequences.
+    body = block[1:-1] + ","
+    fields = {}
+    start = depth = 0
+    for token in re.finditer(_WORKFLOW_QUOTED + r"|[][{},]", body):
+        if token[0] in "[{":
+            depth += 1
+        elif token[0] in "]}":
+            depth -= 1
+        elif token[0] == "," and depth == 0:
+            key, separator, value = body[start:token.start()].partition(":")
+            if separator:
+                fields[key.strip().strip("\"'")] = value.strip().strip("\"'")
+            start = token.end()
+    return fields
+
+
+def _workflow_fields(block: str) -> dict[str, str]:
+    """Read one mapping level, preserving relative indentation in nested blocks."""
+    trimmed = block.strip()
+    if trimmed.startswith("{") and trimmed.endswith("}"):
+        return _workflow_flow_fields(trimmed)
+
+    lines = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    if not lines:
+        return {}
+    indent = len(lines[0]) - len(lines[0].lstrip(" "))
+    child_prefix = " " * (indent + 1)
+    fields = {}
+    i = 0
+    while i < len(lines):
+        match = re.fullmatch(r"""(['"]?)([\w-]+)\1 *: *(.*)""", lines[i][indent:])
+        i += 1
+        if not match:
+            continue
+        _, key, value = match.groups()
+        first = i
+        while i < len(lines) and lines[i].startswith(child_prefix):
+            i += 1
+        if i == first:
+            fields[key] = value.strip().strip("\"'")
+        else:
+            child_indent = len(lines[first]) - len(lines[first].lstrip(" "))
+            children = "\n".join(line[child_indent:] for line in lines[first:i])
+            fields[key] = value + "\n" + children if value.startswith("{") else children
+    return fields
+
+
+def _workflow_items(value: str) -> set[str]:
+    """Read scalar, inline list, and block list forms of needs and matrix.os."""
+    if value.startswith("[") and value.endswith("]"):
+        items = value[1:-1].split(",")
+    else:
+        items = [line.removeprefix("- ") for line in value.splitlines()]
+    return {item.strip().strip("\"'") for item in items}
+
+
+def _checks_release_runs(step: dict[str, str]) -> bool:
+    """Check both workflows against the tag SHA in the same verification step."""
+    if step.get("if") not in (None, _RELEASE_GUARD):
+        return False
+    env = _workflow_fields(step.get("env", ""))
+    run = step.get("run", "")
+    return env.get("TAG_SHA") == "${{ github.sha }}" and all(part in run for part in (
+        "for workflow in ci.yml ij-conformance.yml; do",
+        'gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${TAG_SHA}',
+        'select(.event == "push" or .event == "workflow_dispatch")',
+        r'"\(.head_sha) \(.status) \(.conclusion)"',
+        'if [[ "$run" != "$TAG_SHA completed success" ]]; then',
+        "exit 1",
+    ))
+
+
+def _blocking_steps(block: str) -> list[dict[str, str]]:
+    """Only steps whose failures fail the job can establish a release gate."""
+    steps = []
+    for item in re.split(r"(?m)^- ", block)[1:]:
+        step = _workflow_fields(textwrap.dedent("  " + item))
+        if step.get("continue-on-error", "false") == "false":
+            steps.append(step)
+    return steps
+
+
+def _script_lines(script: str) -> str:
+    """Join shell continuations and keep command boundaries across nested blocks."""
+    script = re.sub(r" *\\\n *", " ", script)
+    return "\n" + "\n".join(line.strip() for line in script.splitlines()) + "\n"
+
+
+def _cibw_brace_range(expression: str) -> list[str]:
+    """Expand an inclusive shell range without materializing an oversized sequence."""
+    match = re.fullmatch(
+        r"(-?[0-9]+|[a-zA-Z])\.\.(-?[0-9]+|[a-zA-Z])(?:\.\.(-?[0-9]+))?", expression,
+    )
+    if not match or match[1].isalpha() != match[2].isalpha():
+        raise ValueError("unsupported brace expression")
+    first, last, stride = match.groups()
+    letters = first.isalpha()
+    start, stop = (ord(first), ord(last)) if letters else (int(first), int(last))
+    step = abs(int(stride or 1)) or 1
+    if abs(stop - start) // step >= _CIBW_PATTERN_LIMIT:
+        raise ValueError("too many brace expansions")
+    direction = 1 if start <= stop else -1
+    values = range(start, stop + direction, direction * step)
+    if letters:
+        return [chr(value) for value in values]
+    padded = any(re.match(r"-?0[0-9]", part) for part in (first, last))
+    width = max(len(first), len(last)) if padded else 0
+    return [str(value).zfill(width) for value in values]
+
+
+def _expand_cibw_braces(pattern: str) -> list[str]:
+    """Expand one cibuildwheel selector, bounding nesting and each Cartesian product."""
+    if len(pattern) > 1024:
+        raise ValueError("selector too long")
+    tokens = iter(re.findall(r"[^,{}]+|[,{}]", pattern))
+
+    def expand(depth: int) -> list[str]:
+        if depth > 32:
+            raise ValueError("brace nesting too deep")
+        alternatives: list[str] = []
+        prefixes = [""]
+        for token in tokens:
+            if token == "}":
+                if not depth:
+                    raise ValueError("unmatched closing brace")
+                if not alternatives and len(prefixes) == 1:
+                    return _cibw_brace_range(prefixes[0])
+                return alternatives + prefixes
+            if token == "," and depth:
+                # Only a comma in this group ends an alternative.
+                alternatives.extend(prefixes)
+                prefixes = [""]
+                if len(alternatives) >= _CIBW_PATTERN_LIMIT:
+                    raise ValueError("too many brace expansions")
+                continue
+            parts = expand(depth + 1) if token == "{" else [token]
+            if len(alternatives) + len(prefixes) * len(parts) > _CIBW_PATTERN_LIMIT:
+                raise ValueError("too many brace expansions")
+            prefixes = [prefix + part for prefix in prefixes for part in parts]
+        if depth:
+            raise ValueError("unmatched opening brace")
+        return prefixes
+
+    return expand(0)
+
+
+def _accel_wheel_env_errors(env: dict[str, str]) -> list[str]:
+    """Check cibuildwheel's build and test selection for every release target."""
+    errors: list[str] = []
+
+    def patterns(key: str) -> list[str]:
+        expanded: list[str] = []
+        for token in env.get(key, "").split():
+            try:
+                expanded.extend(_expand_cibw_braces(token.strip("\"'")))
+                if len(expanded) > _CIBW_PATTERN_LIMIT:
+                    raise ValueError("too many selectors")
+            except ValueError as exc:
+                errors.append(f"{key} invalid selector {token[:80]!r}: {exc}")
+                break
+        return expanded
+
+    targets = patterns("CIBW_BUILD")
+    for abi in _ACCEL_ABIS:
+        if f"{abi}-*" not in targets:
+            errors.append(f"CIBW_BUILD missing {abi}-*")
+
+    # Platform-specific options override CIBW_ARCHS. Each release runner is 64-bit.
+    for platform, required in (
+        ("LINUX", ("x86_64",)),
+        ("MACOS", ("arm64", "x86_64")),
+        ("WINDOWS", ("AMD64",)),
+    ):
+        key = f"CIBW_ARCHS_{platform}"
+        if key not in env:
+            key = "CIBW_ARCHS"
+        archs = set(re.split(r"[\s,]+", env.get(key, "auto")))
+        if not archs.intersection({"auto", "auto64", "native", "all"}):
+            for arch in required:
+                if arch not in archs:
+                    errors.append(f"{key} missing {arch} for {platform}")
+
+    # Installing pytest or mentioning it in an echo does not run the wheel tests.
+    if not re.search(
+        r"(?:^|&&)\s*(?:python\s+(?:-I\s+)?-m\s+)?(?:pytest|verify_accel_wheel)(?:\s|$)",
+        env.get("CIBW_TEST_COMMAND", ""),
+    ):
+        errors.append("CIBW_TEST_COMMAND must run pytest or verify_accel_wheel")
+
+    for key in ("CIBW_SKIP", "CIBW_TEST_SKIP"):
+        for pattern in patterns(key):
+            for target in _ACCEL_TARGETS:
+                if fnmatch.fnmatchcase(target, pattern):
+                    errors.append(f"{key} {pattern} excludes required target {target}")
+    return errors
+
+
+def _release_job_errors(name: str, block: str, *, workflow_env: dict[str, str]) -> list[str]:
+    """Check job configuration and executable steps separately from labels and comments."""
+    job = _workflow_fields(block)
+    permissions = _workflow_fields(job.get("permissions", ""))
+    steps = _blocking_steps(job.get("steps", ""))
+    scripts = [_script_lines(step["run"]) for step in steps if "run" in step and "if" not in step]
+    errors: list[str] = []
+
+    def require_commands(*required: str) -> None:
+        for command in required:
+            if not any(f"\n{command}\n" in script for script in scripts):
+                errors.append(f"missing command {command!r}")
+
+    def require_action(action: str) -> dict[str, str] | None:
+        for step in steps:
+            if "if" not in step and step.get("uses", "").startswith(f"{action}@"):
+                return step
+        errors.append(f"missing unconditional, blocking {action} action")
+        return None
+
+    if job.get("continue-on-error", "false") != "false":
+        errors.append("job must fail on errors")
+
+    # Only publishing jobs have tag/dry-run guards. Reject duplicate conditions
+    # too, even if the last one would overwrite an earlier "if: false".
+    guard = _JOB_GUARDS.get(name)
+    if guard is None:
+        if "if" in job:
+            errors.append("job-level if is not allowed")
+    elif job.get("if") != guard or len(re.findall(r"""(?m)^['"]?if['"]? *:""", block)) != 1:
+        errors.append(f"expected job-level if: {guard}")
+
+    needs = _workflow_items(job.get("needs", ""))
+    for dependency in _RELEASE_NEEDS[name]:
+        if dependency not in needs:
+            errors.append(f"missing needs entry {dependency}")
+
+    if name in ("build-accel-wheels", "build-onefolder"):
+        strategy = _workflow_fields(job.get("strategy", ""))
+        if strategy.get("fail-fast") != "false":
+            errors.append("matrix strategy must set fail-fast: false")
+        matrix = _workflow_fields(strategy.get("matrix", ""))
+        systems = _workflow_items(matrix.get("os", ""))
+        if matrix.get("exclude") not in (None, "[]"):
+            errors.append("cannot guarantee all three operating systems with matrix exclusions")
+        if job.get("runs-on") != "${{ matrix.os }}":
+            errors.append("expected runs-on to use matrix.os")
+        for system in _RELEASE_OSES:
+            if system not in systems:
+                errors.append(f"matrix.os missing {system}")
+
+    if name == "verify":
+        require_commands("python packaging/release_check.py")
+        if permissions.get("actions") != "read":
+            errors.append("missing actions: read permission")
+        if not any(_checks_release_runs(step) for step in steps):
+            errors.append("missing same-commit push/dispatch success check for ci.yml and ij-conformance.yml")
+    elif name == "build-dist":
+        require_commands(
+            "python packaging/release_check.py --artifacts-only --wheel dist/fijera-*.whl --sdist dist/fijera-*.tar.gz",
+            "twine check dist/*",
+        )
+    elif name == "build-accel-sdist":
+        require_commands(
+            "python -m build --sdist packages/fijera-accel --outdir dist-accel-sdist",
+            "python packaging/release_check.py --artifacts-only --accel-sdist dist-accel-sdist/fijera_accel-*.tar.gz",
+            'venv/bin/python -m pip install --no-binary fijera-accel --no-cache-dir '
+            '"${GITHUB_WORKSPACE}"/dist-accel-sdist/fijera_accel-*.tar.gz',
+            'venv/bin/python -I -m pytest -q "${GITHUB_WORKSPACE}/tests/test_fijera_accel.py" -p no:cacheprovider',
+        )
+    elif name == "build-accel-wheels":
+        builder = require_action("pypa/cibuildwheel")
+        if builder is not None:
+            job_env = _workflow_fields(job.get("env", ""))
+            step_env = _workflow_fields(builder.get("env", ""))
+            errors.extend(_accel_wheel_env_errors({**workflow_env, **job_env, **step_env}))
+        require_commands(
+            "for wheel in dist-accel-wheels/*.whl; do\n"
+            'python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"\n'
+            "done",
+            'case "$RUNNER_OS/$RUNNER_ARCH" in',
+            "Linux/X64) platform='manylinux*_x86_64' ;;",
+            "macOS/ARM64) platform='macosx_*_arm64' ;;",
+            "macOS/X64) platform='macosx_*_x86_64' ;;",
+            "Windows/X64) platform='win_amd64' ;;",
+            f"for abi in {' '.join(_ACCEL_ABIS)}; do\n"
+            'if ! compgen -G "dist-accel-wheels/fijera_accel-*-${abi}-${abi}-${platform}.whl"; then',
+            "exit 1\nfi\ndone",
+        )
+    elif name == "build-onefolder":
+        require_commands(
+            "python packaging/build_onefolder.py",
+            "python packaging/release_check.py --artifacts-only --dist dist",
+            'manifest, = pathlib.Path("dist/fijera").rglob("LGPL-SOURCE-MANIFEST.txt")',
+        )
+        if not any("\nif archived != manifest.read_bytes():\nraise SystemExit(" in run for run in scripts):
+            errors.append("must fail if the archived LGPL source manifest differs")
+    elif name == "github-release":
+        require_commands(
+            "sha256sum -- * > SHA256SUMS.txt",
+            'gh release create "$TAG" release-upload/* --verify-tag --generate-notes '
+            '--notes-file "$RUNNER_TEMP/release-body.md"',
+        )
+    elif name in ("publish-pypi", "publish-pypi-accel"):
+        if permissions.get("id-token") != "write":
+            errors.append("missing id-token: write permission")
+        environment = name.removeprefix("publish-")
+        if job.get("environment") != environment:
+            errors.append(f"expected environment: {environment}")
+        publisher = require_action("pypa/gh-action-pypi-publish")
+        if publisher is not None:
+            # Only assume the action's default when there is no input block.
+            directory = "dist/"
+            if "with" in publisher:
+                directory = _workflow_fields(publisher["with"]).get("packages-dir", "")
+            expected = "dist/" if name == "publish-pypi" else "dist-accel/"
+            if directory != expected:
+                errors.append(f"expected PyPI publish packages-dir: {expected}")
+    return errors
+
+
 def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[str]:
-    """Verify `.github/workflows/release.yml` exists, uses LF endings, and covers 3-OS release steps."""
+    """Verify the release job graph, build matrices, artifact checks, and permissions."""
     path = RELEASE_WORKFLOW_PATH if workflow_path is None else pathlib.Path(workflow_path)
     try:
         rel = path.relative_to(REPO_ROOT).as_posix()
@@ -462,9 +841,17 @@ def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[st
     if "\t" in text:
         errors.append(f"{rel} contains tab indentation")
 
-    for token in REQUIRED_RELEASE_WORKFLOW_TOKENS:
-        if token not in text:
-            errors.append(f"{rel} missing required release pipeline token: {token}")
+    # Keep literal hashes in quoted values, including inline env mappings.
+    lines = (re.sub(rf"({_WORKFLOW_QUOTED})| +#.*", r"\1", line).rstrip() for line in text.splitlines())
+    workflow = _workflow_fields("\n".join(lines))
+    workflow_env = _workflow_fields(workflow.get("env", ""))
+    jobs = _workflow_fields(workflow.get("jobs", ""))
+    for name in _RELEASE_NEEDS:
+        if name not in jobs:
+            errors.append(f"{rel} missing release job {name}")
+            continue
+        job_errors = _release_job_errors(name, jobs[name], workflow_env=workflow_env)
+        errors.extend(f"{rel} {name}: {error}" for error in job_errors)
 
     return errors
 
@@ -513,6 +900,49 @@ def _is_nonempty_str(value: object) -> bool:
 
 def _is_size(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def verify_accel_sdist(sdist_path: pathlib.Path) -> list[str]:
+    """Check the companion source tree without extracting or executing its build script."""
+    sdist = pathlib.Path(sdist_path)
+    if not sdist.is_file():
+        return [f"missing accelerator sdist file: {sdist}"]
+    if not sdist.name.endswith(".tar.gz"):
+        return [f"expected a .tar.gz accelerator sdist: {sdist}"]
+
+    errors: list[str] = []
+    files: set[str] = set()
+    root: str | None = None
+    try:
+        with tarfile.open(sdist, "r:gz") as archive:
+            for member in archive:
+                path = pathlib.PurePosixPath(member.name)
+                if not path.parts:
+                    continue
+                if root is None:
+                    root = path.parts[0]
+                if (
+                    path.is_absolute()
+                    or ".." in path.parts
+                    or "\\" in member.name
+                    or path.parts[0] != root
+                    or not (member.isfile() or member.isdir())
+                ):
+                    errors.append(f"invalid accelerator sdist entry: {member.name}")
+                elif (
+                    {".scratch", ".codex", "AGENTS.md", "hel1.tif"}.intersection(path.parts)
+                    or path.suffix.lower() in {".pyd", ".so", ".o"}
+                ):
+                    errors.append(f"accelerator sdist contains excluded entry: {member.name}")
+                elif member.isfile():
+                    files.add("/".join(path.parts[1:]))
+    except (tarfile.TarError, OSError, EOFError, zlib.error) as exc:
+        return [f"invalid accelerator sdist archive {sdist}: {exc}"]
+
+    for name in REQUIRED_ACCEL_SDIST_FILES:
+        if name not in files:
+            errors.append(f"accelerator sdist missing required entry: {name}")
+    return errors
 
 
 def verify_accel_wheel(wheel_path: pathlib.Path) -> list[str]:
@@ -614,11 +1044,22 @@ def validate_info_payload(payload: object, expected_version: str) -> list[str]:
             "native_compatible",
             "native_disabled_by_env",
             "native_enabled",
+            "native_partial_legacy",
             "macro_jit_disabled_by_env",
             "macro_jit_enabled",
         ):
             if not isinstance(acceleration.get(key), bool):
                 errors.append(f"--info acceleration.{key} is not a bool: {acceleration.get(key)!r}")
+        mode = acceleration.get("native_mode")
+        if mode not in ("full", "legacy_partial", "disabled", "incompatible", "unavailable"):
+            errors.append(f"--info acceleration.native_mode invalid: {mode!r}")
+        else:
+            for flag, active_mode in (
+                ("native_enabled", "full"),
+                ("native_partial_legacy", "legacy_partial"),
+            ):
+                if acceleration.get(flag) != (mode == active_mode):
+                    errors.append(f"--info acceleration.{flag} inconsistent with native_mode={mode!r}")
         for key, is_valid in (("native_version", _is_nonempty_str), ("native_api_version", _is_size)):
             if key not in acceleration or (
                 acceleration[key] is not None and not is_valid(acceleration[key])
@@ -733,10 +1174,13 @@ def run_release_checks(
     wheel_path: pathlib.Path | None = None,
     sdist_path: pathlib.Path | None = None,
     accel_wheel_path: pathlib.Path | None = None,
+    accel_sdist_path: pathlib.Path | None = None,
     dist_path: pathlib.Path | None = None,
+    artifacts_only: bool = False,
 ) -> tuple[list[tuple[str, bool, str]], list[str]]:
-    """Run all release checks and return ``(summary_rows, all_errors)``."""
-    build_onefolder = _load_build_onefolder()
+    """Check the checkout (unless skipped) and each supplied distribution artifact."""
+    if not artifacts_only or any((wheel_path, sdist_path, dist_path)):
+        build_onefolder = _load_build_onefolder()
     summary: list[tuple[str, bool, str]] = []
     all_errors: list[str] = []
 
@@ -747,50 +1191,54 @@ def run_release_checks(
         else:
             summary.append((label, True, ok_detail))
 
-    ver_errs, version = check_version_consistency()
-    _record(
-        "version",
-        ver_errs,
-        (
-            f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__, "
-            "CITATION.cff, conda, nextflow.config, CHANGELOG.md)"
-        ),
-    )
+    if not artifacts_only:
+        ver_errs, version = check_version_consistency()
+        _record(
+            "version",
+            ver_errs,
+            (
+                f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__, "
+                "CITATION.cff, conda, nextflow.config, CHANGELOG.md)"
+            ),
+        )
 
-    gov_errs = check_governance_and_licenses()
-    _record(
-        "licenses & governance",
-        gov_errs,
-        f"{len(REQUIRED_GOVERNANCE_AND_LICENSE_FILES)} required files present",
-    )
+        gov_errs = check_governance_and_licenses()
+        _record(
+            "licenses & governance",
+            gov_errs,
+            f"{len(REQUIRED_GOVERNANCE_AND_LICENSE_FILES)} required files present",
+        )
 
-    prereq_errs = check_onefolder_prereqs(build_onefolder)
-    _record(
-        "one-folder prerequisites",
-        prereq_errs,
-        "packaging/fijera.spec and packaging paths valid",
-    )
+        prereq_errs = check_onefolder_prereqs(build_onefolder)
+        _record(
+            "one-folder prerequisites",
+            prereq_errs,
+            "packaging/fijera.spec and packaging paths valid",
+        )
 
-    wf_errs = check_release_workflow()
-    _record(
-        "release workflow",
-        wf_errs,
-        ".github/workflows/release.yml verified (LF, 3-OS, wheel, one-folder, SHA256SUMS)",
-    )
+        wf_errs = check_release_workflow()
+        _record(
+            "release workflow",
+            wf_errs,
+            ".github/workflows/release.yml verified (CI, conformance, builds, checksums, publishing)",
+        )
 
-    import_errs = check_display_free_imports()
-    _record(
-        "display-free imports",
-        import_errs,
-        f"{len(PUBLIC_DISPLAY_FREE_MODULES)} public modules imported without PySide6",
-    )
+        import_errs = check_display_free_imports()
+        _record(
+            "display-free imports",
+            import_errs,
+            f"{len(PUBLIC_DISPLAY_FREE_MODULES)} public modules imported without PySide6",
+        )
 
-    cli_errs = check_cli_smoke(version)
-    _record(
-        "cli smoke",
-        cli_errs,
-        f"--version ('Fijera {version}' / 'PyFiji {version}') and --batch --eval ('3')",
-    )
+        cli_errs = check_cli_smoke(version)
+        _record(
+            "cli smoke",
+            cli_errs,
+            f"--version ('Fijera {version}' / 'PyFiji {version}') and --batch --eval ('3')",
+        )
+    elif wheel_path is not None:
+        # Passing a version keeps verify_wheel from importing the checkout.
+        version = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))["project"]["version"]
 
     if wheel_path is not None:
         wheel_errs = list(
@@ -806,6 +1254,11 @@ def run_release_checks(
             "accelerator wheel", verify_accel_wheel(accel_wheel_path), f"{accel_wheel_path} verified"
         )
 
+    if accel_sdist_path is not None:
+        _record(
+            "accelerator sdist", verify_accel_sdist(accel_sdist_path), f"{accel_sdist_path} verified"
+        )
+
     if dist_path is not None:
         dist_errs = list(build_onefolder.verify_bundle(dist_path))
         dist_errs += build_onefolder.find_missing_dependency_licenses(
@@ -819,6 +1272,11 @@ def run_release_checks(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run the Fijera pre-release verification gate."
+    )
+    parser.add_argument(
+        "--artifacts-only",
+        action="store_true",
+        help="verify only the supplied artifacts, skipping checkout imports and CLI smoke tests",
     )
     parser.add_argument(
         "--wheel",
@@ -837,18 +1295,29 @@ def main(argv: list[str] | None = None) -> int:
         help="optional path to a built fijera-accel wheel to verify",
     )
     parser.add_argument(
+        "--accel-sdist",
+        type=pathlib.Path,
+        help="optional path to a built fijera-accel source distribution to verify",
+    )
+    parser.add_argument(
         "--dist",
         type=pathlib.Path,
         default=None,
         help="optional path to a PyInstaller dist root (containing fijera/) to verify",
     )
     args = parser.parse_args(argv)
+    if args.artifacts_only and not any(
+        (args.wheel, args.sdist, args.accel_wheel, args.accel_sdist, args.dist)
+    ):
+        parser.error("--artifacts-only requires at least one artifact path")
 
     summary, all_errors = run_release_checks(
         wheel_path=args.wheel,
         sdist_path=args.sdist,
         accel_wheel_path=args.accel_wheel,
+        accel_sdist_path=args.accel_sdist,
         dist_path=args.dist,
+        artifacts_only=args.artifacts_only,
     )
 
     passed = sum(1 for _, ok, _ in summary if ok)

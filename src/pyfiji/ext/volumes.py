@@ -44,6 +44,7 @@ from pyfiji.ext.readers import (
     _apply_channel_names,
     _coerce_pixel_array,
     _normalize_axes_to_tzcyx,
+    _normalize_unit,
 )
 from pyfiji.ij1 import color_processor, composite_image, float_processor
 from pyfiji.ij1.calibration import Calibration
@@ -248,6 +249,43 @@ def _validate_3d_array(volume: Any) -> np.ndarray:
     if 0 in arr.shape:
         raise ValueError(f"Volume dimensions must all be > 0; got shape {arr.shape}")
     return arr
+
+
+_LENGTH_IN_PM = {
+    "pm": 1, "Å": 100, "nm": 1_000, "µm": 1_000_000,
+    "mm": 10**9, "cm": 10**10, "m": 10**12,
+}
+_Z_SLICE_PROPERTY = "PyFiji.ZSlice"
+
+
+def _has_spatial_z(imp: ImagePlus) -> bool:
+    """A single plane can still represent a voxel layer cut from a volume."""
+    return (
+        imp.n_slices > 1
+        or imp.calibration.z_origin != 0
+        or bool(imp.get_property(_Z_SLICE_PROPERTY))
+    )
+
+
+def _spatial_calibration(
+    cal: Calibration, *, z_active: bool,
+) -> tuple[tuple[float, float, float], str]:
+    """Return ZYX sizes in the normalized X unit for single-unit consumers."""
+    unit = _normalize_unit(cal.get_x_unit())
+
+    def in_x_unit(axis: str, axis_unit: str, size: float) -> float:
+        source = _normalize_unit(axis_unit)
+        if source == unit:
+            return float(size)
+        if source not in _LENGTH_IN_PM or unit not in _LENGTH_IN_PM:
+            if axis == "Z" and not z_active:
+                return 1.0
+            raise ValueError(f"Incompatible spatial units: X={unit!r}, {axis}={source!r}")
+        return float(size) * (_LENGTH_IN_PM[source] / _LENGTH_IN_PM[unit])
+
+    height = in_x_unit("Y", cal.get_y_unit(), cal.pixel_height)
+    depth = in_x_unit("Z", cal.get_z_unit(), cal.pixel_depth)
+    return (depth, height, float(cal.pixel_width)), unit
 
 
 def _calibration_spacing(imp: ImagePlus) -> tuple[float, float, float]:
@@ -2348,10 +2386,10 @@ def _resolve_axis_indices(
     spec: int | slice | Sequence[int] | None,
     length: int,
     axis_name: str,
-) -> tuple[list[int], int, slice | None]:
-    """Resolve `int | slice | Sequence[int] | None` into `(indices, stride_factor, basic_slice)`."""
+) -> tuple[list[int], slice | None]:
+    """Return the selected indices and a basic slice when a view is possible."""
     if spec is None:
-        return list(range(length)), 1, slice(None)
+        return list(range(length)), slice(None)
 
     if isinstance(spec, (bool, np.bool_)):
         raise ValueError(f"{axis_name} index cannot be a boolean; got {spec!r}")
@@ -2363,7 +2401,7 @@ def _resolve_axis_indices(
             raise IndexError(
                 f"{axis_name} index {raw_idx} out of range for axis length {length}"
             )
-        return [idx], 1, slice(idx, idx + 1)
+        return [idx], slice(idx, idx + 1)
 
     if isinstance(spec, slice):
         for bound_name, bound in (("start", spec.start), ("stop", spec.stop), ("step", spec.step)):
@@ -2383,8 +2421,7 @@ def _resolve_axis_indices(
             raise ValueError(
                 f"{axis_name} slice {spec!r} selected 0 elements from axis length {length}"
             )
-        step_factor = abs(st_val) if st_val is not None else 1
-        return indices, step_factor, norm_slice
+        return indices, norm_slice
 
     if isinstance(spec, (str, bytes)):
         raise ValueError(f"{axis_name} selection cannot be a str/bytes; got {spec!r}")
@@ -2418,7 +2455,7 @@ def _resolve_axis_indices(
                 f"{axis_name} index {raw_idx} out of range for axis length {length}"
             )
         indices.append(idx)
-    return indices, 1, None
+    return indices, None
 
 
 def _merge_ome_metadata(
@@ -2520,23 +2557,31 @@ def slice_hyperstack(
 ) -> ImagePlus:
     """Slice a hyperstack along `(C, Z, T)` while preserving calibrated Z positions.
 
-    Calibrated Z selections must have a uniform positive stride. Arbitrary
-    permutations of an uncalibrated stack use the output plane indices.
+    Calibrated Z selections require a uniform positive stride. Calibrated T
+    selections allow either direction with a uniform nonzero stride.
+    Arbitrary permutations of an uncalibrated stack use the output plane indices.
     """
     _require_image_plus(imp)
     n_t, n_z, n_c, _, _ = imp.planes.shape
 
-    c_idx, _, c_basic = _resolve_axis_indices(c, n_c, "c")
-    z_idx, z_step, z_basic = _resolve_axis_indices(z, n_z, "z")
-    t_idx, t_step, t_basic = _resolve_axis_indices(t, n_t, "t")
+    c_idx, c_basic = _resolve_axis_indices(c, n_c, "c")
+    z_idx, z_basic = _resolve_axis_indices(z, n_z, "z")
+    t_idx, t_basic = _resolve_axis_indices(t, n_t, "t")
 
-    if len(z_idx) > 1:
-        z_step = z_idx[1] - z_idx[0]
+    # A single selected plane or frame retains its original sampling interval.
+    z_step = z_idx[1] - z_idx[0] if len(z_idx) > 1 else 1
     regular_z = z_step > 0 and all(i == z_idx[0] + k * z_step for k, i in enumerate(z_idx))
     if not regular_z:
         cal = imp.calibration
         if cal.pixel_depth != 1 or cal.z_origin != 0 or cal.get_z_unit() != "pixel":
             raise ValueError("Calibrated Z selection requires a uniform positive stride")
+
+    t_step = 1
+    if len(t_idx) > 1 and float(imp.calibration.frame_interval) > 0.0:
+        t_step = t_idx[1] - t_idx[0]
+        regular_t = t_step != 0 and all(i == t_idx[0] + k * t_step for k, i in enumerate(t_idx))
+        if not regular_t:
+            raise ValueError("Calibrated T selection requires a uniform nonzero stride")
 
     arr5d = _planes_to_5d(imp)
     if c_basic is not None and z_basic is not None and t_basic is not None:
@@ -2556,8 +2601,11 @@ def slice_hyperstack(
         cal = dst.calibration
         cal.z_origin = (cal.z_origin - z_idx[0]) / z_step
         cal.pixel_depth *= z_step
-    if t_step > 1:
-        dst.calibration.frame_interval = float(dst.calibration.frame_interval) * t_step
+    if n_z > 1 and len(z_idx) == 1:
+        # Even the first plane (zero Z origin) retains its voxel thickness.
+        dst.set_property(_Z_SLICE_PROPERTY, True)
+    if abs(t_step) > 1:
+        dst.calibration.frame_interval = float(dst.calibration.frame_interval) * abs(t_step)
 
     new_n_t, new_n_z, new_n_c = sub.shape[:3]
     sliced_luts = [imp.luts[ci].copy() for ci in c_idx]

@@ -255,6 +255,169 @@ def test_costes_accepts_zero_covariance_with_nonconstant_channels() -> None:
     assert t1 == t2 == math.nextafter(1000.0, -math.inf)
 
 
+def _tiled_costes_channels(dtype) -> tuple[np.ndarray, np.ndarray]:
+    a = np.array([[5, 7, 10], [12, 15, 4], [13, 1, 5]], dtype=dtype)
+    b = np.array([[2, 10, 11], [5, 8, 1], [11, 7, 8]], dtype=dtype)
+    return np.tile(a, (2, 2)), np.tile(b, (2, 2))
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32, np.float64])
+@pytest.mark.parametrize("masked", [False, True])
+@pytest.mark.parametrize("seed", [0, 42])
+def test_costes_identical_blocks_always_tie(dtype, masked: bool, seed: int) -> None:
+    a, b = _tiled_costes_channels(dtype)
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    result = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=seed)
+    assert result.costes_p_value == 0.0
+
+
+def _repeated_x_blocks() -> tuple[np.ndarray, np.ndarray]:
+    tile = np.array([[5, 7, 10], [12, 15, 4], [13, 1, 5]], dtype=np.uint8)
+    x = np.tile(tile, (3, 3))
+    y = np.random.default_rng(0).integers(0, 16, size=x.shape, dtype=np.uint8)
+    return x, y
+
+
+@pytest.mark.parametrize("scale", [1, 1e-300, 1e150, 1e306])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_costes_repeated_blocks_in_one_channel_always_tie(scale, reverse) -> None:
+    # Permuting distinct Y blocks only reorders the products (full dot = 5078).
+    x, y = _repeated_x_blocks()
+    if reverse:
+        x, y = y, x
+    full = np.ones_like(x, dtype=bool)
+    partial = full.copy()
+    partial[3:6, 3:6] = False
+    for mask in (None, full, partial):
+        result = api.colocalize(x * scale, y * scale, mask=mask, costes_randomizations=200, seed=42)
+        assert result.costes_p_value == 0.0
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306, 3.7e305, 1e-50, 1e50])
+def test_costes_keeps_both_pixels_at_a_shared_threshold_event(scale):
+    x = np.array([[2.0, 8.0, 9.0, 10.0, 20.0]]) * scale
+    y = np.array([[12.0, 6.0, 14.0, 13.0, 24.0]]) * scale
+    result = api.colocalize(x, y)
+
+    # (9, 14) enters through X and (10, 13) through Y at the same point on y = x + 4.
+    assert x[0, 1] <= result.costes_threshold_ch1 < x[0, 2]
+    assert y[0, 0] <= result.costes_threshold_ch2 < y[0, 3]
+    assert result.manders_tM1 == 39 / 49
+    assert result.manders_tM2 == 51 / 69
+
+
+def test_costes_step_below_x_event_cannot_round_back_onto_y_event():
+    x = np.array([2, 8, 9, 10, 20])
+    y = np.array([16, 10, 18, 17, 28])
+    t1, t2, slope, intercept = costes_threshold(x, y)
+    assert t1 == math.nextafter(9.0, -math.inf)
+    assert slope * t1 + intercept == 17.0
+    assert t2 == math.nextafter(17.0, -math.inf)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+def test_costes_identical_channels_keep_the_middle_pixel_at_every_scale(scale):
+    x = np.array([[14.0, 15.0, 16.0]]) * scale
+    result = colocalize(x, x)
+    cutoff = math.nextafter(x[0, 1], -math.inf)
+    assert result.costes_threshold_ch1 == result.costes_threshold_ch2 == cutoff
+    assert (result.manders_tM1, result.manders_tM2) == pytest.approx((31 / 45, 31 / 45))
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+@pytest.mark.parametrize("x,y,intercept,tm1,tm2", [
+    ([9, 10, 11], [10, 30, 50], -170, 21 / 30, 80 / 90),
+    ([10, 11, 12], [1, 21, 41], -199, 23 / 33, 62 / 63),
+])
+def test_steep_costes_line_keeps_thresholded_manders_at_every_scale(scale, x, y, intercept, tm1, tm2):
+    with np.errstate(over="raise", invalid="raise"):
+        result = colocalize(np.array([x]) * scale, np.array([y]) * scale)
+    assert result.pearson_r == 1.0
+    assert result.costes_slope == 20.0
+    assert (result.manders_tM1, result.manders_tM2) == (tm1, tm2)
+    assert result.costes_threshold_ch1 / scale == pytest.approx(x[1], rel=1e-14)
+    assert result.costes_threshold_ch2 / scale == pytest.approx(y[1], rel=1e-14)
+    if intercept == -199 and scale == 1e306:
+        assert result.costes_intercept == -math.inf
+    else:
+        assert math.isfinite(result.costes_intercept)
+        assert result.costes_intercept / scale == pytest.approx(intercept, rel=1e-14)
+
+
+def test_costes_regression_and_manders_survive_large_finite_sums() -> None:
+    x, y = _repeated_x_blocks()
+    ref = api.colocalize(x.astype(float), y.astype(float))
+    with np.errstate(over="raise", invalid="raise"):
+        big = api.colocalize(x * 1e306, y * 1e306)
+    assert math.isfinite(big.costes_slope) and math.isfinite(big.costes_intercept)
+    assert big.costes_slope == pytest.approx(ref.costes_slope, rel=1e-12)
+    assert big.costes_intercept / 1e306 == pytest.approx(ref.costes_intercept, rel=1e-12)
+    assert big.manders_m1 == pytest.approx(ref.manders_m1, abs=1e-15)
+    assert big.manders_m2 == pytest.approx(ref.manders_m2, abs=1e-15)
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_resolves_small_real_block_differences_at_every_scale(masked: bool) -> None:
+    # Of the two possible shuffles, only a swap lowers the dot product, by 1e-9.
+    x = np.array([[0.0, 1.0, 0.0, 1.0 + 1e-9]])
+    y = np.array([[0.0, 1.0, 0.0, 2.0]])
+    mask = np.ones_like(x, dtype=bool) if masked else None
+    rng = np.random.default_rng(42)
+    swaps = sum(rng.permutation(2)[0] == 1 for _ in range(200))
+    assert 0 < swaps < 200
+    for scale in (1.0, 1e-200, 1e-300, 1e150, 1e306):
+        result = api.colocalize(
+            x * scale, y * scale, mask=mask, psf_radius=(1, 2), costes_randomizations=200, seed=42
+        )
+        # The two signal pixels still define the line when only its reported
+        # intercept overflows. The thresholds must remain usable.
+        assert result.costes_slope == pytest.approx(1e9)
+        if scale == 1e306:
+            assert result.costes_intercept == -math.inf
+        else:
+            assert math.isfinite(result.costes_intercept)
+        assert math.isfinite(result.costes_threshold_ch1)
+        assert math.isfinite(result.costes_threshold_ch2)
+        assert result.costes_p_value == swaps / 200
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_identical_blocks_shuffle_remainder_independently(masked: bool) -> None:
+    a, b = _tiled_costes_channels(np.float64)
+    a = np.vstack((a, [1, 2, 3, 4, 5, 6]))
+    b = np.vstack((b, np.full(6, 7.0)))
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    tied = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=7)
+    assert tied.costes_p_value == 0.0
+
+    # Only the last row can change, and its ordering can improve or worsen.
+    b[-1] = [1, 5, 3, 6, 2, 4]
+    varied = api.colocalize(a, b, mask=mask, costes_randomizations=200, seed=7)
+    assert varied.costes_p_value is not None and 0.0 < varied.costes_p_value < 1.0
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_costes_significance_is_scale_and_offset_invariant(masked: bool) -> None:
+    # Each 3x3 block holds one digit. Since permutation preserves both means
+    # and variances, we can rank the correlations exactly with integer arithmetic.
+    weights = 10 ** np.arange(9)
+    digits = np.array([1, 2, 3, 4, 9, 6, 7, 8, 5])
+    observed = weights @ digits
+    rng = np.random.default_rng(42)
+    below = sum(weights @ rng.permutation(digits) < observed for _ in range(200))
+    assert 0 < below < 200
+
+    block = np.ones((3, 3))
+    a = np.kron(weights.reshape(3, 3), block)
+    b = np.kron(digits.reshape(3, 3), block)
+    mask = np.ones_like(a, dtype=bool) if masked else None
+    for scale, offset in [(1.0, 0.0), (1e-200, 0.0), (1e150, 0.0), (1.0, 1e9)]:
+        result = api.colocalize(
+            offset + scale * a, offset + scale * b, mask=mask, costes_randomizations=200, seed=42
+        )
+        assert result.costes_p_value == below / 200
+
+
 def test_costes_threshold_and_significance_2d():
     """Costes threshold cleanly separates correlated puncta from noise; p >= 0.95 vs random."""
     ch1, ch2 = _make_puncta_pair_2d(shape=(96, 96), seed=11, correlated=True)

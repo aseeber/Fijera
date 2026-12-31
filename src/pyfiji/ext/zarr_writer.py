@@ -15,6 +15,7 @@ compatible with both Zarr v2 and Zarr v3 group/array creation APIs.
 """
 from __future__ import annotations
 
+import base64
 import gzip
 import importlib
 import inspect
@@ -23,7 +24,9 @@ import json
 import math
 import os
 import pathlib
+import re
 import shutil
+import stat
 import struct
 import tempfile
 import zlib
@@ -1402,6 +1405,7 @@ def save_ome_zarr(
     shards: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     overwrite: bool = True,
+    _resume_incomplete: bool = False,
 ) -> pathlib.Path:
     """Save an `ImagePlus` (or `VirtualImagePlus`) as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store.
 
@@ -1428,8 +1432,8 @@ def save_ome_zarr(
         Optional per-channel labels. When omitted, inherited from
         `imp.get_prop("OME.ChannelNames")`, repeating `slice_labels`, or defaults.
     overwrite:
-        When `True` (default), replaces an existing store at `path`. When `False`, raises
-        `FileExistsError` if `path` already exists.
+        When `True` (default), replaces an existing Zarr store or empty directory.
+        When `False`, raises `FileExistsError` if `path` already exists.
 
     Returns
     -------
@@ -1473,8 +1477,7 @@ def save_ome_zarr(
     )
 
     out_path = pathlib.Path(path)
-    if not overwrite and out_path.exists():
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    _validate_store_destination(out_path, overwrite=overwrite, resume_incomplete=_resume_incomplete)
 
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
 
@@ -1512,7 +1515,7 @@ def save_ome_zarr(
             omero_meta=omero_meta,
         )
         _validate_staged_store(staged, zarr_fmt, level_specs, axes_names, external=zarr_mod is not None)
-        _commit_staged_store(staged, out_path, overwrite=overwrite)
+        _commit_staged_store(staged, out_path, overwrite=overwrite, resume_incomplete=_resume_incomplete)
     finally:
         shutil.rmtree(staging_dir, ignore_errors=True)
     return out_path
@@ -1621,8 +1624,10 @@ def _validate_staged_store(
     """Check the staged store carries readable root metadata and every pyramid level."""
     if not store.is_dir():
         raise RuntimeError(f"Staged OME-Zarr store was not created: {store}")
+    root_doc = _read_zarr_marker(store / ("zarr.json" if zarr_fmt == 3 else ".zgroup"))
+    if root_doc is None or (zarr_fmt == 3 and root_doc["node_type"] != "group"):
+        raise RuntimeError(f"Invalid staged OME-Zarr group: {store}")
     if zarr_fmt == 3:
-        root_doc = json.loads((store / "zarr.json").read_text(encoding="utf-8"))
         ome = root_doc["attributes"]["ome"]
         datasets = ome["multiscales"][0]["datasets"]
     else:
@@ -1633,38 +1638,334 @@ def _validate_staged_store(
             f"Staged OME-Zarr metadata lists {len(datasets)} levels, expected {len(level_specs)}"
         )
     for lvl, _, _ in level_specs:
-        if external:
-            # External backends choose their own on-disk layout (directory or `<level>.<ext>`).
-            if not any(p.name == str(lvl) or p.name.startswith(f"{lvl}.") for p in store.iterdir()):
+        level_dir = store / str(lvl)
+        if external and not level_dir.is_dir():
+            # Some external backends store a level in a single `<level>.<ext>` file.
+            if not any(p.is_file() and (p.name == str(lvl) or p.name.startswith(f"{lvl}.")) for p in store.iterdir()):
                 raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
             continue
-        level_dir = store / str(lvl)
-        if zarr_fmt == 3:
-            array_doc = json.loads((level_dir / "zarr.json").read_text(encoding="utf-8"))
-            if array_doc.get("dimension_names") != list(axes_names):
-                raise RuntimeError(f"Staged level {lvl} has wrong dimension_names: {array_doc.get('dimension_names')!r}")
-        elif not (level_dir / ".zarray").is_file():
-            raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
+        array_doc = _read_zarr_marker(level_dir / ("zarr.json" if zarr_fmt == 3 else ".zarray"))
+        if array_doc is None or (zarr_fmt == 3 and array_doc["node_type"] != "array"):
+            raise RuntimeError(f"Invalid staged OME-Zarr array at level {lvl}: {store}")
+        if zarr_fmt == 3 and array_doc.get("dimension_names") != list(axes_names):
+            raise RuntimeError(f"Staged level {lvl} has wrong dimension_names: {array_doc.get('dimension_names')!r}")
 
 
-def _remove_path(path: pathlib.Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
+def _is_link(path: pathlib.Path) -> bool:
+    # Windows junctions can point outside the destination even on Python without is_junction().
+    if os.name == "nt":
+        return bool(path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    return path.is_symlink()
+
+
+def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
+    try:
+        if _is_link(path) or not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _valid_chunk_shape(chunks: Any, rank: int) -> bool:
+    return (
+        isinstance(chunks, list) and len(chunks) == rank
+        and all(type(n) is int and n > 0 for n in chunks)
+    )
+
+
+def _has_name(component: Any, key: str = "name") -> bool:
+    return isinstance(component, dict) and isinstance(component.get(key), str) and bool(component[key].strip())
+
+
+def _valid_v2_dtype(dtype: Any) -> bool:
+    def scalar(value: Any) -> bool:
+        if not isinstance(value, str) or not value.startswith(("<", ">", "|")):
+            return False
+        try:
+            np.dtype(value)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return True
+
+    if not isinstance(dtype, list):
+        return scalar(dtype)
+    names: set[str] = set()
+    for field in dtype:
+        if not isinstance(field, list) or len(field) != 2:
+            return False
+        name, value = field
+        if not isinstance(name, str) or name in names or not scalar(value):
+            return False
+        names.add(name)
+    return bool(names)
+
+
+def _valid_numeric_fill_value(value: Any, dtype: np.dtype, *, allow_hex: bool) -> bool:
+    def valid_float(v: Any) -> bool:
+        if isinstance(v, str):
+            return v in ("NaN", "Infinity", "-Infinity") or (
+                allow_hex and re.fullmatch(r"0x[0-9a-fA-F]+", v) is not None
+            )
+        return type(v) is int or (type(v) is float and math.isfinite(v))
+
+    if dtype.kind == "b":
+        return type(value) is bool
+    if dtype.kind in "iu":
+        limits = np.iinfo(dtype)
+        return type(value) is int and limits.min <= value <= limits.max
+    if dtype.kind == "f":
+        return valid_float(value)
+    if dtype.kind == "c":
+        return isinstance(value, list) and len(value) == 2 and all(map(valid_float, value))
+    return False
+
+
+def _valid_v2_fill_value(fill_value: Any, dtype_spec: Any) -> bool:
+    if fill_value is None:
+        return True
+    # NumPy expects tuples for the validated field pairs in a structured dtype.
+    if isinstance(dtype_spec, list):
+        dtype_spec = [tuple(field) for field in dtype_spec]
+    try:
+        dtype = np.dtype(dtype_spec)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if dtype.kind in "SV":
+        if not isinstance(fill_value, str):
+            return False
+        try:
+            return len(base64.b64decode(fill_value, validate=True)) == dtype.itemsize
+        except ValueError:
+            return False
+    if dtype.kind == "U":
+        return isinstance(fill_value, str)
+    return _valid_numeric_fill_value(fill_value, dtype, allow_hex=False)
+
+
+def _valid_v2_array(doc: dict[str, Any], rank: int) -> bool:
+    if not _valid_chunk_shape(doc.get("chunks"), rank) or not _valid_v2_dtype(doc.get("dtype")):
+        return False
+    if not _valid_v2_fill_value(doc["fill_value"], doc["dtype"]):
+        return False
+    if doc.get("order") not in ("C", "F") or "compressor" not in doc or "filters" not in doc:
+        return False
+    if doc["compressor"] is not None and not _has_name(doc["compressor"], "id"):
+        return False
+    filters = doc["filters"]
+    return filters is None or (isinstance(filters, list) and all(_has_name(f, "id") for f in filters))
+
+
+_V3_CORE_TYPES = {
+    "bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
+    "float16", "float32", "float64", "complex64", "complex128",
+}
+
+
+def _valid_v3_fill_value(fill_value: Any, data_type: Any) -> bool:
+    if isinstance(fill_value, dict):
+        return False
+    if not isinstance(data_type, str):
+        # Extensions define their own fill representation.
+        return _has_name(data_type)
+    if data_type in _V3_CORE_TYPES:
+        return _valid_numeric_fill_value(fill_value, np.dtype(data_type), allow_hex=True)
+    # Match the declared bit width to the exact number of raw bytes.
+    return (
+        isinstance(fill_value, list) and len(fill_value) > 0
+        and data_type == f"r{8 * len(fill_value)}"
+        and all(type(byte) is int and 0 <= byte <= 255 for byte in fill_value)
+    )
+
+
+def _valid_v3_component(component: Any) -> bool:
+    """Validate the named configuration shared by codecs, grids and key encodings."""
+    return (
+        _has_name(component)
+        and component.keys() <= {"name", "configuration"}
+        and isinstance(component.get("configuration", {}), dict)
+    )
+
+
+def _valid_v3_codecs(codecs: Any, rank: int, depth: int = 0) -> bool:
+    return (
+        isinstance(codecs, list) and bool(codecs)
+        and all(_valid_v3_codec(codec, rank, depth) for codec in codecs)
+    )
+
+
+def _valid_v3_codec(codec: Any, rank: int, depth: int) -> bool:
+    """Bound nested shard validation before using metadata to authorize an overwrite."""
+    if depth > 8 or not _valid_v3_component(codec):
+        return False
+    name = codec["name"]
+    cfg = codec.get("configuration", {})
+    if name == "bytes":
+        return cfg.keys() <= {"endian"} and cfg.get("endian", "little") in ("little", "big")
+    if name == "sharding_indexed":
+        # The shard index adds a final axis for the offset and length of each chunk.
+        return (
+            _valid_chunk_shape(cfg.get("chunk_shape"), rank)
+            and cfg.get("index_location", "end") in ("start", "end")
+            and _valid_v3_codecs(cfg.get("codecs"), rank, depth + 1)
+            and _valid_v3_codecs(cfg.get("index_codecs"), rank + 1, depth + 1)
+        )
+    if name == "transpose" and "order" in cfg:
+        order = cfg["order"]
+        return order in ("C", "F") or (
+            isinstance(order, list) and len(order) == rank
+            and all(type(axis) is int for axis in order)
+            and sorted(order) == list(range(rank))
+        )
+    if name in ("gzip", "zstd"):
+        return "level" not in cfg or type(cfg["level"]) is int
+    if name == "blosc":
+        return (
+            ("cname" not in cfg or isinstance(cfg["cname"], str))
+            and ("clevel" not in cfg or type(cfg["clevel"]) is int)
+            and ("shuffle" not in cfg or cfg["shuffle"] in ("noshuffle", "shuffle", "bitshuffle"))
+        )
+    return True
+
+
+def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
+    if not _valid_v3_fill_value(doc["fill_value"], doc.get("data_type")):
+        return False
+
+    grid = doc.get("chunk_grid", {})
+    if not _valid_v3_component(grid) or not _valid_v3_component(doc.get("chunk_key_encoding")):
+        return False
+    if grid["name"] == "regular" and not _valid_chunk_shape(
+        grid.get("configuration", {}).get("chunk_shape"), rank
+    ):
+        return False
+    if not _valid_v3_codecs(doc.get("codecs"), rank):
+        return False
+    if "dimension_names" in doc:
+        names = doc["dimension_names"]
+        if not isinstance(names, list) or len(names) != rank:
+            return False
+        if any(name is not None and not isinstance(name, str) for name in names):
+            return False
+    return True
+
+
+def _read_zarr_marker(path: pathlib.Path) -> dict[str, Any] | None:
+    """Recognize only markers that can authorize replacement of an entire directory."""
+    doc = _read_json_dict(path)
+    if doc is None or type(doc.get("zarr_format")) is not int:
+        return None
+    if path.name == "zarr.json":
+        if doc["zarr_format"] != 3 or not isinstance(doc.get("attributes", {}), dict):
+            return None
+        if doc.get("node_type") == "group":
+            if doc.keys() - {"zarr_format", "node_type", "attributes", "consolidated_metadata"}:
+                return None
+            consolidated = doc.get("consolidated_metadata")
+            return doc if consolidated is None or isinstance(consolidated, dict) else None
+        if doc.get("node_type") != "array":
+            return None
+        validate_array = _valid_v3_array
     else:
-        path.unlink()
+        if path.name == ".zgroup":
+            return doc if doc == {"zarr_format": 2} else None
+        if path.name != ".zarray" or doc["zarr_format"] != 2 or "node_type" in doc:
+            return None
+        validate_array = _valid_v2_array
+
+    shape = doc.get("shape")
+    if not isinstance(shape, list) or any(type(n) is not int or n < 0 for n in shape):
+        return None
+    return doc if "fill_value" in doc and validate_array(doc, len(shape)) else None
 
 
-def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwrite: bool) -> None:
+def _zarr_markers(store: pathlib.Path) -> list[pathlib.Path]:
+    markers = (store / name for name in (".zgroup", ".zarray", "zarr.json"))
+    return [p for p in markers if p.exists() or p.is_symlink()]
+
+
+def _only_v3_chunks(directory: pathlib.Path, dimensions: int) -> bool:
+    """A v3 chunk key is c/<index>/.../<index>, one index per dimension."""
+    for child in directory.iterdir():
+        if _is_link(child) or not child.name.isdecimal():
+            return False
+        if dimensions == 1:
+            if not child.is_file():
+                return False
+        elif not child.is_dir() or not _only_v3_chunks(child, dimensions - 1):
+            return False
+    return True
+
+
+def _is_rootless_pyramid(store: pathlib.Path) -> bool:
+    """Recognize only our numbered array levels after loss of the root group marker."""
+    if not (store / "0").is_dir():
+        return False
+    v2 = (store / ".zattrs").is_file()
+    marker = ".zarray" if v2 else "zarr.json"
+    for level in store.iterdir():
+        if v2 and level.name == ".zattrs":
+            attrs = _read_json_dict(level)
+            if not attrs or not attrs.get("multiscales"):
+                return False
+            continue
+        if _is_link(level) or not level.name.isdecimal() or not level.is_dir():
+            return False
+        metadata = _read_zarr_marker(level / marker)
+        if not metadata or not metadata.get("shape"):
+            return False
+        shape = metadata["shape"]
+        for child in level.iterdir():
+            if child.name == marker:
+                continue
+            if _is_link(child):
+                return False
+            if v2:
+                if child.name == ".zattrs" and _read_json_dict(child) is not None:
+                    continue
+                indices = child.name.split(".")
+                if not child.is_file() or len(indices) != len(shape) or not all(i.isdecimal() for i in indices):
+                    return False
+            elif child.name != "c" or not child.is_dir() or not _only_v3_chunks(child, len(shape)):
+                return False
+    return True
+
+
+def _validate_store_destination(
+    out_path: pathlib.Path, *, overwrite: bool, resume_incomplete: bool = False
+) -> bool:
+    """Return whether a destination exists and can safely be moved into a backup."""
+    if not out_path.exists() and not out_path.is_symlink():
+        return False
+    if not overwrite:
+        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    if _is_link(out_path) or not out_path.is_dir():
+        raise ValueError(f"Refusing to overwrite non-directory path with an OME-Zarr store: {out_path}")
+    if not any(out_path.iterdir()):
+        return True
+    present = _zarr_markers(out_path)
+    if len(present) == 1 and _read_zarr_marker(present[0]) is not None:
+        return True
+    if not present and resume_incomplete and _is_rootless_pyramid(out_path):
+        return True
+    raise ValueError(f"Refusing to overwrite existing non-Zarr directory: {out_path}")
+
+
+def _commit_staged_store(
+    staged: pathlib.Path, out_path: pathlib.Path, *, overwrite: bool, resume_incomplete: bool = False
+) -> None:
     """Swap `staged` over `out_path`, keeping any previous destination recoverable until done.
 
-    Windows cannot `os.replace` onto a non-empty directory, so a pre-existing destination
-    (directory or file) is first moved into a unique hidden backup holder, the staged store is
+    Windows cannot `os.replace` onto a non-empty directory, so a verified destination
+    is first moved into a unique hidden backup holder, the staged store is
     moved into place, and the backup is only deleted afterwards. If the final move fails the
     backup is restored, so the previous destination survives intact.
     """
-    exists = out_path.exists() or out_path.is_symlink()
-    if exists and not overwrite:
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    # Recheck after staging in case the destination changed during a long write.
+    exists = _validate_store_destination(
+        out_path, overwrite=overwrite, resume_incomplete=resume_incomplete
+    )
     if not exists:
         os.replace(staged, out_path)
         return
@@ -1679,10 +1980,10 @@ def _commit_staged_store(staged: pathlib.Path, out_path: pathlib.Path, *, overwr
     try:
         os.replace(staged, out_path)
     except BaseException:
-        # Roll back: drop any partial destination and restore the original. If the restore
-        # itself fails the holder is deliberately left behind so the data is recoverable.
+        # A failed rename cannot create a partial directory. Never remove a path
+        # created concurrently. Keep the backup recoverable if restoration fails.
         if out_path.exists() or out_path.is_symlink():
-            _remove_path(out_path)
+            raise
         os.replace(backup, out_path)
         shutil.rmtree(holder, ignore_errors=True)
         raise
@@ -1755,8 +2056,7 @@ def save_ome_zarr_plate(
         raise ValueError(f"pyramid_levels must be >= 1; got {pyramid_levels!r}")
 
     out_path = pathlib.Path(path)
-    if not overwrite and out_path.exists():
-        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+    _validate_store_destination(out_path, overwrite=overwrite)
 
     normalized_wells: list[tuple[str, str, list[tuple[str, ImagePlus]]]] = []
     seen_wells: set[tuple[str, str]] = set()

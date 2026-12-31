@@ -13,8 +13,9 @@ Shiboken are used under the GNU Lesser General Public License, version 3
 
 - Copyright © The Qt Company Ltd and other contributors.
 - Components used: `PySide6-Essentials` and `shiboken6` — specifically the
-  `QtCore`, `QtGui` and `QtWidgets` modules and the Qt libraries they load
-  (`Qt6Core`, `Qt6Gui`, `Qt6Widgets`, plus the `qwindows` platform plugin).
+  `QtCore`, `QtGui`, `QtWidgets` and `QtPrintSupport` modules and the libraries
+  they load (`Qt6Core`, `Qt6Gui`, `Qt6Widgets` and `Qt6PrintSupport`), plus
+  the `qwindows` platform plugin on Windows.
   Fijera does **not** use `PySide6-Addons`.
 - Upstream: <https://www.qt.io/> and <https://pyside.org/>
 - Source: <https://code.qt.io/cgit/pyside/pyside-setup.git/>
@@ -29,9 +30,9 @@ both of them:
 ### Your right to replace the Qt libraries
 
 Fijera links Qt **dynamically**. The Qt libraries are distributed as separate
-shared library files (`Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll` and the
-matching binding modules), loaded by name at run time from the Fijera
-installation.
+shared library files loaded by name at run time. On Windows these include
+`Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll`, `Qt6PrintSupport.dll`,
+the matching binding modules and the `qwindows` platform plugin.
 
 You may replace any of them with your own build of the corresponding library,
 provided it is interface-compatible with the version Fijera was built against,
@@ -41,6 +42,48 @@ this: replace the file in place and restart the application.
 This is how Fijera satisfies LGPLv3 section 4(d)(1). **Fijera is therefore never
 distributed as a single-file bundle with Qt frozen inside**, because that would
 remove your ability to do this.
+
+### LGPLv3 Corresponding Source Offer
+
+Each standalone one-folder distribution includes a generated
+`LGPL-SOURCE-MANIFEST.txt` alongside this notice. It records the exact
+`PySide6-Essentials`, `shiboken6`, Qt6 and CPython versions and links to
+version-matched upstream sources. PySide6 and Shiboken share the Qt for
+Python source tree. Their release versions can differ from Qt's.
+
+- [Qt for Python source releases](https://download.qt.io/official_releases/QtForPython/pyside6/)
+- [Qt source releases](https://download.qt.io/official_releases/qt/)
+- [PySide and Shiboken source repository](https://code.qt.io/cgit/pyside/pyside-setup.git/)
+
+In addition to the replaceable libraries under LGPLv3 §4(d)(1), the manifest
+includes this written offer. For at least 3 years after distribution of each
+bundle, anyone who has a copy may obtain the complete Corresponding Source
+for the bundled LGPLv3 Qt, PySide6 and Shiboken libraries free of charge by
+download. [Request source from the Fijera maintainers](https://github.com/aseeber/Fijera/issues)
+and include the versions in the manifest. The offer also covers build scripts
+and any modifications used to produce the distributed libraries.
+
+## CPython
+
+Standalone bundles include the CPython interpreter and runtime libraries
+(including Python DLLs on Windows). The [Python Software Foundation License
+Version 2](PSF-2.0.txt) accompanies them. See [CPython's licence and
+history](https://docs.python.org/3/license.html) for additional notices.
+
+## Sun Microsystems fdlibm
+
+Fijera's `pyfiji.ij1.strict_math` implements the logarithm from
+[`fdlibm/e_log.c`](https://netlib.org/fdlibm/e_log.c) for reproducible
+Gaussian noise. The [Sun permission notice](FDLIBM.txt) follows.
+
+```text
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunSoft, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.
+```
 
 ## Liberation Sans
 
@@ -67,11 +110,21 @@ attribution only.
 
 - Upstream: <https://github.com/imagej/ImageJ>
 
+## Pre-publication review
+
+Release governance still requires owner clearance for the bundled Windows
+font glyph bitmap tables (B12), including validation of the Liberation
+replacement and review of Git history. The owner must also review historical
+commits predating the clean-room macro lexer and arrow stroke geometry before
+publishing the repository. Both items remain open.
+
 ## Baseline runtime & bundled third-party Python dependencies
 
-Every Fijera (formerly PyFiji) installation declares the core runtime dependencies in
-[`pyproject.toml`](../pyproject.toml) (`PySide6-Essentials` / `shiboken6`, `numpy`,
-`tifffile`, `Pillow`, and `simplejpeg`). When installed with `pip`, each distribution is
+The core dependencies in [`pyproject.toml`](../pyproject.toml) are `numpy`,
+`tifffile`, `Pillow` and `simplejpeg`. Desktop installs add Qt via
+`PySide6-Essentials` and `shiboken6`. Leica `.lif` support requires the separate
+GPLv3 `readlif` opt-in with `pip install "fijera[lif-gpl]"`. The `formats` and
+`all` extras exclude it. When installed with `pip`, each distribution is
 installed separately with its own licence metadata. Standalone one-folder distributions
 built via [`packaging/fijera.spec`](../packaging/fijera.spec) and
 [`packaging/build_onefolder.py`](../packaging/build_onefolder.py) bundle these runtime
@@ -80,7 +133,9 @@ any required notice or licence file is missing):
 
 | Component | Role | Licence | Upstream |
 | --- | --- | --- | --- |
-| `PySide6-Essentials` / `shiboken6` | Qt 6 GUI bindings (`QtCore`, `QtGui`, `QtWidgets`, `qwindows`) | **LGPLv3** (elected from `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`) | <https://pyside.org/> |
+| `PySide6-Essentials` / `shiboken6` | `QtCore`, `QtGui`, `QtWidgets`, `QtPrintSupport` bindings for `Qt6Core`, `Qt6Gui`, `Qt6Widgets`, `Qt6PrintSupport`, plus `qwindows` on Windows | **LGPLv3** (elected from `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`) | <https://pyside.org/> |
+| CPython | Standalone interpreter and runtime libraries | [PSF-2.0](PSF-2.0.txt) | <https://www.python.org/> |
+| Sun Microsystems `fdlibm` | Logarithm in `strict_math` | [Sun permission notice](FDLIBM.txt) | <https://netlib.org/fdlibm/> |
 | Liberation Sans | Cross-platform Arial metric-compatible fallback font | **OFL-1.1** | <https://github.com/liberationfonts/liberation-fonts> |
 | `numpy` | Core array storage and image buffer operations | **BSD-3-Clause**, with 0BSD, MIT, Zlib and CC0-1.0 for vendored code | <https://numpy.org/> |
 | `tifffile` | TIFF / OME-TIFF decoding and encoding | **BSD-3-Clause** | <https://github.com/cgohlke/tifffile> |

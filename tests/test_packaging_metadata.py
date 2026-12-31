@@ -27,6 +27,7 @@ EXPECTED_SDIST_EXCLUDES = {
     "paper",
     "scripts",
     "website",
+    "tests/test_website_staging.py",
     ".codex",
     "AGENTS.md",
     "hel1.tif",
@@ -89,7 +90,7 @@ def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path)
     excluded = [
         "packages/fijera-accel/pyproject.toml", "website/index.html",
         ".scratch/run.txt", ".codex/config.toml", "AGENTS.md", "hel1.tif",
-        "plugins/smFRETAnalyzer-2.0.jar",
+        "plugins/smFRETAnalyzer-2.0.jar", "tests/test_website_staging.py",
     ]
     sdist = tmp_path / "fijera-test.tar.gz"
     with tarfile.open(sdist, "w:gz") as archive:
@@ -101,6 +102,9 @@ def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path)
     verify_sdist = _load_sdist_verifier()
     assert verify_sdist(sdist) == [
         f"sdist contains excluded entry: fijera-test/{path}" for path in excluded
+    ] + [
+        f"sdist missing required entry: licenses/{name}"
+        for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt", "PSF-2.0.txt", "FDLIBM.txt")
     ]
     sdist.write_bytes(b"invalid archive")
     assert "invalid sdist archive" in verify_sdist(sdist)[0]

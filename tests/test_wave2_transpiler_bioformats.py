@@ -336,6 +336,14 @@ save("/data/out.tif");
     assert pipeline.validate_pipeline(spec) == []
 
 
+def test_macro_to_pipeline_yaml_keeps_bioformats_selection_options() -> None:
+    macro_code = 'run("Bio-Formats Importer", "open=[/data/sample.nd2] series_2");'
+    spec = pipeline._load_yaml_subset(scripting.macro_to_pipeline_yaml(macro_code))
+    (step,) = spec["steps"]
+    assert step["op"] == "ij.run"
+    assert step["params"]["options"] == "open=[/data/sample.nd2] series_2"
+
+
 # ---------------------------------------------------------------------------
 # 3. `java.awt.Color`, `java.io.File`, and `#@ File` in `run_fiji_python`
 # ---------------------------------------------------------------------------
@@ -566,15 +574,15 @@ def test_rewrite_bioformats_dynamic_concatenation_variants() -> None:
         'run("Bio-Formats Importer", "autoscale open=[" + getDirectory("home") + f + "]");\n'
         'run("Bio-Formats Importer", opaqueOptionsVar);\n'
     )
-    rewritten, changes = doctor.rewrite_bioformats(src)
-    assert len(changes) == 6
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert [c["line"] for c in changes] == [1, 2, 6]
+    assert [s["line"] for s in skipped] == [3, 4, 5, 7]
+    assert all("unbracketed dynamic open=" in s["reason"] for s in skipped[:3])
     assert all(c["dynamic"] is True for c in changes)
     lines = rewritten.splitlines()
     assert lines[0] == "open(dir + file);"
     assert lines[1] == 'open(dir + "/" + name + ".nd2");'
-    assert lines[2] == "open(path);"
-    assert lines[3] == "open(dir + file);"
-    assert lines[4] == 'open("/data/" + stem + ".czi");'
+    assert lines[2:5] == src.splitlines()[2:5]
     assert lines[5] == 'open(getDirectory("home") + f);'
     assert lines[6] == 'run("Bio-Formats Importer", opaqueOptionsVar);'
 

@@ -40,27 +40,27 @@ holding together:
 of that class a row wants. The first two were found by re-reading the source, and the
 third could only be found by building.
 
-## 2. ij1's lexer owns no character loop, and three of its six configuration calls change
-what a number is
+## 2. How ij1 configures the macro lexer
 
-`Tokenizer.java:19-26` builds a `java.io.StreamTokenizer` and changes six things about it;
-everything after that is relabelling. So the macro language's lexical grammar **is**
-`java/io/StreamTokenizer.java`, and `ij1/java_stream_tokenizer.py` is a transcription of
-it at the bundled JRE's own build tag (`jdk8u322-b06`, fetched through `gh api` because
-the JRE ships no `src.zip` and `curl` is refused at this loop's permission layer).
+`ij.macro.Tokenizer.java:19-26` configures a `java.io.StreamTokenizer` before
+relabelling its tokens. The original investigation retrieved OpenJDK's source at
+the bundled JRE tag `jdk8u322-b06` through `gh api`. The first implementation
+transcribed that source. The repository owner must review the provenance of
+those earlier Git commits before publishing the repository.
 
-Read rather than fitted, which `docs/agents/measuring.md` §2 asks for and which this class
-would have punished: **six well-formed expressions confirm any number of wrong readings.**
+The runtime lexer in `ij1/java_stream_tokenizer.py` has since been replaced with
+an independent clean-room implementation of the public
+[Java SE 8 StreamTokenizer specification](https://docs.oracle.com/javase/8/docs/api/java/io/StreamTokenizer.html).
+It scans a Python string by position and replays the current token on request.
+The 1,020 reference cells in the original comparison still exercise the macro
+dialect, including these distinctions.
 
 * `ordinaryChar('-')` takes the numeric bit off the minus, so every negative literal in
   the language is `getFactor`'s unary minus and not part of the token.
-* `ordinaryChar('.')` takes it off the dot — and changes only `.5`, because
-  `nextToken`'s number loop at `:594` tests `c == '.'` **literally** rather than through
-  the syntax table. A transcription that moved the dot into the table would break every
-  decimal literal, and no well-formed macro would say so.
-* `whitespaceChars(128,255)` *clears* `CT_ALPHA` on 160..255, which the constructor had
-  set — but a character at or above 256 is still alphabetic, because `:555` is
-  `c < 256 ? ct[c] : CT_ALPHA` and the table is 256 long.
+* `ordinaryChar('.')` makes the leading dot in `.5` a separate token. Once a digit
+  starts a number, its decimal point still belongs to it, as in `1.5`.
+* `whitespaceChars(128,255)` clears the initial word classification of 160..255.
+  Characters at or above 256 remain word constituents outside the syntax table.
 
 ## 3. Every literal zero takes the hex look-ahead, and the only silent parse failure in the
 language is in it
@@ -84,8 +84,8 @@ anywhere. The `x` goes back with the rest of the word, which is the half a readi
 
 `sval` is **null** for one of the two exponent shapes. `1e3` lexes as the number 1.0
 followed by the word `e3`, so `sval` is `"e3"`; `1.5e-3` lexes as 1.5, the word `e`, the
-ordinary token `-`, and then the *number* 3 — and `nextToken`'s number arm clears `sval` at
-`:531`. Java appends the four characters `null` and carries on. Python raises, the bare
+ordinary token `-`, and then the *number* 3, which clears `sval`.
+Java appends the four characters `null` and carries on. Python raises, the bare
 `catch` at `:151` swallows it, and the token escapes as the raw `TT_NUMBER` of **-2**:
 `v=1.5e-3` tokenizes to a `code[]` entry of 4094 that decodes to nothing at all.
 

@@ -1,17 +1,12 @@
 """Cross-platform GitHub Actions CI, SIL OFL-1.1 license, and Liberation Sans fallback tests (B13-4)."""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import textwrap
 
 import pytest
-
-pytest.importorskip("PySide6")
-
-from PySide6.QtGui import QFontInfo
-
-from pyfiji.ij1 import fonts as ij1_fonts
-from pyfiji.ui import fonts as ui_fonts
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
@@ -28,6 +23,13 @@ CORE_TIER1_FAST_TESTS = (
     "tests/test_lgpl_about_notice.py",
     "tests/test_fast_gate.py",
     "tests/test_crossplat_ci.py",
+    "tests/test_macro_jit.py",
+    "tests/test_scientific_workflows_e2e.py",
+    "tests/test_colocalization_b38.py",
+    "tests/test_ome_roundtrip_w9.py",
+    "tests/test_batch_cli.py",
+    "tests/test_doctor_debugger.py",
+    "tests/test_doctor_diagnostics_edges.py",
 )
 
 
@@ -106,6 +108,81 @@ def test_all_workflows_parse_cleanly() -> None:
         _validate_yaml_structure(path.read_text(encoding="utf-8"), required_jobs=required)
 
 
+def test_all_external_actions_are_pinned_to_full_commit_shas() -> None:
+    for workflow in sorted(CI_WORKFLOW.parent.glob("*.yml")):
+        for lineno, line in enumerate(workflow.read_text(encoding="utf-8").splitlines(), 1):
+            match = re.match(r"""^\s*(?:-\s+)?["']?uses["']?\s*:\s*(.*)$""", line)
+            if not match:
+                continue
+            action = match[1].split("#", 1)[0].strip().strip("\"'")
+            if action.startswith("./"):
+                continue
+            assert re.fullmatch(r"[^@\s]+@[0-9a-fA-F]{40}", action), (
+                f"{workflow.name}:{lineno} must pin the action to a full commit SHA: {line}"
+            )
+
+
+def test_portable_exact_match_gate_also_runs_on_manual_full_sweeps(tmp_path, monkeypatch):
+    text = CI_WORKFLOW.with_name("ij-conformance.yml").read_text(encoding="utf-8")
+    step = text.split("      - name: Run and assert the portable extended subset\n")[1]
+    step = step.split("\n      - name:")[0]
+    assert not re.search(r"^        (if|continue-on-error):", step, re.M)
+    assert '--only "$PORTABLE_IDS"' in step
+    assert "inputs.full_sweep" in step
+    source = step.split("python - <<'PY'\n")[1].split("\n          PY")[0]
+    validator = compile(textwrap.dedent(source), "ij-conformance.yml", "exec")
+    manifest = REPO_ROOT / "benchmarks" / "ij_portable.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    extended = data["extended_initial"] + data["stage_a"]
+    portable = data["core"] + extended
+    assert len(set(portable)) == data["expected_counts"]["active_total"] == 148
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FULL_SWEEP", "true")
+    monkeypatch.setenv("PORTABLE_MANIFEST", str(manifest))
+    monkeypatch.setenv("PORTABLE_REPORT", "rows.json")
+    monkeypatch.setenv("PORTABLE_CONTRACT", "contract.json")
+    rows = [{"id": name, "classification": "MATCH_EXACT"} for name in extended]
+    contract = {
+        "schema_version": "1.0", "harness_version": "test", "fijera_version": "test",
+        "template_hash": "sha256:test", "evidence_tier": "imagej-verified",
+        "release_date": "2026-01-01",
+        "results": [{"template_id": name, "seed": 0, "outcome": "pass", "metrics": {},
+                     "classification": "MATCH_EXACT"} for name in portable],
+    }
+    sweep_path = tmp_path / "ij-conformance-report.json"
+    sweep_path.write_text(json.dumps(contract), encoding="utf-8")
+    (tmp_path / "contract.json").write_text(json.dumps({
+        **contract, "results": contract["results"][len(data["core"]):],
+    }), encoding="utf-8")
+    report = tmp_path / "rows.json"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    exec(validator, {})
+
+    rows[0]["classification"] = "MATCH_CLOSE"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="MATCH_EXACT"):
+        exec(validator, {})
+    rows[0]["classification"] = "MATCH_EXACT"
+    report.write_text(json.dumps({"n": len(rows), "rows": rows}), encoding="utf-8")
+    for index in (0, -1):
+        contract["results"][index]["classification"] = "MATCH_CLOSE"
+        sweep_path.write_text(json.dumps(contract), encoding="utf-8")
+        with pytest.raises(SystemExit, match="MATCH_EXACT"):
+            exec(validator, {})
+        contract["results"][index]["classification"] = "MATCH_EXACT"
+
+
+def test_release_builds_native_packages_and_checks_the_archived_source_offer() -> None:
+    text = CI_WORKFLOW.with_name("release.yml").read_text(encoding="utf-8")
+    for job in ("build-accel-sdist", "build-accel-wheels", "publish-pypi-accel"):
+        assert f"\n  {job}:\n" in text
+    assert "uses: pypa/cibuildwheel@" in text
+    onefolder = text.split("\n  build-onefolder:\n")[1].split("\n  github-release:\n")[0]
+    assert "--artifacts-only --dist dist" in onefolder
+    assert "LGPL-SOURCE-MANIFEST.txt" in onefolder
+
+
 def test_yaml_validator_rejects_block_scalar_dedent_regressions() -> None:
     """Reproduces the ci.yml:653 regression (column-0 and shallow non-key dedent in `run: |`)."""
     bad_col0 = (
@@ -164,6 +241,12 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
     assert "workflows/run.py" in text
     assert "workflows/validate_scoreboard.py" in text
     assert '-m "not slow"' in text
+    for node in (
+        "test_macro_language.py::test_every_cell_of_the_reference_is_this_ports_answer_too",
+        "test_background_subtracter.py::test_every_cell_of_the_reference_agrees",
+        "test_slicer.py::test_every_recorded_cell_of_one_drive_agrees",
+    ):
+        assert f"tests/{node}" in text
     for test_path in CORE_TIER1_FAST_TESTS:
         assert test_path in text, f"ci.yml missing Tier-1 fast test {test_path}"
     assert "packaging/build_onefolder.py --check" in text
@@ -238,6 +321,11 @@ def test_ofl_1_1_license_file_and_notice_md_reference() -> None:
 
 def test_ui_fonts_cross_platform_fallback_chain_and_resolution(tmp_path: pathlib.Path, app) -> None:
     """`pyfiji.ui.fonts` resolves Arial when present and falls back to Liberation Sans -> DejaVu Sans -> SansSerif."""
+    from PySide6.QtGui import QFontInfo
+
+    from pyfiji.ij1 import fonts as ij1_fonts
+    from pyfiji.ui import fonts as ui_fonts
+
     assert ui_fonts.fallback_families() == (
         "Arial",
         "Liberation Sans",

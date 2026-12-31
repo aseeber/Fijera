@@ -231,6 +231,116 @@ def test_doctor_fiji_plugin_to_api_and_fuzzy_suggestions():
 # 5. rewrite_bioformats()
 # ---------------------------------------------------------------------------
 
+def test_rewrite_bioformats_reports_unsafe_calls_and_only_changes_safe_ones():
+    unsafe = 'run("Bio-Formats Importer", "series_2 open=[/a.nd2] split_channels");'
+    src = 'run("Bio-Formats Importer", "open=/a.nd2");\n' + unsafe + "\n"
+    expected = 'open("/a.nd2");\n' + unsafe + "\n"
+    rewritten, changes = doctor.rewrite_bioformats(src)
+    assert rewritten == expected
+    assert [change["line"] for change in changes] == [1]
+
+    detailed, applied, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (detailed, applied) == (rewritten, changes)
+    (skip,) = skipped
+    assert skip["line"] == 2
+    assert skip["command"] == "Bio-Formats Importer"
+    assert skip["original"] == unsafe
+    assert skip["unsafe_options"] == ["series_2", "split_channels"]
+    assert skip["reason"]
+
+
+@pytest.mark.parametrize("option", [
+    "series_2", "split_channels", "split_timepoints", "split_focal_planes", "specify_range",
+    "c_begin_1=1 c_end_1=2", "z_begin=1 z_step=2", "t_end_1=4", "crop", "x_coordinate_1=3",
+    "y_coordinate_1=1", "width_1=15", "height_1=22", "open_all_series", "concatenate_series",
+    "use_virtual_stack", "virtual", "stitch_tiles", "group_files", "swap_dimensions",
+    "display_metadata", "display_ome-xml", "display_rois", "open=/b.nd2", "unknown",
+    "color_mode=Other", "view=Other", "stack_order=XYZCT", "autoscale=false",
+])
+def test_rewrite_bioformats_rejects_unsafe_flags_and_values(option):
+    src = f'run("Bio-Formats Importer", "open=/a.nd2 autoscale {option}");'
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    assert skipped[0]["unsafe_options"] == option.split()
+
+
+def test_rewrite_bioformats_refuses_a_variable_that_can_hide_series_selection():
+    call = 'run("Bio-Formats Importer", "open=" + opts);'
+    src = 'opts = "a.nd2 series_2"; ' + call
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    (skip,) = skipped
+    assert skip["original"] == call
+    assert skip["reason"] == "unbracketed dynamic open= expression may carry hidden options"
+
+
+def test_rewrite_bioformats_decodes_macro_escapes_before_checking_options():
+    unsafe = r'run("Bio-Formats Importer", "open=/a.nd2\040series_2");'
+    safe = r'run("Bio-\106ormats Importer", "open=[/\q\7\77\377\400\a\b\f\n\r\t\v.nd2]");'
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(unsafe + "\n" + safe)
+    assert rewritten.startswith(unsafe + "\nopen(")
+    assert skipped[0]["unsafe_options"] == ["series_2"]
+    assert changes[0]["path"] == "/q\7?\xff 0\a\b\f\n\r\t\v.nd2"
+
+
+@pytest.mark.parametrize("command", [
+    '"Bio-Formats " + "Importer"', '"Bio-" + "Formats Windowless " + "Importer"',
+    '"Bio-Formats " + kind', 'prefix + "Bio-Formats Importer"',
+])
+def test_rewrite_bioformats_reports_computed_importer_commands(command):
+    call = f'run({command}, "open=/a.nd2");'
+    other = 'run("Bio-Formats " + "Exporter", "save=/out.tif");'
+    src = other + "\n" + call
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    assert [s["original"] for s in skipped] == [call]
+    assert skipped[0]["line"] == 2
+    assert "command" in skipped[0]["reason"]
+
+
+@pytest.mark.parametrize("options", [
+    '"open="', '"open=[]"', '"open=[/a.nd2"', '"open=[/a.nd2]series_2"',
+    '"open=[" + p', '"open=" + path + " series_" + n',
+    '"series_2 open=[" + p + "]"', '"open=[" + p + "] " + opts',
+    '"open=[" + p + "]" + opts', '"open=" + p + " open=" + q',
+    '"open=/a.nd2 " + "split_channels"', '"open=/a.nd2" + opts',
+    'prefix + "open=" + p', 'opts', '"open=" + (p + " series_2")', '"open=" + p + opts',
+    '"open=" + dir + opts', '"open=" + folder + file + " quiet"',
+    '"open=" + getDirectory("home") + file', '"open=" + dir + "/" + opts',
+    '"open=" + dir + opts + "tail"', '"open=/data/" + opts',
+    '"open=" + getOptions()', '"open=" + p +', '"open=[" + p + "]" + " crop"',
+])
+def test_rewrite_bioformats_refuses_malformed_or_opaque_options(options):
+    src = f'run("Bio-Formats Windowless Importer", {options});'
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    assert skipped[0]["original"] == src
+    assert skipped[0]["reason"]
+
+
+def test_rewrite_bioformats_reports_incomplete_calls_and_keeps_nested_source_intact():
+    nested = 'run("Bio-Formats Importer", run("Bio-Formats Importer", "open=/a.nd2"));'
+    incomplete = 'run("Bio-Formats Importer", "open=/a.nd2 series_2"'
+    src = nested + "\n" + incomplete
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert (rewritten, changes) == (src, [])
+    assert [s["original"] for s in skipped] == [nested, incomplete]
+
+
+def test_rewrite_bioformats_accepts_only_complete_safe_options_around_the_path():
+    src = (
+        'run("Bio-Formats Importer", "quiet open=[/a series_2.nd2] view=Standard ImageJ '
+        'stack_order=Default roimanager");\n'
+        'run("Bio-Formats Importer", "open=\'/a b.nd2\' windowless color_mode=Composite '
+        'stack_order=XYCZT");\n'
+        'run("Bio-Formats Importer", "open=[" + p + "] " + "autoscale");'
+    )
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert rewritten == 'open("/a series_2.nd2");\nopen("/a b.nd2");\nopen(p);'
+    assert len(changes) == 3
+    assert not skipped
+
+
 def test_rewrite_bioformats_rewrites_literals_and_preserves_comments():
     src = (
         '// run("Bio-Formats Importer", "open=/ignored/comment.nd2");\n'
@@ -239,7 +349,7 @@ def test_rewrite_bioformats_rewrites_literals_and_preserves_comments():
         '    run("Bio-Formats Importer", "open=/data/cell.nd2 autoscale color_mode=Default");\n'
         'run("Bio-Formats Windowless Importer", "open=[/data/my stack.czi] view=Hyperstack");\n'
         'run("Bio-Formats Importer", "open=C:\\\\data\\\\win.nd2 autoscale");\n'
-        'run("Bio-Formats Importer", "open=" + dynPath);\n'
+        'run("Bio-Formats Importer", "open=[" + dynPath + "]");\n'
         'run("Bio-Formats Importer", opaqueOpts);\n'
         'run("Gaussian Blur...", "sigma=2");\n'
     )

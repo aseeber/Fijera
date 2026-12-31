@@ -133,6 +133,50 @@ def test_constant_channel_colocalize_joint_gating_split():
     assert res.pearson_r == 0.0
 
 
+@pytest.mark.parametrize("joint", [False, True])
+def test_thresholded_manders_keeps_gates_in_original_units_when_sums_overflow(joint):
+    # Both positive totals (200 and 256) exceed float64 range after scaling.
+    x = RAMP + 5
+    expected = manders_coefficients(x, RAMP2, 12, 19, joint_threshold=joint)
+    with np.errstate(over="raise", invalid="raise"):
+        actual = manders_coefficients(
+            x * 1e306, RAMP2 * 1e306, 12 * 1e306, 19 * 1e306, joint_threshold=joint
+        )
+    assert actual == pytest.approx(expected, abs=1e-15)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+def test_costes_excludes_zero_background_even_when_the_intercept_overflows(scale):
+    x = np.array([[0.0, 10.0, 11.0, 12.0]]) * scale
+    y = np.array([[0.0, 1.0, 0.0, 41.0]]) * scale
+    with np.errstate(over="raise", invalid="raise"):
+        result = colocalize(x, y)
+    assert result.costes_slope == pytest.approx(27.336581)
+    assert result.costes_threshold_ch1 == math.nextafter(x[0, 1], -math.inf)
+    assert result.costes_threshold_ch2 / scale == pytest.approx(-13.336581)
+    assert result.manders_tM1 == 1.0
+    assert result.manders_tM2 == 1.0
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+@pytest.mark.parametrize("x,y,expected", [
+    ([9, 10, 11], [10, 30, 50], (21 / 30, 80 / 90)),
+    ([10, 11, 12], [1, 21, 41], (23 / 33, 62 / 63)),
+])
+def test_costes_gates_stay_finite_even_when_the_intercept_overflows(scale, x, y, expected):
+    a, b = np.array([x]) * scale, np.array([y]) * scale
+    with np.errstate(over="raise", invalid="raise"):
+        t1, t2, slope, intercept = costes_threshold(a, b)
+        assert math.isfinite(t1) and math.isfinite(t2)
+        assert slope == 20.0
+        assert pearson_r(a, b) == 1.0
+        assert a[0, 0] <= t1 < a[0, 1]
+        assert b[0, 0] <= t2 < b[0, 1]
+        assert manders_coefficients(a, b, t1, t2, joint_threshold=True) == expected
+        if x[0] == 9 and scale == 1e306:
+            assert intercept == pytest.approx(-1.7e308, rel=1e-14)
+
+
 # ------------------------------------------------------------------ NaN / Inf
 
 

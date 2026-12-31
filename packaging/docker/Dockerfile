@@ -1,9 +1,10 @@
 # Multi-stage container definitions for Fijera.
-#   Default target (`headless`): zero Qt / PySide6 / X11 packages, non-root user.
-#   Optional target (`gui-offscreen`): adds `fijera[gui]` + headless Qt runtime libs.
+#   The headless target installs only the permissive [codecs,formats] extras.
+#   It includes neither Qt nor GPLv3 readlif (available separately via [lif-gpl]).
+#   The gui-offscreen target adds LGPLv3 PySide6-Essentials via [gui] and Qt runtime libs.
 #
 # Build examples (from repository root):
-#   docker build -f packaging/docker/Dockerfile -t fijera:headless .
+#   docker build -f packaging/docker/Dockerfile --target headless -t fijera:headless .
 #   docker build -f packaging/docker/Dockerfile --target gui-offscreen -t fijera:gui-offscreen .
 
 FROM python:3.12-slim AS builder

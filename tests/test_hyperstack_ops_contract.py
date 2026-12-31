@@ -364,6 +364,37 @@ def test_slice_hyperstack_strided_calibration_and_channel_metadata() -> None:
     assert one.slice_labels == ["Ch1"]
 
 
+@pytest.mark.parametrize(
+    ("selection", "indices", "interval"),
+    [
+        ([0, 2, 4], [0, 2, 4], 5.0),
+        ([4, 2, 0], [4, 2, 0], 5.0),
+        ([-1, -3, -5], [4, 2, 0], 5.0),
+        ([2], [2], 2.5),
+        (slice(2, 3, 4), [2], 2.5),
+    ],
+)
+def test_temporal_stride_uses_selected_frames(selection, indices, interval):
+    data = np.arange(5 * 2 * 3, dtype=np.uint8).reshape(5, 2, 3)
+    imp = volumes.numpy_to_image_axes(data, axes="TYX", calibration={"frame_interval": 2.5})
+    sub = volumes.slice_hyperstack(imp, t=selection)
+    np.testing.assert_array_equal(sub.planes.array[:, 0, 0], data[indices])
+    assert sub.calibration.frame_interval == interval
+    assert imp.calibration.frame_interval == 2.5
+
+
+@pytest.mark.parametrize("indices", [[0, 1, 4], [0, 0, 2], [2, 2], [1, 2, 1]])
+def test_irregular_temporal_selection_requires_uncalibrated_time(indices):
+    data = np.arange(5 * 2 * 3, dtype=np.uint8).reshape(5, 2, 3)
+    imp = volumes.numpy_to_image_axes(data, axes="TYX")
+    sub = volumes.slice_hyperstack(imp, t=indices)
+    np.testing.assert_array_equal(sub.planes.array[:, 0, 0], data[indices])
+    assert sub.calibration.frame_interval == 0
+    imp.calibration.frame_interval = 2.5
+    with pytest.raises(ValueError, match="Calibrated T selection requires a uniform nonzero stride"):
+        volumes.slice_hyperstack(imp, t=indices)
+
+
 def test_slice_rich_ome_metadata_reindexes_exported_planes(tmp_path: pathlib.Path) -> None:
     from pyfiji import api
 

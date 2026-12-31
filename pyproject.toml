@@ -95,10 +95,10 @@ dependencies = [
 [project.optional-dependencies]
 # Qt per docs/adr/0002-gui-toolkit.md, under LGPLv3 per ADR 0004.
 #
-# *Essentials*, deliberately, not the `PySide6` metapackage: PyFiji imports
-# only QtCore, QtGui and QtWidgets, and nothing from PySide6-Addons loads at
-# run time. Addons is 436.7 MB of the 647.6 MB installed tree, including a
-# 195 MB Chromium (Qt6WebEngineCore) and a bundled FFmpeg — none of it used.
+# PySide6-Essentials supplies QtCore, QtGui, QtWidgets and QtPrintSupport.
+# Nothing from PySide6-Addons loads at run time. Addons is 436.7 MB of
+# the 647.6 MB installed tree, including a 195 MB Chromium (Qt6WebEngineCore)
+# and a bundled FFmpeg.
 #
 # The cost is the .pyi type stubs, which ship ONLY in the metapackage and
 # cannot be had without addons. Accepted; see ADR 0004.
@@ -144,11 +144,13 @@ packaging = [
     "PySide6-Essentials>=6.5; sys_platform != 'linux' or python_version >= '3.11'",
 ]
 # Optional vendor microscope format readers (Layer B: `pyfiji.ext.readers`):
-# Nikon (.nd2), Zeiss (.czi), Leica (.lif), and OME-NGFF (.ome.zarr / .zarr).
-formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
+# Nikon (.nd2), Zeiss (.czi), and OME-NGFF (.ome.zarr / .zarr).
+formats = ["nd2>=0.10", "czifile>=2019.7", "zarr>=2.16"]
+# Leica (.lif) support uses GPLv3-licensed readlif and requires explicit opt-in.
+lif-gpl = ["readlif>=0.6.5"]
 # Documentation site tooling (`mkdocs build --strict` / `mkdocs serve`).
 docs = ["mkdocs-material>=9.5"]
-# Everything a desktop user wants: `gui` + `codecs` + `fast` + `formats`, spelled out.
+# Desktop extras (gui, codecs, fast, formats). GPLv3 readers remain separate.
 all = [
     "PySide6-Essentials>=6.5,!=6.12.0; sys_platform == 'linux' and python_version < '3.11'",
     "PySide6-Essentials>=6.5; sys_platform != 'linux' or python_version >= '3.11'",
@@ -156,7 +158,6 @@ all = [
     "imagecodecs>=2024.12.30",
     "nd2>=0.10",
     "czifile>=2019.7",
-    "readlif>=0.6.5",
     "zarr>=2.16",
 ]
 
@@ -192,6 +193,7 @@ exclude = [
     "paper",
     "scripts",
     "website",
+    "tests/test_website_staging.py",
     ".codex",
     "AGENTS.md",
     "hel1.tif",

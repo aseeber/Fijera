@@ -139,6 +139,7 @@ import threading
 import zipfile
 import zlib
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 
@@ -449,6 +450,13 @@ TYPE_GRAY10_UNSIGNED = 20       # :74
 # --------------------------------------------------------------------------
 # The header
 # --------------------------------------------------------------------------
+@dataclass(frozen=True)
+class TiffPageSelection:
+    """Physical TIFF pages in decode order, optionally one sample of one page."""
+    ifds: np.ndarray | None  # None retains the ordinary physical page order.
+    sample: int | None = None
+
+
 @dataclass
 class TiffHeader:
     """What this module needs off a TIFF, gathered in one place.
@@ -497,8 +505,8 @@ class TiffHeader:
     info: str | None = None
     roi: bytes | None = None
     overlay: tuple[bytes, ...] = ()
-    #: Raw OME-XML string when `tifffile.TiffFile.is_ome` is True, else `None`.
-    ome_xml: str | None = None
+    #: Optional page selection supplied by a registered reader for this open.
+    selection: TiffPageSelection | None = None
 
     def number(self, key: str) -> float | None:
         """FileOpener.getNumber, FileOpener.java:653-660 — this header's properties."""
@@ -680,6 +688,19 @@ def _file_type(page) -> int:
     return file_type
 
 
+def read_tiff_resolution(page) -> tuple[float, float, str | None]:
+    """Decode the spatial calibration tags of one physical TIFF page."""
+    # TiffDecoder.java:472-489 — XResolution is *pixels per unit*, so the pixel
+    # size is its reciprocal, and ResolutionUnit 1 means "none" rather than
+    # "default". The round trip is lossy in ij1's own writer: 0.325 comes back as
+    # 0.32500000812500024, because TiffEncoder stores 1/0.325 as a rational.
+    pixel_width = _reciprocal(page.tags.get(282), 1.0)
+    pixel_height = _reciprocal(page.tags.get(283), pixel_width)
+    runit = page.tags.get(296)
+    unit = {1: " ", 2: "inch", 3: "cm"}.get(int(runit.value)) if runit is not None else None
+    return pixel_width, pixel_height, unit
+
+
 def read_header(tf, page) -> TiffHeader:
     """Gather the header from tifffile's tags and its private-tag parse."""
     desc = page.tags.get(270)
@@ -708,15 +729,7 @@ def read_header(tf, page) -> TiffHeader:
         cm = np.asarray(page.colormap)
         h.colormap = (cm.T >> 8).astype(np.uint8)[:LUT_SIZE]
 
-    # TiffDecoder.java:472-481 — XResolution is *pixels per unit*, so the pixel
-    # size is its reciprocal, and ResolutionUnit 1 means "none" rather than
-    # "default". The round trip is lossy in ij1's own writer: 0.325 comes back as
-    # 0.32500000812500024, because TiffEncoder stores 1/0.325 as a rational.
-    h.pixel_width = _reciprocal(page.tags.get(282), 1.0)
-    h.pixel_height = _reciprocal(page.tags.get(283), h.pixel_width)
-    runit = page.tags.get(296)
-    if runit is not None and int(runit.value) == 1:
-        h.unit = " "
+    h.pixel_width, h.pixel_height, h.unit = read_tiff_resolution(page)
 
     md = tf.imagej_metadata or {}
     labels = md.get("Labels")
@@ -740,8 +753,6 @@ def read_header(tf, page) -> TiffHeader:
     if overlays:
         # One ROI is handed back bare rather than in a list of one.
         h.overlay = tuple(overlays) if isinstance(overlays, list) else (overlays,)
-    if getattr(tf, "is_ome", False):
-        h.ome_xml = getattr(tf, "ome_metadata", None)
     return h
 
 
@@ -1018,7 +1029,7 @@ def _imagej_plane(tf, page, series, index):
     return series.asarray().reshape((n_planes, *page.shape))[int(index)].copy()
 
 
-def read_tiff_planes(source, silent_mode=False, slice_index=None):
+def read_tiff_planes(source, silent_mode=False, slice_index=None, *, page_selector=None, name=None):
     """Every page of a TIFF (or a single 1-based `slice_index`), with the header of the first.
 
     `source` is a path **or an open binary stream**, which is ij1's own split: it has
@@ -1030,7 +1041,9 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
 
     When `slice_index` is given (`Opener.openTiff(String, int)`, `Opener.java:953-984`),
     only that 1-based slice is decoded (raising `ValueError` if out of `1..N` range) and
-    `header` still comes from page 1 (`info[0]`).
+    `header` still comes from page 1 (`info[0]`) for ordinary TIFFs. Registered
+    selectors can supply the physical IFDs in decode order. In that case the
+    first selected page supplies the tags and IFD 0 supplies the description.
 
     Returns `(pages, header)` where pages is a list of 2-D arrays rather than a
     stacked one, because pages of different shapes are a real TIFF and the caller
@@ -1079,7 +1092,21 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
     with tf_ctx as tf:
         pages = tf.pages
         try:
-            header = read_header(tf, pages[0]) if pages else TiffHeader()
+            if name is None and isinstance(source, (str, os.PathLike)):
+                name = pathlib.Path(source).name
+            if page_selector is None:
+                page_selector = _tiff_page_selector(name, slice_index)
+            selection = page_selector(tf) if pages else None
+            if selection is not None and not isinstance(selection, TiffPageSelection):
+                # Explicit page_selector(tf) callbacks may supply just the IFD indexes.
+                selection = TiffPageSelection(np.asarray(selection))
+            ifds = selection.ifds if selection is not None else None
+            indexes = ifds.ravel() if ifds is not None else None
+            first = int(indexes[0]) if indexes is not None else 0
+            header = read_header(tf, pages[first]) if pages else TiffHeader()
+            if selection is not None:
+                header.selection = selection
+                header.description = pages[0].description
         except OSError as e:
             if slice_index is not None:
                 msg = str(e) or type(e).__name__
@@ -1092,7 +1119,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
             # len(pages) walks the whole IFD chain. For a valid index only
             # follow links as far as the requested page.
             series = None
-            if header.created_by_imagej:
+            if header.created_by_imagej and indexes is None:
                 multiple = getattr(pages, "is_multipage", None)
                 if multiple is None:  # Older tifffile
                     multiple = len(pages) > 1
@@ -1115,7 +1142,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 return [_imagej_plane(tf, pages[0], series, slice_index - 1)], header
             if slice_index < 1:                                   # :975-976
                 raise ValueError(f"N out of 1-{len(pages)} range")
-            idx = slice_index - 1
+            idx = first if indexes is not None else slice_index - 1
             try:
                 page = pages[idx]
             except IndexError:
@@ -1145,8 +1172,8 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         # tifffile's `out=` path double-byteswaps foreign-endian samples on
         # seekable streams without `readinto` (e.g. mmap.mmap / custom streams).
         stream_ok_for_swap = not hasattr(source, "read") or callable(getattr(source, "readinto", None))
-        n = len(pages)
-        if n == 1 and header.created_by_imagej:
+        n = len(indexes) if indexes is not None else len(pages)
+        if indexes is None and n == 1 and header.created_by_imagej:
             series = _imagej_stack_series(tf, header)
             if series is not None:
                 n_images = _imagej_series_n_planes(series, pages[0])
@@ -1165,9 +1192,9 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
             and n > 1
             and IJ.progress_listener is None
             and not IJ.escape_pressed()
-            # OME series can already be in logical TiffData order. The OME
-            # postprocessor needs physical IFDs, just like the virtual stack.
-            and not header.ome_xml
+            # A series may already be reordered or omit some physical IFDs.
+            and indexes is None
+            and (not header.description or header.created_by_imagej or tf.is_shaped)
             and tf.series
             and len(tf.series) == 1
         ):
@@ -1192,7 +1219,8 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 IJ.show_progress(1.0)
                 return list(arr), header
         stack = None
-        for i, page in enumerate(pages):
+        selected = (pages[int(idx)] for idx in indexes) if indexes is not None else pages
+        for i, page in enumerate(selected):
             if not silent_mode:
                 IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849
             if IJ.escape_pressed():                               # :850-854
@@ -1201,7 +1229,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 return None
             comp = int(page.compression)
             refuse_compression(comp, i + 1)
-            # Keep progress, cancellation and physical IFD order, but decode
+            # Keep progress, cancellation and selected page order, but decode
             # matching pages straight into the eventual ImagePlus storage.
             # Bound speculative allocation for files with unlike pages.
             if (
@@ -1221,7 +1249,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 if comp != TIFF_LZW:
                     raise
                 try:
-                    plane = _decode_lzw_page(source, i)           # ImageReader.java:948-949
+                    plane = _decode_lzw_page(source, int(page.index))  # ImageReader.java:948-949
                 except Exception as exc:
                     raise CompressionNotAvailable(
                         f"page {i + 1} is LZW-compressed (TIFF compression {comp}) and "
@@ -1419,11 +1447,50 @@ def clear_extra_readers() -> None:
         _EXTRA_READERS.clear()
 
 
+def with_tiff_page_selector(selector):
+    """Pair a postprocessor with its pre-decode `selector(tf, name, slice_index)`.
+
+    Return a TiffPageSelection (one IFD for a 1-based slice request) or
+    None to decline. The first matching selector wins. Its postprocessor
+    receives the plan as `selection=`. Registration controls both steps.
+    """
+    def decorate(fn):
+        fn.tiff_page_selector = selector
+        return fn
+
+    return decorate
+
+
+def _tiff_page_selector(name, slice_index, postprocessors=None):
+    """Snapshot the hooks so registration changes cannot split a read in two."""
+    with _REGISTRY_LOCK:
+        callbacks = tuple(_TIFF_POSTPROCESSORS)
+
+    def select_pages(tf):
+        selection = None
+        for fn in callbacks:
+            selector = getattr(fn, "tiff_page_selector", None)
+            if selector is not None:
+                if selection is not None:
+                    continue
+                selection = selector(tf, name, slice_index)
+                if selection is None:
+                    continue
+                fn = partial(fn, selection=selection)
+            if postprocessors is not None:
+                postprocessors.append(fn)
+        return selection
+
+    return select_pages
+
+
 def register_tiff_postprocessor(fn):
-    """Register a post-TIFF callback `(imp, path, ome_xml) -> ImagePlus | None`.
+    """Register a post-TIFF callback `(imp, path, description) -> ImagePlus | None`.
 
     Idempotent. Called after `_open_tiff` attaches `file_info`. Returning a
     non-`None` value replaces `imp`; returning `None` keeps `imp` (in-place).
+
+    Use `@with_tiff_page_selector(...)` to select pages before decoding.
     """
     with _REGISTRY_LOCK:
         if fn not in _TIFF_POSTPROCESSORS:
@@ -1457,14 +1524,10 @@ def _try_extra_readers(path: pathlib.Path):
     return None
 
 
-def _run_tiff_postprocessors(imp, source, ome_xml: str | None):
-    with _REGISTRY_LOCK:
-        postprocessors = tuple(_TIFF_POSTPROCESSORS)
-    if not postprocessors:
-        return imp
+def _run_tiff_postprocessors(imp, source, description: str | None, postprocessors):
     path = pathlib.Path(source) if isinstance(source, (str, os.PathLike)) else None
     for fn in postprocessors:
-        updated = fn(imp, path, ome_xml)
+        updated = fn(imp, path, description)
         if updated is not None:
             imp = updated
     return imp
@@ -2406,7 +2469,7 @@ def open_tiff(path, n=None, silent_mode=False):
     open at different display ranges.
 
     When `n` is given (`Opener.openTiff(String, int)`, `Opener.java:953-984`), only the
-    1-based `n`-th slice is decoded (using page 1's `FileInfo`/header), raising
+    1-based `n`-th slice is decoded in the selected page order, raising
     `ValueError("N out of 1-N range")` when `n` is out of bounds.
 
     The `FileInfo` is `TiffDecoder`'s (`TiffDecoder.java:595-597`): the format, the
@@ -2525,7 +2588,10 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     `TiffDecoder` is built and in what `FileInfo` comes out of it, and they meet at
     `openTiff2` (`Opener.java:1138`).
     """
-    result = read_tiff_planes(source, silent_mode, slice_index=slice_index)
+    postprocessors = []
+    select_pages = _tiff_page_selector(name, slice_index, postprocessors)
+    result = read_tiff_planes(source, silent_mode, slice_index=slice_index, name=name,
+                              page_selector=select_pages)
     if result is None:
         return None                              # Escape; Opener.java:851-853
     pages, header = result
@@ -2551,7 +2617,9 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     # `FileOpener.java:116-137` (single-page) and `Opener.java:877-927` (multi-page).
     rgb48_labels = None
     is_multipage_rgb48 = False
-    if header.file_type == TYPE_RGB48:
+    if header.selection is not None and header.selection.sample is not None:
+        arr = pages[0][..., header.selection.sample]
+    elif header.file_type == TYPE_RGB48:
         if len(pages) == 1 and pages[0].ndim == 3:
             arr, rgb48_labels = rgb48_channels(pages[0], header.samples_per_pixel)
         elif len(pages) == 1 and pages[0].ndim == 4:
@@ -2672,6 +2740,14 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     file_info.white_is_zero = header.white_is_zero
     file_info.channel_luts = header.channel_luts
     file_info.display_ranges = header.display_ranges
+    if header.selection is not None:
+        # Retain the selected page's original tags before postprocessing.
+        file_info.width, file_info.height = imp.width, imp.height
+        file_info.samples_per_pixel = header.samples_per_pixel
+        file_info.pixel_width = header.pixel_width
+        file_info.pixel_height = header.pixel_height
+        file_info.pixel_depth = header.pixel_depth
+        file_info.unit = header.unit
     imp = make_composite(imp, file_info, rgb48=rgb48_labels is not None,
                          multipage_rgb48=is_multipage_rgb48)
     # `imp.setFileInfo(fi)` — `Opener.java:916` on the page-by-page path and
@@ -2680,7 +2756,7 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     # function: `getOriginalFileInfo()` is what `File ▸ Revert` re-reads and what
     # #43's reference records as `img.fi`.
     imp.file_info = file_info
-    imp = _run_tiff_postprocessors(imp, source, header.ome_xml)
+    imp = _run_tiff_postprocessors(imp, source, header.description, postprocessors)
     return imp
 
 

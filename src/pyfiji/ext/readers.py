@@ -10,8 +10,10 @@ This module sits on the extension side of PyFiji's one-way import boundary:
      `.npy`, `.npz`, `.bmp`, `.dib`, `.webp`
    - Optional vendor microscope formats (lazy-imported; install `fijera[formats]`):
      `.nd2` (Nikon via `nd2`), `.czi` (Zeiss via `pylibCZIrw` or `czifile`),
-     `.lif` (Leica via `readlif`), `.ome.zarr` / `.zarr` (OME-NGFF via `zarr`).
-2. `enrich_ome_tiff` into `opener.register_tiff_postprocessor(...)`, populating
+     `.ome.zarr` / `.zarr` (OME-NGFF via `zarr`).
+   - Leica `.lif` via GPLv3 `readlif` uses the separate `fijera[lif-gpl]` extra.
+2. `enrich_ome_tiff` and its page selector into `opener.register_tiff_postprocessor(...)`,
+   decoding only the mapped IFDs in logical plane order and populating
    spatial calibration (`PhysicalSizeX/Y/Z`, units), time increment, hyperstack
    dimensions (`SizeC/Z/T`, `DimensionOrder`), and channel names from OME-XML
    when a TIFF carries OME-XML and does not already have an overriding ImageJ header.
@@ -35,7 +37,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import xml.parsers.expat as _expat
 import zlib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,87 +84,10 @@ VENDOR_EXTENSIONS: tuple[str, ...] = (
     ".hdf5",
 )
 
-_OME_UNIT_ALIASES: dict[str, str] = {
-    "um": "µm",
-    "\u03bcm": "µm",  # Greek small letter mu + m -> micro sign + m
-    "\u00b5m": "µm",
-    "micron": "µm",
-    "microns": "µm",
-    "micrometer": "µm",
-    "micrometers": "µm",
-    "micrometre": "µm",
-    "micrometres": "µm",
-    "nanometer": "nm",
-    "nanometers": "nm",
-    "nanometre": "nm",
-    "nanometres": "nm",
-    "millimeter": "mm",
-    "millimeters": "mm",
-    "millimetre": "mm",
-    "millimetres": "mm",
-    "centimeter": "cm",
-    "centimeters": "cm",
-    "centimetre": "cm",
-    "centimetres": "cm",
-    "meter": "m",
-    "meters": "m",
-    "metre": "m",
-    "metres": "m",
-    "angstrom": "Å",
-    "angstroms": "Å",
-    "\u212b": "Å",
-}
-
 
 def supported_extensions() -> tuple[str, ...]:
     """Return all extensions handled or enriched by `pyfiji.ext.readers`."""
     return OME_TIFF_EXTENSIONS + BUILTIN_EXTENSIONS + VENDOR_EXTENSIONS
-
-
-def _normalize_unit(unit: str | None) -> str:
-    if unit is None:
-        return "pixel"
-    trimmed = unit.strip()
-    if not trimmed:
-        return "pixel"
-    mapped = _OME_UNIT_ALIASES.get(trimmed.lower(), _OME_UNIT_ALIASES.get(trimmed, trimmed))
-    return sanitize_unit(mapped)
-
-
-def _local_tag(tag: str) -> str:
-    if "}" in tag:
-        return tag.rsplit("}", 1)[1]
-    return tag
-
-
-def _parse_positive_float(value: Any) -> float | None:
-    if value is None or isinstance(value, (bool, np.bool_)):
-        return None
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if (math.isfinite(parsed) and parsed > 0.0) else None
-
-
-def _parse_positive_int(value: str | None, default: int = 1) -> int:
-    if value is None:
-        return default
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return default
-    return parsed if parsed > 0 else default
-
-
-def _parse_finite_float(value: Any) -> float | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if math.isfinite(parsed) else None
 
 
 def _parse_hex_rgb(value: Any) -> tuple[tuple[int, int, int], str] | None:
@@ -178,19 +103,6 @@ def _parse_hex_rgb(value: Any) -> tuple[tuple[int, int, int], str] | None:
     return rgb, upper
 
 
-def _parse_ome_color_int(value: Any) -> tuple[int, int, int] | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    if parsed < -0x80000000 or parsed > 0xFFFFFFFF:
-        return None
-    uval = parsed & 0xFFFFFFFF
-    return ((uval >> 24) & 0xFF, (uval >> 16) & 0xFF, (uval >> 8) & 0xFF)
-
-
 def _with_sep(directory: str) -> str:
     return directory if directory.endswith(os.sep) else directory + os.sep
 
@@ -203,7 +115,7 @@ def _missing_format_error(
     extra: str = "formats",
 ) -> ImportError:
     extra_desc = (
-        "all optional microscope format readers"
+        "the optional microscope format readers"
         if extra == "formats"
         else f'the optional "{extra}" extras'
     )
@@ -293,28 +205,6 @@ def _normalize_axes_to_tzcyx(
     return np.ascontiguousarray(canonical), has_rgb
 
 
-def _apply_channel_names(imp: ImagePlus, channel_names: list[str | None] | tuple[str | None, ...]) -> None:
-    cleaned = [name.strip() if isinstance(name, str) and name.strip() else None for name in channel_names]
-    if not any(cleaned):
-        return
-    n_c = imp.n_channels
-    if len(cleaned) != n_c:
-        return
-    resolved = [name if name is not None else f"C{i + 1}" for i, name in enumerate(cleaned)]
-    imp.set_prop("OME.ChannelNames", "\n".join(resolved))
-    if imp.slice_labels is None or not any(imp.slice_labels):
-        if imp.stack_size() == 1:
-            imp.slice_labels = [resolved[0]]
-            imp.slice_label_prop = resolved[0]
-        else:
-            imp.slice_labels = [
-                resolved[c]
-                for _t in range(imp.n_frames)
-                for _z in range(imp.n_slices)
-                for c in range(n_c)
-            ]
-
-
 def array_to_image_plus(
     title: str,
     arr: np.ndarray,
@@ -370,6 +260,127 @@ def array_to_image_plus(
             file_format=file_format,
         )
     return imp
+
+
+# --------------------------------------------------------------------------
+# OME-TIFF metadata and logical page selection
+# --------------------------------------------------------------------------
+_OME_UNIT_ALIASES: dict[str, str] = {
+    "um": "µm",
+    "\u03bcm": "µm",  # Greek small letter mu + m -> micro sign + m
+    "\u00b5m": "µm",
+    "micron": "µm",
+    "microns": "µm",
+    "micrometer": "µm",
+    "micrometers": "µm",
+    "micrometre": "µm",
+    "micrometres": "µm",
+    "nanometer": "nm",
+    "nanometers": "nm",
+    "nanometre": "nm",
+    "nanometres": "nm",
+    "millimeter": "mm",
+    "millimeters": "mm",
+    "millimetre": "mm",
+    "millimetres": "mm",
+    "centimeter": "cm",
+    "centimeters": "cm",
+    "centimetre": "cm",
+    "centimetres": "cm",
+    "meter": "m",
+    "meters": "m",
+    "metre": "m",
+    "metres": "m",
+    "angstrom": "Å",
+    "angstroms": "Å",
+    "\u212b": "Å",
+}
+
+
+def _normalize_unit(unit: str | None) -> str:
+    if unit is None:
+        return "pixel"
+    trimmed = unit.strip()
+    if not trimmed:
+        return "pixel"
+    mapped = _OME_UNIT_ALIASES.get(trimmed.lower(), _OME_UNIT_ALIASES.get(trimmed, trimmed))
+    return sanitize_unit(mapped)
+
+
+def _calibration_units(x: str | None, y: str | None, z: str | None) -> dict[str, str]:
+    """Normalize units from formats where unspecified Y and Z inherit X."""
+    return {"x": _normalize_unit(x), "y": _normalize_unit(y or x), "z": _normalize_unit(z or x)}
+
+
+def _local_tag(tag: str) -> str:
+    if "}" in tag:
+        return tag.rsplit("}", 1)[1]
+    return tag
+
+
+def _parse_positive_float(value: Any) -> float | None:
+    if value is None or isinstance(value, (bool, np.bool_)):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if (math.isfinite(parsed) and parsed > 0.0) else None
+
+
+def _parse_positive_int(value: str | None, default: int = 1) -> int:
+    if value is None:
+        return default
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
+
+
+def _parse_finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _parse_ome_color_int(value: Any) -> tuple[int, int, int] | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed < -0x80000000 or parsed > 0xFFFFFFFF:
+        return None
+    uval = parsed & 0xFFFFFFFF
+    return ((uval >> 24) & 0xFF, (uval >> 16) & 0xFF, (uval >> 8) & 0xFF)
+
+
+def _apply_channel_names(imp: ImagePlus, channel_names: list[str | None] | tuple[str | None, ...]) -> None:
+    cleaned = [name.strip() if isinstance(name, str) and name.strip() else None for name in channel_names]
+    if not any(cleaned):
+        return
+    n_c = imp.n_channels
+    if len(cleaned) != n_c:
+        return
+    resolved = [name if name is not None else f"C{i + 1}" for i, name in enumerate(cleaned)]
+    imp.set_prop("OME.ChannelNames", "\n".join(resolved))
+    if imp.slice_labels is None or not any(imp.slice_labels):
+        if imp.stack_size() == 1:
+            imp.slice_labels = [resolved[0]]
+            imp.slice_label_prop = resolved[0]
+        else:
+            imp.slice_labels = [
+                resolved[c]
+                for _t in range(imp.n_frames)
+                for _z in range(imp.n_slices)
+                for c in range(n_c)
+            ]
 
 
 # --------------------------------------------------------------------------
@@ -439,19 +450,6 @@ def _safe_parse_xml(
     if root is None:
         raise ET.ParseError("XML document is empty")
     return root
-
-
-def _safe_parse_xml_file(
-    path: str | os.PathLike[str],
-    *,
-    max_bytes: int = _MAX_XML_BYTES,
-) -> ET.Element:
-    """Read and safely parse an XML file with size and DOCTYPE/ENTITY guards."""
-    p = pathlib.Path(path)
-    size = p.stat().st_size
-    if size > max_bytes:
-        raise ValueError(f"XML file {p.name!r} size ({size} bytes) exceeds {max_bytes}-byte limit")
-    return _safe_parse_xml(p.read_bytes(), max_bytes=max_bytes)
 
 
 _OME_CHANNEL_STR_ATTRS: tuple[str, ...] = (
@@ -613,9 +611,6 @@ def _extract_ome_rich_metadata(
     return channels, planes, objective
 
 
-# --------------------------------------------------------------------------
-# OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
-# --------------------------------------------------------------------------
 def _ome_is_external_uuid(
     uuid_el: ET.Element,
     root_uuid: str | None,
@@ -714,28 +709,53 @@ def _ome_ifd_indexes(
     return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
 
 
-def _ome_image_is_metadata_only(image_el: ET.Element) -> bool:
-    """Return True if an OME `<Image>` has no pixel data (`<MetadataOnly/>` or missing `<Pixels>`)."""
-    for child in image_el:
-        if _local_tag(child.tag) == "Pixels":
-            return any(_local_tag(sub.tag) == "MetadataOnly" for sub in child)
-    return True
-
-
-def _ome_tiff_elements(ome_xml: str | None) -> tuple[ET.Element, ET.Element | None, ET.Element] | None:
-    """Locate the first readable image and its Pixels element without consulting TIFF series."""
-    if not ome_xml:
+def _parse_ome_root(xml: str | None) -> ET.Element | None:
+    if not xml:
         return None
     try:
-        root = _safe_parse_xml(ome_xml)
+        root = _safe_parse_xml(xml)
     except ET.ParseError:
         return None
-    for elem in root.iter():
-        if _local_tag(elem.tag) == "Image" and not _ome_image_is_metadata_only(elem):
-            pixels = next((ch for ch in elem if _local_tag(ch.tag) == "Pixels"), None)
-            if pixels is not None:
-                return root, elem, pixels
+    return root if _local_tag(root.tag) == "OME" else None
+
+
+def _extract_ome_xml(tif: Any) -> ET.Element | None:
+    """IFD 0 can carry OME-XML even when a trailing comment defeats tifffile's sniff."""
+    if tif.is_imagej:
+        return None
+    xml = tif.ome_metadata
+    if xml:
+        root = _parse_ome_root(xml)
+        if root is None:
+            # tifffile's suffix check also matches </SOME>. Prevent its
+            # later series lookup from treating unrelated XML as OME.
+            tif.is_ome = False
+        return root
+    description = tif.pages[0].description if tif.pages else None
+    # Leave namespace prefix recognition to the XML parser.
+    if (
+        isinstance(description, str)
+        and "OME" in description
+        and description.lstrip("\ufeff \t\r\n").startswith("<")
+    ):
+        return _parse_ome_root(description)
     return None
+
+
+_OmeElements = tuple[ET.Element, ET.Element, ET.Element]
+
+
+def _ome_tiff_images(root: ET.Element | None) -> Iterator[_OmeElements]:
+    """Yield the root, image and pixels for each data-bearing OME image."""
+    if root is None:
+        return
+    for image in root:
+        if _local_tag(image.tag) != "Image":
+            continue
+        pixels = next((ch for ch in image if _local_tag(ch.tag) == "Pixels"), None)
+        if pixels is None or any(_local_tag(ch.tag) == "MetadataOnly" for ch in pixels):
+            continue
+        yield root, image, pixels
 
 
 def _ome_channel_samples(pixels: ET.Element) -> int:
@@ -785,52 +805,56 @@ def _ome_tiff_ifds(
     return indexes.reshape(size_t, size_z, size_c)
 
 
-def enrich_ome_tiff(
-    imp: ImagePlus,
-    path: pathlib.Path | None,
-    ome_xml: str | None,
-) -> ImagePlus | None:
-    """Map an opened TIFF's physical planes and apply its OME-XML metadata."""
-    fi = imp.file_info
-    if fi is not None and isinstance(fi.description, str) and fi.description.startswith("ImageJ"):
-        return None
-    elements = _ome_tiff_elements(ome_xml)
-    if elements is None:
-        return None
-    root, image_el, pixels = elements
+@dataclass(frozen=True, kw_only=True)
+class OmeTiffSelection(opener.TiffPageSelection):
+    elements: _OmeElements
+    plane_tzc: tuple[int, int, int] | None = None
 
-    # The eager RGB48 decoder has already split each IFD into scalar planes.
-    spp = _ome_channel_samples(pixels) if imp.image_type == GRAY16 else 1
-    n_stack = imp.stack_size()
-    file_name = path.name if path is not None else (fi.file_name if fi is not None and fi.file_name else None)
-    ifds = _ome_tiff_ifds(
-        pixels,
-        n_stack // spp,
-        packed_rgb=imp.image_type == COLOR_RGB,
-        root_uuid=root.get("UUID"),
-        file_name=file_name,
+
+def _ome_tiff_selections(tif: Any, name: str | None) -> Iterator[OmeTiffSelection]:
+    """Resolve and validate TiffData before tifffile can build series or open external files."""
+    for elements in _ome_tiff_images(_extract_ome_xml(tif)):
+        root, _, pixels = elements
+        ifds = _ome_tiff_ifds(
+            pixels, len(tif.pages),
+            packed_rgb=_ome_pixels_packed_rgb(tif, pixels),
+            root_uuid=root.get("UUID"), file_name=name,
+        )
+        yield OmeTiffSelection(ifds=ifds, elements=elements)
+
+
+def select_ome_tiff_pages(
+    tif: Any, name: str | None, slice_index: int | None = None,
+) -> OmeTiffSelection | None:
+    """Select a stack or one C-fastest logical plane against the original IFD count."""
+    selection = next(_ome_tiff_selections(tif, name), None)
+    if selection is None or selection.ifds is None or slice_index is None:
+        return selection
+    ifds = selection.ifds
+    # RGB8 stays packed. Each RGB48 sample is a scalar ImagePlus channel.
+    first = tif.pages[int(ifds.flat[0])]
+    spp = _ome_channel_samples(selection.elements[2]) if opener._file_type(first) == opener.TYPE_RGB48 else 1
+    count = ifds.size * spp
+    if not 1 <= slice_index <= count:
+        raise ValueError(f"N out of 1-{count} range")
+    index, sample = divmod(slice_index - 1, spp)
+    t, z, c = np.unravel_index(index, ifds.shape)
+    return OmeTiffSelection(
+        ifds=ifds.ravel()[index : index + 1],
+        sample=sample if spp > 1 else None,
+        elements=selection.elements,
+        plane_tzc=(int(t), int(z), int(c)),
     )
-    if ifds is not None:
-        size_t, size_z, logical_c = ifds.shape
-        eff_c = logical_c * spp
-        indexes = ifds.ravel()
-        if spp > 1:
-            indexes = (indexes[:, None] * spp + np.arange(spp)).ravel()
-        reordered = n_stack != indexes.size or not np.array_equal(indexes, np.arange(n_stack))
-        if reordered:
-            if imp.planes.is_virtual():
-                if n_stack != indexes.size or not hasattr(imp.planes, "set_indexes"):
-                    raise ValueError("Virtual stack cannot represent this OME TiffData mapping")
-                imp.planes.set_indexes(indexes.tolist())
-            else:
-                flat = imp.planes.array.reshape(n_stack, imp.height, imp.width)
-                imp.planes = ArrayPlanes(flat[indexes])
-        if reordered or (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
-            imp.set_dimensions(eff_c, size_z, size_t)
-        if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
-            imp.open_as_hyperstack = True
 
-    return _apply_ome_tiff_metadata(imp, root, image_el, pixels)
+
+def _ome_physical_size(pixels: ET.Element, axis: str) -> tuple[float | None, str | None]:
+    """Each OME physical size independently defaults to micrometres."""
+    key = f"PhysicalSize{axis}"
+    size = _parse_positive_float(pixels.get(key))
+    if size is None:
+        return None, None
+    unit = pixels.get(key + "Unit")
+    return size, _normalize_unit(unit) if unit else "µm"
 
 
 def _apply_ome_tiff_metadata(
@@ -840,43 +864,36 @@ def _apply_ome_tiff_metadata(
     pixels: ET.Element,
     *,
     base_series: Any = None,
+    plane_tzc: tuple[int, int, int] | None = None,
 ) -> ImagePlus:
     """Apply calibration and channel metadata after resolving the logical planes."""
     attrib = pixels.attrib
     fi = imp.file_info
-    px = _parse_positive_float(attrib.get("PhysicalSizeX"))
-    py = _parse_positive_float(attrib.get("PhysicalSizeY"))
-    pz = _parse_positive_float(attrib.get("PhysicalSizeZ"))
-    x_unit_raw = attrib.get("PhysicalSizeXUnit")
-    y_unit_raw = attrib.get("PhysicalSizeYUnit")
-    z_unit_raw = attrib.get("PhysicalSizeZUnit")
+    px, x_unit = _ome_physical_size(pixels, "X")
+    py, y_unit = _ome_physical_size(pixels, "Y")
+    pz, z_unit = _ome_physical_size(pixels, "Z")
 
+    # XML overrides only the axes it describes. In particular, changing the
+    # X unit must not silently relabel a Y resolution taken from the TIFF.
     cal = imp.get_local_calibration()
-    if px is not None or py is not None or pz is not None:
-        x_unit = _normalize_unit(x_unit_raw or y_unit_raw or z_unit_raw or "µm")
-        if px is not None:
-            cal.pixel_width = px
-        if py is not None:
-            cal.pixel_height = py
-        elif px is not None:
-            cal.pixel_height = px
-        if base_series is not None:
-            axes = base_series.axes.upper()
-            if px is not None and "X" in axes:
-                cal.pixel_width *= base_series.shape[axes.index("X")] / imp.width
-            if (py is not None or px is not None) and "Y" in axes:
-                cal.pixel_height *= base_series.shape[axes.index("Y")] / imp.height
-        if pz is not None:
-            cal.pixel_depth = pz
+    if py is None:
+        y_unit = cal.get_y_unit()
+    if px is not None:
+        cal.pixel_width = px
         cal.set_unit(x_unit)
-        if y_unit_raw:
-            y_unit = _normalize_unit(y_unit_raw)
-            if y_unit != cal.unit:
-                cal.set_y_unit(y_unit)
-        if z_unit_raw:
-            z_unit = _normalize_unit(z_unit_raw)
-            if z_unit != cal.unit:
-                cal.set_z_unit(z_unit)
+    if py is not None:
+        cal.pixel_height = py
+    if px is not None or py is not None:
+        cal.set_y_unit(y_unit if y_unit != cal.unit else None)
+    if pz is not None:
+        cal.pixel_depth = pz
+        cal.set_z_unit(z_unit if z_unit != cal.unit else None)
+    if base_series is not None:
+        axes = base_series.axes.upper()
+        if "X" in axes:
+            cal.pixel_width *= base_series.shape[axes.index("X")] / imp.width
+        if "Y" in axes:
+            cal.pixel_height *= base_series.shape[axes.index("Y")] / imp.height
 
     time_inc = _parse_positive_float(attrib.get("TimeIncrement"))
     if time_inc is not None:
@@ -887,7 +904,19 @@ def _apply_ome_tiff_metadata(
 
     channels, planes, objective = _extract_ome_rich_metadata(root, image_el, pixels)
     spp = _ome_channel_samples(pixels)
-    if imp.image_type == GRAY16 and spp > 1 and len(channels) * spp == imp.n_channels:
+    if plane_tzc is not None:
+        # TiffData and Plane.TheC refer to biological channels, including RGB48.
+        # The extracted plane is the sole T, Z and C in the returned image.
+        t, z, c = plane_tzc
+        channels = channels[c : c + 1]
+        if imp.image_type == GRAY16 and spp > 1 and channels:
+            channels[0]["SamplesPerPixel"] = 1
+        planes = [
+            {**plane, "TheT": 0, "TheZ": 0, "TheC": 0}
+            for plane in planes
+            if (plane.get("TheT", 0), plane.get("TheZ", 0), plane.get("TheC", 0)) == (t, z, c)
+        ]
+    elif imp.image_type == GRAY16 and spp > 1 and len(channels) * spp == imp.n_channels:
         # Plane.TheC indexes biological channels. Each sample becomes a scalar
         # channel with its own index and a copy of the parent's acquisition data.
         scalar_channels = [range(c * spp, (c + 1) * spp) for c in range(len(channels))]
@@ -946,6 +975,81 @@ def _apply_ome_tiff_metadata(
     if objective:
         imp.set_prop("OME.Objective", json.dumps(objective, ensure_ascii=False))
     return imp
+
+
+def _safe_parse_xml_file(
+    path: str | os.PathLike[str],
+    *,
+    max_bytes: int = _MAX_XML_BYTES,
+) -> ET.Element:
+    """Read and safely parse an XML file with size and DOCTYPE/ENTITY guards."""
+    p = pathlib.Path(path)
+    size = p.stat().st_size
+    if size > max_bytes:
+        raise ValueError(f"XML file {p.name!r} size ({size} bytes) exceeds {max_bytes}-byte limit")
+    return _safe_parse_xml(p.read_bytes(), max_bytes=max_bytes)
+
+
+# --------------------------------------------------------------------------
+# OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
+# --------------------------------------------------------------------------
+@opener.with_tiff_page_selector(select_ome_tiff_pages)
+def enrich_ome_tiff(
+    imp: ImagePlus,
+    path: pathlib.Path | None,
+    ome_xml: str | None,
+    *,
+    selection: OmeTiffSelection | None = None,
+) -> ImagePlus | None:
+    """Map an opened TIFF's physical planes and apply its OME-XML metadata."""
+    fi = imp.file_info
+    if fi is not None and isinstance(fi.description, str) and fi.description.startswith("ImageJ"):
+        return None
+    if selection is not None and selection.plane_tzc is not None:
+        return _apply_ome_tiff_metadata(imp, *selection.elements, plane_tzc=selection.plane_tzc)
+    elements = selection.elements if selection is not None else next(_ome_tiff_images(_parse_ome_root(ome_xml)), None)
+    if elements is None:
+        return None
+    root, image_el, pixels = elements
+
+    # The eager RGB48 decoder has already split each IFD into scalar planes.
+    spp = _ome_channel_samples(pixels) if imp.image_type == GRAY16 else 1
+    n_stack = imp.stack_size()
+    if selection is not None:
+        # The eager decoder already read exactly these pages in TZC order.
+        ifds = selection.ifds
+    else:
+        file_name = path.name if path is not None else (fi.file_name if fi is not None and fi.file_name else None)
+        ifds = _ome_tiff_ifds(
+            pixels,
+            n_stack // spp,
+            packed_rgb=imp.image_type == COLOR_RGB,
+            root_uuid=root.get("UUID"),
+            file_name=file_name,
+        )
+    if ifds is not None:
+        size_t, size_z, logical_c = ifds.shape
+        eff_c = logical_c * spp
+        reordered = selection is None and (
+            n_stack != ifds.size * spp or not np.array_equal(ifds.ravel(), np.arange(ifds.size))
+        )
+        if reordered:
+            indexes = ifds.ravel()
+            if spp > 1:
+                indexes = (indexes[:, None] * spp + np.arange(spp)).ravel()
+            if imp.planes.is_virtual():
+                if n_stack != indexes.size or not hasattr(imp.planes, "set_indexes"):
+                    raise ValueError("Virtual stack cannot represent this OME TiffData mapping")
+                imp.planes.set_indexes(indexes.tolist())
+            else:
+                flat = imp.planes.array.reshape(n_stack, imp.height, imp.width)
+                imp.planes = ArrayPlanes(flat[indexes])
+        if reordered or (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
+            imp.set_dimensions(eff_c, size_z, size_t)
+        if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
+            imp.open_as_hyperstack = True
+
+    return _apply_ome_tiff_metadata(imp, root, image_el, pixels)
 
 
 # --------------------------------------------------------------------------
@@ -2705,6 +2809,24 @@ def _lif_scenes_from_file(lif: Any) -> list[dict[str, Any]]:
     return scenes
 
 
+def _lif_file_class() -> Any:
+    """Resolve both readlif layouts for opening and metadata inspection."""
+    def missing_reader() -> ImportError:
+        return _missing_format_error(".lif", "readlif (GPLv3)", "readlif", extra="lif-gpl")
+
+    try:
+        reader = importlib.import_module("readlif.reader")
+    except ImportError:
+        try:
+            reader = importlib.import_module("readlif")
+        except ImportError as exc:
+            raise missing_reader() from exc
+    lif_cls = getattr(reader, "LifFile", None)
+    if lif_cls is None:
+        raise missing_reader()
+    return lif_cls
+
+
 def open_lif(
     path: str | os.PathLike[str],
     *,
@@ -2713,18 +2835,7 @@ def open_lif(
 ) -> ImagePlus:
     """Open a Leica `.lif` file via the optional `readlif` package."""
     selected = _resolve_scene_arg(scene, position)
-    try:
-        readlif_reader = importlib.import_module("readlif.reader")
-    except ImportError:
-        try:
-            readlif_reader = importlib.import_module("readlif")
-        except ImportError as exc:
-            raise _missing_format_error(".lif", "readlif", "readlif") from exc
-
-    lif_cls = getattr(readlif_reader, "LifFile", None)
-    if lif_cls is None:
-        raise _missing_format_error(".lif", "readlif", "readlif")
-
+    lif_cls = _lif_file_class()
     path = pathlib.Path(path)
     lif = lif_cls(str(path))
     scenes = _lif_scenes_from_file(lif)
@@ -2899,70 +3010,48 @@ def _normalize_tifffile_axes(
     return "".join(axes_chars)
 
 
-def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Element]]:
-    """Extract scene descriptors and matching OME `<Image>` elements from an open `TiffFile`."""
-    ome_images: list[ET.Element] = []
-    if bool(getattr(tif, "is_ome", False)) and getattr(tif, "ome_metadata", None):
-        try:
-            root = _safe_parse_xml(tif.ome_metadata)
-            ome_images = [
-                el
-                for el in root
-                if _local_tag(el.tag) == "Image" and not _ome_image_is_metadata_only(el)
-            ]
-            root_uuid = root.get("UUID")
-            tif_name = getattr(tif, "filename", None)
-            file_name = pathlib.Path(tif_name).name if tif_name else None
-            # Validate before tifffile constructs series, which may otherwise
-            # resolve external files or fill missing planes with zeros.
-            for image in ome_images:
-                for child in image:
-                    if _local_tag(child.tag) == "Pixels":
-                        _ome_tiff_ifds(
-                            child,
-                            len(tif.pages),
-                            packed_rgb=_ome_pixels_packed_rgb(tif, child),
-                            root_uuid=root_uuid,
-                            file_name=file_name,
-                        )
-        except ET.ParseError:
-            ome_images = []
-
+def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[OmeTiffSelection]]:
+    """Keep each data-bearing OME image paired with its validated page mapping."""
+    name = getattr(tif, "filename", None)
+    selections = list(_ome_tiff_selections(tif, pathlib.Path(name).name if name else None))
     scenes: list[dict[str, Any]] = []
     series_list = list(getattr(tif, "series", ()) or ())
-    if series_list:
-        for idx, s in enumerate(series_list):
-            shape = [int(d) for d in s.shape]
-            raw_axes = str(s.axes) if getattr(s, "axes", None) else None
-            norm_axes = raw_axes
-            if norm_axes:
-                # tifffile uses Q/I for generic stack dimensions
-                norm_axes = "".join("Z" if ch in ("Q", "I") else ch for ch in norm_axes)
-            dims = _dims_from_shape_axes(shape, norm_axes)
-            img_el = ome_images[idx] if idx < len(ome_images) else None
-            img_id = img_el.attrib.get("ID") if img_el is not None else None
-            img_name = img_el.attrib.get("Name") if img_el is not None else None
-            if img_el is not None:
-                pixels = next((el for el in img_el if _local_tag(el.tag) == "Pixels"), None)
-                if pixels is not None:
-                    attr = pixels.attrib
-                    dims = {
-                        "x": _parse_positive_int(attr.get("SizeX"), dims["x"]),
-                        "y": _parse_positive_int(attr.get("SizeY"), dims["y"]),
-                        "z": _parse_positive_int(attr.get("SizeZ"), dims["z"]),
-                        "c": _parse_positive_int(attr.get("SizeC"), dims["c"]),
-                        "t": _parse_positive_int(attr.get("SizeT"), dims["t"]),
-                    }
-            s_levels = tuple(getattr(s, "levels", (s,)) or (s,))
+    if selections or series_list:
+        # Generic TIFF series can include a thumbnail or merge same-shaped
+        # images. The XML determines the scene count and order in either case.
+        for idx in range(len(selections) or len(series_list)):
+            series = series_list[idx] if idx < len(series_list) else None
+            selection = selections[idx] if selections else None
+            axes: str | None
+            if selection is not None and selection.ifds is not None and (
+                len(selections) != len(series_list) or getattr(series, "kind", None) != "ome"
+            ):
+                page = tif.pages[int(selection.ifds.flat[0])].aspage()
+                axes = "".join(a for a, n in zip("TZC", selection.ifds.shape, strict=True) if n > 1)
+                shape = [int(n) for n in selection.ifds.shape if n > 1] + list(page.shape)
+                axes += page.axes
+            elif series is not None:
+                shape = [int(d) for d in series.shape]
+                axes = str(series.axes) if getattr(series, "axes", None) else None
+            else:
+                raise ValueError(f"OME image {idx} has no corresponding TIFF pages")
+            dims = _dims_from_shape_axes(shape, axes)
+            scene_id, scene_name = str(idx), getattr(series, "name", None) or f"Series {idx}"
+            if selection is not None:
+                _, image, pixels = selection.elements
+                scene_id = image.get("ID") or scene_id
+                scene_name = image.get("Name") or scene_name
+                for axis in dims:
+                    dims[axis] = _parse_positive_int(pixels.get(f"Size{axis.upper()}"), dims[axis])
             scenes.append(
                 {
                     "index": idx,
-                    "id": img_id or str(idx),
-                    "name": img_name or getattr(s, "name", None) or f"Series {idx}",
+                    "id": scene_id,
+                    "name": scene_name,
                     "shape": shape,
-                    "axes": raw_axes,
+                    "axes": axes,
                     "dims": dims,
-                    "pyramid_levels": max(1, len(s_levels)),
+                    "pyramid_levels": len(getattr(series, "levels", ()) or (series,)),
                 }
             )
     elif getattr(tif, "pages", None):
@@ -2981,7 +3070,27 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
                 "pyramid_levels": 1,
             }
         )
-    return scenes, ome_images
+    return scenes, selections
+
+
+def _apply_ome_scene_metadata(
+    imp: ImagePlus, tif: Any, selection: OmeTiffSelection, *, base_series: Any = None,
+) -> ImagePlus:
+    """Seed calibration from the scene's first logical IFD before XML overrides."""
+    if selection.ifds is not None:
+        # After series discovery a TiffFrame may share another IFD's keyframe.
+        # Read the physical page's own tags, without decoding any pixels.
+        page = tif.pages[int(selection.ifds.flat[0])].aspage()
+        width, height, unit = opener.read_tiff_resolution(page)
+        if unit is not None:
+            cal = imp.get_local_calibration()
+            cal.pixel_width, cal.pixel_height = width, height
+            cal.set_unit(unit)
+        if imp.file_info is not None:
+            fi = imp.file_info
+            fi.description = tif.pages[0].description
+            fi.pixel_width, fi.pixel_height, fi.unit = width, height, unit
+    return _apply_ome_tiff_metadata(imp, *selection.elements, base_series=base_series)
 
 
 def open_ome_tiff_series(
@@ -3001,35 +3110,14 @@ def open_ome_tiff_series(
     p = pathlib.Path(path)
     lower = p.name.lower()
     with tifffile.TiffFile(str(p)) as tif:
-        scenes, ome_images = _tiff_scenes_from_tif(tif)
+        scenes, selections = _tiff_scenes_from_tif(tif)
         if not scenes:
             raise ValueError(f"{p.name}: TIFF contains no readable series or pages")
         idx = 0 if selected is None else _select_scene_index(scenes, selected)
-        ome_root: ET.Element | None = None
-        ome_img_el: ET.Element | None = None
-        ome_pixels_el: ET.Element | None = None
-        if (
-            idx < len(ome_images)
-            and tif.ome_metadata
-            and (not tif.series or len(ome_images) == len(tif.series))
-        ):
-            ome_root = _safe_parse_xml(tif.ome_metadata)
-            ome_img_el = ome_images[idx]
-            ome_pixels_el = next((el for el in ome_img_el if _local_tag(el.tag) == "Pixels"), None)
-
+        selection = selections[idx] if selections else None
+        ome_ifds = selection.ifds if selection is not None and level_int == 0 else None
         series = None
         target_series = None
-        ome_ifds = (
-            _ome_tiff_ifds(
-                ome_pixels_el,
-                len(tif.pages),
-                packed_rgb=_ome_pixels_packed_rgb(tif, ome_pixels_el),
-                root_uuid=ome_root.get("UUID") if ome_root is not None else None,
-                file_name=p.name,
-            )
-            if (level_int == 0 and ome_pixels_el is not None)
-            else None
-        )
         if tif.series and idx < len(tif.series):
             series = tif.series[idx]
             levels = tuple(getattr(series, "levels", (series,)) or (series,))
@@ -3097,7 +3185,7 @@ def open_ome_tiff_series(
         time_unit = None
         channel_names: list[str | None] | None = None
 
-        if ome_pixels_el is None:
+        if selection is None:
             first_page = None
             if series is not None and getattr(series, "pages", None):
                 first_page = next((pg for pg in series.pages if pg is not None), None)
@@ -3162,10 +3250,8 @@ def open_ome_tiff_series(
                 imp.calibration.set_time_unit(time_unit)
         if scenes[idx].get("name"):
             imp.set_prop("Scene.Name", str(scenes[idx]["name"]))
-        if ome_pixels_el is not None:
-            imp = _apply_ome_tiff_metadata(
-                imp, ome_root, ome_img_el, ome_pixels_el, base_series=series if level_int else None
-            )
+        if selection is not None:
+            imp = _apply_ome_scene_metadata(imp, tif, selection, base_series=series if level_int else None)
         return imp
 
 
@@ -3183,7 +3269,7 @@ def open_lsm(
     with tifffile.TiffFile(str(p)) as tif:
         is_lsm = bool(getattr(tif, "is_lsm", False))
         lsm_meta = getattr(tif, "lsm_metadata", None) if is_lsm else None
-        scenes, _ome_images = _tiff_scenes_from_tif(tif)
+        scenes, _ = _tiff_scenes_from_tif(tif)
         if not scenes:
             raise ValueError(f"{p.name}: LSM file contains no readable series or pages")
 
@@ -5924,7 +6010,7 @@ def _inspect_zarr_store_metadata(
             raise ValueError(
                 f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
-        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
             _extract_ngff_metadata(attrs, level=0)
         )
         if node_type == "array":
@@ -5981,7 +6067,7 @@ def _inspect_zarr_store_metadata(
             raise ValueError(
                 f"{store_name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
             )
-        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
             _extract_ngff_metadata(attrs, level=0)
         )
         root_zarray = store.read_json(_join_store_path(prefix, ".zarray"))
@@ -6059,6 +6145,8 @@ def _inspect_zarr_store_metadata(
         "zarr_format": zarr_format,
         "size_bytes": size_bytes,
     }
+    if axis_units is not None:
+        result["voxel_units"] = _calibration_units(*axis_units)
     omero_meta = _extract_ngff_omero_metadata(attrs)
     if omero_meta and omero_meta.get("channels"):
         ch_colors = [
@@ -6088,6 +6176,8 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
             first_meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix=first["id"])
             for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
                 base[k] = first_meta[k]
+            if "voxel_units" in first_meta:
+                base["voxel_units"] = first_meta["voxel_units"]
         base["series_count"] = len(scenes)
         base["scenes"] = scenes
         return base
@@ -6109,6 +6199,8 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
                 first_meta = _inspect_zarr_store_metadata(store, store_name, url, prefix=scenes[0]["id"])
                 for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
                     base[k] = first_meta[k]
+                if "voxel_units" in first_meta:
+                    base["voxel_units"] = first_meta["voxel_units"]
             base["series_count"] = len(scenes)
             base["scenes"] = scenes
             return base
@@ -6116,7 +6208,7 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
 
     root = _open_external_zarr_root(url)
     attrs = dict(getattr(root, "attrs", {}) or {})
-    ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+    ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
         _extract_ngff_metadata(attrs, level=0)
     )
     arr_node = root[ds_path] if ds_path is not None else (root["0"] if hasattr(root, "__getitem__") and "0" in root else root)
@@ -6132,7 +6224,7 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
         if channel_names is not None
         else None
     )
-    return {
+    result: dict[str, Any] = {
         "path": url,
         "name": store_name,
         "format": "OME-ZARR" if (ome_ver or store_name.lower().endswith(".ome.zarr")) else "ZARR",
@@ -6149,6 +6241,9 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
         "zarr_format": 3 if isinstance(attrs.get("ome"), dict) else 2,
         "size_bytes": None,
     }
+    if axis_units is not None:
+        result["voxel_units"] = _calibration_units(*axis_units)
+    return result
 
 
 def _zarr_plate_scenes_from_store(store: _ZarrStore, store_name: str) -> list[dict[str, Any]]:
@@ -6206,12 +6301,11 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
 
     lower = p.name.lower()
     with tifffile.TiffFile(str(p)) as tif:
-        is_ome = bool(tif.is_ome)
         is_imagej = bool(tif.is_imagej)
         is_svs = bool(getattr(tif, "is_svs", False)) or lower.endswith(".svs")
         is_qpi = bool(getattr(tif, "is_qpi", False)) or lower.endswith(".qptiff")
         is_lsm = bool(getattr(tif, "is_lsm", False)) or lower.endswith(".lsm")
-        scenes, _ome_images = _tiff_scenes_from_tif(tif)
+        scenes, selections = _tiff_scenes_from_tif(tif)
         series0 = tif.series[0] if tif.series else None
         level_shapes: list[list[int]] = []
         if series0 is not None:
@@ -6241,49 +6335,54 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
         time_unit: str | None = None
         channels: list[str] | None = None
         channel_colors: list[str | None] | None = None
+        voxel_units: Mapping[str, str | None] | None = None
 
-        if is_ome and tif.ome_metadata:
-            try:
-                root = _safe_parse_xml(tif.ome_metadata)
-                pixels = next((el for el in root.iter() if _local_tag(el.tag) == "Pixels"), None)
-                if pixels is not None:
-                    attr = pixels.attrib
-                    dims = {
-                        "x": _parse_positive_int(attr.get("SizeX"), dims["x"]),
-                        "y": _parse_positive_int(attr.get("SizeY"), dims["y"]),
-                        "z": _parse_positive_int(attr.get("SizeZ"), dims["z"]),
-                        "c": _parse_positive_int(attr.get("SizeC"), dims["c"]),
-                        "t": _parse_positive_int(attr.get("SizeT"), dims["t"]),
-                    }
-                    px = _parse_positive_float(attr.get("PhysicalSizeX"))
-                    py = _parse_positive_float(attr.get("PhysicalSizeY"))
-                    pz = _parse_positive_float(attr.get("PhysicalSizeZ"))
-                    pt = _parse_positive_float(attr.get("TimeIncrement"))
-                    unit_raw = attr.get("PhysicalSizeXUnit") or attr.get("PhysicalSizeYUnit") or attr.get("PhysicalSizeZUnit")
-                    if unit_raw:
-                        unit = _normalize_unit(unit_raw)
-                    t_unit_raw = attr.get("TimeIncrementUnit")
-                    if t_unit_raw:
-                        time_unit = str(t_unit_raw)
-                    ch_elems = [
-                        child for child in pixels if _local_tag(child.tag) == "Channel"
-                    ]
-                    ch_names = [child.attrib.get("Name") for child in ch_elems]
-                    if ch_names and any(ch_names):
-                        channels = [
-                            str(name) if name else f"Channel {i + 1}"
-                            for i, name in enumerate(ch_names)
-                        ]
-                    parsed_colors = [
-                        _parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems
-                    ]
-                    if any(rgb is not None for rgb in parsed_colors):
-                        channel_colors = [
-                            f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}" if rgb is not None else None
-                            for rgb in parsed_colors
-                        ]
-            except ET.ParseError:
-                pass
+        if selections:
+            selection = selections[0]
+            _, _, pixels = selection.elements
+            attr = pixels.attrib
+            dims = scenes[0]["dims"]
+            shape = scenes[0]["shape"]
+            axes_str = scenes[0]["axes"]
+            level_shapes = [shape, *level_shapes[1:]]
+            px, x_unit = _ome_physical_size(pixels, "X")
+            py, y_unit = _ome_physical_size(pixels, "Y")
+            pz, z_unit = _ome_physical_size(pixels, "Z")
+            if selection.ifds is not None:
+                page = tif.pages[int(selection.ifds.flat[0])].aspage()
+                dtype = np.dtype(page.dtype).name
+                if px is None or py is None:
+                    rx, ry, runit = opener.read_tiff_resolution(page)
+                    # Preserve the TIFF reader's single-space marker for ResolutionUnit.NONE.
+                    tiff_unit = sanitize_unit(runit)
+                    if px is None:
+                        px, x_unit = rx, tiff_unit
+                    if py is None:
+                        py, y_unit = ry, tiff_unit
+            unit = x_unit or y_unit or z_unit
+            if unit:
+                voxel_units = {"x": x_unit, "y": y_unit, "z": z_unit}
+            pt = _parse_positive_float(attr.get("TimeIncrement"))
+            t_unit_raw = attr.get("TimeIncrementUnit")
+            if t_unit_raw:
+                time_unit = str(t_unit_raw)
+            ch_elems = [
+                child for child in pixels if _local_tag(child.tag) == "Channel"
+            ]
+            ch_names = [child.attrib.get("Name") for child in ch_elems]
+            if ch_names and any(ch_names):
+                channels = [
+                    str(name) if name else f"Channel {i + 1}"
+                    for i, name in enumerate(ch_names)
+                ]
+            parsed_colors = [
+                _parse_ome_color_int(child.attrib.get("Color")) for child in ch_elems
+            ]
+            if any(rgb is not None for rgb in parsed_colors):
+                channel_colors = [
+                    f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}" if rgb is not None else None
+                    for rgb in parsed_colors
+                ]
         elif bool(getattr(tif, "is_lsm", False)):
             lsm_px_sizes, lsm_unit, lsm_dt, lsm_tunit, lsm_ch = _extract_lsm_calibration(
                 getattr(tif, "lsm_metadata", None)
@@ -6345,6 +6444,8 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                     unit = "inch"
                 elif res_u == 3:
                     unit = "cm"
+            if ij_props.get("yunit") or ij_props.get("zunit"):
+                voxel_units = _calibration_units(unit, ij_props.get("yunit"), ij_props.get("zunit"))
 
         if is_svs:
             fmt_name = "SVS"
@@ -6352,7 +6453,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             fmt_name = "QPTIFF"
         elif is_lsm:
             fmt_name = "LSM"
-        elif is_ome:
+        elif selections:
             fmt_name = "OME-TIFF"
         else:
             fmt_name = "TIFF"
@@ -6377,6 +6478,8 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             "series_count": max(1, len(scenes)),
             "scenes": scenes,
         }
+        if voxel_units is not None:
+            result["voxel_units"] = voxel_units
         if channel_colors is not None:
             result["channel_colors"] = channel_colors
         return result
@@ -6744,6 +6847,7 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
     pz: float | None = None
     pt: float | None = None
     unit: str | None = None
+    voxel_units = None
     time_unit: str | None = None
     axes: str | None = None
 
@@ -6787,6 +6891,10 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
                     ).ravel().tolist()
                 if len(u_arr) >= 1 and str(u_arr[0]):
                     unit = _normalize_unit(str(u_arr[0]))
+                if len(u_arr) >= 2:
+                    voxel_units = _calibration_units(
+                        unit, str(u_arr[1]), str(u_arr[2]) if len(u_arr) >= 3 else None,
+                    )
                 if len(u_arr) >= 4 and str(u_arr[3]):
                     time_unit = str(u_arr[3])
         fmt = "NPZ"
@@ -6794,7 +6902,7 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
     if axes is None:
         axes = {2: "YX", 3: "ZYX", 4: "ZCYX", 5: "TZCYX"}.get(len(shape))
     dims = _dims_from_shape_axes(shape, axes)
-    return {
+    result: dict[str, Any] = {
         "path": str(p),
         "name": p.name,
         "format": fmt,
@@ -6811,6 +6919,9 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
         "zarr_format": None,
         "size_bytes": _path_size_bytes(p),
     }
+    if voxel_units is not None:
+        result["voxel_units"] = voxel_units
+    return result
 
 
 def _inspect_nifti_metadata(p: pathlib.Path) -> dict[str, Any]:
@@ -7037,18 +7148,7 @@ def _inspect_czi_metadata(p: pathlib.Path) -> dict[str, Any]:
 
 def _inspect_lif_metadata(p: pathlib.Path) -> dict[str, Any]:
     """Inspect Leica `.lif` metadata header-only without calling `get_frame`."""
-    try:
-        readlif_reader = importlib.import_module("readlif.reader")
-    except ImportError:
-        try:
-            readlif_reader = importlib.import_module("readlif")
-        except ImportError as exc:
-            raise _missing_format_error(".lif", "readlif", "readlif") from exc
-
-    lif_cls = getattr(readlif_reader, "LifFile", None)
-    if lif_cls is None:
-        raise _missing_format_error(".lif", "readlif", "readlif")
-
+    lif_cls = _lif_file_class()
     lif = lif_cls(str(p))
     scenes = _lif_scenes_from_file(lif)
     img0 = lif.get_image(0) if hasattr(lif, "get_image") else None
@@ -7188,6 +7288,9 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
 def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
 
+    When present, ``voxel_units`` gives the units of the individual X, Y and Z
+    values in ``voxel_size``. The legacy ``unit`` field summarizes spatial calibration.
+
     Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5, local and remote URLs), `.nd2`, `.czi`,
     `.lif`, PNG, JPEG, GIF, BMP, WebP, AVI, DICOM, FITS, NPY/NPZ, NIfTI-1 (.nii/.nii.gz),
     MRC/CCP4 (.mrc/.map), and NRRD (.nrrd), returning a clean JSON-serializable metadata dictionary.
@@ -7287,14 +7390,14 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
 
 
 def install() -> None:
-    """Idempotently register all Layer-B readers and OME-TIFF enrichment into `opener`."""
+    """Register the extra readers and the paired OME page selector and postprocessor."""
     opener.register_extra_reader(open_extra)
     opener.register_tiff_postprocessor(enrich_ome_tiff)
     file_info_virtual_stack.register_tiff_postprocessor(enrich_ome_tiff)
 
 
 def uninstall() -> None:
-    """Unregister `pyfiji.ext.readers` callbacks from `opener`."""
+    """Remove the extra readers and both stages of OME-TIFF handling."""
     opener.unregister_extra_reader(open_extra)
     opener.unregister_tiff_postprocessor(enrich_ome_tiff)
     file_info_virtual_stack.unregister_tiff_postprocessor(enrich_ome_tiff)

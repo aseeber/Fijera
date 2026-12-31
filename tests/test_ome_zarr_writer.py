@@ -675,6 +675,13 @@ def _make_virtual_source(tmp_path: pathlib.Path, cube: np.ndarray) -> pathlib.Pa
     return tiff_path
 
 
+def _existing_store(out: pathlib.Path, marker: str = ".zgroup") -> None:
+    out.mkdir()
+    metadata = {"zarr_format": 3, "node_type": "group"} if marker == "zarr.json" else {"zarr_format": 2}
+    (out / marker).write_text(json.dumps(metadata), encoding="utf-8")
+    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+
+
 def test_virtual_plane_000_is_read_exactly_once(tmp_path: pathlib.Path) -> None:
     cube = np.arange(2 * 2 * 2 * 8 * 10, dtype=np.uint16).reshape(2, 2, 2, 8, 10)
     tiff_path = _make_virtual_source(tmp_path, cube)
@@ -701,8 +708,7 @@ def test_streaming_fallback_is_narrowed_to_unsupported_api(
     cube = np.arange(2 * 8 * 10, dtype=np.uint8).reshape(2, 1, 1, 8, 10)
     tiff_path = _make_virtual_source(tmp_path, cube)
     out = tmp_path / "keep.ome.zarr"
-    out.mkdir()
-    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+    _existing_store(out)
 
     real_create = zarr_writer._create_zarr_array
 
@@ -745,8 +751,7 @@ def test_injected_write_failure_leaves_existing_directory_intact(
     else:
         _install_fs_zarr_mock(monkeypatch, v3_api=False)
     out = tmp_path / "dest.ome.zarr"
-    out.mkdir()
-    (out / "sentinel.txt").write_text("previous", encoding="utf-8")
+    _existing_store(out)
 
     imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="boom")
 
@@ -758,23 +763,20 @@ def test_injected_write_failure_leaves_existing_directory_intact(
         api.save_ome_zarr(imp, out, levels=2)
 
     assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
-    assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
+    assert sorted(p.name for p in out.iterdir()) == [".zgroup", "sentinel.txt"]
     assert _siblings_left_behind(tmp_path) == []
 
 
-@pytest.mark.parametrize("existing_is_dir", [True, False])
+@pytest.mark.parametrize("marker", [".zgroup", "zarr.json"])
 def test_failed_swap_rolls_back_existing_destination(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    existing_is_dir: bool,
+    marker: str,
 ) -> None:
     monkeypatch.setitem(sys.modules, "zarr", None)
     out = tmp_path / "dest.ome.zarr"
-    if existing_is_dir:
-        out.mkdir()
-        (out / "sentinel.txt").write_text("previous", encoding="utf-8")
-    else:
-        out.write_text("previous", encoding="utf-8")
+    _existing_store(out, marker)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
 
     imp = api.from_numpy(np.arange(8 * 12, dtype=np.uint8).reshape(8, 12), title="swap")
     real_replace = zarr_writer.os.replace
@@ -789,33 +791,271 @@ def test_failed_swap_rolls_back_existing_destination(
         zarr_writer.save_ome_zarr(imp, out, zarr_format=3)
     monkeypatch.undo()
 
-    if existing_is_dir:
-        assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
-        assert [p.name for p in out.iterdir()] == ["sentinel.txt"]
-    else:
-        assert out.read_text(encoding="utf-8") == "previous"
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
     assert _siblings_left_behind(tmp_path) == []
 
 
-@pytest.mark.parametrize("existing_is_dir", [True, False])
+@pytest.mark.parametrize("marker", [".zgroup", "zarr.json", None])
 def test_successful_overwrite_replaces_destination_and_cleans_up(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
-    existing_is_dir: bool,
+    marker: str | None,
 ) -> None:
     monkeypatch.setitem(sys.modules, "zarr", None)
     out = tmp_path / "dest.ome.zarr"
-    if existing_is_dir:
+    if marker is None:
         out.mkdir()
-        (out / "stale.txt").write_text("stale", encoding="utf-8")
     else:
-        out.write_text("stale", encoding="utf-8")
+        _existing_store(out, marker)
 
     arr = np.arange(7 * 9, dtype=np.uint8).reshape(7, 9)
     zarr_writer.save_ome_zarr(api.from_numpy(arr, title="fresh"), out, zarr_format=3)
 
-    assert out.is_dir() and not (out / "stale.txt").exists()
+    assert out.is_dir() and not (out / "sentinel.txt").exists()
     assert np.array_equal(api.to_numpy(readers.open_zarr(out)), arr)
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize("marker", [None, b"{invalid", b"[]"])
+def test_overwrite_refuses_unrelated_or_invalid_directory(tmp_path, marker):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / "notes.txt").write_bytes(b"keep")
+    if marker is not None:
+        (out / "zarr.json").write_bytes(marker)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite existing non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize("marker", [".zgroup", ".zarray", "zarr.json"])
+@pytest.mark.parametrize("doc", [{}, {"notes": "user"}, {"zarr_format": 2, "node_type": "invalid"}])
+def test_arbitrary_json_never_authorizes_zarr_overwrite(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    (out / "notes.txt").write_bytes(b"keep")
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True, _resume_incomplete=True)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+_V2_ARRAY = {
+    "zarr_format": 2, "shape": [0, 2], "chunks": [1, 2], "dtype": "|u1",
+    "order": "C", "compressor": None, "filters": None, "fill_value": 0,
+}
+_V3_ARRAY = {
+    "zarr_format": 3, "node_type": "array", "shape": [2], "data_type": "uint8",
+    "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [2]}},
+    "chunk_key_encoding": {"name": "default", "configuration": {"separator": "/"}},
+    "codecs": [{"name": "bytes"}], "fill_value": 0,
+}
+
+
+def _sharding_codec(**overrides):
+    return {
+        "name": "sharding_indexed",
+        "configuration": {
+            "chunk_shape": [1],
+            "codecs": [{"name": "bytes", "configuration": {"endian": "big"}}],
+            "index_codecs": [{"name": "bytes"}, {"name": "crc32c"}],
+            "index_location": "start",
+            **overrides,
+        },
+    }
+
+
+def _nested_sharding_codec(levels):
+    codec = {"name": "bytes"}
+    for _ in range(levels):
+        codec = _sharding_codec(codecs=[codec])
+    return codec
+
+
+@pytest.mark.parametrize(("marker", "doc"), [
+    (".zgroup", {"zarr_format": 2.0}),
+    (".zgroup", {"zarr_format": 2, "shape": [1]}),
+    (".zgroup", {"zarr_format": 2, "notes": "unrelated"}),
+    (".zarray", {"zarr_format": 2}),
+    (".zarray", {"zarr_format": 2, "shape": [1], "chunks": [1], "dtype": "banana", "order": 17}),
+    (".zarray", {**_V2_ARRAY, "shape": [True, 2]}),
+    (".zarray", {**_V2_ARRAY, "chunks": [1, 0]}),
+    (".zarray", {**_V2_ARRAY, "chunks": [1]}),
+    (".zarray", {**_V2_ARRAY, "dtype": "uint8"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|banana"}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"], ["b", "banana"]]}),
+    (".zarray", {**_V2_ARRAY, "fill_value": {"notes": "keep"}}),
+    (".zarray", {**_V2_ARRAY, "fill_value": True}),
+    (".zarray", {**_V2_ARRAY, "fill_value": 256}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|i1", "fill_value": -129}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|b1", "fill_value": 1}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<f4", "fill_value": "0xff"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1, False]}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": 123}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S4", "fill_value": "not base64!"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S2", "fill_value": "AA=="}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|V1", "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": "AA=="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": {"notes": "keep"}}),
+    (".zarray", {**_V2_ARRAY, "order": 17}),
+    (".zarray", {**_V2_ARRAY, "compressor": {"id": ""}}),
+    (".zarray", {**_V2_ARRAY, "filters": [{"id": "delta"}, {}]}),
+    *((".zarray", {k: v for k, v in _V2_ARRAY.items() if k != key})
+      for key in ("fill_value", "compressor", "filters")),
+    ("zarr.json", {"zarr_format": 3, "node_type": "invalid"}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "group", "consolidated_metadata": []}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "group", "codecs": []}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "array", "shape": [1]}),
+    ("zarr.json", {
+        "zarr_format": 3, "node_type": "array", "shape": [1], "data_type": "uint8",
+        "chunk_grid": False, "codecs": "not-a-list",
+    }),
+    ("zarr.json", {**_V3_ARRAY, "shape": [-1]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "banana"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": {"name": " "}}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": {"notes": "keep"}}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": None}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": -1}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": False}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "int64", "fill_value": 2**63}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "bool", "fill_value": 0}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float32", "fill_value": float("inf")}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float64", "fill_value": "0xg"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "complex64", "fill_value": [1]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": 0}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [1]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [True, 0]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [0, 256]}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_grid": False}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [True]}}}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_grid": {**_V3_ARRAY["chunk_grid"], "notes": "keep"}}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_key_encoding": {"name": "default", "configuration": 3}}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_key_encoding": {"name": "default", "notes": "keep"}}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": "not-a-list"}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": []}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes"}, {}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "configuration": "not-a-dict"}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes"}, {"name": "gzip", "configuration": None}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "notes": "keep"}]}),
+    *(("zarr.json", {**_V3_ARRAY, "codecs": [codec]}) for codec in [
+        {"name": "bytes", "configuration": {"endian": "banana"}},
+        {"name": "bytes", "configuration": {"extra": True}},
+        _sharding_codec(codecs=[{"name": "bytes", "configuration": "not-a-dict"}]),
+        _sharding_codec(index_codecs=[{"name": "sharding_indexed", "configuration": "not-a-dict"}]),
+        _sharding_codec(codecs=[_sharding_codec(index_codecs=[{"name": "bytes"}, {}])]),
+        _nested_sharding_codec(9),
+        _sharding_codec(chunk_shape=[True]),
+        _sharding_codec(chunk_shape=[0]),
+        _sharding_codec(codecs=[]),
+        _sharding_codec(index_codecs=[]),
+        _sharding_codec(index_location="middle"),
+        _sharding_codec(index_codecs=[{"name": "transpose", "configuration": {"order": [0, 0]}}]),
+        {"name": "transpose", "configuration": {"order": [False]}},
+        {"name": "gzip", "configuration": {"level": True}},
+        {"name": "zstd", "configuration": {"level": 1.5}},
+        {"name": "blosc", "configuration": {"cname": 0}},
+        {"name": "blosc", "configuration": {"clevel": False}},
+        {"name": "blosc", "configuration": {"shuffle": "random"}},
+    ]),
+    ("zarr.json", {**_V3_ARRAY, "dimension_names": ["x", "y"]}),
+    ("zarr.json", {**_V3_ARRAY, "dimension_names": [1]}),
+    ("zarr.json", {**_V3_ARRAY, "attributes": None}),
+    ("zarr.json", {k: v for k, v in _V3_ARRAY.items() if k != "fill_value"}),
+])
+def test_malformed_zarr_root_preserves_destination(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / "notes.txt").write_bytes(b"keep")
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    with pytest.raises(ValueError, match="non-Zarr directory"):
+        zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out, overwrite=True)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize(("marker", "doc"), [
+    (".zarray", _V2_ARRAY),
+    (".zarray", {**_V2_ARRAY, "dtype": "|b1", "fill_value": False}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<f8", "fill_value": "Infinity"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1.5, "NaN"]}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": "text"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S2", "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|V2", "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["x", "<u2"], ["y", ">f4"]], "fill_value": None,
+                 "order": "F", "compressor": {"id": "zlib"}, "filters": [{"id": "shuffle"}]}),
+    ("zarr.json", _V3_ARRAY),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [_sharding_codec()]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [_nested_sharding_codec(8)]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": {"name": "custom"}, "dimension_names": [None]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "bool", "fill_value": True}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "uint64", "fill_value": 2**64 - 1}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float32", "fill_value": "0x7fc00000"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "complex128", "fill_value": ["-Infinity", 0]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [0, 255]}),
+])
+def test_valid_zarr_array_root_allows_overwrite(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out, zarr_format=2)
+    assert (out / ".zgroup").is_file()
+    assert not (out / marker).exists()
+
+
+def test_overwrite_refuses_regular_file(tmp_path):
+    out = tmp_path / "dest.ome.zarr"
+    out.write_bytes(b"keep")
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite non-directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert out.read_bytes() == b"keep"
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize(("version", "marker"), [(2, ".zarray"), (3, "zarr.json")])
+def test_invalid_staged_pyramid_level_preserves_previous_store(tmp_path, monkeypatch, version, marker):
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    out = tmp_path / "dest.ome.zarr"
+    _existing_store(out)
+    write = pathlib.Path.write_text
+
+    def omit_fill_value(path, data, *args, **kwargs):
+        if path.name == marker and path.parent.name == "1":
+            doc = json.loads(data)
+            del doc["fill_value"]
+            data = json.dumps(doc)
+        return write(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "write_text", omit_fill_value)
+    imp = api.from_numpy(np.zeros((8, 8), dtype=np.uint8))
+    with pytest.raises(RuntimeError, match="level 1"):
+        zarr_writer.save_ome_zarr(imp, out, zarr_format=version, pyramid_levels=2)
+    assert (out / "sentinel.txt").read_text(encoding="utf-8") == "previous"
+    assert _siblings_left_behind(tmp_path) == []
+
+
+def test_overwrite_rechecks_destination_after_staging(tmp_path, monkeypatch):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    validate = zarr_writer._validate_staged_store
+
+    def add_unrelated_file(*args, **kwargs):
+        validate(*args, **kwargs)
+        (out / "notes.txt").write_bytes(b"added while staging")
+
+    monkeypatch.setattr(zarr_writer, "_validate_staged_store", add_unrelated_file)
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="Refusing to overwrite existing non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True)
+    assert (out / "notes.txt").read_bytes() == b"added while staging"
     assert _siblings_left_behind(tmp_path) == []
 
 

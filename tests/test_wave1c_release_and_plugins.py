@@ -85,6 +85,7 @@ def test_verify_wheel_and_bundle_require_citation_cff(tmp_path: pathlib.Path) ->
             "Provides-Extra: fast\n"
             "Provides-Extra: science\n"
             "Provides-Extra: formats\n"
+            "Provides-Extra: lif-gpl\n"
             "Provides-Extra: all\n"
             "Provides-Extra: dev\n"
             "Provides-Extra: docs\n"

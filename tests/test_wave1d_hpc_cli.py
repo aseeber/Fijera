@@ -95,7 +95,7 @@ def test_cli_json_error_envelopes_unified_across_modes(
     [
         (".nd2", {"nd2"}, "formats"),
         (".czi", {"pylibCZIrw", "czifile"}, "formats"),
-        (".lif", {"readlif"}, "formats"),
+        (".lif", {"readlif"}, "lif-gpl"),
         (".h5", {"h5py"}, "science"),
     ],
 )
@@ -126,7 +126,9 @@ def test_inspect_missing_optional_reader_returns_json(
     assert payload["ok"] is False
     assert payload["exit_code"] == 1
     assert payload["errors"] == [{"kind": "ImportError", "message": payload["error"]}]
-    assert f'fijera[{extra}]' in payload["error"]
+    assert f'pip install "fijera[{extra}]"' in payload["error"]
+    if suffix == ".lif":
+        assert "GPLv3" in payload["error"] and "fijera[formats]" not in payload["error"]
     assert cap.err == f"fijera: error: {payload['error']}\n"
     assert not report.exists()
 

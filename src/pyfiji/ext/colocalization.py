@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
 import numpy as np
@@ -87,52 +88,131 @@ def _extract_masked_vectors(
     return arr1[m], arr2[m]
 
 
+def _sum_factor(peak: float, size: int) -> float:
+    """Leave room for a sum of up to size differences, each bounded by 2 * peak."""
+    if peak >= np.finfo(np.float64).max / (2 * size):
+        # A power-of-two scale preserves the low bits of large nearby values.
+        return math.ldexp(1.0, -size.bit_length() - 1)
+    return 1.0
+
+
+def _intensity_scale(peak: float) -> float:
+    """Rescale extreme intensities without rounding normal binary64 values."""
+    if not math.isfinite(peak) or peak == 0.0 or 1e-100 <= peak <= 1e100:
+        return 1.0
+    # Keep both the scale and its reciprocal normal, even at float64 limits.
+    _, exponent = math.frexp(peak)
+    return math.ldexp(1.0, max(-990, min(exponent, 990)))
+
+
+def _exact_counts(
+    x: np.ndarray, y: np.ndarray, peak: float,
+) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """Recover a common count unit only if it reproduces every intensity exactly."""
+    if not 0.0 < peak < math.inf:
+        return None
+
+    limit = 65535
+    if peak <= limit and peak.is_integer() and all(np.array_equal(a, np.rint(a)) for a in (x, y)):
+        return None  # Already in counts.
+
+    # For up to 16-bit counts, each intensity / peak has a denominator
+    # dividing peak_count. Refine it using the least well represented pixel.
+    # Each refinement at least doubles the candidate, limiting the passes.
+    peak_count = 1
+    for channel in (x, y):
+        while True:
+            with np.errstate(under="ignore"):
+                scaled = channel / peak * peak_count
+            value = float(channel[np.argmax(np.abs(scaled - np.rint(scaled)))])
+            if not math.isfinite(value):
+                return None
+            ratio = Fraction(value / peak).limit_denominator(limit)
+            refined = math.lcm(peak_count, ratio.denominator)
+            if refined == peak_count:
+                break
+            peak_count = refined
+            if peak_count > limit:
+                return None
+
+    unit = peak / peak_count
+    if unit == 1.0:
+        return None
+    # Dividing the rounded peak can miss the original unit by one ULP.
+    for step in (unit, math.nextafter(unit, 0.0), math.nextafter(unit, math.inf)):
+        if step * peak_count != peak:
+            continue
+        with np.errstate(under="ignore", over="ignore"):
+            cx = np.rint(x / step)
+            cy = np.rint(y / step)
+            if np.array_equal(cx * step, x) and np.array_equal(cy * step, y):
+                return cx, cy, step
+    return None
+
+
 def _shift_from_min(values: np.ndarray) -> np.ndarray:
     """Remove a channel offset while leaving enough range to sum the differences."""
     low = float(values.min())
-    peak = max(abs(low), abs(float(values.max())))
-    if peak >= np.finfo(np.float64).max / (2 * values.size):
-        # A power-of-two scale preserves the low bits of large nearby values.
-        factor = math.ldexp(1.0, -values.size.bit_length() - 1)
+    factor = _sum_factor(max(abs(low), abs(float(values.max()))), values.size)
+    if factor != 1.0:
         return values * factor - low * factor
     return values - low
 
 
-def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
-    """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
+@dataclass(frozen=True)
+class _PearsonTerms:
+    """Normalized deviations and scalar terms shared by all permutations."""
+
+    ux: np.ndarray
+    uy: np.ndarray
+    correction: float
+    denom: float
+    zero_tol: float
+
+    def correlation(self, dot: float) -> float:
+        sxy = dot - self.correction
+        if abs(sxy) <= self.zero_tol:
+            return 0.0
+        r = sxy / self.denom
+        if not math.isfinite(r):
+            return 0.0
+        return max(-1.0, min(1.0, r))
+
+
+def _prepare_pearson(x: np.ndarray, y: np.ndarray) -> _PearsonTerms | None:
+    """Prepare 1D float64 channels once, returning None for degenerate inputs."""
     n = x.size
     if n < 2:
-        return 0.0
-    x0 = _shift_from_min(x)
-    y0 = _shift_from_min(y)
-    if not np.any(x0 != 0.0) or not np.any(y0 != 0.0):
-        return 0.0
-    dx = x0 - float(np.mean(x0))
-    dy = y0 - float(np.mean(y0))
+        return None
+    ux = _shift_from_min(x)
+    uy = _shift_from_min(y)
+    if not np.any(ux != 0.0) or not np.any(uy != 0.0):
+        return None
+    ux -= float(np.mean(ux))
+    uy -= float(np.mean(uy))
     # Unit peak deviations bound every product and preserve tiny signals.
-    dx /= np.max(np.abs(dx))
-    dy /= np.max(np.abs(dy))
-    sx_d = float(np.sum(dx))
-    sy_d = float(np.sum(dy))
+    ux /= np.max(np.abs(ux))
+    uy /= np.max(np.abs(uy))
+    # Keep the residual sums in their original order even when shuffling blocks.
+    sux = float(np.sum(ux))
+    suy = float(np.sum(uy))
     inv_n = 1.0 / float(n)
-    sxx = float(np.dot(dx, dx)) - sx_d * sx_d * inv_n
-    syy = float(np.dot(dy, dy)) - sy_d * sy_d * inv_n
+    sxx = float(np.dot(ux, ux)) - sux * sux * inv_n
+    syy = float(np.dot(uy, uy)) - suy * suy * inv_n
     if sxx <= 0.0 or syy <= 0.0:
-        return 0.0
+        return None
     denom = math.sqrt(sxx * syy)
     if denom <= 0.0 or not math.isfinite(denom):
+        return None
+    return _PearsonTerms(ux, uy, sux * suy * inv_n, denom, 32.0 * np.finfo(np.float64).eps * denom)
+
+
+def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
+    """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
+    terms = _prepare_pearson(x, y)
+    if terms is None:
         return 0.0
-    sxy = float(np.dot(dx, dy)) - sx_d * sy_d * inv_n
-    if abs(sxy) <= 32.0 * np.finfo(np.float64).eps * denom:
-        return 0.0
-    r = sxy / denom
-    if not math.isfinite(r):
-        return 0.0
-    if r > 1.0:
-        return 1.0
-    if r < -1.0:
-        return -1.0
-    return r
+    return terms.correlation(float(np.dot(terms.ux, terms.uy)))
 
 
 def pearson_r(
@@ -176,25 +256,28 @@ def manders_coefficients(
     if x.size == 0:
         return (0.0, 0.0)
 
-    t1 = float(threshold1)
-    t2 = float(threshold2)
-    pos1 = x > 0.0
-    pos2 = y > 0.0
-    denom1 = float(np.sum(x[pos1]))
-    denom2 = float(np.sum(y[pos2]))
+    def fraction(channel: np.ndarray, gate: np.ndarray) -> float:
+        positive = channel > 0.0
+        signal = channel[positive]
+        if not signal.size:
+            return 0.0
+        peak = float(signal.max())
+        scale = _intensity_scale(peak)
+        if scale != 1.0:
+            signal /= scale
+        ratio = float(np.sum(signal[gate[positive]])) / float(np.sum(signal))
+        return max(0.0, min(1.0, ratio))
 
+    gate1 = y > float(threshold2)
+    gate2 = x > float(threshold1)
     if joint_threshold:
-        both = (x > t1) & (y > t2)
-        m1 = float(np.sum(x[both & pos1])) / denom1 if denom1 > 0.0 else 0.0
-        m2 = float(np.sum(y[both & pos2])) / denom2 if denom2 > 0.0 else 0.0
-    else:
-        m1 = float(np.sum(x[pos1 & (y > t2)])) / denom1 if denom1 > 0.0 else 0.0
-        m2 = float(np.sum(y[pos2 & (x > t1)])) / denom2 if denom2 > 0.0 else 0.0
-
-    return (
-        max(0.0, min(1.0, m1)),
-        max(0.0, min(1.0, m2)),
-    )
+        gate1 = gate2 = gate1 & gate2
+    # Gate in the original units. The count spacing cancels from both sums.
+    peak = max(float(np.max(np.abs(x))), float(np.max(np.abs(y))))
+    counts = _exact_counts(x, y, peak)
+    if counts is not None:
+        x, y, _ = counts
+    return fraction(x, gate1), fraction(y, gate2)
 
 
 def _integer_deviations(
@@ -409,6 +492,17 @@ def _costes_candidates(keys: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.nda
     return np.flatnonzero(candidates)[::-1]
 
 
+def _restore_threshold(value: float, event: float, scale: float) -> float:
+    """Keep a strict cut below the next event when converting back to image units."""
+    # Scaling a predecessor directly can land on the event or skip a float.
+    if math.isfinite(event) and value == math.nextafter(event, -math.inf):
+        return math.nextafter(event * scale, -math.inf)
+    threshold = value * scale
+    if threshold / scale > value:
+        return math.nextafter(threshold, -math.inf)
+    return threshold
+
+
 def costes_threshold(
     ch1: Any,
     ch2: Any,
@@ -418,8 +512,9 @@ def costes_threshold(
 
     Fits orthogonal (Total Least Squares / Deming) regression `ch2 = slope * ch1 + intercept`
     on signal pixels within `mask`, then scans down the regression line to find the
-    highest threshold pair `(t1, slope * t1 + intercept)` for which pixels below threshold
-    (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`.
+    highest threshold pair for which pixels below threshold
+    (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`. Both cuts stay strictly
+    below the next event, even if projecting `t1` rounds onto that event in channel 2.
 
     Handles degenerate, flat, and negatively correlated inputs safely without raising.
     """
@@ -438,43 +533,70 @@ def costes_threshold(
     if n < 2 or x_min == x_max or y_min == y_max:
         return (x_min, y_min, 1.0, y_min - x_min)
 
+    # A common scale preserves the orthogonal fit. Keep the intercept and
+    # all line evaluations in these units, even if the reported intercept
+    # itself is outside float64 range.
+    peak = max(abs(x_min), abs(x_max), abs(y_min), abs(y_max))
+    counts = _exact_counts(x, y, peak)
+    if counts is not None:
+        xs, ys, scale = counts
+    else:
+        scale = _intensity_scale(peak)
+        xs, ys = (x, y) if scale == 1.0 else (x / scale, y / scale)
+
     # Prefer positive-signal pixels when non-negative images contain exact zero background,
     # provided the nonzero subset itself has positive variance in both channels.
-    reg_x, reg_y = x, y
+    reg_x, reg_y = xs, ys
     if x_min >= 0.0 and y_min >= 0.0:
         nz = (x > 0.0) | (y > 0.0)
         nz_count = int(np.count_nonzero(nz))
         if 2 <= nz_count < n:
-            cand_x = x[nz]
-            cand_y = y[nz]
+            cand_x = xs[nz]
+            cand_y = ys[nz]
             if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
                 reg_x, reg_y = cand_x, cand_y
 
-    overall_r = _pearson_1d(x, y)
-    slope, intercept, _, _, s_xy = _tls_regression(reg_x, reg_y)
-    if reg_x is not x and overall_r > 0.0 and (not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0):
-        slope, intercept, _, _, s_xy = _tls_regression(x, y)
+    def fit(a: np.ndarray, b: np.ndarray) -> tuple[float, float, bool]:
+        slope, intercept, _, _, s_xy = _tls_regression(a, b)
+        usable = s_xy > 0.0 and 0.0 < slope < math.inf and math.isfinite(intercept)
+        return slope, intercept, usable
 
-    # If signal has no positive correlation (or overall correlation is non-positive),
-    # Costes cannot walk down a positive-slope line; place thresholds at the upper bound.
-    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or overall_r <= 0.0:
-        return (x_max, y_max, float(slope), float(intercept))
+    overall_r = _pearson_1d(x, y)
+    slope, intercept, usable = fit(reg_x, reg_y)
+    # Only a failed fit in scaled units warrants including the background.
+    if reg_x is not xs and overall_r > 0.0 and not usable:
+        slope, intercept, usable = fit(xs, ys)
+
+    # Without a usable positive-slope line, place thresholds at the upper bound.
+    if not usable or overall_r <= 0.0:
+        return (x_max, y_max, slope, intercept * scale)
 
     # Membership is monotone, but Pearson's sign can change multiple times.
     # Sort once and evaluate all tied transitions with linear prefix work.
     x_eff = _narrow_float_entry(x_raw, x)
     y_eff = _narrow_float_entry(y_raw, y)
+    if scale != 1.0:
+        x_eff = xs if x_eff is x else x_eff / scale
+        y_eff = ys if y_eff is y else y_eff / scale
     keys = _costes_events(x_eff, y_eff, slope, intercept)
     order = np.argsort(keys, kind="stable")
     keys = keys[order]
-    for count in _costes_candidates(keys, x[order], y[order]):
-        t1 = math.nextafter(float(keys[count]), -math.inf)
+    for count in _costes_candidates(keys, xs[order], ys[order]):
+        x_event = float(keys[count])
+        y_event = slope * x_event + intercept
+        t1 = math.nextafter(x_event, -math.inf)
         t2 = slope * t1 + intercept
+        # A step below the X event can round back onto the Y event.
+        if math.isfinite(y_event) and t2 >= y_event:
+            t2 = math.nextafter(y_event, -math.inf)
+        if scale != 1.0:
+            t1 = _restore_threshold(t1, x_event, scale)
+            t2 = _restore_threshold(t2, y_event, scale)
         below_raw = (x_raw <= t1) | (y_raw <= t2)
         if pearson_r(x, y, mask=below_raw) <= 0.0:
             below_f64 = (x <= t1) | (y <= t2)
             if np.array_equal(below_raw, below_f64) or pearson_r(x, y, mask=below_f64) <= 0.0:
-                return (t1, t2, slope, intercept)
+                return (t1, t2, slope, intercept * scale)
 
     raise AssertionError("The empty Costes prefix must have zero correlation")
 
@@ -703,25 +825,18 @@ def costes_significance(
         x_obs = arr1.ravel()
         y_obs = arr2.ravel()
 
-    if x_obs.size < 2:
+    terms = _prepare_pearson(x_obs, y_obs)
+    if terms is None:
         return 0.0
 
-    dx = x_obs - float(np.mean(x_obs))
-    dy = y_obs - float(np.mean(y_obs))
-    sxx = float(np.dot(dx, dx))
-    syy = float(np.dot(dy, dy))
-    if sxx <= 0.0 or syy <= 0.0:
-        return 0.0
-
-    r_obs = _pearson_1d(x_obs, y_obs)
     rng = np.random.default_rng(seed)
-
-    # Shuffling preserves the exact multiset of y values, so mean(y) and syy are invariant.
-    mean_y = float(np.mean(y_obs))
-    denom = math.sqrt(sxx * syy)
     below_count = 0
+    # Correlations are bounded by one. Allow a few rounding errors in the
+    # normalized products and the final division when testing a strict tie.
+    tie_tol = 16.0 * math.ulp(1.0)
 
     if mask_bool is None:
+        uy_full = terms.uy.reshape(arr2.shape)
         ndim = arr2.ndim
         counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape, strict=False))
         n_blocks = 1
@@ -738,30 +853,29 @@ def costes_significance(
 
         if n_blocks >= 2:
             core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b, strict=False))
-            dx_full = (arr1 - float(np.mean(x_obs)))
-            dy_full = (arr2 - mean_y)
+            ux_full = terms.ux.reshape(arr1.shape)
             if ndim == 2:
                 ny, nx = counts
                 by, bx = eff_b
                 b_size = by * bx
                 bx_blocks = np.ascontiguousarray(
-                    dx_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                    ux_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
                 )
                 by_blocks = np.ascontiguousarray(
-                    dy_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
+                    uy_full[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, b_size)
                 )
             else:
                 nz, ny, nx = counts
                 bz, by, bx = eff_b
                 b_size = bz * by * bx
                 bx_blocks = np.ascontiguousarray(
-                    dx_full[core_slices]
+                    ux_full[core_slices]
                     .reshape(nz, bz, ny, by, nx, bx)
                     .transpose(0, 2, 4, 1, 3, 5)
                     .reshape(n_blocks, b_size)
                 )
                 by_blocks = np.ascontiguousarray(
-                    dy_full[core_slices]
+                    uy_full[core_slices]
                     .reshape(nz, bz, ny, by, nx, bx)
                     .transpose(0, 2, 4, 1, 3, 5)
                     .reshape(n_blocks, b_size)
@@ -770,35 +884,44 @@ def costes_significance(
             if has_rem:
                 rem_mask = np.ones(arr2.shape, dtype=bool)
                 rem_mask[core_slices] = False
-                rem_dx = np.ascontiguousarray(dx_full[rem_mask])
-                rem_dy = np.ascontiguousarray(dy_full[rem_mask])
+                rem_x = ux_full[rem_mask]
+                rem_y = uy_full[rem_mask]
             else:
-                rem_dx = None
-                rem_dy = None
+                rem_x = None
+                rem_y = None
 
-            bx_flat = bx_blocks.ravel()
+            block_dots = np.empty(n_blocks, dtype=np.float64)
+
+            def block_correlation(y_blocks: np.ndarray, y_edge: np.ndarray | None) -> float:
+                # Reordering identical block pairings must leave the sum unchanged.
+                np.einsum("ij,ij->i", bx_blocks, y_blocks, out=block_dots)
+                dot = math.fsum(block_dots)
+                if rem_x is not None and y_edge is not None:
+                    dot += math.fsum(rem_x * y_edge)
+                return terms.correlation(dot)
+
+            r_obs = block_correlation(by_blocks, rem_y)
             tmp_blocks = np.empty_like(by_blocks)
-            tmp_flat = tmp_blocks.ravel()
             for _ in range(n_rand):
                 perm = rng.permutation(n_blocks)
                 np.take(by_blocks, perm, axis=0, out=tmp_blocks)
-                dot_val = float(np.dot(bx_flat, tmp_flat))
-                if rem_dx is not None and rem_dy is not None:
-                    if rem_dy.size > 1:
-                        dot_val += float(np.dot(rem_dx, rng.permutation(rem_dy)))
-                    elif rem_dy.size == 1:
-                        dot_val += float(rem_dx[0] * rem_dy[0])
-                if (dot_val / denom) < r_obs:
+                edge = rng.permutation(rem_y) if rem_y is not None and rem_y.size > 1 else rem_y
+                if block_correlation(tmp_blocks, edge) < r_obs - tie_tol:
                     below_count += 1
             return float(below_count) / float(n_rand)
+    else:
+        # Restore the spatial grid for shuffling only the selected deviations.
+        uy_full = np.zeros_like(arr2)
+        uy_full[mask_bool] = terms.uy
 
+    r_obs = terms.correlation(math.fsum(terms.ux * terms.uy))
     for _ in range(n_rand):
         if mask_bool is None:
-            y_shuf = _shuffle_ch2_blocks_unmasked(arr2, block_shape, rng).ravel()
+            y_shuf = _shuffle_ch2_blocks_unmasked(uy_full, block_shape, rng).ravel()
         else:
-            y_shuf = _shuffle_ch2_blocks_masked(arr2, mask_bool, block_shape, rng)
-        r_rand = float(np.dot(dx, y_shuf - mean_y)) / denom
-        if r_rand < r_obs:
+            y_shuf = _shuffle_ch2_blocks_masked(uy_full, mask_bool, block_shape, rng)
+        r_rand = terms.correlation(math.fsum(terms.ux * y_shuf))
+        if r_rand < r_obs - tie_tol:
             below_count += 1
 
     return float(below_count) / float(n_rand)

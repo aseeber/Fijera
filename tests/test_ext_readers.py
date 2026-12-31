@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ast
-import builtins
 import pathlib
 import sys
 import types
@@ -75,6 +74,7 @@ def test_install_and_uninstall_are_idempotent() -> None:
     with opener._REGISTRY_LOCK:
         assert opener._EXTRA_READERS.count(readers.open_extra) == 1
         assert opener._TIFF_POSTPROCESSORS.count(readers.enrich_ome_tiff) == 1
+        assert readers.enrich_ome_tiff.tiff_page_selector is readers.select_ome_tiff_pages
 
     readers.uninstall()
     with opener._REGISTRY_LOCK:
@@ -82,6 +82,16 @@ def test_install_and_uninstall_are_idempotent() -> None:
         assert readers.enrich_ome_tiff not in opener._TIFF_POSTPROCESSORS
     assert opener.unregister_extra_reader(readers.open_extra) is False
     assert opener.unregister_tiff_postprocessor(readers.enrich_ome_tiff) is False
+
+
+def test_unrelated_tiff_description_never_reaches_ome_parser(tmp_path, monkeypatch):
+    path = tmp_path / "ordinary.tif"
+    data = np.arange(2 * 8 * 9, dtype=np.uint16).reshape(2, 8, 9)
+    tifffile.imwrite(path, data, description="<Metadata/>", metadata=None)
+    monkeypatch.setattr(readers, "_safe_parse_xml", lambda *_: pytest.fail("unexpected XML parse"))
+    imp = opener.open_image(path, n=2)
+    np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), data[1])
+    assert imp.file_info.description == "<Metadata/>"
 
 
 def test_supported_extensions_catalogue() -> None:
@@ -586,13 +596,13 @@ def test_vendor_ome_zarr_with_mocked_backend(
 
 
 @pytest.mark.parametrize(
-    "filename,blocked_modules,expected_pkg",
+    "filename,blocked_modules,expected_pkg,extra",
     [
-        ("cells.nd2", ("nd2",), "nd2"),
-        ("cells.czi", ("pylibCZIrw", "pylibCZIrw.czi", "czifile"), "czifile"),
-        ("cells.lif", ("readlif", "readlif.reader"), "readlif"),
-        ("cells.ome.zarr", ("zarr",), "zarr"),
-        ("cells.zarr", ("zarr",), "zarr"),
+        ("cells.nd2", ("nd2",), "nd2", "formats"),
+        ("cells.czi", ("pylibCZIrw", "pylibCZIrw.czi", "czifile"), "czifile", "formats"),
+        ("cells.lif", ("readlif", "readlif.reader"), "readlif", "lif-gpl"),
+        ("cells.ome.zarr", ("zarr",), "zarr", "formats"),
+        ("cells.zarr", ("zarr",), "zarr", "formats"),
     ],
 )
 def test_vendor_formats_raise_helpful_install_message_when_package_absent(
@@ -601,26 +611,22 @@ def test_vendor_formats_raise_helpful_install_message_when_package_absent(
     filename: str,
     blocked_modules: tuple[str, ...],
     expected_pkg: str,
+    extra: str,
 ) -> None:
     target = tmp_path / filename
     target.write_bytes(b"\x00\x01\x02\x03")
 
-    real_import = builtins.__import__
-
-    def _blocked_import(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name in blocked_modules or any(name.startswith(m + ".") for m in blocked_modules):
-            raise ImportError(f"No module named {name!r}")
-        return real_import(name, *args, **kwargs)
-
+    # Block both import statements and importlib.import_module on machines with the extras.
     for mod in blocked_modules:
-        monkeypatch.delitem(sys.modules, mod, raising=False)
-    monkeypatch.setattr(builtins, "__import__", _blocked_import)
+        monkeypatch.setitem(sys.modules, mod, None)
 
     with pytest.raises(ImportError) as exc_info:
         opener.open_image(target)
 
     msg = str(exc_info.value)
-    assert 'pip install "fijera[formats]"' in msg
+    assert f'pip install "fijera[{extra}]"' in msg
+    if extra == "lif-gpl":
+        assert "GPLv3" in msg and "fijera[formats]" not in msg
     assert expected_pkg in msg
 
 
