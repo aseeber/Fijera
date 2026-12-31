@@ -293,6 +293,26 @@ def test_costes_repeated_blocks_in_one_channel_always_tie(scale, reverse) -> Non
         assert result.costes_p_value == 0.0
 
 
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+@pytest.mark.parametrize("x,y,intercept,tm1,tm2", [
+    ([9, 10, 11], [10, 30, 50], -170, 21 / 30, 80 / 90),
+    ([10, 11, 12], [1, 21, 41], -199, 23 / 33, 62 / 63),
+])
+def test_steep_costes_line_keeps_thresholded_manders_at_every_scale(scale, x, y, intercept, tm1, tm2):
+    with np.errstate(over="raise", invalid="raise"):
+        result = colocalize(np.array([x]) * scale, np.array([y]) * scale)
+    assert result.pearson_r == 1.0
+    assert result.costes_slope == 20.0
+    assert (result.manders_tM1, result.manders_tM2) == (tm1, tm2)
+    assert result.costes_threshold_ch1 / scale == pytest.approx(x[1], rel=1e-14)
+    assert result.costes_threshold_ch2 / scale == pytest.approx(y[1], rel=1e-14)
+    if intercept == -199 and scale == 1e306:
+        assert result.costes_intercept == -math.inf
+    else:
+        assert math.isfinite(result.costes_intercept)
+        assert result.costes_intercept / scale == pytest.approx(intercept, rel=1e-14)
+
+
 def test_costes_regression_and_manders_survive_large_finite_sums() -> None:
     x, y = _repeated_x_blocks()
     ref = api.colocalize(x.astype(float), y.astype(float))

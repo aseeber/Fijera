@@ -223,15 +223,17 @@ def test_rgb48_scalar_channels_keep_parent_metadata(tmp_path, virtual, scene):
 
 def _write_thumbnail_tiff(
     tmp_path, thumbnail_shape, spacing="", second_resolution=None, *,
-    resolution=(2, 4), resolutionunit=1, suffix="",
+    resolution=(2, 4), resolutionunit=1, suffix="", end_space="", prefixed=False,
 ):
     path = tmp_path / "thumbnail.ome.tif"
+    prefix = "ome:" if prefixed else ""
+    xmlns = "xmlns:ome" if prefixed else "xmlns"
     xml = (
-        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
-        '<Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
+        f'<{prefix}OME {xmlns}="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        f'<{prefix}Image ID="Image:0"><{prefix}Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint16" '
         f'SizeX="20" SizeY="16" SizeZ="2" SizeC="1" SizeT="1" {spacing}>'
-        '<Channel ID="Channel:0:0" Name="DAPI"/><TiffData IFD="1" PlaneCount="2"/>'
-        f'</Pixels></Image></OME>{suffix}'
+        f'<{prefix}Channel ID="Channel:0:0" Name="DAPI"/><{prefix}TiffData IFD="1" PlaneCount="2"/>'
+        f'</{prefix}Pixels></{prefix}Image></{prefix}OME{end_space}>{suffix}'
     )
     with tifffile.TiffWriter(path) as writer:
         writer.write(np.zeros(thumbnail_shape, np.uint8), description=xml, metadata=None,
@@ -315,6 +317,49 @@ def test_ome_scenes_use_their_own_mapped_resolution(tmp_path, suffix):
                 np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), value)
                 cal = imp.calibration
                 assert (cal.pixel_width, cal.pixel_height, cal.unit) == spacing
+
+
+@pytest.mark.parametrize("xml_options", [
+    {}, {"end_space": " ", "suffix": "<!--ok -->"}, {"prefixed": True, "suffix": "<!--ok -->"},
+], ids=["plain", "end-tag-space", "prefixed"])
+@pytest.mark.parametrize("scene,virtual,n", [
+    (None, False, None), (None, True, None), (None, False, 2), (0, False, None), (0, True, None),
+], ids=["eager", "virtual", "plane", "scene", "virtual-scene"])
+def test_ome_thumbnail_mapping_and_independent_default_units(tmp_path, xml_options, scene, virtual, n):
+    path = _write_thumbnail_tiff(
+        tmp_path, (8, 8),
+        'PhysicalSizeX="0.125" PhysicalSizeY="0.375" PhysicalSizeZ="2.5" PhysicalSizeZUnit="nm"',
+        **xml_options,
+    )
+    readers.install()
+    image = opener.open_image(path, n=n) if n else api.open_image(path, scene=scene, virtual=virtual)
+    with closing(image) as imp:
+        assert imp.planes.is_virtual() is virtual
+        assert imp.planes.shape == (1, 1 if n else 2, 1, 16, 20)
+        for z, value in enumerate((2000,) if n else (1000, 2000)):
+            np.testing.assert_array_equal(imp.planes.plane(0, z, 0), value)
+        cal = imp.calibration
+        assert (cal.pixel_width, cal.pixel_height, cal.pixel_depth) == (0.125, 0.375, 2.5)
+        assert (cal.unit, cal.get_y_unit(), cal.get_z_unit()) == ("µm", "µm", "nm")
+
+
+@pytest.mark.parametrize("spacing,unit", [
+    ('PhysicalSizeX="0.125" PhysicalSizeY="0.375"', "µm"),
+    ('PhysicalSizeY="0.375"', "µm"),
+    ('', "nm"),
+])
+def test_ome_inspector_uses_first_specified_axis_unit(tmp_path, spacing, unit):
+    path = _write_thumbnail_tiff(
+        tmp_path, (8, 8), f'{spacing} PhysicalSizeZ="2.5" PhysicalSizeZUnit="nm"',
+        resolutionunit=3,
+    )
+    info = api.inspect_metadata(path)
+    assert info["unit"] == unit
+    assert info["voxel_size"]["z"] == 2.5
+    if "PhysicalSizeX" not in spacing:
+        with closing(api.open_image(path)) as imp:
+            assert imp.calibration.unit == "cm"
+            assert imp.calibration.get_y_unit() == ("µm" if spacing else "cm")
 
 
 def test_thumbnail_ome_spacing_overrides_biological_tiff_resolution(tmp_path):

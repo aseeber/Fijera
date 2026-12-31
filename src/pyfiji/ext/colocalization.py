@@ -95,6 +95,28 @@ def _sum_factor(peak: float, size: int) -> float:
     return 1.0
 
 
+def _intensity_scale(peak: float) -> float:
+    """Keep ordinary intensities unchanged and extreme ones in engineering units."""
+    if not math.isfinite(peak) or peak == 0.0 or 1e-100 <= peak <= 1e100:
+        return 1.0
+    # Steps of 1000 keep the peak below 1000 and preserve common decimal
+    # unit conversions. Bound the exponent so the divisor cannot underflow.
+    return 10.0 ** max(-300, 3 * math.floor(math.log10(peak) / 3))
+
+
+def _scaled_intensities(values: np.ndarray, scale: float) -> np.ndarray:
+    if scale == 1.0:
+        return values
+    scaled = values / scale
+    # Dividing a scaled integer count can miss the original by one ULP.
+    # Recover integral counts only if they reproduce every input exactly.
+    counts = np.rint(scaled)
+    with np.errstate(over="ignore"):
+        if np.array_equal(counts * scale, values):
+            return counts
+    return scaled
+
+
 def _shift_from_min(values: np.ndarray) -> np.ndarray:
     """Remove a channel offset while leaving enough range to sum the differences."""
     low = float(values.min())
@@ -206,10 +228,8 @@ def manders_coefficients(
         signal = channel[positive]
         if not signal.size:
             return 0.0
-        # The same factor cancels from both sums. Gate in the original units.
-        factor = _sum_factor(float(signal.max()), signal.size)
-        if factor != 1.0:
-            signal *= factor
+        # Gate in the original units. The scale cancels from both sums.
+        signal = _scaled_intensities(signal, _intensity_scale(float(signal.max())))
         ratio = float(np.sum(signal[gate[positive]])) / float(np.sum(signal))
         return max(0.0, min(1.0, ratio))
 
@@ -432,6 +452,14 @@ def _costes_candidates(keys: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.nda
     return np.flatnonzero(candidates)[::-1]
 
 
+def _restore_threshold(value: float, scale: float) -> float:
+    """Keep a strict cut below the next event when converting back to image units."""
+    threshold = value * scale
+    if threshold / scale > value:
+        return math.nextafter(threshold, -math.inf)
+    return threshold
+
+
 def costes_threshold(
     ch1: Any,
     ch2: Any,
@@ -461,56 +489,61 @@ def costes_threshold(
     if n < 2 or x_min == x_max or y_min == y_max:
         return (x_min, y_min, 1.0, y_min - x_min)
 
+    # A common scale preserves the orthogonal fit. Keep the intercept and
+    # all line evaluations in these units, even if the reported intercept
+    # itself is outside float64 range.
+    scale = _intensity_scale(max(abs(x_min), abs(x_max), abs(y_min), abs(y_max)))
+    xs, ys = _scaled_intensities(x, scale), _scaled_intensities(y, scale)
+
     # Prefer positive-signal pixels when non-negative images contain exact zero background,
     # provided the nonzero subset itself has positive variance in both channels.
-    reg_x, reg_y = x, y
+    reg_x, reg_y = xs, ys
     if x_min >= 0.0 and y_min >= 0.0:
         nz = (x > 0.0) | (y > 0.0)
         nz_count = int(np.count_nonzero(nz))
         if 2 <= nz_count < n:
-            cand_x = x[nz]
-            cand_y = y[nz]
+            cand_x = xs[nz]
+            cand_y = ys[nz]
             if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
                 reg_x, reg_y = cand_x, cand_y
 
-    # Scale before computing the means. A common factor preserves the geometry
-    # of orthogonal regression, so only the intercept needs converting back.
-    factor = _sum_factor(max(abs(x_min), abs(x_max), abs(y_min), abs(y_max)), n)
-
     def fit(a: np.ndarray, b: np.ndarray) -> tuple[float, float, bool]:
-        if factor != 1.0:
-            a, b = a * factor, b * factor
         slope, intercept, _, _, s_xy = _tls_regression(a, b)
-        intercept /= factor
-        # A nearly vertical fit can have an unrepresentable intercept even
-        # with finite inputs. Retry with the zero background in that case.
         usable = s_xy > 0.0 and 0.0 < slope < math.inf and math.isfinite(intercept)
         return slope, intercept, usable
 
     overall_r = _pearson_1d(x, y)
     slope, intercept, usable = fit(reg_x, reg_y)
-    if reg_x is not x and overall_r > 0.0 and not usable:
-        slope, intercept, usable = fit(x, y)
+    # Retain the full-image fallback when a fit excluding zero background
+    # cannot report a finite intercept in the original intensity units.
+    if reg_x is not xs and overall_r > 0.0 and (not usable or not math.isfinite(intercept * scale)):
+        slope, intercept, usable = fit(xs, ys)
 
     # Without a usable positive-slope line, place thresholds at the upper bound.
     if not usable or overall_r <= 0.0:
-        return (x_max, y_max, float(slope), float(intercept))
+        return (x_max, y_max, slope, intercept * scale)
 
     # Membership is monotone, but Pearson's sign can change multiple times.
     # Sort once and evaluate all tied transitions with linear prefix work.
     x_eff = _narrow_float_entry(x_raw, x)
     y_eff = _narrow_float_entry(y_raw, y)
+    if scale != 1.0:
+        x_eff = xs if x_eff is x else x_eff / scale
+        y_eff = ys if y_eff is y else y_eff / scale
     keys = _costes_events(x_eff, y_eff, slope, intercept)
     order = np.argsort(keys, kind="stable")
     keys = keys[order]
-    for count in _costes_candidates(keys, x[order], y[order]):
+    for count in _costes_candidates(keys, xs[order], ys[order]):
         t1 = math.nextafter(float(keys[count]), -math.inf)
         t2 = slope * t1 + intercept
+        if scale != 1.0:
+            t1 = _restore_threshold(t1, scale)
+            t2 = _restore_threshold(t2, scale)
         below_raw = (x_raw <= t1) | (y_raw <= t2)
         if pearson_r(x, y, mask=below_raw) <= 0.0:
             below_f64 = (x <= t1) | (y <= t2)
             if np.array_equal(below_raw, below_f64) or pearson_r(x, y, mask=below_f64) <= 0.0:
-                return (t1, t2, slope, intercept)
+                return (t1, t2, slope, intercept * scale)
 
     raise AssertionError("The empty Costes prefix must have zero correlation")
 

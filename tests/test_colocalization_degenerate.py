@@ -145,6 +145,25 @@ def test_thresholded_manders_keeps_gates_in_original_units_when_sums_overflow(jo
     assert actual == pytest.approx(expected, abs=1e-15)
 
 
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+@pytest.mark.parametrize("x,y,expected", [
+    ([9, 10, 11], [10, 30, 50], (21 / 30, 80 / 90)),
+    ([10, 11, 12], [1, 21, 41], (23 / 33, 62 / 63)),
+])
+def test_costes_gates_stay_finite_even_when_the_intercept_overflows(scale, x, y, expected):
+    a, b = np.array([x]) * scale, np.array([y]) * scale
+    with np.errstate(over="raise", invalid="raise"):
+        t1, t2, slope, intercept = costes_threshold(a, b)
+        assert math.isfinite(t1) and math.isfinite(t2)
+        assert slope == 20.0
+        assert pearson_r(a, b) == 1.0
+        assert a[0, 0] <= t1 < a[0, 1]
+        assert b[0, 0] <= t2 < b[0, 1]
+        assert manders_coefficients(a, b, t1, t2, joint_threshold=True) == expected
+        if x[0] == 9 and scale == 1e306:
+            assert intercept == pytest.approx(-1.7e308, rel=1e-14)
+
+
 # ------------------------------------------------------------------ NaN / Inf
 
 
