@@ -127,8 +127,11 @@ def test_info_in_process_human_and_json(tmp_path, capsys, monkeypatch):
     assert "Qt:" in text_out
     for pkg in ("numpy", "tifffile", "Pillow", "simplejpeg", "imagecodecs"):
         assert pkg in text_out
-    for pkg in ("nd2", "pylibczirw", "czifile", "readlif", "zarr"):
-        assert pkg in text_out
+    for pkg in ("nd2", "pylibczirw", "czifile", "zarr"):
+        assert any(pkg in line and "fijera[formats]" in line for line in text_out.splitlines())
+    lif_line = next(line for line in text_out.splitlines() if "readlif" in line)
+    assert "fijera[lif-gpl]" in lif_line and "GPLv3" in lif_line
+    assert "fijera[formats]" not in lif_line
     assert "sample_ep" in text_out
     assert "alpha_plugin" in text_out
     assert "beta_plugin" in text_out
@@ -143,6 +146,11 @@ def test_info_in_process_human_and_json(tmp_path, capsys, monkeypatch):
     assert set(payload["qt"]) == {"package", "installed", "version"}
     assert set(payload["codecs"]) == {"numpy", "tifffile", "Pillow", "simplejpeg", "imagecodecs"}
     assert set(payload["optional_formats"]) == {"nd2", "pylibczirw", "czifile", "readlif", "zarr"}
+    lif = payload["optional_formats"]["readlif"]
+    assert lif["extensions"] == [".lif"]
+    assert isinstance(lif["installed"], bool)
+    assert lif["extra"] == "lif-gpl"
+    assert lif["license"] == "GPLv3"
     assert payload["supported_extensions"] == list(readers.supported_extensions())
     assert payload["entry_point_plugins"] == ["sample_ep"]
     assert payload["directory_plugins"] == ["alpha_plugin", "beta_plugin"]
@@ -513,7 +521,9 @@ def test_doctor_and_info_use_canonical_extra_names(tmp_path, capsys, monkeypatch
 
     assert entry.main(["--no-prefs", "--info"], prog=prog) == 0
     text = capsys.readouterr().out
-    assert "Optional formats (fijera[formats]):" in text
+    assert "Optional formats:" in text
+    assert "fijera[formats]" in text
+    assert "fijera[lif-gpl]" in text and "GPLv3" in text
     assert "Optional packages (fijera[science] / fijera[fast]):" in text
     assert "pyfiji[" not in text
 
@@ -618,6 +628,21 @@ def test_doctor_vendor_formats_still_need_their_extra(monkeypatch):
 
     assert report["counts"] == {"needs_extra": 3}
     assert report["ok"] is False
+    nd2, lif, czi = report["findings"]
+    assert "fijera[formats]" in nd2["message"] and "fijera[formats]" in czi["message"]
+    assert "fijera[lif-gpl]" in lif["message"] and "GPLv3" in lif["message"]
+    assert "fijera[formats]" not in lif["message"]
+
+
+@pytest.mark.parametrize("command", ["Read slide.LIF", "Missing readlif"])
+def test_batch_lif_diagnostic_names_gpl_opt_in(tmp_path, capsys, command):
+    macro = tmp_path / "lif.ijm"
+    macro.write_text(f'run("{command}");\n', encoding="utf-8")
+    rc = entry.main(["--no-prefs", "--quiet", "--strict", "--batch", str(macro)])
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert 'pip install "fijera[lif-gpl]"' in err and "GPLv3" in err
+    assert "fijera[formats]" not in err
 
 
 @pytest.mark.parametrize(
