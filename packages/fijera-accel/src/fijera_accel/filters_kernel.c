@@ -106,7 +106,7 @@ PyObject *fa_convolve_float_2d(PyObject *self, PyObject *args) {
                 for (int v = -vc; v <= vc; v++) {
                     const float *srow = src + (size_t)(y + v) * (size_t)width;
                     for (int u = -uc; u <= uc; u++) {
-                        int xx = x + u;
+                        int64_t xx = (int64_t)x + (int64_t)u;
                         if (xx < 0) xx = 0;
                         else if (xx >= width) xx = width - 1;
                         float prod = srow[xx] * kern[ki++];
@@ -120,12 +120,12 @@ PyObject *fa_convolve_float_2d(PyObject *self, PyObject *args) {
                 double sum = 0.0;
                 int ki = 0;
                 for (int v = -vc; v <= vc; v++) {
-                    int yy = y + v;
+                    int64_t yy = (int64_t)y + (int64_t)v;
                     if (yy < 0) yy = 0;
                     else if (yy >= height) yy = height - 1;
                     const float *srow = src + (size_t)yy * (size_t)width;
                     for (int u = -uc; u <= uc; u++) {
-                        int xx = x + u;
+                        int64_t xx = (int64_t)x + (int64_t)u;
                         if (xx < 0) xx = 0;
                         else if (xx >= width) xx = width - 1;
                         float prod = srow[xx] * kern[ki++];
@@ -275,14 +275,14 @@ PyObject *fa_gaussian_blur_lines(PyObject *self, PyObject *args) {
             float result = in_row[i] * kern0;
             float t_first = kern_sum[i] * first;
             result += t_first;
-            if (i + k_radius > length) {
+            if ((int64_t)i + (int64_t)k_radius > (int64_t)length) {
                 float t_last = kern_sum[length - i - 1] * last;
                 result += t_last;
             }
             for (int k = 1; k < k_radius; k++) {
                 float v = 0.0f;
                 if (i - k >= 0) v += in_row[i - k];
-                if (i + k < length) v += in_row[i + k];
+                if ((int64_t)i + (int64_t)k < (int64_t)length) v += in_row[i + k];
                 float term = v * kern[k];
                 result += term;
             }
@@ -307,14 +307,14 @@ PyObject *fa_gaussian_blur_lines(PyObject *self, PyObject *args) {
                 float t_first = kern_sum[i] * first;
                 result += t_first;
             }
-            if (i + k_radius >= length) {
+            if ((int64_t)i + (int64_t)k_radius >= (int64_t)length) {
                 float t_last = kern_sum[length - i - 1] * last;
                 result += t_last;
             }
             for (int k = 1; k < k_radius; k++) {
                 float v = 0.0f;
                 if (i - k >= 0) v += in_row[i - k];
-                if (i + k < length) v += in_row[i + k];
+                if ((int64_t)i + (int64_t)k < (int64_t)length) v += in_row[i + k];
                 float term = v * kern[k];
                 result += term;
             }

@@ -126,13 +126,33 @@ static inline int fa_add_i64_overflow(int64_t a, int64_t b, int64_t *out) {
     return 0;
 }
 
+static inline int fa_mul_i64_overflow(int64_t a, int64_t b, int64_t *out) {
+    if (a == 0 || b == 0) {
+        *out = 0;
+        return 0;
+    }
+    if (a > 0) {
+        if (b > 0) {
+            if (a > INT64_MAX / b) return 1;
+        } else {
+            if (b < INT64_MIN / a) return 1;
+        }
+    } else {
+        if (b > 0) {
+            if (a < INT64_MIN / b) return 1;
+        } else {
+            if (a < INT64_MAX / b) return 1;
+        }
+    }
+    *out = a * b;
+    return 0;
+}
+
 static inline int fa_ranges_overlap(const void *a, size_t a_len, const void *b, size_t b_len) {
     if (a_len == 0 || b_len == 0 || a == NULL || b == NULL) return 0;
     uintptr_t a0 = (uintptr_t)a;
-    uintptr_t a1 = a0 + a_len;
     uintptr_t b0 = (uintptr_t)b;
-    uintptr_t b1 = b0 + b_len;
-    return (a0 < b1) && (b0 < a1);
+    return (a0 <= b0) ? ((size_t)(b0 - a0) < a_len) : ((size_t)(a0 - b0) < b_len);
 }
 
 static inline int fa_buf_overlaps(const Py_buffer *a, const Py_buffer *b) {
@@ -142,25 +162,37 @@ static inline int fa_buf_overlaps(const Py_buffer *a, const Py_buffer *b) {
 
 static inline int fa_strided_buf_overlaps(const Py_buffer *a, const Py_buffer *b) {
     if (a->len <= 0 || b->len <= 0 || a->buf == NULL || b->buf == NULL) return 0;
-    ptrdiff_t a_lo = 0, a_hi = 0;
+    int64_t a_lo = 0, a_hi = 0;
     for (int d = 0; d < a->ndim; d++) {
         if (a->shape[d] <= 1) continue;
-        ptrdiff_t span = (ptrdiff_t)(a->shape[d] - 1) * (ptrdiff_t)a->strides[d];
-        if (span < 0) a_lo += span;
-        else a_hi += span;
+        int64_t span = 0;
+        if (fa_mul_i64_overflow((int64_t)(a->shape[d] - 1), (int64_t)a->strides[d], &span)) return 1;
+        if (span < 0) {
+            if (fa_add_i64_overflow(a_lo, span, &a_lo)) return 1;
+        } else {
+            if (fa_add_i64_overflow(a_hi, span, &a_hi)) return 1;
+        }
     }
-    ptrdiff_t b_lo = 0, b_hi = 0;
+    int64_t b_lo = 0, b_hi = 0;
     for (int d = 0; d < b->ndim; d++) {
         if (b->shape[d] <= 1) continue;
-        ptrdiff_t span = (ptrdiff_t)(b->shape[d] - 1) * (ptrdiff_t)b->strides[d];
-        if (span < 0) b_lo += span;
-        else b_hi += span;
+        int64_t span = 0;
+        if (fa_mul_i64_overflow((int64_t)(b->shape[d] - 1), (int64_t)b->strides[d], &span)) return 1;
+        if (span < 0) {
+            if (fa_add_i64_overflow(b_lo, span, &b_lo)) return 1;
+        } else {
+            if (fa_add_i64_overflow(b_hi, span, &b_hi)) return 1;
+        }
     }
-    uintptr_t a0 = (uintptr_t)((const uint8_t *)a->buf + a_lo);
-    uintptr_t a1 = (uintptr_t)((const uint8_t *)a->buf + a_hi + a->itemsize);
-    uintptr_t b0 = (uintptr_t)((const uint8_t *)b->buf + b_lo);
-    uintptr_t b1 = (uintptr_t)((const uint8_t *)b->buf + b_hi + b->itemsize);
-    return (a0 < b1) && (b0 < a1);
+    int64_t a_end_off = 0, b_end_off = 0;
+    if (fa_add_i64_overflow(a_hi, (int64_t)a->itemsize, &a_end_off) ||
+        fa_add_i64_overflow(b_hi, (int64_t)b->itemsize, &b_end_off)) return 1;
+    if (a_end_off < a_lo || b_end_off < b_lo) return 1;
+    uintptr_t a0 = (uintptr_t)a->buf + (uintptr_t)(intptr_t)a_lo;
+    uintptr_t b0 = (uintptr_t)b->buf + (uintptr_t)(intptr_t)b_lo;
+    size_t a_len = (size_t)((uint64_t)a_end_off - (uint64_t)a_lo);
+    size_t b_len = (size_t)((uint64_t)b_end_off - (uint64_t)b_lo);
+    return (a0 <= b0) ? ((size_t)(b0 - a0) < a_len) : ((size_t)(a0 - b0) < b_len);
 }
 
 static inline int64_t fa_double_to_i64_safe(double v) {

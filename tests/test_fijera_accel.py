@@ -928,6 +928,31 @@ def test_rank_large_gray16_variance_double_accumulation(monkeypatch: pytest.Monk
     _assert_bit_identical(native, np.zeros_like(pixels))
 
 
+@pytest.mark.parametrize(
+    ("image_type", "dtype", "outer", "center"),
+    [
+        (GRAY8, np.uint8, 2, 1),
+        (GRAY16, np.uint16, 2, 1),
+        (COLOR_RGB, np.uint32, 0xFF020202, 0xFF010101),
+    ],
+)
+def test_rank_outlier_integer_threshold_float32_parity(
+    monkeypatch: pytest.MonkeyPatch, image_type, dtype, outer, center
+):
+    pixels = np.full((3, 3), outer, dtype=dtype)
+    pixels[1, 1] = center
+    thr = float(np.nextafter(np.float32(1.0), np.float32(0.0)))
+    native, fallback = _run_pair(
+        monkeypatch,
+        lambda: rank_filters.rank(
+            Plane(pixels, image_type), 1.0, rank_filters.OUTLIERS,
+            which_outliers=rank_filters.DARK_OUTLIERS, threshold=thr,
+        ).pixels,
+    )
+    _assert_bit_identical(native, fallback)
+    _assert_bit_identical(native, pixels)
+
+
 @pytest.mark.parametrize("scalar", [float, np.float16, np.float32, np.float64])
 @pytest.mark.parametrize("maximum", [1.0, 2.0])
 def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar, maximum):

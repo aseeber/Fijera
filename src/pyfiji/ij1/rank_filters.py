@@ -955,8 +955,12 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                     op(ext_2d, h_bands[line_radii[2 * i + 1]][i:i + roi_h], out=ext_2d)
                 cy0 = kh // 2
                 center = pad[cy0:cy0 + roi_h, kr:kr + roi_w]
-                center_f = center.astype(np.float64)
-                cand = (center_f * sign + threshold) < (ext_2d.astype(np.float64) * sign)
+                sign_f = np.float32(sign)
+                threshold_f = np.float32(threshold)
+                center_f = center.astype(np.float32)
+                with np.errstate(over="ignore"):
+                    cand = (center_f * sign_f + threshold_f) < (
+                        ext_2d.astype(np.float32) * sign_f)
                 out_2d = center.copy()
                 if cand.any():
                     ys_c, xs_c = np.nonzero(cand)
@@ -968,8 +972,9 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                     for idx_o, (iy, ix) in enumerate(offsets):
                         nbrs[idx_o] = pad[ys_c + iy, xs_c + ix]
                     med = np.partition(nbrs, half, axis=0)[half]
-                    repl = (center_f[ys_c, xs_c] * sign + threshold) < (
-                        med.astype(np.float64) * sign)
+                    with np.errstate(over="ignore"):
+                        repl = (center_f[ys_c, xs_c] * sign_f + threshold_f) < (
+                            med.astype(np.float32) * sign_f)
                     if repl.any():
                         out_2d[ys_c[repl], xs_c[repl]] = med[repl]
                 if roi_w == width:
