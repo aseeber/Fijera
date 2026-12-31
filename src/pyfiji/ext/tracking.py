@@ -386,6 +386,13 @@ def _detect_frame_spots(
         for dx in (-1, 0, 1)
     )
 
+    def _within_min_sep(p: tuple[float, ...], q: tuple[float, ...]) -> bool:
+        # Only grid keys use scaled positions. Subtracting them can round an
+        # exact separation down, so scale the pixel differences in both paths.
+        return sum(
+            (w * (a - b)) ** 2 for w, a, b in zip(sp_weights, p, q, strict=False)
+        ) < min_sep_sq
+
     for qual, refined, _idx in candidates:
         if min_sep > 0.0 and kept_coords:
             too_close = False
@@ -401,9 +408,7 @@ def _detect_frame_spots(
                         if bucket is None:
                             continue
                         for kc in bucket:
-                            d_y = sy_p - wy * kc[0]
-                            d_x = sx_p - wx * kc[1]
-                            if d_y * d_y + d_x * d_x < min_sep_sq:
+                            if _within_min_sep(refined, kc):
                                 too_close = True
                                 break
                         if too_close:
@@ -421,21 +426,14 @@ def _detect_frame_spots(
                         if bucket is None:
                             continue
                         for kc in bucket:
-                            d_z = sz_p - wz * kc[0]
-                            d_y = sy_p - wy * kc[1]
-                            d_x = sx_p - wx * kc[2]
-                            if d_z * d_z + d_y * d_y + d_x * d_x < min_sep_sq:
+                            if _within_min_sep(refined, kc):
                                 too_close = True
                                 break
                         if too_close:
                             break
             else:
                 for kc in kept_coords:
-                    d2 = sum(
-                        (float(w) * (a - b)) ** 2
-                        for w, a, b in zip(sp_weights, refined, kc, strict=False)
-                    )
-                    if d2 < min_sep_sq:
+                    if _within_min_sep(refined, kc):
                         too_close = True
                         break
             if too_close:

@@ -161,6 +161,36 @@ def _make_puncta_pair_2d(
     return ch1, ch2
 
 
+@pytest.mark.parametrize("offset", [0, 10_000_000])
+def test_costes_threshold_stops_at_constant_low_subset(offset: int) -> None:
+    x = np.array([2] * 49 + [49, 57]).reshape(3, 17) + offset
+    y = np.array([1] * 16 + [3] * 16 + [2] * 17 + [53, 53]).reshape(3, 17) + offset
+
+    result = colocalize(x, y)
+
+    # Exactly 49 pixels have constant x below the first bright pixel.
+    assert result.costes_threshold_ch1 == math.nextafter(49.0 + offset, -math.inf)
+    assert result.manders_tM1 == pytest.approx((106 + 2 * offset) / (204 + 51 * offset), abs=1e-9)
+
+
+def test_costes_preserves_real_variation_below_a_bright_outlier() -> None:
+    # The outlier makes the global squared deviations so large that the
+    # first two pixels' variance can be lost when subtracting the mean term.
+    x = np.array([[1e9, 1e9 + 1, 1e9 + 2, 2e9]])
+    t1, t2, _, _ = costes_threshold(x, x)
+    # Including a second pixel already gives r = 1.
+    assert t1 == t2 == math.nextafter(1e9 + 1, -math.inf)
+
+
+def test_costes_accepts_zero_covariance_with_nonconstant_channels() -> None:
+    # All four low pairs of 1 and 3 occur exactly once. Their covariance
+    # is zero, and admitting the bright pair makes it positive.
+    x = np.array([[1, 1, 3, 3, 1000, 2000]])
+    y = np.array([[1, 3, 1, 3, 2000, 1000]])
+    t1, t2, _, _ = costes_threshold(x, y)
+    assert t1 == t2 == math.nextafter(1000.0, -math.inf)
+
+
 def test_costes_threshold_and_significance_2d():
     """Costes threshold cleanly separates correlated puncta from noise; p >= 0.95 vs random."""
     ch1, ch2 = _make_puncta_pair_2d(shape=(96, 96), seed=11, correlated=True)

@@ -11,7 +11,7 @@ import pytest
 from pyfiji.ext import deconvolution, optics
 from pyfiji.ext.smlm import Emitter
 from pyfiji.ext.tracking import Spot
-from pyfiji.ij1.image_plus import GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 
 pytestmark = pytest.mark.filterwarnings("error::RuntimeWarning")
 
@@ -222,6 +222,38 @@ def test_register_volume_timelapse_and_deconvolve_degenerate():
 
 
 # ------------------------------------------------------ correct_z_attenuation
+@pytest.mark.parametrize(
+    ("dtype", "pixels"),
+    [
+        (np.uint8, [15, 5]),
+        (np.uint16, [15, 5]),
+        (np.int8, [-15, 35, 127, -107]),
+        (np.int16, [-15, 35]),
+    ],
+)
+def test_z_attenuation_rounds_integer_planes_after_float64_gain(dtype, pixels):
+    volume = np.array([[[21] * len(pixels)], [pixels]], dtype=dtype)
+    # Every second plane has mean 10. At gain 2.1, ±15 rounds to ±32.
+    expected = volume.copy()
+    limits = np.iinfo(dtype)
+    scaled = np.rint(volume[1].astype(np.float64) * (21 / 10))
+    expected[1] = np.clip(scaled, limits.min, limits.max).astype(dtype)
+
+    corrected = optics.correct_z_attenuation(volume, method="mean")
+    assert isinstance(corrected, np.ndarray)
+    assert corrected.dtype == volume.dtype
+    np.testing.assert_array_equal(corrected, expected)
+
+
+def test_z_attenuation_rounds_packed_rgb_channels_after_float64_gain():
+    # Neutral RGB pixels have the same levels as the unsigned grayscale fixture.
+    planes = np.array([[[0xFF151515, 0xFF151515]], [[0xFF0F0F0F, 0xFF050505]]], dtype=np.uint32)
+    image = ImagePlus("rgb", ArrayPlanes(planes[None, :, None]), image_type=COLOR_RGB)
+    corrected = optics.correct_z_attenuation(image, method="mean")
+    assert isinstance(corrected, ImagePlus)
+    np.testing.assert_array_equal(corrected.planes.plane(0, 1, 0), [[0xFF202020, 0xFF0A0A0A]])
+
+
 def test_correct_z_attenuation_degenerate_and_analytical():
     vol = np.zeros((3, 4, 4), dtype=np.float32)
     with pytest.raises(ValueError, match="method"):

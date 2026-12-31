@@ -311,7 +311,8 @@ def _solve_nnls_fista(
     # Only needs 2^K - 2 proper non-empty subsets (full set is already known infeasible on y_sub).
     if 1 <= n_fluor <= 6 and float(eigs[0]) > 1e-12 * lip and n_iter >= 100:
         best_x = np.zeros((n_fluor, n_sub), dtype=np.float64)
-        best_score = np.zeros(n_sub, dtype=np.float64)
+        # Start with the empty active set (zero predicted signal).
+        best_sse = np.einsum("ij,ij->j", y_sub, y_sub)
         full_mask = (1 << n_fluor) - 1
         for mask in range(1, full_mask):
             idx = [k for k in range(n_fluor) if (mask >> k) & 1]
@@ -321,10 +322,22 @@ def _solve_nnls_fista(
             feas = np.all(x_s >= 0.0, axis=0)
             if not np.any(feas):
                 continue
-            score = np.sum(x_s * rhs_s, axis=0)
-            better = feas & (score > best_score)
+            # Compare residuals directly. A weak component's improvement
+            # can vanish when added to the dominant component in x.T @ rhs.
+            residual = mixing_matrix[:, idx] @ x_s
+            residual -= y_sub
+            sse = np.einsum("ij,ij->j", residual, residual)
+            better = feas & (sse < best_sse)
+            # A large irreducible residual can also round two SSEs to a tie.
+            # The active columns already solve the normal equations. Check
+            # the KKT gradient on the remaining columns to resolve the tie.
+            tied = feas & (sse == best_sse)
+            if np.any(tied):
+                inactive = [k for k in range(n_fluor) if k not in idx]
+                gradient = mixing_matrix[:, inactive].T @ residual[:, tied]
+                better[tied] = np.all(gradient >= 0.0, axis=0)
             if np.any(better):
-                best_score[better] = score[better]
+                best_sse[better] = sse[better]
                 best_x[:, better] = 0.0
                 for row_i, k in enumerate(idx):
                     best_x[k, better] = x_s[row_i, better]

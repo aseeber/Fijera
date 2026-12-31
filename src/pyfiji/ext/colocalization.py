@@ -268,33 +268,39 @@ def costes_threshold(
     if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
+    def _r_below(t1_val: float) -> float:
+        t2_val = slope * t1_val + intercept
+        below = (x <= t1_val) | (y <= t2_val)
+        xb, yb = x[below], y[below]
+        # The mean of identical floats need not equal the repeated value.
+        if xb.size < 2 or np.all(xb == xb[0]) or np.all(yb == yb[0]):
+            return 0.0
+        return _pearson_1d(xb, yb)
+
     def _r_from_sums(
-        cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
+        t1_val: float, cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
     ) -> float:
         if cnt < 2:
             return 0.0
         inv_n = 1.0 / float(cnt)
         vx = sxx - sx * sx * inv_n
         vy = syy - sy * sy * inv_n
-        if vx <= 0.0 or vy <= 0.0:
-            return 0.0
-        denom = math.sqrt(vx * vy)
+        # Cancellation in either variance or the covariance can flip the
+        # sign that determines which half of the search interval survives.
+        if vx <= 1e-12 * sxx or vy <= 1e-12 * syy:
+            return _r_below(t1_val)
+        denom = math.sqrt(vx) * math.sqrt(vy)
         if denom <= 0.0 or not math.isfinite(denom):
-            return 0.0
+            return _r_below(t1_val)
         r_val = (sxy - sx * sy * inv_n) / denom
+        if abs(r_val) <= 1e-6:
+            return _r_below(t1_val)
         return max(-1.0, min(1.0, r_val))
 
-    def _r_below(t1_val: float) -> float:
-        t2_val = slope * t1_val + intercept
-        below = (x <= t1_val) | (y <= t2_val)
-        return _pearson_1d(x[below], y[below])
-
+    # At x_max every pixel is included, so the positive sign is known from
+    # the whole-image Pearson check above.
     lo = x_min
     hi = x_max
-
-    if _r_below(hi) <= 0.0:
-        return (hi, slope * hi + intercept, float(slope), float(intercept))
-
     if _r_below(lo) > 0.0:
         lo = min(x_min, (y_min - intercept) / slope) - 1e-9 * max(1.0, abs(x_min))
 
@@ -327,51 +333,38 @@ def costes_threshold(
 
     for _ in range(60):
         mid = 0.5 * (lo + hi)
-        if ak.size == 0:
-            r_mid = _r_from_sums(cnt_lo, sx_lo, sy_lo, sxx_lo, syy_lo, sxy_lo)
-            if r_mid <= 0.0:
-                lo = mid
-            else:
-                hi = mid
-            continue
+        if mid == lo or mid == hi:
+            break
         m = ak <= mid
         cnt_m = int(np.count_nonzero(m))
-        if cnt_m > 0:
-            xm = ax[m]
-            ym = ay[m]
-            sx_m = float(np.sum(xm))
-            sy_m = float(np.sum(ym))
-            sxx_m = float(np.dot(xm, xm))
-            syy_m = float(np.dot(ym, ym))
-            sxy_m = float(np.dot(xm, ym))
-        else:
-            sx_m = sy_m = sxx_m = syy_m = sxy_m = 0.0
-        r_mid = _r_from_sums(
-            cnt_lo + cnt_m,
-            sx_lo + sx_m,
-            sy_lo + sy_m,
-            sxx_lo + sxx_m,
-            syy_lo + syy_m,
-            sxy_lo + sxy_m,
-        )
+        # Reuse the known sign at either endpoint when membership is unchanged.
+        if cnt_m == 0:
+            lo = mid
+            continue
+        if cnt_m == ak.size:
+            hi = mid
+            continue
+        xm = ax[m]
+        ym = ay[m]
+        sx_mid = sx_lo + float(np.sum(xm))
+        sy_mid = sy_lo + float(np.sum(ym))
+        sxx_mid = sxx_lo + float(np.dot(xm, xm))
+        syy_mid = syy_lo + float(np.dot(ym, ym))
+        sxy_mid = sxy_lo + float(np.dot(xm, ym))
+        r_mid = _r_from_sums(mid, cnt_lo + cnt_m, sx_mid, sy_mid, sxx_mid, syy_mid, sxy_mid)
         if r_mid <= 0.0:
             cnt_lo += cnt_m
-            sx_lo += sx_m
-            sy_lo += sy_m
-            sxx_lo += sxx_m
-            syy_lo += syy_m
-            sxy_lo += sxy_m
-            if cnt_m > 0:
-                keep = ~m
-                ak = ak[keep]
-                ax = ax[keep]
-                ay = ay[keep]
+            sx_lo, sy_lo = sx_mid, sy_mid
+            sxx_lo, syy_lo, sxy_lo = sxx_mid, syy_mid, sxy_mid
+            keep = ~m
+            ak = ak[keep]
+            ax = ax[keep]
+            ay = ay[keep]
             lo = mid
         else:
-            if cnt_m < ak.size:
-                ak = ak[m]
-                ax = ax[m]
-                ay = ay[m]
+            ak = ak[m]
+            ax = xm
+            ay = ym
             hi = mid
 
     t1 = float(lo)
