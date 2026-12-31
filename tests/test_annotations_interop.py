@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import tifffile
 
 import pyfiji.ext.annotations as annotations
 from pyfiji import api
@@ -19,7 +20,7 @@ from pyfiji.ext import napari_npe2, zarr_writer
 from pyfiji.ext.smlm import Emitter
 from pyfiji.ext.tracking import Spot, Track, _build_track
 from pyfiji.ij1 import roi as roi_module, roi_manager, shape_roi
-from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import (
     COMPOSITE,
@@ -506,6 +507,30 @@ def test_napari_label_import_requires_integer_dtype(dtype):
         api.from_napari_layer(np.array([[0, 1]], dtype=dtype), layer_type="labels")
 
 
+@pytest.mark.parametrize(
+    "dtype, ids, stored_dtype",
+    [
+        (np.uint8, [0, 255], np.uint8),
+        (np.int8, [-128, 127], np.int8),
+        (np.uint16, [1, 65535], np.uint16),
+        (np.int16, [-32768, 32767], np.int16),
+        (np.uint32, [2147483648, 2147483649], np.uint32),
+        (np.int32, [-10, 2147483647], np.int32),
+        (np.int64, [0, 2**32 - 1], np.uint32),
+        (np.int64, [0, 1], np.uint32),
+        (np.int64, [-(2**31), 2**31 - 1], np.int32),
+        (np.uint64, [2**31, 2**32 - 1], np.uint32),
+    ],
+)
+def test_napari_ome_tiff_labels_preserve_integer_ids(tmp_path, dtype, ids, stored_dtype):
+    labels = np.array([ids], dtype=dtype)
+    path = tmp_path / "ids.ome.tif"
+    assert napari_npe2.write_multiple(path, [(labels, {}, "labels")]) == [str(path)]
+    restored = tifffile.imread(path)
+    assert restored.dtype == stored_dtype
+    np.testing.assert_array_equal(restored, labels)
+
+
 def test_napari_layer_bridge_labels_shapes_points_and_tracks() -> None:
     # 1. Labels
     lbl = np.array([[0, 1, 1], [0, 2, 2]], dtype=np.uint16)
@@ -650,6 +675,72 @@ def test_napari_multi_axis_round_trip_preserves_planes_and_calibration(dimension
         np.testing.assert_array_equal(api.to_numpy(restored, hyperstack=True), pixels)
         cal = restored.calibration
         assert (cal.frame_interval, cal.pixel_depth, cal.z_origin) == (5, 2, 3)
+
+
+_RGB_STACKS = [
+    ((1, 1, 2), "CYXS"),
+    ((1, 2, 1), "ZYXS"),
+    ((2, 1, 1), "TYXS"),
+    ((2, 2, 1), "TZCYXS"),
+    ((1, 2, 2), "TZCYXS"),
+    ((2, 1, 2), "TZCYXS"),
+    ((2, 2, 2), "TZCYXS"),
+]
+
+
+def _calibrated_rgb(dimensions):
+    pixels = np.arange(int(np.prod(dimensions)) * 4 * 5 * 3, dtype=np.uint8)
+    imp = api.from_numpy(pixels.reshape(*dimensions, 4, 5, 3), rgb=True)
+    api.set_calibration(
+        imp, unit="µm", pixel_width=0.25, pixel_height=0.5, pixel_depth=2.0,
+        origin=(1.25, -2.5, 3.0), frame_interval=4.5,
+    )
+    return imp
+
+
+def _assert_rgb_round_trip(source, data, kwargs):
+    assert kwargs["rgb"] is True
+    assert len(kwargs["scale"]) == len(kwargs["translate"]) == data.ndim - 1
+    restored = api.from_napari_layer(data, kwargs)
+    assert restored.image_type == COLOR_RGB
+    assert (restored.n_frames, restored.n_slices, restored.n_channels) == (
+        source.n_frames, source.n_slices, source.n_channels,
+    )
+    np.testing.assert_array_equal(
+        api.to_numpy(restored, hyperstack=True), api.to_numpy(source, hyperstack=True)
+    )
+    cal = restored.calibration
+    assert (cal.pixel_width, cal.pixel_height, cal.pixel_depth) == (0.25, 0.5, 2.0)
+    assert (cal.x_origin, cal.y_origin, cal.z_origin) == (1.25, -2.5, 3.0)
+    assert cal.frame_interval == 4.5
+
+
+@pytest.mark.parametrize("hyperstack", [False, True])
+@pytest.mark.parametrize("dimensions, axes", _RGB_STACKS)
+def test_napari_rgb_round_trip_preserves_planes_and_calibration(dimensions, axes, hyperstack):
+    imp = _calibrated_rgb(dimensions)
+    data, kwargs, _ = api.to_napari_layer(imp, hyperstack=hyperstack)
+    expected_shape = (*dimensions, 4, 5, 3) if hyperstack else (np.prod(dimensions), 4, 5, 3)
+    assert data.shape == expected_shape
+    assert kwargs["metadata"]["axes"] == ("TZCYXS" if hyperstack else axes)
+    assert kwargs["metadata"]["dimensions"] == dimensions
+    _assert_rgb_round_trip(imp, data, kwargs)
+
+
+@pytest.mark.parametrize("dimensions, axes", _RGB_STACKS)
+def test_napari_rgb_ome_tiff_round_trip(tmp_path, dimensions, axes):
+    imp = _calibrated_rgb(dimensions)
+    source = api.save_ome_tiff(imp, tmp_path / "source.ome.tif")
+    (data, kwargs, _), = napari_npe2._reader_function(source)
+    path = tmp_path / "rgb.ome.tif"
+    assert napari_npe2.write_single_image(path, data, kwargs) == [str(path)]
+    (reopened, meta, layer_type), = napari_npe2._reader_function(path)
+    assert layer_type == "image"
+    expected_shape = (*dimensions, 4, 5, 3) if axes == "TZCYXS" else (2, 4, 5, 3)
+    assert data.shape == reopened.shape == expected_shape
+    assert meta["metadata"]["axes"] == axes
+    assert meta["metadata"]["dimensions"] == dimensions
+    _assert_rgb_round_trip(imp, reopened, meta)
 
 
 @pytest.mark.parametrize("axes, dimensions", [("ZYX", (2, 3, 2)), ("TZCYX", (2, 3, 3))])

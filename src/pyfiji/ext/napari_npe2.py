@@ -2,12 +2,13 @@
 
 Provides pure-Python `npe2` manifest hooks (`get_reader`, `write_single_image`,
 `write_multiple`) delegating lazily to `fijera.api` (`open_image`, `save_ome_tiff`,
-`save_ome_zarr`, `save_ome_zarr_labels`, `to_napari_layer`, `from_napari_layer`) with
-zero `napari`, `npe2`, `PySide6`, or `executer` imports.
+`save_ome_zarr`, `save_ome_zarr_labels`, `to_napari_layer`, `from_napari_layer`) and
+`writers.save_ome_tiff_labels` with zero `napari`, `npe2`, `PySide6`, or `executer` imports.
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import pathlib
 import re
@@ -96,6 +97,33 @@ def _discover_zarr_label_names(store_path: pathlib.Path) -> list[str]:
     return []
 
 
+def _restore_ome_rgb_origin(imp: Any) -> None:
+    """Restore pixel origins saved with an RGB image in Fijera's OME map annotation."""
+    from pyfiji.ext import readers
+    from pyfiji.ext.writers import _OME_ORIGIN_NAMESPACE
+
+    xml = imp.file_info.description if imp.file_info else None
+    if not isinstance(xml, str) or _OME_ORIGIN_NAMESPACE not in xml:
+        return
+    elements = next(readers._ome_tiff_images(xml), None)
+    if elements is None:
+        return
+    root, image, _ = elements
+    refs = {ref.attrib["ID"] for ref in image.findall("{*}AnnotationRef[@ID]")}
+    for annotation in root.findall("{*}StructuredAnnotations/{*}MapAnnotation"):
+        if annotation.get("Namespace") != _OME_ORIGIN_NAMESPACE or annotation.get("ID") not in refs:
+            continue
+        values = {m.get("K"): m.text or "" for m in annotation.findall("{*}Value/{*}M")}
+        try:
+            origin = tuple(float(values[key]) for key in ("x_origin", "y_origin", "z_origin"))
+        except (KeyError, ValueError):
+            continue
+        if all(math.isfinite(v) for v in origin):
+            cal = imp.calibration
+            cal.x_origin, cal.y_origin, cal.z_origin = origin
+            return
+
+
 def _reader_function(
     path: str | os.PathLike[str] | Sequence[str | os.PathLike[str]],
 ) -> list[tuple[Any, dict[str, Any], str]]:
@@ -104,14 +132,17 @@ def _reader_function(
         return []
 
     from fijera import api as fijera_api
+    from pyfiji.ij1.image_plus import COLOR_RGB
 
     layers: list[tuple[Any, dict[str, Any], str]] = []
     for p_str in paths:
         imp = fijera_api.open_image(p_str)
+        lower = p_str.rstrip("/\\").lower()
+        if imp.image_type == COLOR_RGB and lower.endswith((".tif", ".tiff")):
+            _restore_ome_rgb_origin(imp)
         hyperstack = sum(d > 1 for d in (imp.n_frames, imp.n_slices, imp.n_channels)) > 1
         layers.append(fijera_api.to_napari_layer(imp, layer_type="image", hyperstack=hyperstack))
 
-        lower = p_str.rstrip("/\\").lower()
         if lower.endswith(".ome.zarr"):
             store_path = pathlib.Path(p_str)
             for lbl_name in _discover_zarr_label_names(store_path):
@@ -198,7 +229,7 @@ def write_multiple(
     path: str | os.PathLike[str],
     data: Sequence[tuple[Any, Mapping[str, Any], str]],
 ) -> list[str]:
-    """`npe2` multi-layer writer entry point saving images (and optional labels) via `fijera.api`."""
+    """Save Napari images and integer labels to OME-TIFF or OME-Zarr."""
     path_str = os.fspath(path)
     if not path_str.strip():
         raise ValueError(f"path must be a non-empty path string; got {path!r}")
@@ -311,9 +342,10 @@ def write_multiple(
                 sub_path = _sidecar_tiff_path(base_path, safe_n)
                 written.append(str(fijera_api.save_ome_tiff(imp, sub_path)))
 
+    from pyfiji.ext.writers import save_ome_tiff_labels
+
     used_lbl_names = set()
     for idx, (l_data, l_meta) in enumerate(label_layers):
-        lbl_arr = fijera_api.from_napari_layer(l_data, l_meta, layer_type="labels")
         base_lbl = _sanitize_layer_name(l_meta.get("name"), f"labels_{idx + 1}")
         lbl_name = base_lbl
         suffix = 2
@@ -321,8 +353,10 @@ def write_multiple(
             lbl_name = f"{base_lbl}_{suffix}"
             suffix += 1
         used_lbl_names.add(lbl_name)
-        lbl_imp = fijera_api.from_numpy(lbl_arr, title=lbl_name)
-        target = base_path if (not image_layers and len(label_layers) == 1) else _sidecar_tiff_path(base_path, lbl_name)
-        written.append(str(fijera_api.save_ome_tiff(lbl_imp, target)))
+        target = (
+            base_path if not image_layers and len(label_layers) == 1
+            else _sidecar_tiff_path(base_path, lbl_name)
+        )
+        written.append(str(save_ome_tiff_labels(l_data, target, metadata=l_meta)))
 
     return written
