@@ -225,11 +225,105 @@ def write_single_image(
     return [str(out)]
 
 
+def _prepare_labels(data: Any, metadata: dict[str, Any], fmt: str) -> Any:
+    """Validate a label layer and prepare its local metadata copy for export."""
+    import numpy as np
+
+    from fijera import api as fijera_api
+
+    source = np.asarray(data)
+    labels = fijera_api.from_napari_layer(source, metadata, layer_type="labels")
+    if not 2 <= labels.ndim <= 5 or not labels.size:
+        raise ValueError(f"Labels require a nonempty 2D to 5D array, got {labels.shape}")
+    if fmt == "zarr":
+        return labels
+
+    from pyfiji.ext.writers import _ome_label_metadata
+
+    # Both preflight and the writer read scale, which may be a one-shot iterable.
+    inner = metadata.get("metadata")
+    scale = metadata.get("scale", inner.get("scale") if isinstance(inner, Mapping) else None)
+    try:
+        if scale is not None:
+            metadata["scale"] = tuple(scale)
+        _ome_label_metadata(labels.ndim, metadata)
+    except (TypeError, AttributeError) as exc:
+        raise ValueError("Invalid OME-TIFF label scale or unit") from exc
+
+    # Napari promotes small integers to int32. Keep their original TIFF storage
+    # width, and narrow 64-bit IDs only when save_ome_tiff_labels can do so losslessly.
+    if source.dtype.itemsize <= 4:
+        return source
+    low, high = int(labels.min()), int(labels.max())
+    if low >= 0 and high <= np.iinfo(np.uint32).max:
+        return labels.astype(np.uint32)
+    if low >= np.iinfo(np.int32).min and high <= np.iinfo(np.int32).max:
+        return labels.astype(np.int32)
+    raise ValueError(
+        f"Label IDs [{low}, {high}] cannot be stored losslessly as 32-bit OME-TIFF "
+        "integers. Use OME-Zarr (save_ome_zarr_labels) to preserve the IDs."
+    )
+
+
+def _plan_targets(
+    base_path: pathlib.Path,
+    fmt: str,
+    image_names: Sequence[Any],
+    label_names: Sequence[Any],
+) -> tuple[list[pathlib.Path], list[pathlib.Path]]:
+    """Reserve distinct image paths and label files or groups before any writes."""
+    sidecar = _sidecar_zarr_path if fmt == "zarr" else _sidecar_tiff_path
+    used_targets: set[str] = set()
+
+    def reserve_named(name: str, *, zarr_label: bool = False) -> pathlib.Path:
+        suffix = 1
+        while True:
+            candidate = name if suffix == 1 else f"{name}_{suffix}"
+            target = base_path / "labels" / candidate if zarr_label else sidecar(base_path, candidate)
+            key = str(target.resolve()).casefold()
+            if key not in used_targets:
+                used_targets.add(key)
+                return target
+            suffix += 1
+
+    primary_image = len(image_names) == 1
+    lone_tiff_label = fmt == "tiff" and not image_names and len(label_names) == 1
+    if primary_image or lone_tiff_label or (fmt == "zarr" and label_names):
+        used_targets.add(str(base_path.resolve()).casefold())
+
+    image_targets = [base_path] if primary_image else [
+        reserve_named(_sanitize_layer_name(name, f"image_{idx}"))
+        for idx, name in enumerate(image_names, 1)
+    ]
+    label_targets = [base_path] if lone_tiff_label else [
+        reserve_named(_sanitize_layer_name(name, f"labels_{idx}"), zarr_label=fmt == "zarr")
+        for idx, name in enumerate(label_names, 1)
+    ]
+
+    if fmt == "zarr":
+        from pyfiji.ext.zarr_writer import _validate_store_destination
+
+        for target in image_targets:
+            _validate_store_destination(target, overwrite=True)
+        # With no base image, labels are appended to a separate store. Otherwise
+        # the image write replaces the entire store before creating label groups.
+        if label_targets and not primary_image:
+            _validate_store_destination(base_path, overwrite=True)
+            _validate_store_destination(base_path / "labels", overwrite=True)
+            for target in label_targets:
+                _validate_store_destination(target, overwrite=True)
+    else:
+        for target in image_targets + label_targets:
+            if target.exists() and not target.is_file():
+                raise ValueError(f"Expected a file destination for OME-TIFF: {target}")
+    return image_targets, label_targets
+
+
 def write_multiple(
     path: str | os.PathLike[str],
     data: Sequence[tuple[Any, Mapping[str, Any], str]],
 ) -> list[str]:
-    """Save Napari images and integer labels to OME-TIFF or OME-Zarr."""
+    """Preflight all layers, then save and return each TIFF file or Zarr store once."""
     path_str = os.fspath(path)
     if not path_str.strip():
         raise ValueError(f"path must be a non-empty path string; got {path!r}")
@@ -240,8 +334,9 @@ def write_multiple(
 
     fmt = _classify_writer_path(path_str)
     from fijera import api as fijera_api
+    from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 
-    image_layers: list[tuple[Any, Mapping[str, Any]]] = []
+    image_layers: list[ImagePlus] = []
     label_layers: list[tuple[Any, Mapping[str, Any]]] = []
     for idx, entry in enumerate(layers):
         raw_entry: Any = entry
@@ -253,110 +348,51 @@ def write_multiple(
         ltype = str(layer_type).lower()
         meta_map = dict(layer_meta) if isinstance(layer_meta, Mapping) else {}
         if ltype == "image":
-            image_layers.append((layer_data, meta_map))
+            image_layers.append(fijera_api.from_napari_layer(layer_data, meta_map, layer_type="image"))
         elif ltype == "labels":
-            label_layers.append((layer_data, meta_map))
+            label_layers.append((_prepare_labels(layer_data, meta_map, fmt), meta_map))
         else:
             raise ValueError(
                 f"Unsupported layer_type {layer_type!r} for Fijera writer; "
                 "expected 'image' or 'labels'"
             )
 
-    written: list[str] = []
-    base_path = pathlib.Path(path_str)
-
-    if fmt == "zarr":
-        if len(image_layers) == 1:
-            imp = fijera_api.from_napari_layer(
-                image_layers[0][0], image_layers[0][1], layer_type="image"
-            )
-            out = fijera_api.save_ome_zarr(imp, base_path)
-            written.append(str(out))
-        elif len(image_layers) > 1:
-            imps = [
-                fijera_api.from_napari_layer(d, m, layer_type="image")
-                for d, m in image_layers
-            ]
-            can_merge = all(
-                i.n_channels == 1
-                and i.image_type != 4  # COLOR_RGB
-                and (i.n_frames, i.n_slices, i.height, i.width)
-                == (imps[0].n_frames, imps[0].n_slices, imps[0].height, imps[0].width)
-                for i in imps
-            )
-            if can_merge:
-                merged = fijera_api.merge_channels(
-                    imps,
-                    channel_names=[i.title or f"Channel {k + 1}" for k, i in enumerate(imps)],
-                )
-                out = fijera_api.save_ome_zarr(merged, base_path)
-                written.append(str(out))
-            else:
-                for idx, imp in enumerate(imps):
-                    safe_n = _sanitize_layer_name(imp.title, f"image_{idx + 1}")
-                    sub_path = _sidecar_zarr_path(base_path, safe_n)
-                    written.append(str(fijera_api.save_ome_zarr(imp, sub_path)))
-
-        used_lbl_names: set[str] = set()
-        for idx, (l_data, l_meta) in enumerate(label_layers):
-            lbl_arr = fijera_api.from_napari_layer(l_data, l_meta, layer_type="labels")
-            base_lbl = _sanitize_layer_name(l_meta.get("name"), f"labels_{idx + 1}")
-            lbl_name = base_lbl
-            suffix = 2
-            while lbl_name in used_lbl_names:
-                lbl_name = f"{base_lbl}_{suffix}"
-                suffix += 1
-            used_lbl_names.add(lbl_name)
-            fijera_api.save_ome_zarr_labels(lbl_arr, base_path, name=lbl_name)
-        if not written and label_layers:
-            written.append(str(base_path))
-        return written
-
-    # OME-TIFF output
-    if len(image_layers) == 1:
-        imp = fijera_api.from_napari_layer(
-            image_layers[0][0], image_layers[0][1], layer_type="image"
-        )
-        written.append(str(fijera_api.save_ome_tiff(imp, base_path)))
-    elif len(image_layers) > 1:
-        imps = [
-            fijera_api.from_napari_layer(d, m, layer_type="image")
-            for d, m in image_layers
-        ]
+    if len(image_layers) > 1:
+        first = image_layers[0]
         can_merge = all(
-            i.n_channels == 1
-            and i.image_type != 4
-            and (i.n_frames, i.n_slices, i.height, i.width)
-            == (imps[0].n_frames, imps[0].n_slices, imps[0].height, imps[0].width)
-            for i in imps
+            imp.n_channels == 1
+            and imp.image_type != COLOR_RGB
+            and (imp.n_frames, imp.n_slices, imp.height, imp.width)
+            == (first.n_frames, first.n_slices, first.height, first.width)
+            for imp in image_layers
         )
         if can_merge:
             merged = fijera_api.merge_channels(
-                imps,
-                channel_names=[i.title or f"Channel {k + 1}" for k, i in enumerate(imps)],
+                image_layers,
+                channel_names=[imp.title or f"Channel {k + 1}" for k, imp in enumerate(image_layers)],
             )
-            written.append(str(fijera_api.save_ome_tiff(merged, base_path)))
+            image_layers = [merged]
+
+    base_path = pathlib.Path(path_str)
+    image_targets, label_targets = _plan_targets(
+        base_path,
+        fmt,
+        [imp.title for imp in image_layers],
+        [meta.get("name") for _, meta in label_layers],
+    )
+
+    written: list[str] = []
+    save_image = fijera_api.save_ome_zarr if fmt == "zarr" else fijera_api.save_ome_tiff
+    for imp, target in zip(image_layers, image_targets, strict=True):
+        written.append(str(save_image(imp, target)))
+    for (labels, metadata), target in zip(label_layers, label_targets, strict=True):
+        if fmt == "zarr":
+            fijera_api.save_ome_zarr_labels(labels, base_path, name=target.name)
         else:
-            for idx, imp in enumerate(imps):
-                safe_n = _sanitize_layer_name(imp.title, f"image_{idx + 1}")
-                sub_path = _sidecar_tiff_path(base_path, safe_n)
-                written.append(str(fijera_api.save_ome_tiff(imp, sub_path)))
+            from pyfiji.ext.writers import save_ome_tiff_labels
 
-    from pyfiji.ext.writers import save_ome_tiff_labels
+            written.append(str(save_ome_tiff_labels(labels, target, metadata=metadata)))
 
-    used_lbl_names = set()
-    for idx, (l_data, l_meta) in enumerate(label_layers):
-        base_lbl = _sanitize_layer_name(l_meta.get("name"), f"labels_{idx + 1}")
-        lbl_name = base_lbl
-        suffix = 2
-        while lbl_name in used_lbl_names:
-            lbl_name = f"{base_lbl}_{suffix}"
-            suffix += 1
-        used_lbl_names.add(lbl_name)
-        target = (
-            base_path if not image_layers and len(label_layers) == 1
-            else _sidecar_tiff_path(base_path, lbl_name)
-        )
-        written.append(str(save_ome_tiff_labels(l_data, target, metadata=l_meta)))
-
+    if fmt == "zarr" and label_targets and base_path not in image_targets:
+        written.append(str(base_path))
     return written

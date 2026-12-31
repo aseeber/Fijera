@@ -870,6 +870,16 @@ _V3_ARRAY = {
     (".zarray", {**_V2_ARRAY, "dtype": "uint8"}),
     (".zarray", {**_V2_ARRAY, "dtype": "|banana"}),
     (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"], ["b", "banana"]]}),
+    (".zarray", {**_V2_ARRAY, "fill_value": {"notes": "keep"}}),
+    (".zarray", {**_V2_ARRAY, "fill_value": True}),
+    (".zarray", {**_V2_ARRAY, "fill_value": 256}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|i1", "fill_value": -129}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|b1", "fill_value": 1}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<f4", "fill_value": "0xff"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1, False]}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": 123}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S4", "fill_value": "not base64!"}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": {"notes": "keep"}}),
     (".zarray", {**_V2_ARRAY, "order": 17}),
     (".zarray", {**_V2_ARRAY, "compressor": {"id": ""}}),
     (".zarray", {**_V2_ARRAY, "filters": [{"id": "delta"}, {}]}),
@@ -886,12 +896,30 @@ _V3_ARRAY = {
     ("zarr.json", {**_V3_ARRAY, "shape": [-1]}),
     ("zarr.json", {**_V3_ARRAY, "data_type": "banana"}),
     ("zarr.json", {**_V3_ARRAY, "data_type": {"name": " "}}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": {"notes": "keep"}}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": None}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": -1}),
+    ("zarr.json", {**_V3_ARRAY, "fill_value": False}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "int64", "fill_value": 2**63}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "bool", "fill_value": 0}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float32", "fill_value": float("inf")}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float64", "fill_value": "0xg"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "complex64", "fill_value": [1]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": 0}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [1]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [True, 0]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [0, 256]}),
     ("zarr.json", {**_V3_ARRAY, "chunk_grid": False}),
     ("zarr.json", {**_V3_ARRAY, "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": [True]}}}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_grid": {**_V3_ARRAY["chunk_grid"], "notes": "keep"}}),
     ("zarr.json", {**_V3_ARRAY, "chunk_key_encoding": {"name": "default", "configuration": 3}}),
+    ("zarr.json", {**_V3_ARRAY, "chunk_key_encoding": {"name": "default", "notes": "keep"}}),
     ("zarr.json", {**_V3_ARRAY, "codecs": "not-a-list"}),
     ("zarr.json", {**_V3_ARRAY, "codecs": []}),
     ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes"}, {}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "configuration": "not-a-dict"}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes"}, {"name": "gzip", "configuration": None}]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "notes": "keep"}]}),
     ("zarr.json", {**_V3_ARRAY, "dimension_names": ["x", "y"]}),
     ("zarr.json", {**_V3_ARRAY, "dimension_names": [1]}),
     ("zarr.json", {**_V3_ARRAY, "attributes": None}),
@@ -904,18 +932,28 @@ def test_malformed_zarr_root_preserves_destination(tmp_path, marker, doc):
     (out / marker).write_text(json.dumps(doc), encoding="utf-8")
     before = {p.name: p.read_bytes() for p in out.iterdir()}
     with pytest.raises(ValueError, match="non-Zarr directory"):
-        zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out)
+        zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out, overwrite=True)
     assert {p.name: p.read_bytes() for p in out.iterdir()} == before
     assert _siblings_left_behind(tmp_path) == []
 
 
 @pytest.mark.parametrize(("marker", "doc"), [
     (".zarray", _V2_ARRAY),
+    (".zarray", {**_V2_ARRAY, "dtype": "|b1", "fill_value": False}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<f8", "fill_value": "Infinity"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1.5, "NaN"]}),
+    (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": "text"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|V2", "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": "AP8="}),
     (".zarray", {**_V2_ARRAY, "dtype": [["x", "<u2"], ["y", ">f4"]], "fill_value": None,
                  "order": "F", "compressor": {"id": "zlib"}, "filters": [{"id": "shuffle"}]}),
     ("zarr.json", _V3_ARRAY),
     ("zarr.json", {**_V3_ARRAY, "data_type": {"name": "custom"}, "dimension_names": [None]}),
-    ("zarr.json", {**_V3_ARRAY, "data_type": "r16"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "bool", "fill_value": True}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "uint64", "fill_value": 2**64 - 1}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "float32", "fill_value": "0x7fc00000"}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "complex128", "fill_value": ["-Infinity", 0]}),
+    ("zarr.json", {**_V3_ARRAY, "data_type": "r16", "fill_value": [0, 255]}),
 ])
 def test_valid_zarr_array_root_allows_overwrite(tmp_path, marker, doc):
     out = tmp_path / "dest.ome.zarr"

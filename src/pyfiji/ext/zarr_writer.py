@@ -15,6 +15,7 @@ compatible with both Zarr v2 and Zarr v3 group/array creation APIs.
 """
 from __future__ import annotations
 
+import base64
 import gzip
 import importlib
 import inspect
@@ -1701,8 +1702,48 @@ def _valid_v2_dtype(dtype: Any) -> bool:
     return bool(names)
 
 
+def _valid_numeric_fill_value(value: Any, dtype: np.dtype, *, allow_hex: bool) -> bool:
+    def valid_float(v: Any) -> bool:
+        if isinstance(v, str):
+            return v in ("NaN", "Infinity", "-Infinity") or (
+                allow_hex and re.fullmatch(r"0x[0-9a-fA-F]+", v) is not None
+            )
+        return type(v) is int or (type(v) is float and math.isfinite(v))
+
+    if dtype.kind == "b":
+        return type(value) is bool
+    if dtype.kind in "iu":
+        limits = np.iinfo(dtype)
+        return type(value) is int and limits.min <= value <= limits.max
+    if dtype.kind == "f":
+        return valid_float(value)
+    if dtype.kind == "c":
+        return isinstance(value, list) and len(value) == 2 and all(map(valid_float, value))
+    return False
+
+
+def _valid_v2_fill_value(fill_value: Any, dtype_spec: Any) -> bool:
+    if fill_value is None:
+        return True
+    # Structured fields and fixed-width byte strings store the fill as base64.
+    dtype = None if isinstance(dtype_spec, list) else np.dtype(dtype_spec)
+    if dtype is None or dtype.kind in "SV":
+        if not isinstance(fill_value, str):
+            return False
+        try:
+            base64.b64decode(fill_value, validate=True)
+        except ValueError:
+            return False
+        return True
+    if dtype.kind == "U":
+        return isinstance(fill_value, str)
+    return _valid_numeric_fill_value(fill_value, dtype, allow_hex=False)
+
+
 def _valid_v2_array(doc: dict[str, Any], rank: int) -> bool:
     if not _valid_chunk_shape(doc.get("chunks"), rank) or not _valid_v2_dtype(doc.get("dtype")):
+        return False
+    if not _valid_v2_fill_value(doc["fill_value"], doc["dtype"]):
         return False
     if doc.get("order") not in ("C", "F") or "compressor" not in doc or "filters" not in doc:
         return False
@@ -1718,24 +1759,44 @@ _V3_CORE_TYPES = {
 }
 
 
+def _valid_v3_fill_value(fill_value: Any, data_type: Any) -> bool:
+    if isinstance(fill_value, dict):
+        return False
+    if not isinstance(data_type, str):
+        # Extensions define their own fill representation.
+        return _has_name(data_type)
+    if data_type in _V3_CORE_TYPES:
+        return _valid_numeric_fill_value(fill_value, np.dtype(data_type), allow_hex=True)
+    # Match the declared bit width to the exact number of raw bytes.
+    return (
+        isinstance(fill_value, list) and len(fill_value) > 0
+        and data_type == f"r{8 * len(fill_value)}"
+        and all(type(byte) is int and 0 <= byte <= 255 for byte in fill_value)
+    )
+
+
+def _valid_v3_codec(codec: Any) -> bool:
+    """Validate the named configuration shared by codecs, grids and key encodings."""
+    return (
+        _has_name(codec)
+        and codec.keys() <= {"name", "configuration"}
+        and isinstance(codec.get("configuration", {}), dict)
+    )
+
+
 def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
-    dtype = doc.get("data_type")
-    if isinstance(dtype, str):
-        if dtype not in _V3_CORE_TYPES and not re.fullmatch(r"r[1-9][0-9]*", dtype):
-            return False
-    elif not _has_name(dtype):
+    if not _valid_v3_fill_value(doc["fill_value"], doc.get("data_type")):
         return False
 
-    grid = doc.get("chunk_grid")
-    if not isinstance(grid, dict) or not _has_name(grid) or not isinstance(grid.get("configuration"), dict):
+    grid = doc.get("chunk_grid", {})
+    if not _valid_v3_codec(grid) or not _valid_v3_codec(doc.get("chunk_key_encoding")):
         return False
-    if grid["name"] == "regular" and not _valid_chunk_shape(grid["configuration"].get("chunk_shape"), rank):
-        return False
-    encoding = doc.get("chunk_key_encoding")
-    if not isinstance(encoding, dict) or not _has_name(encoding) or not isinstance(encoding.get("configuration", {}), dict):
+    if grid["name"] == "regular" and not _valid_chunk_shape(
+        grid.get("configuration", {}).get("chunk_shape"), rank
+    ):
         return False
     codecs = doc.get("codecs")
-    if not isinstance(codecs, list) or not codecs or not all(_has_name(codec) for codec in codecs):
+    if not isinstance(codecs, list) or not codecs or not all(_valid_v3_codec(codec) for codec in codecs):
         return False
     if "dimension_names" in doc:
         names = doc["dimension_names"]

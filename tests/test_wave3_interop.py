@@ -1105,6 +1105,115 @@ def test_napari_ome_tiff_rejects_unrepresentable_label_ids(tmp_path, dtype, ids)
     assert not path.exists()
 
 
+@pytest.mark.parametrize(("labels", "metadata", "error"), [
+    (np.array([[0, 2**32]], dtype=np.uint64), {}, "32-bit OME-TIFF"),
+    (np.zeros((2, 3), dtype=np.uint16), {"scale": (1, 0)}, "Label scale"),
+    (np.zeros((2, 3), dtype=np.uint16), {"metadata": {"unit": 3}}, "unit"),
+    (np.zeros((0, 3), dtype=np.int32), {}, "nonempty"),
+])
+def test_napari_invalid_tiff_labels_preserve_existing_image(tmp_path, labels, metadata, error):
+    path = tmp_path / "existing.ome.tif"
+    tifffile.imwrite(path, np.full((3, 4), 42, dtype=np.uint8), ome=True, photometric="minisblack")
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match=error):
+        napari_npe2.write_multiple(path, [
+            (np.zeros((3, 4), dtype=np.uint8), {}, "image"),
+            (labels, metadata, "labels"),
+        ])
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("extension", [".ome.tif", ".ome.zarr"])
+@pytest.mark.parametrize("invalid", [np.zeros((2, 3), dtype=np.float32), np.zeros(3, dtype=np.uint8)])
+def test_napari_invalid_last_layer_creates_no_outputs(tmp_path, extension, invalid):
+    with pytest.raises(ValueError):
+        napari_npe2.write_multiple(tmp_path / f"pair{extension}", [
+            (np.zeros((2, 3), dtype=np.uint8), {}, "image"),
+            (np.ones((2, 3), dtype=np.uint8), {"name": "first"}, "labels"),
+            (invalid, {"name": "last"}, "labels"),
+        ])
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("extension", [".ome.tif", ".ome.zarr"])
+def test_napari_invalid_later_destination_leaves_first_image_unwritten(tmp_path, extension):
+    blocked = tmp_path / f"pair_second{extension}"
+    blocked.mkdir()
+    (blocked / "notes.txt").write_bytes(b"keep")
+    with pytest.raises(ValueError):
+        napari_npe2.write_multiple(tmp_path / f"pair{extension}", [
+            (np.ones((2, 3), dtype=np.uint8), {"name": "first"}, "image"),
+            (np.ones((4, 5), dtype=np.uint8), {"name": "second"}, "image"),
+        ])
+    assert list(tmp_path.iterdir()) == [blocked]
+    assert (blocked / "notes.txt").read_bytes() == b"keep"
+
+
+def test_napari_tiff_labels_cannot_overwrite_an_image_with_the_same_sanitized_name(tmp_path):
+    cells = np.arange(12, dtype=np.uint16).reshape(3, 4)
+    other = np.full((5, 6), 42, dtype=np.uint8)
+    labels = np.array([[2147483648, 2147483649]], dtype=np.uint32)
+    outputs = napari_npe2.write_multiple(tmp_path / "foo.ome.tif", [
+        (cells, {"name": "Cell 1"}, "image"),
+        (other, {"name": "other"}, "image"),
+        (labels, {"name": "Cell_1"}, "labels"),
+    ])
+    assert [pathlib.Path(p).name for p in outputs] == [
+        "foo_Cell_1.ome.tif", "foo_other.ome.tif", "foo_Cell_1_2.ome.tif",
+    ]
+    for path, expected in zip(outputs, (cells, other, labels), strict=True):
+        assert pathlib.Path(path).is_file()
+        restored = tifffile.imread(path)
+        assert restored.dtype == expected.dtype
+        np.testing.assert_array_equal(restored, expected)
+
+
+@pytest.mark.parametrize("extension", [".ome.tiff", ".ome.zarr"])
+def test_napari_image_sidecars_reserve_case_insensitive_names(tmp_path, extension):
+    arrays = [np.full((i, 5), i, dtype=np.uint8) for i in (2, 3, 4)]
+    outputs = napari_npe2.write_multiple(tmp_path / f"pair{extension}", [
+        (arrays[0], {"name": "Cell 1"}, "image"),
+        (arrays[1], {"name": "Cell_1_2"}, "image"),
+        (arrays[2], {"name": "cell_1"}, "image"),
+    ])
+    assert [pathlib.Path(p).name for p in outputs] == [
+        f"pair_Cell_1{extension}", f"pair_Cell_1_2{extension}", f"pair_cell_1_3{extension}",
+    ]
+    for path, expected in zip(outputs, arrays, strict=True):
+        np.testing.assert_array_equal(api.to_numpy(api.open_image(path)), expected)
+
+
+def test_napari_zarr_label_groups_reserve_case_insensitive_names(tmp_path):
+    path = tmp_path / "pair.ome.zarr"
+    first = np.array([[2**32]], dtype=np.uint64)
+    second = np.array([[2**32 + 1]], dtype=np.uint64)
+    assert napari_npe2.write_multiple(path, [
+        (first, {"name": "Cell 1"}, "labels"),
+        (second, {"name": "cell_1"}, "labels"),
+    ]) == [str(path)]
+    for name, expected in (("Cell_1", first), ("cell_1_2", second)):
+        restored, _ = api.open_ome_zarr_labels(path, name=name)
+        np.testing.assert_array_equal(restored, expected)
+
+
+def test_napari_split_zarr_images_report_the_separate_label_store_once(tmp_path):
+    path = tmp_path / "pair.ome.zarr"
+    labels = np.array([[0, 2**32]], dtype=np.uint64)
+    outputs = napari_npe2.write_multiple(path, [
+        (np.ones((2, 3), dtype=np.uint8), {"name": "cells"}, "image"),
+        (np.ones((4, 5), dtype=np.uint8), {"name": "other"}, "image"),
+        (labels, {"name": "cells"}, "labels"),
+        (labels, {"name": "other"}, "labels"),
+    ])
+    assert [pathlib.Path(p).name for p in outputs] == [
+        "pair_cells.ome.zarr", "pair_other.ome.zarr", "pair.ome.zarr",
+    ]
+    for name in ("cells", "other"):
+        restored, _ = api.open_ome_zarr_labels(path, name=name)
+        np.testing.assert_array_equal(restored, labels)
+
+
 def test_napari_ome_tiff_label_sidecars_preserve_ids_and_spatial_scale(tmp_path):
     path = tmp_path / "pair.ome.tif"
     labels = np.array([[[2147483648, 2147483649]], [[1, 0]]], dtype=np.uint32)
@@ -1115,7 +1224,7 @@ def test_napari_ome_tiff_label_sidecars_preserve_ids_and_spatial_scale(tmp_path)
         [
             (np.zeros((1, 2), dtype=np.uint8), {}, "image"),
             (labels, cells, "labels"),
-            (signed, {"name": "edges", "scale": (5, 3), "unit": "nm"}, "labels"),
+            (signed, {"name": "edges", "scale": iter((5, 3)), "unit": "nm"}, "labels"),
         ],
     )
     assert outputs == [
