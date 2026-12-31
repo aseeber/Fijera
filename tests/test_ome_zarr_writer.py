@@ -858,6 +858,26 @@ _V3_ARRAY = {
 }
 
 
+def _sharding_codec(**overrides):
+    return {
+        "name": "sharding_indexed",
+        "configuration": {
+            "chunk_shape": [1],
+            "codecs": [{"name": "bytes", "configuration": {"endian": "big"}}],
+            "index_codecs": [{"name": "bytes"}, {"name": "crc32c"}],
+            "index_location": "start",
+            **overrides,
+        },
+    }
+
+
+def _nested_sharding_codec(levels):
+    codec = {"name": "bytes"}
+    for _ in range(levels):
+        codec = _sharding_codec(codecs=[codec])
+    return codec
+
+
 @pytest.mark.parametrize(("marker", "doc"), [
     (".zgroup", {"zarr_format": 2.0}),
     (".zgroup", {"zarr_format": 2, "shape": [1]}),
@@ -879,6 +899,9 @@ _V3_ARRAY = {
     (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1, False]}),
     (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": 123}),
     (".zarray", {**_V2_ARRAY, "dtype": "|S4", "fill_value": "not base64!"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S2", "fill_value": "AA=="}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|V1", "fill_value": "AP8="}),
+    (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": "AA=="}),
     (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": {"notes": "keep"}}),
     (".zarray", {**_V2_ARRAY, "order": 17}),
     (".zarray", {**_V2_ARRAY, "compressor": {"id": ""}}),
@@ -920,6 +943,26 @@ _V3_ARRAY = {
     ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "configuration": "not-a-dict"}]}),
     ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes"}, {"name": "gzip", "configuration": None}]}),
     ("zarr.json", {**_V3_ARRAY, "codecs": [{"name": "bytes", "notes": "keep"}]}),
+    *(("zarr.json", {**_V3_ARRAY, "codecs": [codec]}) for codec in [
+        {"name": "bytes", "configuration": {"endian": "banana"}},
+        {"name": "bytes", "configuration": {"extra": True}},
+        _sharding_codec(codecs=[{"name": "bytes", "configuration": "not-a-dict"}]),
+        _sharding_codec(index_codecs=[{"name": "sharding_indexed", "configuration": "not-a-dict"}]),
+        _sharding_codec(codecs=[_sharding_codec(index_codecs=[{"name": "bytes"}, {}])]),
+        _nested_sharding_codec(9),
+        _sharding_codec(chunk_shape=[True]),
+        _sharding_codec(chunk_shape=[0]),
+        _sharding_codec(codecs=[]),
+        _sharding_codec(index_codecs=[]),
+        _sharding_codec(index_location="middle"),
+        _sharding_codec(index_codecs=[{"name": "transpose", "configuration": {"order": [0, 0]}}]),
+        {"name": "transpose", "configuration": {"order": [False]}},
+        {"name": "gzip", "configuration": {"level": True}},
+        {"name": "zstd", "configuration": {"level": 1.5}},
+        {"name": "blosc", "configuration": {"cname": 0}},
+        {"name": "blosc", "configuration": {"clevel": False}},
+        {"name": "blosc", "configuration": {"shuffle": "random"}},
+    ]),
     ("zarr.json", {**_V3_ARRAY, "dimension_names": ["x", "y"]}),
     ("zarr.json", {**_V3_ARRAY, "dimension_names": [1]}),
     ("zarr.json", {**_V3_ARRAY, "attributes": None}),
@@ -943,11 +986,14 @@ def test_malformed_zarr_root_preserves_destination(tmp_path, marker, doc):
     (".zarray", {**_V2_ARRAY, "dtype": "<f8", "fill_value": "Infinity"}),
     (".zarray", {**_V2_ARRAY, "dtype": "<c8", "fill_value": [1.5, "NaN"]}),
     (".zarray", {**_V2_ARRAY, "dtype": "<U4", "fill_value": "text"}),
+    (".zarray", {**_V2_ARRAY, "dtype": "|S2", "fill_value": "AP8="}),
     (".zarray", {**_V2_ARRAY, "dtype": "|V2", "fill_value": "AP8="}),
     (".zarray", {**_V2_ARRAY, "dtype": [["a", "<u2"]], "fill_value": "AP8="}),
     (".zarray", {**_V2_ARRAY, "dtype": [["x", "<u2"], ["y", ">f4"]], "fill_value": None,
                  "order": "F", "compressor": {"id": "zlib"}, "filters": [{"id": "shuffle"}]}),
     ("zarr.json", _V3_ARRAY),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [_sharding_codec()]}),
+    ("zarr.json", {**_V3_ARRAY, "codecs": [_nested_sharding_codec(8)]}),
     ("zarr.json", {**_V3_ARRAY, "data_type": {"name": "custom"}, "dimension_names": [None]}),
     ("zarr.json", {**_V3_ARRAY, "data_type": "bool", "fill_value": True}),
     ("zarr.json", {**_V3_ARRAY, "data_type": "uint64", "fill_value": 2**64 - 1}),

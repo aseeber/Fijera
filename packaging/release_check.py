@@ -483,15 +483,67 @@ def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
     return list(build_onefolder.check_prerequisites(require_pyinstaller=False))
 
 
-def _workflow_fields(block: str) -> dict[str, str]:
-    """Read one level of the workflow's two-space mappings, retaining nested blocks."""
+_WORKFLOW_QUOTED = r"""(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")"""
+
+
+def _workflow_flow_fields(block: str) -> dict[str, str]:
+    """Read a flow mapping, retaining nested collections for the next level."""
+    try:
+        mapping = json.loads(block)
+    except json.JSONDecodeError:
+        pass
+    else:
+        return {
+            key: value if isinstance(value, str) else json.dumps(value)
+            for key, value in mapping.items()
+        }
+
+    # YAML also allows bare keys and single quotes. Skip quoted scalars whole,
+    # and split only at commas outside nested mappings and sequences.
+    body = block[1:-1] + ","
     fields = {}
-    for match in re.finditer(r"""(?m)^(['"]?)([\w-]+)\1 *: *(.*)((?:\n  .*)*)""", block):
-        _, key, value, children = match.groups()
-        if children:
-            fields[key] = children.replace("\n  ", "\n").lstrip("\n")
-        else:
+    start = depth = 0
+    for token in re.finditer(_WORKFLOW_QUOTED + r"|[][{},]", body):
+        if token[0] in "[{":
+            depth += 1
+        elif token[0] in "]}":
+            depth -= 1
+        elif token[0] == "," and depth == 0:
+            key, separator, value = body[start:token.start()].partition(":")
+            if separator:
+                fields[key.strip().strip("\"'")] = value.strip().strip("\"'")
+            start = token.end()
+    return fields
+
+
+def _workflow_fields(block: str) -> dict[str, str]:
+    """Read one mapping level, preserving relative indentation in nested blocks."""
+    trimmed = block.strip()
+    if trimmed.startswith("{") and trimmed.endswith("}"):
+        return _workflow_flow_fields(trimmed)
+
+    lines = [line for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    if not lines:
+        return {}
+    indent = len(lines[0]) - len(lines[0].lstrip(" "))
+    child_prefix = " " * (indent + 1)
+    fields = {}
+    i = 0
+    while i < len(lines):
+        match = re.fullmatch(r"""(['"]?)([\w-]+)\1 *: *(.*)""", lines[i][indent:])
+        i += 1
+        if not match:
+            continue
+        _, key, value = match.groups()
+        first = i
+        while i < len(lines) and lines[i].startswith(child_prefix):
+            i += 1
+        if i == first:
             fields[key] = value.strip().strip("\"'")
+        else:
+            child_indent = len(lines[first]) - len(lines[first].lstrip(" "))
+            children = "\n".join(line[child_indent:] for line in lines[first:i])
+            fields[key] = value + "\n" + children if value.startswith("{") else children
     return fields
 
 
@@ -789,8 +841,9 @@ def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[st
     if "\t" in text:
         errors.append(f"{rel} contains tab indentation")
 
-    lines = (re.sub(r" +#.*$", "", line).rstrip() for line in text.splitlines())
-    workflow = _workflow_fields("\n".join(line for line in lines if line and not line.startswith("#")))
+    # Keep literal hashes in quoted values, including inline env mappings.
+    lines = (re.sub(rf"({_WORKFLOW_QUOTED})| +#.*", r"\1", line).rstrip() for line in text.splitlines())
+    workflow = _workflow_fields("\n".join(lines))
     workflow_env = _workflow_fields(workflow.get("env", ""))
     jobs = _workflow_fields(workflow.get("jobs", ""))
     for name in _RELEASE_NEEDS:

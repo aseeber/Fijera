@@ -203,6 +203,21 @@ def _sidecar_zarr_path(base_path: pathlib.Path, suffix_name: str) -> pathlib.Pat
     return base_path.with_name(f"{base_path.stem}_{suffix_name}.ome.zarr")
 
 
+def _prepare_image(data: Any, metadata: dict[str, Any]) -> Any:
+    """Reject empty source arrays and empty converted images before planning writes."""
+    import numpy as np
+
+    from fijera import api as fijera_api
+
+    arr = np.asarray(data)
+    if not arr.size or 0 in arr.shape:
+        raise ValueError(f"Image layers require a nonempty array, got shape {arr.shape}")
+    imp = fijera_api.from_napari_layer(arr, metadata, layer_type="image")
+    if imp.width <= 0 or imp.height <= 0 or imp.stack_size() <= 0:
+        raise ValueError(f"Image layer {imp.title!r} must have nonempty planes and stack")
+    return imp
+
+
 def write_single_image(
     path: str | os.PathLike[str],
     data: Any,
@@ -217,7 +232,7 @@ def write_single_image(
     from fijera import api as fijera_api
 
     meta_map = dict(meta) if isinstance(meta, Mapping) else {}
-    imp = fijera_api.from_napari_layer(data, meta_map, layer_type="image")
+    imp = _prepare_image(data, meta_map)
     if fmt == "zarr":
         out = fijera_api.save_ome_zarr(imp, path_str)
     else:
@@ -348,7 +363,7 @@ def write_multiple(
         ltype = str(layer_type).lower()
         meta_map = dict(layer_meta) if isinstance(layer_meta, Mapping) else {}
         if ltype == "image":
-            image_layers.append(fijera_api.from_napari_layer(layer_data, meta_map, layer_type="image"))
+            image_layers.append(_prepare_image(layer_data, meta_map))
         elif ltype == "labels":
             label_layers.append((_prepare_labels(layer_data, meta_map, fmt), meta_map))
         else:
