@@ -20,11 +20,12 @@ pip install "fijera[all]"          # gui + fast (scipy + codecs) + formats toget
 ```
 
 Local OME-NGFF / OME-Zarr reading and writing (v0.4 / Zarr v2 and v0.5 / Zarr v3) are
-**built into the base install**. Reading Zstd-compressed chunks requires a Zstd
-backend such as `zstandard` or `imagecodecs` on Python versions without
-standard-library Zstd. For remote Zarr URLs, install `zarr` (included in
-`fijera[formats]`) and `fsspec`, plus the driver for your cloud provider (`s3fs`
-for S3 or `gcsfs` for Google Cloud Storage).
+**built into the base install**. Fijera also tries its built-in pure-Python
+reader first for HTTP(S) OME-Zarr stores. Reading Zstd-compressed chunks requires
+a Zstd backend such as `zstandard` or `imagecodecs` on Python versions without
+standard-library Zstd. The fallback for remote stores that need extra codecs
+uses `zarr` (included in `fijera[formats]`) and `fsspec`. Cloud URLs also use that
+fallback and require a driver (`s3fs` for `s3://` or `gcsfs` for `gs://`).
 
 To install directly from GitHub before a PyPI publish:
 

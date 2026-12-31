@@ -86,6 +86,26 @@ def test_missing_backend_reports_needs_extra(monkeypatch):
     assert "'pylibCZIrw' or 'czifile'" in c["message"]
 
 
+@pytest.mark.parametrize(
+    ("macro", "extras"),
+    [
+        ('open("foo.h5");', "science"),
+        ('open("foo.nd2");', "formats"),
+        ('open("foo.h5"); open("foo.ims"); open("foo.nd2");', "formats,science"),
+        ('open("foo.vsi");', ""),
+    ],
+)
+def test_doctor_footer_recommends_only_needed_reader_extras(monkeypatch, macro, extras):
+    monkeypatch.setattr(doctor, "_backend_available", lambda ext, module: False)
+    report = doctor.check_macro_text(macro)
+    footer = doctor.format_doctor_text(report).splitlines()[-1]
+    if extras:
+        assert footer.count("pip install") == 1
+        assert footer.endswith(f'pip install "fijera[{extras}]"')
+    else:
+        assert "pip install" not in footer
+
+
 def test_present_backend_reports_supported(monkeypatch):
     seen = []
 

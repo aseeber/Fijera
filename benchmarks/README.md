@@ -479,8 +479,9 @@ The frozen Wave 45 snapshot (2026-12-15, SHA `0d7ef38d`, `v0.5.0`) recorded the 
 local-Fiji headline, and the `v0.6.0` freeze re-measured it unchanged. The local-Fiji raw
 report contained 240 rows, with **153 exact matches** and zero close
 matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63%)**
-(Wave 37 recorded 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117). The 154 exact matches represent **154/181** of the non-extension ceiling
-and **154/240** of the full corpus. The seven comparable divergences have documented
+(Wave 37 recorded 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
+The 153 exact matches represent **153/181** of the non-extension ceiling
+and **153/240** of the full corpus. The seven comparable divergences have documented
 upstream, JDK, or headless causes.
 
 | Raw classification | Rows | Contract outcome |
