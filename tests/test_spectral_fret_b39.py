@@ -593,3 +593,16 @@ def test_fit_param_stderr_degenerate_inputs() -> None:
     }
     if res_bi.covariance is not None:
         assert res_bi.covariance.shape == (5, 5)
+
+
+def test_nnls_active_set_resolves_huge_irreducible_residual_tie() -> None:
+    """Exact residual-difference comparison beats SSE ties with huge negative channel."""
+    from pyfiji.ext.spectral import _solve_nnls_fista
+
+    m = np.array([[0.36, 0.35, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    y = np.array([[1.0], [0.0], [-1e9]], dtype=np.float64)
+    x = _solve_nnls_fista(m, y, n_iter=200)
+    assert x.shape == (3, 1)
+    assert x[0, 0] == pytest.approx(1.0 / 0.36, rel=1e-12)
+    assert x[1, 0] == 0.0
+    assert x[2, 0] == 0.0

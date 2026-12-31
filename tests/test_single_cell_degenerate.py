@@ -298,3 +298,15 @@ def test_analytical_colocalization_and_3d_cuboid_and_neighbors():
     r3 = single_cell.measure_objects(imp3, lbl3)
     assert r3[0]["volume"] == pytest.approx(24.0)
     assert r3[0]["surface_area"] == pytest.approx(52.0)
+
+
+def test_per_label_icq_zero_deviation_midpoint_not_counted_positive() -> None:
+    """Identical [0, 0.1, 0.2] ramps have analytical ICQ = 1/6, not 0.5."""
+    ramp = np.array([[0.0, 0.1, 0.2]], dtype=np.float64)
+    labels = np.ones((1, 3), dtype=np.int32)
+    row = single_cell.colocalize_by_label(ramp, ramp, labels)[0]
+    assert row["pearson_r"] == pytest.approx(1.0, abs=1e-12)
+    assert row["li_icq"] == pytest.approx(1.0 / 6.0, abs=1e-12)
+    # Offset by 1e9 must preserve exact ICQ too.
+    row_off = single_cell.colocalize_by_label(ramp + 1e9, ramp + 1e9, labels)[0]
+    assert row_off["li_icq"] == pytest.approx(1.0 / 6.0, abs=1e-12)

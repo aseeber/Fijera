@@ -374,8 +374,22 @@ def _detect_frame_spots(
     sp_weights = axis_spacing if axis_spacing is not None else tuple(1.0 for _ in range(arr.ndim))
     use_grid = min_sep > 0.0 and len(candidates) > 64 and math.isfinite(min_sep)
     grid: dict[tuple[int, ...], list[tuple[float, ...]]] = {}
-    inv_cell = (1.0 / float(min_sep)) if use_grid else 0.0
     ndim = arr.ndim
+    if use_grid:
+        origins = tuple(min(c[1][d] for c in candidates) for d in range(ndim))
+        max_scaled = max(
+            abs(float(sp_weights[d]) * (c[1][d] - origins[d]))
+            for c in candidates
+            for d in range(ndim)
+        )
+        # Pad cell size strictly above min_sep + ULP slack so two points with
+        # exact scaled distance < min_sep can never hash more than 1 cell apart.
+        cell_size = (
+            float(min_sep) + 8.0 * math.ulp(max(max_scaled, float(min_sep)))
+        ) * (1.0 + 1e-12)
+    else:
+        origins = tuple(0.0 for _ in range(ndim))
+        cell_size = 1.0
     nbr_offsets_2d: tuple[tuple[int, int], ...] = (
         (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, -1), (1, 0), (1, 1),
     )
@@ -399,10 +413,8 @@ def _detect_frame_spots(
             if use_grid:
                 if ndim == 2:
                     wy, wx = float(sp_weights[0]), float(sp_weights[1])
-                    sy_p = wy * refined[0]
-                    sx_p = wx * refined[1]
-                    cy = int(math.floor(sy_p * inv_cell))
-                    cx = int(math.floor(sx_p * inv_cell))
+                    cy = int(math.floor((wy * (refined[0] - origins[0])) / cell_size))
+                    cx = int(math.floor((wx * (refined[1] - origins[1])) / cell_size))
                     for dy_o, dx_o in nbr_offsets_2d:
                         bucket = grid.get((cy + dy_o, cx + dx_o))
                         if bucket is None:
@@ -415,12 +427,9 @@ def _detect_frame_spots(
                             break
                 else:
                     wz, wy, wx = float(sp_weights[0]), float(sp_weights[1]), float(sp_weights[2])
-                    sz_p = wz * refined[0]
-                    sy_p = wy * refined[1]
-                    sx_p = wx * refined[2]
-                    cz = int(math.floor(sz_p * inv_cell))
-                    cy = int(math.floor(sy_p * inv_cell))
-                    cx = int(math.floor(sx_p * inv_cell))
+                    cz = int(math.floor((wz * (refined[0] - origins[0])) / cell_size))
+                    cy = int(math.floor((wy * (refined[1] - origins[1])) / cell_size))
+                    cx = int(math.floor((wx * (refined[2] - origins[2])) / cell_size))
                     for dz_o, dy_o, dx_o in nbr_offsets_3d:
                         bucket = grid.get((cz + dz_o, cy + dy_o, cx + dx_o))
                         if bucket is None:
@@ -443,14 +452,14 @@ def _detect_frame_spots(
         if use_grid:
             if ndim == 2:
                 key_cell: tuple[int, ...] = (
-                    int(math.floor(float(sp_weights[0]) * refined[0] * inv_cell)),
-                    int(math.floor(float(sp_weights[1]) * refined[1] * inv_cell)),
+                    int(math.floor((float(sp_weights[0]) * (refined[0] - origins[0])) / cell_size)),
+                    int(math.floor((float(sp_weights[1]) * (refined[1] - origins[1])) / cell_size)),
                 )
             else:
                 key_cell = (
-                    int(math.floor(float(sp_weights[0]) * refined[0] * inv_cell)),
-                    int(math.floor(float(sp_weights[1]) * refined[1] * inv_cell)),
-                    int(math.floor(float(sp_weights[2]) * refined[2] * inv_cell)),
+                    int(math.floor((float(sp_weights[0]) * (refined[0] - origins[0])) / cell_size)),
+                    int(math.floor((float(sp_weights[1]) * (refined[1] - origins[1])) / cell_size)),
+                    int(math.floor((float(sp_weights[2]) * (refined[2] - origins[2])) / cell_size)),
                 )
             grid.setdefault(key_cell, []).append(refined)
         intensity = _interpolate_intensity(arr, refined)

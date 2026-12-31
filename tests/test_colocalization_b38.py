@@ -374,3 +374,15 @@ def test_validation_errors():
     with pytest.raises(TypeError, match="Roi"):
         colocalize(a, a, roi="not_a_roi")  # type: ignore[arg-type]
     assert colocalization.__all__ is not None
+
+
+def test_costes_threshold_large_offset_exact_zero_covariance():
+    """Large additive offset B=1e9 must not turn exact zero background covariance positive."""
+    b = 1e9
+    ch1 = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 100, 150], dtype=np.float64) + b
+    ch2 = np.array([0, 0, 0, 0, 1, 1, 0, 0, 1, 100, 150], dtype=np.float64) + b
+    t1, t2, slope, _ = costes_threshold(ch1, ch2)
+    assert slope == pytest.approx(1.0, rel=1e-9)
+    assert b + 1.0 <= t1 <= b + 100.0
+    assert b + 1.0 <= t2 <= b + 100.0
+    assert li_icq(np.array([0.0, 0.1, 0.2]), np.array([0.0, 0.1, 0.2])) == pytest.approx(1.0 / 6.0)

@@ -89,16 +89,26 @@ def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
     n = x.size
     if n < 2:
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    sxx = float(np.dot(dx, dx))
-    syy = float(np.dot(dy, dy))
+    x0 = x - float(np.min(x))
+    y0 = y - float(np.min(y))
+    if not np.any(x0 != 0.0) or not np.any(y0 != 0.0):
+        return 0.0
+    dx = x0 - float(np.mean(x0))
+    dy = y0 - float(np.mean(y0))
+    sx_d = float(np.sum(dx))
+    sy_d = float(np.sum(dy))
+    inv_n = 1.0 / float(n)
+    sxx = float(np.dot(dx, dx)) - sx_d * sx_d * inv_n
+    syy = float(np.dot(dy, dy)) - sy_d * sy_d * inv_n
     if sxx <= 0.0 or syy <= 0.0:
         return 0.0
-    denom = math.sqrt(sxx * syy)
+    denom = math.sqrt(sxx) * math.sqrt(syy)
     if denom <= 0.0 or not math.isfinite(denom):
         return 0.0
-    r = float(np.dot(dx, dy)) / denom
+    sxy = float(np.dot(dx, dy)) - sx_d * sy_d * inv_n
+    if abs(sxy) <= 32.0 * np.finfo(np.float64).eps * denom:
+        return 0.0
+    r = sxy / denom
     if not math.isfinite(r):
         return 0.0
     if r > 1.0:
@@ -184,11 +194,22 @@ def li_icq(
     n = x.size
     if n == 0:
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    if not np.any(dx != 0.0) or not np.any(dy != 0.0):
+    x_min = float(np.min(x))
+    y_min = float(np.min(y))
+    span_x = float(np.max(x)) - x_min
+    span_y = float(np.max(y)) - y_min
+    if span_x <= 0.0 or span_y <= 0.0:
         return 0.0
-    positive_pdm = int(np.count_nonzero((dx * dy) > 0.0))
+    x0 = x - x_min
+    y0 = y - y_min
+    dx = x0 - float(np.mean(x0))
+    dy = y0 - float(np.mean(y0))
+    tol_scale = max(64.0, float(n)) * np.finfo(np.float64).eps
+    tol_x = tol_scale * span_x
+    tol_y = tol_scale * span_y
+    positive_pdm = int(
+        np.count_nonzero(((dx * dy) > 0.0) & (np.abs(dx) > tol_x) & (np.abs(dy) > tol_y))
+    )
     return float(positive_pdm) / float(n) - 0.5
 
 
@@ -197,10 +218,16 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
 
     Returns `(slope, intercept, s_xx, s_yy, s_xy)`.
     """
-    mean_x = float(np.mean(x))
-    mean_y = float(np.mean(y))
-    dx = x - mean_x
-    dy = y - mean_y
+    x_off = float(np.min(x))
+    y_off = float(np.min(y))
+    x0 = x - x_off
+    y0 = y - y_off
+    m_x0 = float(np.mean(x0))
+    m_y0 = float(np.mean(y0))
+    mean_x = x_off + m_x0
+    mean_y = y_off + m_y0
+    dx = x0 - m_x0
+    dy = y0 - m_y0
     s_xx = float(np.dot(dx, dx))
     s_yy = float(np.dot(dy, dy))
     s_xy = float(np.dot(dx, dy))
@@ -308,10 +335,10 @@ def costes_threshold(
     # key <= t1 where key = min(x, (y - intercept) / slope). Maintain cumulative
     # centered sums for elements with key <= lo and shrink the active window (lo, hi].
     key = np.minimum(x, (y - intercept) / slope)
-    mx = float(np.mean(x))
-    my = float(np.mean(y))
-    xc = x - mx
-    yc = y - my
+    x_shifted = x - x_min
+    y_shifted = y - y_min
+    xc = x_shifted - float(np.mean(x_shifted))
+    yc = y_shifted - float(np.mean(y_shifted))
 
     lo_mask = key <= lo
     cnt_lo = int(np.count_nonzero(lo_mask))

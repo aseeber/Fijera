@@ -581,3 +581,31 @@ def test_results_table_csv_and_trackmate_xml_roundtrip(tmp_path: Path):
     filtered = model.find("FilteredTracks")
     assert filtered is not None
     assert [el.attrib["TRACK_ID"] for el in filtered.findall("TrackID")] == ["0", "1"]
+
+
+def test_nms_grid_does_not_miss_boundary_neighbors_with_fractional_spacing():
+    """Grid cell sizing must not split neighbors within min_sep across 2 cells (x=8,12 spacing=0.1)."""
+    # Build >64 peaks so the spatial-hash grid activates, including two spots at
+    # x=8 and x=12 (distance 0.4 at spacing=0.1) with min_sep = nextafter(0.4, +inf).
+    img = np.zeros((28, 220), dtype=np.float64)
+    img[4, 8] = 100.0
+    img[4, 12] = 90.0
+    for idx in range(70):
+        row = 10 + (idx // 35) * 6
+        col = 4 + (idx % 35) * 6
+        img[row, col] = 50.0
+    min_sep = math.nextafter(0.4, math.inf)
+    from pyfiji.ext.tracking import _detect_frame_spots
+
+    spots = _detect_frame_spots(
+        img,
+        frame=0,
+        radius=0.1,
+        threshold=1.0,
+        method="log",
+        min_sep=min_sep,
+        subpixel=False,
+        axis_spacing=(0.1, 0.1),
+    )
+    row4_xs = [s[3] for s in spots if abs(s[2] - 4.0) < 0.5]
+    assert row4_xs == [8.0]
