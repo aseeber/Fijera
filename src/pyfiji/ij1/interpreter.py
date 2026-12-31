@@ -1111,6 +1111,7 @@ class Interpreter:
         self.looseSyntax = False
         save_pc = self.pc
         while True:
+            self._enter_loop_body()
             self.do_statement()
             self.get_token()
             if self.token != mc.WHILE:

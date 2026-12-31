@@ -1048,6 +1048,19 @@ def test_pending_escape_counts_body_entries_independent_of_coordinates(monkeypat
     _assert_snapshots_equal(_snapshot_interp(jit), _snapshot_interp(ref))
 
 
+@pytest.mark.parametrize("disable_jit", [False, True])
+def test_pending_escape_cancels_interpreted_do_while(monkeypatch, disable_jit):
+    if disable_jit:
+        monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    it = Interpreter()
+    pgm = Tokenizer().tokenize("i = 0; do { i++; } while (i < 8200);")
+    IJ.set_escape_pressed()
+    with pytest.raises(MacroCanceled):
+        it.run_program(pgm)
+    assert it.get_variable2("i") == 8191
+    assert (it.loopDepth, it.inLoop) == (0, False)
+
+
 def test_escape_pressed_interrupts_infinite_jit_loops(monkeypatch):
     for loop_code in (
         "k = 0; while (true) { k++; }",
