@@ -1523,7 +1523,7 @@ def open_virtual_tiff(
         is_slide_or_lsm = is_lsm or is_svs or is_qpi
 
         if selected is not None or level_int != 0 or is_slide_or_lsm:
-            scenes, ome_images = readers._tiff_scenes_from_tif(tf)
+            scenes, selections = readers._tiff_scenes_from_tif(tf)
             if not scenes:
                 raise ValueError(f"{resolved.name}: TIFF contains no readable series or pages")
 
@@ -1592,9 +1592,7 @@ def open_virtual_tiff(
                 width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
                 proxy_series = type("_PosSeries", (), {"axes": lsm_pos_axes, "shape": lsm_pos_shape})()
                 n_c, n_z, n_t, page_indices = _series_page_layout(proxy_series, len(target_pages))
-                ome_root = None
-                ome_img_el = None
-                ome_pixels_el = None
+                selection = None
             else:
                 idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
                 scene_name = str(scenes[idx].get("name")) if scenes[idx].get("name") else None
@@ -1606,26 +1604,8 @@ def open_virtual_tiff(
                         f"(series {idx} has {max(1, len(levels))} level(s); pyramidal TIFF or OME-Zarr required)"
                     )
                 target_series = levels[level_int] if series is not None else None
-                ome_root = None
-                ome_img_el = None
-                ome_pixels_el = None
-                ome_ifds = None
-                if (
-                    idx < len(ome_images)
-                    and tf.ome_metadata
-                    and (not tf.series or len(ome_images) == len(tf.series))
-                ):
-                    ome_root = readers._safe_parse_xml(tf.ome_metadata)
-                    ome_img_el = ome_images[idx]
-                    ome_pixels_el = next((el for el in ome_img_el if readers._local_tag(el.tag) == "Pixels"), None)
-                    if level_int == 0 and ome_pixels_el is not None:
-                        ome_ifds = readers._ome_tiff_ifds(
-                            ome_pixels_el,
-                            len(tf.pages),
-                            packed_rgb=readers._ome_pixels_packed_rgb(tf, ome_pixels_el),
-                            root_uuid=ome_root.get("UUID"),
-                            file_name=resolved.name,
-                        )
+                selection = selections[idx] if selections else None
+                ome_ifds = selection.ifds if selection is not None and level_int == 0 else None
                 if ome_ifds is not None:
                     target_pages = [tf.pages[int(i)] for i in ome_ifds.ravel()]
                     n_t, n_z, n_c = ome_ifds.shape
@@ -1652,7 +1632,7 @@ def open_virtual_tiff(
             time_unit = None
             channel_names: list[str | None] | None = None
 
-            if ome_pixels_el is None:
+            if selection is None:
                 meta_page = None
                 if series is not None and getattr(series, "pages", None):
                     meta_page = next((pg for pg in series.pages if pg is not None), None)
@@ -1755,10 +1735,6 @@ def open_virtual_tiff(
                 readers._apply_channel_names(imp, channel_names)
             if scene_name:
                 imp.set_prop("Scene.Name", scene_name)
-            if ome_pixels_el is not None:
-                imp = readers._apply_ome_tiff_metadata(
-                    imp, ome_root, ome_img_el, ome_pixels_el, base_series=series if level_int else None
-                )
             imp.file_info = FileInfo(
                 directory=add_separator(str(resolved.parent)),
                 file_name=resolved.name,
@@ -1767,6 +1743,10 @@ def open_virtual_tiff(
                 height=height,
                 n_images=stack.get_size(),
             )
+            if selection is not None:
+                imp = readers._apply_ome_scene_metadata(
+                    imp, tf, selection, base_series=series if level_int else None
+                )
             if n_c > 1 and image_type != COLOR_RGB and not imp.composite:
                 from pyfiji.ij1 import composite_image
 
@@ -1780,26 +1760,12 @@ def open_virtual_tiff(
 
         # IFD 0 carries the file's OME-XML, but may be an unrelated thumbnail.
         # Select the first logical plane before deriving any image properties.
-        ome_xml = tf.ome_metadata
-        if not ome_xml and not tf.is_imagej:
-            description = pages[0].description
-            if isinstance(description, str) and "<" in description:
-                ome_xml = description
-        elements = readers._ome_tiff_elements(ome_xml)
-        ifds = (
-            readers._ome_tiff_ifds(
-                elements[2],
-                n_pages,
-                packed_rgb=readers._ome_pixels_packed_rgb(tf, elements[2]),
-                root_uuid=elements[0].get("UUID"),
-                file_name=resolved.name,
-            )
-            if elements is not None
-            else None
-        )
+        selection = readers.select_ome_tiff_pages(tf, resolved.name)
+        ifds = selection.ifds if selection is not None else None
         first_page = pages[int(ifds.flat[0])] if ifds is not None else pages[0]
-        first_page = getattr(first_page, "keyframe", first_page)
         header = opener.read_header(tf, first_page)
+        if selection is not None:
+            header.description = pages[0].description
         width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
 
         stack = TiffVirtualStack(
@@ -1889,8 +1855,8 @@ def open_virtual_tiff(
             imp.open_as_hyperstack = True
     elif stack._samples_per_page > 1:
         imp.set_dimensions(stack._samples_per_page, n_pages // stack._samples_per_page, 1)
-    if elements is not None:
-        imp = readers._apply_ome_tiff_metadata(imp, *elements)
+    if selection is not None:
+        imp = readers._apply_ome_tiff_metadata(imp, *selection.elements)
     if imp.slice_labels and len(imp.slice_labels) == stack.get_size():
         stack._slice_labels = list(imp.slice_labels)
 

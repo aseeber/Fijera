@@ -74,6 +74,7 @@ def test_install_and_uninstall_are_idempotent() -> None:
     with opener._REGISTRY_LOCK:
         assert opener._EXTRA_READERS.count(readers.open_extra) == 1
         assert opener._TIFF_POSTPROCESSORS.count(readers.enrich_ome_tiff) == 1
+        assert readers.enrich_ome_tiff.tiff_page_selector is readers.select_ome_tiff_pages
 
     readers.uninstall()
     with opener._REGISTRY_LOCK:
@@ -81,6 +82,16 @@ def test_install_and_uninstall_are_idempotent() -> None:
         assert readers.enrich_ome_tiff not in opener._TIFF_POSTPROCESSORS
     assert opener.unregister_extra_reader(readers.open_extra) is False
     assert opener.unregister_tiff_postprocessor(readers.enrich_ome_tiff) is False
+
+
+def test_unrelated_tiff_description_never_reaches_ome_parser(tmp_path, monkeypatch):
+    path = tmp_path / "ordinary.tif"
+    data = np.arange(2 * 8 * 9, dtype=np.uint16).reshape(2, 8, 9)
+    tifffile.imwrite(path, data, description="<Metadata/>", metadata=None)
+    monkeypatch.setattr(readers, "_safe_parse_xml", lambda *_: pytest.fail("unexpected XML parse"))
+    imp = opener.open_image(path, n=2)
+    np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), data[1])
+    assert imp.file_info.description == "<Metadata/>"
 
 
 def test_supported_extensions_catalogue() -> None:
