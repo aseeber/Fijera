@@ -20,6 +20,7 @@ import pathlib
 import subprocess
 import sys
 import types
+import xml.etree.ElementTree as ET
 from typing import Any
 
 import numpy as np
@@ -38,6 +39,7 @@ from pyfiji.ext import (
     single_cell,
     spatialdata_bridge,
     virtual_stack,
+    writers,
     zarr_writer,
 )
 from pyfiji.ext.smlm import Emitter
@@ -1083,6 +1085,70 @@ def test_npe2_manifest_schema_entry_point_and_command_resolution() -> None:
     assert all(w["command"] in cmd_ids for w in writers_cfg)
     writer_exts = {ext for w in writers_cfg for ext in w["filename_extensions"]}
     assert {".ome.tif", ".ome.zarr"} <= writer_exts
+
+
+@pytest.mark.parametrize(
+    "dtype, ids",
+    [
+        (np.int64, [0, 2**32]),
+        (np.int64, [-(2**31) - 1, 0]),
+        (np.int64, [-1, 2**31]),
+        (np.uint64, [0, 2**32]),
+        (np.uint64, [1, 2**64 - 1]),
+    ],
+)
+def test_napari_ome_tiff_rejects_unrepresentable_label_ids(tmp_path, dtype, ids):
+    path = tmp_path / "labels.ome.tiff"
+    labels = np.array([ids], dtype=dtype)
+    with pytest.raises(ValueError, match=r"OME-Zarr.*save_ome_zarr_labels"):
+        napari_npe2.write_multiple(path, [(labels, {}, "labels")])
+    assert not path.exists()
+
+
+def test_napari_ome_tiff_label_sidecars_preserve_ids_and_spatial_scale(tmp_path):
+    path = tmp_path / "pair.ome.tif"
+    labels = np.array([[[2147483648, 2147483649]], [[1, 0]]], dtype=np.uint32)
+    signed = np.array([[-10, 2147483647]], dtype=np.int32)
+    cells = {"name": "cells", "scale": (2, 0.5, 0.25), "metadata": {"unit": "um"}}
+    outputs = napari_npe2.write_multiple(
+        path,
+        [
+            (np.zeros((1, 2), dtype=np.uint8), {}, "image"),
+            (labels, cells, "labels"),
+            (signed, {"name": "edges", "scale": (5, 3), "unit": "nm"}, "labels"),
+        ],
+    )
+    assert outputs == [
+        str(path), str(tmp_path / "pair_cells.ome.tif"), str(tmp_path / "pair_edges.ome.tif")
+    ]
+    for target, expected, sizes, unit in (
+        (outputs[1], labels, {"X": 0.25, "Y": 0.5, "Z": 2}, "µm"),
+        (outputs[2], signed, {"X": 3, "Y": 5}, "nm"),
+    ):
+        with tifffile.TiffFile(target) as tif:
+            assert tif.is_ome
+            pixels = ET.fromstring(tif.ome_metadata).find(".//{*}Pixels")
+            assert pixels is not None
+            assert pixels.get("Type") == expected.dtype.name
+            for axis, step in sizes.items():
+                assert float(pixels.attrib[f"PhysicalSize{axis}"]) == step
+                assert pixels.get(f"PhysicalSize{axis}Unit") == unit
+            np.testing.assert_array_equal(tif.asarray(), expected)
+
+
+def test_ome_tiff_labels_keep_channel_scale_separate_from_z(tmp_path):
+    labels = np.arange(24, dtype=np.uint16).reshape(2, 3, 4)
+    path = writers.save_ome_tiff_labels(
+        labels, tmp_path / "channels.ome.tif", compression="deflate",
+        metadata={"axes": "CYX", "scale": (1, 0.5, 0.25), "unit": "µm", "pixel_depth": 2},
+    )
+    with tifffile.TiffFile(path) as tif:
+        pixels = ET.fromstring(tif.ome_metadata).find(".//{*}Pixels")
+        assert pixels is not None
+        assert pixels.get("SizeC") == "2"
+        assert pixels.get("SizeZ") == "1"
+        assert float(pixels.attrib["PhysicalSizeZ"]) == 2
+        np.testing.assert_array_equal(tif.asarray(), labels)
 
 
 def test_napari_npe2_get_reader_dispatch_and_live_roundtrips(tmp_path: pathlib.Path) -> None:

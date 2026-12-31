@@ -2925,7 +2925,9 @@ def _napari_to_image(
     fields = {**inner_meta, **meta}
     if arr.ndim == (4 if is_rgb else 3):
         dims = fields.get("dimensions")
-        if not is_rgb and ch_axis == 0:
+        # Compact RGB keeps C in the layer and uses the trailing S for color.
+        # Napari's channel_axis is unset, so use the same hint for transforms.
+        if ch_axis == 0 or axes_hint == "CYX":
             imp.set_dimensions(arr.shape[0], 1, 1)
         elif axes_hint.startswith("T") and len(axes_hint) == 3:
             imp.set_dimensions(1, 1, arr.shape[0])
@@ -2972,8 +2974,8 @@ def _napari_to_image(
         elif len(values) == 3:
             if ch_axis == 0:
                 axes = "CYX"
-            elif axes_hint == "TYX":
-                axes = "TYX"
+            elif axes_hint in ("CYX", "TYX"):
+                axes = axes_hint
             else:
                 axes = "ZYX"
         elif len(values) == 4:

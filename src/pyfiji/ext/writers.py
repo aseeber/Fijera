@@ -20,7 +20,7 @@ import pathlib
 import re
 import struct
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 import numpy as np
@@ -52,6 +52,7 @@ __all__ = [
     "save_nrrd",
     "save_numpy",
     "save_ome_tiff",
+    "save_ome_tiff_labels",
     "set_channel_display",
 ]
 
@@ -92,6 +93,7 @@ _OME_TIME_UNIT_ALIASES: dict[str, str] = {
 }
 
 _BIGTIFF_THRESHOLD_BYTES = 2 * 1024 * 1024 * 1024  # 2 GiB
+_OME_ORIGIN_NAMESPACE = "urn:fijera:pixel-origin"
 
 #: Session-sticky default compression choice for interactive `Save as OME-TIFF` dialogs.
 _default_compression: str = "Uncompressed"
@@ -164,7 +166,7 @@ def _extract_5d_planes(imp: ImagePlus) -> np.ndarray:
 def _prepare_ome_array(imp: ImagePlus) -> tuple[np.ndarray, str, str]:
     """Return `(array, axes, photometric)` ready for `tifffile.imwrite(..., ome=True)`."""
     arr5d = _extract_5d_planes(imp)
-    n_t, n_z, n_c, h, w = arr5d.shape
+    n_t, n_z, n_c, _h, _w = arr5d.shape
     is_rgb = imp.image_type == COLOR_RGB
 
     if is_rgb:
@@ -177,8 +179,8 @@ def _prepare_ome_array(imp: ImagePlus) -> tuple[np.ndarray, str, str]:
             return rgb5d[:, 0, 0], "TYXS", "rgb"
         if n_c == 1:
             return rgb5d[:, :, 0], "TZYXS", "rgb"
-        # Multi-channel RGB stack: flatten C into Z so each RGB frame keeps SamplesPerPixel=3.
-        return np.ascontiguousarray(rgb5d.reshape(n_t, n_z * n_c, h, w, 3)), "TZYXS", "rgb"
+        # Each logical channel has three interleaved samples in its own IFD.
+        return rgb5d, "TZCYXS", "rgb"
 
     if imp.image_type in (GRAY8, COLOR_256) and arr5d.dtype != np.uint8:
         arr5d = np.ascontiguousarray(arr5d, dtype=np.uint8)
@@ -199,7 +201,7 @@ def _resolve_channel_names(
     channel_names: Iterable[str | None] | None,
 ) -> list[str] | None:
     """Resolve channel names from explicit argument, `OME.ChannelNames` property, or labels."""
-    expected_count = 1 if imp.image_type == COLOR_RGB else max(1, int(imp.n_channels))
+    expected_count = max(1, int(imp.n_channels))
 
     if channel_names is not None:
         raw_list = list(channel_names)
@@ -469,6 +471,17 @@ def _build_ome_metadata(
             meta["TimeIncrement"] = frame_interval
             meta["TimeIncrementUnit"] = _normalize_time_unit(cal.time_unit)
 
+        # Pixel origins are index offsets, distinct from OME Plane stage positions.
+        if imp.image_type == COLOR_RGB and any((cal.x_origin, cal.y_origin, cal.z_origin)):
+            meta["MapAnnotation"] = {
+                "Namespace": _OME_ORIGIN_NAMESPACE,
+                "Value": {
+                    "x_origin": str(cal.x_origin),
+                    "y_origin": str(cal.y_origin),
+                    "z_origin": str(cal.z_origin),
+                },
+            }
+
     resolved_channels = _resolve_channel_names(imp, channel_names)
     channel_colors = _extract_channel_ome_colors(imp)
     if resolved_channels is not None or channel_colors is not None:
@@ -706,8 +719,8 @@ def _stream_ome_tiff(
             shape = (n_t, n_z, h, w, 3)
             axes = "TZYXS"
         else:
-            shape = (n_t, n_z * n_c, h, w, 3)
-            axes = "TZYXS"
+            shape = (n_t, n_z, n_c, h, w, 3)
+            axes = "TZCYXS"
         storedshape = (n_t * n_z * n_c, 1, 1, h, w, 3)
     else:
         photometric = "minisblack"
@@ -870,6 +883,88 @@ def save_ome_tiff(
             raise _missing_codecs_error(comp) from exc
         raise
 
+    return out_path
+
+
+def _ome_label_metadata(ndim: int, metadata: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Map Napari layer transforms and nested calibration to OME spatial axes."""
+    fields = dict(metadata or {})
+    inner = fields.get("metadata")
+    if isinstance(inner, Mapping):
+        fields = {**inner, **fields}
+    axes = {2: "YX", 3: "ZYX", 4: "TZYX", 5: "TZCYX"}[ndim]
+    hint = str(fields.get("axes", "")).upper()
+    if (
+        len(hint) == ndim and hint.endswith("YX")
+        and len(set(hint)) == ndim and set(hint) <= set("TZCYX")
+    ):
+        axes = hint
+    ome: dict[str, Any] = {"axes": axes}
+    if fields.get("name"):
+        ome["Name"] = str(fields["name"])
+
+    steps: dict[str, Any] = {}
+    if fields.get("scale") is not None:
+        scale = tuple(fields["scale"])
+        # A spatial-only scale omits time and logical channels.
+        spatial = "".join(axis for axis in axes if axis in "ZYX")
+        scale_axes = axes if len(scale) == ndim else spatial[-len(scale):]
+        if len(scale) < 2 or len(scale_axes) != len(scale):
+            raise ValueError(f"Label scale {scale!r} does not match axes {axes}")
+        steps = dict(zip(scale_axes, scale, strict=True))
+
+    for axis, key in (("X", "pixel_width"), ("Y", "pixel_height"), ("Z", "pixel_depth")):
+        unit = fields.get(f"{axis.lower()}_unit") or fields.get("unit")
+        size = steps.get(axis, fields.get(key))
+        if size is None and unit and axis in axes:
+            size = 1.0
+        if size is not None:
+            step = readers._parse_positive_float(size)
+            if step is None:
+                raise ValueError(f"Label scale for {axis} must be finite and positive")
+            ome[f"PhysicalSize{axis}"] = step
+            ome[f"PhysicalSize{axis}Unit"] = readers._normalize_unit(unit)
+    return ome
+
+
+def save_ome_tiff_labels(
+    labels: np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    metadata: Mapping[str, Any] | None = None,
+    compression: str | None = None,
+) -> pathlib.Path:
+    """Write integer labels directly, narrowing 64-bit IDs only when lossless in OME.
+
+    Accept Napari layer metadata including scale and unit. The default axes are
+    YX, ZYX, TZYX or TZCYX, unless the layer specifies its own axis order.
+    """
+    data = np.asarray(labels)
+    if data.dtype.kind not in "iu":
+        raise ValueError(f"OME-TIFF labels require an integer dtype, got {data.dtype}")
+    if not 2 <= data.ndim <= 5 or not data.size:
+        raise ValueError(f"OME-TIFF labels require a nonempty 2D to 5D array, got {data.shape}")
+
+    if data.dtype.itemsize > 4:
+        low, high = int(data.min()), int(data.max())
+        if low >= 0 and high <= np.iinfo(np.uint32).max:
+            data = data.astype(np.uint32)
+        elif low >= np.iinfo(np.int32).min and high <= np.iinfo(np.int32).max:
+            data = data.astype(np.int32)
+        else:
+            raise ValueError(
+                f"Label IDs [{low}, {high}] cannot be stored losslessly as 32-bit OME-TIFF "
+                "integers. Use OME-Zarr (save_ome_zarr_labels) to preserve the IDs."
+            )
+
+    ome = _ome_label_metadata(data.ndim, metadata)
+    comp = _normalize_compression(compression)
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tifffile.imwrite(
+        out_path, data, ome=True, photometric="minisblack", metadata=ome,
+        compression=comp, bigtiff=data.nbytes >= _BIGTIFF_THRESHOLD_BYTES,
+    )
     return out_path
 
 
