@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import textwrap
 import zipfile
 import zlib
 from typing import Any
@@ -43,20 +44,18 @@ CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
 RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
 
-REQUIRED_RELEASE_WORKFLOW_TOKENS = (
-    "windows-latest",
-    "ubuntu-latest",
-    "macos-latest",
-    "verify_wheel",
-    "build-accel-sdist",
-    "build-accel-wheels",
-    "cibuildwheel",
-    "verify_accel_wheel",
-    "publish-pypi-accel",
-    "fijera_accel",
-    "build_onefolder.py",
-    "SHA256SUMS",
-)
+_RELEASE_NEEDS = {
+    "verify": (),
+    "build-dist": ("verify",),
+    "build-accel-sdist": ("verify", "build-dist"),
+    "build-accel-wheels": ("verify", "build-dist"),
+    "build-onefolder": ("verify",),
+    "github-release": ("build-dist", "build-accel-sdist", "build-accel-wheels", "build-onefolder"),
+    "publish-pypi": ("github-release",),
+    "publish-pypi-accel": ("build-accel-sdist", "build-accel-wheels", "github-release"),
+}
+_RELEASE_OSES = ("ubuntu-latest", "macos-latest", "windows-latest")
+_ACCEL_ABIS = ("cp310", "cp311", "cp312", "cp313")
 
 REQUIRED_ACCEL_SDIST_FILES = (
     "pyproject.toml",
@@ -466,8 +465,160 @@ def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
     return list(build_onefolder.check_prerequisites(require_pyinstaller=False))
 
 
+def _workflow_fields(block: str) -> dict[str, str]:
+    """Read one level of the workflow's two-space mappings, retaining nested blocks."""
+    fields = {}
+    for match in re.finditer(r"(?m)^([\w-]+): *(.*)((?:\n  .*)*)", block):
+        key, value, children = match.groups()
+        if children:
+            fields[key] = children.replace("\n  ", "\n").lstrip("\n")
+        else:
+            fields[key] = value.strip().strip("\"'")
+    return fields
+
+
+def _workflow_items(value: str) -> set[str]:
+    """Read scalar, inline list, and block list forms of needs and matrix.os."""
+    if value.startswith("[") and value.endswith("]"):
+        items = value[1:-1].split(",")
+    else:
+        items = [line.removeprefix("- ") for line in value.splitlines()]
+    return {item.strip().strip("\"'") for item in items}
+
+
+def _checks_release_runs(step: dict[str, str]) -> bool:
+    """Check both workflows against the tag SHA in the same verification step."""
+    release_guard = (
+        "${{ startsWith(github.ref, 'refs/tags/v') && "
+        "!(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}"
+    )
+    if step.get("if") not in (None, release_guard):
+        return False
+    env = _workflow_fields(step.get("env", ""))
+    run = step.get("run", "")
+    return env.get("TAG_SHA") == "${{ github.sha }}" and all(part in run for part in (
+        "for workflow in ci.yml ij-conformance.yml; do",
+        'gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${TAG_SHA}',
+        'select(.event == "push" or .event == "workflow_dispatch")',
+        r'"\(.head_sha) \(.status) \(.conclusion)"',
+        'if [[ "$run" != "$TAG_SHA completed success" ]]; then',
+        "exit 1",
+    ))
+
+
+def _blocking_steps(block: str) -> list[dict[str, str]]:
+    """Only steps whose failures fail the job can establish a release gate."""
+    steps = []
+    for item in re.split(r"(?m)^- ", block)[1:]:
+        step = _workflow_fields(textwrap.dedent("  " + item))
+        if step.get("continue-on-error", "false") == "false":
+            steps.append(step)
+    return steps
+
+
+def _script_lines(script: str) -> str:
+    """Join shell continuations and keep command boundaries across nested blocks."""
+    script = re.sub(r" *\\\n *", " ", script)
+    return "\n" + "\n".join(line.strip() for line in script.splitlines()) + "\n"
+
+
+def _release_job_errors(name: str, block: str) -> list[str]:
+    """Check job configuration and executable steps separately from labels and comments."""
+    job = _workflow_fields(block)
+    permissions = _workflow_fields(job.get("permissions", ""))
+    steps = _blocking_steps(job.get("steps", ""))
+    scripts = [_script_lines(step["run"]) for step in steps if "run" in step and "if" not in step]
+    errors: list[str] = []
+
+    def require_commands(*required: str) -> None:
+        for command in required:
+            if not any(f"\n{command}\n" in script for script in scripts):
+                errors.append(f"missing command {command!r}")
+
+    if job.get("continue-on-error", "false") != "false":
+        errors.append("job must fail on errors")
+
+    needs = _workflow_items(job.get("needs", ""))
+    for dependency in _RELEASE_NEEDS[name]:
+        if dependency not in needs:
+            errors.append(f"missing needs entry {dependency}")
+
+    if name in ("build-accel-wheels", "build-onefolder"):
+        strategy = _workflow_fields(job.get("strategy", ""))
+        matrix = _workflow_fields(strategy.get("matrix", ""))
+        systems = _workflow_items(matrix.get("os", ""))
+        if matrix.get("exclude") not in (None, "[]"):
+            errors.append("cannot guarantee all three operating systems with matrix exclusions")
+        if job.get("runs-on") != "${{ matrix.os }}":
+            errors.append("expected runs-on to use matrix.os")
+        for system in _RELEASE_OSES:
+            if system not in systems:
+                errors.append(f"matrix.os missing {system}")
+
+    if name == "verify":
+        if permissions.get("actions") != "read":
+            errors.append("missing actions: read permission")
+        if not any(_checks_release_runs(step) for step in steps):
+            errors.append("missing same-commit push/dispatch success check for ci.yml and ij-conformance.yml")
+    elif name == "build-dist":
+        require_commands(
+            "python packaging/release_check.py --artifacts-only --wheel dist/fijera-*.whl --sdist dist/fijera-*.tar.gz",
+            "twine check dist/*",
+        )
+    elif name == "build-accel-sdist":
+        require_commands(
+            "python -m build --sdist packages/fijera-accel --outdir dist-accel-sdist",
+            "python packaging/release_check.py --artifacts-only --accel-sdist dist-accel-sdist/fijera_accel-*.tar.gz",
+            'venv/bin/python -m pip install --no-binary fijera-accel --no-cache-dir '
+            '"${GITHUB_WORKSPACE}"/dist-accel-sdist/fijera_accel-*.tar.gz',
+            'venv/bin/python -I -m pytest -q "${GITHUB_WORKSPACE}/tests/test_fijera_accel.py" -p no:cacheprovider',
+        )
+    elif name == "build-accel-wheels":
+        builder = next((
+            step for step in steps
+            if "if" not in step and step.get("uses", "").startswith("pypa/cibuildwheel@")
+        ), None)
+        if builder is None:
+            errors.append("missing pypa/cibuildwheel action")
+        else:
+            targets = _workflow_fields(builder.get("env", "")).get("CIBW_BUILD", "").split()
+            for abi in _ACCEL_ABIS:
+                if f"{abi}-*" not in targets:
+                    errors.append(f"CIBW_BUILD missing {abi}-*")
+        require_commands(
+            "for wheel in dist-accel-wheels/*.whl; do\n"
+            'python packaging/release_check.py --artifacts-only --accel-wheel "$wheel"\n'
+            "done",
+            'case "$RUNNER_OS/$RUNNER_ARCH" in',
+            "Linux/X64) platform='manylinux*_x86_64' ;;",
+            "macOS/ARM64) platform='macosx_*_arm64' ;;",
+            "macOS/X64) platform='macosx_*_x86_64' ;;",
+            "Windows/X64) platform='win_amd64' ;;",
+            f"for abi in {' '.join(_ACCEL_ABIS)}; do\n"
+            'if ! compgen -G "dist-accel-wheels/fijera_accel-*-${abi}-${abi}-${platform}.whl"; then',
+            "exit 1\nfi\ndone",
+        )
+    elif name == "build-onefolder":
+        require_commands(
+            "python packaging/build_onefolder.py",
+            "python packaging/release_check.py --artifacts-only --dist dist",
+            'manifest, = pathlib.Path("dist/fijera").rglob("LGPL-SOURCE-MANIFEST.txt")',
+        )
+        if not any("\nif archived != manifest.read_bytes():\nraise SystemExit(" in run for run in scripts):
+            errors.append("must fail if the archived LGPL source manifest differs")
+    elif name == "github-release":
+        require_commands("sha256sum -- * > SHA256SUMS.txt")
+    elif name in ("publish-pypi", "publish-pypi-accel"):
+        if permissions.get("id-token") != "write":
+            errors.append("missing id-token: write permission")
+        environment = name.removeprefix("publish-")
+        if job.get("environment") != environment:
+            errors.append(f"expected environment: {environment}")
+    return errors
+
+
 def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[str]:
-    """Verify `.github/workflows/release.yml` exists, uses LF endings, and covers 3-OS release steps."""
+    """Verify the release job graph, build matrices, artifact checks, and permissions."""
     path = RELEASE_WORKFLOW_PATH if workflow_path is None else pathlib.Path(workflow_path)
     try:
         rel = path.relative_to(REPO_ROOT).as_posix()
@@ -489,9 +640,14 @@ def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[st
     if "\t" in text:
         errors.append(f"{rel} contains tab indentation")
 
-    for token in REQUIRED_RELEASE_WORKFLOW_TOKENS:
-        if token not in text:
-            errors.append(f"{rel} missing required release pipeline token: {token}")
+    lines = (re.sub(r" +#.*$", "", line).rstrip() for line in text.splitlines())
+    workflow = _workflow_fields("\n".join(line for line in lines if line and not line.startswith("#")))
+    jobs = _workflow_fields(workflow.get("jobs", ""))
+    for name in _RELEASE_NEEDS:
+        if name not in jobs:
+            errors.append(f"{rel} missing release job {name}")
+            continue
+        errors.extend(f"{rel} {name}: {error}" for error in _release_job_errors(name, jobs[name]))
 
     return errors
 
@@ -860,7 +1016,7 @@ def run_release_checks(
         _record(
             "release workflow",
             wf_errs,
-            ".github/workflows/release.yml verified (LF, 3-OS, wheel, one-folder, SHA256SUMS)",
+            ".github/workflows/release.yml verified (CI, conformance, builds, checksums, publishing)",
         )
 
         import_errs = check_display_free_imports()

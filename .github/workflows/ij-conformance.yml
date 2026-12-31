@@ -83,9 +83,9 @@ jobs:
           fi
 
       - name: Run and assert the portable extended subset
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.full_sweep) }}
         shell: bash
         env:
+          FULL_SWEEP: ${{ github.event_name == 'workflow_dispatch' && inputs.full_sweep }}
           PORTABLE_MANIFEST: benchmarks/ij_portable.json
           PORTABLE_REPORT: ij-conformance-portable-rows.json
           PORTABLE_CONTRACT: ij-conformance-portable-contract.json
@@ -107,6 +107,8 @@ jobs:
           if len(expected) != want or len(set(expected)) != len(expected):
               raise SystemExit(f"Manifest lists {len(expected)} active extended IDs, expected {want}")
           classification = manifest["expected_classification"]
+          if classification != "MATCH_EXACT":
+              raise SystemExit("Portable specs must require MATCH_EXACT")
 
           report = json.loads(Path(os.environ["PORTABLE_REPORT"]).read_text(encoding="utf-8"))
           rows = report["rows"]
@@ -131,6 +133,20 @@ jobs:
           if violations != []:
               raise SystemExit(f"validate_result_report on the portable contract: {violations}")
           print(f"{len(rows)}/{len(expected)} portable specs {classification}; contract valid")
+
+          # The normal sweep enforces the core via --core-subset. Check all
+          # portable rows in the full run too, including the ten core specs.
+          if os.environ.get("FULL_SWEEP") == "true":
+              portable = set(manifest["core"] + expected)
+              if len(portable) != manifest["expected_counts"]["active_total"]:
+                  raise SystemExit("Inconsistent portable spec count")
+              sweep = json.loads(Path("ij-conformance-report.json").read_text(encoding="utf-8"))
+              results = [r for r in sweep["results"] if r["template_id"] in portable]
+              missing = portable - {r["template_id"] for r in results}
+              failures = {r["template_id"]: r["classification"] for r in results
+                          if r["classification"] != classification}
+              if missing or failures or len(results) != len(portable):
+                  raise SystemExit(f"Expected one MATCH_EXACT per portable spec in full sweep: {missing=}, {failures=}")
           PY
 
       - name: Assert the report is a valid contract v1.0 result report

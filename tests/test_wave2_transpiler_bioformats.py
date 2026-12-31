@@ -574,14 +574,15 @@ def test_rewrite_bioformats_dynamic_concatenation_variants() -> None:
         'run("Bio-Formats Importer", "autoscale open=[" + getDirectory("home") + f + "]");\n'
         'run("Bio-Formats Importer", opaqueOptionsVar);\n'
     )
-    rewritten, changes = doctor.rewrite_bioformats(src)
-    assert len(changes) == 6
+    rewritten, changes, skipped = doctor.rewrite_bioformats_detailed(src)
+    assert len(changes) == 5
+    assert [s["line"] for s in skipped] == [4, 7]
     assert all(c["dynamic"] is True for c in changes)
     lines = rewritten.splitlines()
     assert lines[0] == "open(dir + file);"
     assert lines[1] == 'open(dir + "/" + name + ".nd2");'
     assert lines[2] == "open(path);"
-    assert lines[3] == "open(dir + file);"
+    assert lines[3] == 'run("Bio-Formats Importer", "open=" + dir + file);'
     assert lines[4] == 'open("/data/" + stem + ".czi");'
     assert lines[5] == 'open(getDirectory("home") + f);'
     assert lines[6] == 'run("Bio-Formats Importer", opaqueOptionsVar);'

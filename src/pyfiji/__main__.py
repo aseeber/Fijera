@@ -69,6 +69,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 import time
 from collections.abc import Iterable
 from typing import Any
@@ -1031,6 +1032,24 @@ def _emit_cli_error(
     return int(exit_code)
 
 
+def _write_macro_rewrites(outputs: Iterable[tuple[pathlib.Path, str]]) -> None:
+    """Finish staging every file before replacing any destination."""
+    pending = []
+    with contextlib.ExitStack() as cleanup:
+        for target, text in outputs:
+            with tempfile.NamedTemporaryFile(
+                mode="w", dir=target.parent, encoding="utf-8", newline="\n", delete=False,
+            ) as stream:
+                staged = pathlib.Path(stream.name)
+                cleanup.callback(staged.unlink, missing_ok=True)
+                stream.write(text)
+            if os.name == "posix" and target.exists():
+                staged.chmod(target.stat().st_mode & 0o777)
+            pending.append((staged, target))
+        for staged, target in pending:
+            os.replace(staged, target)
+
+
 def _run_rewrite_bioformats_cli(args, *, prog: str) -> int:
     """Check every macro before opening any destination, including aliases of the input."""
     from pyfiji.ext import doctor as doctor_mod
@@ -1070,15 +1089,14 @@ def _run_rewrite_bioformats_cli(args, *, prog: str) -> int:
     ok = not errors and not has_skips
     if ok:
         try:
-            for item in rewrites:
-                if args.output is not None:
-                    out_p = pathlib.Path(args.output)
-                    out_p.parent.mkdir(parents=True, exist_ok=True)
-                elif args.in_place and item["changes"]:
-                    out_p = pathlib.Path(item["source"])
-                else:
-                    continue
-                out_p.write_text(item["text"], encoding="utf-8", newline="\n")
+            if args.output is not None:
+                out_p = pathlib.Path(args.output)
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                _write_macro_rewrites([(out_p, rewrites[0]["text"])])
+            elif args.in_place:
+                _write_macro_rewrites(
+                    (pathlib.Path(item["source"]), item["text"]) for item in rewrites if item["changes"]
+                )
         except OSError as exc:
             return _emit_cli_error(prog, str(exc), json_output=args.json, kind=type(exc).__name__)
 
