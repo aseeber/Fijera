@@ -11,12 +11,14 @@ import json
 import os
 import pathlib
 import subprocess
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
     background_subtracter as bs,
+    convolver,
     edm,
     float_processor,
     flood_filler as ff,
@@ -27,6 +29,7 @@ from pyfiji.ij1 import (
     particle_analyzer as pa,
     rank_filters as rf,
     results_table,
+    short_processor,
 )
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, Plane
 
@@ -37,6 +40,136 @@ def _bits_equal(a: np.ndarray, b: np.ndarray) -> bool:
     if a.dtype == np.float32:
         return bool(np.array_equal(a.view(np.uint32), b.view(np.uint32)))
     return bool(np.array_equal(a, b))
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("first", [np.uint16, int, float, np.int64])
+def test_short_display_full_range_cache_is_independent_of_bound_types(monkeypatch, first):
+    monkeypatch.setattr(short_processor, "_DISPLAY_LUT_CACHE", {})
+    ramp = np.arange(65536, dtype=np.uint16)
+    probe = np.array([0, 1, 127, 128, 256, 32768, 65535], dtype=np.uint16)
+    expected = np.minimum((ramp.astype(np.uint32) + 128) // 256, 255).astype(np.uint8)
+    lo, hi = first(0), first(65535)
+    # Exercise the small-image calculation before the ramp populates the shared LUT.
+    assert _bits_equal(short_processor.to_display(probe, lo, hi), expected[probe])
+    assert _bits_equal(short_processor.to_display(ramp, lo, hi), expected)
+    for scalar in (int, float, np.uint16, np.int64):
+        result = short_processor.to_display(probe, scalar(0), scalar(65535))
+        assert _bits_equal(result, expected[probe])
+
+
+def _assert_filter_backends(monkeypatch, accel, name, run, expected, *, native_calls=1):
+    """Check the fallback even without the optional extension, and verify actual dispatch."""
+    if accel is not None:
+        spy = Mock(wraps=getattr(accel, name))
+        monkeypatch.setattr(accel, name, spy)
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    assert _bits_equal(run(), expected)
+    if accel is not None:
+        spy.assert_not_called()
+        monkeypatch.delenv("FIJERA_NO_ACCEL")
+        assert _bits_equal(run(), expected)
+        assert spy.call_count == native_calls
+
+
+@pytest.mark.parametrize("shift_rows", [0, 1], ids=["in-place", "overlapping-rows"])
+def test_gaussian_lines_read_original_pixels_when_output_overlaps(monkeypatch, shift_rows):
+    # The shifted view overlaps the next 32-line tile as well as the current one.
+    lines = np.random.default_rng(7).normal(size=(35, 23)).astype(np.float32)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 23)
+    expected = np.empty_like(lines)
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    gb.convolve_lines(lines, expected, kernel, 0, 23, 0, 23)
+
+    def run():
+        buf = np.empty((len(lines) + shift_rows, 23), dtype=np.float32)
+        inp = buf[:len(lines)]
+        inp[:] = lines
+        out = buf[shift_rows:] if shift_rows else inp
+        gb.convolve_lines(inp, out, kernel, 0, 23, 0, 23)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+def test_gaussian_lines_round_float64_weights_and_running_sums_to_float32(monkeypatch):
+    lines = np.random.default_rng(23).normal(size=(4, 17)).astype(np.float32)
+    kernel = (np.array([0.4, 0.2, 0.1]), np.array([0.3, 0.1, 0.0]))
+
+    def run(weights=kernel):
+        out = np.empty_like(lines)
+        gb.convolve_lines(lines, out, weights, 0, 17, 0, 17)
+        return out
+
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    expected = run(tuple(k.astype(np.float32) for k in kernel))
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+def test_gaussian_lines_empty_batch_returns_before_dispatch(monkeypatch):
+    lines = np.empty((0, 17), dtype=np.float32)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 17)
+
+    def run():
+        out = np.empty_like(lines)
+        gb.convolve_lines(lines, out, kernel, 0, 17, 0, 17)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run,
+                            lines, native_calls=0)
+
+
+def test_gaussian_lines_narrow_left_roi_writes_through_first_part(monkeypatch):
+    lines = np.arange(34, dtype=np.float32).reshape(2, 17)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 17)
+    first_part = len(kernel[0])
+    assert 2 < first_part < 17
+
+    def run(start=1, stop=2):
+        out = np.full_like(lines, -1)
+        gb.convolve_lines(lines, out, kernel, 0, 17, start, stop)
+        return out
+
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    full = run(0, 17)
+    expected = np.full_like(lines, -1)
+    expected[:, 1:first_part] = full[:, 1:first_part]  # GaussianBlur.java:475-490
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+@pytest.mark.parametrize("normalize", [False, True])
+@pytest.mark.parametrize("method,kw,kh", [
+    ("convolve_float", 3, 3),
+    ("convolve_float_1d", 3, 1),
+    ("convolve_float_1d", 1, 3),
+    ("convolve_float_1d", 3, 3),
+])
+def test_convolver_direct_calls_accept_matrix_kernels(monkeypatch, method, kw, kh, normalize):
+    pixels = np.arange(35, dtype=np.float32).reshape(5, 7)
+    kernel = np.arange(1, kw * kh + 1, dtype=np.float64).reshape(kh, kw)[:, ::-1]
+    conv = convolver.Convolver()
+    conv.set_normalize(normalize)
+    apply = getattr(conv, method)
+
+    def run(weights=kernel):
+        plane = Plane(pixels.copy(), image_plus.GRAY32)
+        return apply(plane, weights, kw, kh).pixels
+
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    expected = run(kernel.astype(np.float32).ravel())
+    # IJ1's direct 1D method with two non-unit dimensions uses only one row of taps.
+    # The native 2D kernel cannot perform that operation.
+    native_calls = 0 if method == "convolve_float_1d" and kw > 1 and kh > 1 else 1
+    _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run,
+                            expected, native_calls=native_calls)
+
+
+@pytest.mark.parametrize("method,kh", [("convolve_float", 3), ("convolve_float_1d", 1)])
+def test_convolver_rejects_wrong_coefficient_count_before_dispatch(method, kh):
+    plane = Plane(np.ones((5, 7), dtype=np.float32), image_plus.GRAY32)
+    apply = getattr(convolver.Convolver(), method)
+    with pytest.raises(ValueError, match="kernel coefficients"):
+        apply(plane, np.ones((kh, 4)), 3, kh)
 
 
 # ---------------------------------------------------------------------------

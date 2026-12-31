@@ -419,19 +419,18 @@ def make_upscale_kernel(unit_length: int) -> np.ndarray:
 
 def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
                    read_to: int, write_from: int, write_to: int) -> None:
-    """`convolveLine`, GaussianBlur.java:449-489, over every line at once.
+    """`convolveLine`, GaussianBlur.java:466-509, over every line at once.
 
-    `inp` and `out` are `(nlines, length)`; `out[:, write_from:write_to]` is written and
-    nothing else is. `read_from`/`read_to` are ij1's arguments and are **not used** —
-    they are documentation there too, describing which part of `input` the caller had to
-    fill, and the method reads `input[0]` and `input[input.length-1]` regardless.
+    `inp` and `out` have shape `(nlines, length)`. IJ1's left-edge loop runs from
+    `write_from` up to `first_part = min(len(kernel[0]), length)` before the next loop
+    checks `write_to` (:475-490). A narrow ROI near the left edge can therefore write
+    past `write_to`. The full write slice is `out[:, write_from:max(first_part, write_to)]`.
 
-    That last sentence is the one hazard in this method, and it is ij1's, not the
-    transcription's: `first` and `last` come from the *ends of the cache array*, not from
-    the ends of the region the caller filled. With a roi whose `readFrom > 0` the cache's
-    element 0 is a zero the caller never wrote, and it is that zero which gets weighted
-    by `kernSum` as though it were the edge pixel. The `roi` group measures it; §5 of the
-    findings is about it.
+    `read_from` and `read_to` describe which part of the input the caller filled.
+    IJ1 always reads `first` and `last` from the ends of the cache array (:469-470).
+    When `readFrom > 0`, the caller leaves element 0 of the cache at zero. IJ1 weights
+    that zero by `kernSum` as though it were the edge pixel. The `roi` group measures
+    this effect, described in §5 of the findings.
 
     Three regions, and they are three regions rather than one because the out-of-image
     rule (*"out-of-image pixels have a value equal to the nearest edge pixel"*) is
@@ -441,14 +440,14 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
 
     The two edge regions differ in two characters, and both are transcribed:
 
-        region 1 (:459)   result += kernSum[i]*first;            unconditional
-        region 3 (:479)   if (i<kRadius) result += kernSum[i]*first;
-        region 1 (:460)   if (i+kRadius>length)  ...             strictly greater
-        region 3 (:480)   if (i+kRadius>=length) ...             or equal
+        region 1 (:480)   result += kernSum[i]*first;            unconditional
+        region 3 (:499)   if (i<kRadius) result += kernSum[i]*first;
+        region 1 (:481)   if (i+kRadius>length)  ...             strictly greater
+        region 3 (:500)   if (i+kRadius>=length) ...             or equal
 
     So a pixel at exactly `i+kRadius == length` picks up the `last` term in region 3 and
     not in region 1. The regions are disjoint, so only one of the two rules ever applies
-    to a given pixel — and which one depends on `writeTo`, which depends on the roi.
+    to a given pixel.
 
     **The two edge regions are deliberately not factored together**, though eight of their
     lines are the same. ij1 writes them out, the difference between them is those four
@@ -458,9 +457,13 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
     merge them: the *reason* they agree is a property of the kernel's normalisation, not of
     the code.
     """
-    n_lines, length = inp.shape                                     # :450
-    kern, kern_sum = kernel                                         # :453, :456
-    if (
+    n_lines, length = inp.shape                                     # :468
+    if n_lines == 0 or length == 0:
+        return
+    kern, kern_sum = kernel
+    kern = np.ascontiguousarray(kern, dtype=np.float32)
+    kern_sum = np.ascontiguousarray(kern_sum, dtype=np.float32)
+    use_native = (
         _fijera_accel is not None
         and os.environ.get("FIJERA_NO_ACCEL") != "1"
         and inp.dtype == np.float32
@@ -471,12 +474,14 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
         and inp.strides[1] % 4 == 0
         and out.strides[0] % 4 == 0
         and out.strides[1] % 4 == 0
-    ):
+    )
+    # The native loop saves each line for exact in-place writes. Shifted views
+    # can overwrite later lines, and Python also writes each line in regions.
+    if np.may_share_memory(inp, out) and not (use_native and inp is out):
+        inp = np.array(inp, copy=True, order="C")
+    if use_native:
         _fijera_accel.gaussian_blur_lines(
-            inp, out,
-            np.ascontiguousarray(kern, dtype=np.float32),
-            np.ascontiguousarray(kern_sum, dtype=np.float32),
-            int(write_from), int(write_to),
+            inp, out, kern, kern_sum, int(write_from), int(write_to),
         )
         return
     kern0 = kern[0]                                                 # :454
