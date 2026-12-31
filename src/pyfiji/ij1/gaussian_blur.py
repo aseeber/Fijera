@@ -475,9 +475,10 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
         and out.strides[0] % 4 == 0
         and out.strides[1] % 4 == 0
     )
-    # The native loop saves each line for exact in-place writes. Shifted views
-    # can overwrite later lines, and Python also writes each line in regions.
-    if np.may_share_memory(inp, out) and not (use_native and inp is out):
+    # The native loop saves each line for exact in-place writes, which is only
+    # safe without a snapshot when rows are disjoint (e.g. C-contiguous).
+    # Broadcast/zero-stride or shifted views can overwrite later lines.
+    if np.may_share_memory(inp, out) and not (use_native and inp is out and inp.flags.c_contiguous):
         inp = np.array(inp, copy=True, order="C")
     if use_native:
         _fijera_accel.gaussian_blur_lines(

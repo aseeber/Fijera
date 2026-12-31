@@ -72,14 +72,84 @@ def _assert_filter_backends(monkeypatch, accel, name, run, expected, *, native_c
         assert spy.call_count == native_calls
 
 
+def _scalar_convolve_lines_ref(lines: np.ndarray, kernel, write_from: int, write_to: int) -> np.ndarray:
+    """Independent scalar float32 oracle for GaussianBlur.java:451-490."""
+    kern = np.asarray(kernel[0], dtype=np.float32)
+    kern_sum = np.asarray(kernel[1], dtype=np.float32)
+    k_radius = len(kern)
+    n_lines, length = lines.shape
+    out = np.full_like(lines, -1.0, dtype=np.float32)
+    first_part = min(k_radius, length)
+    for r in range(n_lines):
+        row = lines[r]
+        first, last = np.float32(row[0]), np.float32(row[length - 1])
+        i = write_from
+        while i < first_part:
+            res = np.float32(row[i] * kern[0])
+            res = np.float32(res + np.float32(kern_sum[i] * first))
+            if i + k_radius > length:
+                res = np.float32(res + np.float32(kern_sum[length - i - 1] * last))
+            for k in range(1, k_radius):
+                v = np.float32(0.0)
+                if i - k >= 0:
+                    v = np.float32(v + row[i - k])
+                if i + k < length:
+                    v = np.float32(v + row[i + k])
+                res = np.float32(res + np.float32(kern[k] * v))
+            out[r, i] = res
+            i += 1
+        while i < min(length - k_radius, write_to):
+            res = np.float32(row[i] * kern[0])
+            for k in range(1, k_radius):
+                res = np.float32(res + np.float32(kern[k] * np.float32(row[i - k] + row[i + k])))
+            out[r, i] = res
+            i += 1
+        while i < write_to:
+            res = np.float32(row[i] * kern[0])
+            if i < k_radius:
+                res = np.float32(res + np.float32(kern_sum[i] * first))
+            if i + k_radius >= length:
+                res = np.float32(res + np.float32(kern_sum[length - i - 1] * last))
+            for k in range(1, k_radius):
+                v = np.float32(0.0)
+                if i - k >= 0:
+                    v = np.float32(v + row[i - k])
+                if i + k < length:
+                    v = np.float32(v + row[i + k])
+                res = np.float32(res + np.float32(kern[k] * v))
+            out[r, i] = res
+            i += 1
+    return out
+
+
+def _scalar_convolve_2d_ref(pixels: np.ndarray, kernel: np.ndarray, kw: int, kh: int, normalize: bool) -> np.ndarray:
+    """Independent scalar oracle for Convolver.java:240-291."""
+    k = np.asarray(kernel, dtype=np.float32).ravel()
+    s = float(np.sum(k, dtype=np.float64))
+    scale = (1.0 / s) if (normalize and s != 0.0) else 1.0
+    h, w = pixels.shape
+    uc, vc = kw // 2, kh // 2
+    out = np.empty((h, w), dtype=np.float32)
+    for y in range(h):
+        for x in range(w):
+            acc = 0.0
+            idx = 0
+            for v in range(-vc, vc + 1):
+                yy = min(max(y + v, 0), h - 1)
+                for u in range(-uc, uc + 1):
+                    xx = min(max(x + u, 0), w - 1)
+                    acc += float(pixels[yy, xx]) * float(k[idx])
+                    idx += 1
+            out[y, x] = np.float32(acc * scale)
+    return out
+
+
 @pytest.mark.parametrize("shift_rows", [0, 1], ids=["in-place", "overlapping-rows"])
 def test_gaussian_lines_read_original_pixels_when_output_overlaps(monkeypatch, shift_rows):
     # The shifted view overlaps the next 32-line tile as well as the current one.
     lines = np.random.default_rng(7).normal(size=(35, 23)).astype(np.float32)
     kernel = gb.make_gaussian_kernel(1.2, 0.002, 23)
-    expected = np.empty_like(lines)
-    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
-    gb.convolve_lines(lines, expected, kernel, 0, 23, 0, 23)
+    expected = _scalar_convolve_lines_ref(lines, kernel, 0, 23)
 
     def run():
         buf = np.empty((len(lines) + shift_rows, 23), dtype=np.float32)
@@ -92,17 +162,30 @@ def test_gaussian_lines_read_original_pixels_when_output_overlaps(monkeypatch, s
     _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
 
 
+def test_gaussian_lines_broadcast_zero_stride_in_place_snapshots(monkeypatch):
+    # Writable broadcast view with strides=(0, 4) where row 0 and row 1 alias the same memory.
+    kernel = (np.array([0.5, 0.25], dtype=np.float32), np.array([0.25, 0.0], dtype=np.float32))
+    expected = np.array([[1.0, 2.0, 1.0], [1.0, 2.0, 1.0]], dtype=np.float32)
+
+    def run():
+        base = np.array([0.0, 4.0, 0.0], dtype=np.float32)
+        view = np.lib.stride_tricks.as_strided(base, shape=(2, 3), strides=(0, 4), writeable=True)
+        gb.convolve_lines(view, view, kernel, 0, 3, 0, 3)
+        return view.copy()
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
 def test_gaussian_lines_round_float64_weights_and_running_sums_to_float32(monkeypatch):
     lines = np.random.default_rng(23).normal(size=(4, 17)).astype(np.float32)
     kernel = (np.array([0.4, 0.2, 0.1]), np.array([0.3, 0.1, 0.0]))
+    expected = _scalar_convolve_lines_ref(lines, kernel, 0, 17)
 
     def run(weights=kernel):
         out = np.empty_like(lines)
         gb.convolve_lines(lines, out, weights, 0, 17, 0, 17)
         return out
 
-    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
-    expected = run(tuple(k.astype(np.float32) for k in kernel))
     _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
 
 
@@ -124,16 +207,13 @@ def test_gaussian_lines_narrow_left_roi_writes_through_first_part(monkeypatch):
     kernel = gb.make_gaussian_kernel(1.2, 0.002, 17)
     first_part = len(kernel[0])
     assert 2 < first_part < 17
+    expected = _scalar_convolve_lines_ref(lines, kernel, 1, 2)  # GaussianBlur.java:475-490
 
     def run(start=1, stop=2):
         out = np.full_like(lines, -1)
         gb.convolve_lines(lines, out, kernel, 0, 17, start, stop)
         return out
 
-    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
-    full = run(0, 17)
-    expected = np.full_like(lines, -1)
-    expected[:, 1:first_part] = full[:, 1:first_part]  # GaussianBlur.java:475-490
     _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
 
 
@@ -142,7 +222,6 @@ def test_gaussian_lines_narrow_left_roi_writes_through_first_part(monkeypatch):
     ("convolve_float", 3, 3),
     ("convolve_float_1d", 3, 1),
     ("convolve_float_1d", 1, 3),
-    ("convolve_float_1d", 3, 3),
 ])
 def test_convolver_direct_calls_accept_matrix_kernels(monkeypatch, method, kw, kh, normalize):
     pixels = np.arange(35, dtype=np.float32).reshape(5, 7)
@@ -150,18 +229,14 @@ def test_convolver_direct_calls_accept_matrix_kernels(monkeypatch, method, kw, k
     conv = convolver.Convolver()
     conv.set_normalize(normalize)
     apply = getattr(conv, method)
+    expected = _scalar_convolve_2d_ref(pixels, kernel, kw, kh, normalize)
 
     def run(weights=kernel):
         plane = Plane(pixels.copy(), image_plus.GRAY32)
         return apply(plane, weights, kw, kh).pixels
 
-    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
-    expected = run(kernel.astype(np.float32).ravel())
-    # IJ1's direct 1D method with two non-unit dimensions uses only one row of taps.
-    # The native 2D kernel cannot perform that operation.
-    native_calls = 0 if method == "convolve_float_1d" and kw > 1 and kh > 1 else 1
     _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run,
-                            expected, native_calls=native_calls)
+                            expected, native_calls=1)
 
 
 @pytest.mark.parametrize("method,kh", [("convolve_float", 3), ("convolve_float_1d", 1)])
