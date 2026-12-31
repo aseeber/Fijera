@@ -1233,6 +1233,12 @@ def roll_ball(ball: RollingBall, pixels: np.ndarray, width: int, height: int) ->
                                              cand, out[p0:p0 + band])            # :641-642
         pixels[:] = out.reshape(-1)
         return
+    if (
+        pixels.ndim != 1
+        or not pixels.flags.writeable
+        or np.shares_memory(src, z_ball)
+    ):
+        src = np.array(src, dtype=np.float32, copy=True)
     z_grid = np.full((height + 2 * radius, width + 2 * radius), np.float32(FLOAT_MAX),
                      dtype=np.float32)                       # :624
     strip_h = min(height, max(1, FLOAT_STRIP_CELLS // width))
@@ -1531,15 +1537,16 @@ def rolling_ball_background(plane, radius: float, create_background: bool,
                 work = work.like(java_float(original - bg_pixels))
         elif work.image_type == GRAY16:                      # :223-233
             offset = rounding_offset(invert, 65535)          # :224
-            # Reuse the finished background and bound java_int's cast buffers.
-            strip_h = max(1, FLOAT_STRIP_CELLS // width)
-            for y in range(0, height, strip_h):
-                target = work.pixels[y:y + strip_h]
-                value = bg_pixels[y:y + strip_h]
-                np.subtract(target, value, out=value, dtype=np.float32)
-                value += offset
-                np.clip(value, np.float32(0), np.float32(65535), out=value)      # :228-230
-                target[:] = java_int(value)                  # :232
+            if width > 0 and height > 0:
+                # Reuse the finished background and bound java_int's cast buffers.
+                strip_h = max(1, FLOAT_STRIP_CELLS // width)
+                for y in range(0, height, strip_h):
+                    target = work.pixels[y:y + strip_h]
+                    value = bg_pixels[y:y + strip_h]
+                    np.subtract(target, value, out=value, dtype=np.float32)
+                    value += offset
+                    np.clip(value, np.float32(0), np.float32(65535), out=value)  # :228-230
+                    target[:] = java_int(value)              # :232
         elif work.image_type in (GRAY8, COLOR_256):          # :234-244
             offset = rounding_offset(invert, 255)            # :235
             value = java_float(work.pixels.astype(np.float32) - bg_pixels) + offset

@@ -2142,7 +2142,8 @@ def _cell_grid(pts: np.ndarray, radius: float | None = None) -> _CellGrid | None
     size = width * (1.0 + 1e-12) + slack
     if span / size > 1 << 30:  # keep the flattened keys safely inside int64
         return None
-    scaled = (pts - origin) / size
+    with np.errstate(under="ignore"):
+        scaled = (pts - origin) / size
     cells = scaled.astype(np.int64)
     # Reserve two cells on each side so even the outer ring stays in bounds.
     stride = int(cells[:, 1].max()) + 5
@@ -2159,8 +2160,9 @@ def _cell_grid(pts: np.ndarray, radius: float | None = None) -> _CellGrid | None
     clearance = None
     if radius is None:
         # Distance to the nearest cell face, rounded conservatively down.
-        frac = scaled - cells
-        clearance = np.minimum(frac, 1.0 - frac).min(axis=1)[order] * size - slack
+        with np.errstate(under="ignore"):
+            frac = scaled - cells
+            clearance = np.minimum(frac, 1.0 - frac).min(axis=1)[order] * size - slack
     return _CellGrid(order, keys[order], starts, stride, size, clearance)
 
 

@@ -651,3 +651,13 @@ def test_bounded_memory_tracemalloc_at_n8000(one_cell):
         np.testing.assert_array_equal(k, np.full(4, 10000.0))
     else:
         assert np.all(np.isfinite(k)) and np.all(np.diff(k) > 0.0)
+
+
+def test_spatial_grid_underflow_errstate_safe():
+    s = 2.0 ** 500
+    pts = np.array([[0.0, 0.0]] * 255 + [[2.0 ** -537, 0.5], [s, s]], dtype=np.float64)
+    with np.errstate(under="raise"):
+        nn = nearest_neighbor_distances(pts)
+        k, lr = ripley_k(pts, [s / 32.0], bounds=(-s, 2.0 * s, -s, 2.0 * s))
+    assert np.all(np.isfinite(nn))
+    assert np.all(np.isfinite(k)) and np.all(np.isfinite(lr))

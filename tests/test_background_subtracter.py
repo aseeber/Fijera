@@ -788,3 +788,29 @@ def test_each_design_decision_moves_cells_and_this_is_how_many(name, reference, 
     _mutate(monkeypatch, name)
     moved = _cells_moved(reference)
     assert moved == MUTANTS_WORTH[name], f"{name} moved {moved}"
+
+
+def test_rolling_ball_verifier_edge_cases():
+    from pyfiji.ij1.image_processor import Plane, crop
+
+    # 1. Empty GRAY16 crop must not divide by zero in stripped subtraction.
+    empty = crop(Plane(np.array([[1]], dtype=np.uint16), bs.GRAY16), (2, 2, 1, 1))
+    for light_bg in (False, True):
+        out = bs.rolling_ball_background(empty, 1.0, False, light_bg, True, False, False)
+        assert out.pixels.shape == (0, 0)
+
+    # 2. Aliased ball.data buffer must not be corrupted during roll_ball.
+    ball = bs.RollingBall(10)
+    expected_ball = ball.data.copy()
+    pixels_ref = expected_ball.ravel().copy()
+    bs.roll_ball(ball, pixels_ref, 17, 17)
+    bs.roll_ball(ball, ball.data.ravel(), 17, 17)
+    assert np.array_equal(ball.data.ravel(), pixels_ref)
+    assert float(ball.data[8, 8]) == 10.0
+
+    # 3. Invalid 2-D input must not be mutated before raising ValueError.
+    arr2d = np.zeros((17, 17), dtype=np.float32).T
+    arr2d[8, 8] = 100.0
+    with pytest.raises(ValueError):
+        bs.roll_ball(bs.RollingBall(1), arr2d, 17, 17)
+    assert float(arr2d[8, 8]) == 100.0
