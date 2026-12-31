@@ -130,6 +130,8 @@ jobs:
             tests/test_crossplat_ci.py \
             tests/test_crossplat_ui_pkg.py \
             tests/test_macro_corpus.py \
+            tests/test_macro_jit.py \
+            tests/test_scientific_workflows_e2e.py \
             tests/test_example_plugins.py \
             tests/test_virtual_stack_ext.py \
             tests/test_release_pipeline.py \
@@ -536,6 +538,24 @@ jobs:
             tests/test_wave4b_basic_and_smlm3d.py \
             tests/test_wave4c_examples_and_guides.py \
             tests/test_wave4d_vertical_scale_bar.py
+
+      # Select the committed reference tables explicitly. Other tests in these
+      # modules inspect a local Fiji jar or Java sources under build/ij1src.
+      - name: Compare portable IJ1 macro, background subtraction and reslice references
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python -m pytest -q -p no:cacheprovider \
+            tests/test_macro_language.py::test_the_reference_is_there_and_has_the_cases_we_think \
+            tests/test_macro_language.py::test_every_cell_of_the_reference_is_this_ports_answer_too \
+            tests/test_background_subtracter.py::test_the_tables_own_size_is_what_this_file_says \
+            tests/test_background_subtracter.py::test_the_recipe_still_makes_the_pixels_the_oracle_measured \
+            tests/test_background_subtracter.py::test_every_cell_of_the_reference_agrees \
+            tests/test_slicer.py::test_the_reference_is_the_run_its_env_table_describes \
+            tests/test_slicer.py::test_the_specimen_rule_still_makes_what_the_reference_measured \
+            tests/test_slicer.py::test_every_recorded_cell_of_one_drive_agrees \
+            tests/test_slicer.py::test_the_compare_arm_counts_what_the_suite_counts
 
   formats-zarr:
     name: Zarr reader/writer (v2 & v3, zero-Qt)
