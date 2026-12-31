@@ -9,21 +9,20 @@ messages/line numbers, debugger callbacks, and fitted parameters.
 from __future__ import annotations
 
 import math
+import random
+import sys
 import threading
 import time
+from contextlib import contextmanager
 
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import calibration, curve_fitter, macro, program
+from pyfiji.ij1 import calibration, curve_fitter, macro, macro_constants as mc, program
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
-from pyfiji.ij1.interpreter import (
-    _JIT_UNSUPPORTED,
-    Interpreter,
-    MacroCanceled,
-    MacroError,
-)
+from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
+from pyfiji.ij1.tokenizer import Tokenizer
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -100,83 +99,89 @@ def _assert_snapshots_equal(snap_jit: dict[str, object], snap_ref: dict[str, obj
                     assert _same_float(je[1], re_[1]), f"{name}[{idx}]: {je[1]!r} != {re_[1]!r}"
 
 
+@contextmanager
+def _generated_calls():
+    """Count entries into generated functions, including calls that raise."""
+    targets = {
+        ("<ijm-loop-jit>", "_jit_loop"): "loop",
+        ("<cf-custom-scalar>", "_cf_scalar"): "scalar",
+        ("<cf-custom-vec>", "_cf_vec"): "vec",
+    }
+    calls = dict.fromkeys(targets.values(), 0)
+
+    def profile(frame, event, arg):
+        if event == "call":
+            code = frame.f_code
+            kind = targets.get((code.co_filename, code.co_name))
+            if kind is not None:
+                calls[kind] += 1
+
+    previous = sys.getprofile()
+    sys.setprofile(profile)
+    try:
+        yield calls
+    finally:
+        sys.setprofile(previous)
+
+
 def _run_diff(
     monkeypatch,
     code: str,
     *,
     expect_jit_compiled: bool = True,
     setup_image=None,
+    expect_error: bool = False,
 ):
-    """Run `code` with JIT ON and JIT OFF and assert bit-exact state parity."""
-    # Run with JIT ON
-    monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
-    IJ.logs.clear()
-    WindowManager.reset()
-    imp_jit = setup_image() if setup_image is not None else None
-    if imp_jit is not None:
-        WindowManager.set_temp_current_image(imp_jit)
-    it_jit = Interpreter()
-    it_jit.run_with_argument(code, None)
-    logs_jit = list(IJ.logs)
-    snap_jit = _snapshot_interp(it_jit)
-    dirty_jit = bool(it_jit.func.updateNeeded) if it_jit.func is not None else False
-    pix_jit = imp_jit.processor().pixels.copy() if imp_jit is not None else None
+    """Compare actual loop execution, interpreter state and every image plane."""
+    def run(enabled):
+        IJ.logs.clear()
+        WindowManager.reset()
+        imp = setup_image() if setup_image is not None else None
+        if imp is not None:
+            WindowManager.set_temp_current_image(imp)
+        it = Interpreter()
+        error = None
+        with monkeypatch.context() as env, _generated_calls() as calls:
+            if enabled:
+                env.delenv("FIJERA_NO_MACRO_JIT", raising=False)
+            else:
+                env.setenv("FIJERA_NO_MACRO_JIT", "1")
+            if expect_error:
+                with pytest.raises(MacroError) as exc:
+                    it.run_with_argument(code, None)
+                error = (exc.value.message, exc.value.line_number)
+            else:
+                it.run_with_argument(code, None)
+        if enabled and expect_jit_compiled:
+            assert calls["loop"] > 0, f"Expected generated loop execution for {code}"
+        else:
+            assert not any(calls.values()), calls
+        if not enabled:
+            assert not hasattr(it.pgm, "_jit_cache")
+        pixels = imp.planes.array.copy() if imp is not None else None
+        current = imp.current_slice if imp is not None else None
+        return it, list(IJ.logs), error, pixels, current
 
-    if expect_jit_compiled:
-        cache = getattr(it_jit.pgm, "_jit_cache", {})
-        assert any(v is not _JIT_UNSUPPORTED for v in cache.values()), (
-            f"Expected at least one JIT-compiled loop in cache={cache!r}"
-        )
-
-    # Run with JIT OFF
-    monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
-    IJ.logs.clear()
-    WindowManager.reset()
-    imp_ref = setup_image() if setup_image is not None else None
-    if imp_ref is not None:
-        WindowManager.set_temp_current_image(imp_ref)
-    it_ref = Interpreter()
-    it_ref.run_with_argument(code, None)
-    logs_ref = list(IJ.logs)
-    snap_ref = _snapshot_interp(it_ref)
-    dirty_ref = bool(it_ref.func.updateNeeded) if it_ref.func is not None else False
-    pix_ref = imp_ref.processor().pixels.copy() if imp_ref is not None else None
-    assert not hasattr(it_ref.pgm, "_jit_cache"), "FIJERA_NO_MACRO_JIT=1 must not populate _jit_cache"
-
-    monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
-
+    it_jit, logs_jit, error_jit, pix_jit, slice_jit = run(True)
+    it_ref, logs_ref, error_ref, pix_ref, slice_ref = run(False)
+    assert error_jit == error_ref
     assert it_jit.returnValue == it_ref.returnValue
     assert it_jit.looseSyntax == it_ref.looseSyntax
+    assert it_jit.loopDepth == it_ref.loopDepth
+    assert it_jit.inLoop == it_ref.inLoop
+    assert it_jit.prefixValue == it_ref.prefixValue
+    assert it_jit.get_variable_names() == it_ref.get_variable_names()
     assert logs_jit == logs_ref
-    assert dirty_jit == dirty_ref
-    _assert_snapshots_equal(snap_jit, snap_ref)
-    if pix_jit is not None and pix_ref is not None:
+    assert it_jit.func.updateNeeded == it_ref.func.updateNeeded
+    _assert_snapshots_equal(_snapshot_interp(it_jit), _snapshot_interp(it_ref))
+    assert slice_jit == slice_ref
+    if setup_image is not None:
         np.testing.assert_array_equal(pix_jit, pix_ref)
     return it_jit, it_ref
 
 
-def _run_diff_error(monkeypatch, code: str, *, setup_image=None):
-    """Run `code` expecting MacroError in both JIT ON and JIT OFF with identical message/line."""
-    monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
-    WindowManager.reset()
-    if setup_image is not None:
-        WindowManager.set_temp_current_image(setup_image())
-    it_jit = Interpreter()
-    with pytest.raises(MacroError) as exc_jit:
-        it_jit.run_with_argument(code, None)
-
-    monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
-    WindowManager.reset()
-    if setup_image is not None:
-        WindowManager.set_temp_current_image(setup_image())
-    it_ref = Interpreter()
-    with pytest.raises(MacroError) as exc_ref:
-        it_ref.run_with_argument(code, None)
-    monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
-
-    assert exc_jit.value.message == exc_ref.value.message
-    assert exc_jit.value.line_number == exc_ref.value.line_number
-    return exc_jit.value
+def _run_diff_error(monkeypatch, code: str, **kwargs):
+    return _run_diff(monkeypatch, code, expect_error=True, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -360,12 +365,41 @@ def test_nested_caller_frame_shadowing_falls_back_cleanly(monkeypatch):
     }
     res = outer();
     """
-    it_jit, _ = _run_diff(monkeypatch, code, expect_jit_compiled=True)
+    it_jit, _ = _run_diff(monkeypatch, code, expect_jit_compiled=False)
     assert it_jit.get_variable2("res") == 28.0
     # Caller-frame shadowing caused runtime bailout before compiling a variant.
-    plans = [p for p in it_jit.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED]
-    assert len(plans) == 1
-    assert len(plans[0].variants) == 0
+    plan, = it_jit.pgm._jit_cache.values()
+    assert not plan.variants
+
+
+def test_stack_overflow_stops_before_later_array_writes(monkeypatch):
+    # push() reserves the final slot. Only i fits after the 998 initial variables.
+    code = "a=newArray(1);" + "".join(f"v{k}=0;" for k in range(997))
+    code += "\nfor(i=0;i<1;i++) { a[0]=1;\nx=2;\na[0]=3; }"
+    it, _ = _run_diff_error(monkeypatch, code, expect_jit_compiled=False)
+    assert it.errorMessage == "Stack overflow"
+    assert it.lineNumber == 3
+    assert _snapshot_interp(it)["a"] == ("array", 1, 1, (("v", 1.0),))
+
+
+def test_stack_follows_first_executed_assignment(monkeypatch):
+    it, _ = _run_diff(monkeypatch, "for(i=0;i<1;i++) { if(false) x=1; y=3; x=4; }")
+    assert it.get_variable_names() == ["i", "y", "x"]
+    it, _ = _run_diff(monkeypatch, "for(i=0;i<1;i++) v=v=2;", expect_jit_compiled=False)
+    assert it.get_variable_names() == ["i", "v", "v"]
+
+
+@pytest.mark.parametrize("outer, inner", [
+    ("for(i=0;i<2;i++)", "while(true)"),
+    ("while(true)", "for(i=0;i<2;i++)"),
+])
+def test_nested_loop_depth_on_return_and_error(monkeypatch, outer, inner):
+    code = f"function find() {{ {outer} {{ {inner} return 42; }} }} result=find();"
+    it, _ = _run_diff(monkeypatch, code)
+    assert it.get_variable2("result") == 42
+    assert it.loopDepth == 2 and it.inLoop
+    it, _ = _run_diff_error(monkeypatch, f"{outer} {{ {inner} x=!2; }}")
+    assert it.loopDepth == 2 and it.inLoop
 
 
 def test_loop_cache_reused_across_function_calls(monkeypatch):
@@ -381,10 +415,61 @@ def test_loop_cache_reused_across_function_calls(monkeypatch):
     total = total + work(300);
     """
     it_jit, _ = _run_diff(monkeypatch, code)
-    cache = it_jit.pgm._jit_cache
-    plans = [p for p in cache.values() if p is not _JIT_UNSUPPORTED]
-    assert len(plans) == 1
-    assert len(plans[0].variants) == 1
+    plan, = it_jit.pgm._jit_cache.values()
+    assert len(plan.variants) == 1
+
+
+@pytest.mark.parametrize("change, expected", [("operator", -98), ("number", 162), ("member", 14)])
+def test_reusing_mutated_program_observes_live_tokens_and_symbols(monkeypatch, change, expected):
+    pgm = Tokenizer().tokenize("s=0; for(i=0;i<2;i++) s+=Math.sqr(7);")
+
+    def run(enabled):
+        it = Interpreter()
+        with _generated_calls() as calls:
+            it.run_program(pgm)
+        assert calls["loop"] == int(enabled)
+        return it.get_variable2("s")
+
+    assert run(True) == 98
+    if change == "operator":
+        pgm.code[pgm.code.index(mc.PLUS_EQUAL)] = mc.MINUS_EQUAL
+    elif change == "number":
+        literal = next(sym for sym in pgm.table if sym is not None and sym.value == 7)
+        literal.value = 9
+    else:
+        pgm.lookup_word("sqr").str = "abs"
+    result = run(True)
+    monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    assert result == run(False) == expected
+
+
+def test_edited_loop_can_become_compilable_after_fallback():
+    pgm = Tokenizer().tokenize("a=newArray(7,9,11); k=0; j=0; for(i=0;i<1;i++) v=a[k+(++j)];")
+    with _generated_calls() as calls:
+        first = Interpreter()
+        first.run_program(pgm)
+        assert calls["loop"] == 0
+        assert first.get_variable2("v") == 11
+        # Change ++j to j++ without replacing the Program.
+        pos = pgm.code.index(mc.PLUS_PLUS, pgm.code.index(mc.PLUS_PLUS) + 1)
+        pgm.code[pos], pgm.code[pos + 1] = pgm.code[pos + 1], pgm.code[pos]
+        second = Interpreter()
+        second.run_program(pgm)
+        assert second.get_variable2("v") == 7
+        assert calls["loop"] == 1
+
+
+@pytest.mark.parametrize("term, expected", [("+1", 302), ("-1", -298), ("*1", 2)])
+def test_flat_arithmetic_chains_stay_compiled(monkeypatch, term, expected):
+    code = f"for(i=2;i<3;i++) v=i{term * 300};"
+    it, _ = _run_diff(monkeypatch, code)
+    assert it.get_variable2("v") == expected
+
+
+@pytest.mark.parametrize("term, count", [("%2", 300), ("+1", 1500)])
+def test_python_expression_depth_limits_fall_back(monkeypatch, term, count):
+    code = f"for(i=1;i<2;i++) v=i{term * count};"
+    _run_diff(monkeypatch, code, expect_jit_compiled=False)
 
 
 # ---------------------------------------------------------------------------
@@ -554,6 +639,70 @@ def test_eager_logical_and_boolean_error_parity(monkeypatch):
 # 3. Array indexing, writing, expansion, aliasing, and OOB errors
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("index, error", [("a[1]", "Index (1) out of 0-0 range"), ("!2", "Boolean expected")])
+def test_rhs_index_lookahead_precedes_array_growth(monkeypatch, index, error):
+    it, _ = _run_diff_error(
+        monkeypatch, f"a=newArray(1);\nfor(i=0;i<1;i++) a[1]=a[{index}];",
+        expect_jit_compiled=False,
+    )
+    assert it.errorMessage == error
+    assert it.lineNumber == 2
+    assert _snapshot_interp(it)["a"] == ("array", 1, 1, (("v", 0.0),))
+    assert it.get_variable2("i") == 0
+
+
+@pytest.mark.parametrize("prefix, start", [("++", 0), ("--", 2)])
+@pytest.mark.parametrize("parenthesized", [False, True])
+def test_prefix_in_first_array_index(monkeypatch, prefix, start, parenthesized):
+    rhs = f"a[k+({prefix}j)]"
+    if parenthesized:
+        rhs = f"({rhs})"
+    code = f"a=newArray(7,9,11); k=0; j={start}; for(i=0;i<1;i++) v={rhs};"
+    it, _ = _run_diff(monkeypatch, code, expect_jit_compiled=parenthesized)
+    assert it.get_variable2("k") == (0 if parenthesized else (1 if prefix == "++" else -1))
+
+
+def test_prefix_in_pixel_array_index(monkeypatch):
+    def make_image():
+        pixels = np.array([[0, 0], [1, 2]], dtype=np.uint8)
+        return ImagePlus("index", pixels.reshape(1, 1, 1, 2, 2), GRAY8)
+
+    code = "a=newArray(7,9,11); x=0; j=0; for(i=0;i<1;i++) { v=a[getPixel(x,++j)]; setPixel(x,0,v); }"
+    it, _ = _run_diff(monkeypatch, code, setup_image=make_image, expect_jit_compiled=False)
+    assert it.get_variable2("v") == 11
+
+
+@pytest.mark.parametrize("expr, expected, compiled", [
+    ("a[k++]", 9, False), ("a[--k]", 7, False),
+    ("(a[k++])", 7, True), ("a[k]", 7, True),
+])
+def test_return_array_index_lookahead(monkeypatch, expr, expected, compiled):
+    start = 2 if "--" in expr else 0
+    code = f"""
+    function read() {{
+        a=newArray(7,9,11); k={start};
+        for(i=0;i<1;i++) return {expr};
+    }}
+    result=read();
+    """
+    it, _ = _run_diff(monkeypatch, code, expect_jit_compiled=compiled)
+    assert it.get_variable2("result") == expected
+
+
+def test_pending_prefix_at_loop_entry(monkeypatch):
+    code = "a=newArray(1); z=++a[0]; x=0; for(i=0;i<2;i++) x++;"
+    it, _ = _run_diff(monkeypatch, code, expect_jit_compiled=False)
+    assert it.get_variable2("x") == 1
+
+
+@pytest.mark.parametrize("jump", ["break", "continue"])
+def test_unbraced_nested_if_skips_jump_before_else(monkeypatch, jump):
+    code = f"x=0; for(i=0;i<1;i++) {{ if(false) if(true) {jump}; else x=1; }}"
+    it, _ = _run_diff(monkeypatch, code, expect_jit_compiled=False)
+    assert it.get_variable2("x") == 1
+    _run_diff(monkeypatch, f"x=0; for(i=0;i<2;i++) {{ if(i==1) {jump}; if(true) {{ x++; }} else {{ x--; }} }}")
+
+
 def test_array_read_write_expansion_and_aliasing_parity(monkeypatch):
     code = """
     a = newArray(10);
@@ -684,7 +833,7 @@ def test_get_pixel_outside_image_by_processor(monkeypatch, mode, dtype):
     }
     """
     it, _ = _run_diff(monkeypatch, code, setup_image=make_img)
-    assert any(p.variants for p in it.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED)
+    assert any(p.variants for p in it.pgm._jit_cache.values())
     expected = math.nan if mode == GRAY32 else 0.0
     assert _same_float(it.get_variable2("right"), expected)
     assert _same_float(it.get_variable2("left"), expected)
@@ -703,10 +852,11 @@ def test_failed_pixel_write_preserves_pixels_and_update_flag(monkeypatch, jit, p
     WindowManager.set_temp_current_image(imp)
     it = Interpreter()
     first = "setPixel(i,0,7);" if prior_write else ""
-    with pytest.raises(error):
+    with _generated_calls() as calls, pytest.raises(error):
         it.run_with_argument(f"for (i=0; i<1; i++) {{ {first} {statement}; }}", None)
+    assert calls["loop"] == int(jit)
     if jit:
-        assert any(p.variants for p in it.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED)
+        assert any(p.variants for p in it.pgm._jit_cache.values())
     assert it.func.updateNeeded is prior_write
     np.testing.assert_array_equal(imp.processor().pixels, [[7 if prior_write else 0, 0], [0, 0]])
 
@@ -762,10 +912,10 @@ def test_get_set_pixel_calibrated_fallback_parity(monkeypatch):
         }
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code, expect_jit_compiled=True, setup_image=make_cal_img)
+    it_jit, _ = _run_diff(monkeypatch, code, expect_jit_compiled=False, setup_image=make_cal_img)
     # Plans were parsed for both outer and inner loops, and calibrated image bypassed
     # variant compilation on both (0 variants compiled).
-    plans = [p for p in it_jit.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED]
+    plans = it_jit.pgm._jit_cache.values()
     assert len(plans) == 2
     assert all(len(p.variants) == 0 for p in plans)
 
@@ -839,6 +989,42 @@ def test_unsupported_constructs_fall_back_cleanly(monkeypatch):
     _run_diff(monkeypatch, code, expect_jit_compiled=False)
 
 
+@pytest.mark.parametrize("loop, completed, canceled", [
+    ("for(i=8191;i<8192;i++) hits++;", 1, False),
+    ("for(i=-1;i>=-2;i--) hits++;", 2, False),
+    ("for(i=8191;i<16400;i++) hits++;", 8191, True),
+    ("for(i=0;i<17000;i+=2) hits++;", 8191, True),
+    ("while(hits<8200) hits++;", 8191, True),
+    # 81 whole rows of 101 body entries, then the outer body and nine pixels.
+    ("for(y=0;y<100;y++) for(x=0;x<100;x++) hits++;", 8109, True),
+])
+def test_pending_escape_counts_body_entries_independent_of_coordinates(monkeypatch, loop, completed, canceled):
+    def run(enabled):
+        it = Interpreter()
+        # run(String) clears Escape. Re-enter a tokenized Program with it set.
+        pgm = Tokenizer().tokenize("hits=0;" + loop)
+        IJ.set_escape_pressed()
+        try:
+            with _generated_calls() as calls:
+                if canceled:
+                    with pytest.raises(MacroCanceled) as exc:
+                        it.run_program(pgm)
+                    assert type(exc.value) is MacroCanceled
+                else:
+                    it.run_program(pgm)
+        finally:
+            IJ.reset_escape()
+        assert calls["loop"] == int(enabled)
+        assert it.get_variable2("hits") == completed
+        return it
+
+    jit = run(True)
+    monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    ref = run(False)
+    assert (jit.loopDepth, jit.inLoop, jit.done) == (ref.loopDepth, ref.inLoop, ref.done)
+    _assert_snapshots_equal(_snapshot_interp(jit), _snapshot_interp(ref))
+
+
 def test_escape_pressed_interrupts_infinite_jit_loops(monkeypatch):
     for loop_code in (
         "k = 0; while (true) { k++; }",
@@ -888,6 +1074,22 @@ def equation_calls(monkeypatch):
 
     monkeypatch.setattr(curve_fitter, "_compile_custom_equation", compile_counted)
     return calls
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_generated_calls_observe_both_equation_paths(monkeypatch, enabled):
+    if not enabled:
+        monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    cf = curve_fitter.CurveFitter([0.0, 1.0], [1.0, 3.0])
+    cf.set_max_iterations(1)
+    cf.set_restarts(0)
+    cf.do_custom_fit("y=a+b*x", [1.0, 2.0])
+    previous = sys.getprofile()
+    with _generated_calls() as calls:
+        assert cf.f([1.0, 2.0], 2.0) == 5.0
+        np.testing.assert_array_equal(cf.f([1.0, 2.0], [2.0, 3.0]), [5.0, 7.0])
+    assert calls == {"loop": 0, "scalar": int(enabled), "vec": int(enabled)}
+    assert sys.getprofile() is previous
 
 
 def test_curve_fitter_floor_of_power_uses_scalar_during_fit(monkeypatch, equation_calls):
@@ -1290,20 +1492,32 @@ def test_complex_side_effects_stray_semicolon_stack_pixels_and_nested_escape(mon
         ),
     )
 
+    stacks = []
+
     def make_stack():
         data = np.arange(3 * 4 * 4, dtype=np.uint8).reshape(1, 3, 1, 4, 4)
-        return ImagePlus("stk", data, GRAY8)
+        imp = ImagePlus("stk", data, GRAY8)
+        stacks.append(imp)
+        return imp
 
     _run_diff(
         monkeypatch,
         "setSlice(2); s = 0; for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) { s += getPixel(x, y); setPixel(x, y, 99); }",
         setup_image=make_stack,
     )
+    assert stacks[0].current_slice == 2
+    np.testing.assert_array_equal(stacks[0].planes.array[0, 1, 0], 99)
+    stacks.clear()
     _run_diff(
         monkeypatch,
         "setZCoordinate(2); s = 0; for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) { s += getPixel(x, y); setPixel(x, y, 88); }",
         setup_image=make_stack,
+        expect_jit_compiled=False,
     )
+    assert stacks[0].current_slice == 1
+    expected = np.arange(3 * 4 * 4, dtype=np.uint8).reshape(1, 3, 1, 4, 4)
+    expected[0, 2, 0] = 88
+    np.testing.assert_array_equal(stacks[0].planes.array, expected)
 
     # Nested canonical loop with inner length < 8192 must still abort promptly on Escape
     IJ.reset_escape()
@@ -1320,6 +1534,39 @@ def test_complex_side_effects_stray_semicolon_stack_pixels_and_nested_escape(mon
         timer.cancel()
         IJ.reset_escape()
     assert (time.perf_counter() - t0) < 1.0
+
+
+@pytest.mark.parametrize("seed", range(24))
+def test_bounded_nested_loop_array_differential(monkeypatch, seed):
+    rng = random.Random(seed)
+
+    def loop(name):
+        # At most 6 x 6 iterations. A while always advances before any jump.
+        limit = rng.randint(1, 6)
+        if rng.choice([True, False]):
+            return f"for({name}=0;{name}<{limit};{name}++) {{"
+        return f"{name}=0; while({name}<{limit}) {{ {name}++;"
+
+    width = rng.randint(1, 5)
+    op = rng.choice(["+", "-", "*"])
+    jump = rng.choice(["break", "continue"])
+    rhs = rng.choice(["i+j", "a[idx]+1", "i-(j-1)", "(i+1)*(j+2)"])
+    code = f"""
+    a=newArray({width}); total=0;
+    {loop("i")}
+        {loop("j")}
+            idx=(i*{rng.randint(1, 4)}+j)%{width};
+            if ((i+j)%3=={rng.randrange(3)}) {{
+                a[idx]=a[idx] {op} ({rhs});
+            }} else {{
+                a[idx]+=i-j;
+            }}
+            if (j=={rng.randint(1, 5)}) {jump};
+            total+=a[idx];
+        }}
+    }}
+    """
+    _run_diff(monkeypatch, code)
 
 
 def test_curve_fitter_regression_params_signed_zero_and_edge_parity(monkeypatch):
@@ -1397,6 +1644,114 @@ def test_curve_fitter_regression_params_signed_zero_and_edge_parity(monkeypatch)
     cf_2d.do_custom_fit("y = a + b*x", [1.0, 1.0])
     with pytest.raises(TypeError):
         cf_2d.f([1.0, 1.0], np.zeros((2, 3)))
+
+
+def test_jit_verifier_edge_cases_lookahead_else_and_table_truncation(monkeypatch):
+    """Verifier edge cases: postfix index lookahead, unbraced break/else, and None table slots."""
+    from pyfiji.ij1.tokenizer import Tokenizer
+
+    # Postfix -- / ++ inside unparenthesized leading array index lookahead
+    _run_diff_error(
+        monkeypatch,
+        "a = newArray(1); k = 1;\nfor (i = 0; i < 1; i++) v = a[k-- - 1 + a[k]];\n",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "a = newArray(7, 9, 11); b = newArray(1); b[0] = -0.0; "
+        "for (i = 0; i < 1; i++) v = a[(1 / b[0]++ > 0)];",
+        expect_jit_compiled=False,
+    )
+    # Unbraced break/while/else combinations matching IJ1 skip_statement/do_if
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) if (true) break; else x = 1;",
+        expect_jit_compiled=False,
+    )
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) { if (true) x = 1; else if (true) break; else x = 2; }",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) { if (false) while (false) if (true) break; else x = 1; }",
+        expect_jit_compiled=False,
+    )
+    # In-place Program.code truncation + Program.table slot cleared to None must invalidate cleanly
+    pgm = Tokenizer().tokenize("for (i = 0; i < 1; i++) x = 7 + 2 + 3;")
+    it_warm = Interpreter()
+    it_warm.run_program(pgm)
+    assert it_warm.get_variable2("x") == 12.0
+    k = pgm.code.index(ord("+"))
+    pgm.code[k : k + 2] = pgm.code[pgm.pc - 1 : pgm.pc + 1]
+    pgm.pc = k + 1
+    pgm.table[pgm.stLoc] = None
+    pgm.stLoc -= 1
+    it_on = Interpreter()
+    it_on.run_program(pgm)
+    assert it_on.get_variable2("x") == 7.0
+
+    # R3-03 fallible postfix lookahead, R3-05 do..while unbraced else-if break,
+    # R3-11 cleared referenced symbol raises AttributeError, R3-16 nested Escape line parity,
+    # R3-24 renamed earlier slot shadows later existing slot, and isolated trailing semicolon.
+    _run_diff_error(
+        monkeypatch,
+        "a = newArray(1); k = 0;\nfor (i = 0; i < 1; i++) v = a[k++ + !2];\n",
+        expect_jit_compiled=False,
+    )
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; do for (i = 0; i < 1; i++) if (true) x = 1; else if (true) break; while (false);",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "s = 0; for (k = 0; k < 3; k++) if (k == 1) { s += 10; };",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "s = 0; for (k = 0; k < 3; k++) if (k == 1) { s += 10; }",
+        expect_jit_compiled=True,
+    )
+    p_clear = Tokenizer().tokenize("for (i = 0; i < 1; i++) x = 7;")
+    it_w = Interpreter()
+    it_w.run_program(p_clear)
+    assert it_w.get_variable2("x") == 7.0
+    x_sym = p_clear.lookup_word("x")
+    p_clear.table[p_clear.symTabLoc] = None
+    with pytest.raises(AttributeError):
+        Interpreter().run_program(p_clear)
+    assert x_sym is not None
+    p_ren = Tokenizer().tokenize("before = 1; after = 2;")
+    sym_before = p_ren.lookup_word("before")
+    slot_before = p_ren.symTabLoc
+    p_ren.lookup_word("after")
+    sym_before.str = "after"
+    assert p_ren.lookup_word("after") is sym_before
+    assert p_ren.symTabLoc == slot_before
+
+    # Nested loop Escape line number matches OFF
+    nested_pgm = Tokenizer().tokenize(
+        "s = 0;\nfor (y = 0; y < 100; y++) {\n    for (x = 0; x < 100; x++) { s += 1; }\n}\n"
+    )
+    line_nums = {}
+    for mode_key in ("on", "off"):
+        if mode_key == "on":
+            monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
+        else:
+            monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+        IJ.reset_escape()
+        IJ.set_escape_pressed()
+        it_e = Interpreter()
+        try:
+            with pytest.raises(MacroCanceled):
+                it_e.run_program(nested_pgm)
+            line_nums[mode_key] = it_e.get_line_number()
+        finally:
+            IJ.reset_escape()
+    assert line_nums["on"] == line_nums["off"] == 3
 
 
 # ---------------------------------------------------------------------------
