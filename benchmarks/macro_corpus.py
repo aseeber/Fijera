@@ -6460,16 +6460,16 @@ def _check_198(r: MacroRunResult) -> tuple[bool, str]:
     std_before = _f(r.metrics, "std_before")
     std_after = _f(r.metrics, "std_after")
     max_s = _f(r.metrics, "max_shift")
-    kymo_w = int(round(_f(r.metrics, "kymo_w")))
+    matching_rows = _f(r.metrics, "kymo_matching_rows")
     csv_ok = int(round(_f(r.metrics, "csv_ok")))
     ok = (
         max_s >= 2.5
         and std_before > 8.0
         and std_after < std_before * 0.25
-        and kymo_w == 32
+        and matching_rows == 6
         and csv_ok == 1
     )
-    return ok, f"shift={max_s:.2f}, roi_std={std_before:.1f}->{std_after:.2f}"
+    return ok, f"shift={max_s:.2f}, roi_std={std_before:.1f}->{std_after:.2f}, kymo={matching_rows:g}/6 rows"
 
 
 def _setup_199(d: pathlib.Path) -> None:
@@ -17269,6 +17269,8 @@ maxShift = runMacro("{WORKDIR}/reg_198.py", "{WORKDIR}");
 selectWindow("aligned_axon_198.tif");
 valsA = newArray(nf);
 newImage("Kymo_198", "32-bit black", 32, nf, 1);
+sourceRow = newArray(32);
+matchingRows = 0;
 for (f = 1; f <= nf; f++) {
     selectWindow("aligned_axon_198.tif");
     roiManager("Select", 0);
@@ -17277,8 +17279,16 @@ for (f = 1; f <= nf; f++) {
     valsA[f - 1] = mA;
     makeLine(8, 24, 39, 24);
     prof = getProfile();
+    for (x = 0; x < 32; x++) sourceRow[x] = getPixel(8 + x, 24);
     selectWindow("Kymo_198");
     for (x = 0; x < prof.length; x++) setPixel(x, f - 1, prof[x]);
+    // Check the written pixels and the contrast between the first peak and the valley.
+    matchingPixels = 0;
+    for (x = 0; x < 32; x++) {
+        if (getPixel(x, f - 1) == sourceRow[x]) matchingPixels++;
+    }
+    if (prof.length == 32 && matchingPixels == 32 && getPixel(8, f - 1) - getPixel(16, f - 1) > 100)
+        matchingRows++;
 }
 Array.getStatistics(valsA, mnA, mxA, meanA, stdAfter);
 
@@ -17290,14 +17300,12 @@ for (f = 0; f < nf; f++) {
 }
 csvPath = "{WORKDIR}/reg_198.csv";
 Table.save(csvPath, "Stability_198");
-selectWindow("Kymo_198");
-kw = getWidth();
 close("*");
 
 print("METRIC max_shift=" + maxShift);
 print("METRIC std_before=" + d2s(stdBefore, 4));
 print("METRIC std_after=" + d2s(stdAfter, 4));
-print("METRIC kymo_w=" + kw);
+print("METRIC kymo_matching_rows=" + matchingRows);
 print("METRIC csv_ok=" + File.exists(csvPath));
 ''',
         check=_check_198,

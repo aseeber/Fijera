@@ -38,7 +38,8 @@ import sys
 import tempfile
 import time
 import tracemalloc
-from typing import Any, Callable, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 import numpy as np
 import tifffile
@@ -109,31 +110,44 @@ def _bench_to_numpy_zero_copy() -> ApiBenchRow:
 
 @contextlib.contextmanager
 def _trace_peak():
-    """Yield a one-item list that receives the tracemalloc peak (bytes) on exit.
+    """Report peak bytes above the live allocation baseline during this block.
 
-    Pre-existing tracing is never restarted or stopped (``is_tracing()``); tracing we
-    started is always stopped, even when the body raises.
+    Reset the process-wide peak while retaining caller-owned allocation traces.
+    Only stop tracing when this context started it.
     """
     box: list[int] = [0]
     started_here = not tracemalloc.is_tracing()
     if started_here:
         tracemalloc.start()
     try:
+        baseline = tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
         yield box
     finally:
         if tracemalloc.is_tracing():
-            box[0] = tracemalloc.get_traced_memory()[1]
+            box[0] = max(0, tracemalloc.get_traced_memory()[1] - baseline)
         if started_here and tracemalloc.is_tracing():
             tracemalloc.stop()
 
 
 def _measure(workload: Callable[[], _Result], *, warmup: bool = False) -> tuple[_Result, float, int]:
-    """Time one run and measure the peak allocation of a second run."""
-    if warmup:
-        workload()
-    start = time.perf_counter()
-    result = workload()
-    wall_ms = (time.perf_counter() - start) * 1000.0
+    """Time one untraced run and measure peak allocation on a separate run.
+
+    tracemalloc has no pause operation. Restarting a caller's trace preserves its
+    traceback depth but discards allocation history from before this benchmark.
+    """
+    depth = tracemalloc.get_traceback_limit() if tracemalloc.is_tracing() else None
+    if depth is not None:
+        tracemalloc.stop()
+    try:
+        if warmup:
+            workload()
+        start = time.perf_counter()
+        result = workload()
+        wall_ms = (time.perf_counter() - start) * 1000.0
+    finally:
+        if depth is not None:
+            tracemalloc.start(depth)
     with _trace_peak() as peak:
         workload()
     return result, wall_ms, peak[0]
@@ -1640,21 +1654,38 @@ def _bench_scale_2d(size: int) -> ApiBenchRow:
     rf_radius = 2 if size <= 1024 else 1
 
     def workload():
-        GaussianBlur().blur_gaussian(imp_f32.duplicate().processor(), 1.5)
-        rolling_ball_background(
+        # Retain just one tile per result so earlier planes can be released
+        # before the next kernel's peak allocation.
+        blurred = GaussianBlur().blur_gaussian(
+            imp_f32.duplicate().processor(), 1.5
+        ).pixels[:step, :step].copy()
+        corrected = rolling_ball_background(
             imp_f32.duplicate().processor(), radius=25.0, create_background=False,
             light_background=False, use_paraboloid=False, do_presmooth=True, correct_corners_flag=True,
-        )
+        ).pixels[:step, :step].copy()
         rf = RankFilters()
         rf.setup("median", imp_u8)
         rf.radius = float(rf_radius)
-        rf.run(imp_u8.duplicate().processor())
-        EDM().to_edm(imp_u8.duplicate().processor())
+        median = rf.run(imp_u8.duplicate().processor()).pixels[:step, :step].copy()
+        distances = EDM().to_edm(imp_u8.duplicate().processor()).pixels[:step, :step].copy()
         rt = ResultsTable()
-        ParticleAnalyzer(rt=rt, min_size=16.0).analyze(imp_u8.duplicate())
-        return rt
+        analyzed = ParticleAnalyzer(rt=rt, min_size=16.0).analyze(imp_u8.duplicate())
+        return blurred, corrected, median, distances, analyzed, rt
 
-    rt, wall_ms, peak_bytes = _measure(workload)
+    (blurred, corrected, median, distances, analyzed, rt), wall_ms, peak_bytes = _measure(workload)
+    for name, tile in (("blur", blurred), ("rolling ball", corrected)):
+        if not np.isfinite(tile).all() or np.array_equal(tile, base_f32[:step, :step]):
+            raise AssertionError(f"{name} produced invalid or unchanged pixels")
+    # Both median footprints remove exactly the four corners of each square.
+    expected = bin_u8[:step, :step].copy()
+    corners = [step // 4 + 1, 3 * step // 4 - 1]
+    expected[np.ix_(corners, corners)] = 0
+    if not np.array_equal(median, expected):
+        raise AssertionError("RankFilters median pixel mismatch")
+    if distances[step // 2, step // 2] != step // 4 or distances[0, 0] != 0:
+        raise AssertionError("EDM square distance mismatch")
+    if not analyzed or not rt.size():
+        raise AssertionError("particle analysis returned no measurements")
 
     mpix = (size * size) / 1e6
     mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
@@ -1826,6 +1857,14 @@ def _bench_scale_2d_rank_mean() -> ApiBenchRow:
         return out_plane
 
     out_plane, wall_ms, peak_bytes = _measure(workload)
+    pixels = out_plane.pixels
+    if pixels.shape != u8.shape or pixels.dtype != u8.dtype or np.array_equal(pixels, u8):
+        raise AssertionError("RankFilters mean produced invalid or unchanged pixels")
+    # Radius 2 uses 21 pixels (a 5x5 window without its corners).
+    window = u8[:5, :5].astype(np.int32)
+    total = window.sum() - window[::4, ::4].sum()
+    if pixels[2, 2] != (total + 10) // 21:
+        raise AssertionError("RankFilters mean pixel mismatch")
 
     mpix = (size * size) / 1e6
     mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
@@ -2001,7 +2040,8 @@ def _bench_hotspots() -> list[ApiBenchRow]:
     )
     ids = sorted(spot.id for track in tracks for spot in track.spots)
     if ids != list(range(len(trk_spots))) or not any(
-        a.frame == 3 and b.frame == 5 for track in tracks for a, b in zip(track.spots, track.spots[1:])
+        a.frame == 3 and b.frame == 5
+        for track in tracks for a, b in zip(track.spots, track.spots[1:], strict=False)
     ):
         raise AssertionError("tracking lost detections or failed to close gaps")
     rows.append(ApiBenchRow(
@@ -2133,8 +2173,16 @@ def _bench_perf_tiff() -> ApiBenchRow:
     )
 
 
+# Brute-force nearest exterior lattice points, independently recomputed in
+# test_edt_sphere_digest for the 32x256x256 radius-12 sphere.
+_EDT_SPHERE_SHA256 = "b2aa04db077df11325bdcd25d59ef3c164ee738136d1a26e2d78d3e79278c9fb"
+
+
 def _bench_perf_edt() -> ApiBenchRow:
+    from unittest.mock import patch
+
     from pyfiji import api
+    from pyfiji.ext import analysis3d
 
     center = (16, 128, 128)
     z, y, x = np.ogrid[:32, :256, :256]
@@ -2146,27 +2194,34 @@ def _bench_perf_edt() -> ApiBenchRow:
     sys.modules["scipy.ndimage"] = None
     try:
         edt, wall_ms, peak = _measure(lambda: api.distance_transform_3d(mask))
+        digest = hashlib.sha256(edt.astype("<f4", copy=False).tobytes()).hexdigest()
+        if edt.shape != mask.shape or edt.dtype != np.float32 or digest != _EDT_SPHERE_SHA256:
+            raise AssertionError(f"NumPy EDT distance digest mismatch: {digest}")
+
+        # The sphere crops to 27 rows and misses the long-line search. Full-width
+        # stripes have 64 background rows and an exact distance pattern along Y.
+        rows = np.arange(256) % 4
+        stripes = np.broadcast_to((rows != 2)[None, :, None], (16, 256, 256))
+        with patch.object(analysis3d, "_monotone_edt", wraps=analysis3d._monotone_edt) as search:
+            uncropped = api.distance_transform_3d(stripes)
+            if not search.called:
+                raise AssertionError("uncropped NumPy EDT skipped the monotone search")
+        if (
+            uncropped.shape != stripes.shape
+            or uncropped.dtype != np.float32
+            or not np.all(uncropped == np.abs(rows - 2)[None, :, None])
+        ):
+            raise AssertionError("uncropped NumPy EDT stripe distance mismatch")
     finally:
         if had_module:
             sys.modules["scipy.ndimage"] = previous
         else:
             del sys.modules["scipy.ndimage"]
 
-    # The nearest lattice point outside the radius-12 sphere is at squared distance 145.
-    expected_center = np.float32(np.sqrt(145))
-    if (
-        edt.shape != mask.shape
-        or edt.dtype != np.float32
-        or edt[center] != expected_center
-        or np.any(edt[~mask] != 0)
-        or not np.all(edt[mask] > 0)
-    ):
-        raise AssertionError("NumPy EDT distance or foreground mismatch")
-
     return ApiBenchRow(
         "perf_edt_3d_numpy", "NumPy EDT (32x256x256 boolean sphere)", wall_ms,
         f"{mask.size / max(wall_ms, 1e-6) / 1000:.2f} MVox/s", peak / 1024.0,
-        f"center={float(edt[center]):.8f}, SciPy blocked",
+        f"center={float(edt[center]):.8f}, sha256={digest}, uncropped stripes verified, SciPy blocked",
     )
 
 
@@ -2208,10 +2263,10 @@ def _bench_perf_spatial() -> ApiBenchRow:
 
     def workload():
         nn = api.nearest_neighbor_distances(points)
-        k, l = api.ripley_k(points, radii, bounds=bounds)
-        return nn, k, l
+        k, l_minus_r = api.ripley_k(points, radii, bounds=bounds)
+        return nn, k, l_minus_r
 
-    (nn, k, l), wall_ms, peak = _measure(workload)
+    (nn, k, l_minus_r), wall_ms, peak = _measure(workload)
     # Every interior focal point has the same neighbor count for a given radius.
     oy, ox = np.ogrid[-5:6, -5:6]
     offset_distances_sq = 4 * (oy**2 + ox**2)
@@ -2221,9 +2276,9 @@ def _bench_perf_spatial() -> ApiBenchRow:
     if (
         not np.array_equal(nn, np.full(len(points), 2.0))
         or not np.array_equal(k, expected_k)
-        or not np.array_equal(l, expected_l)
+        or not np.array_equal(l_minus_r, expected_l)
     ):
-        raise AssertionError(f"spatial neighbor or Ripley mismatch: K={k}, L-r={l}")
+        raise AssertionError(f"spatial neighbor or Ripley mismatch: K={k}, L-r={l_minus_r}")
 
     return ApiBenchRow(
         "perf_spatial_ripley_nn", "Nearest neighbor and Ripley K (4000 points, 5 radii)", wall_ms,

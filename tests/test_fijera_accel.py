@@ -118,18 +118,18 @@ def test_native_api_contract():
     )
 
 
+@requires_accel
 def test_native_export_dispatch(monkeypatch: pytest.MonkeyPatch):
     """Exercise each export through its IJ1 caller, independently of direct C tests."""
     for module in ALL_WIRED_MODULES:
         assert module._fijera_accel is fijera_accel
     spies = {}
-    if fijera_accel is not None:
-        for name in fijera_accel.__all__:
-            if not callable(getattr(fijera_accel, name)):
-                continue
-            spies[name] = Mock(wraps=getattr(fijera_accel, name), name=name)
-            monkeypatch.setattr(fijera_accel, name, spies[name])
-        assert len(spies) == 22
+    for name in fijera_accel.__all__:
+        if not callable(getattr(fijera_accel, name)):
+            continue
+        spies[name] = Mock(wraps=getattr(fijera_accel, name), name=name)
+        monkeypatch.setattr(fijera_accel, name, spies[name])
+    assert len(spies) == 22
 
     def _run():
         for spy in spies.values():
@@ -179,7 +179,7 @@ def test_native_export_dispatch(monkeypatch: pytest.MonkeyPatch):
         image_processor.rotate(plane, 17.5, method=image_processor.BICUBIC)
         gaussian_blur.GaussianBlur().blur_gaussian(plane, 2.0)
         fht.FHT(plane).transform()
-        if spies and os.environ.get("FIJERA_NO_ACCEL") != "1":
+        if os.environ.get("FIJERA_NO_ACCEL") != "1":
             calls = spies["stats_histogram_ordered"].call_args_list
             assert [call.args[0].size for call in calls] == [256, 65536]
         return {name for name, spy in spies.items() if spy.called}
@@ -982,7 +982,38 @@ def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scala
             spy.assert_not_called()
 
 
-def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize("bits, threshold", [(0x7F800001, 1.0), (None, 3e38)])
+def test_rank_outliers_preserves_float32_extremes(monkeypatch, bits, threshold):
+    pixels = np.full((3, 3), 3e38, dtype=np.float32)
+    if bits is not None:
+        pixels.view(np.uint32)[1, 1] = bits
+
+    def run():
+        with np.errstate(over="raise", invalid="raise"):
+            return rank_filters.rank(
+                Plane(pixels.copy(), GRAY32), 1.0, rank_filters.OUTLIERS,
+                which_outliers=rank_filters.DARK_OUTLIERS, threshold=threshold,
+            ).pixels
+
+    native, fallback = _run_pair(monkeypatch, run)
+    _assert_bit_identical(fallback, pixels)
+    _assert_bit_identical(native, pixels)
+
+
+def test_maxfinder_threshold_uses_double_precision(monkeypatch):
+    pixels = np.array([[0, 10, 0, 5, 0]], dtype=np.float32)
+
+    def run():
+        mf = maximum_finder.MaximumFinder()
+        mf.find_maxima(pixels, 0, False, 5.00001001, maximum_finder.LIST, False, False)
+        return list(mf.xy_coordinates)
+
+    native, fallback = _run_pair(monkeypatch, run)
+    assert native == fallback == [(1, 0)]
+
+
+@pytest.mark.parametrize("threshold", [maximum_finder.NO_THRESHOLD, 2.5e38])
+def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.MonkeyPatch, threshold):
     # MaximumFinder.java:614 computes globalMax - globalMin in float32; 3e38f - (-3e38f)
     # overflows to +inf so vFactor = (float)(2e9 / +inf) = 0.0f and maxima sort by offset.
     pixels = np.array([[-3.0e38, 0.0, 3.0e38, 0.0, 2.0e38]], dtype=np.float32)
@@ -993,7 +1024,7 @@ def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.Monkey
             pixels.copy(),
             tolerance=0.0,
             strict=False,
-            threshold=maximum_finder.NO_THRESHOLD,
+            threshold=threshold,
             output_type=maximum_finder.LIST,
             exclude_on_edges=False,
             is_edm=False,

@@ -585,7 +585,10 @@ def _read_line_to_cache(pixels, pixel_line_p: int, xmin_inside: int, width_insid
     if image_type == COLOR_RGB:                              # :632-637
         shift = 16 - 8 * color_channel
         row = (row >> shift) & 255
-    cache[start:start + width_inside] = row.astype(np.float64).tolist()
+    # Widening a signaling NaN quiets it in the comparison cache. Keep the
+    # original float pixel intact when OUTLIERS does not replace it.
+    with np.errstate(invalid="ignore"):
+        cache[start:start + width_inside] = row.astype(np.float64).tolist()
     if pad_left > 0:                                         # :639-640
         cache[cache_line_p:start] = [cache[start]] * pad_left
     if pad_right > 0:                                        # :641-642
@@ -685,9 +688,15 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
     from scratch. Without it a single NaN would blank the rest of the line, and `nan32` is
     the specimen that would have shown it.
     """
-    sign_f = np.float32(sign)
-    threshold_f = np.float32(threshold)
     roi_x, _roi_y, roi_w, _roi_h = roi
+    if filter_type == OUTLIERS:
+        # Compute the two comparisons' common limit once per pixel in float32.
+        # Java overflow gives infinity regardless of NumPy's caller error mode.
+        sign_f = np.float32(sign)
+        with np.errstate(over="ignore"):
+            limits = np.array(cache[cache_line_p:cache_line_p + roi_w], dtype=np.float32)
+            limits *= sign_f
+            limits += np.float32(threshold)
     values_p = roi_x + y * width if is_float else 0          # :531
     maximum = 0.0                                            # :532
     first = cache[cache_line_p]
@@ -745,12 +754,13 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
             values[values_p] = median                        # :581
         elif filter_type == OUTLIERS:                        # :582
             v = cache[cache_line_p + x]                      # :583
-            if np.float32(v * sign_f + threshold_f) < np.float32(maximum):  # :584
+            if limits[x] < np.float32(maximum):              # :584
                 median = _get_median(cache, x, cache_pointers, median_buf1, median_buf2,
                                      k_points, median)
-                if np.float32(v * sign_f + threshold_f) < np.float32(median * sign_f):  # :586
+                if limits[x] < np.float32(median * sign_f):  # :586
                     v = median                               # :587
-            values[values_p] = v                             # :589
+            if not is_float or not math.isnan(v):            # :589, preserve the input NaN bits
+                values[values_p] = v
         elif filter_type == REMOVE_NAN:                      # :590
             pixel = float(values[values_p])
             if pixel != pixel:                               # :591

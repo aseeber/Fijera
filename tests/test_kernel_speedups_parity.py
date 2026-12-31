@@ -138,7 +138,7 @@ def _scalar_convolve_2d_ref(pixels: np.ndarray, kernel: np.ndarray, kw: int, kh:
                 yy = min(max(y + v, 0), h - 1)
                 for u in range(-uc, uc + 1):
                     xx = min(max(x + u, 0), w - 1)
-                    acc += float(pixels[yy, xx]) * float(k[idx])
+                    acc += float(np.float32(pixels[yy, xx] * k[idx]))
                     idx += 1
             out[y, x] = np.float32(acc * scale)
     return out
@@ -237,6 +237,20 @@ def test_convolver_direct_calls_accept_matrix_kernels(monkeypatch, method, kw, k
 
     _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run,
                             expected, native_calls=1)
+
+
+def test_convolver_rounds_fractional_products_before_accumulation(monkeypatch):
+    pixels = np.full((3, 3), 3.0, dtype=np.float32)
+    kernel = np.array([0.1, 0.2, -0.3, 0, 0, 0, 0, 0, 0], dtype=np.float32)
+    expected = _scalar_convolve_2d_ref(pixels, kernel, 3, 3, False)
+    np.testing.assert_array_equal(expected, 0.0)
+    conv = convolver.Convolver()
+    conv.set_normalize(False)
+
+    def run():
+        return conv.convolve_float(Plane(pixels.copy(), image_plus.GRAY32), kernel, 3, 3).pixels
+
+    _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run, expected)
 
 
 @pytest.mark.parametrize("method,kh", [("convolve_float", 3), ("convolve_float_1d", 1)])
@@ -747,6 +761,99 @@ def test_rank_filters_scale_512_and_1024():
         mn = rf.rank(plane, 3.0, rf.MIN)
         assert (mx.pixels >= arr).all()
         assert (mn.pixels <= arr).all()
+
+
+# ---------------------------------------------------------------------------
+# Benchmark validation for the accelerated kernels
+# ---------------------------------------------------------------------------
+
+def test_benchmark_peak_excludes_caller_allocations_and_history():
+    import tracemalloc
+
+    from benchmarks import api_bench
+    from pyfiji import bench_core
+
+    owned = not tracemalloc.is_tracing()
+    if owned:
+        tracemalloc.start(3)
+    try:
+        depth = tracemalloc.get_traceback_limit()
+        sentinel = bytearray(2**20)
+        bytearray(8 * 2**20)
+        with api_bench._trace_peak() as peak:
+            bytearray(5)
+        assert 0 < peak[0] < len(sentinel)
+        with bench_core.isolated_pyfiji_runtime():
+            bytearray(8 * 2**20)
+            spec = bench_core.MacroSpec(
+                "peak", "test", "Peak", lambda _: None, "v = 1;", lambda _: (True, "OK")
+            )
+            result = bench_core.run_single_macro(spec)
+        assert result.passed and 0 < result.peak_kb < len(sentinel) / 1024
+        assert tracemalloc.get_object_traceback(sentinel) is not None
+
+        states = []
+
+        def workload():
+            states.append(tracemalloc.is_tracing())
+            return bytearray(5)
+
+        _, _, peak_bytes = api_bench._measure(workload, warmup=True)
+        assert states == [False, False, True]
+        assert 0 < peak_bytes < len(sentinel)
+        assert tracemalloc.is_tracing()
+        assert tracemalloc.get_traceback_limit() == depth
+    finally:
+        if owned:
+            tracemalloc.stop()
+
+
+@pytest.mark.parametrize("mode", ["mean", "median"])
+def test_scale_benchmarks_reject_identity_rank_filter(monkeypatch, mode):
+    from benchmarks import api_bench
+
+    def run():
+        if mode == "mean":
+            return api_bench._bench_scale_2d_rank_mean()
+        return api_bench._bench_scale_2d(64)
+
+    monkeypatch.setattr(api_bench, "_measure", lambda workload: (workload(), 1.0, 1))
+    assert run().passed
+    monkeypatch.setattr(rf.RankFilters, "run", lambda self, plane: plane)
+    with pytest.raises(AssertionError, match="RankFilters"):
+        run()
+
+
+def test_edt_sphere_digest():
+    from benchmarks import api_bench
+
+    # The nearest exterior lattice point lies in the same octant and
+    # never needs a coordinate larger than radius + 1.
+    center = (16, 128, 128)
+    reference = np.zeros((32, 256, 256), dtype="<f4")
+    coords = np.indices((14, 14, 14)).reshape(3, -1).T
+    inside = (coords**2).sum(axis=1) <= 144
+    exterior = coords[~inside]
+    for point in coords[inside]:
+        distance = np.sqrt(((point - exterior)**2).sum(axis=1).min())
+        reference[np.ix_(*([c - d, c + d] for c, d in zip(center, point, strict=True)))] = distance
+    assert hashlib.sha256(reference.tobytes()).hexdigest() == api_bench._EDT_SPHERE_SHA256
+
+
+def test_edt_benchmark_rejects_wrong_off_center_distance(monkeypatch):
+    from benchmarks import api_bench
+    from pyfiji import api
+
+    transform = api.distance_transform_3d
+
+    def wrong_distance(mask):
+        result = transform(mask)
+        result[16, 128, 129] += 1
+        return result
+
+    monkeypatch.setattr(api, "distance_transform_3d", wrong_distance)
+    with pytest.raises(AssertionError, match="digest"):
+        api_bench._bench_perf_edt()
 
 
 # ---------------------------------------------------------------------------

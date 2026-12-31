@@ -688,7 +688,11 @@ def run_single_macro(
     *,
     measure_memory: bool = True,
 ) -> MacroRunResult:
-    """Run one MacroSpec in an isolated temporary directory inside PyFiji."""
+    """Run one MacroSpec in an isolated temporary directory inside PyFiji.
+
+    Preserve caller-owned allocation traces, resetting their peak for the memory
+    pass. Peak usage excludes allocations already live at the start of that pass.
+    """
     ensure_headless_pyfiji()
     from pyfiji.ij1 import executer, functions as fn_mod, menus, open_dialog, opener, plot_window
     from pyfiji.ij1.ij import IJ
@@ -713,6 +717,9 @@ def run_single_macro(
             if started_trace:
                 tracemalloc.start()
             try:
+                if trace_mem:
+                    baseline = tracemalloc.get_traced_memory()[0]
+                    tracemalloc.reset_peak()
                 exc_err: str | None = None
                 t0 = time.perf_counter()
                 try:
@@ -720,7 +727,9 @@ def run_single_macro(
                 except Exception as exc:
                     exc_err = f"{type(exc).__name__}: {exc}"
                 wall_ms = (time.perf_counter() - t0) * 1000.0
-                peak_kb = tracemalloc.get_traced_memory()[1] / 1024.0 if trace_mem else None
+                peak_kb = None
+                if trace_mem:
+                    peak_kb = max(0, tracemalloc.get_traced_memory()[1] - baseline) / 1024.0
                 return wall_ms, peak_kb, exc_err
             finally:
                 if started_trace:

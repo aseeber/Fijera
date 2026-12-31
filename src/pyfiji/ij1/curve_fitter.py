@@ -660,7 +660,7 @@ class CurveFitter:
     ) -> int:
         """`doCustomFit(String, double[], boolean)`, `CurveFitter.java:276-299`."""
         from pyfiji.ij1.ij import IJ
-        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
+        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, _jit_signature
 
         self.custom_formula = None                            # :277
         self.macro = None
@@ -701,7 +701,10 @@ class CurveFitter:
                 compiled = None
             if compiled is not None:
                 self._compiled_custom_scalar, self._compiled_custom_vec = compiled
-                self._compiled_context = (self.macro, self.macro.pgm, self.macro_start_program_counter)
+                pgm = self.macro.pgm
+                start_pc = self.macro_start_program_counter
+                signature = _jit_signature(pgm, start_pc, pgm.pc - 1)
+                self._compiled_context = (self.macro, pgm, start_pc, signature)
         self.initial_params = initial_params                  # :296
         self.do_fit(CUSTOM, show_settings)                    # :297
         return self.custom_param_count                        # :298
@@ -770,14 +773,17 @@ class CurveFitter:
         return self.minimizer.get_params() if self.final_params is None else self.final_params  # :561
 
     def _can_use_compiled_equation(self) -> bool:
+        from pyfiji.ij1.interpreter import _jit_signature
+
         if self._compiled_context is None:
             return False
-        macro, pgm, start_pc = self._compiled_context
+        macro, pgm, start_pc, signature = self._compiled_context
         return (
             self.macro is macro
             and macro.pgm is pgm
             and self.macro_start_program_counter == start_pc
             and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
+            and _jit_signature(pgm, start_pc, pgm.pc - 1) == signature
         )
 
     def f(self, p_or_x, x=None):
@@ -2097,35 +2103,47 @@ def _compile_custom_equation(macro, start_pc: int, num_params: int):
 
     used_params: set[str] = set()
     operations: set[str] = set()
+    domain_ops = {
+        "sqrt", "log", "log10", "acos", "asin", "atan2", "pow", "/",
+        "map", "constrain", "min", "max", "minOf", "maxOf",
+    }
+    power_in_domain = False
 
-    def collect_usage(n) -> None:
+    def collect_usage(n, domain_sensitive=False) -> None:
+        nonlocal power_in_domain
         tag = n[0]
-        if tag in ("call1", "call2", "unop", "binop"):
-            operations.add(n[1].removeprefix("math_"))
+        if tag in ("call1", "call2", "call_n", "unop", "binop"):
+            op = n[1].removeprefix("math_")
+            operations.add(op)
+            if op == "pow" and domain_sensitive:
+                power_in_domain = True
+            domain_sensitive = domain_sensitive or op in domain_ops
         elif tag in ("cmp", "logic"):
             operations.add(tag)
         if tag == "var" and n[1] != "x":
             used_params.add(n[1])
         elif tag in ("unop", "call1"):
-            collect_usage(n[2])
+            collect_usage(n[2], domain_sensitive)
         elif tag in ("binop", "cmp", "logic", "call2"):
-            collect_usage(n[2])
-            collect_usage(n[3])
+            collect_usage(n[2], domain_sensitive)
+            collect_usage(n[3], domain_sensitive)
         elif tag == "call_n":
             for a in n[2]:
-                collect_usage(a)
+                collect_usage(a, domain_sensitive)
 
     collect_usage(rhs)
-    # A one-ulp difference in a NumPy ufunc can cross an integer or comparison
-    # boundary, changing the residual by a whole unit (e.g. floor(pow(sqrt(x),2))).
+    # A one-ulp difference in a NumPy ufunc can cross a comparison, branch cut
+    # or domain boundary. Track nesting so an unrelated log term stays vectorized.
     discontinuous = {
-        "floor", "ceil", "round", "isNaN", "cmp", "logic", "!", "~", "&", "|", "^", "<<", ">>", "%",
+        "atan2", "floor", "ceil", "round", "isNaN", "cmp", "logic", "!", "~", "&", "|", "^", "<<", ">>", "%",
     }
     sensitive = {
         "pow", "sqrt", "sin", "cos", "tan", "atan", "atan2", "asin", "acos",
         "exp", "log", "log10", "erf", "toRadians", "toDegrees",
     }
-    scalar_only = not operations.isdisjoint(discontinuous) and not operations.isdisjoint(sensitive)
+    scalar_only = power_in_domain or (
+        not operations.isdisjoint(discontinuous) and not operations.isdisjoint(sensitive)
+    )
 
     def emit_scalar(n) -> str:
         tag = n[0]

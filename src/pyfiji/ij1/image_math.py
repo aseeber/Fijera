@@ -1605,7 +1605,7 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
     `v` array/scalar, or `None` to fall back to the scalar `Interpreter` loop.
     """
     from pyfiji.ij1 import macro_constants as mc
-    from pyfiji.ij1.macro_builtins_str_math import _jmax_array, _jmin_array, _jpow_array
+    from pyfiji.ij1.macro_builtins_str_math import _jmax_array, _jmin_array, _jpow
 
     code = pgm.code
     table = pgm.table
@@ -1642,7 +1642,9 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
         mc.ABS: np.abs, mc.FLOOR: np.floor,
     }
     _fn2 = {
-        mc.ATAN2: np.arctan2, mc.MIN_OF: _jmin_array, mc.MAX_OF: _jmax_array, mc.POW: _jpow_array,
+        mc.ATAN2: np.arctan2, mc.MIN_OF: _jmin_array, mc.MAX_OF: _jmax_array,
+        # A one-ulp difference in np.power can flip a comparison or pixel conversion.
+        mc.POW: np.vectorize(_jpow, otypes=[np.float64]),
     }
     _ro_globals = frozenset(("w", "h", "z", "y", "x", "d", "a"))
 

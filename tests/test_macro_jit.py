@@ -100,7 +100,7 @@ def _assert_snapshots_equal(snap_jit: dict[str, object], snap_ref: dict[str, obj
 
 
 @contextmanager
-def _generated_calls():
+def _generated_calls(loop_pcs=None):
     """Count entries into generated functions, including calls that raise."""
     targets = {
         ("<ijm-loop-jit>", "_jit_loop"): "loop",
@@ -115,6 +115,8 @@ def _generated_calls():
             kind = targets.get((code.co_filename, code.co_name))
             if kind is not None:
                 calls[kind] += 1
+                if kind == "loop" and loop_pcs is not None:
+                    loop_pcs.append(frame.f_locals["_interp"].pc)
 
     previous = sys.getprofile()
     sys.setprofile(profile)
@@ -129,10 +131,13 @@ def _run_diff(
     code: str,
     *,
     expect_jit_compiled: bool = True,
+    loop_entries: tuple[int, ...] = (1,),
     setup_image=None,
     expect_error: bool = False,
 ):
-    """Compare actual loop execution, interpreter state and every image plane."""
+    """Compare execution, state and images. Loop entries are one-based in source
+    order. Nested loops are emitted inline and only their outer loop is entered.
+    """
     def run(enabled):
         IJ.logs.clear()
         WindowManager.reset()
@@ -141,7 +146,8 @@ def _run_diff(
             WindowManager.set_temp_current_image(imp)
         it = Interpreter()
         error = None
-        with monkeypatch.context() as env, _generated_calls() as calls:
+        entered = []
+        with monkeypatch.context() as env, _generated_calls(entered) as calls:
             if enabled:
                 env.delenv("FIJERA_NO_MACRO_JIT", raising=False)
             else:
@@ -153,7 +159,8 @@ def _run_diff(
             else:
                 it.run_with_argument(code, None)
         if enabled and expect_jit_compiled:
-            assert calls["loop"] > 0, f"Expected generated loop execution for {code}"
+            pcs = [pc for pc, token in enumerate(it.pgm.code) if token & mc.TOK_MASK in (mc.FOR, mc.WHILE)]
+            assert tuple(pcs.index(pc) + 1 for pc in entered) == loop_entries, code
         else:
             assert not any(calls.values()), calls
         if not enabled:
@@ -208,7 +215,7 @@ def test_tight_for_and_while_loops_parity(monkeypatch):
         n -= 3;
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2, 3, 4, 5, 6, 7))
     assert it_jit.get_variable2("s1") == 499500.0
     assert it_jit.get_variable2("i") == 1000.0
     assert it_jit.get_variable2("j") == -1.0
@@ -251,7 +258,7 @@ def test_for_edge_forms_comma_empty_zero_iters_mutable_limit(monkeypatch):
         if (v == 2) v += 3;
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2, 3, 4, 5, 6))
     assert "never_created" not in it_jit.get_variable_names()
 
 
@@ -288,7 +295,7 @@ def test_nested_loops_break_continue_if_else_and_pattern_b(monkeypatch):
         c += (x++) + (++x);
     }
     """
-    _run_diff(monkeypatch, code)
+    _run_diff(monkeypatch, code, loop_entries=(1, 3, 4))
 
 
 def test_python_keyword_variable_names_and_var_declarations(monkeypatch):
@@ -343,7 +350,7 @@ def test_user_function_return_and_global_local_scoping(monkeypatch):
     r2 = shadowParam(100);
     bareRet(10);
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2, 3))
     assert it_jit.get_variable2("r1") == 55.0
     assert it_jit.get_variable2("r2") == 110.0
     assert it_jit.get_variable2("shared") == 999.0
@@ -414,7 +421,7 @@ def test_loop_cache_reused_across_function_calls(monkeypatch):
     total = total + work(200);
     total = total + work(300);
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 1, 1))
     plan, = it_jit.pgm._jit_cache.values()
     assert len(plan.variants) == 1
 
@@ -603,7 +610,7 @@ def test_math_builtins_and_nan_comparisons_parity(monkeypatch):
         is_n0 = isNaN(42);
     }
     """
-    _run_diff(monkeypatch, code)
+    _run_diff(monkeypatch, code, loop_entries=(1, 2))
 
 
 def test_eager_logical_and_boolean_error_parity(monkeypatch):
@@ -622,7 +629,7 @@ def test_eager_logical_and_boolean_error_parity(monkeypatch):
         x = 2;
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2))
     assert it_jit.get_variable2("a") == 55.0
     assert it_jit.get_variable2("b") == 5.0
     assert it_jit.get_variable2("cnt") == 1.0
@@ -743,7 +750,7 @@ def test_array_read_write_expansion_and_aliasing_parity(monkeypatch):
     orig_len = orig.length;
     alias_len = alias.length;
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2, 3, 4, 5, 6, 7))
     assert it_jit.get_variable2("alias_sum") == 33.0
     assert it_jit.get_variable2("orig_len") == 9.0
     assert it_jit.get_variable2("alias_len") == 3.0
@@ -888,7 +895,20 @@ def test_get_set_pixel_oob_fractional_and_1arg_parity(monkeypatch):
         setPixel(idx, idx * 9 + 0.5);
     }
     """
-    _run_diff(monkeypatch, code, setup_image=make_img)
+    _run_diff(monkeypatch, code, setup_image=make_img, loop_entries=(1, 3, 4))
+
+
+def test_image_math_power_comparison_matches_scalar(monkeypatch):
+    from pyfiji.ij1 import image_math
+    from pyfiji.ij1.image_processor import Plane
+
+    plane = Plane(np.array([[1629]], dtype=np.uint16), GRAY16)
+    code = "v=65535*(pow(sqrt(v),2)==v)"
+    result = image_math.ImageMath.apply_macro(plane, code, False)
+    monkeypatch.setattr(image_math, "_try_eval_vectorized_macro", lambda *_: None)
+    ref = image_math.ImageMath.apply_macro(plane, code, False)
+    np.testing.assert_array_equal(ref.pixels, [[65535]])
+    np.testing.assert_array_equal(result.pixels, ref.pixels)
 
 
 def test_get_set_pixel_calibrated_fallback_parity(monkeypatch):
@@ -938,7 +958,7 @@ def test_get_set_pixel_variant_switch_across_bit_depths(monkeypatch):
     bump();
     v32 = getPixel(0, 0);
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 1))
     assert it_jit.get_variable2("v8") == 1.0
     assert it_jit.get_variable2("v32") == 1.5
 
@@ -993,8 +1013,9 @@ def test_unsupported_constructs_fall_back_cleanly(monkeypatch):
     ("for(i=8191;i<8192;i++) hits++;", 1, False),
     ("for(i=-1;i>=-2;i--) hits++;", 2, False),
     ("for(i=8191;i<16400;i++) hits++;", 8191, True),
-    ("for(i=0;i<17000;i+=2) hits++;", 8191, True),
-    ("while(hits<8200) hits++;", 8191, True),
+    ("for(i=0;\ni<17000;\ni+=2) hits++;", 8191, True),
+    ("for(i=0;\ni<8200;\ni++) hits++;", 8191, True),
+    ("while(hits<8200\n) hits++;", 8191, True),
     # 81 whole rows of 101 body entries, then the outer body and nine pixels.
     ("for(y=0;y<100;y++) for(x=0;x<100;x++) hits++;", 8109, True),
 ])
@@ -1022,6 +1043,8 @@ def test_pending_escape_counts_body_entries_independent_of_coordinates(monkeypat
     monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
     ref = run(False)
     assert (jit.loopDepth, jit.inLoop, jit.done) == (ref.loopDepth, ref.inLoop, ref.done)
+    if canceled:
+        assert jit.get_line_number() == ref.get_line_number() == loop.count("\n") + 1
     _assert_snapshots_equal(_snapshot_interp(jit), _snapshot_interp(ref))
 
 
@@ -1092,21 +1115,25 @@ def test_generated_calls_observe_both_equation_paths(monkeypatch, enabled):
     assert sys.getprofile() is previous
 
 
-def test_curve_fitter_floor_of_power_uses_scalar_during_fit(monkeypatch, equation_calls):
-    x = np.array([1627.0, 1628.0, 1629.0])
-    equation = "y=a+floor(pow(sqrt(x),2))"
-    ref = curve_fitter.CurveFitter(x, x)
+@pytest.mark.parametrize("equation, x, y, offset", [
+    ("y=a+floor(pow(sqrt(x),2))", [1627, 1628, 1629], [1627, 1628, 1629], 0.0),
+    ("y=a+x+atan2(0,pow(sqrt(x),2)-x)", [1627, 1628, 1629], [1627, 1628, 1629], 0.0),
+    ("y=a+sqrt(2367-pow(x,2))", [0, 48, math.sqrt(2367)],
+     [2 + math.sqrt(2367), 2 + math.sqrt(63), 2], 2.0),
+])
+def test_curve_fitter_power_boundaries_during_fit(monkeypatch, equation_calls, equation, x, y, offset):
+    ref = curve_fitter.CurveFitter(x, y)
     with monkeypatch.context() as off:
         off.setenv("FIJERA_NO_MACRO_JIT", "1")
         assert ref.do_custom_fit(equation) == 1
-    cf = curve_fitter.CurveFitter(x, x)
+    cf = curve_fitter.CurveFitter(x, y)
     assert cf.do_custom_fit(equation) == 1
     np.testing.assert_array_equal(cf.get_params(), ref.get_params())
-    assert cf.get_params()[0] == pytest.approx(0.0, abs=1e-12)
+    assert cf.get_params()[0] == pytest.approx(offset, abs=1e-12)
     assert cf.get_r_squared() == ref.get_r_squared() == 1.0
     assert equation_calls["scalar"] > 0
     before = equation_calls["scalar"]
-    np.testing.assert_array_equal(cf.f([0.0], x), x)
+    np.testing.assert_array_equal(cf.f([offset], x), y)
     assert equation_calls == {"scalar": before + len(x), "vec": 0}
 
 
@@ -1303,6 +1330,22 @@ def test_curve_fitter_deep_flat_equation():
     assert cf.f([2.0], 3.0) == 208.0
 
 
+def test_curve_fitter_mutated_literal_bypasses_both_evaluators(equation_calls):
+    cf = curve_fitter.CurveFitter([0.0, 1.0], [1.0, 4.0])
+    assert cf.do_custom_fit("y=a+x*3", [1.0]) == 1
+    assert cf.f([1.0], 2.0) == 7.0
+    assert equation_calls["scalar"] and equation_calls["vec"]
+    before = equation_calls.copy()
+    pgm = cf.macro.pgm
+    literal = pgm.table[pgm.stLoc]
+    assert literal.value == 3.0
+    literal.value = 5.0
+    assert cf.f([1.0], 2.0) == 11.0
+    np.testing.assert_array_equal(cf.f([1.0], [0.0, 1.0]), [1.0, 6.0])
+    assert cf.user_function([1.0]) == 4.0
+    assert equation_calls == before
+
+
 def test_curve_fitter_replacing_program_bypasses_both_evaluators(equation_calls):
     cf = curve_fitter.CurveFitter([0.0, 1.0, 2.0], [1.0, 3.0, 5.0])
     p = [1.0, 2.0]
@@ -1388,7 +1431,7 @@ def test_while_break_reevaluates_condition_parity(monkeypatch):
         }
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 2))
     assert it_jit.get_variable2("i") == 6.0
     assert it_jit.get_variable2("j") == 4.0
 
@@ -1446,7 +1489,7 @@ def test_canonical_int_var_signed_zero_and_aliased_array_limit_parity(monkeypatc
         if (i == 2) b[0] = 4;
     }
     """
-    it_jit, _ = _run_diff(monkeypatch, code)
+    it_jit, _ = _run_diff(monkeypatch, code, loop_entries=(1, 3))
     assert it_jit.get_variable2("inv_add") == float("-inf")
     assert it_jit.get_variable2("inv_sub") == float("-inf")
     assert it_jit.get_variable2("inv_rem") == float("-inf")
@@ -1477,11 +1520,11 @@ def test_complex_side_effects_stray_semicolon_stack_pixels_and_nested_escape(mon
     for (k = 0; k < 1; k++) {
         orig[5] = alias[j++];
     }
-    // Stray semicolon after `if` body
+    // A stray semicolon after the if body forces scalar execution of this loop.
     s_semi = 0;
     for (k = 0; k < 3; k++) if (k == 1) { s_semi += 10; };
     """
-    _run_diff(monkeypatch, code)
+    _run_diff(monkeypatch, code, loop_entries=(1, 2, 3, 4))
 
     # COLOR_256 and multi-slice stack (`setSlice` and `setZCoordinate`) parity
     _run_diff(
@@ -1644,6 +1687,37 @@ def test_curve_fitter_regression_params_signed_zero_and_edge_parity(monkeypatch)
     cf_2d.do_custom_fit("y = a + b*x", [1.0, 1.0])
     with pytest.raises(TypeError):
         cf_2d.f([1.0, 1.0], np.zeros((2, 3)))
+
+
+def test_array_index_function_suppresses_loop_side_effects_during_lookahead(monkeypatch):
+    jit, _ = _run_diff(monkeypatch, """
+        var hits = 0;
+        function indexOfItem() {
+            for (i=0; i<2; i+=1) tmp = hits++;
+            return 0;
+        }
+        values = newArray(7, 9);
+        result = values[indexOfItem()];
+    """)
+    assert jit.get_variable2("hits") == 2
+
+
+@pytest.mark.parametrize("warm", [False, True])
+def test_cleared_numeric_symbol_preserves_interpreter_error_and_state(monkeypatch, warm):
+    pgm = Tokenizer().tokenize("for(i=0;i<1;i++) x=7;")
+    if warm:
+        Interpreter().run_program(pgm)
+    pgm.table[pgm.stLoc] = None
+
+    def run():
+        it = Interpreter()
+        with pytest.raises(AttributeError) as exc:
+            it.run_program(pgm)
+        return str(exc.value), it.pc, it.loopDepth, it.inLoop, _snapshot_interp(it)
+
+    actual = run()
+    monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    assert actual == run()
 
 
 def test_jit_verifier_edge_cases_lookahead_else_and_table_truncation(monkeypatch):
