@@ -164,15 +164,16 @@ def _extract_array_and_spacing(
             raw = np.stack([data.planes.plane(0, z, 0) for z in range(n_z)], axis=0)
 
         if spacing is None:
+            from pyfiji.ext import volumes as _volumes
+
             cal = data.calibration
+            (pd, ph, pw), _ = _volumes._spatial_calibration(
+                cal, z_active=(raw.ndim == 3)
+            )
             if raw.ndim == 2:
-                sp_raw: Any = (float(cal.pixel_height), float(cal.pixel_width))
+                sp_raw: Any = (ph, pw)
             else:
-                sp_raw = (
-                    float(cal.pixel_depth),
-                    float(cal.pixel_height),
-                    float(cal.pixel_width),
-                )
+                sp_raw = (pd, ph, pw)
         else:
             sp_raw = spacing
     else:

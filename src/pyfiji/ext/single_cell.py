@@ -1124,10 +1124,19 @@ def _resolve_multichannel_planes(
         _n_t, n_z, n_c, h, w = image.planes.shape
         cal = image.calibration
         if cal is not None:
-            px = float(cal.pixel_width) if math.isfinite(cal.pixel_width) and cal.pixel_width > 0.0 else 1.0
-            py = float(cal.pixel_height) if math.isfinite(cal.pixel_height) and cal.pixel_height > 0.0 else 1.0
-            pz = float(cal.pixel_depth) if math.isfinite(cal.pixel_depth) and cal.pixel_depth > 0.0 else 1.0
-            auto_unit = str(cal.unit) if cal.unit else "pixel"
+            from pyfiji.ext import volumes as _volumes
+
+            (raw_pz, raw_py, raw_px), norm_unit = _volumes._spatial_calibration(
+                cal, z_active=(ndim == 3)
+            )
+            px = raw_px if math.isfinite(raw_px) and raw_px > 0.0 else 1.0
+            py = raw_py if math.isfinite(raw_py) and raw_py > 0.0 else 1.0
+            pz = raw_pz if math.isfinite(raw_pz) and raw_pz > 0.0 else 1.0
+            same_units = (
+                _volumes._normalize_unit(cal.get_y_unit()) == norm_unit
+                and (ndim == 2 or _volumes._normalize_unit(cal.get_z_unit()) == norm_unit)
+            )
+            auto_unit = (str(cal.unit) if cal.unit else "pixel") if same_units else norm_unit
         else:
             px, py, pz = 1.0, 1.0, 1.0
 

@@ -133,17 +133,18 @@ def _resolve_bead_spacing(
 
     if isinstance(image, ImagePlus) and image.calibration is not None:
         cal = image.calibration
-        factor = _unit_to_um_factor(cal.get_unit())
-        if factor is not None and cal.pixel_width > 0.0 and cal.pixel_height > 0.0:
-            dx = float(cal.pixel_width) * factor
-            dy = float(cal.pixel_height) * factor
+        x_fac = _unit_to_um_factor(cal.get_unit())
+        y_fac = _unit_to_um_factor(cal.get_y_unit())
+        if x_fac is not None and y_fac is not None and cal.pixel_width > 0.0 and cal.pixel_height > 0.0:
+            dx = float(cal.pixel_width) * x_fac
+            dy = float(cal.pixel_height) * y_fac
             z_fac = _unit_to_um_factor(cal.get_z_unit())
             if dz_um is not None:
                 dz = dz_um
             elif z_fac is not None and cal.pixel_depth > 0.0:
                 dz = float(cal.pixel_depth) * z_fac
             else:
-                dz = float(cal.pixel_depth) * factor if cal.pixel_depth > 0.0 else dx
+                dz = float(cal.pixel_depth) * x_fac if cal.pixel_depth > 0.0 else dx
             return dx, dy, dz, "µm"
 
     return 1.0, 1.0, (dz_um if dz_um is not None else 1.0), "pixel"

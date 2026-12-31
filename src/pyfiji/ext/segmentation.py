@@ -796,22 +796,13 @@ def _to_3d_float_array_and_voxel_size(
             arr = np.ascontiguousarray(np.stack(planes, axis=0), dtype=np.float64)
 
         if vox == (1.0, 1.0, 1.0) and volume.calibration is not None and volume.calibration.scaled():
+            from pyfiji.ext import volumes as _volumes
+
             cal = volume.calibration
-            vz = (
-                float(cal.pixel_depth)
-                if math.isfinite(cal.pixel_depth) and cal.pixel_depth > 0.0
-                else 1.0
-            )
-            vy = (
-                float(cal.pixel_height)
-                if math.isfinite(cal.pixel_height) and cal.pixel_height > 0.0
-                else 1.0
-            )
-            vx = (
-                float(cal.pixel_width)
-                if math.isfinite(cal.pixel_width) and cal.pixel_width > 0.0
-                else 1.0
-            )
+            (raw_vz, raw_vy, raw_vx), _ = _volumes._spatial_calibration(cal, z_active=True)
+            vz = raw_vz if math.isfinite(raw_vz) and raw_vz > 0.0 else 1.0
+            vy = raw_vy if math.isfinite(raw_vy) and raw_vy > 0.0 else 1.0
+            vx = raw_vx if math.isfinite(raw_vx) and raw_vx > 0.0 else 1.0
             vox = (vz, vy, vx)
         return arr, vox
 
@@ -2483,17 +2474,18 @@ def _resolve_measure_planes(
         t = _validate_index(frame_t, n_t, "frame_t")
 
         cal = image.calibration
-        auto_px = (
-            float(cal.pixel_width)
-            if cal is not None and math.isfinite(cal.pixel_width) and cal.pixel_width > 0.0
-            else 1.0
-        )
-        auto_py = (
-            float(cal.pixel_height)
-            if cal is not None and math.isfinite(cal.pixel_height) and cal.pixel_height > 0.0
-            else 1.0
-        )
-        auto_unit = str(cal.unit) if cal is not None and cal.unit else "pixel"
+        if cal is not None:
+            from pyfiji.ext import volumes as _volumes
+
+            (_, raw_py, raw_px), norm_unit = _volumes._spatial_calibration(cal, z_active=False)
+            auto_px = raw_px if math.isfinite(raw_px) and raw_px > 0.0 else 1.0
+            auto_py = raw_py if math.isfinite(raw_py) and raw_py > 0.0 else 1.0
+            same_y = _volumes._normalize_unit(cal.get_y_unit()) == norm_unit
+            auto_unit = (str(cal.unit) if cal.unit else "pixel") if same_y else norm_unit
+        else:
+            auto_px = 1.0
+            auto_py = 1.0
+            auto_unit = "pixel"
 
         if image.image_type == COLOR_RGB and n_c == 1:
             packed = np.asarray(image.planes.plane(t, z, 0), dtype=np.uint32)

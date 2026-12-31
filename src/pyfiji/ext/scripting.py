@@ -2235,22 +2235,28 @@ class _MacroRuntime:
             plane[iy, ix] = val
 
     def get_pixel_size(self) -> tuple[str, float, float, float]:
-        cal = self._active_imp().get_calibration()
-        return (
-            str(cal.get_unit() or "pixel"),
-            float(cal.pixel_width),
-            float(cal.pixel_height),
-            float(cal.pixel_depth),
+        from pyfiji.ext import volumes as _volumes
+
+        imp = self._active_imp()
+        cal = imp.get_calibration()
+        x_norm = _volumes._normalize_unit(cal.get_x_unit())
+        y_norm = _volumes._normalize_unit(cal.get_y_unit())
+        z_norm = _volumes._normalize_unit(cal.get_z_unit())
+        if y_norm == x_norm and z_norm == x_norm:
+            return (
+                str(cal.get_unit() or "pixel"),
+                float(cal.pixel_width),
+                float(cal.pixel_height),
+                float(cal.pixel_depth),
+            )
+        (pd, ph, pw), unit = _volumes._spatial_calibration(
+            cal, z_active=_volumes._has_spatial_z(imp)
         )
+        return (unit, pw, ph, pd)
 
     def get_voxel_size(self) -> tuple[float, float, float, str]:
-        cal = self._active_imp().get_calibration()
-        return (
-            float(cal.pixel_width),
-            float(cal.pixel_height),
-            float(cal.pixel_depth),
-            str(cal.get_unit() or "pixel"),
-        )
+        unit, pw, ph, pd = self.get_pixel_size()
+        return (pw, ph, pd, unit)
 
     def get_min_and_max(self) -> tuple[float, float]:
         lo, hi = self._active_imp().display_range()

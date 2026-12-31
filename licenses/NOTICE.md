@@ -1,8 +1,8 @@
 # Third-Party Software Notices — Fijera (formerly PyFiji)
 
 This file is the prominent notice required by **LGPLv3 section 4(a)**. See
-[ADR 0004](../docs/adr/0004-lgpl-compliance.md) for why each item is here and
-[`docs/wayfinder/pyside6-lgpl.md`](../docs/wayfinder/pyside6-lgpl.md) for the
+[ADR 0004](https://github.com/aseeber/Fijera/blob/main/docs/adr/0004-lgpl-compliance.md) for why each item is here and
+[`docs/wayfinder/pyside6-lgpl.md`](https://github.com/aseeber/Fijera/blob/main/docs/wayfinder/pyside6-lgpl.md) for the
 evidence behind it. It must ship with every copy of Fijera (formerly PyFiji).
 
 ## Qt, via PySide6
@@ -93,7 +93,7 @@ License, version 1.1.**
 - Copyright © Red Hat, Inc., with Liberation being a trademark of Red Hat.
 - Why: Fijera's UI text is set in Arial, which cannot be redistributed.
   Liberation Sans is metric-compatible with Arial, so it substitutes without
-  changing any layout dimension. See [ADR 0003](../docs/adr/0003-font-faces.md).
+  changing any layout dimension. See [ADR 0003](https://github.com/aseeber/Fijera/blob/main/docs/adr/0003-font-faces.md).
 - Upstream: <https://github.com/liberationfonts/liberation-fonts>
 
 The full SIL Open Font License v1.1 text accompanies this notice:
@@ -115,19 +115,19 @@ attribution only.
 Release governance still requires owner clearance for the bundled Windows
 font glyph bitmap tables (B12), including validation of the Liberation
 replacement and review of Git history. The owner must also review historical
-commits predating the clean-room macro lexer and arrow stroke geometry before
-publishing the repository. Both items remain open.
+commits predating the clean-room macro lexer, `text_reader` tokenizer, and
+arrow stroke geometry before publishing the repository. Both items remain open.
 
 ## Baseline runtime & bundled third-party Python dependencies
 
-The core dependencies in [`pyproject.toml`](../pyproject.toml) are `numpy`,
+The core dependencies in [`pyproject.toml`](https://github.com/aseeber/Fijera/blob/main/pyproject.toml) are `numpy`,
 `tifffile`, `Pillow` and `simplejpeg`. Desktop installs add Qt via
 `PySide6-Essentials` and `shiboken6`. Leica `.lif` support requires the separate
 GPLv3 `readlif` opt-in with `pip install "fijera[lif-gpl]"`. The `formats` and
 `all` extras exclude it. When installed with `pip`, each distribution is
 installed separately with its own licence metadata. Standalone one-folder distributions
-built via [`packaging/fijera.spec`](../packaging/fijera.spec) and
-[`packaging/build_onefolder.py`](../packaging/build_onefolder.py) bundle these runtime
+built via [`packaging/fijera.spec`](https://github.com/aseeber/Fijera/blob/main/packaging/fijera.spec) and
+[`packaging/build_onefolder.py`](https://github.com/aseeber/Fijera/blob/main/packaging/build_onefolder.py) bundle these runtime
 libraries together with each wheel's `*.dist-info` licence files (and fail the build if
 any required notice or licence file is missing):
 

@@ -34,6 +34,13 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/aseeber/Fijera"
+Documentation = "https://aseeber.github.io/Fijera/"
+Repository = "https://github.com/aseeber/Fijera"
+Issues = "https://github.com/aseeber/Fijera/issues"
+Changelog = "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md"
+
 [tool.setuptools]
 package-dir = { "" = "src" }
 include-package-data = false

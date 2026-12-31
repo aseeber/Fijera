@@ -314,7 +314,7 @@ def test_release_check_requires_blocking_pypi_publish_step(tmp_path, job, overri
     ("publish-pypi", "uses: pypa/gh-action-pypi-publish@",
      "with: {packages-dir: dist-accel/}\n        uses: pypa/gh-action-pypi-publish@"),
     ("publish-pypi-accel", "packages-dir: dist-accel/", "packages-dir: dist/"),
-    ("publish-pypi-accel", "with:\n          packages-dir: dist-accel/", ""),
+    ("publish-pypi-accel", "          packages-dir: dist-accel/\n", ""),
 ])
 def test_release_check_requires_correct_pypi_packages_dir(tmp_path, job, original, replacement):
     _assert_job_rejected(tmp_path, job, original, replacement, "packages-dir")

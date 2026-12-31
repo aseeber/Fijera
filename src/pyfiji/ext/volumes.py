@@ -254,6 +254,7 @@ def _validate_3d_array(volume: Any) -> np.ndarray:
 _LENGTH_IN_PM = {
     "pm": 1, "Å": 100, "nm": 1_000, "µm": 1_000_000,
     "mm": 10**9, "cm": 10**10, "m": 10**12,
+    "in": 25_400_000_000, "inch": 25_400_000_000,
 }
 _Z_SLICE_PROPERTY = "PyFiji.ZSlice"
 
@@ -289,11 +290,21 @@ def _spatial_calibration(
 
 
 def _calibration_spacing(imp: ImagePlus) -> tuple[float, float, float]:
-    """Read `(pixel_depth, pixel_height, pixel_width)` from `imp.calibration`."""
+    """Read `(pixel_depth, pixel_height, pixel_width)` in X's unit from `imp.calibration`."""
     cal = imp.calibration
-    dz = _validate_float_scalar(cal.pixel_depth, "pixel_depth", strictly_positive=True)
-    dy = _validate_float_scalar(cal.pixel_height, "pixel_height", strictly_positive=True)
-    dx = _validate_float_scalar(cal.pixel_width, "pixel_width", strictly_positive=True)
+    raw_dz = _validate_float_scalar(cal.pixel_depth, "pixel_depth", strictly_positive=True)
+    raw_dy = _validate_float_scalar(cal.pixel_height, "pixel_height", strictly_positive=True)
+    raw_dx = _validate_float_scalar(cal.pixel_width, "pixel_width", strictly_positive=True)
+    z_active = _has_spatial_z(imp)
+    if (
+        _normalize_unit(cal.get_y_unit()) == _normalize_unit(cal.get_x_unit())
+        and _normalize_unit(cal.get_z_unit()) == _normalize_unit(cal.get_x_unit())
+    ):
+        return (raw_dz, raw_dy, raw_dx)
+    (dz, dy, dx), _ = _spatial_calibration(cal, z_active=z_active)
+    dz = _validate_float_scalar(dz, "pixel_depth", strictly_positive=True)
+    dy = _validate_float_scalar(dy, "pixel_height", strictly_positive=True)
+    dx = _validate_float_scalar(dx, "pixel_width", strictly_positive=True)
     return (dz, dy, dx)
 
 
@@ -333,8 +344,10 @@ def _build_output_image_plus(
     cal = out_imp.calibration
     if pixel_depth is not None:
         cal.pixel_depth = float(pixel_depth)
+        cal.set_z_unit(None)
     if pixel_height is not None:
         cal.pixel_height = float(pixel_height)
+        cal.set_y_unit(None)
     if pixel_width is not None:
         cal.pixel_width = float(pixel_width)
     return out_imp
@@ -592,6 +605,8 @@ def make_isotropic_3d(
         cal.pixel_depth = float(target)
         cal.pixel_height = float(target)
         cal.pixel_width = float(target)
+        cal.set_y_unit(None)
+        cal.set_z_unit(None)
     return res
 
 
@@ -638,12 +653,7 @@ def _prepare_volume_and_position(
         iso_out = make_isotropic_3d(volume, voxel_size=(dz, dy, dx), order=1)
         if isinstance(iso_out, ImagePlus):
             work_vol, _ = _extract_scalar_or_rgb_stack(iso_out)
-            cal = iso_out.calibration
-            out_spacing = (
-                float(cal.pixel_depth),
-                float(cal.pixel_height),
-                float(cal.pixel_width),
-            )
+            out_spacing = _calibration_spacing(iso_out)
         else:
             work_vol = iso_out
             target = min(dz, dy, dx)
@@ -1469,15 +1479,15 @@ def depth_coded_projection(
         return rgb_u8
 
     packed = color_processor.pack_rgb(rgb_u8)
-    cal = volume.calibration
+    (_, dy, dx), _ = _spatial_calibration(volume.calibration, z_active=False)
     return _build_output_image_plus(
         volume,
         packed[np.newaxis, np.newaxis, np.newaxis, :, :],
         f"DepthCoded_{colormap}",
         image_type=COLOR_RGB,
         pixel_depth=1.0,
-        pixel_height=float(cal.pixel_height),
-        pixel_width=float(cal.pixel_width),
+        pixel_height=dy,
+        pixel_width=dx,
         preserve_slice_labels=False,
     )
 
@@ -1592,14 +1602,14 @@ def reslice_oblique_3d(
         )
         out_plane = _cast_to_dtype(vals, vol.dtype)
 
-    cal = volume.calibration
+    (_, dy, dx), _ = _spatial_calibration(volume.calibration, z_active=False)
     return _build_output_image_plus(
         volume,
         out_plane[np.newaxis, np.newaxis, np.newaxis, :, :],
         "ObliqueSlice",
         pixel_depth=1.0,
-        pixel_height=float(cal.pixel_height) * step,
-        pixel_width=float(cal.pixel_width) * step,
+        pixel_height=dy * step,
+        pixel_width=dx * step,
         preserve_slice_labels=False,
     )
 

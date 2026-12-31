@@ -402,10 +402,18 @@ def render_image_html(
         cal = target.calibration
         cal_badge = ""
         if cal is not None and (cal.scaled() or (target.n_frames > 1 and cal.frame_interval > 0)):
-            unit = cal.unit or "px"
-            parts = [f"{cal.pixel_width:g}&times;{cal.pixel_height:g} {html.escape(unit, quote=True)}/px"]
-            if target.n_slices > 1 and cal.pixel_depth != 1.0:
-                parts.append(f"dz={cal.pixel_depth:g} {html.escape(unit, quote=True)}")
+            x_unit = cal.get_x_unit() or "px"
+            y_unit = cal.get_y_unit() or x_unit
+            z_unit = cal.get_z_unit() or x_unit
+            if y_unit == x_unit:
+                parts = [f"{cal.pixel_width:g}&times;{cal.pixel_height:g} {html.escape(x_unit, quote=True)}/px"]
+            else:
+                parts = [
+                    f"{cal.pixel_width:g} {html.escape(x_unit, quote=True)}&times;"
+                    f"{cal.pixel_height:g} {html.escape(y_unit, quote=True)}/px"
+                ]
+            if target.n_slices > 1 and (cal.pixel_depth != 1.0 or z_unit != x_unit):
+                parts.append(f"dz={cal.pixel_depth:g} {html.escape(z_unit, quote=True)}")
             if target.n_frames > 1 and cal.frame_interval > 0:
                 t_unit = cal.time_unit or "s"
                 parts.append(f"dt={cal.frame_interval:g} {html.escape(t_unit, quote=True)}")

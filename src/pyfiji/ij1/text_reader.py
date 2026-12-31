@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import locale
 import math
+import re
 
 import numpy as np
 
@@ -111,138 +112,33 @@ class TextReaderError(Exception):
 
 
 # ---------------------------------------------------------------------------
-# java.io.StreamTokenizer, under this class's seven settings and no more
+# Cleanroom tokenizer matching TextReader.java:102-109 syntax rules
 # ---------------------------------------------------------------------------
 
 TT_EOF = -1
 TT_EOL = ord("\n")
 TT_WORD = -3
 
-_CT_WHITESPACE = 1
-_CT_ALPHA = 4
-
-#: Java's own two `peekc` sentinels (`StreamTokenizer.java`'s `NEED_CHAR` and `SKIP_LF`),
-#: which are `Integer.MAX_VALUE` and one below it. Spelled as large ints for the reason Java
-#: spells them that way: `read()` answers `-1` at end of file, so a sentinel that collided
-#: with it would end the stream one token early.
-_NEED_CHAR = 2 ** 31 - 1
-_SKIP_LF = 2 ** 31 - 2
-
-
-def _syntax_table():
-    """`countLines`' and `read`'s five calls, TextReader.java:102-109, in ij1's order.
-
-        tok.resetSyntax();
-        tok.wordChars(43, 43);
-        tok.wordChars(45, 127);
-        tok.whitespaceChars(0, 42);
-        tok.whitespaceChars(44, 44);
-        tok.whitespaceChars(128, 255);
-
-    `resetSyntax` makes every character *ordinary*, so what is not named below is neither
-    word nor whitespace — and nothing here names 43's neighbour 44 as a word character, so a
-    comma is a separator and a plus sign is not. That asymmetry is the whole of Jay Unruh's
-    2008 change the class docstring credits (`:12-14`).
-
-    Both methods build the same table with the same six calls; ij1 repeats them and so does
-    this module, through one function, because a second spelling is how two tables drift.
-    """
-    ct = [0] * 256
-    for c in range(0, 43):                                    # :105
-        ct[c] = _CT_WHITESPACE
-    ct[43] = _CT_ALPHA                                        # :103
-    ct[44] = _CT_WHITESPACE                                   # :106
-    for c in range(45, 128):                                  # :104
-        ct[c] = _CT_ALPHA
-    for c in range(128, 256):                                 # :109
-        ct[c] = _CT_WHITESPACE
-    return tuple(ct)
-
-
-_CTYPE = _syntax_table()
-
-
-def _ctype(c):
-    """`StreamTokenizer.nextToken`'s `c < 256 ? ct[c] : CT_ALPHA`.
-
-    **The `else` is the charset's whole footprint on this class.** A character above 255 is
-    a word character with no table entry — so under `windows-1252` the byte `0x92` decodes
-    to U+2019 and *counts as a word*, where under `ISO-8859-1` it decodes to U+0092 and is
-    whitespace by `:109`. See the module docstring for which one the reference install was.
-    """
-    return _CTYPE[c] if c < 256 else _CT_ALPHA
+# Public-domain TextReader.java:102-109 classifies code points as:
+#   word:       43 ('+'), 45..127 ('-'..DEL), and >= 256
+#   whitespace: 0..42 (including '\r' and '\n'), 44 (','), and 128..255
+# With eolIsSignificant(true), CR, LF, and CRLF each emit a single TT_EOL.
+_TOKEN_RE = re.compile(r"\r\n|[\r\n]|[\x2b\x2d-\x7f\u0100-\U0010ffff]+")
 
 
 def tokens(text):
-    """`java.io.StreamTokenizer.nextToken` with `eolIsSignificant(true)`, and no more.
+    """Yield `(TT_WORD, word)` and `(TT_EOL, None)` under `TextReader.java:102-109`.
 
-    Yields `(ttype, sval)`: `(TT_WORD, "...")` for a run of word characters, `(TT_EOL, None)`
-    for each line ending, and nothing after end of file. Only the four states this class's
-    settings can produce exist — there is no `parseNumbers`, no comment character, no quote
-    character and no `lowerCaseMode`, so `pgm_reader._Tokenizer`'s warning applies here too:
-    this is not a `StreamTokenizer` and does not pretend to be.
-
-    Three behaviours are load-bearing and each is Java's rather than obvious:
-
-    * **`\\r\\n` is one line ending.** A `'\\r'` returns `TT_EOL` and parks `SKIP_LF` in
-      `peekc`, and the next call swallows a following `'\\n'`. So a CRLF file counts the same
-      lines as an LF one, which is why the guard message says the same thing on both.
-    * **the character that ended a word is not consumed**, it is held in `peekc` — so the
-      newline after the last number of a line is still there to be returned as `TT_EOL`.
-    * **an ordinary character is its own token type.** Unreachable under this table, since
-      every one of the 256 is named whitespace or word; kept because deleting the branch
-      would make the table's completeness an invisible property of this function.
+    Cleanroom Python scanner for `TextReader`'s fixed character classes (`+`,
+    ASCII 45..127, and code points above 255 as word characters; 0..42, comma,
+    and 128..255 as separators; CR, LF, and CRLF each as a single `TT_EOL`).
     """
-    i = 0
-    n = len(text)
-    peekc = _NEED_CHAR
-
-    def read():
-        nonlocal i
-        if i >= n:
-            return -1
-        c = ord(text[i])
-        i += 1
-        return c
-
-    while True:
-        c = peekc
-        if c == _NEED_CHAR:
-            c = read()
-        elif c == _SKIP_LF:
-            c = read()
-            if c < 0:
-                return
-            if c == 10:
-                c = read()
-        peekc = _NEED_CHAR
-        if c < 0:
-            return
-        ctype = _ctype(c)
-        while ctype & _CT_WHITESPACE:
-            if c == 13:                                       # '\r'
-                peekc = _SKIP_LF
-                yield (TT_EOL, None)
-                break
-            if c == 10:                                       # '\n'
-                yield (TT_EOL, None)
-                break
-            c = read()
-            if c < 0:
-                return
-            ctype = _ctype(c)
+    for match in _TOKEN_RE.finditer(text):
+        lexeme = match.group(0)
+        if lexeme[0] in "\r\n":
+            yield (TT_EOL, None)
         else:
-            if ctype & _CT_ALPHA:
-                buf = [chr(c)]
-                while True:
-                    c = read()
-                    if c < 0 or not (_ctype(c) & _CT_ALPHA):
-                        break
-                    buf.append(chr(c))
-                peekc = c if c >= 0 else _NEED_CHAR
-                yield (TT_WORD, "".join(buf))
-            else:
-                yield (c, None)
+            yield (TT_WORD, lexeme)
 
 
 def count_lines(text):

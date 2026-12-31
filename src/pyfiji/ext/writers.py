@@ -1237,9 +1237,18 @@ def save_nifti(
     pixdim = [1.0] * 8
     if cal_info is not None:
         if cal_info["has_spatial"]:
-            pixdim[1] = cal_info["pw"] * spatial_scale
-            pixdim[2] = cal_info["ph"] * spatial_scale
-            pixdim[3] = cal_info["pd"] * spatial_scale if arr.ndim >= 3 else 0.0
+            pw = float(cal_info["pw"])
+            ph = float(cal_info["ph"])
+            pd = float(cal_info["pd"])
+            if isinstance(imp_or_arr, ImagePlus) and imp_or_arr.calibration is not None:
+                from pyfiji.ext import volumes as _volumes
+
+                (pd, ph, pw), _ = _volumes._spatial_calibration(
+                    imp_or_arr.calibration, z_active=(arr.ndim >= 3)
+                )
+            pixdim[1] = pw * spatial_scale
+            pixdim[2] = ph * spatial_scale
+            pixdim[3] = pd * spatial_scale if arr.ndim >= 3 else 0.0
         if cal_info["has_temporal"] and arr.ndim >= 4:
             pixdim[4] = cal_info["dt"]
         else:

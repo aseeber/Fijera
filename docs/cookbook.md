@@ -98,7 +98,7 @@ python examples/workflows/timelapse_tracking_msd.py --out-dir ./out/tracking
 
 ## See Also
 
-- [API Reference](api-reference.md) — signatures for all 241 `fijera.api` exports (including `segment_nuclei_3d`, `segment_cytoplasm_3d`, `order_tiles_grid`, `stitch_stage_positions`, `from_dask`, `from_anndata`, `to_spatialdata`, `from_spatialdata`, `annotations`, `single_cell`, `assay_qc`, `optics`, `display`, `apply_tiled`, `build_figure_svg`, `export_figure`, `record_provenance`, `ProvenanceRecorder`, and `to_dask`)
+- [API Reference](api-reference.md) — signatures for all 247 `fijera.api` exports (including `segment_nuclei_3d`, `segment_cytoplasm_3d`, `order_tiles_grid`, `stitch_stage_positions`, `from_dask`, `from_anndata`, `to_spatialdata`, `from_spatialdata`, `annotations`, `single_cell`, `assay_qc`, `optics`, `display`, `apply_tiled`, `build_figure_svg`, `export_figure`, `record_provenance`, `ProvenanceRecorder`, and `to_dask`)
 - [Python API Guide](python-api.md) — memory sharing, virtual stacks, single-cell/assay QC, optics calibration, and ecosystem interop
 - [CLI Reference](cli-reference.md) — running process-parallel batch folders (`--workers`), declarative pipelines, `--doctor --rewrite-bioformats`, and `--trace` macro debugging directly from `fijera`
 - [HPC & Containers](hpc-containers.md) — Docker, Apptainer, split `fijera-headless` Conda, Snakemake, Nextflow, and Slurm recipes

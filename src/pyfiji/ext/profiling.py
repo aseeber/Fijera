@@ -1174,8 +1174,11 @@ def line_profile(
         and math.isfinite(float(src_imp.calibration.pixel_width))
         and float(src_imp.calibration.pixel_width) > 0.0
     ):
-        eff_px = float(src_imp.calibration.pixel_width)
-        raw_py = float(src_imp.calibration.pixel_height)
+        from pyfiji.ext import volumes as _volumes
+
+        (_, raw_py, eff_px), _ = _volumes._spatial_calibration(
+            src_imp.calibration, z_active=False
+        )
         eff_py = raw_py if (math.isfinite(raw_py) and raw_py > 0.0) else eff_px
     else:
         eff_px = 1.0

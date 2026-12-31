@@ -1094,11 +1094,13 @@ def _surface_areas_by_label(
 
 
 def _voxel_size_from_image_plus(imp: ImagePlus) -> tuple[float, float, float]:
-    """Extract positive finite `(vz, vy, vx)` spacing from `imp.calibration`."""
+    """Extract positive finite `(vz, vy, vx)` spacing in X's unit from `imp.calibration`."""
     cal = imp.calibration
     if cal is None:
         return (1.0, 1.0, 1.0)
-    raw = (float(cal.pixel_depth), float(cal.pixel_height), float(cal.pixel_width))
+    from pyfiji.ext import volumes as _volumes
+
+    raw, _ = _volumes._spatial_calibration(cal, z_active=_volumes._has_spatial_z(imp))
     return (
         raw[0] if math.isfinite(raw[0]) and raw[0] > 0.0 else 1.0,
         raw[1] if math.isfinite(raw[1]) and raw[1] > 0.0 else 1.0,

@@ -184,15 +184,16 @@ def _prepare_pearson(x: np.ndarray, y: np.ndarray) -> _PearsonTerms | None:
     n = x.size
     if n < 2:
         return None
-    ux = _shift_from_min(x)
-    uy = _shift_from_min(y)
-    if not np.any(ux != 0.0) or not np.any(uy != 0.0):
-        return None
-    ux -= float(np.mean(ux))
-    uy -= float(np.mean(uy))
-    # Unit peak deviations bound every product and preserve tiny signals.
-    ux /= np.max(np.abs(ux))
-    uy /= np.max(np.abs(uy))
+    with np.errstate(invalid="ignore", over="ignore"):
+        ux = _shift_from_min(x)
+        uy = _shift_from_min(y)
+        if not np.any(ux != 0.0) or not np.any(uy != 0.0):
+            return None
+        ux -= float(np.mean(ux))
+        uy -= float(np.mean(uy))
+        # Unit peak deviations bound every product and preserve tiny signals.
+        ux /= np.max(np.abs(ux))
+        uy /= np.max(np.abs(uy))
     # Keep the residual sums in their original order even when shuffling blocks.
     sux = float(np.sum(ux))
     suy = float(np.sum(uy))

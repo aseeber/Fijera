@@ -83,7 +83,7 @@ _CODEC_PACKAGES: tuple[tuple[str, bool, str], ...] = (
     ("tifffile", False, "TIFF and OME-TIFF"),
     ("Pillow", False, "PNG, GIF, JPEG, BMP, and WebP"),
     ("simplejpeg", False, "4:4:0 JPEG chroma upsampling"),
-    ("imagecodecs", True, "LZW TIFF decoding"),
+    ("imagecodecs", True, "LZW and compressed TIFF codecs"),
 )
 
 _OPTIONAL_FORMAT_PACKAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -430,8 +430,15 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
     )
     voxel = meta.get("voxel_size") or {}
     voxel_units = meta.get("voxel_units") or {}
+    def _clean_unit(raw: Any) -> str | None:
+        if raw is None:
+            return None
+        text = str(raw).strip()
+        return text or None
+
+    summary_unit = _clean_unit(meta.get("unit"))
     spatial_units = {
-        axis: voxel_units.get(axis, meta.get("unit"))
+        axis: _clean_unit(voxel_units.get(axis, summary_unit))
         for axis in "xyz" if voxel.get(axis) is not None
     }
     mixed = len(set(spatial_units.values())) > 1
@@ -439,12 +446,12 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
     for axis in "xyzt":
         if voxel.get(axis) is None:
             continue
-        unit = meta.get("time_unit") if axis == "t" else spatial_units[axis]
+        unit = _clean_unit(meta.get("time_unit")) if axis == "t" else spatial_units[axis]
         suffix = f" {unit}" if mixed and unit else ""
         voxel_parts.append(f"{axis}={voxel[axis]}{suffix}")
     voxel_str = ", ".join(voxel_parts) or "(uncalibrated)"
     if not mixed:
-        unit = next(iter(spatial_units.values()), meta.get("unit"))
+        unit = next(iter(spatial_units.values()), summary_unit)
         voxel_str += f" (unit: {unit or '-'})"
     channels = meta.get("channels")
     channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"

@@ -610,9 +610,14 @@ class SegmentationMorphology3DPlugin:
 
         cal = imp.calibration
         if use_cal and cal is not None:
-            vx = float(cal.pixel_width) if getattr(cal, "pixel_width", 0.0) > 0.0 else 1.0
-            vy = float(cal.pixel_height) if getattr(cal, "pixel_height", 0.0) > 0.0 else 1.0
-            vz = float(cal.pixel_depth) if getattr(cal, "pixel_depth", 0.0) > 0.0 else 1.0
+            from pyfiji.ext import volumes as _volumes
+
+            (raw_vz, raw_vy, raw_vx), _ = _volumes._spatial_calibration(
+                cal, z_active=(vol.ndim == 3)
+            )
+            vx = raw_vx if math.isfinite(raw_vx) and raw_vx > 0.0 else 1.0
+            vy = raw_vy if math.isfinite(raw_vy) and raw_vy > 0.0 else 1.0
+            vz = raw_vz if math.isfinite(raw_vz) and raw_vz > 0.0 else 1.0
             spacing: tuple[float, float, float] = (vz, vy, vx)
         else:
             spacing = (1.0, 1.0, 1.0)

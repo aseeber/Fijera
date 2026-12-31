@@ -1402,12 +1402,22 @@ def get_calibration(imp: ImagePlus) -> dict[str, Any]:
         pw, ph, pd, fi = 1.0, 1.0, 1.0, 0.0
         unit, time_unit = "pixel", "sec"
     else:
-        pw = float(cal.pixel_width)
-        ph = float(cal.pixel_height)
-        pd = float(cal.pixel_depth)
+        from pyfiji.ext import volumes as _volumes
+
         fi = float(cal.frame_interval)
-        unit = str(cal.unit or "pixel")
         time_unit = str(cal.time_unit or "sec")
+        x_norm = _volumes._normalize_unit(cal.get_x_unit())
+        y_norm = _volumes._normalize_unit(cal.get_y_unit())
+        z_norm = _volumes._normalize_unit(cal.get_z_unit())
+        if y_norm == x_norm and z_norm == x_norm:
+            pw = float(cal.pixel_width)
+            ph = float(cal.pixel_height)
+            pd = float(cal.pixel_depth)
+            unit = str(cal.unit or "pixel")
+        else:
+            (pd, ph, pw), unit = _volumes._spatial_calibration(
+                cal, z_active=_volumes._has_spatial_z(imp)
+            )
 
     axes, scale = _axes_and_scale(imp, pw, ph, pd, fi)
     return {
@@ -1520,6 +1530,8 @@ def set_calibration(
         cal.frame_interval = parsed_scales["frame_interval"]
     if unit is not None:
         cal.set_unit(str(unit))
+        cal.set_y_unit(None)
+        cal.set_z_unit(None)
     if time_unit is not None:
         cal.set_time_unit(str(time_unit))
     if value_unit is not None:

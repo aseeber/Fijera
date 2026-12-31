@@ -151,3 +151,35 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
 
     pytest_cfg = data["tool"]["pytest"]["ini_options"]
     assert pytest_cfg.get("minversion") == "7.0"
+
+
+def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
+    data = _load_pyproject()
+    excludes = set(data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"])
+    assert {"prototypes", "docs/agents", "website", "packages"} <= excludes
+
+    accel_text = (REPO_ROOT / "packages" / "fijera-accel" / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    assert "[project.urls]" in accel_text
+    assert 'Homepage = "https://github.com/aseeber/Fijera"' in accel_text
+    assert 'Documentation = "https://aseeber.github.io/Fijera/"' in accel_text
+
+    accel_readme = (REPO_ROOT / "packages" / "fijera-accel" / "README.md").read_text(
+        encoding="utf-8"
+    )
+    assert "Once the release wheels are published" not in accel_readme
+
+    conda_text = (REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml").read_text(
+        encoding="utf-8"
+    )
+    assert "licenses/FDLIBM.txt" in conda_text
+    assert "licenses/PSF-2.0.txt" in conda_text
+
+    notice_text = (REPO_ROOT / "licenses" / "NOTICE.md").read_text(encoding="utf-8")
+    assert "(../" not in notice_text
+
+    release_yml = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "skip-existing: true" in release_yml

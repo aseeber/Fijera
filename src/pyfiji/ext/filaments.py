@@ -845,11 +845,17 @@ def _resolve_voxel_size_3d(
     if voxel_size is not None:
         return _normalize_voxel_size(voxel_size)
     if isinstance(source, ImagePlus) and source.calibration is not None:
+        from pyfiji.ext import volumes as _volumes
+
         cal = source.calibration
-        pw = float(getattr(cal, "pixel_width", 1.0) or 1.0)
-        ph = float(getattr(cal, "pixel_height", 1.0) or 1.0)
-        pd = float(getattr(cal, "pixel_depth", 1.0) or 1.0)
-        if pw > 0.0 and ph > 0.0 and pd > 0.0 and (pw != 1.0 or ph != 1.0 or pd != 1.0):
+        (pd, ph, pw), _ = _volumes._spatial_calibration(
+            cal, z_active=_volumes._has_spatial_z(source)
+        )
+        if (
+            math.isfinite(pw) and math.isfinite(ph) and math.isfinite(pd)
+            and pw > 0.0 and ph > 0.0 and pd > 0.0
+            and (pw != 1.0 or ph != 1.0 or pd != 1.0)
+        ):
             return (pd, ph, pw)
     ps = _validate_positive_sigma(pixel_size, "pixel_size")
     return (ps, ps, ps)

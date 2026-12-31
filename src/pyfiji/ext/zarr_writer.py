@@ -1811,15 +1811,21 @@ def _valid_v3_codec(codec: Any, rank: int, depth: int) -> bool:
             and _valid_v3_codecs(cfg.get("codecs"), rank, depth + 1)
             and _valid_v3_codecs(cfg.get("index_codecs"), rank + 1, depth + 1)
         )
-    if name == "transpose" and "order" in cfg:
+    if name == "transpose":
+        if "order" not in cfg:
+            return False
         order = cfg["order"]
         return order in ("C", "F") or (
             isinstance(order, list) and len(order) == rank
             and all(type(axis) is int for axis in order)
             and sorted(order) == list(range(rank))
         )
-    if name in ("gzip", "zstd"):
-        return "level" not in cfg or type(cfg["level"]) is int
+    if name == "gzip":
+        level = cfg.get("level", 5)
+        return type(level) is int and 0 <= level <= 9
+    if name == "zstd":
+        level = cfg.get("level", 0)
+        return type(level) is int and -131072 <= level <= 22
     if name == "blosc":
         return (
             ("cname" not in cfg or isinstance(cfg["cname"], str))
@@ -1834,8 +1840,16 @@ def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
         return False
 
     grid = doc.get("chunk_grid", {})
-    if not _valid_v3_component(grid) or not _valid_v3_component(doc.get("chunk_key_encoding")):
+    key_encoding = doc.get("chunk_key_encoding")
+    if (
+        not isinstance(grid, dict) or not _valid_v3_component(grid)
+        or not isinstance(key_encoding, dict) or not _valid_v3_component(key_encoding)
+    ):
         return False
+    if key_encoding["name"] in ("default", "v2"):
+        enc_cfg = key_encoding.get("configuration", {})
+        if "separator" in enc_cfg and enc_cfg["separator"] not in (".", "/"):
+            return False
     if grid["name"] == "regular" and not _valid_chunk_shape(
         grid.get("configuration", {}).get("chunk_shape"), rank
     ):

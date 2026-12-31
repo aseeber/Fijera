@@ -346,6 +346,7 @@ def image_metadata(imp: ImagePlus) -> dict[str, Any]:
         raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
 
     cal = imp.calibration
+    cal_dict: dict[str, Any]
     if cal is None:
         cal_dict = {
             "pixel_width": 1.0,
@@ -356,14 +357,44 @@ def image_metadata(imp: ImagePlus) -> dict[str, Any]:
             "time_unit": "sec",
         }
     else:
-        cal_dict = {
-            "pixel_width": float(cal.pixel_width),
-            "pixel_height": float(cal.pixel_height),
-            "pixel_depth": float(cal.pixel_depth),
-            "frame_interval": float(cal.frame_interval),
-            "unit": str(cal.unit or "pixel"),
-            "time_unit": str(cal.time_unit or "sec"),
-        }
+        from pyfiji.ext import volumes as _volumes
+
+        x_norm = _volumes._normalize_unit(cal.get_x_unit())
+        y_norm = _volumes._normalize_unit(cal.get_y_unit())
+        z_norm = _volumes._normalize_unit(cal.get_z_unit())
+        if y_norm == x_norm and z_norm == x_norm:
+            cal_dict = {
+                "pixel_width": float(cal.pixel_width),
+                "pixel_height": float(cal.pixel_height),
+                "pixel_depth": float(cal.pixel_depth),
+                "frame_interval": float(cal.frame_interval),
+                "unit": str(cal.unit or "pixel"),
+                "time_unit": str(cal.time_unit or "sec"),
+            }
+        else:
+            try:
+                (pd_conv, ph_conv, pw_conv), conv_unit = _volumes._spatial_calibration(
+                    cal, z_active=_volumes._has_spatial_z(imp)
+                )
+                cal_dict = {
+                    "pixel_width": pw_conv,
+                    "pixel_height": ph_conv,
+                    "pixel_depth": pd_conv,
+                    "frame_interval": float(cal.frame_interval),
+                    "unit": conv_unit,
+                    "time_unit": str(cal.time_unit or "sec"),
+                }
+            except ValueError:
+                cal_dict = {
+                    "pixel_width": float(cal.pixel_width),
+                    "pixel_height": float(cal.pixel_height),
+                    "pixel_depth": float(cal.pixel_depth),
+                    "frame_interval": float(cal.frame_interval),
+                    "unit": str(cal.unit or "pixel"),
+                    "y_unit": str(cal.get_y_unit() or cal.unit or "pixel"),
+                    "z_unit": str(cal.get_z_unit() or cal.unit or "pixel"),
+                    "time_unit": str(cal.time_unit or "sec"),
+                }
 
     img_type_name = _IMAGE_TYPE_NAMES.get(imp.image_type, f"UNKNOWN({imp.image_type})")
     overlay_count = len(imp.overlay) if imp.overlay is not None else 0
@@ -610,16 +641,24 @@ def _format_image_summary(meta: Mapping[str, Any]) -> str:
     details.append(f"{bit_depth}-bit {image_type}")
 
     unit = str(cal["unit"] or "pixel")
+    y_unit = str(cal.get("y_unit") or unit)
+    z_unit = str(cal.get("z_unit") or unit)
     pw = float(cal["pixel_width"])
     ph = float(cal["pixel_height"])
     pd = float(cal["pixel_depth"])
     if n_z > 1:
         if all(math.isfinite(v) for v in (pw, ph, pd)):
-            cal_text = f"calibration {pw:g}x{ph:g}x{pd:g} {unit}"
+            if y_unit == unit and z_unit == unit:
+                cal_text = f"calibration {pw:g}x{ph:g}x{pd:g} {unit}"
+            else:
+                cal_text = f"calibration {pw:g} {unit} x {ph:g} {y_unit} x {pd:g} {z_unit}"
         else:
             cal_text = "calibration unspecified"
     elif math.isfinite(pw) and math.isfinite(ph):
-        cal_text = f"calibration {pw:g}x{ph:g} {unit}"
+        if y_unit == unit:
+            cal_text = f"calibration {pw:g}x{ph:g} {unit}"
+        else:
+            cal_text = f"calibration {pw:g} {unit} x {ph:g} {y_unit}"
     else:
         cal_text = "calibration unspecified"
     fi = float(cal["frame_interval"])

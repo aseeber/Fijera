@@ -508,10 +508,12 @@ def _resolve_voxel_spacing(
         return (vals[0], vals[1], vals[2])
 
     if use_calibration and isinstance(image, ImagePlus) and image.calibration is not None:
+        from pyfiji.ext import volumes as _volumes
+
         cal = image.calibration
-        sx = float(cal.pixel_width)
-        sy = float(cal.pixel_height)
-        sz = float(cal.pixel_depth)
+        (sz, sy, sx), _ = _volumes._spatial_calibration(
+            cal, z_active=_volumes._has_spatial_z(image)
+        )
         if (
             math.isfinite(sx)
             and sx > 0.0
