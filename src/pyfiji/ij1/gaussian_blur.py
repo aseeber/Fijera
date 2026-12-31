@@ -474,6 +474,10 @@ def convolve_lines(inp: np.ndarray, out: np.ndarray, kernel, read_from: int,
         and inp.strides[1] % 4 == 0
         and out.strides[0] % 4 == 0
         and out.strides[1] % 4 == 0
+        # Keep NumPy's NaN payload selection for both pixels and edge weights.
+        and not np.isnan(kern).any()
+        and not np.isnan(kern_sum).any()
+        and not np.isnan(inp).any()
     )
     # The native loop saves each line for exact in-place writes, which is only
     # safe without a snapshot when rows are disjoint (e.g. C-contiguous).
