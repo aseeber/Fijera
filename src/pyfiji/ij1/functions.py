@@ -129,6 +129,7 @@ import re
 import sys
 
 from pyfiji.ij1 import java_math, macro_constants as mc
+from pyfiji.ij1.macro_builtins_str_math import _jcos, _jfloor, _jmax, _jmin, _jpow, _jsin, _jtan
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.variable import Variable
 
@@ -1281,7 +1282,7 @@ class Functions:
         if identifier == mc.ABS:
             return abs(arg)
         if identifier == mc.COS:
-            return math.cos(arg)
+            return _jcos(arg)
         if identifier == mc.EXP:
             try:
                 return math.exp(arg)
@@ -1298,13 +1299,13 @@ class Functions:
         if identifier == mc.ROUND:
             return _jfloor(arg + 0.5)                             # :415
         if identifier == mc.SIN:
-            return math.sin(arg)
+            return _jsin(arg)
         if identifier == mc.SQRT:
             if math.isnan(arg) or arg < 0.0:
                 return float("nan")
             return math.sqrt(arg)
         if identifier == mc.TAN:
-            return math.tan(arg)
+            return _jtan(arg)
         if identifier == mc.ATAN:
             return math.atan(arg)
         if identifier == mc.ASIN:
@@ -1324,13 +1325,9 @@ class Functions:
         a1 = self.get_first_arg()
         a2 = self.get_last_arg()
         if identifier == mc.MIN_OF:
-            if math.isnan(a1) or math.isnan(a2):
-                return float("nan")
-            return min(a1, a2)
+            return _jmin(a1, a2)
         if identifier == mc.MAX_OF:
-            if math.isnan(a1) or math.isnan(a2):
-                return float("nan")
-            return max(a1, a2)
+            return _jmax(a1, a2)
         if identifier == mc.POW:
             return _jpow(a1, a2)
         if identifier == mc.ATAN2:
@@ -1396,8 +1393,8 @@ class Functions:
         """`ip.getPixel(x,y)` for an integer image and `ip.getPixelValue(x,y)` for a float
         one, which is `:980-983`'s `instanceof FloatProcessor` fork.
 
-        Out of bounds answers 0 in both, which is `ImageProcessor.getPixel`'s own contract
-        and not a guard added here.
+        Out of bounds, `FloatProcessor.getPixelValue` returns NaN
+        (`FloatProcessor.java:395-399`) and integer processors return zero.
 
         **AN RGB PIXEL IS A NEGATIVE NUMBER AND THIS ANSWERED A POSITIVE ONE.**
         `ColorProcessor.getPixel(int,int)` (`ColorProcessor.java:295-300`) returns the
@@ -1419,7 +1416,7 @@ class Functions:
         pixels = plane.pixels
         height, width = pixels.shape[0], pixels.shape[1]
         if x < 0 or y < 0 or x >= width or y >= height:
-            return 0.0
+            return math.nan if plane.image_type == image_plus.GRAY32 else 0.0
         if plane.image_type == image_plus.GRAY32:
             return float(pixels[y, x])
         if plane.image_type == image_plus.COLOR_RGB:
@@ -5832,27 +5829,3 @@ def _parse_double(s) -> float:
     if ' ' in s:                                                  # :3637
         s = s[:s.index(' ')]
     return tools_parse_double(s)                                  # :3638
-
-
-def _jfloor(v: float) -> float:
-    """`Math.floor` as a `double` — infinities and NaN pass through where `math.floor`
-    raises or narrows to an `int`."""
-    if math.isnan(v) or math.isinf(v):
-        return v
-    return float(math.floor(v))
-
-
-def _jpow(a: float, b: float) -> float:
-    """`Math.pow` — total where Python's `**` raises.
-
-    `pow(-8, 1/3)` is NaN in Java (a negative base with a non-integral exponent) and a
-    `complex` or a `ValueError` in Python depending on how it is spelled; `pow(0,0)` is
-    1.0 in both. The reference drives `pow_00`, `pow_negfrac` and `pow_neg1`.
-    """
-    try:
-        result = math.pow(a, b)
-    except (ValueError, OverflowError):
-        if a < 0 and not float(b).is_integer() and not math.isinf(b):
-            return float("nan")
-        return math.inf
-    return result

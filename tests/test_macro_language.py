@@ -309,6 +309,19 @@ def test_java_arithmetic_is_total_where_pythons_raises():
     assert repr(1e10) == "10000000000.0", "what Python says"
 
 
+def test_variable_diagnostics_format_nonfinite_numbers():
+    interp = Interpreter()
+    interp.run("a=NaN; b=1/0; c=-1/0;")
+    assert interp.get_variables() == ["a\tNaN", "b\tInfinity", "c\t-Infinity"]
+
+
+def test_string_append_on_number_uses_java_null_prefix():
+    interp = Interpreter()
+    interp.run('a=2; a+="3"; b=""; b+="3";')
+    assert interp.get_string_variable("a") == "null3"
+    assert interp.get_string_variable("b") == "3"
+
+
 def test_continue_works_because_nothing_handles_it():
     """§6. `doFor`'s catch takes `BREAK` only, so a `CONTINUE` reaches the increment."""
     interp = ms.run_body("v=0; for (i=0;i<5;i++) { if (i==2) continue; v+=i; }", {})

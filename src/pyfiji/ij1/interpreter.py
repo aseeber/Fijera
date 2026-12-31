@@ -104,6 +104,17 @@ import os
 import sys
 
 from pyfiji.ij1 import java_math, macro_constants as mc, variable as variable_module
+from pyfiji.ij1.macro_builtins_str_math import (
+    _jceil as _jit_ceil,
+    _jcos as _jit_cos,
+    _jfloor as _jit_floor,
+    _jmath_round as _jit_math_round,
+    _jmax as _jit_max,
+    _jmin as _jit_min,
+    _jpow as _jit_pow,
+    _jsin as _jit_sin,
+    _jtan as _jit_tan,
+)
 from pyfiji.ij1.macro_exception import MacroException, ReturnException
 from pyfiji.ij1.tokenizer import Tokenizer
 from pyfiji.ij1.variable import Variable
@@ -1483,7 +1494,8 @@ class Interpreter:
         if self.token == _ASSIGN:
             v.set_string(self.get_string())
         elif self.token == mc.PLUS_EQUAL:
-            v.set_string(v.get_string() + self.get_string())
+            prefix = v.get_string()
+            v.set_string(("null" if prefix is None else prefix) + self.get_string())
         else:
             self.error("'=' or '+=' expected")
 
@@ -2883,8 +2895,6 @@ _JIT_NAN = float("nan")
 _JIT_INF = float("inf")
 _JIT_NINF = float("-inf")
 _JIT_IS_NAN = 1037
-_JIT_LONG_MIN = -9223372036854775808
-_JIT_LONG_MAX = 9223372036854775807
 
 _JIT_CMP_OPS = {
     _EQ: "==",
@@ -2942,32 +2952,8 @@ class _JitBailout(Exception):
     """Internal compile-time signal to fall back to the standard interpreter loop."""
 
 
-def _jit_floor(v: float) -> float:
-    if math.isnan(v) or math.isinf(v):
-        return v
-    return float(math.floor(v))
-
-
-def _jit_ceil(v: float) -> float:
-    if math.isnan(v) or math.isinf(v):
-        return v
-    return float(math.ceil(v))
-
-
 def _jit_round(v: float) -> float:
     return _jit_floor(v + 0.5)
-
-
-def _jit_math_round(v: float) -> float:
-    if math.isnan(v):
-        return 0.0
-    if v >= _JIT_LONG_MAX:
-        return float(_JIT_LONG_MAX)
-    if v <= _JIT_LONG_MIN:
-        return float(_JIT_LONG_MIN)
-    if v == 0.49999999999999994:
-        return 0.0
-    return float(math.floor(v + 0.5))
 
 
 def _jit_exp(v: float) -> float:
@@ -3005,27 +2991,6 @@ def _jit_asin(v: float) -> float:
 
 def _jit_acos(v: float) -> float:
     return math.acos(v) if -1.0 <= v <= 1.0 else float("nan")
-
-
-def _jit_pow(a: float, b: float) -> float:
-    try:
-        return math.pow(a, b)
-    except (ValueError, OverflowError):
-        if a < 0 and not float(b).is_integer() and not math.isinf(b):
-            return float("nan")
-        return math.inf
-
-
-def _jit_min(a: float, b: float) -> float:
-    if math.isnan(a) or math.isnan(b):
-        return float("nan")
-    return float(min(a, b))
-
-
-def _jit_max(a: float, b: float) -> float:
-    if math.isnan(a) or math.isnan(b):
-        return float("nan")
-    return float(max(a, b))
 
 
 def _jit_isnan(v: float) -> float:
@@ -3144,7 +3109,9 @@ def _jit_get_pixel_gen(plane, mv, w: int, h: int, x: float, y: float) -> float:
     if x == ix and y == iy:
         if 0 <= ix < w and 0 <= iy < h:
             return float(mv[iy * w + ix])
-        return 0.0
+        from pyfiji.ij1.image_plus import GRAY32
+
+        return math.nan if plane.image_type == GRAY32 else 0.0
     from dataclasses import replace
 
     from pyfiji.ij1 import image_plus, image_processor
@@ -3170,15 +3137,16 @@ def _jit_set_pixel_1arg(mv, w: int, h: int, mode: int, idx_f: float, val: float)
     import numpy as np
 
     idx = java_math.cast_int(idx_f)
-    if 0 <= idx < w * h:
-        if mode == 2:
-            mv[idx] = val
-        elif mode == 4:
-            mv[idx] = java_math.cast_int(val)
-        elif mode == 1:
-            mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFFFF
-        else:
-            mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFF
+    if idx < 0 or idx >= w * h:
+        raise IndexError(f"Index {idx} out of bounds for length {w * h}")
+    if mode == 2:
+        mv[idx] = val
+    elif mode == 4:
+        mv[idx] = java_math.cast_int(val)
+    elif mode == 1:
+        mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFFFF
+    else:
+        mv[idx] = java_math.cast_int(float(np.float32(val))) & 0xFF
 
 
 _JIT_GLOBALS: dict[str, object] = {
@@ -3196,9 +3164,9 @@ _JIT_GLOBALS: dict[str, object] = {
     "_copysign": math.copysign,
     "_ceil": math.ceil,
     "_floor": math.floor,
-    "_sin": math.sin,
-    "_cos": math.cos,
-    "_tan": math.tan,
+    "_sin": _jit_sin,
+    "_cos": _jit_cos,
+    "_tan": _jit_tan,
     "_atan": math.atan,
     "_atan2": math.atan2,
     "_radians": math.radians,
@@ -4351,7 +4319,8 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                 return (f"_mv[{idx_expr}]" if pixel_mode == 2 else f"float(_mv[{idx_expr}])"), False
             if x_int and y_int:
                 read_expr = f"_mv[{cy} * _w + {cx}]" if pixel_mode == 2 else f"float(_mv[{cy} * _w + {cx}])"
-                return f"({read_expr} if (0 <= {cx} < _w and 0 <= {cy} < _h) else 0.0)", False
+                outside = "_NAN" if pixel_mode == 2 else "0.0"
+                return f"({read_expr} if (0 <= {cx} < _w and 0 <= {cy} < _h) else {outside})", False
             return f"_gp_gen(_plane, _mv, _w, _h, {cx}, {cy})", False
         raise _JitBailout
 
@@ -4650,7 +4619,6 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     emit(indent + 1, f"{vn} = 0.0")
         elif tag == "set_pixel":
             _, args, _ = node
-            emit(indent, "_pix_dirty = True")
             if len(args) == 2:
                 c1, _ = emit_expr(args[0], int_vars, row_map, in_bounds_px)
                 c2, _ = emit_expr(args[1], int_vars, row_map, in_bounds_px)
@@ -4683,6 +4651,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     emit(indent, f"{pv} = {cv}")
                     emit(indent, f"if 0 <= {px} < _w and 0 <= {py} < _h:")
                     emit(indent + 1, f"_mv[{py} * _w + {px}] = {clamp_expr(pv)}")
+            emit(indent, "_pix_dirty = True")
         elif tag == "break":
             emit(indent, "break")
         elif tag == "continue":

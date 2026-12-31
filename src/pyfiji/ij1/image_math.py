@@ -1605,6 +1605,7 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
     `v` array/scalar, or `None` to fall back to the scalar `Interpreter` loop.
     """
     from pyfiji.ij1 import macro_constants as mc
+    from pyfiji.ij1.macro_builtins_str_math import _jmax_array, _jmin_array, _jpow_array
 
     code = pgm.code
     table = pgm.table
@@ -1638,10 +1639,10 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
         mc.SIN: np.sin, mc.COS: np.cos, mc.TAN: np.tan,
         mc.ASIN: np.arcsin, mc.ACOS: np.arccos,
         mc.ATAN: np.arctan, mc.SQRT: np.sqrt, mc.EXP: np.exp, mc.LOG: np.log,
-        mc.ABS: np.abs,
+        mc.ABS: np.abs, mc.FLOOR: np.floor,
     }
     _fn2 = {
-        mc.ATAN2: np.arctan2, mc.MIN_OF: np.minimum, mc.MAX_OF: np.maximum,
+        mc.ATAN2: np.arctan2, mc.MIN_OF: _jmin_array, mc.MAX_OF: _jmax_array, mc.POW: _jpow_array,
     }
     _ro_globals = frozenset(("w", "h", "z", "y", "x", "d", "a"))
 
@@ -1719,22 +1720,18 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
             if peek() != _lparen:
                 raise _VecBailout
             pos += 1
-            if ftype in _fn1 or ftype in (mc.FLOOR, mc.ROUND):
+            if ftype in _fn1 or ftype == mc.ROUND:
                 a1, b1 = parse_logical(cur_env)
                 if peek() != _rparen:
                     raise _VecBailout
                 pos += 1
                 a1f = to_f64(a1, b1)
-                if ftype == mc.FLOOR:
-                    av = np.asarray(a1f, dtype=np.float64)
-                    fv = np.floor(av)
-                    return np.where(fv == 0.0, 0.0, fv), False
                 if ftype == mc.ROUND:
                     av = np.asarray(a1f, dtype=np.float64)
                     fv = np.floor(av + 0.5)
                     return np.where(fv == 0.0, 0.0, fv), False
                 return _fn1[ftype](a1f), False
-            if ftype in _fn2 or ftype == mc.POW:
+            if ftype in _fn2:
                 a1, b1 = parse_logical(cur_env)
                 if peek() != _comma:
                     raise _VecBailout
@@ -1745,13 +1742,6 @@ def _try_eval_vectorized_macro(pgm, env: dict[str, object]):
                 pos += 1
                 a1f = to_f64(a1, b1)
                 a2f = to_f64(a2, b2)
-                if ftype == mc.POW:
-                    r_pow = np.power(a1f, a2f)
-                    return np.where(
-                        np.isneginf(r_pow) & np.isfinite(a1f) & np.isfinite(a2f),
-                        np.inf,
-                        r_pow,
-                    ), False
                 return _fn2[ftype](a1f, a2f), False
             raise _VecBailout
         raise _VecBailout

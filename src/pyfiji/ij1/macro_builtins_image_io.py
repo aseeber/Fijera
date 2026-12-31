@@ -706,16 +706,17 @@ def set_pixel(func) -> None:
     else:
         if func.interp.token != ord(')'):                         # :959
             func.interp.error("')' expected")
-        if 0 <= a1 < width * height:
-            flat = pixels.reshape(-1)
-            if img_type == image_plus.COLOR_RGB:                # :960-961, ColorProcessor:313
-                flat[a1] = np.uint32(_jint(a2) & 0xFFFFFFFF)
-            elif img_type == image_plus.GRAY32:                   # :963
-                flat[a1] = np.float32(a2)
-            elif img_type == image_plus.GRAY16:                   # :963, ShortProcessor:323
-                flat[a1] = np.uint16(_jint(float(np.float32(a2))) & 0xFFFF)
-            else:                                                 # :963, ByteProcessor:278
-                flat[a1] = np.uint8(_jint(float(np.float32(a2))) & 0xFF)
+        if a1 < 0 or a1 >= width * height:
+            raise IndexError(f"Index {a1} out of bounds for length {width * height}")
+        flat = pixels.flat
+        if img_type == image_plus.COLOR_RGB:                      # :960-961, ColorProcessor:313
+            flat[a1] = np.uint32(_jint(a2) & 0xFFFFFFFF)
+        elif img_type == image_plus.GRAY32:                       # :963
+            flat[a1] = np.float32(a2)
+        elif img_type == image_plus.GRAY16:                       # :963, ShortProcessor:323
+            flat[a1] = np.uint16(_jint(float(np.float32(a2))) & 0xFFFF)
+        else:                                                     # :963, ByteProcessor:278
+            flat[a1] = np.uint8(_jint(float(np.float32(a2))) & 0xFF)
     func.updateNeeded = True                                      # :965
 
 
