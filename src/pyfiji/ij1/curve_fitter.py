@@ -79,6 +79,20 @@ import time
 import numpy as np
 
 from pyfiji.ij1 import minimizer as minimizer_mod
+from pyfiji.ij1.macro_builtins_str_math import (
+    _jceil as _cf_ceil,
+    _jcos as _cf_cos,
+    _jfloor as _cf_floor,
+    _jmath_round as _cf_math_round,
+    _jmax as _cf_max,
+    _jmax_array as _cf_np_max,
+    _jmin as _cf_min,
+    _jmin_array as _cf_np_min,
+    _jpow as _cf_pow,
+    _jpow_array as _cf_np_pow,
+    _jsin as _cf_sin,
+    _jtan as _cf_tan,
+)
 
 # CurveFitter.java:51-56, :121-123.
 STRAIGHT_LINE = 0
@@ -573,8 +587,7 @@ class CurveFitter:
         self.macro_start_program_counter = 0              # :144
         self._compiled_custom_scalar = None
         self._compiled_custom_vec = None
-        self._compiled_macro_ref = None
-        self._compiled_start_pc = 0
+        self._compiled_context = None
         self.num_regression_params = 0                    # :145
         self.offset_param = -1                            # :146
         self.factor_param = -1                            # :147
@@ -654,8 +667,7 @@ class CurveFitter:
         self._user_function = None
         self._compiled_custom_scalar = None
         self._compiled_custom_vec = None
-        self._compiled_macro_ref = None
-        self._compiled_start_pc = 0
+        self._compiled_context = None
         self.custom_param_count = get_num_params(equation)    # :278
         if self.custom_param_count == 0:                      # :279
             return 0                                          # :280
@@ -678,15 +690,18 @@ class CurveFitter:
         if self.macro.was_error():                            # :294
             return 0                                          # :295
         if os.environ.get("FIJERA_NO_MACRO_JIT") != "1":
-            compiled = _compile_custom_equation(
-                self.macro.pgm,
-                self.macro_start_program_counter,
-                self.custom_param_count,
-            )
+            try:
+                compiled = _compile_custom_equation(
+                    self.macro,
+                    self.macro_start_program_counter,
+                    self.custom_param_count,
+                )
+            except (SyntaxError, RecursionError):
+                # A valid flat IJ1 expression may exceed Python's nesting limits.
+                compiled = None
             if compiled is not None:
                 self._compiled_custom_scalar, self._compiled_custom_vec = compiled
-                self._compiled_macro_ref = self.macro
-                self._compiled_start_pc = self.macro_start_program_counter
+                self._compiled_context = (self.macro, self.macro.pgm, self.macro_start_program_counter)
         self.initial_params = initial_params                  # :296
         self.do_fit(CUSTOM, show_settings)                    # :297
         return self.custom_param_count                        # :298
@@ -699,8 +714,7 @@ class CurveFitter:
         self.macro = None
         self._compiled_custom_scalar = None
         self._compiled_custom_vec = None
-        self._compiled_macro_ref = None
-        self._compiled_start_pc = 0
+        self._compiled_context = None
         self._user_function = user_function                   # :329
         self.custom_param_count = int(num_params)             # :330
         self.initial_params = initial_params                  # :331
@@ -755,6 +769,17 @@ class CurveFitter:
         """`getParams()`, `CurveFitter.java:560-562`."""
         return self.minimizer.get_params() if self.final_params is None else self.final_params  # :561
 
+    def _can_use_compiled_equation(self) -> bool:
+        if self._compiled_context is None:
+            return False
+        macro, pgm, start_pc = self._compiled_context
+        return (
+            self.macro is macro
+            and macro.pgm is pgm
+            and self.macro_start_program_counter == start_pc
+            and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
+        )
+
     def f(self, p_or_x, x=None):
         """`f(double)` / `f(double[], double)`, `CurveFitter.java:443-469`."""
         if x is None:                                         # :443-447
@@ -764,19 +789,15 @@ class CurveFitter:
         p = p_or_x
         if self.fit_type != CUSTOM:                           # :452
             return f(self.fit_type, p, x)                     # :453
-        if (
-            self.macro is not None
-            and self.macro is self._compiled_macro_ref
-            and self.macro_start_program_counter == self._compiled_start_pc
-            and self._compiled_custom_scalar is not None
-            and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
-        ):
+        if self._compiled_custom_scalar is not None and self._can_use_compiled_equation():
             if isinstance(x, (int, float, np.floating, np.integer)):
                 return float(self._compiled_custom_scalar(p, float(x)))
             xa = np.asarray(x, dtype=np.float64)
             if xa.ndim == 0:
                 return float(self._compiled_custom_scalar(p, float(xa)))
             if xa.ndim == 1:
+                if self._compiled_custom_vec is None:
+                    return np.array([self._compiled_custom_scalar(p, float(xi)) for xi in xa])
                 with np.errstate(all="ignore"):
                     return self._compiled_custom_vec(p, xa)
         xa = np.asarray(x, dtype=np.float64)
@@ -1029,12 +1050,9 @@ class CurveFitter:
         if self.num_regression_params == 0:                   # :814
             if (
                 self.fit_type == CUSTOM
-                and self.macro is not None
-                and self.macro is self._compiled_macro_ref
-                and self.macro_start_program_counter == self._compiled_start_pc
                 and self._compiled_custom_vec is not None
                 and (self.weights is None or len(self.weights) >= self.num_points)
-                and os.environ.get("FIJERA_NO_MACRO_JIT") != "1"
+                and self._can_use_compiled_equation()
             ):
                 n = self.num_points
                 if n == 0:
@@ -1703,18 +1721,6 @@ class _CfCompileBailout(Exception):
     """Internal compile-time signal to fall back to `self.macro`."""
 
 
-def _cf_sin(v: float) -> float:
-    return _CF_NAN if math.isinf(v) else math.sin(v)
-
-
-def _cf_cos(v: float) -> float:
-    return _CF_NAN if math.isinf(v) else math.cos(v)
-
-
-def _cf_tan(v: float) -> float:
-    return _CF_NAN if math.isinf(v) else math.tan(v)
-
-
 def _cf_exp(v: float) -> float:
     try:
         return math.exp(v)
@@ -1750,49 +1756,8 @@ def _cf_acos(v: float) -> float:
     return math.acos(v) if -1.0 <= v <= 1.0 else _CF_NAN
 
 
-def _cf_floor(v: float) -> float:
-    return v if (math.isnan(v) or math.isinf(v)) else float(math.floor(v))
-
-
-def _cf_ceil(v: float) -> float:
-    return v if (math.isnan(v) or math.isinf(v)) else float(math.ceil(v))
-
-
 def _cf_round(v: float) -> float:
     return _cf_floor(v + 0.5)
-
-
-def _cf_math_round(v: float) -> float:
-    if math.isnan(v):
-        return 0.0
-    if v >= _CF_LONG_MAX:
-        return float(_CF_LONG_MAX)
-    if v <= _CF_LONG_MIN:
-        return float(_CF_LONG_MIN)
-    if v == 0.49999999999999994:
-        return 0.0
-    return float(math.floor(v + 0.5))
-
-
-def _cf_pow(a: float, b: float) -> float:
-    try:
-        return math.pow(a, b)
-    except (ValueError, OverflowError):
-        if a < 0 and not float(b).is_integer() and not math.isinf(b):
-            return _CF_NAN
-        return _CF_INF
-
-
-def _cf_min(a: float, b: float) -> float:
-    if math.isnan(a) or math.isnan(b):
-        return _CF_NAN
-    return min(a, b)
-
-
-def _cf_max(a: float, b: float) -> float:
-    if math.isnan(a) or math.isnan(b):
-        return _CF_NAN
-    return max(a, b)
 
 
 def _cf_isnan(v: float) -> float:
@@ -1824,19 +1789,10 @@ def _cf_np_cast_i32(val) -> np.ndarray:
     ).astype(np.int32)
 
 
-def _cf_np_pow(a, b):
-    r = np.power(a, b)
-    if isinstance(r, np.ndarray):
-        return np.where(np.isneginf(r) & np.isfinite(a) & np.isfinite(b), np.inf, r)
-    if math.isinf(r) and r < 0.0 and math.isfinite(a) and math.isfinite(b):
-        return _CF_INF
-    return r
-
-
 def _cf_np_math_round(a):
     arr = np.asarray(a, dtype=np.float64)
-    out = np.floor(arr + 0.5)
-    out = np.where(arr == 0.49999999999999994, 0.0, out)
+    lower = np.floor(arr)
+    out = lower + (arr - lower >= 0.5)
     out = np.where(arr >= _CF_LONG_MAX, float(_CF_LONG_MAX), out)
     out = np.where(arr <= _CF_LONG_MIN, float(_CF_LONG_MIN), out)
     return np.where(np.isnan(arr), 0.0, out)
@@ -1872,14 +1828,6 @@ def _cf_np_isnan(a):
     return np.where(np.isnan(a), 1.0, 0.0)
 
 
-def _cf_np_min(a, b):
-    return np.where(np.isnan(a) | np.isnan(b), np.nan, np.where(b < a, b, a))
-
-
-def _cf_np_max(a, b):
-    return np.where(np.isnan(a) | np.isnan(b), np.nan, np.where(b > a, b, a))
-
-
 def _cf_np_constrain(a, lo, hi):
     return _cf_np_min(_cf_np_max(a, lo), hi)
 
@@ -1900,10 +1848,11 @@ def _cf_num_lit(val: float) -> str:
     return repr(val)
 
 
-def _compile_custom_equation(pgm, start_pc: int, num_params: int):
-    """Compile a pure numeric `y = <expr>` macro equation to `(scalar_fn, vec_fn)`, or `None`."""
+def _compile_custom_equation(macro, start_pc: int, num_params: int):
+    """Compile a numeric equation to a scalar and optional vector function, or return `None`."""
     from pyfiji.ij1 import java_math, macro_constants as mc
 
+    pgm = macro.pgm
     if pgm is None:
         return None
     code = pgm.code
@@ -2147,21 +2096,36 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
         return None
 
     used_params: set[str] = set()
+    operations: set[str] = set()
 
-    def collect_vars(n) -> None:
+    def collect_usage(n) -> None:
         tag = n[0]
+        if tag in ("call1", "call2", "unop", "binop"):
+            operations.add(n[1].removeprefix("math_"))
+        elif tag in ("cmp", "logic"):
+            operations.add(tag)
         if tag == "var" and n[1] != "x":
             used_params.add(n[1])
         elif tag in ("unop", "call1"):
-            collect_vars(n[2])
+            collect_usage(n[2])
         elif tag in ("binop", "cmp", "logic", "call2"):
-            collect_vars(n[2])
-            collect_vars(n[3])
+            collect_usage(n[2])
+            collect_usage(n[3])
         elif tag == "call_n":
             for a in n[2]:
-                collect_vars(a)
+                collect_usage(a)
 
-    collect_vars(rhs)
+    collect_usage(rhs)
+    # A one-ulp difference in a NumPy ufunc can cross an integer or comparison
+    # boundary, changing the residual by a whole unit (e.g. floor(pow(sqrt(x),2))).
+    discontinuous = {
+        "floor", "ceil", "round", "isNaN", "cmp", "logic", "!", "~", "&", "|", "^", "<<", ">>", "%",
+    }
+    sensitive = {
+        "pow", "sqrt", "sin", "cos", "tan", "atan", "atan2", "asin", "acos",
+        "exp", "log", "log10", "erf", "toRadians", "toDegrees",
+    }
+    scalar_only = not operations.isdisjoint(discontinuous) and not operations.isdisjoint(sensitive)
 
     def emit_scalar(n) -> str:
         tag = n[0]
@@ -2335,9 +2299,9 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
             if fn in ("sqrt", "math_sqrt"):
                 return f"np.sqrt({c1})"
             if fn in ("floor", "math_floor"):
-                return f"(np.floor({c1}) + 0.0)"
+                return f"np.floor({c1})"
             if fn == "math_ceil":
-                return f"(np.ceil({c1}) + 0.0)"
+                return f"np.ceil({c1})"
             if fn == "round":
                 return f"(np.floor(({c1}) + 0.5) + 0.0)"
             if fn == "math_round":
@@ -2371,7 +2335,6 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
 
     try:
         sc_expr = emit_scalar(rhs)
-        vc_expr = emit_vec(rhs)
     except _CfCompileBailout:
         return None
 
@@ -2381,22 +2344,15 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
             if idx < num_params:
                 bind_lines.append(f"    {pname} = float(p[{idx}])")
             else:
-                bind_lines.append(f"    {pname} = 0.0")
+                # IJ1 assigns only the first num_params slots, even for y=a+c*x.
+                bind_lines.append(f"    {pname} = float(_get_variable({pname!r}))")
     binds = "\n".join(bind_lines)
 
     sc_src = f"def _cf_scalar(p, x):\n{binds}\n    return float({sc_expr})\n"
-    vc_src = (
-        f"def _cf_vec(p, x):\n{binds}\n"
-        f"    _r = {vc_expr}\n"
-        f"    if not isinstance(_r, np.ndarray) or _r.shape != x.shape:\n"
-        f"        return np.broadcast_to(np.asarray(_r, dtype=np.float64), x.shape).copy()\n"
-        f"    if _r.dtype != np.float64:\n"
-        f"        return _r.astype(np.float64)\n"
-        f"    return _r\n"
-    )
 
     sc_ns = {
         "__builtins__": {"abs": abs, "float": float},
+        "_get_variable": macro.get_variable,
         "_NAN": _CF_NAN,
         "_INF": _CF_INF,
         "_NINF": _CF_NINF,
@@ -2434,8 +2390,26 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
         "_shl": java_math.shift_left,
         "_shr": java_math.shift_right,
     }
+    exec(compile(sc_src, "<cf-custom-scalar>", "exec"), sc_ns)
+    if scalar_only:
+        return sc_ns["_cf_scalar"], None
+
+    try:
+        vc_expr = emit_vec(rhs)
+    except _CfCompileBailout:
+        return sc_ns["_cf_scalar"], None
+    vc_src = (
+        f"def _cf_vec(p, x):\n{binds}\n"
+        f"    _r = {vc_expr}\n"
+        f"    if not isinstance(_r, np.ndarray) or _r.shape != x.shape:\n"
+        f"        return np.broadcast_to(np.asarray(_r, dtype=np.float64), x.shape).copy()\n"
+        f"    if _r.dtype != np.float64:\n"
+        f"        return _r.astype(np.float64)\n"
+        f"    return _r\n"
+    )
     vc_ns = {
         "__builtins__": {"float": float, "isinstance": isinstance},
+        "_get_variable": macro.get_variable,
         "np": np,
         "_NAN": _CF_NAN,
         "_INF": _CF_INF,
@@ -2455,7 +2429,6 @@ def _compile_custom_equation(pgm, start_pc: int, num_params: int):
         "_shl": _cf_np_shl,
         "_shr": _cf_np_shr,
     }
-    exec(compile(sc_src, "<cf-custom-scalar>", "exec"), sc_ns)
     exec(compile(vc_src, "<cf-custom-vec>", "exec"), vc_ns)
     return sc_ns["_cf_scalar"], vc_ns["_cf_vec"]
 

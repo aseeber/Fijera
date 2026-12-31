@@ -21,42 +21,81 @@ from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import Variable
 
 
+def _jsin(v: float) -> float:
+    return math.sin(v) if math.isfinite(v) else math.nan
+
+
+def _jcos(v: float) -> float:
+    return math.cos(v) if math.isfinite(v) else math.nan
+
+
+def _jtan(v: float) -> float:
+    return math.tan(v) if math.isfinite(v) else math.nan
+
+
 def _jfloor(v: float) -> float:
-    """`Math.floor` as a `double`, passing NaN and infinities through."""
-    if math.isnan(v) or math.isinf(v):
-        return v
+    """`Math.floor` preserves negative zero, which Python's integer result loses."""
+    if v == 0.0 or not math.isfinite(v):
+        return float(v)
     return float(math.floor(v))
 
 
 def _jceil(v: float) -> float:
-    """`Math.ceil` as a `double`, passing NaN and infinities through."""
-    if math.isnan(v) or math.isinf(v):
-        return v
-    return float(math.ceil(v))
+    """Preserve the input sign when the ceiling is zero, including integer loop counters."""
+    return math.copysign(math.ceil(v), v) if math.isfinite(v) else v
 
 
 def _jpow(a: float, b: float) -> float:
     """`Math.pow` — total where Python's `math.pow` raises."""
+    if math.isnan(b) or (math.isinf(b) and abs(a) == 1.0):
+        return math.nan
     try:
         return math.pow(a, b)
     except (ValueError, OverflowError):
-        if a < 0 and not float(b).is_integer() and not math.isinf(b):
-            return float("nan")
-        return math.inf
+        if a < 0.0 and math.isfinite(b) and not float(b).is_integer():
+            return math.nan
+        # Both overflow and a zero base raised to a negative exponent can
+        # produce an infinity. Only odd integer powers preserve the sign.
+        is_odd_int = math.isfinite(b) and float(b).is_integer() and (abs(b) % 2.0 == 1.0)
+        return math.copysign(math.inf, a) if is_odd_int else math.inf
 
 
 def _jmin(a: float, b: float) -> float:
     """`Math.min` — propagates NaN regardless of argument order."""
     if math.isnan(a) or math.isnan(b):
         return float("nan")
-    return min(a, b)
+    if a == b == 0.0:
+        return -0.0 if math.copysign(1.0, a) < 0.0 else float(b)
+    return float(min(a, b))
 
 
 def _jmax(a: float, b: float) -> float:
     """`Math.max` — propagates NaN regardless of argument order."""
     if math.isnan(a) or math.isnan(b):
         return float("nan")
-    return max(a, b)
+    if a == b == 0.0:
+        return float(b) if math.copysign(1.0, a) < 0.0 else 0.0
+    return float(max(a, b))
+
+
+def _jpow_array(a, b):
+    import numpy as np
+
+    invalid = np.isnan(b) | (np.isinf(b) & (np.abs(a) == 1.0))
+    return np.where(invalid, np.nan, np.power(a, b))
+
+
+def _jmin_array(a, b):
+    import numpy as np
+
+    # NumPy's minimum/maximum can select either sign on ties.
+    return np.where((a == 0.0) & (b == 0.0), np.where(np.signbit(a), a, b), np.minimum(a, b))
+
+
+def _jmax_array(a, b):
+    import numpy as np
+
+    return np.where((a == 0.0) & (b == 0.0), np.where(np.signbit(a), b, a), np.maximum(a, b))
 
 
 _LONG_MIN = -9223372036854775808
@@ -75,10 +114,9 @@ def _jmath_round(a: float) -> float:
         return float(_LONG_MAX)
     if a <= _LONG_MIN:
         return float(_LONG_MIN)
-    # Match Java's Math.round for half-way binary floats cleanly:
-    if a == 0.49999999999999994:
-        return 0.0
-    return float(math.floor(a + 0.5))
+    # Adding 0.5 first can round twice, even changing an integer above 2**52.
+    lower = math.floor(a)
+    return float(lower + (a - lower >= 0.5))
 
 
 # `ij/util/IJMath.java:5-28` constants for `IJMath.erf`.
@@ -284,7 +322,7 @@ def do_math(func) -> float:
     if name == "abs":                                             # :368-369
         return abs(arg)
     if name == "cos":                                             # :370-371
-        return math.cos(arg)
+        return _jcos(arg)
     if name == "exp":                                             # :372-373
         try:
             return math.exp(arg)
@@ -307,7 +345,7 @@ def do_math(func) -> float:
     if name == "round":                                           # :380-381
         return _jmath_round(arg)
     if name == "sin":                                             # :382-383
-        return math.sin(arg)
+        return _jsin(arg)
     if name == "sqr":                                             # :384-385
         return arg * arg
     if name == "sqrt":                                            # :386-387
@@ -315,7 +353,7 @@ def do_math(func) -> float:
             return float("nan")
         return math.sqrt(arg)
     if name == "tan":                                             # :388-389
-        return math.tan(arg)
+        return _jtan(arg)
     if name == "atan":                                            # :390-391
         return math.atan(arg)
     if name == "asin":                                            # :392-393

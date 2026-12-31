@@ -436,6 +436,43 @@ def test_div_by_zero_nan_inf_modulo_and_bitwise_parity(monkeypatch):
     assert it_jit.get_variable2("b_sat") == 2147483647.0
 
 
+@pytest.mark.parametrize("fn", ["sin", "cos", "tan"])
+def test_infinite_trig_arguments_return_nan(monkeypatch, fn):
+    code = f"""
+    for (i=0; i<1; i++) {{
+        pos = {fn}(1/0); neg = {fn}(-1/0);
+        mpos = Math.{fn}(1/0); mneg = Math.{fn}(-1/0);
+    }}
+    """
+    it, _ = _run_diff(monkeypatch, code)
+    for name in ("pos", "neg", "mpos", "mneg"):
+        assert math.isnan(it.get_variable2(name))
+
+
+def test_java_math_edge_results(monkeypatch):
+    code = """
+    for (i=0; i<1; i++) {
+        mn = 1/minOf(0,-0); mx = 1/maxOf(-0,0);
+        mmn = 1/Math.min(-0,0); mmx = 1/Math.max(0,-0);
+        fl = 1/floor(-0); mfl = 1/Math.floor(-0); ce = 1/Math.ceil(-0.1);
+        counter_ce = 1/Math.ceil(i);
+        odd = pow(-2,1025); even = Math.pow(-2,1026); nz = pow(-0,-3);
+        pn = pow(1,NaN); pi_inf = Math.pow(-1,1/0);
+        big = Math.round(4503599627370497);
+        small = Math.round(0.5 - 1/pow(2,54));
+    }
+    """
+    it, _ = _run_diff(monkeypatch, code)
+    for name in ("mn", "mmn", "fl", "mfl", "ce", "odd", "nz"):
+        assert it.get_variable2(name) == -math.inf, name
+    for name in ("mx", "mmx", "even", "counter_ce"):
+        assert it.get_variable2(name) == math.inf, name
+    assert math.isnan(it.get_variable2("pn"))
+    assert math.isnan(it.get_variable2("pi_inf"))
+    assert it.get_variable2("big") == 4503599627370497.0
+    assert it.get_variable2("small") == 0.0
+
+
 def test_math_builtins_and_nan_comparisons_parity(monkeypatch):
     code = """
     nan_v = NaN;
@@ -626,6 +663,54 @@ def test_get_set_pixel_all_bit_depths_and_clamping_parity(monkeypatch, mode):
     _run_diff(monkeypatch, code, setup_image=make_img)
 
 
+@pytest.mark.parametrize(
+    "mode, dtype",
+    [
+        (GRAY8, np.uint8), (GRAY16, np.uint16), (GRAY32, np.float32),
+        (COLOR_256, np.uint8), (COLOR_RGB, np.uint32),
+    ],
+)
+def test_get_pixel_outside_image_by_processor(monkeypatch, mode, dtype):
+    def make_img():
+        return ImagePlus("bounds", np.ones((1, 1, 1, 2, 2), dtype=dtype), mode)
+
+    # Two loop counters use the inline read. A literal coordinate uses the general helper.
+    code = """
+    for (y=0; y<1; y++) {
+        for (x=2; x<3; x++) {
+            right = getPixel(x,y);
+            left = getPixel(-1,y);
+        }
+    }
+    """
+    it, _ = _run_diff(monkeypatch, code, setup_image=make_img)
+    assert any(p.variants for p in it.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED)
+    expected = math.nan if mode == GRAY32 else 0.0
+    assert _same_float(it.get_variable2("right"), expected)
+    assert _same_float(it.get_variable2("left"), expected)
+
+
+@pytest.mark.parametrize("jit", [False, True])
+@pytest.mark.parametrize("prior_write", [False, True])
+@pytest.mark.parametrize(
+    "statement, error",
+    [("setPixel(-1,99)", IndexError), ("setPixel(4,99)", IndexError), ("setPixel(i,0,!2)", MacroError)],
+)
+def test_failed_pixel_write_preserves_pixels_and_update_flag(monkeypatch, jit, prior_write, statement, error):
+    if not jit:
+        monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+    imp = ImagePlus("bounds", np.zeros((1, 1, 1, 2, 2), dtype=np.uint8), GRAY8)
+    WindowManager.set_temp_current_image(imp)
+    it = Interpreter()
+    first = "setPixel(i,0,7);" if prior_write else ""
+    with pytest.raises(error):
+        it.run_with_argument(f"for (i=0; i<1; i++) {{ {first} {statement}; }}", None)
+    if jit:
+        assert any(p.variants for p in it.pgm._jit_cache.values() if p is not _JIT_UNSUPPORTED)
+    assert it.func.updateNeeded is prior_write
+    np.testing.assert_array_equal(imp.processor().pixels, [[7 if prior_write else 0, 0], [0, 0]])
+
+
 def test_get_set_pixel_oob_fractional_and_1arg_parity(monkeypatch):
     def make_img():
         arr = np.arange(16 * 16, dtype=np.uint8).reshape(1, 1, 1, 16, 16)
@@ -781,6 +866,70 @@ def test_escape_pressed_interrupts_infinite_jit_loops(monkeypatch):
 # 6. Compiled Numeric `CurveFitter` Custom Equations
 # ---------------------------------------------------------------------------
 
+@pytest.fixture
+def equation_calls(monkeypatch):
+    """Count actual evaluations, including those made by the minimizer."""
+    calls = {"scalar": 0, "vec": 0}
+    compile_equation = curve_fitter._compile_custom_equation
+
+    def counted(fn, kind):
+        def evaluate(p, x):
+            calls[kind] += 1
+            return fn(p, x)
+
+        return evaluate if fn is not None else None
+
+    def compile_counted(*args, **kwargs):
+        result = compile_equation(*args, **kwargs)
+        if result is None:
+            return None
+        scalar, vec = result
+        return counted(scalar, "scalar"), counted(vec, "vec")
+
+    monkeypatch.setattr(curve_fitter, "_compile_custom_equation", compile_counted)
+    return calls
+
+
+def test_curve_fitter_floor_of_power_uses_scalar_during_fit(monkeypatch, equation_calls):
+    x = np.array([1627.0, 1628.0, 1629.0])
+    equation = "y=a+floor(pow(sqrt(x),2))"
+    ref = curve_fitter.CurveFitter(x, x)
+    with monkeypatch.context() as off:
+        off.setenv("FIJERA_NO_MACRO_JIT", "1")
+        assert ref.do_custom_fit(equation) == 1
+    cf = curve_fitter.CurveFitter(x, x)
+    assert cf.do_custom_fit(equation) == 1
+    np.testing.assert_array_equal(cf.get_params(), ref.get_params())
+    assert cf.get_params()[0] == pytest.approx(0.0, abs=1e-12)
+    assert cf.get_r_squared() == ref.get_r_squared() == 1.0
+    assert equation_calls["scalar"] > 0
+    before = equation_calls["scalar"]
+    np.testing.assert_array_equal(cf.f([0.0], x), x)
+    assert equation_calls == {"scalar": before + len(x), "vec": 0}
+
+
+@pytest.mark.parametrize(
+    "expression, expected",
+    [
+        ("Math.floor(Math.pow(x,2))", [1.0, 16.0]),
+        ("round(sqrt(x))", [1.0, 2.0]),
+        ("Math.ceil(log(x))", [0.0, 2.0]),
+        ("Math.round(sin(x))", [1.0, -1.0]),
+        ("(cos(x) > 0)", [1.0, 0.0]),
+        ("(pow(x,2) & 1)", [1.0, 0.0]),
+        ("isNaN(sqrt(x-2))", [1.0, 0.0]),
+    ],
+)
+def test_curve_fitter_discontinuous_math_stays_scalar(equation_calls, expression, expected):
+    cf = curve_fitter.CurveFitter([1.0, 4.0], expected)
+    cf.set_max_iterations(1)
+    cf.set_restarts(0)
+    assert cf.do_custom_fit(f"y = a + {expression}", [0.0]) == 1
+    before = equation_calls["scalar"]
+    np.testing.assert_array_equal(cf.f([0.0], [1.0, 4.0]), expected)
+    assert equation_calls == {"scalar": before + 2, "vec": 0}
+
+
 @pytest.mark.parametrize(
     "equation,true_params,init_params,x_vals",
     [
@@ -810,7 +959,9 @@ def test_escape_pressed_interrupts_infinite_jit_loops(monkeypatch):
         ),
     ],
 )
-def test_curve_fitter_custom_fit_exact_parity(monkeypatch, equation, true_params, init_params, x_vals):
+def test_curve_fitter_custom_fit_exact_parity(
+    monkeypatch, equation_calls, equation, true_params, init_params, x_vals
+):
     # Generate target y using reference macro interpreter
     monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
     cf_gen = curve_fitter.CurveFitter(x_vals, np.zeros_like(x_vals))
@@ -836,6 +987,7 @@ def test_curve_fitter_custom_fit_exact_parity(monkeypatch, equation, true_params
     n_jit = cf_jit.do_custom_fit(equation, init_params)
     assert cf_jit._compiled_custom_scalar is not None
     assert cf_jit._compiled_custom_vec is not None
+    assert equation_calls["vec"] > 0
 
     assert n_jit == n_ref
     assert cf_jit.get_iterations() == cf_ref.get_iterations()
@@ -851,6 +1003,36 @@ def test_curve_fitter_custom_fit_exact_parity(monkeypatch, equation, true_params
         assert cf_jit.f(p_fit, xv) == pytest.approx(cf_ref.f(p_fit, xv), rel=1e-14, abs=1e-14)
 
 
+@pytest.mark.parametrize(
+    "expr, inputs, expected",
+    [
+        ("minOf(0,x)", [-0.0, 0.0], [-0.0, 0.0]),
+        ("maxOf(x,0)", [-0.0, 0.0], [0.0, 0.0]),
+        ("floor(x)", [-0.0, 0.0], [-0.0, 0.0]),
+        ("Math.ceil(x)", [-0.1, -0.0, 0.0], [-0.0, -0.0, 0.0]),
+        ("pow(-2,x)", [1025.0, 32767.0, 32766.0], [-math.inf, -math.inf, math.inf]),
+        ("pow(-0.0,x)", [-1.0 + 2.0**-53, -1.0], [math.inf, -math.inf]),
+        ("Math.pow(x,-3)", [-0.0, 0.0], [-math.inf, math.inf]),
+        ("pow(1,x)", [math.nan, math.inf, 1.0], [math.nan, math.nan, 1.0]),
+        ("Math.round(x)", [2**52 + 1, 0.49999999999999994, -1.5], [2**52 + 1, 0.0, -1.0]),
+        ("sin(x)", [-math.inf, math.inf], [math.nan, math.nan]),
+        ("Math.cos(x)", [-math.inf, math.inf], [math.nan, math.nan]),
+        ("tan(x)", [-math.inf, math.inf], [math.nan, math.nan]),
+    ],
+)
+def test_curve_fitter_java_math_results(equation_calls, expr, inputs, expected):
+    cf = curve_fitter.CurveFitter([1.0, 2.0], [1.0, 2.0])
+    cf.set_max_iterations(1)
+    cf.set_restarts(0)
+    assert cf.do_custom_fit(f"y = a * {expr}", [1.0]) == 1
+    before = equation_calls.copy()
+    values = cf.f([1.0], inputs)
+    for x, value, want in zip(inputs, values, expected, strict=True):
+        assert _same_float(value, want)
+        assert _same_float(cf.f([1.0], x), want)
+    assert equation_calls == {"scalar": before["scalar"] + len(inputs), "vec": before["vec"] + 1}
+
+
 def test_curve_fitter_custom_edge_cases_nan_inf_weights_and_skipped_param(monkeypatch):
     # 1. Singularities: div-by-zero, log(0), log(-1), sqrt(-1), pow(-2, 0.5), exp(1000)
     x_probe = np.array([-2.0, -1.0, 0.0, 1.0, 2.0, 1000.0, float("nan")], dtype=np.float64)
@@ -859,7 +1041,7 @@ def test_curve_fitter_custom_edge_cases_nan_inf_weights_and_skipped_param(monkey
         ("y = a * log(x) + b * sqrt(x)", [2.0, 3.0]),
         ("y = a * pow(x, b) + exp(x)", [1.0, 0.5]),
         ("y = a * minOf(x, b) + maxOf(x, NaN) * 0 + round(x) + floor(x)", [1.0, 0.5]),
-        ("y = a + c * x", [2.0, 5.0]),  # Skipped `b` -> `c` stays 0.0 in IJ1!
+        ("y = a + c * x", [2.0, 5.0]),  # Skipped `b` leaves `c` at its initial macro value.
     ):
         monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
         cf_jit = curve_fitter.CurveFitter([1.0, 2.0, 3.0], [1.0, 2.0, 3.0])
@@ -896,6 +1078,43 @@ def test_curve_fitter_custom_edge_cases_nan_inf_weights_and_skipped_param(monkey
     monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
 
     np.testing.assert_allclose(cf_w_jit.get_params(), cf_w_ref.get_params(), rtol=1e-12, atol=1e-12)
+
+
+def test_curve_fitter_reads_skipped_parameter_from_live_macro(equation_calls):
+    cf = curve_fitter.CurveFitter([1.0, 2.0], [3.0, 5.0])
+    p = [1.0, 99.0]
+    assert cf.do_custom_fit("y = a + c*x", p) == 2
+    before = equation_calls.copy()
+    cf.macro.set_variable("c", 2.0)
+    assert cf.f(p, 3.0) == 7.0
+    cf.macro.set_variable("c", 4.0)
+    np.testing.assert_array_equal(cf.f(p, [1.0, 2.0]), [5.0, 9.0])
+    assert cf.user_function(p) == 20.0
+    assert equation_calls == {"scalar": before["scalar"] + 1, "vec": before["vec"] + 2}
+
+
+def test_curve_fitter_deep_flat_equation():
+    cf = curve_fitter.CurveFitter([1.0, 2.0], [204.0, 206.0])
+    cf.set_max_iterations(1)
+    cf.set_restarts(0)
+    assert cf.do_custom_fit("y = a*x" + " + 1" * 202, [2.0]) == 1
+    assert cf.f([2.0], 3.0) == 208.0
+
+
+def test_curve_fitter_replacing_program_bypasses_both_evaluators(equation_calls):
+    cf = curve_fitter.CurveFitter([0.0, 1.0, 2.0], [1.0, 3.0, 5.0])
+    p = [1.0, 2.0]
+    cf.do_custom_fit("y = a + b*x", p)
+    assert cf.f(p, 3.0) == 7.0
+    assert equation_calls["scalar"] > 0 and equation_calls["vec"] > 0
+    before = equation_calls.copy()
+    other = Interpreter()
+    other.run_with_argument("var x, a, b, c, d, e, f;\nfunction dummy() {}\ny = 50 + a + b*x;\n", None)
+    cf.macro.pgm = other.pgm
+    assert cf.f(p, 3.0) == 57.0
+    np.testing.assert_array_equal(cf.f(p, [0.0, 1.0]), [51.0, 53.0])
+    assert cf.user_function(p) == 7500.0
+    assert equation_calls == before
 
 
 def test_curve_fitter_custom_fallbacks_and_macro_replacement(monkeypatch):
