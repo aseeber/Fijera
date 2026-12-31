@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -189,19 +189,19 @@ force-include = { "licenses" = "pyfiji/licenses", "CITATION.cff" = "pyfiji/CITAT
 # a git checkout rather than the lean sdist.
 exclude = [
     "docs/wayfinder/**/*.png",
-    "docs/agents",
-    "prototypes",
-    "packages",
-    "paper",
-    "scripts",
-    "website",
-    "tests/test_website_staging.py",
-    ".codex",
-    "AGENTS.md",
-    "hel1.tif",
+    "/docs/agents",
+    "/prototypes",
+    "/packages",
+    "/paper",
+    "/scripts",
+    "/website",
+    "/tests/test_website_staging.py",
+    "/.codex",
+    "/AGENTS.md",
+    "/hel1.tif",
     "smFRETAnalyzer*.jar",
-    "build",
-    ".scratch",
+    "/build",
+    "/.scratch",
 ]
 
 [dependency-groups]

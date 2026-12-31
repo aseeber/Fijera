@@ -23,19 +23,19 @@ PY_TYPED_MARKERS = (
 
 EXPECTED_SDIST_EXCLUDES = {
     "docs/wayfinder/**/*.png",
-    "docs/agents",
-    "prototypes",
-    "packages",
-    "paper",
-    "scripts",
-    "website",
-    "tests/test_website_staging.py",
-    ".codex",
-    "AGENTS.md",
-    "hel1.tif",
+    "/docs/agents",
+    "/prototypes",
+    "/packages",
+    "/paper",
+    "/scripts",
+    "/website",
+    "/tests/test_website_staging.py",
+    "/.codex",
+    "/AGENTS.md",
+    "/hel1.tif",
     "smFRETAnalyzer*.jar",
-    "build",
-    ".scratch",
+    "/build",
+    "/.scratch",
 }
 
 
@@ -90,7 +90,8 @@ def _load_sdist_verifier():
 
 def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path) -> None:
     excluded = [
-        "packages/fijera-accel/pyproject.toml", "prototypes/spike.py",
+        "build/ij1src/ij.jar", "packages/fijera-accel/pyproject.toml",
+        "paper/paper.md", "prototypes/spike.py", "scripts/exec/py",
         "docs/agents/handover.md", "website/index.html",
         ".scratch/run.txt", ".codex/config.toml", "AGENTS.md", "hel1.tif",
         "plugins/smFRETAnalyzer-2.0.jar", "tests/test_website_staging.py",
@@ -158,8 +159,9 @@ def test_project_classifiers_authors_and_pytest_minversion() -> None:
 
 def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
     data = _load_pyproject()
+    assert data["build-system"]["requires"] == ["hatchling>=1.27"]
     excludes = set(data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"])
-    assert {"prototypes", "docs/agents", "website", "packages"} <= excludes
+    assert {"/prototypes", "/docs/agents", "/website", "/packages", "/scripts", "/paper", "/build"} <= excludes
 
     accel_data = tomllib.loads(
         (REPO_ROOT / "packages" / "fijera-accel" / "pyproject.toml").read_text(encoding="utf-8")
@@ -174,6 +176,7 @@ def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
     conda_text = (REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml").read_text(
         encoding="utf-8"
     )
+    assert "hatchling >=1.27" in conda_text
     assert "licenses/FDLIBM.txt" in conda_text
     assert "licenses/PSF-2.0.txt" in conda_text
 

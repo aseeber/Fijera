@@ -1038,6 +1038,11 @@ def install(menus=None) -> None:
 # Bioimaging volume & NumPy writers (NIfTI-1, MRC2014/CCP4, NRRD, NPY/NPZ)
 # --------------------------------------------------------------------------
 _ANGSTROM_SCALE_FROM_UNIT: dict[str, float] = {
+    "pm": 1e-2,
+    "picometer": 1e-2,
+    "picometers": 1e-2,
+    "picometre": 1e-2,
+    "picometres": 1e-2,
     "å": 1.0,
     "\u212b": 1.0,
     "a": 1.0,
@@ -1045,6 +1050,7 @@ _ANGSTROM_SCALE_FROM_UNIT: dict[str, float] = {
     "angstroms": 1.0,
     "pixel": 1.0,
     "pixels": 1.0,
+    "px": 1.0,
     "nm": 10.0,
     "nanometer": 10.0,
     "nanometers": 10.0,
@@ -1062,12 +1068,26 @@ _ANGSTROM_SCALE_FROM_UNIT: dict[str, float] = {
     "mm": 1e7,
     "millimeter": 1e7,
     "millimeters": 1e7,
+    "millimetre": 1e7,
+    "millimetres": 1e7,
     "cm": 1e8,
     "centimeter": 1e8,
     "centimeters": 1e8,
+    "centimetre": 1e8,
+    "centimetres": 1e8,
+    "in": 2.54e8,
+    "inch": 2.54e8,
+    "inches": 2.54e8,
     "m": 1e10,
     "meter": 1e10,
     "meters": 1e10,
+    "metre": 1e10,
+    "metres": 1e10,
+    "km": 1e13,
+    "kilometer": 1e13,
+    "kilometers": 1e13,
+    "kilometre": 1e13,
+    "kilometres": 1e13,
 }
 
 _NIFTI_CODE_FROM_DTYPE: dict[np.dtype, tuple[int, int]] = {
@@ -1347,14 +1367,29 @@ def save_mrc(
 
     cella_x = cella_y = cella_z = 0.0
     if cal_info is not None and cal_info["has_spatial"]:
-        x_scale = _ANGSTROM_SCALE_FROM_UNIT.get(cal_info["unit"].lower(), 1.0)
-        y_unit = (cal_info["y_unit"] or cal_info["unit"]).lower()
-        z_unit = (cal_info["z_unit"] or cal_info["unit"]).lower()
-        y_scale = _ANGSTROM_SCALE_FROM_UNIT.get(y_unit, x_scale)
-        z_scale = _ANGSTROM_SCALE_FROM_UNIT.get(z_unit, x_scale)
-        cella_x = float(cal_info["pw"] * x_scale * nx)
-        cella_y = float(cal_info["ph"] * y_scale * ny)
-        cella_z = float(cal_info["pd"] * z_scale * nz)
+        from pyfiji.ext import volumes as _volumes
+
+        pw = float(cal_info["pw"])
+        ph = float(cal_info["ph"])
+        pd = float(cal_info["pd"])
+        if isinstance(imp_or_arr, ImagePlus) and imp_or_arr.calibration is not None:
+            (raw_pd, raw_ph, raw_pw), norm_unit = _volumes._spatial_calibration(
+                imp_or_arr.calibration, z_active=_volumes._has_spatial_z(imp_or_arr)
+            )
+            pw = raw_pw if (math.isfinite(raw_pw) and raw_pw > 0.0) else 1.0
+            ph = raw_ph if (math.isfinite(raw_ph) and raw_ph > 0.0) else 1.0
+            pd = raw_pd if (math.isfinite(raw_pd) and raw_pd > 0.0) else 1.0
+        else:
+            norm_unit = _volumes._normalize_unit(cal_info["unit"])
+        if norm_unit == "pixel":
+            scale_a = 1.0
+        elif norm_unit in _volumes._LENGTH_IN_PM:
+            scale_a = _volumes._LENGTH_IN_PM[norm_unit] / _volumes._LENGTH_IN_PM["Å"]
+        else:
+            raise ValueError(f"Unsupported spatial unit for MRC2014 cella header: {norm_unit!r}")
+        cella_x = float(pw * scale_a * nx)
+        cella_y = float(ph * scale_a * ny)
+        cella_z = float(pd * scale_a * nz)
 
     hdr = bytearray(1024)
     struct.pack_into("<4i", hdr, 0, nx, ny, nz, mode)

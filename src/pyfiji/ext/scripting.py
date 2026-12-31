@@ -2235,32 +2235,16 @@ class _MacroRuntime:
             plane[iy, ix] = val
 
     def get_pixel_size(self) -> tuple[str, float, float, float]:
-        from pyfiji.ext import volumes as _volumes
-
         imp = self._active_imp()
         cal = imp.get_calibration()
-        x_norm = _volumes._normalize_unit(cal.get_x_unit())
-        y_norm = _volumes._normalize_unit(cal.get_y_unit())
-        z_norm = _volumes._normalize_unit(cal.get_z_unit())
-        if y_norm == x_norm and z_norm == x_norm:
-            return (
-                str(cal.get_unit() or "pixel"),
-                float(cal.pixel_width),
-                float(cal.pixel_height),
-                float(cal.pixel_depth),
-            )
-        try:
-            (pd, ph, pw), unit = _volumes._spatial_calibration(
-                cal, z_active=_volumes._has_spatial_z(imp)
-            )
-        except ValueError:
-            return (
-                str(cal.get_unit() or "pixel"),
-                float(cal.pixel_width),
-                float(cal.pixel_height),
-                float(cal.pixel_depth),
-            )
-        return (unit, pw, ph, pd)
+        # Match IJ1 Functions.getPixelSize / getVoxelSize (:1914-1917) and Stack.getUnits:
+        # return raw per-axis pixel sizes rather than converting Y/Z into X's unit.
+        return (
+            str(cal.get_unit() or "pixel"),
+            float(cal.pixel_width),
+            float(cal.pixel_height),
+            float(cal.pixel_depth),
+        )
 
     def get_voxel_size(self) -> tuple[float, float, float, str]:
         unit, pw, ph, pd = self.get_pixel_size()

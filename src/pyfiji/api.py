@@ -1413,7 +1413,7 @@ def get_calibration(imp: ImagePlus) -> dict[str, Any]:
             pw = float(cal.pixel_width)
             ph = float(cal.pixel_height)
             pd = float(cal.pixel_depth)
-            unit = str(cal.unit or "pixel")
+            unit = x_norm
         else:
             try:
                 (pd, ph, pw), unit = _volumes._spatial_calibration(

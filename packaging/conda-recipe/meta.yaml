@@ -28,7 +28,7 @@ outputs:
       host:
         - python >=3.10
         - pip
-        - hatchling
+        - hatchling >=1.27
       run:
         - python >=3.10
         - numpy >=1.24

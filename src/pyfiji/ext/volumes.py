@@ -282,7 +282,7 @@ def _spatial_calibration(
             if axis == "Z" and not z_active:
                 return 1.0
             raise ValueError(f"Incompatible spatial units: X={unit!r}, {axis}={source!r}")
-        return float(size) * (_LENGTH_IN_PM[source] / _LENGTH_IN_PM[unit])
+        return float(size) * _LENGTH_IN_PM[source] / _LENGTH_IN_PM[unit]
 
     height = in_x_unit("Y", cal.get_y_unit(), cal.pixel_height)
     depth = in_x_unit("Z", cal.get_z_unit(), cal.pixel_depth)

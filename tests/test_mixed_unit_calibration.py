@@ -159,16 +159,17 @@ def test_all_layer_b_consumers_handle_mixed_units() -> None:
     assert "0.5 µm&times;500 nm/px" in html_out
     assert "dz=1000 nm" in html_out
 
-    # 12. scripting get_pixel_size / get_voxel_size & 13. bioimaging_plugins 3D segmentation
+    # 12. scripting get_pixel_size / get_voxel_size matches IJ1 raw calibration (Stack.getUnits & Measure parity)
+    # and 13. bioimaging_plugins 3D segmentation converts mixed units
     WindowManager.set_current_image(imp)
     try:
         runtime = scripting._MacroRuntime()
         ps_unit, ps_w, ps_h, ps_d = runtime.get_pixel_size()
         assert ps_unit == "µm"
-        assert (ps_w, ps_h, ps_d) == pytest.approx((0.5, 0.5, 1.0))
+        assert (ps_w, ps_h, ps_d) == pytest.approx((0.5, 500.0, 1000.0))
         vx_w, vx_h, vx_d, vx_unit = runtime.get_voxel_size()
         assert vx_unit == "µm"
-        assert (vx_w, vx_h, vx_d) == pytest.approx((0.5, 0.5, 1.0))
+        assert (vx_w, vx_h, vx_d) == pytest.approx((0.5, 500.0, 1000.0))
 
         bioimaging_plugins.SegmentationMorphology3DPlugin().run(
             "method=[Connected Components] threshold=100 connectivity=6 "
@@ -219,6 +220,54 @@ def test_save_nifti_normalizes_mixed_units(tmp_path: pathlib.Path) -> None:
     assert (in_cal.pixel_width, in_cal.pixel_height, in_cal.pixel_depth) == pytest.approx(
         (25.4, 25.4, 25.4), rel=1e-5
     )
+
+
+def test_save_mrc_normalizes_mixed_units_and_refuses_incompatible(tmp_path: pathlib.Path) -> None:
+    import struct
+
+    # Mixed µm + nm + mm converts cleanly to Ångströms in MRC2014 cella header.
+    imp = _mixed_unit_imp3d()  # shape (4, 8, 8): X=0.5 µm, Y=500 nm (=0.5 µm), Z=1000 nm (=1.0 µm)
+    out = writers.save_mrc(imp, tmp_path / "mixed.mrc")
+    cella = struct.unpack_from("<3f", out.read_bytes(), 40)
+    assert cella == pytest.approx((0.5 * 1e4 * 8, 0.5 * 1e4 * 8, 1.0 * 1e4 * 4), rel=1e-5)
+
+    # Inch, picometer, and kilometer convert accurately instead of silently falling back to 1.0 Å.
+    inch_imp = api.from_numpy(np.zeros((2, 4, 4), dtype=np.float32), axes="ZYX", title="in_mrc")
+    ical = inch_imp.get_local_calibration()
+    ical.pixel_width = 1.0
+    ical.pixel_height = 25.4
+    ical.pixel_depth = 2.54
+    ical.set_unit("inch")
+    ical.set_y_unit("mm")
+    ical.set_z_unit("cm")
+    cella_in = struct.unpack_from("<3f", writers.save_mrc(inch_imp, tmp_path / "in.mrc").read_bytes(), 40)
+    assert cella_in == pytest.approx((2.54e8 * 4, 2.54e8 * 4, 2.54e8 * 2), rel=1e-5)
+
+    pm_imp = api.from_numpy(np.zeros((2, 4, 4), dtype=np.float32), axes="ZYX", title="pm_mrc")
+    pcal = pm_imp.get_local_calibration()
+    pcal.pixel_width = 200.0
+    pcal.pixel_height = 200.0
+    pcal.pixel_depth = 200.0
+    pcal.set_unit("pm")
+    cella_pm = struct.unpack_from("<3f", writers.save_mrc(pm_imp, tmp_path / "pm.mrc").read_bytes(), 40)
+    assert cella_pm == pytest.approx((2.0 * 4, 2.0 * 4, 2.0 * 2), rel=1e-5)
+
+    # Incompatible mixed units (X='µm', Y='pixel') or unsupported unit (X='furlong') raise ValueError.
+    bad_mix = _mixed_unit_imp3d()
+    bad_mix.get_local_calibration().set_y_unit("pixel")
+    with pytest.raises(ValueError, match="Incompatible spatial units"):
+        writers.save_mrc(bad_mix, tmp_path / "bad_mix.mrc")
+
+    bad_unit = api.from_numpy(np.zeros((2, 4, 4), dtype=np.float32), axes="ZYX", title="bad_u")
+    bcal = bad_unit.get_local_calibration()
+    bcal.pixel_width = 1.0
+    bcal.set_unit("furlong")
+    with pytest.raises(ValueError, match="Unsupported spatial unit for MRC2014"):
+        writers.save_mrc(bad_unit, tmp_path / "bad_unit.mrc")
+
+    # Exact multiply-before-divide avoids 1-ulp drift (500 nm == exact 0.5 µm).
+    (dz, dy, dx), unit = volumes._spatial_calibration(_mixed_unit_imp3d().calibration, z_active=True)
+    assert (dz, dy, dx, unit) == (1.0, 0.5, 0.5, "µm")
 
 
 def test_kymograph_space_time_axes_and_explicit_overrides() -> None:
