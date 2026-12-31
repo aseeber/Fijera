@@ -1,6 +1,7 @@
 """Comprehensive tests for `pyfiji.ext.analysis3d`, `pyfiji.ext.registration`, and `pyfiji.api` wrappers (B37-6)."""
 from __future__ import annotations
 
+import csv
 import os
 import subprocess
 import sys
@@ -255,12 +256,12 @@ def test_measure_objects_3d_and_results_table():
 @pytest.mark.parametrize(
     "dtype,ids",
     [
-        (np.uint32, [1, 2**31 + 1]),
+        (np.uint32, [1, 2, 3, 2**31 - 1, 2**31, 2**31 + 1]),
         (np.int64, [1, 2**32 + 1, 2**63 - 1]),
-        (np.uint64, [1, 2**32 + 1, 2**53, 2**53 + 1, 2**64 - 1]),
+        (np.uint64, [1, 2**31 + 1, 2**32 + 1, 2**53 - 1, 2**53, 2**53 + 1, 2**64 - 1]),
     ],
 )
-def test_integer_labels_survive_analysis_and_results_table(dtype, ids):
+def test_integer_labels_survive_analysis_and_results_table(dtype, ids, tmp_path):
     labels = np.array([*ids[::-1], 0, 1], dtype=dtype).reshape(1, 1, -1)
     output, rows = api.analyze_objects_3d(labels, is_labels=True, show=True)
     assert output.dtype == labels.dtype
@@ -271,12 +272,18 @@ def test_integer_labels_survive_analysis_and_results_table(dtype, ids):
     assert [row["voxel_count"] for row in rows] == [2] + [1] * (len(ids) - 1)
     rt = analyzer.get_results_table()
     assert rt.size() == len(ids)
+    expected = [str(label) for label in ids]
+    assert [rt.get_string_value("label", i) for i in range(rt.size())] == expected
+    assert [rt.get_string_value("Label", i) for i in range(rt.size())] == expected
     for i, label in enumerate(ids):
-        if label > 2**53:
-            assert rt.get_string_value("label", i) == str(label)
-        else:
+        if label < 2**31:
             assert rt.get_value("label", i) == label
     assert [int(row["label"]) for row in api.results_to_dicts(rt)] == ids
+
+    path = tmp_path / "objects.csv"
+    rt.save_as(path)
+    with path.open(encoding="ascii", newline="") as stream:
+        assert [row["label"] for row in csv.DictReader(stream)] == expected
 
 
 @pytest.mark.parametrize("dtype", [np.float64, np.bool_, np.complex128, object])

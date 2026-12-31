@@ -15,7 +15,7 @@ import pytest
 
 import pyfiji.ext.annotations as annotations
 from pyfiji import api
-from pyfiji.ext import zarr_writer
+from pyfiji.ext import napari_npe2, zarr_writer
 from pyfiji.ext.smlm import Emitter
 from pyfiji.ext.tracking import Spot, Track, _build_track
 from pyfiji.ij1 import roi as roi_module, roi_manager, shape_roi
@@ -485,6 +485,27 @@ def test_load_cellpose_seg_validation(tmp_path: pathlib.Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    "dtype, ids",
+    [
+        (np.uint32, [1, 2147483649]),
+        (np.int64, [1, 2147483649, 4294967297]),
+        (np.uint64, [1, 2147483649, 4294967297, 2**64 - 1]),
+    ],
+)
+def test_napari_label_import_preserves_wide_integer_ids(dtype, ids):
+    labels = np.array([[ids]], dtype=dtype)
+    restored = api.from_napari_layer(labels, layer_type="labels")
+    assert restored.dtype == labels.dtype
+    np.testing.assert_array_equal(restored, labels)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.complex128, object, np.bool_])
+def test_napari_label_import_requires_integer_dtype(dtype):
+    with pytest.raises(ValueError, match="integer dtype"):
+        api.from_napari_layer(np.array([[0, 1]], dtype=dtype), layer_type="labels")
+
+
 def test_napari_layer_bridge_labels_shapes_points_and_tracks() -> None:
     # 1. Labels
     lbl = np.array([[0, 1, 1], [0, 2, 2]], dtype=np.uint16)
@@ -612,6 +633,45 @@ def test_napari_layer_bridge_labels_shapes_points_and_tracks() -> None:
 
 
 @pytest.mark.parametrize("hyperstack", [False, True])
+@pytest.mark.parametrize("dimensions", [(2, 3, 2), (2, 1, 2), (1, 3, 2), (2, 3, 1)])
+def test_napari_multi_axis_round_trip_preserves_planes_and_calibration(dimensions, hyperstack):
+    n_planes = int(np.prod(dimensions))
+    pixels = np.arange(n_planes * 4 * 5, dtype=np.uint16).reshape(*dimensions, 4, 5)
+    imp = api.from_numpy(pixels)
+    api.set_calibration(imp, unit="um", pixel_depth=2, frame_interval=5, origin=(1, -2, 3))
+
+    data, kwargs, _ = api.to_napari_layer(imp, hyperstack=hyperstack)
+    assert data.shape == (pixels.shape if hyperstack else (n_planes, 4, 5))
+    assert len(kwargs["scale"]) == len(kwargs["translate"]) == data.ndim
+    assert kwargs["metadata"]["axes"] == "TZCYX"
+    assert kwargs["metadata"]["dimensions"] == dimensions
+    for metadata in (kwargs, kwargs["metadata"]):
+        restored = api.from_napari_layer(data, metadata)
+        np.testing.assert_array_equal(api.to_numpy(restored, hyperstack=True), pixels)
+        cal = restored.calibration
+        assert (cal.frame_interval, cal.pixel_depth, cal.z_origin) == (5, 2, 3)
+
+
+@pytest.mark.parametrize("axes, dimensions", [("ZYX", (2, 3, 2)), ("TZCYX", (2, 3, 3))])
+def test_napari_does_not_reshape_stack_from_unrelated_or_stale_metadata(axes, dimensions):
+    data = np.zeros((12, 4, 5), dtype=np.uint8)
+    imp = api.from_napari_layer(data, {"axes": axes, "dimensions": dimensions})
+    assert (imp.n_frames, imp.n_slices, imp.n_channels) == (1, 12, 1)
+
+
+@pytest.mark.parametrize("shape", [(2, 3, 2, 4, 5), (2, 3, 1, 4, 5), (3, 4, 5)])
+def test_napari_reader_preserves_multi_axis_images_and_compact_z_stacks(tmp_path, shape):
+    pixels = np.arange(np.prod(shape), dtype=np.uint16).reshape(shape)
+    path = api.save_ome_tiff(api.from_numpy(pixels), tmp_path / "stack.ome.tif")
+    reader = napari_npe2.get_reader(path)
+    assert reader is not None
+    (data, kwargs, layer_type), = reader(path)
+    assert layer_type == "image"
+    np.testing.assert_array_equal(data, pixels)
+    assert len(kwargs["scale"]) == pixels.ndim
+
+
+@pytest.mark.parametrize("hyperstack", [False, True])
 def test_napari_mixed_units_preserve_volume_and_coordinates(hyperstack):
     imp = api.from_numpy(np.ones((2, 2, 2), dtype=np.uint8))
     api.set_calibration(
@@ -655,6 +715,33 @@ def test_napari_converts_only_metadata_sizes_when_axis_units_are_present():
     cal = api.from_napari_layer(data, {"metadata": fields, "scale": (2, 1, 1)}).calibration
     assert (cal.pixel_depth, cal.pixel_height, cal.pixel_width) == (2, 1, 1)
     assert (cal.get_z_unit(), cal.get_y_unit(), cal.get_x_unit()) == ("µm",) * 3
+
+
+@pytest.mark.parametrize(
+    "scale",
+    [
+        (0, 1),
+        (1, -0.5),
+        (np.nan, 1, 1),
+        (np.inf, 1, 1, 1, 1),
+        (1, -np.inf, 1, 1, 1),
+        (True, 1),
+        (1, np.bool_(True)),
+        ("2", 1),
+        (None, 1),
+    ],
+)
+def test_napari_rejects_invalid_scale(scale):
+    data = np.zeros((2,) * len(scale), dtype=np.uint8)
+    with pytest.raises(ValueError, match="scale"):
+        api.from_napari_layer(data, {"scale": scale})
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_napari_rejects_nonfinite_translation(bad):
+    data = np.zeros((2, 3, 4), dtype=np.uint8)
+    with pytest.raises(ValueError, match="translate"):
+        api.from_napari_layer(data, {"translate": (0, bad, -1)})
 
 
 def test_napari_edited_transforms_override_snapshot_metadata():

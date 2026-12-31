@@ -108,7 +108,8 @@ def _reader_function(
     layers: list[tuple[Any, dict[str, Any], str]] = []
     for p_str in paths:
         imp = fijera_api.open_image(p_str)
-        layers.append(fijera_api.to_napari_layer(imp, layer_type="image"))
+        hyperstack = sum(d > 1 for d in (imp.n_frames, imp.n_slices, imp.n_channels)) > 1
+        layers.append(fijera_api.to_napari_layer(imp, layer_type="image", hyperstack=hyperstack))
 
         lower = p_str.rstrip("/\\").lower()
         if lower.endswith(".ome.zarr"):

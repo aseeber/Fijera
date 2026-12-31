@@ -2386,10 +2386,10 @@ def _resolve_axis_indices(
     spec: int | slice | Sequence[int] | None,
     length: int,
     axis_name: str,
-) -> tuple[list[int], int, slice | None]:
-    """Resolve `int | slice | Sequence[int] | None` into `(indices, stride_factor, basic_slice)`."""
+) -> tuple[list[int], slice | None]:
+    """Return the selected indices and a basic slice when a view is possible."""
     if spec is None:
-        return list(range(length)), 1, slice(None)
+        return list(range(length)), slice(None)
 
     if isinstance(spec, (bool, np.bool_)):
         raise ValueError(f"{axis_name} index cannot be a boolean; got {spec!r}")
@@ -2401,7 +2401,7 @@ def _resolve_axis_indices(
             raise IndexError(
                 f"{axis_name} index {raw_idx} out of range for axis length {length}"
             )
-        return [idx], 1, slice(idx, idx + 1)
+        return [idx], slice(idx, idx + 1)
 
     if isinstance(spec, slice):
         for bound_name, bound in (("start", spec.start), ("stop", spec.stop), ("step", spec.step)):
@@ -2421,8 +2421,7 @@ def _resolve_axis_indices(
             raise ValueError(
                 f"{axis_name} slice {spec!r} selected 0 elements from axis length {length}"
             )
-        step_factor = abs(st_val) if st_val is not None else 1
-        return indices, step_factor, norm_slice
+        return indices, norm_slice
 
     if isinstance(spec, (str, bytes)):
         raise ValueError(f"{axis_name} selection cannot be a str/bytes; got {spec!r}")
@@ -2456,7 +2455,7 @@ def _resolve_axis_indices(
                 f"{axis_name} index {raw_idx} out of range for axis length {length}"
             )
         indices.append(idx)
-    return indices, 1, None
+    return indices, None
 
 
 def _merge_ome_metadata(
@@ -2565,12 +2564,12 @@ def slice_hyperstack(
     _require_image_plus(imp)
     n_t, n_z, n_c, _, _ = imp.planes.shape
 
-    c_idx, _, c_basic = _resolve_axis_indices(c, n_c, "c")
-    z_idx, z_step, z_basic = _resolve_axis_indices(z, n_z, "z")
-    t_idx, _, t_basic = _resolve_axis_indices(t, n_t, "t")
+    c_idx, c_basic = _resolve_axis_indices(c, n_c, "c")
+    z_idx, z_basic = _resolve_axis_indices(z, n_z, "z")
+    t_idx, t_basic = _resolve_axis_indices(t, n_t, "t")
 
-    if len(z_idx) > 1:
-        z_step = z_idx[1] - z_idx[0]
+    # A single selected plane or frame retains its original sampling interval.
+    z_step = z_idx[1] - z_idx[0] if len(z_idx) > 1 else 1
     regular_z = z_step > 0 and all(i == z_idx[0] + k * z_step for k, i in enumerate(z_idx))
     if not regular_z:
         cal = imp.calibration

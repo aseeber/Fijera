@@ -35,6 +35,7 @@ import shutil
 import tempfile
 import zipfile
 from collections.abc import Iterable, Mapping, Sequence
+from numbers import Real
 from typing import Any
 
 import numpy as np
@@ -2468,6 +2469,7 @@ def _calibration_info_for_imp(imp: ImagePlus, *, hyperstack: bool = False) -> di
         "unit": unit,
         "time_unit": str(cal.time_unit or "sec"),
         "axes": axes,
+        "dimensions": (n_t, n_z, n_c),
         "scale": scale,
         "channel_names": ch_names,
     }
@@ -2479,10 +2481,10 @@ def _napari_geometry(imp: ImagePlus, *, hyperstack: bool = False) -> dict[str, A
     axes = info["axes"].removesuffix("S")
     scale = info.pop("scale")[:len(axes)]  # RGB samples have no transform axis.
     if not hyperstack and axes == "TZCYX":
-        # The compact array flattens T, Z and C onto one leading dimension.
+        # Only the transform is compact. Keep the logical axes in metadata
+        # so the flattened planes can be restored in T, Z, C order.
         axes = "ZYX" if imp.n_slices > 1 else "TYX"
         scale = (scale[1] if imp.n_slices > 1 else scale[0], *scale[-2:])
-        info["axes"] = axes + ("S" if imp.image_type == COLOR_RGB else "")
     geometry = {"scale": scale, "metadata": info}
     translate = tuple(
         -info.get(f"{axis.lower()}_origin", 0.0) * step
@@ -2860,7 +2862,7 @@ def _napari_to_image(
 
     is_rgb = bool(meta.get("rgb", False))
     channel_axis = meta.get("channel_axis", None)
-    axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper()
+    axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper().removesuffix("S")
 
     arr = np.asarray(data)
     data_ndim = arr.ndim
@@ -2920,22 +2922,49 @@ def _napari_to_image(
         if image_type in (GRAY16, GRAY32):
             imp.reset_display_range()
 
-    if not is_rgb and arr.ndim == 3:
-        if ch_axis == 0:
+    fields = {**inner_meta, **meta}
+    if arr.ndim == (4 if is_rgb else 3):
+        dims = fields.get("dimensions")
+        if not is_rgb and ch_axis == 0:
             imp.set_dimensions(arr.shape[0], 1, 1)
         elif axes_hint.startswith("T") and len(axes_hint) == 3:
             imp.set_dimensions(1, 1, arr.shape[0])
-    elif is_rgb and arr.ndim == 4 and axes_hint.startswith("T") and len(axes_hint) == 4:
-        imp.set_dimensions(1, 1, arr.shape[0])
-
-    fields = {**inner_meta, **meta}
+        elif (
+            axes_hint == "TZCYX"
+            and isinstance(dims, (tuple, list))
+            and len(dims) == 3
+            and all(
+                isinstance(d, (int, np.integer)) and not isinstance(d, bool) and d > 0
+                for d in dims
+            )
+        ):
+            n_t, n_z, n_c = map(int, dims)
+            if n_t * n_z * n_c == arr.shape[0]:
+                imp.set_dimensions(n_c, n_z, n_t)
+                # Match the compact transform chosen by _napari_geometry.
+                axes_hint = "ZYX" if n_z > 1 else "TYX"
 
     def transform(key: str) -> dict[str, float]:
         """Read scale and translation in the original array order, before moving C."""
         raw = fields.get(key)
         if raw is None:
             return {}
-        values = tuple(float(v) for v in raw)
+        try:
+            entries = tuple(raw)
+        except TypeError as exc:
+            raise ValueError(f"Napari {key} must be a sequence of numbers") from exc
+        if isinstance(raw, (bytes, bytearray, Mapping)) or any(
+            isinstance(v, (bool, np.bool_)) or not isinstance(v, Real) for v in entries
+        ):
+            raise ValueError(f"Napari {key} must contain real numbers")
+        try:
+            values = tuple(float(v) for v in entries)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Napari {key} must contain finite numbers") from exc
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError(f"Napari {key} must contain finite numbers")
+        if key == "scale" and any(v <= 0 for v in values):
+            raise ValueError("Napari scale must contain only positive values")
         if is_rgb and len(values) == data_ndim:
             values = values[:-1]
         if len(values) == 2:
@@ -2943,7 +2972,7 @@ def _napari_to_image(
         elif len(values) == 3:
             if ch_axis == 0:
                 axes = "CYX"
-            elif axes_hint.removesuffix("S") == "TYX":
+            elif axes_hint == "TYX":
                 axes = "TYX"
             else:
                 axes = "ZYX"
@@ -3257,10 +3286,13 @@ def annotations_from_napari_layer(
         return _napari_to_image(data, metadata, title=title)
     if resolved == "labels":
         arr = np.asarray(data)
-        if np.issubdtype(arr.dtype, np.floating):
-            if not np.all(np.isfinite(arr)) or not np.all(arr == np.rint(arr)):
-                raise ValueError("Napari labels data must contain finite integer label values")
-        return np.ascontiguousarray(arr, dtype=np.int32)
+        if arr.dtype.kind not in "iu":
+            raise ValueError(
+                f"Napari labels require finite integer values in an integer dtype, got {arr.dtype}"
+            )
+        # Keep the existing int32 output only when the entire source dtype fits.
+        dtype = np.int32 if np.can_cast(arr.dtype, np.int32, casting="safe") else arr.dtype
+        return np.ascontiguousarray(arr, dtype=dtype)
     if resolved == "shapes":
         return _napari_to_shapes(data, metadata)
     if resolved == "points":
