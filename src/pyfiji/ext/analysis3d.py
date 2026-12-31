@@ -40,7 +40,9 @@ def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
     arr = np.asarray(mask)
     if arr.ndim not in (2, 3):
         raise ValueError(f"Expected a 2-D or 3-D mask; got shape {arr.shape}")
-    fg = arr if arr.dtype == np.bool_ else arr != 0
+    # Always canonicalize via `!= 0` so non-canonical bool views (e.g. uint8 255
+    # viewed as bool) cannot break downstream signed-int8 run transitions.
+    fg = arr != 0
     return (fg[np.newaxis], True) if arr.ndim == 2 else (fg, False)
 
 
@@ -284,18 +286,24 @@ def _monotone_edt(lines: np.ndarray, d2: np.ndarray) -> np.ndarray:
         starts = np.cumsum(counts) - counts
         group = np.repeat(np.arange(mid.size), counts)
         q = np.arange(group.size) + (lo - starts)[group]
-        costs = f[q] + d2[np.abs(q - mid[group])]
+        with np.errstate(over="ignore"):
+            costs = f[q] + d2[np.abs(q - mid[group])]
         best = np.minimum.reduceat(costs, starts)
         result[mid] = best
         if np.array_equal(left, right):
             break
         winner = np.minimum.reduceat(np.where(costs == best[group], q, f.size), starts)
+        # If every candidate overflowed to +inf at mid, monotonicity cannot
+        # safely narrow [lo, hi] without risking discarding a finite site.
+        inf_best = np.isinf(best)
+        lo_next = np.where(inf_best, lo, winner)
+        hi_next = np.where(inf_best, hi, winner)
         lower = left < mid
         upper = mid < right
         left = np.concatenate((left[lower], mid[upper] + 1))
         right = np.concatenate((mid[lower] - 1, right[upper]))
-        lo = np.concatenate((lo[lower], winner[upper]))
-        hi = np.concatenate((winner[lower], hi[upper]))
+        lo = np.concatenate((lo[lower], lo_next[upper]))
+        hi = np.concatenate((hi_next[lower], hi[upper]))
     return result.reshape(m, n)
 
 
@@ -372,7 +380,8 @@ def _padded_fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int, bo
 def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> np.ndarray:
     """Vectorized exact 1D squared EDT along the last axis of a boolean foreground mask."""
     width = fg.shape[-1]
-    xs = np.arange(width, dtype=np.int32)
+    step_f = float(step)
+    xs = np.arange(width, dtype=np.int64)
     # Put missing sites at least a full line away, beyond every real distance.
     left = np.where(fg, -width, xs)
     right = np.where(fg, 2 * width, xs)
@@ -381,9 +390,10 @@ def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> 
     np.subtract(xs, left, out=left)
     right -= xs
     np.minimum(left, right, out=left)
-    sq = left * step
+    missing = left >= width
+    sq = np.where(missing, 0, left) * step_f
     np.square(sq, out=sq)
-    sq[left >= width] = inf_val
+    sq[missing] = inf_val
     return sq
 
 

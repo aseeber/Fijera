@@ -1455,3 +1455,46 @@ def test_an_explicit_8_bit_range_still_wins_over_the_fixed_fallback(tmp_path):
     assert rgb.display_range() == (0.0, 255.0)
     rgb.set_display_range(20, 240)
     assert rgb.display_range() == (20.0, 240.0)
+
+
+def test_w3_1_verifier_tiff_stream_and_fallback_regressions():
+    import io
+    import types
+    import tifffile
+
+    # 1. Big-endian TIFF on a seekable stream lacking `readinto` must not double-swap.
+    for dtype, data in [
+        (np.uint16, np.arange(30, dtype=np.uint16).reshape(2, 3, 5)),
+        (np.float32, np.linspace(1.0, 30.0, 30, dtype=np.float32).reshape(2, 3, 5)),
+    ]:
+        buf = io.BytesIO()
+        tifffile.imwrite(buf, data, byteorder=">", photometric="minisblack")
+        for silent in (False, True):
+            buf.seek(0)
+            stream = types.SimpleNamespace(read=buf.read, seek=buf.seek, tell=buf.tell)
+            pages, _hdr = opener.read_tiff_planes(stream, silent_mode=silent)
+            np.testing.assert_array_equal(np.stack(pages), data)
+
+    # 2. Multi-strip ImageJ fallback must not retain the whole stack backing buffer.
+    buf2 = io.BytesIO()
+    stack = np.arange(315, dtype=np.uint16).reshape(5, 7, 9)
+    tifffile.imwrite(
+        buf2, stack, imagej=True, truncate=True, rowsperstrip=2, metadata={"axes": "ZYX"}
+    )
+    buf2.seek(0)
+    imp = opener._open_tiff(buf2, "x.tif", False, opener.FileInfo(), slice_index=4)
+    arr = imp.planes.array
+    assert arr.nbytes == 126
+    assert arr.base is None or arr.base.nbytes == 126
+    np.testing.assert_array_equal(arr.reshape(7, 9), stack[3])
+
+    # 3. Truncated ImageJ IFD chain must still recover valid planes.
+    buf3 = io.BytesIO()
+    tifffile.imwrite(buf3, stack, imagej=True, metadata={"axes": "ZYX"})
+    raw = buf3.getvalue()
+    with tifffile.TiffFile(io.BytesIO(raw)) as tf:
+        cut = tf.pages[1].offset + 1
+    damaged = raw[:cut]
+    for sl in (2, 5):
+        pages, _hdr = opener.read_tiff_planes(io.BytesIO(damaged), slice_index=sl)
+        np.testing.assert_array_equal(pages[0], stack[sl - 1])

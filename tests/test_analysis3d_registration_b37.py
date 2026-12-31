@@ -430,3 +430,31 @@ def test_public_api_wrappers_end_to_end():
     aligned_imp, shifts = api.register_stack(imp_stack, reference="first", show=True)
     assert len(shifts) == 2
     assert api.active_image() is aligned_imp
+
+
+def test_w3_1_verifier_analysis3d_edge_cases(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+
+    # 1. Non-canonical boolean views (e.g. uint8 255 or 2 viewed as bool) must label cleanly.
+    for val in (2, 255):
+        m = np.array([[0, val, 0]], dtype=np.uint8).view(bool)
+        labels, n = analysis3d.label_objects_3d(m)
+        assert n == 1
+        np.testing.assert_array_equal(labels, np.array([[0, 1, 0]], dtype=np.int32))
+
+    # 2. _monotone_edt overflow at midpoint must not discard finite sites.
+    lines = np.array([[np.inf, 1.79e308, np.inf, np.inf, np.inf]], dtype=np.float64)
+    d2 = 1e306 * np.arange(5.0, dtype=np.float64) ** 2
+    out = analysis3d._monotone_edt(lines, d2)
+    assert out[0, 1] == 1.79e308
+
+    # 3. _binary_1d_sq_edt_last_axis handles integer step and strict over="raise".
+    sq_int = analysis3d._binary_1d_sq_edt_last_axis(np.array([[False, True]]), 1, 1e20)
+    np.testing.assert_array_equal(sq_int, np.array([[0.0, 1.0]]))
+    with np.errstate(over="raise"):
+        edt = analysis3d.distance_transform_3d(
+            np.array([[1] * 5, [0] * 5]), spacing=(1.0, 2.1e153)
+        )
+    np.testing.assert_array_equal(edt, np.array([[1.0] * 5, [0.0] * 5], dtype=np.float32))

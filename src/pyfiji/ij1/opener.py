@@ -133,6 +133,7 @@ import io
 import os
 import pathlib
 import struct
+import sys
 import threading
 import zipfile
 import zlib
@@ -993,7 +994,7 @@ def _imagej_plane(tf, page, series, index):
         dtype = page.dtype.newbyteorder(tf.byteorder)
         tf.filehandle.seek(series.dataoffset + int(index) * page.nbytes)
         return tf.filehandle.read_array(dtype, page.size).reshape(page.shape)
-    return series.asarray()[index]
+    return series.asarray()[index].copy()
 
 
 def read_tiff_planes(source, silent_mode=False, slice_index=None):
@@ -1074,6 +1075,14 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 multiple = getattr(pages, "is_multipage", None)
                 if multiple is None:  # Older tifffile
                     multiple = len(pages) > 1
+                elif multiple:
+                    # A truncated ImageJ stack can have a dangling next-IFD link;
+                    # probe page 1 and fall back to len(pages) only on corruption
+                    # so tifffile cleans its page cache before tf.series runs.
+                    try:
+                        _ = pages[1]
+                    except (IndexError, tifffile.TiffFileError):
+                        multiple = len(pages) > 1
                 if not multiple:
                     n_images = _n_images(header, _compression_of(pages[0]))
             if (n_images > 1 and tf.series
@@ -1111,6 +1120,12 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         # RGB48. It is now read (`rgb48_channels`), and there is no second type ADR 0012's
         # reader has to stop on the header alone — `_image_type` refuses on the array's
         # own dtype and shape, which is where the remaining gaps are.
+        native_bo = "<" if sys.byteorder == "little" else ">"
+        # tifffile's `out=` path double-byteswaps foreign-endian samples on
+        # seekable streams without `readinto` (e.g. mmap.mmap / custom streams).
+        stream_ok_for_swap = bool(
+            getattr(tf.filehandle, "is_file", False) or isinstance(source, io.BytesIO)
+        )
         n = len(pages)
         if (
             silent_mode
@@ -1135,8 +1150,12 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 and all(int(pg.compression) == comp0 for pg in pages)
             ):
                 refuse_compression(comp0, 1)
-                # Supply the shaped owner even when tifffile needs a byte swap.
-                arr = s0.asarray(out=np.zeros(s0.shape, dtype=s0.dtype))
+                can_out = (
+                    s0.dtype.itemsize == 1
+                    or tf.byteorder == native_bo
+                    or stream_ok_for_swap
+                )
+                arr = s0.asarray(out=np.zeros(s0.shape, dtype=s0.dtype)) if can_out else s0.asarray()
                 IJ.show_progress(1.0)
                 return list(arr), header
         stack = None
@@ -1152,8 +1171,13 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
             # Keep progress, cancellation and physical IFD order, but decode
             # matching pages straight into the eventual ImagePlus storage.
             # Bound speculative allocation for files with unlike pages.
-            if (i == 0 and n > 1 and page.dtype is not None
-                    and n * page.nbytes <= tf.filehandle.size):
+            if (
+                i == 0
+                and n > 1
+                and page.dtype is not None
+                and (page.dtype.itemsize == 1 or tf.byteorder == native_bo or stream_ok_for_swap)
+                and n * page.nbytes <= tf.filehandle.size
+            ):
                 stack = np.zeros((n, *page.shape), dtype=page.dtype)
             try:
                 if stack is not None and page.shape == stack.shape[1:] and page.dtype == stack.dtype:
