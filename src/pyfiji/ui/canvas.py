@@ -124,6 +124,7 @@ class Canvas(QWidget):
         self._free_pts = None
         self._scroll_start = None
         self._space_down = False
+        self._text_placeholder = False
         self._qimg = None
         #: `ImageCanvas.pressTimer` (`:89`) and the two values its `TimerTask` closes over
         #: at the press — `roi1` and `cursorLoc` (`:1240-1246`). A `QTimer` rather than
@@ -322,6 +323,9 @@ class Canvas(QWidget):
         overlay = getattr(self.imp, "overlay", None)
         if overlay and not self.imp.get_hide_overlay():
             self._paint_overlay(qp, overlay)
+        show_all = getattr(self.state, "show_all_list", None)
+        if show_all:
+            self._paint_overlay(qp, show_all)
         if self.imp.roi is not None:
             self._paint_roi(qp, self.imp.roi)
         if sw < self.iw or sh < self.ih:
@@ -499,17 +503,44 @@ class Canvas(QWidget):
         """Paint ``sel`` onto ``qp`` in logical screen coordinates."""
         sx, sy = self.src[0], self.src[1]
         mag = self.mag
-        if getattr(sel, "text", None):
-            color = QColor(*(sel.stroke_color or roi.get_color()))
-            qp.setPen(color)
-            rx, ry, rw, rh = sel.bounds_rect()
-            sx1 = image_canvas.screen_x(sx, rx, mag)
-            sy1 = image_canvas.screen_x(sy, ry, mag)
-            qp.drawText(
-                QRect(sx1, sy1, max(1, int(rw * mag)), max(1, int(rh * mag))),
-                Qt.AlignLeft | Qt.AlignTop,
-                sel.text,
-            )
+        if (getattr(sel, "text", None) is not None and sel.subtype == roi_decoder.SUBTYPE_TEXT) or getattr(sel, "text", None):
+            qp.save()
+            try:
+                color = QColor(*(sel.stroke_color or roi.get_color()))
+                qp.setPen(color)
+                qp.setRenderHint(
+                    QPainter.TextAntialiasing,
+                    bool(getattr(sel, "anti_alias", True)),
+                )
+                tfont = getattr(sel, "text_font", None)
+                if tfont is not None and len(tfont) >= 3:
+                    _fam, style, fsize = tfont[0], tfont[1], tfont[2]
+                    bold = style in ("BOLD", 1, 3, "BOLD_ITALIC")
+                    italic = style in ("ITALIC", 2, 3, "BOLD_ITALIC")
+                    qfont = ij_font(max(1, int(round(float(fsize) * mag))), bold=bold)
+                    if italic:
+                        qfont.setItalic(True)
+                    qp.setFont(qfont)
+                just = getattr(sel, "justification", text_roi.LEFT)
+                if just == text_roi.CENTER:
+                    h_align = Qt.AlignHCenter
+                elif just == text_roi.RIGHT:
+                    h_align = Qt.AlignRight
+                else:
+                    h_align = Qt.AlignLeft
+                rx, ry, rw, rh = sel.bounds_rect()
+                sx1 = image_canvas.screen_x(sx, rx, mag)
+                sy1 = image_canvas.screen_x(sy, ry, mag)
+                if sel.fill_color is not None:
+                    qp.fillRect(sx1, sy1, max(1, int(rw * mag)), max(1, int(rh * mag)),
+                                QColor(*sel.fill_color))
+                qp.drawText(
+                    QRect(sx1, sy1, max(1, int(rw * mag)), max(1, int(rh * mag))),
+                    h_align | Qt.AlignTop | Qt.TextDontClip,
+                    sel.text or "",
+                )
+            finally:
+                qp.restore()
             return
         if sel.type == roi.RECTANGLE:
             # Antialiasing MUST be off here. A 1 px axis-aligned line on integer
@@ -860,9 +891,49 @@ class Canvas(QWidget):
             angle=text_roi.get_default_angle(),
             state=roi.NORMAL,
         )
+        self._text_placeholder = (text == "Enter text...")
         self.imp.set_roi(tr, update_display=False)
         self.update()
         return tr
+
+    def handle_text_key(self, event) -> bool:
+        """Accept keyboard typing when an active `SUBTYPE_TEXT` ROI is selected."""
+        cur = self.imp.roi
+        if cur is None or cur.subtype != roi_decoder.SUBTYPE_TEXT:
+            return False
+        mods = event.modifiers()
+        if mods & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier):
+            return False
+        key = event.key()
+        cur_text = "" if self._text_placeholder else (cur.text or "")
+        if key == Qt.Key_Backspace:
+            new_text = cur_text[:-1]
+            self._text_placeholder = False
+        elif key in (Qt.Key_Return, Qt.Key_Enter):
+            new_text = cur_text + "\n"
+            self._text_placeholder = False
+        else:
+            ch = event.text()
+            if not ch or not ch.isprintable():
+                return False
+            new_text = cur_text + ch
+            self._text_placeholder = False
+        tfont = cur.text_font or (
+            text_roi.get_default_font_name(),
+            text_roi.DEFAULT_STYLE,
+            text_roi.get_default_font_size(),
+        )
+        size = int(tfont[2]) if len(tfont) >= 3 else text_roi.get_default_font_size()
+        style = tfont[1] if len(tfont) >= 2 else text_roi.DEFAULT_STYLE
+        bold = style in ("BOLD", 1, 3, "BOLD_ITALIC")
+        fm = QFontMetrics(ij_font(max(1, size), bold=bold))
+        lines = text_roi.split_lines(new_text) or [new_text or " "]
+        w = max((fm.horizontalAdvance(ln) for ln in lines), default=10) + 4
+        h = max(1, len(lines)) * max(1, fm.height()) + 2
+        updated = replace(cur, text=new_text, width=int(w), height=int(h))
+        self.imp.set_roi(updated, update_display=False)
+        self.update()
+        return True
 
     def handle_popup_menu(self, click):
         """`ImageCanvas.handlePopupMenu`, `:1304-1334` — which popup, or neither.

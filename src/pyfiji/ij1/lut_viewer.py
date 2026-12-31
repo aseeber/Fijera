@@ -259,7 +259,12 @@ class LutViewer:
         Everything from `:28` to `:112` is drawn. `:116` is where it stops, and the module
         docstring says what is on the other side of that statement.
         """
-        from pyfiji.ij1 import image_plus as image_plus_module, lut as lut_module, lut_window
+        from pyfiji.ij1 import (
+            composite_image,
+            image_plus as image_plus_module,
+            lut as lut_module,
+            lut_window,
+        )
         from pyfiji.ij1.image_plus import java_round_to_int
         from pyfiji.raster_painter import RasterPainter
 
@@ -274,9 +279,14 @@ class LutViewer:
         # `:37-39`. ij1 re-points `ip` at `imp.getChannelProcessor()` and builds a
         # `LookUpTable` from *that* processor's colour model, which is the current
         # channel's for a composite and `getProcessor()`'s for everything else.
-        # `ImagePlus.color_model` is that store here — `lut.create_lut` is the sibling
-        # that asks `getProcessor()` instead, and the two differ on one image kind.
-        lut = self.imp.color_model
+        if (
+            self.imp.composite
+            and self.imp.display_mode != composite_image.GRAYSCALE
+            and self.imp.luts
+        ):
+            lut = self.imp.luts[self.imp.position[0] - 1]
+        else:
+            lut = self.imp.color_model
         map_size = lut_module.map_size(lut)                            # :40
         palette = lut_module.palette_bytes(lut)                        # :41-43
         is_gray = lut.is_grayscale()                                   # :44

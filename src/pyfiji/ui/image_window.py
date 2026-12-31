@@ -33,7 +33,7 @@ from pyfiji.ij1 import awt_listener, fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui import awt_events, theme
 from pyfiji.ui.canvas import Canvas, effective_dpr
-from pyfiji.ui.command_thread import marshal
+from pyfiji.ui.command_thread import marshal, run_on_gui_thread
 from pyfiji.ui.fonts import ij_font
 
 _ABOUT_IMAGE_TITLE = "About ImageJ"
@@ -63,6 +63,9 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
 
     def __init__(self, app, imp):
         super().__init__()
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.app = app
         self.imp = imp
         #: ImageWindow.java:35 — set by `StackWindow.addScrollbars` through
@@ -534,7 +537,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         if image_window.prompts_before_closing(                    # :422-428
                 imp, image_window.HAS_APPLICATION,
                 macro.is_batch_mode(), IJ.macro_running()):
-            image_window.raise_save_prompt(imp)                    # :429-445
+            if not image_window.raise_save_prompt(imp):            # :429-445
+                return False
         self.closed = True                                         # :446
         WindowManager.remove_image(imp)                            # :451
         WindowManager.set_window(None)                             # :451 -> :403
@@ -552,21 +556,25 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         `ImageWindow.java`, and `ui/stack_window.StackWindow` has nothing to add to it: its
         selectors are child widgets of this one and go with it.
         """
-        m = marshal()
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            for signal, slot in ((m.repaint, self._repainted),
-                                 (m.sliders_enabled, self._sliders_enabled),
-                                 (m.animate, self._animate_changed),
-                                 (m.geometry, self._geometry_changed)):
-                try:
-                    signal.disconnect(slot)
-                except RuntimeError:
-                    pass
         if self in self.app.image_windows:
             self.app.image_windows.remove(self)
-        if shiboken6.isValid(self):
-            self.hide()
+
+        def _qt_teardown() -> None:
+            m = marshal()
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                for signal, slot in ((m.repaint, self._repainted),
+                                     (m.sliders_enabled, self._sliders_enabled),
+                                     (m.animate, self._animate_changed),
+                                     (m.geometry, self._geometry_changed)):
+                    try:
+                        signal.disconnect(slot)
+                    except (RuntimeError, TypeError):
+                        pass
+            if shiboken6.isValid(self):
+                self.hide()
+
+        run_on_gui_thread(_qt_teardown)
 
     def closeEvent(self, event):
         """`windowClosing(WindowEvent)`, ImageWindow.java:619-629 — the title-bar X.
@@ -610,8 +618,12 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         from pyfiji.ij1.window_manager import WindowManager
 
         WindowManager.set_current_image(self.imp)                  # :623
+        WindowManager.set_window(None)
         executer.do_command("Close")                               # :624
-        event.accept()
+        if hasattr(event, "ignore") and self.isVisible():
+            event.ignore()
+        else:
+            event.accept()
 
     def _geometry_changed(self, imp):
         """`pack()`/`setBounds`/`setLocation`'s far end. One signal, every window.
@@ -922,6 +934,13 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         super().changeEvent(event)
         if event.type() == QEvent.ActivationChange:
             if self.isActiveWindow():
+                if self.imp is not None and not self.closed:
+                    from pyfiji.ij1 import menus
+                    from pyfiji.ij1.window_manager import WindowManager
+
+                    WindowManager.set_current_image(self.imp)
+                    WindowManager.set_window(None)
+                    menus.update_menus()
                 awt_events.dispatch(self, "window_activated",
                                     awt_events.window_event(self))
                 awt_events.dispatch(self, "focus_gained",
@@ -950,11 +969,13 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                 and hasattr(self.app, "dispatch_shortcut")
                 and self.app.dispatch_shortcut(e)):
             return
+        if self.canvas.handle_text_key(e):
+            return
         if e.key() == Qt.Key_Space:
             self.canvas._space_down = True
             return
         k = e.text()
-        if k in "+=":
+        if k and k in "+=":
             self.canvas.zoom(True)
         elif k == "-":
             self.canvas.zoom(False)

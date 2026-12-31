@@ -1970,7 +1970,11 @@ class Ij:
         if self._text_panel is None:                            # :542's else
             print(s)                                            # :545
             return
-        self._text_panel.append(s)                              # :543
+        window = self.get_results_window()
+        if window is not None:
+            window.append(s)                                    # :543
+        else:
+            self._text_panel.append(s)                          # :543
 
     def is_results_window(self):
         """isResultsWindow, IJ.java:638-640 — *"Returns true if the Results window is open."*

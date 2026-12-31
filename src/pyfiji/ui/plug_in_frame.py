@@ -74,11 +74,12 @@ destroyed-but-live one both answer `isVisible()` false, both stay out of
 destroying a widget Qt still owns is a real hazard where the difference is not. Recorded, not
 silently equated.
 """
+import shiboken6
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ui.command_thread import marshal
+from pyfiji.ui.command_thread import marshal, run_on_gui_thread
 
 
 class PlugInFrame(QWidget):
@@ -101,6 +102,9 @@ class PlugInFrame(QWidget):
         created by a running ImageJ effectively is.
         """
         super().__init__(parent, Qt.Window)
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.setWindowTitle(title)                             # :13, super(title)
         #: `:10`'s `String title` and `:15`'s `this.title = title`. **A second copy of the
         #: window title**, which ij1 keeps because `getTitle()` goes to the peer and a
@@ -190,7 +194,7 @@ class PlugInFrame(QWidget):
         must *not* do is call `QWidget.close()`, which would re-enter `closeEvent` and back
         into here; the hide is done directly for that reason.
         """
-        self.hide()                                            # :41, dispose()
+        run_on_gui_thread(lambda: shiboken6.isValid(self) and self.hide())  # :41, dispose()
         WindowManager.remove_window(self)                      # :42
 
     def closeEvent(self, event):

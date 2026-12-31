@@ -1928,6 +1928,12 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             return 2
 
         app = QApplication(sys.argv[:1])
+        app.setApplicationName("Fijera")
+        app.setApplicationDisplayName("Fijera")
+        app.setDesktopFileName("fijera")
+        from pyfiji.ui.app_icon import fijera_icon
+
+        app.setWindowIcon(fijera_icon())
         # Before any window exists, so every widget is built under the chosen palette.
         from pyfiji.ui import theme
 

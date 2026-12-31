@@ -94,6 +94,7 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import theme
+from pyfiji.ui.command_thread import marshal_thread_is_current, run_on_gui_thread
 from pyfiji.ui.fonts import ij_font, mono_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_dialog import PlugInDialog
@@ -298,8 +299,12 @@ class ContrastPlot(QWidget):
         else:
             painter.fillRect(0, 0, width, height, bg)              # :1328-1329
         painter.setPen(QColor(*spec.hist_plot_fg))                 # :1331
-        painter.drawLine(x1, y1, x2, y2)                           # :1332
-        painter.drawLine(x2, height - 5, x2, height)               # :1333
+        cx1 = max(-4096, min(4096, x1))
+        cy1 = max(-4096, min(4096, y1))
+        cx2 = max(-4096, min(4096, x2))
+        cy2 = max(-4096, min(4096, y2))
+        painter.drawLine(cx1, cy1, cx2, cy2)                       # :1332
+        painter.drawLine(cx2, height - 5, cx2, height)             # :1333
         painter.drawRect(0, 0, width, height)                      # :1334
         painter.end()
 
@@ -809,10 +814,19 @@ class ContrastAdjusterWindow(PlugInDialog):
         keeping a flag, which is why `channel_labels_for`'s two tuples have to start with
         two different words and why `All` being shared between them is safe.
         """
+        if not marshal_thread_is_current():
+            run_on_gui_thread(lambda i=imp: shiboken6.isValid(self) and self._setup_balance_choice(i))
+            return
+        if not shiboken6.isValid(self) or self.choice is None or not shiboken6.isValid(self.choice):
+            return
         if imp.composite:                                          # :387
             channel = imp.position[0]                              # :388
             if channel <= 4:                                       # :389
-                self.choice.setCurrentIndex(channel - 1)           # :390
+                blocked = self.choice.blockSignals(True)
+                try:
+                    self.choice.setCurrentIndex(channel - 1)       # :390
+                finally:
+                    self.choice.blockSignals(blocked)
                 self.channels = contrast_adjuster.CHANNEL_CONSTANTS[channel - 1]   # :391
             if self.choice.itemText(0) == "Red":                   # :393
                 self._add_balance_choices()                        # :394-395
@@ -1041,8 +1055,12 @@ class ContrastAdjusterWindow(PlugInDialog):
                 self._wake.wait()                                  # :1092
             if self._done:
                 return
-            self._do_update()                                      # :1095
-            self.worker_idle.set()
+            try:
+                self._do_update()                                  # :1095
+            except Exception as exc:
+                IJ.log(f"ContrastAdjuster: {exc}")
+            finally:
+                self.worker_idle.set()
 
     def _do_update(self):
         """`doUpdate()`, ContrastAdjuster.java:1099-1157 — one pass, one action.

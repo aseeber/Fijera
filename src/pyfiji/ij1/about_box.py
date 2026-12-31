@@ -345,6 +345,23 @@ def overlay_plan(width, height, max_memory):
     take and it is the arm the cell recorded — `img.ovl` begins `7;`.
     """
     plan = []
+    if width < 500:
+        # Compact bare-install fallback (`330x270`, no Fiji `about.jpg`): centre all
+        # lines inside the canvas using measured Java2D font sizes (24 px / 14 px)
+        # so none clip off the left or right edge while keeping `600x426` bit-exact.
+        cx = width // 2
+        y = 42
+        plan.append((0, cx, y, 24, text_roi.CENTER))
+        y += 36
+        plan.append((1, cx, y, 14, text_roi.CENTER))
+        for index in (2, 3, 4):
+            y += 22
+            plan.append((index, cx, y, 14, text_roi.CENTER))
+        if max_memory > 0:
+            y += 22
+            plan.append((5, cx, y, 14, text_roi.CENTER))
+        plan.append((6, cx, height - 14, 14, text_roi.CENTER))
+        return tuple(plan)
     y = 60                                                          # :47
     plan.append((0, width - 20, y, LARGE_FONT, text_roi.RIGHT))     # :48
     y += 45                                                         # :51

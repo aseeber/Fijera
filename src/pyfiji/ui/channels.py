@@ -57,6 +57,7 @@ from PySide6.QtWidgets import (
 
 from pyfiji.ij1 import channels, gui, html_dialog, imagej
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.command_thread import marshal_thread_is_current, run_on_gui_thread
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
 from pyfiji.ui.plug_in_dialog import PlugInDialog
@@ -274,6 +275,9 @@ class ChannelsWindow(PlugInDialog):
         `location` it saves one statement earlier is what puts the replacement where the
         original was.
         """
+        if not marshal_thread_is_current():
+            run_on_gui_thread(self.update_from_image)
+            return
         if not shiboken6.isValid(self):
             return
         ci = channels.get_image()                             # :133
@@ -383,7 +387,7 @@ class ChannelsWindow(PlugInDialog):
         if state is None:                                     # :186
             return False
         if state == "error":                                  # :200
-            IJ().error(channels.WINDOW_TITLE, channels.error_message())
+            IJ.error(channels.WINDOW_TITLE, channels.error_message())
             return False                                      # :201
         gd = GenericDialog(WindowManager.current_image.title)  # :192
         gd.add_message("Convert to multichannel composite image?")       # :193

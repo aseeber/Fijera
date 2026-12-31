@@ -2455,6 +2455,7 @@ class RoiManager:
         centered = self.restore_centered or (instance is None and restore_centered)
         if self.show_all_state and not centered and not self.no_update_mode:  # :738
             imp.roi = roi                                         # :740, setRoi(roi)
+            imp.draw()
             return True                                           # :741
         roi2 = roi.clone()                                        # :743
         r = roi2.bounds_rect()                                    # :744
@@ -2476,9 +2477,12 @@ class RoiManager:
         # The boolean is `updateDisplay`, and the selection here is a plain field with no
         # repaint hanging off it, so the two arms are the same assignment and the only live
         # difference is the clear.
+        should_draw = not self.no_update_mode
         if self.no_update_mode:                                   # :758
             self.no_update_mode = False                           # :760
         imp.roi = roi2                                            # :759, :762
+        if should_draw:
+            imp.draw()
         return True                                               # :763
 
     @staticmethod

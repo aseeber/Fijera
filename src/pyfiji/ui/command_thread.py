@@ -187,12 +187,22 @@ class Marshal(QObject):
     #: waiting for. An auto connection is direct in that case and queued in the other, which
     #: is exactly the two behaviours wanted and neither of them a deadlock.
     dispose = Signal(object)
+    #: `(callable)` — invoke a small widget/Qt callback on the GUI thread.
+    #: Direct when already on the Marshal thread; queued when called from a worker thread
+    #: (`Executer`, `ContrastAdjuster`, etc.) so off-thread Qt calls never trigger
+    #: `QBasicTimer::start: Timers cannot be started from another thread` or Wayland aborts.
+    gui_call = Signal(object)
 
     def __init__(self):
         super().__init__()
         #: ProgressBar's state, ij1's `ImageJ.progressBar`. See the module
         #: docstring on why this lives on the emitting side.
         self.pbar_state = progress_bar.ProgressBar()
+        self.gui_call.connect(self._run_gui_call)
+
+    @staticmethod
+    def _run_gui_call(fn):
+        fn()
 
     # -- the ij1 -> Qt direction ------------------------------------------
     def install_ij(self):
@@ -276,6 +286,15 @@ def marshal_thread_is_current():
     `AutoConnection` decides per emit and says nothing, so this is what a harness checks.
     """
     return marshal().thread() is QThread.currentThread()
+
+
+def run_on_gui_thread(fn) -> None:
+    """Run ``fn()`` directly if on the Marshal/GUI thread, else queue it onto the GUI thread."""
+    m = _marshal
+    if m is None or m.thread() is QThread.currentThread():
+        fn()
+    else:
+        m.gui_call.emit(fn)
 
 
 def ensure_main_thread():

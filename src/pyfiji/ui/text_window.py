@@ -78,7 +78,7 @@ from pyfiji.ij1 import imagej, text_window
 from pyfiji.ij1.text_panel import TextPanel
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui import theme
-from pyfiji.ui.command_thread import marshal
+from pyfiji.ui.command_thread import marshal, run_on_gui_thread
 from pyfiji.ui.fonts import ij_font
 
 #: `addMenuBar`, TextWindow.java:156-207 — every item, the menu it hangs off, and what it
@@ -379,6 +379,9 @@ class TextWindow(QWidget):
         states the reason and it is unchanged here.
         """
         super().__init__(parent, Qt.Window)
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.setWindowTitle(title)                              # :74, super(title)
         self.text_panel = TextPanel(title)                      # :75
         self.text_panel.set_column_headings(headings)           # :76
@@ -494,6 +497,9 @@ class TextWindow(QWidget):
         """
         self = cls.__new__(cls)
         QWidget.__init__(self, parent, Qt.Window)
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.setWindowTitle("")                                 # :142, super("")
         #: `:97-104` is not reached, so there is no fold and the field and the widget's title
         #: are the same string from here on. `openFile` writes both at `:248-249`.
@@ -781,7 +787,10 @@ class TextWindow(QWidget):
         `updateDisplay()` `TextPanel.append:208` would have called.
         """
         self.text_panel.append(text)                            # :215
-        self._fill(self.table)
+        run_on_gui_thread(
+            lambda: shiboken6.isValid(self) and shiboken6.isValid(self.table)
+            and self._fill(self.table)
+        )
 
     # -- the three repaints `ResultsTable.show` calls, TextPanel.java ------
     def set_column_headings(self, headings):
@@ -804,8 +813,13 @@ class TextWindow(QWidget):
         and are therefore **not** this method's callers.
         """
         self.text_panel.set_column_headings(headings)           # :124-145
-        self._sync_columns(self.table)                          # :146-147
-        self._fill(self.table)
+
+        def _sync() -> None:
+            if shiboken6.isValid(self) and shiboken6.isValid(self.table):
+                self._sync_columns(self.table)                  # :146-147
+                self._fill(self.table)
+
+        run_on_gui_thread(_sync)
 
     def update_display(self):
         """`TextPanel.updateDisplay`, `:234-241` — the repaint, with nothing model-side in it.
@@ -824,7 +838,10 @@ class TextWindow(QWidget):
         append that does **not** repaint, so a table redrawn row by row is one `updateDisplay`
         at the end rather than `size()` of them.
         """
-        self._fill(self.table)                                  # :240, tc.repaint()
+        run_on_gui_thread(
+            lambda: shiboken6.isValid(self) and shiboken6.isValid(self.table)
+            and self._fill(self.table)
+        )                                                       # :240, tc.repaint()
 
     def scroll_to_top(self):
         """`TextPanel.scrollToTop`, `:1192-1199` — five statements, and **all five are pixels.**
@@ -849,7 +866,10 @@ class TextWindow(QWidget):
         does. Nothing is drawn by the suite (`_create` says why `show()` is elsewhere), so the
         assertion available to a test is the scrollbar's value.
         """
-        self.table.verticalScrollBar().setValue(0)              # :1193
+        run_on_gui_thread(
+            lambda: shiboken6.isValid(self) and shiboken6.isValid(self.table)
+            and self.table.verticalScrollBar().setValue(0)
+        )                                                       # :1193
         # `:1194-1197` iY, calcAutoWidth per column, adjustHScroll — the three the
         # `QTableWidget` owns; `:1198`'s tc.repaint() has nothing new to draw, because this
         # method changes no cell. `update_display` is the one that does.
@@ -865,13 +885,18 @@ class TextWindow(QWidget):
         """
         from pyfiji.ij1.text_panel import NO_SELECTION
 
-        panel = self.text_panel
-        self.table.clearSelection()
-        if panel.sel_start == NO_SELECTION or panel.sel_end == NO_SELECTION:
-            return
-        for row in range(panel.sel_start, panel.sel_end + 1):
-            if 0 <= row < self.table.rowCount():
-                self.table.selectRow(row)
+        def _sync_sel() -> None:
+            if not shiboken6.isValid(self) or not shiboken6.isValid(self.table):
+                return
+            panel = self.text_panel
+            self.table.clearSelection()
+            if panel.sel_start == NO_SELECTION or panel.sel_end == NO_SELECTION:
+                return
+            for row in range(panel.sel_start, panel.sel_end + 1):
+                if 0 <= row < self.table.rowCount():
+                    self.table.selectRow(row)
+
+        run_on_gui_thread(_sync_sel)
 
     # -- closing, TextWindow.java:308-340 ----------------------------------
     def close(self, show_dialog=True):
@@ -945,7 +970,7 @@ class TextWindow(QWidget):
         elif self.text_panel is not None and self.text_panel.rt is not None:   # :333
             if not self.save_contents():                        # :334
                 return
-        self.hide()                                             # :337, dispose()
+        run_on_gui_thread(lambda: shiboken6.isValid(self) and self.hide())  # :337, dispose()
         WindowManager.remove_window(self)                       # :338
         self.text_panel.flush()                                 # :339
 

@@ -94,11 +94,12 @@ with **a brand-new empty `Frame` titled "Proxy"** — an arm that was unreachabl
 until this class landed. `ij1/window_manager.is_frame` is the protocol test that keeps it
 reachable-and-refused rather than silently wrong.
 """
+import shiboken6
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ui.command_thread import marshal
+from pyfiji.ui.command_thread import marshal, run_on_gui_thread
 
 
 class PlugInDialog(QWidget):
@@ -129,6 +130,9 @@ class PlugInDialog(QWidget):
         a stated divergence and not an absent statement.
         """
         super().__init__(parent, Qt.Dialog)                     # :12, super(owner, title)
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.setWindowTitle(title)                              # :12, the title argument
         #: `ui/main_window._front` reads these off whatever `Marshal.front` carries. See
         #: `ui/plug_in_frame.PlugInFrame.__init__`, which declares the same pair.
@@ -208,7 +212,7 @@ class PlugInDialog(QWidget):
         method `closeEvent` below calls. What it must not do is call `QWidget.close()`, which
         would re-enter `closeEvent` and back into here.
         """
-        self.hide()                                            # :43, dispose()
+        run_on_gui_thread(lambda: shiboken6.isValid(self) and self.hide())  # :43, dispose()
         WindowManager.remove_window(self)                      # :44
 
     def closeEvent(self, event):

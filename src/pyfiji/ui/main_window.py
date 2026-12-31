@@ -259,6 +259,9 @@ class MainWindow(QWidget):
         self._error_dialog_open = False
         self._error_dialog_count = 0
         self.setWindowTitle(WINDOW_TITLE)
+        from pyfiji.ui.app_icon import fijera_icon
+
+        self.setWindowIcon(fijera_icon())
         self.setStyleSheet(WINDOW_STYLESHEET)
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -1566,11 +1569,48 @@ class MainWindow(QWidget):
                 pass
 
     def closeEvent(self, event):
-        """Disconnect singleton `Marshal` signals and drop tracked window handles on close."""
-        self._disconnect_marshal()
-        self._log_window = None
+        """Close owned windows cleanly, persist prefs on interactive exit, and disconnect Marshal."""
+        from pyfiji.ij1 import prefs as prefs_mod
+
+        quitting_app = bool(imagej.exit_when_quitting and not imagej.quitting())
+        for win in list(self.image_windows):
+            if shiboken6.isValid(win) and not getattr(win, "closed", False):
+                try:
+                    if getattr(win, "imp", None) is not None:
+                        win.imp.changes = False
+                    win.close()
+                except Exception:
+                    pass
+        self.image_windows.clear()
+        for frame in list(self._plug_in_frames):
+            if shiboken6.isValid(frame):
+                try:
+                    frame.close()
+                except Exception:
+                    pass
         self._plug_in_frames.clear()
+        if self._log_window is not None and shiboken6.isValid(self._log_window):
+            try:
+                self._log_window.close()
+            except Exception:
+                pass
+        self._log_window = None
+        if self.command_finder is not None and shiboken6.isValid(self.command_finder):
+            try:
+                self.command_finder.close()
+            except Exception:
+                pass
+        if quitting_app:
+            try:
+                prefs_mod.save()
+            except Exception:
+                pass
+        self._disconnect_marshal()
         super().closeEvent(event)
+        if quitting_app:
+            app_inst = QApplication.instance()
+            if app_inst is not None:
+                app_inst.quit()
 
     def dispatch_shortcut(self, event) -> bool:
         """Dispatch a `MainWindow` menu or app shortcut from another focused window.
