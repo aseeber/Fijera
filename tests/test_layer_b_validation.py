@@ -935,9 +935,23 @@ class TestSegmentationAnalytical:
         empty_k, empty_l = segmentation.ripley_k(pts, [], bounds=bounds)
         assert empty_k.size == 0 and empty_l.size == 0
 
-    @pytest.mark.parametrize("n_inside", [300, 2048, 2049, 2300])
+    def test_ripley_k_inclusive_radius_and_border_to_one_ulp(self):
+        # The extra points set the grid origin and lie outside every focal set.
+        # Both endpoints of the first pair are exactly r from the border.
+        below, above = np.nextafter(2.0, [0.0, np.inf])
+        pts = np.array([[0.0, 0.0]] * 300 + [
+            [2.0, 10.0], [2.0, 12.0], [below, 20.0], [above, 22.0],
+            [40.0, 2.0], [40.0, np.nextafter(4.0, np.inf)], [100.0, 150.0],
+        ])
+        radii = np.array([above, below, 2.0, 0.0, 60.0])
+        expected = _brute_ripley_k(pts, radii, _RIPLEY_BOUNDS)
+        k, lr = segmentation.ripley_k(pts, radii, bounds=_RIPLEY_BOUNDS)
+        np.testing.assert_array_equal(k, expected)
+        np.testing.assert_array_equal(lr, np.sqrt(expected / np.pi) - radii)
+        assert k[2] == 15000.0 * 3 / (5 * (len(pts) - 1))
+
+    @pytest.mark.parametrize("n_inside", [256, 257, 300, 2048, 2049, 2300])
     def test_ripley_k_matches_bruteforce_across_the_large_n_switch(self, n_inside):
-        # n_inside > 2048 exercises the chunked path that must agree with the dense one.
         pts, _ = _ripley_points(n_inside, 40, seed=n_inside)
         radii = np.array([0.0, 1.0, 2.5, 6.0, 12.0, 49.0, 60.0])
         expected = _brute_ripley_k(pts, radii, _RIPLEY_BOUNDS)
@@ -953,6 +967,15 @@ class TestSegmentationAnalytical:
         _, inside_only = _ripley_points(n_inside, 40, seed=n_inside)
         k_inside, _ = segmentation.ripley_k(inside_only, radii, bounds=_RIPLEY_BOUNDS)
         np.testing.assert_array_equal(k_inside, k)
+
+    def test_nearest_neighbor_beyond_first_ring_beats_local_candidate(self):
+        # Unit cells. The candidate in row 9 is farther than the one in row 12,
+        # which lies just outside the first 3x3 neighborhood of the focal point.
+        pts = np.random.default_rng(4).uniform(0.0, 20.0, size=(400, 2))
+        pts[np.max(np.abs(pts - 10.0), axis=1) < 4.0] = 0.0
+        pts[:5] = [[10.99, 10.5], [9.1, 10.5], [12.01, 10.5], [0, 0], [20, 20]]
+        got = segmentation.nearest_neighbor_distances(pts)
+        assert got[0] == pts[2, 0] - pts[0, 0]
 
     def test_nearest_neighbor_distances_large_n_matches_bruteforce(self):
         pts, _ = _ripley_points(2300, 0, seed=7)
