@@ -762,6 +762,7 @@ index_path	idx	kind	x	y	w	h
 5	44	item	0	1110	210	26
 5	45	item	0	1136	210	26
 5	46	item	0	1162	210	26
+5	47	item	0	1188	210	26
 5.0	0	item	0	0	249	26
 5.0	1	item	0	26	249	26
 5.0	2	item	0	52	249	26
@@ -1125,6 +1126,9 @@ index_path	idx	kind	x	y	w	h
 5.45.0	2	item	0	52	413	26
 5.45.0	3	item	0	78	413	26
 5.46	0	item	0	0	135	26
+5.47	0	item	0	0	203	26
+5.47	1	item	0	26	203	26
+5.47	2	item	0	52	203	26
 6	0	item	0	0	242	26
 6	1	item	0	26	242	26
 6	2	item	0	52	242	26

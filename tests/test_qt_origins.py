@@ -1,17 +1,9 @@
-"""RED ON PURPOSE, and [#201](https://github.com/aseeber/PyFiji/issues/201) is why.
-
-`test_the_reading_expires_loudly_if_the_tree_or_the_monitor_has_moved` fails on the team
-install as of [#170](https://github.com/aseeber/PyFiji/issues/170) — and it fails by doing
-exactly what it is named for. Four rows arrived with a jar on 2026-08-01, so there is a new
-reading for `Plugins > smFRET` and every Plugins submenu below it shifted 26 px. Re-taking
-the reading holds the desktop lock; #201 owns it.
-
-Where Qt actually put a shown menu, held to `_windows_origin`'s answer (#115).
+"""Where Qt actually put a shown menu, held to `_windows_origin`'s answer (#115, #201).
 
 **The hop nothing had read.** `fiji_menubar.dropdown_origin` and `submenu_origin` are measured
-against Windows — 852 submenu origins and two dozen drop-downs of it (#111, #112, #114) — and
-`pyfiji.ui.menu.Ij1Menu` applies them in `showEvent`. `tests/test_menu_popup_vs_fiji.py` holds
-that wiring to the same rules **without showing anything**, because `_windows_origin` is
+against Windows — 864 submenu origins and two dozen drop-downs of it (#111, #112, #114, #201) —
+and `pyfiji.ui.menu.Ij1Menu` applies them in `showEvent`. `tests/test_menu_popup_vs_fiji.py`
+holds that wiring to the same rules **without showing anything**, because `_windows_origin` is
 deliberately a function of widget state alone. So the rule was measured against Windows and
 the wiring against the rule, and until this file nothing had asked a *shown* window where it
 ended up.
@@ -28,14 +20,14 @@ windows that were really mapped.
 **The seam is an instrument plus a committed reference, and not a test that shows menus.**
 `conftest.py` is explicit that the suite runs on the native platform and that *"nothing is
 shown … so no window appears and the suite stays quiet"*; a shown `QMenu` also takes a mouse
-grab. `tools/qt_origins.py --sweep` spends that, once, deliberately, on 609 popups over seven
+grab. `tools/qt_origins.py --sweep` spends that, once, deliberately, on 616 popups over seven
 parks; everything here re-derives the rule from each row's own recorded state, so the suite
 stays quiet and the assertions are still about Qt. `--check` re-takes the whole round AFK in
 one command with no Fiji and no `IJ_Prefs.txt` in reach, which is what keeps the reference
 alive (measuring.md's #110 rule) rather than making it a log.
 
-**What the round found, in one line: every one of the 609 shown popups landed exactly where
-the rule said** — and 441 of them at a pixel Qt did not want, which is the part that makes it
+**What the round found, in one line: every one of the 616 shown popups landed exactly where
+the rule said** — and 435 of them at a pixel Qt did not want, which is the part that makes it
 evidence. The rest is which arms can witness that and which cannot.
 """
 import collections
@@ -56,9 +48,9 @@ FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 
 #: The reference's own shape, asserted rather than assumed — a file that has quietly lost a
 #: park or a column still reports every cell agreeing (measuring.md's rule from #86).
-READINGS = 609
+READINGS = 616
 PARKS = 7
-SUBJECTS = 86           # 8 drop-downs + 79 submenus, less those no park could open: none
+SUBJECTS = 87           # 88 keys (8 drop-downs + 80 submenus); Plugins > Utilities appears twice
 
 
 def reference():
@@ -140,7 +132,7 @@ def test_no_reading_landed_on_qts_answer_and_none_moved_after_the_show():
     assert tally["elsewhere"] == 0
     assert tally["rule-declined"] == 0, "no popup in this tree left Qt's answer standing"
     assert [r["path"] for r in rows if r["settled"] != "yes"] == []
-    assert tally["ours-stood"] == 441 and tally["ambiguous"] == 168
+    assert tally["ours-stood"] == 435 and tally["ambiguous"] == 181
     assert sum(tally.values()) == READINGS
 
 
@@ -165,8 +157,8 @@ def test_the_move_is_worth_one_pixel_on_every_drop_down_and_every_ordinary_subme
     assert {int(r["dx"]) for r in drops} == {0}, "Qt agrees on a drop-down's x, always"
 
     right = [r for r in rows if r["surface"] == "submenu" and r["x_arm"] == "right"]
-    assert len(right) == 375
-    assert collections.Counter(int(r["dx"]) for r in right) == {-1: 374, 369: 1}
+    assert len(right) == 371
+    assert collections.Counter(int(r["dx"]) for r in right) == {-1: 370, 369: 1}
 
 
 # ===========================================================================
@@ -188,7 +180,7 @@ def test_the_flip_left_and_up_corner_is_where_qt_is_hundreds_of_pixels_out():
     half; here the frame is our own process's and `win.move` is the whole instrument.
     """
     rows = of_arm(reference(), "submenu", "flip-left", "up")
-    assert len(rows) == 13
+    assert len(rows) == 11
     assert len({r["path"] for r in rows}) == 9
     assert len({(r["park_x"], r["park_y"]) for r in rows}) >= 3
     assert {int(r["dx"]) for r in rows} == {0}, "the horizontal mirror is Qt's answer too"
@@ -213,7 +205,7 @@ def test_the_flip_left_and_monitor_bottom_corner_cannot_witness_the_move_at_all(
     answers is silent rather than wrong* — met on the Qt side instead of the Windows side.
     """
     rows = of_arm(reference(), "submenu", "flip-left", "monitor-bottom")
-    assert len(rows) == 6
+    assert len(rows) == 7
     assert len({r["path"] for r in rows}) == 4
     assert {(int(r["dx"]), int(r["dy"])) for r in rows} == {(0, 0)}
     assert {r["verdict"] for r in rows} == {"ambiguous"}
@@ -293,12 +285,12 @@ def test_the_reference_is_609_readings_over_seven_parks_with_the_park_per_row():
     assert len(rows) == READINGS == int(env["readings"])
     assert len({(r["park_x"], r["park_y"]) for r in rows}) == PARKS
     assert len({r["path"] for r in rows}) == SUBJECTS
-    assert (int(env["dropdowns"]), int(env["submenus"])) == (8, 79)
+    assert (int(env["dropdowns"]), int(env["submenus"])) == (8, 80)
     assert set(rows[0]) == set(qo.COLUMNS)
     # Every park visited the whole tree, so a park with fewer readings than another is a
     # popup that would not open -- which the round prints and this would otherwise hide.
     per_park = collections.Counter((r["park_x"], r["park_y"]) for r in rows)
-    assert set(per_park.values()) == {87}, per_park
+    assert set(per_park.values()) == {88}, per_park
     assert env["scroll_clamp"].startswith("unexercised"), \
         "a taller popup would put scrolled_popup_height in this round and needs saying"
 
@@ -316,14 +308,14 @@ def test_the_arm_census_covers_ten_cells_and_names_the_three_that_were_unread():
         ("dropdown", "item-left", "below"): 46,
         ("dropdown", "clamp-right", "below"): 7,
         ("dropdown", "mirror-left", "monitor-bottom"): 3,
-        ("submenu", "right", "down"): 287,
+        ("submenu", "right", "down"): 284,
         ("submenu", "right", "ambiguous"): 68,
-        ("submenu", "right", "monitor-bottom"): 18,
+        ("submenu", "right", "monitor-bottom"): 17,
         ("submenu", "right", "up"): 2,
-        ("submenu", "flip-left", "down"): 141,
-        ("submenu", "flip-left", "ambiguous"): 18,
-        ("submenu", "flip-left", "up"): 13,
-        ("submenu", "flip-left", "monitor-bottom"): 6,
+        ("submenu", "flip-left", "down"): 149,
+        ("submenu", "flip-left", "ambiguous"): 22,
+        ("submenu", "flip-left", "up"): 11,
+        ("submenu", "flip-left", "monitor-bottom"): 7,
     }
     # The three the ticket named, and none of them is reachable at the control park.
     for cell in (("submenu", "flip-left", "up"), ("submenu", "flip-left", "monitor-bottom"),
@@ -363,7 +355,7 @@ def test_the_tool_and_this_file_agree_over_the_committed_reference():
     out = io.StringIO()
     assert qo.report(out=out) is True
     assert "0 findings" in out.getvalue()
-    assert "441 of them where the window landed on our answer" in out.getvalue()
+    assert "435 of them where the window landed on our answer" in out.getvalue()
 
 
 def test_findings_fires_every_diff_clause_offline():

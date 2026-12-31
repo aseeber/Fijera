@@ -15,7 +15,7 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1552,1137	round	Image	hmenu	message	1636	623	1863	1168	rows=24 separators=(1, 8, 16, 18, 22)
 1552,1137	round	Process	hmenu	message	1690	598	1964	1168	rows=23 separators=(11, 16)
 1552,1137	round	Analyze	hmenu	message	1759	390	1949	1168	rows=31 separators=(7, 15)
-1552,1137	round	Plugins	hmenu	message	1824	246	2040	1440	rows=47 separators=(7, 40)
+1552,1137	round	Plugins	hmenu	message	1824	220	2040	1440	rows=48 separators=(7, 40)
 1552,1137	round	Window	hmenu	message	1886	1187	2134	1367	rows=8 separators=(5, 6)
 1552,1137	round	Help	hmenu	message	1953	779	2163	1168	rows=18 separators=(1, 5, 9, 12, 15)
 1730,1251	frame	-	-	message	1730	1251	2355	1367	-
@@ -34,7 +34,7 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1730,1251	round	Image	hmenu	message	1814	737	2041	1282	rows=24 separators=(1, 8, 16, 18, 22)
 1730,1251	round	Process	hmenu	message	1868	712	2142	1282	rows=23 separators=(11, 16)
 1730,1251	round	Analyze	hmenu	message	1937	504	2127	1282	rows=31 separators=(7, 15)
-1730,1251	round	Plugins	hmenu	message	2002	88	2218	1282	rows=47 separators=(7, 40)
+1730,1251	round	Plugins	hmenu	message	2002	62	2218	1282	rows=48 separators=(7, 40)
 1730,1251	round	Window	hmenu	message	2064	1102	2312	1282	rows=8 separators=(5, 6)
 1730,1251	round	Help	hmenu	message	2131	893	2341	1282	rows=18 separators=(1, 5, 9, 12, 15)
 1781,149	frame	-	-	message	1781	149	2406	265	-
@@ -53,7 +53,7 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1781,149	round	Image	hmenu	message	1865	199	2092	744	rows=24 separators=(1, 8, 16, 18, 22)
 1781,149	round	Process	hmenu	message	1919	199	2193	769	rows=23 separators=(11, 16)
 1781,149	round	Analyze	hmenu	message	1988	199	2178	977	rows=31 separators=(7, 15)
-1781,149	round	Plugins	hmenu	message	2053	199	2269	1393	rows=47 separators=(7, 40)
+1781,149	round	Plugins	hmenu	message	2053	199	2269	1419	rows=48 separators=(7, 40)
 1781,149	round	Window	hmenu	message	2115	199	2363	379	rows=8 separators=(5, 6)
 1781,149	round	Help	hmenu	message	2182	199	2392	588	rows=18 separators=(1, 5, 9, 12, 15)
 1823,435	frame	-	-	message	1823	435	2448	551	-
@@ -72,7 +72,7 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1823,435	round	Image	hmenu	message	1907	485	2134	1030	rows=24 separators=(1, 8, 16, 18, 22)
 1823,435	round	Process	hmenu	message	1961	485	2235	1055	rows=23 separators=(11, 16)
 1823,435	round	Analyze	hmenu	message	2030	485	2220	1263	rows=31 separators=(7, 15)
-1823,435	round	Plugins	hmenu	message	2095	246	2311	1440	rows=47 separators=(7, 40)
+1823,435	round	Plugins	hmenu	message	2095	220	2311	1440	rows=48 separators=(7, 40)
 1823,435	round	Window	hmenu	message	2157	485	2405	665	rows=8 separators=(5, 6)
 1823,435	round	Help	hmenu	message	2224	485	2434	874	rows=18 separators=(1, 5, 9, 12, 15)
 1609,539	frame	-	-	message	1609	539	2234	655	-
@@ -91,7 +91,7 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1609,539	round	Image	hmenu	message	1693	589	1920	1134	rows=24 separators=(1, 8, 16, 18, 22)
 1609,539	round	Process	hmenu	message	1747	589	2021	1159	rows=23 separators=(11, 16)
 1609,539	round	Analyze	hmenu	message	1816	589	2006	1367	rows=31 separators=(7, 15)
-1609,539	round	Plugins	hmenu	message	1881	246	2097	1440	rows=47 separators=(7, 40)
+1609,539	round	Plugins	hmenu	message	1881	220	2097	1440	rows=48 separators=(7, 40)
 1609,539	round	Window	hmenu	message	1943	589	2191	769	rows=8 separators=(5, 6)
 1609,539	round	Help	hmenu	message	2010	589	2220	978	rows=18 separators=(1, 5, 9, 12, 15)
 1647,538	frame	-	-	message	1647	538	2272	654	-
@@ -110,6 +110,6 @@ park	kind	which	how	gesture	left	top	right	bottom	note
 1647,538	round	Image	hmenu	message	1731	588	1958	1133	rows=24 separators=(1, 8, 16, 18, 22)
 1647,538	round	Process	hmenu	message	1785	588	2059	1158	rows=23 separators=(11, 16)
 1647,538	round	Analyze	hmenu	message	1854	588	2044	1366	rows=31 separators=(7, 15)
-1647,538	round	Plugins	hmenu	message	1919	246	2135	1440	rows=47 separators=(7, 40)
+1647,538	round	Plugins	hmenu	message	1919	220	2135	1440	rows=48 separators=(7, 40)
 1647,538	round	Window	hmenu	message	1981	588	2229	768	rows=8 separators=(5, 6)
 1647,538	round	Help	hmenu	message	2048	588	2258	977	rows=18 separators=(1, 5, 9, 12, 15)

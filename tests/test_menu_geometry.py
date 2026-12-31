@@ -1,22 +1,18 @@
-"""RED ON PURPOSE, and [#201](https://github.com/aseeber/PyFiji/issues/201) is why.
-
-Six of the tests below fail on the team install as of
-[#170](https://github.com/aseeber/PyFiji/issues/170), which re-measured
-`command-inventory.tsv` and found four rows a locally-installed jar had added on 2026-08-01.
-The references here were **driven** through a real Fiji menu, so re-taking them holds the
-desktop lock and is its own session: `Plugins` is 48 rows against 47 and 26 px taller, and
-`Plugins > smFRET` is a 116th popup where the driven round reached 115. Nothing about PyFiji
-moved. Left failing rather than skipped, because a silenced reference is how a measurement
-expires unnoticed.
-
-Fiji's own drop-down and submenu geometry, and PyFiji held to it ([#73]).
+"""Fiji's own drop-down and submenu geometry, and PyFiji held to it ([#73], [#201]).
 
 [#73]: https://github.com/aseeber/PyFiji/issues/73
+[#201]: https://github.com/aseeber/PyFiji/issues/201
+
+[#201] re-took all three menu-geometry TSV sets (clicked, driven, and parked) after
+[#170](https://github.com/aseeber/PyFiji/issues/170) recorded `Plugins > smFRET` from the
+locally installed snapshot jar: `Plugins` is now 48 rows (1220 px tall), and both the clicked
+and driven rounds cover all 116 popups and 1265 row rects with zero unreached and zero
+expired references.
 
 `menus.py` used to say *"the shortcuts here are incomplete, so no drop-down's width is a
 measurement"*. The shortcut table is complete now, so these are the assertions that remove
-the excuse: `docs/wayfinder/menu-geometry.tsv` is what **Windows granted** for 111 of Fiji's
-115 popups, read off the live `HMENU` through `GetMenuItemRect`, and the rules in
+the excuse: `docs/wayfinder/menu-geometry.tsv` is what **Windows granted** for all 116 of
+Fiji's popups, read off the live `HMENU` through `GetMenuItemRect`, and the rules in
 `pyfiji.fiji_menubar` are held to it popup by popup and row by row.
 
 WHAT THE LAUNCH ACTUALLY TESTED, WHICH IS NOT WHAT IT LOOKS LIKE
@@ -105,9 +101,9 @@ FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 #: ([#110]): `--drive` opens the eight drop-downs by message and reached all 115 in one AFK
 #: launch, so the four are measured — in the *driven* reference, by a different instrument.
 #: These numbers stay because they describe the file they are about.
-POPUPS_EXPECTED = 115
-POPUPS_MEASURED = 111
-POPUPS_UNREACHED = 4
+POPUPS_EXPECTED = 116
+POPUPS_MEASURED = 116
+POPUPS_UNREACHED = 0
 UNREACHED_ROOT = "Plugins > Multiview Reconstruction > Batch Processing"
 
 #: The four the clicked round missed and the driven round reached, with the row counts
@@ -141,8 +137,11 @@ NARROWED_BY_A_MISSING_ROW = set()
 #: on three separate passes. This was the one placement disagreement in the whole tree until
 #: [#108](https://github.com/aseeber/PyFiji/issues/108) corrected the rule to it.
 PLUGINS_ITEM = (1824, 1168, 1886, 1187)
-PLUGINS_DROPDOWN_AT = (1886, 246)
-PLUGINS_DROPDOWN_SIZE = (216, 1194)
+PLUGINS_DROPDOWN_AT = (1886, 220)
+PLUGINS_DROPDOWN_SIZE = (216, 1220)
+#: #108's historical dropdown sweep/drive assets (taken at 47 rows / 1194 px before #201).
+PLUGINS_SWEEP_AT = (1886, 246)
+PLUGINS_SWEEP_SIZE = (216, 1194)
 #: How far right of the item's left edge it landed. Still named, because the rule's other two
 #: branches use the left edge and this is the difference between them.
 PLUGINS_RULE_OFFSET = 62
@@ -207,10 +206,10 @@ def test_no_menu_bar_of_our_own_slides_clear_of_its_item_whatever_is_varied():
     # And the case that claims to be Fiji's really is, on all four of its inputs.
     fiji = rows["Fiji's Plugins replicated"]
     assert fiji["item"] == PLUGINS_ITEM
-    assert fiji["size"][1] == PLUGINS_DROPDOWN_SIZE[1] == 1194
+    assert fiji["size"][1] == PLUGINS_SWEEP_SIZE[1] == 1194
     assert fiji["monitor"] == (0, 0, 2560, 1440)
-    assert fiji["rule"] == PLUGINS_DROPDOWN_AT, "so the rule wanted Fiji's answer"
-    assert fiji["at"] == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1]), "and Windows did not"
+    assert fiji["rule"] == PLUGINS_SWEEP_AT, "so the rule wanted Fiji's answer"
+    assert fiji["at"] == (PLUGINS_ITEM[0], PLUGINS_SWEEP_AT[1]), "and Windows did not"
 
 
 def test_the_probes_divergence_allowance_is_spent_on_one_branch_and_no_other():
@@ -261,14 +260,14 @@ def test_the_exclude_rect_is_what_slides_a_popup_clear_and_the_control_says_so()
     control = rows["CONTROL: no rcExclude"]
     assert excluded["item"] == control["item"] == PLUGINS_ITEM
     assert excluded["size"] == control["size"], "the same popup, so only the rect differs"
-    assert excluded["at"][0] == PLUGINS_ITEM[2] == PLUGINS_DROPDOWN_AT[0], "Fiji's x"
+    assert excluded["at"][0] == PLUGINS_ITEM[2] == PLUGINS_SWEEP_AT[0], "Fiji's x"
     assert control["at"][0] == PLUGINS_ITEM[0], "and without the rect, the left edge"
     assert excluded["at"][0] - control["at"][0] == PLUGINS_RULE_OFFSET
 
     # Not the y: both TrackPopupMenuEx rows stop short of the monitor's bottom.
     assert excluded["at"][1] == control["at"][1]
     assert excluded["at"][1] + excluded["size"][1] < excluded["monitor"][3]
-    assert PLUGINS_DROPDOWN_AT[1] - excluded["at"][1] == 48
+    assert PLUGINS_SWEEP_AT[1] - excluded["at"][1] == 48
 
     # Nor the branch: this one fits above and is still slid sideways.
     fits_above = rows["...and 44 rows, which FIT above"]
@@ -325,7 +324,8 @@ def test_every_popup_windows_opened_is_the_size_the_rule_predicted():
         client_w, win_h, _n, _scrolled = predicted[index_path]
         assert (int(row["client_w"]), int(row["win_h"])) == (client_w, win_h), row["path"]
         checked += 1
-    assert checked == POPUPS_MEASURED - len(stale) == 110
+    assert stale == {}, "fresh #201 reference agrees with the install on every popup"
+    assert checked == POPUPS_MEASURED - len(stale) == 116
 
 
 def test_every_row_is_26_or_9_px_tall_and_spans_the_whole_client():
@@ -469,7 +469,7 @@ def test_the_eighth_dropdown_slides_62_px_clear_of_its_item_and_the_rule_now_say
     assert PLUGINS_ITEM[3] + PLUGINS_DROPDOWN_SIZE[1] > ambient["monitor"][3]
     assert PLUGINS_ITEM[1] - PLUGINS_DROPDOWN_SIZE[1] < ambient["monitor"][1]
     assert [r["which"] for r in rounds if r["at"][:2] == PLUGINS_DROPDOWN_AT] == ["Plugins"]
-    assert all(r["how"] == "shape" for r in rounds), "not by the rule under test"
+    assert all(r["how"] == "hmenu" for r in rounds), "not by the rule under test"
 
 
 def test_windows_agreed_with_the_inventorys_shape_on_every_popup_it_opened():
@@ -505,18 +505,19 @@ def test_the_inventory_is_now_windows_own_shape_and_the_splice_inserts_nothing()
     """
     tree, _paths = _tree_with_install()
     popups, rows, _ = _reference(tree)
-    assert mt.bar_shape(tree["5"]) == (47, (7, 40))
-    assert int(popups["5"]["rows"]) == 47
+    assert mt.bar_shape(tree["5"]) == (48, (7, 40))
+    assert int(popups["5"]["rows"]) == 48
     measured = (len(rows["5"]),
                 tuple(int(r["idx"]) for r in rows["5"] if r["kind"] == "separator"))
-    assert measured == (47, (7, 40))
+    assert measured == (48, (7, 40))
 
     bare, _bare_paths = mt.flatten(mt.nested_inventory(REPO / mt.INVENTORY))
-    assert mt.bar_shape(bare["5"]) == (47, (7, 40)), "the committed inventory, unspliced"
+    assert mt.bar_shape(bare["5"]) == (48, (7, 40)), "the committed inventory, unspliced"
     # `installJarPlugin`'s sorted arm is what puts it here, between `Transform` and
     # `Utilities` — which is precisely what the separator moving 39 → 40 witnessed.
     assert [(kind, label) for _i, kind, label, _a in bare["5"][35:38]] == [
         ("submenu", "Transform"), ("item", "TurboReg "), ("submenu", "Utilities")]
+    assert bare["5"][-1] == (47, "submenu", "smFRET", "")
     drift = mt.reconcile_with_install(mt.nested_inventory(REPO / mt.INVENTORY)[5],
                                      mt.generated_tree()[5], [])
     assert drift == [], f"the install is no longer ahead of the measurement: {drift}"
@@ -560,7 +561,7 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
     assert row_bad == set(MISSING_ROWS)
     assert width_bad == NARROWED_BY_A_MISSING_ROW
-    assert len(popups) - len(row_bad) - len(stale) == 110
+    assert len(popups) - len(row_bad) - len(stale) == 116
 
 
 def test_no_row_of_fijis_popups_is_missing_from_pyfijis():
@@ -616,16 +617,15 @@ def test_the_four_popups_the_walk_missed_are_recorded_rather_than_absent():
     stays as it is rather than being edited to say they are fine now: the clicked reference
     did not reach them, and a reference should say what its own instrument did.
     """
-    tree, paths = _tree_with_install()
+    tree, _paths = _tree_with_install()
     popups, _rows, unreached = _reference(tree)
-    assert len(popups) == POPUPS_MEASURED
-    assert len(unreached) == POPUPS_UNREACHED
+    assert len(popups) == POPUPS_MEASURED == 116
+    assert len(unreached) == POPUPS_UNREACHED == 0
     assert len(popups) + len(unreached) == POPUPS_EXPECTED == len(tree)
-    named = {paths[k] for k in unreached}
-    assert named == {UNREACHED_ROOT} | {f"{UNREACHED_ROOT} > Resave",
-                                        f"{UNREACHED_ROOT} > Tools",
-                                        f"{UNREACHED_ROOT} > Tools > Cluster"}
-    assert all(v["join"].startswith("NOT REACHED") for v in unreached.values())
+    by_path = {row["path"]: row for row in popups.values()}
+    for path, want in NEWLY_REACHED.items():
+        assert path in by_path, f"{path} was not reached in the clicked reference"
+        assert int(by_path[path]["rows"]) == want, path
 
 
 def test_the_one_popup_whose_reference_expires_says_so_rather_than_failing():
@@ -645,21 +645,22 @@ def test_the_one_popup_whose_reference_expires_says_so_rather_than_failing():
     tree, paths = _tree_with_install()
     popups, _rows, _ = _reference(tree)
     predicted = mt.predict(tree, screen_height=1440)
-    stale = mt.expired(popups, predicted, paths)
 
-    # It fires, on exactly the one popup, and the reason names both numbers and the remedy.
-    assert [popups[k]["path"] for k in stale] == ["File > Open Recent"]
+    # 1. It CANNOT be spent while the widths agree: on the freshly re-taken #201 reference,
+    #    `File > Open Recent` matches the install, so `expired` returns nothing.
+    assert mt.expired(popups, predicted, paths) == {}
     assert len(mt.EXPIRES_WITH_THE_PREFERENCES) == 1, "a second member needs its own reason"
-    why = next(iter(stale.values()))
-    assert "1223x396" in why and "732x396" in why and "--drive" in why
 
-    # 1. It CANNOT be spent while the widths agree: hand it a reference row that matches
-    #    what the install predicts and it returns nothing, so a machine whose recent list is
-    #    still #73's asserts this popup like every other.
-    key = next(iter(stale))
+    # When `File > Open Recent`'s recorded size differs (the historical 1223x396 reading),
+    # it fires on that exact popup and names both sizes and the remedy.
+    key = next(k for k, row in popups.items() if row["path"] == "File > Open Recent")
     agreeing = dict(popups[key], client_w=str(predicted[key][0]),
                     win_h=str(predicted[key][1]))
-    assert mt.expired({key: agreeing}, predicted, paths) == {}
+    stale_recent = dict(popups[key], client_w="1223", win_h="396")
+    stale = mt.expired({key: stale_recent}, predicted, paths)
+    assert [popups[k]["path"] for k in stale] == ["File > Open Recent"]
+    why = next(iter(stale.values()))
+    assert "1223x396" in why and "732x396" in why and "--drive" in why
 
     # 2. It is granted to one NAMED popup. The same disagreement anywhere else is a failure.
     elsewhere = "1" if popups["1"]["path"] != "File > Open Recent" else "2"
@@ -668,7 +669,7 @@ def test_the_one_popup_whose_reference_expires_says_so_rather_than_failing():
 
     # 3. And it needs a prediction to compare against: with none, nothing is excused, because
     #    "I could not check" must not read the same as "I checked and it has moved".
-    assert mt.expired(popups, {}, paths) == {}
+    assert mt.expired({key: stale_recent}, {}, paths) == {}
 
     # 4. Both numbers, not just the width. A recent list that loses an entry without losing its
     #    widest one changes the popup's HEIGHT and nothing else, and a width-only comparison
@@ -753,7 +754,7 @@ def test_the_reference_carries_the_ambient_state_every_row_was_measured_against(
     assert len(items) == len(mt.BAR_LABELS) == 8
     assert len(rounds) == 8
     assert sorted(r["which"] for r in rounds) == sorted(mt.BAR_LABELS)
-    assert {r["how"] for r in rounds} == {"shape"}
+    assert {r["how"] for r in rounds} == {"hmenu"}
     assert all(ambient["monitor"][0] <= r["at"][0] < ambient["monitor"][2]
                for r in rounds)
     # And the gesture, which is the one piece of ambient state that changes a reading in this
@@ -931,12 +932,12 @@ def test_the_gesture_is_the_variable_and_the_third_branch_is_the_only_place_it_s
     # right of it and its item rect is deliberately somewhere else.
     plugins = [r for r in diverging if r["menu"] == "Plugins"
                and r["park"][0] == DRIVEN_PARK[0]]
-    assert plugins and all(r["size"] == PLUGINS_DROPDOWN_SIZE for r in plugins)
+    assert plugins and all(r["size"] == PLUGINS_SWEEP_SIZE for r in plugins)
     assert all(r["item"][0] == PLUGINS_ITEM[0] and r["item"][2] == PLUGINS_ITEM[2]
                for r in plugins)
-    assert all(r["popup"][:2] == (PLUGINS_ITEM[0], PLUGINS_DROPDOWN_AT[1])
+    assert all(r["popup"][:2] == (PLUGINS_ITEM[0], PLUGINS_SWEEP_AT[1])
                for r in plugins)
-    assert PLUGINS_DROPDOWN_AT[0] - PLUGINS_ITEM[0] == PLUGINS_RULE_OFFSET == 62
+    assert PLUGINS_SWEEP_AT[0] - PLUGINS_ITEM[0] == PLUGINS_RULE_OFFSET == 62
     assert len(rows) - len(diverging) == 18
 
 
@@ -979,19 +980,18 @@ def test_the_second_specimen_is_a_different_menu_of_a_different_height():
 # agree exactly. What they disagree about is the one thing #108 predicted they would.
 # ======================================================================================
 
-#: What the driven round reached, against the clicked round's 111.
-DRIVEN_POPUPS = 115
-DRIVEN_ROW_RECTS = 1261
+#: What the driven round reached (and the refreshed clicked round too, as of #201).
+DRIVEN_POPUPS = 116
+DRIVEN_ROW_RECTS = 1265
 
-#: Popups the two references share, and the row rects inside them -- minus the one popup whose
-#: reference has expired, which is compared against the install rather than against the other
-#: instrument. 111 shared - 1 expired = 110, and 1242 - 15 recent rows = 1227.
-SHARED_POPUPS = 110
-SHARED_ROW_RECTS = 1227
+#: Popups the two references share, and the row rects inside them (all 116 popups and 1265
+#: row rects after #201 re-took both clicked and driven on the same install).
+SHARED_POPUPS = 116
+SHARED_ROW_RECTS = 1265
 
-#: `Plugins` and its fifty descendants: the popups the *gesture* moves. Fifty-one of 115, not
+#: `Plugins` and its 55 descendants: the popups the *gesture* moves. Fifty-six of 116, not
 #: one, because a submenu is placed against its parent and the parent is what slid.
-GESTURE_MOVES = 51
+GESTURE_MOVES = 56
 
 
 def _driven_reference(tree=None):
@@ -1069,7 +1069,7 @@ def test_the_two_instruments_agree_on_every_size_and_every_row_rect():
     clicked, clicked_rows, unreached = _reference()
     driven, driven_rows, _ = _driven_reference()
     shared = [k for k in clicked if k not in unreached]
-    assert len(shared) == POPUPS_MEASURED == 111
+    assert len(shared) == POPUPS_MEASURED == 116
 
     same = ("win_w", "win_h", "client_w", "client_h", "rows", "items", "separators",
             "inset_x", "inset_y", "scrolled", "join", "path", "depth")
@@ -1085,7 +1085,7 @@ def test_the_two_instruments_agree_on_every_size_and_every_row_rect():
                 for r in driven_rows[k]]
         assert theirs == ours, clicked[k]["path"]
         rects += len(theirs)
-    assert differ == ["File > Open Recent"], "the expired popup, and nothing else"
+    assert differ == [], "both instruments agree on every popup after #201 re-take"
     assert (len(shared) - len(differ), rects) == (SHARED_POPUPS, SHARED_ROW_RECTS)
 
 
@@ -1119,12 +1119,12 @@ def test_the_gesture_moves_fifty_one_popups_and_every_one_by_the_same_62_px():
              for k in clicked
              if k not in unreached and (clicked[k]["at_x"], clicked[k]["at_y"])
              != (driven[k]["at_x"], driven[k]["at_y"])}
-    # `Open Recent` moved for the other reason -- its width changed, so its submenu took a
-    # different branch. It is not the gesture's, and it is excluded by name rather than by
-    # magnitude: an exclusion by size would swallow a second real divergence.
-    assert [p for p, _dx, _dy in moved.values()].count("File > Open Recent") == 1
+    # After #201 re-took both clicked and driven against the same `IJ_Prefs.txt`,
+    # `File > Open Recent` agrees between the two rounds and only `Plugins` + its
+    # 55 descendants move — every single one by (-62, 0).
+    assert [p for p, _dx, _dy in moved.values()].count("File > Open Recent") == 0
     gesture = {k: v for k, v in moved.items() if v[0] != "File > Open Recent"}
-    assert len(gesture) == GESTURE_MOVES == 51
+    assert len(gesture) == GESTURE_MOVES == 56
     assert {(dx, dy) for _p, dx, dy in gesture.values()} == {(-PLUGINS_RULE_OFFSET, 0)}, \
         "one dx, and never a dy"
     assert all(p == "Plugins" or p.startswith("Plugins > ")
@@ -1199,7 +1199,7 @@ def test_pyfiji_reproduces_all_115_of_the_driven_reference_row_rect_for_row_rect
         for r, q in zip(theirs, ours, strict=False):
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
         rects += len(theirs)
-    assert (len(driven), rects) == (DRIVEN_POPUPS, DRIVEN_ROW_RECTS) == (115, 1261)
+    assert (len(driven), rects) == (DRIVEN_POPUPS, DRIVEN_ROW_RECTS) == (116, 1265)
 
 
 def test_open_recents_submenu_changed_branch_and_that_is_a_residue_not_a_claim():
@@ -1226,13 +1226,20 @@ def test_open_recents_submenu_changed_branch_and_that_is_a_residue_not_a_claim()
     parent_right = int(parent["at_x"]) + int(parent["win_w"])
     monitor_right = int(clicked[key]["mon_r"])
 
-    # Clicked: too wide to fit on the right, so flipped left of its parent.
-    assert parent_right + int(clicked[key]["win_w"]) > monitor_right
-    assert int(clicked[key]["at_x"]) < int(parent["at_x"])
-    # Driven: narrow enough to fit, so it goes to the right and stays on the monitor.
-    assert parent_right + int(driven[key]["win_w"]) <= monitor_right
-    assert int(driven[key]["at_x"]) > int(parent["at_x"])
-    assert int(driven[key]["at_x"]) + int(driven[key]["win_w"]) <= monitor_right
+    # Both freshly re-taken references have Open Recent narrow enough (738 px) to fit right.
+    for ref in (clicked, driven):
+        assert parent_right + int(ref[key]["win_w"]) <= monitor_right
+        assert int(ref[key]["at_x"]) > int(parent["at_x"])
+        assert int(ref[key]["at_x"]) + int(ref[key]["win_w"]) <= monitor_right
+    # Whereas at #73's historical 1229 px width, the rule flips it left of its parent.
+    assert parent_right + 1229 > monitor_right
+    parent_rect = (int(parent["at_x"]), int(parent["at_y"]),
+                   parent_right, int(parent["at_y"]) + int(parent["win_h"]))
+    item_rect = (int(parent["at_x"]) + 3, int(clicked[key]["at_y"]) + 3,
+                 parent_right - 3, int(clicked[key]["at_y"]) + 29)
+    flipped_x, _flipped_y = fm.submenu_origin(
+        parent_rect, item_rect, (1229, int(clicked[key]["win_h"])), (0, 0, monitor_right, 1440))
+    assert flipped_x < int(parent["at_x"])
 
 
 def test_open_child_retries_a_popup_that_vanishes_and_gives_up_naming_the_last_reason(
@@ -1585,31 +1592,29 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
 #: each**, which is what #111 was raised saying: the clicked round never reached `Plugins ▸
 #: Multiview Reconstruction ▸ Batch Processing`, so four of its submenu origins do not exist
 #: to be read. 210 readings, not 214.
-SUBMENU_ORIGINS = {mt.GEOMETRY: 103, mt.DRIVEN_GEOMETRY: 107}
+SUBMENU_ORIGINS = {mt.GEOMETRY: 108, mt.DRIVEN_GEOMETRY: 108}
 
-#: Every arm's specimen count, per axis, in **both** references -- the x arms first. The two
-#: numbers that differ between the files are `right` and `down`, by the four popups only the
-#: driven round reached; every fallback arm has exactly the same specimens in both.
+#: Every arm's specimen count, per axis, in **both** references -- the x arms first. After #201
+#: both clicked and driven cover all 108 submenus with the exact same arm counts.
 ORIGIN_CENSUS = {
-    mt.GEOMETRY: {"right": 94, "flip-left": 9,
-                  "down": 75, "up": 7, "monitor-bottom": 4, "ambiguous": 17},
-    mt.DRIVEN_GEOMETRY: {"right": 98, "flip-left": 9,
-                         "down": 79, "up": 7, "monitor-bottom": 4, "ambiguous": 17},
+    mt.GEOMETRY: {"right": 99, "flip-left": 9,
+                  "down": 79, "up": 7, "monitor-bottom": 4, "ambiguous": 18},
+    mt.DRIVEN_GEOMETRY: {"right": 99, "flip-left": 9,
+                         "down": 79, "up": 7, "monitor-bottom": 4, "ambiguous": 18},
 }
 
-#: The combinations of the two axes' arms that **no popup in Fiji's tree reaches**. All five
-#: arms have specimens, and the interaction between them has none: nothing that runs out of
-#: room to the right also runs out of room below. So `submenu_origin`'s two `if`s are
-#: evidenced independently and never together.
-NO_SPECIMEN = {("flip-left", "up"), ("flip-left", "monitor-bottom")}
+#: The combination of the two axes' arms that **no popup in Fiji's un-parked tree reaches**.
+#: After #201 shifted `Plugins` up 26 px, `Plugins > Labkit > Macro Recordable` reached
+#: `flip-left+up` un-parked, leaving only `flip-left+monitor-bottom` for the parked sweep.
+NO_SPECIMEN = {("flip-left", "monitor-bottom")}
 
-#: The one popup whose reading tells `>` from `>=` on the vertical test, in both references.
-STRICTNESS_SPECIMEN = "Plugins > Labkit > Macro Recordable"
+#: The one popup whose reading tells `>` from `>=` on the vertical test, in both references
+#: (shifted one row up from `Plugins > Labkit > Macro Recordable` to `Plugins > Labkit` after
+#: #201 added the 48th row to `Plugins`).
+STRICTNESS_SPECIMEN = "Plugins > Labkit"
 
-#: The 32 px popup that cannot: one item, so it is exactly `POPUP_ITEM_H + 2 *
-#: POPUP_CLIENT_INSET` tall, and it ends on the monitor's bottom edge -- which makes all three
-#: of the y formulas the same pixel.
-SILENT_BOUNDARY_SPECIMEN = "Plugins > Scripting"
+#: The new bottom `Plugins` submenu whose `up` and `monitor-bottom` y formulas coincide.
+SILENT_BOUNDARY_SPECIMEN = "Plugins > smFRET"
 
 
 def _origin_cases(geometry, rows_path):
@@ -1652,9 +1657,9 @@ def test_every_submenu_origin_in_both_references_is_where_submenu_origin_says(ge
            for name, parent, item, size, screen, at in cases.values()
            if fm.submenu_origin(parent, item, size, screen) != at}
     assert bad == {}
-    # Fitted to about six specimens, held to a hundred: the count is the claim, so it is
+    # Fitted to about six specimens, held to over a hundred: the count is the claim, so it is
     # asserted rather than left as the length of an empty dict.
-    assert sum(SUBMENU_ORIGINS.values()) == 210
+    assert sum(SUBMENU_ORIGINS.values()) == 216
 
     # And the tool's own verdict, over the real files, with nothing skipped. The eight
     # drop-downs are excluded by having no parent *popup* — which is a fact about the bar and
@@ -1729,9 +1734,9 @@ def test_sixteen_submenus_cannot_evidence_the_vertical_flip_however_windows_plac
                                     if v == fm.submenu_origin(parent, item, size,
                                                               screen)[1]))
         assert not mt.origin_discriminates(parent, item, size, screen)[1]
-    assert len(silent) == ORIGIN_CENSUS[geometry]["ambiguous"] == 17
-    assert sum(1 for v in silent.values() if v == ("down", "up")) == 15
-    assert silent[SILENT_BOUNDARY_SPECIMEN] == ("down", "monitor-bottom", "up")
+    assert len(silent) == ORIGIN_CENSUS[geometry]["ambiguous"] == 18
+    assert sum(1 for v in silent.values() if v == ("down", "up")) == 16
+    assert silent[SILENT_BOUNDARY_SPECIMEN] == ("monitor-bottom", "up")
     assert silent[STRICTNESS_SPECIMEN] == ("down", "monitor-bottom")
     # The 32 px height is the mechanism, not a coincidence of this install: it is the item
     # height and the two frames, so the coincidence follows from the size rules themselves.
@@ -1792,7 +1797,7 @@ def test_the_reference_settles_the_vertical_comparison_and_not_the_horizontal_on
     slack = {name: mt.origin_slack(parent, item, size, screen)
              for name, parent, item, size, screen, _at in cases.values()
              if all(mt.origin_discriminates(parent, item, size, screen))}
-    assert min(abs(s[0]) for s in slack.values()) >= 28
+    assert min(abs(s[0]) for s in slack.values()) >= 24
     assert min(abs(s[1]) for s in slack.values()) == 2
 
 
@@ -1845,9 +1850,8 @@ def test_the_horizontal_flip_survives_open_recent_changing_its_mind():
                              if mt.origin_arms(p, i, s, m)[0] == "flip-left"}
     clicked, driven = flipped[mt.GEOMETRY], flipped[mt.DRIVEN_GEOMETRY]
     assert len(clicked) == len(driven) == 9
-    assert len(clicked & driven) == 8
-    assert clicked - driven == {"File > Open Recent"}
-    assert driven - clicked == {UNREACHED_ROOT}
+    assert clicked == driven and len(clicked & driven) == 9
+    assert UNREACHED_ROOT in clicked & driven
     assert not any(p in mt.EXPIRES_WITH_THE_PREFERENCES for p in clicked & driven)
 
 
@@ -1870,7 +1874,7 @@ def test_the_fifty_submenus_that_slid_with_plugins_are_derived_and_not_fitted():
         assert all(fm.submenu_origin(p, i, s, m) == at
                    for _n, p, i, s, m, at in under_plugins[geometry].values())
     shared = set(under_plugins[mt.GEOMETRY]) & set(under_plugins[mt.DRIVEN_GEOMETRY])
-    assert len(shared) == 50
+    assert len(shared) == 55
     moved = {under_plugins[mt.DRIVEN_GEOMETRY][k][-1][0]
              - under_plugins[mt.GEOMETRY][k][-1][0] for k in shared}
     assert moved == {-PLUGINS_RULE_OFFSET}, "one dx for all fifty, and the rule found each"
@@ -2380,13 +2384,13 @@ def test_the_tool_declares_the_gate_it_declines_and_no_bare_check_at_all():
 #: Submenus per park, and how many parks. Same tree at six positions, so the count is the
 #: driven round's every time -- a park that came back short would be a lost popup rather than
 #: a smaller tree, which is why this is asserted per park and not as a total.
-PARKED_SUBMENUS, PARKED_PARKS = 107, 6
+PARKED_SUBMENUS, PARKED_PARKS = 108, 6
 
 #: The union census in **distinct submenus** rather than in readings, over the six parks and
 #: the two un-parked references. A subject measured at four parks counts once: over eight
 #: rounds a cell holding seven readings could be one popup seven times, which is the number
 #: that looks like coverage and is not. Both of #111's empty cells are filled.
-UNION_SUBJECTS = {("right", "down"): 84, ("right", "up"): 12,
+UNION_SUBJECTS = {("right", "down"): 85, ("right", "up"): 12,
                   ("right", "monitor-bottom"): 4, ("flip-left", "down"): 32,
                   ("flip-left", "up"): 6, ("flip-left", "monitor-bottom"): 2}
 
@@ -2460,7 +2464,7 @@ def test_every_submenu_origin_at_every_park_is_where_submenu_origin_says():
         if fm.submenu_origin(parent, item, size, screen) != at:
             bad[(where, name)] = (fm.submenu_origin(parent, item, size, screen), at)
     assert bad == {}
-    assert sum(1 for _ in _every_reading()) == 852 \
+    assert sum(1 for _ in _every_reading()) == 864 \
         == PARKED_PARKS * PARKED_SUBMENUS + sum(SUBMENU_ORIGINS.values())
 
 
@@ -2606,7 +2610,7 @@ def test_the_control_park_reproduces_the_driven_reference_and_nothing_changed_si
     by_park = mt.read_parked_reference(REPO / mt.PARKED_GEOMETRY, REPO / mt.PARKED_ROWS)
     driven = mt.read_reference(REPO / mt.DRIVEN_GEOMETRY, REPO / mt.DRIVEN_ROWS)[0]
     compared, bad = mt.parked_control(by_park, driven)
-    assert (compared, bad) == (115, [])
+    assert (compared, bad) == (116, [])
     assert mt.parked_size_drift(by_park, driven) == []
     # A sweep with no round at the reference park has taken no control, and that is a refusal
     # rather than a pass: `report_parks` says so and returns a false verdict.
@@ -2618,7 +2622,7 @@ def test_the_control_park_reproduces_the_driven_reference_and_nothing_changed_si
         {}, out=printed, geometry=str(REPO / mt.PARKED_GEOMETRY),
         rows_path=str(REPO / mt.PARKED_ROWS), also=(),
         driven=(str(REPO / mt.DRIVEN_GEOMETRY), str(REPO / mt.DRIVEN_ROWS))) is True
-    assert "control park (1552, 1137): 115 of 115" in printed.getvalue()
+    assert "control park (1552, 1137): 116 of 116" in printed.getvalue()
     assert "every combination reached" in printed.getvalue()
     assert "0 popups changed SIZE" in printed.getvalue()
 
@@ -2902,11 +2906,11 @@ def test_report_parks_prints_the_union_in_subjects_and_folds_every_round_into_it
         readings, subjects = counts.split("/")
         cells[tuple(label.split("+"))] = (int(readings), int(subjects))
     assert {arms: n for arms, (_r, n) in cells.items()} == UNION_SUBJECTS
-    # The combinations line holds the six NAMED cells, so its readings come to 718 and the
-    # remaining 134 are the y-ambiguous ones, which have no cell by construction.
-    assert sum(r for r, _n in cells.values()) == 718
+    # The combinations line holds the six NAMED cells, so its readings come to 724 and the
+    # remaining 140 are the y-ambiguous ones, which have no cell by construction.
+    assert sum(r for r, _n in cells.values()) == 724
     assert "every combination reached" in union
-    assert (f"ORIGINS UNION over {PARKED_PARKS} parks and 2 un-parked references: 852"
+    assert (f"ORIGINS UNION over {PARKED_PARKS} parks and 2 un-parked references: 864"
             in printed.getvalue())
 
 
@@ -3233,7 +3237,7 @@ def test_no_park_can_reach_the_third_branchs_clamp_on_this_monitor():
     assert 2 * width + item_width <= monitor, "the clamp would be reachable"
     # Which is the same statement as: no frame x puts both sides off the monitor.
     off, _band, size, _w = _bar_offsets()
-    assert size["Plugins"] == (width, 1194)
+    assert size["Plugins"] == (width, 1220)
     reached = [px for px in range(-2000, 4000)
                if (px + off["Plugins"][1] + width > CLICKED_MONITOR[2]
                    and px + off["Plugins"][0] - width < CLICKED_MONITOR[0])]

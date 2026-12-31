@@ -10,11 +10,11 @@ bar	Analyze	-	click	1759	1168	1824	1187	-
 bar	Plugins	-	click	1824	1168	1886	1187	-
 bar	Window	-	click	1886	1168	1953	1187	-
 bar	Help	-	click	1953	1168	1996	1187	-
-round	File	shape	click	1560	649	1779	1168	rows=23 separators=(7, 13, 16, 18, 20)
-round	Edit	shape	click	1597	797	1773	1168	rows=16 separators=(1, 7, 13)
-round	Image	shape	click	1636	623	1863	1168	rows=24 separators=(1, 8, 16, 18, 22)
-round	Process	shape	click	1690	598	1964	1168	rows=23 separators=(11, 16)
-round	Analyze	shape	click	1759	390	1949	1168	rows=31 separators=(7, 15)
-round	Plugins	shape	click	1886	246	2102	1440	rows=47 separators=(7, 40)
-round	Window	shape	click	1886	1187	2134	1367	rows=8 separators=(5, 6)
-round	Help	shape	click	1953	779	2163	1168	rows=18 separators=(1, 5, 9, 12, 15)
+round	File	hmenu	click	1560	649	1779	1168	rows=23 separators=(7, 13, 16, 18, 20)
+round	Edit	hmenu	click	1597	797	1773	1168	rows=16 separators=(1, 7, 13)
+round	Image	hmenu	click	1636	623	1863	1168	rows=24 separators=(1, 8, 16, 18, 22)
+round	Process	hmenu	click	1690	598	1964	1168	rows=23 separators=(11, 16)
+round	Analyze	hmenu	click	1759	390	1949	1168	rows=31 separators=(7, 15)
+round	Plugins	hmenu	click	1886	220	2102	1440	rows=48 separators=(7, 40)
+round	Window	hmenu	click	1886	1187	2134	1367	rows=8 separators=(5, 6)
+round	Help	hmenu	click	1953	779	2163	1168	rows=18 separators=(1, 5, 9, 12, 15)

@@ -3,21 +3,21 @@ qt	6.11.1
 pyside6	6.11.1
 main_window	609x77
 primary_monitor	0,0,2560,1440
-screens	(0, 0, 2560, 1440) dpr=1.0 | (2560, 0, 2560, 1440) dpr=1.5
+screens	(0, 0, 2560, 1440) dpr=1.0
 dropdowns	8
-submenus	79
-readings	609
-parks	(120, 80):control | (1736, 152):flip-left+up | (1840, 160):flip-left+up-2 | (1736, 0):flip-left+monitor-bottom | (2104, 0):flip-left+monitor-bottom-2 | (2024, 200):third-branch-mirror | (2112, 616):third-branch-mirror-2
+submenus	80
+readings	616
+parks	(120, 80):control | (1880, 120):flip-left+up | (1736, 152):flip-left+up-2 | (1736, 0):flip-left+monitor-bottom | (2104, 0):flip-left+monitor-bottom-2 | (2024, 176):third-branch-mirror | (2112, 616):third-branch-mirror-2
 tallest_popup	1333
 scroll_clamp	unexercised: no popup in this tree overflows this monitor
-solved_on:flip-left+up	Plugins > Process (5.25) at 354x864
-solved_on:flip-left+up-2	Plugins > Transform (5.35) at 247x344
+solved_on:flip-left+up	Plugins > smFRET (5.47) at 209x84
+solved_on:flip-left+up-2	Plugins > Process (5.25) at 354x864
 solved_on:flip-left+monitor-bottom	Plugins > Process (5.25) at 354x864
 solved_on:flip-left+monitor-bottom-2	Image > Lookup Tables (2.17) at 160x1324
-solved_on:third-branch-mirror	Plugins (5) at 216x1194
+solved_on:third-branch-mirror	Plugins (5) at 216x1220
 solved_on:third-branch-mirror-2	Analyze (4) at 190x778
-verdict:ours-stood	441
-verdict:ambiguous	168
+verdict:ours-stood	435
+verdict:ambiguous	181
 verdict:ours-overridden	0
 verdict:rule-declined	0
 verdict:elsewhere	0
