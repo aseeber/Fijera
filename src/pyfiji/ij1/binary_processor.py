@@ -266,7 +266,7 @@ def thin(pixels, pass_, table, foreground):
         lut = np.ascontiguousarray(_thin_lut(table, pass_), dtype=np.uint8)
         removed = int(_fijera_accel.binary_thin_pass(src, out, lut, int(bg)))
         return out, removed
-    out = np.array(pixels, dtype=np.uint8, copy=True)          # :205
+    out = np.array(pixels, dtype=np.uint8, copy=True, order="C")  # :205
     height, width = out.shape
     if height < 3 or width < 3:
         return out, 0
@@ -358,7 +358,7 @@ def _skeletonize2(pixels, foreground):
     (`:131-134`, `:138`, `:141`, `:146`, `:149`, `:151`) is absent for the same reason one
     step further out: PyFiji has no `IJ.debugMode`.
     """
-    out = np.array(pixels, dtype=np.uint8, copy=True)
+    out = np.array(pixels, dtype=np.uint8, copy=True, order="C")
     background = 255 - foreground                              # :125
     out[:, 0] = background                                     # :127
     out[0, :] = background                                     # :128

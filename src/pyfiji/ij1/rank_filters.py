@@ -685,6 +685,7 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
     from scratch. Without it a single NaN would blank the rest of the line, and `nan32` is
     the specimen that would have shown it.
     """
+    threshold = float(threshold)
     roi_x, _roi_y, roi_w, _roi_h = roi
     values_p = roi_x + y * width if is_float else 0          # :531
     maximum = 0.0                                            # :532
@@ -780,6 +781,7 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     `IJ.escapePressed()`; both are properties of the run rather than of the pixels, and
     `gaussian_blur`'s docstring gives the same reason for the same omission.
     """
+    threshold = float(threshold)
     roi_x, roi_y, roi_w, roi_h = roi
     num_threads = min(roi_h, 1)                              # :324, one worker
     if num_threads == 0:                                     # :325-326
@@ -793,6 +795,10 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
         and roi_h > 0
         and pixels.flags.c_contiguous
         and filter_type in (MEAN, MIN, MAX, VARIANCE, MEDIAN, OUTLIERS, REMOVE_NAN)
+        # Multiple NaNs can propagate different payloads in C and Python. Use the
+        # same ordered sum for both backends when a float plane contains NaNs.
+        and not (image_type == GRAY32 and filter_type in (MEAN, VARIANCE)
+                 and np.isnan(pixels).any())
         and (
             (image_type in (GRAY8, COLOR_256) and pixels.dtype == np.uint8)
             or (image_type == GRAY16 and pixels.dtype == np.uint16)
@@ -805,7 +811,7 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
             pixels, image_type == COLOR_RGB, int(width), int(height),
             int(roi_x), int(roi_y), int(roi_w), int(roi_h),
             np.asarray(line_radii, dtype=np.int32), int(filter_type),
-            float(sign), float(threshold), max_val, int(color_channel),
+            float(sign), threshold, max_val, int(color_channel),
         )
         return
 
@@ -820,6 +826,10 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     # the padded ROI; float VARIANCE, NaN-bearing float MEDIAN/MEAN, and REMOVE_NAN fall
     # through to _filter_line. All non-float fast paths write through _write_line_to_pixels.
     non_float_sum = (not is_float) and filter_type in (MEAN, VARIANCE)
+    if image_type == GRAY16 and filter_type == VARIANCE:
+        # Above 2**53 an exact integer sum of squares can differ from ImageJ's
+        # successive double additions. Keep the ordered area and side sums (:695-723).
+        non_float_sum = k_points * 65535**2 <= 2**53
     non_float_med = (not is_float) and filter_type == MEDIAN and (k_points & 1)
     float_mean = is_float and filter_type == MEAN and (_add_side_sums is _ORIG_ADD_SIDE_SUMS)
     float_med = is_float and filter_type == MEDIAN and (k_points & 1)
@@ -1316,7 +1326,7 @@ def rank(plane: Plane, radius: float, filter_type: int, which_outliers: int = 0,
     Returns a new `Plane`; ij1 mutates the processor in place, and the pixels here are a
     copy taken at the top for the same reason `Plane` is frozen.
     """
-    out2d = np.array(plane.pixels, copy=True)
+    out2d = np.array(plane.pixels, copy=True, order="C")
     pixels = out2d.reshape(-1)
     width = plane.width
     height = plane.height

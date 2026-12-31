@@ -258,6 +258,10 @@ class FloodFiller:
         boundary.
         """
         width, height = self.width, self.height                # :29-30
+        if not (0 <= x < width and 0 <= y < height):
+            return False
+        if self.is_float:
+            color = float(color)  # Match the native double argument even for signaling NaNs.
         if (
             _fijera_accel is not None
             and os.environ.get("FIJERA_NO_ACCEL") != "1"
@@ -368,6 +372,10 @@ class FloodFiller:
         macro interpreter (ADR 0008), so neither exists here.
         """
         width, height = self.width, self.height                # :69-70
+        if not (0 <= x < width and 0 <= y < height):
+            return False
+        if self.is_float:
+            color = float(color)
         if (
             _fijera_accel is not None
             and os.environ.get("FIJERA_NO_ACCEL") != "1"
@@ -496,6 +504,7 @@ class FloodFiller:
         `color` is a parameter rather than `ip`'s `fgColor`, for `fill`'s reason.
         """
         width, height = self.width, self.height                # :137-138
+        level1, level2 = float(level1), float(level2)
         bx, by = bounds[0], bounds[1]
         if (
             _fijera_accel is not None
@@ -512,7 +521,7 @@ class FloodFiller:
             )
         ):
             _fijera_accel.flood_fill_particle(
-                self.pixels, int(x), int(y), float(level1), float(level2),
+                self.pixels, int(x), int(y), level1, level2,
                 mask, int(bx), int(by), float(color),
             )
             self.stack_size = 0
