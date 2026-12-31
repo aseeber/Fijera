@@ -714,21 +714,27 @@ def _ome_ifd_indexes(
     return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
 
 
+def _ome_image_is_metadata_only(image_el: ET.Element) -> bool:
+    """Return True if an OME `<Image>` has no pixel data (`<MetadataOnly/>` or missing `<Pixels>`)."""
+    for child in image_el:
+        if _local_tag(child.tag) == "Pixels":
+            return any(_local_tag(sub.tag) == "MetadataOnly" for sub in child)
+    return True
+
+
 def _ome_tiff_elements(ome_xml: str | None) -> tuple[ET.Element, ET.Element | None, ET.Element] | None:
-    """Locate the first image and its Pixels element without consulting TIFF series."""
+    """Locate the first readable image and its Pixels element without consulting TIFF series."""
     if not ome_xml:
         return None
     try:
         root = _safe_parse_xml(ome_xml)
     except ET.ParseError:
         return None
-    image_el = None
     for elem in root.iter():
-        tag_name = _local_tag(elem.tag)
-        if tag_name == "Image" and image_el is None:
-            image_el = elem
-        elif tag_name == "Pixels":
-            return root, image_el, elem
+        if _local_tag(elem.tag) == "Image" and not _ome_image_is_metadata_only(elem):
+            pixels = next((ch for ch in elem if _local_tag(ch.tag) == "Pixels"), None)
+            if pixels is not None:
+                return root, elem, pixels
     return None
 
 
@@ -2899,7 +2905,11 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
     if bool(getattr(tif, "is_ome", False)) and getattr(tif, "ome_metadata", None):
         try:
             root = _safe_parse_xml(tif.ome_metadata)
-            ome_images = [el for el in root if _local_tag(el.tag) == "Image"]
+            ome_images = [
+                el
+                for el in root
+                if _local_tag(el.tag) == "Image" and not _ome_image_is_metadata_only(el)
+            ]
             root_uuid = root.get("UUID")
             tif_name = getattr(tif, "filename", None)
             file_name = pathlib.Path(tif_name).name if tif_name else None
@@ -2998,7 +3008,11 @@ def open_ome_tiff_series(
         ome_root: ET.Element | None = None
         ome_img_el: ET.Element | None = None
         ome_pixels_el: ET.Element | None = None
-        if idx < len(ome_images) and tif.ome_metadata:
+        if (
+            idx < len(ome_images)
+            and tif.ome_metadata
+            and (not tif.series or len(ome_images) == len(tif.series))
+        ):
             ome_root = _safe_parse_xml(tif.ome_metadata)
             ome_img_el = ome_images[idx]
             ome_pixels_el = next((el for el in ome_img_el if _local_tag(el.tag) == "Pixels"), None)

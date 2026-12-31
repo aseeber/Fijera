@@ -200,8 +200,12 @@ def _gaussian_blur_numpy(
                 delta = np.zeros_like(lines)
                 for i in range(radius):
                     j = 2 * radius - i
-                    delta += kernel[i] * (
-                        (padded[i : i + length] - lines) + (padded[j : j + length] - lines)
+                    # Scale each term before subtracting so constant neighborhoods
+                    # cancel to exact 0.0 without overflowing on extreme inputs (~1e308).
+                    w_i = kernel[i]
+                    center_term = w_i * lines
+                    delta += (w_i * padded[i : i + length] - center_term) + (
+                        w_i * padded[j : j + length] - center_term
                     )
                 out = lines + delta
             else:

@@ -564,6 +564,15 @@ def test_constant_gaussian_threshold_2d_and_3d(monkeypatch, backend):
     ro.flags.writeable = False
     np.testing.assert_array_equal(segmentation._gaussian_blur_3d(ro, (1.0, 0.0, 0.0)), ro)
 
+    # Extreme finite float64 peak (~1e308) must not overflow difference accumulation.
+    peak = np.zeros((9, 9), dtype=np.float64)
+    peak[4, 4] = 1e308
+    blurred_peak = segmentation._gaussian_blur_2d(peak, 0.5)
+    assert np.isfinite(blurred_peak).all()
+    assert blurred_peak[4, 4] > 5e307
+    lbl_peak = segmentation.segment_nuclei(peak, sigma=0.5, threshold=5e307, min_area=1)
+    assert int(np.count_nonzero(lbl_peak > 0)) == 1
+
 
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     """When real `scipy.ndimage` is installed, fast paths match pure-NumPy outputs."""

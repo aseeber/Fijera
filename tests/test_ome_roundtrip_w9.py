@@ -486,3 +486,31 @@ def test_ome_local_uuid_packed_rgb8_and_reversed_rgb48_tiffframe(tmp_path: Path)
                 assert imp48.n_channels == 6
                 assert int(api.to_numpy(imp48, slice_index=1)[0, 0]) == 200
                 assert int(api.to_numpy(imp48, slice_index=4)[0, 0]) == 100
+
+    # 4. Preceding <MetadataOnly/> OME Image must not shift scene indices.
+    meta_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0" Name="empty">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" '
+        'SizeX="4" SizeY="4" SizeZ="1" SizeC="1" SizeT="1">'
+        '<Channel ID="Channel:0:0"/><MetadataOnly/></Pixels></Image>'
+        '<Image ID="Image:1" Name="sceneA">'
+        '<Pixels ID="Pixels:1" DimensionOrder="XYZCT" Type="uint16" '
+        'SizeX="4" SizeY="4" SizeZ="1" SizeC="1" SizeT="1">'
+        '<Channel ID="Channel:1:0"/><TiffData IFD="0" PlaneCount="1"/></Pixels></Image>'
+        '<Image ID="Image:2" Name="sceneB">'
+        '<Pixels ID="Pixels:2" DimensionOrder="XYZCT" Type="uint16" '
+        'SizeX="4" SizeY="4" SizeZ="1" SizeC="1" SizeT="1">'
+        '<Channel ID="Channel:2:0"/><TiffData IFD="1" PlaneCount="1"/></Pixels></Image>'
+        "</OME>"
+    )
+    meta_path = tmp_path / "metadata_only_prefix.ome.tif"
+    with tifffile.TiffWriter(meta_path) as tw:
+        tw.write(np.full((4, 4), 100, dtype=np.uint16), description=meta_xml, metadata=None)
+        tw.write(np.full((4, 4), 200, dtype=np.uint16), metadata=None)
+    for virtual in (False, True):
+        with closing(api.open_image(meta_path, virtual=virtual, scene=0)) as s0:
+            assert int(s0.planes.plane(0, 0, 0)[0, 0]) == 100
+        with closing(api.open_image(meta_path, virtual=virtual, scene=1)) as s1:
+            assert int(s1.planes.plane(0, 0, 0)[0, 0]) == 200

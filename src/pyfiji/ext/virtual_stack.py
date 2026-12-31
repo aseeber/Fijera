@@ -1610,7 +1610,11 @@ def open_virtual_tiff(
                 ome_img_el = None
                 ome_pixels_el = None
                 ome_ifds = None
-                if idx < len(ome_images) and tf.ome_metadata:
+                if (
+                    idx < len(ome_images)
+                    and tf.ome_metadata
+                    and (not tf.series or len(ome_images) == len(tf.series))
+                ):
                     ome_root = readers._safe_parse_xml(tf.ome_metadata)
                     ome_img_el = ome_images[idx]
                     ome_pixels_el = next((el for el in ome_img_el if readers._local_tag(el.tag) == "Pixels"), None)
