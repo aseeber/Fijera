@@ -187,6 +187,7 @@ def test_strided_hyperstack_calibration_survives_interop(monkeypatch, rgb):
     imp = api.from_numpy(raw, rgb=rgb, calibration=Calibration(**fields))
     api.set_calibration(imp, channel_names=["first", "second"])
     data, kwargs, _ = api.to_napari_layer(imp, hyperstack=True)
+    assert "translate" not in kwargs
     da = api.to_xarray(imp)
     assert kwargs["scale"] == (7.5, 2.5, 1.0, 0.5, 0.25)
     assert np.shares_memory(data, imp.planes.array)
@@ -199,6 +200,12 @@ def test_strided_hyperstack_calibration_survives_interop(monkeypatch, rgb):
         assert info["channel_names"] == ["first", "second"]
         assert info["axes"] == ("TZCYXS" if rgb else "TZCYX")
         np.testing.assert_array_equal(api.to_numpy(image, hyperstack=True), raw)
+
+    api.set_calibration(imp, origin=(2, -3, 1.25))
+    data, kwargs, _ = api.to_napari_layer(imp, hyperstack=True)
+    assert kwargs["translate"] == (0, -3.125, 0, 1.5, -0.5)
+    cal = api.from_napari_layer(data, kwargs).calibration
+    assert (cal.x_origin, cal.y_origin, cal.z_origin) == (2, -3, 1.25)
 
 
 def test_calibration_edge_cases_and_validation() -> None:
@@ -530,7 +537,7 @@ _PUBLIC_SIGNATURES = {
     "active_image": "() -> 'ImagePlus | None'",
     "airy_psf": "(shape: 'tuple[int, ...]', *, wavelength_nm: 'float' = 520.0, na: 'float' = 1.4, pixel_size_nm: 'float' = 65.0, z_step_nm: 'float | None' = None, ri: 'float' = 1.515) -> 'np.ndarray'",
     "analyze_morphology_3d": "(labels: 'np.ndarray | ImagePlus', intensity: 'np.ndarray | ImagePlus | None' = None, *, voxel_size: 'tuple[float, ...] | list[float] | None' = None)",
-    "analyze_objects_3d": "(mask: 'ImagePlus | np.ndarray', intensity: 'ImagePlus | np.ndarray | None' = None, *, watershed: 'bool' = False, min_distance: 'float' = 2.0, connectivity: 'int | None' = None, spacing: 'tuple[float, ...] | None' = None, unit: 'str | None' = None, is_labels: 'bool' = False, show: 'bool' = False) -> 'tuple[np.ndarray, list[dict[str, Any]]]'",
+    "analyze_objects_3d": "(mask: 'ImagePlus | np.ndarray', intensity: 'ImagePlus | np.ndarray | None' = None, *, watershed: 'bool' = False, min_distance: 'float' = 2.0, connectivity: 'int | None' = None, spacing: 'tuple[float, ...] | None' = None, unit: 'str | None' = None, origin: 'tuple[float, ...] | None' = None, is_labels: 'bool' = False, show: 'bool' = False) -> 'tuple[np.ndarray, list[dict[str, Any]]]'",
     "analyze_skeleton": "(skeleton_mask: 'np.ndarray | ImagePlus', *, pixel_size: 'float' = 1.0, voxel_size: 'tuple[float, float, float] | None' = None)",
     "anisotropic_diffusion_2d": "(image: 'np.ndarray | ImagePlus', *, n_iter: 'int' = 15, kappa: 'float' = 20.0, gamma: 'float' = 0.15, option: 'int' = 1) -> 'np.ndarray | ImagePlus'",
     "anisotropy_mil": "(mask: 'np.ndarray | ImagePlus', *, spacing: 'tuple[float, ...] | list[float] | float | None' = None, n_orientations: 'int' = 26) -> 'dict[str, Any]'",
@@ -658,7 +665,7 @@ _PUBLIC_SIGNATURES = {
     "mask_to_roi": "(mask) -> 'Roi | None'",
     "measure_nuc_cyto_ratio": "(signal_image: 'ImagePlus | np.ndarray', nuclei_labels: 'ImagePlus | np.ndarray', cytoplasm_labels: 'ImagePlus | np.ndarray', *, background: 'float' = 0.0) -> 'list[dict[str, float]]'",
     "measure_objects": "(image: 'ImagePlus | np.ndarray', labels: 'ImagePlus | np.ndarray', *, channels: 'Sequence[int] | None' = None, channel_names: 'Sequence[str] | None' = None, background_method: 'str | None' = None, background_radius: 'float' = 50.0, radial_shells: 'int' = 0, measure_neighbors: 'bool' = True, spacing: 'tuple[float, ...] | None' = None, as_dataframe: 'bool' = False, as_anndata: 'bool' = False) -> 'list[dict[str, Any]] | Any'",
-    "measure_objects_3d": "(labels: 'np.ndarray | ImagePlus', intensity: 'np.ndarray | ImagePlus | None' = None, spacing: 'tuple[float, ...]' = (1.0, 1.0, 1.0), unit: 'str' = 'pixel') -> 'list[dict[str, Any]]'",
+    "measure_objects_3d": "(labels: 'np.ndarray | ImagePlus', intensity: 'np.ndarray | ImagePlus | None' = None, spacing: 'tuple[float, ...] | None' = None, unit: 'str | None' = None, origin: 'tuple[float, ...] | None' = None) -> 'list[dict[str, Any]]'",
     "measure_rois": "(image: 'ImagePlus | np.ndarray', rois_or_labels: 'Sequence[roi_module.Roi] | np.ndarray', *, channels: 'Sequence[int] | None' = None, slice_z: 'int' = 0, frame_t: 'int' = 0, pixel_size: 'tuple[float, float] | None' = None, unit: 'str | None' = None, channel_names: 'Sequence[str] | None' = None, csv_path: 'str | os.PathLike[str] | None' = None) -> 'list[dict[str, Any]]'",
     "median_filter_3d": "(volume: 'np.ndarray | ImagePlus', size: 'int | tuple[int, ...] | list[int]' = 3) -> 'np.ndarray | ImagePlus'",
     "merge_blinking_emitters": "(emitters: 'Sequence[Any]', *, max_distance: 'float' = 1.0, max_off_frames: 'int' = 1) -> 'list[Any]'",

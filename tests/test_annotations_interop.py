@@ -611,6 +611,103 @@ def test_napari_layer_bridge_labels_shapes_points_and_tracks() -> None:
     assert rm_back[0].name == "ring_rm"
 
 
+@pytest.mark.parametrize("hyperstack", [False, True])
+def test_napari_mixed_units_preserve_volume_and_coordinates(hyperstack):
+    imp = api.from_numpy(np.ones((2, 2, 2), dtype=np.uint8))
+    api.set_calibration(
+        imp, pixel_width=0.5, pixel_height=500, pixel_depth=1000, unit="µm",
+        origin=(1.25, -2.5, 3.75),
+    )
+    imp.calibration.set_y_unit("nm")
+    imp.calibration.set_z_unit("nm")
+    data, kwargs, _ = api.to_napari_layer(imp, hyperstack=hyperstack)
+    assert kwargs["scale"] == ((1, 1, 1, 0.5, 0.5) if hyperstack else (1, 0.5, 0.5))
+    translation = (-3.75, 1.25, -0.625)
+    assert kwargs["translate"] == ((0, -3.75, 0, 1.25, -0.625) if hyperstack else translation)
+    meta = kwargs["metadata"]
+    assert meta["unit"] == "µm"
+    assert (meta["pixel_depth"], meta["pixel_height"], meta["pixel_width"]) == (1, 0.5, 0.5)
+
+    restored = api.from_napari_layer(data, kwargs)
+    cal = restored.calibration
+    assert (cal.get_z_unit(), cal.get_y_unit(), cal.get_x_unit()) == ("µm",) * 3
+    assert (cal.z_origin, cal.y_origin, cal.x_origin) == (3.75, -2.5, 1.25)
+    assert (cal.get_z(1), cal.get_y(1), cal.get_x(1)) == (-2.75, 1.75, -0.125)
+    for image in (imp, restored):
+        _, (row,) = api.analyze_objects_3d(image, is_labels=True)
+        assert row["volume"] == 2.0
+        assert row["unit"] == "µm"
+
+    # A consumer may keep only the nested metadata.
+    fallback = api.from_napari_layer(data, meta).calibration
+    assert (fallback.z_origin, fallback.y_origin, fallback.x_origin) == (3.75, -2.5, 1.25)
+    assert (fallback.pixel_depth, fallback.pixel_height, fallback.pixel_width) == (1, 0.5, 0.5)
+
+
+def test_napari_converts_only_metadata_sizes_when_axis_units_are_present():
+    data = np.ones((2, 3, 4), dtype=np.uint8)
+    fields = {
+        "unit": "µm", "y_unit": "nm", "z_unit": "nm",
+        "pixel_width": 0.5, "pixel_height": 500, "pixel_depth": 1000,
+    }
+    cal = api.from_napari_layer(data, fields).calibration
+    assert (cal.pixel_depth, cal.pixel_height, cal.pixel_width) == (1, 0.5, 0.5)
+    cal = api.from_napari_layer(data, {"metadata": fields, "scale": (2, 1, 1)}).calibration
+    assert (cal.pixel_depth, cal.pixel_height, cal.pixel_width) == (2, 1, 1)
+    assert (cal.get_z_unit(), cal.get_y_unit(), cal.get_x_unit()) == ("µm",) * 3
+
+
+def test_napari_edited_transforms_override_snapshot_metadata():
+    imp = api.from_numpy(np.ones((2, 3, 4), dtype=np.uint8))
+    api.set_calibration(imp, unit="um", pixel_width=0.1, origin=(3, 2, 1))
+    data, kwargs, _ = api.to_napari_layer(imp)
+    assert api.from_napari_layer(data, kwargs).calibration.get_x(3) == 0
+    kwargs.update(scale=(4, 0.5, 0.25), translate=(8, -1.5, 0.5))
+    cal = api.from_napari_layer(data, kwargs).calibration
+    assert (cal.pixel_depth, cal.pixel_height, cal.pixel_width) == (4, 0.5, 0.25)
+    assert (cal.z_origin, cal.y_origin, cal.x_origin) == (-2, 3, -2)
+
+
+@pytest.mark.parametrize("axes", ["TYX", "CYX"])
+def test_napari_nonspatial_axis_does_not_shift_z(axes):
+    imp = api.from_numpy(np.ones((3, 2, 2), dtype=np.uint8), axes=axes)
+    api.set_calibration(imp, unit="µm", pixel_depth=2, origin=(-1, 2, 3), frame_interval=5)
+    data, kwargs, _ = api.to_napari_layer(imp)
+    assert kwargs["translate"] == (0, -2, 1)
+    kwargs["translate"] = (17, 3, -4)
+    cal = api.from_napari_layer(data, kwargs).calibration
+    assert (cal.z_origin, cal.y_origin, cal.x_origin) == (3, -3, 4)
+    assert (cal.pixel_depth, cal.frame_interval) == (2, 5)
+
+
+@pytest.mark.parametrize("axis,unit", [("y", "pixel"), ("y", "inch"), ("z", "pixel")])
+def test_napari_rejects_incompatible_spatial_units(axis, unit):
+    imp = api.from_numpy(np.ones((2, 2, 2), dtype=np.uint8))
+    api.set_calibration(imp, unit="µm")
+    getattr(imp.calibration, f"set_{axis}_unit")(unit)
+    with pytest.raises(ValueError, match=rf"Incompatible spatial units.*{axis.upper()}.*{unit}"):
+        api.to_napari_layer(imp)
+
+
+@pytest.mark.parametrize(
+    "unit,size",
+    [
+        ("pm", 500000), ("Å", 5000), ("angstrom", 5000), ("microns", 0.5),
+        ("mm", 0.0005), ("cm", 0.00005), ("m", 0.0000005),
+    ],
+)
+def test_napari_converts_y_and_allows_unused_pixel_z(unit, size):
+    imp = api.from_numpy(np.ones((3, 4), dtype=np.uint8))
+    api.set_calibration(imp, unit="um", pixel_height=size, origin=(2, -3))
+    imp.calibration.set_y_unit(unit)
+    imp.calibration.set_z_unit("pixel")
+    data, kwargs, _ = api.to_napari_layer(imp)
+    assert kwargs["scale"] == pytest.approx((0.5, 1))
+    assert kwargs["translate"] == pytest.approx((1.5, -2))
+    cal = api.from_napari_layer(data, kwargs).calibration
+    assert (cal.y_origin, cal.x_origin) == pytest.approx((-3, 2))
+
+
 def test_napari_layer_bridge_image_lazy_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     imp = api.from_numpy(np.arange(12, dtype=np.uint8).reshape(3, 4), title="img2d")
     api.set_calibration(imp, pixel_width=0.5, pixel_height=0.25, unit="µm")

@@ -143,6 +143,23 @@ def test_spacing_length_rules():
     assert edt.shape == (3, 3) and edt[1, 1] == pytest.approx(2.0)
 
 
+@pytest.mark.parametrize("origin", [(1,), (1, 2), (1, 2, 3, 4), (0, math.inf, 0), (0, 0, math.nan)])
+def test_invalid_3d_origin_rejected(origin):
+    with pytest.raises(ValueError, match="origin"):
+        analysis3d.measure_objects_3d(np.ones((2, 2, 2), dtype=np.int32), origin=origin)
+
+
+def test_2d_origin_applies_to_both_physical_centroids():
+    labels = np.eye(2, dtype=np.uint8)
+    (row,) = analysis3d.measure_objects_3d(
+        labels, np.diag([1, 3]), spacing=(2, 4), origin=(-1, 2)
+    )
+    assert (row["centroid_phys_z"], row["centroid_phys_y"], row["centroid_phys_x"]) == (0, 3, -6)
+    assert row["weighted_centroid_phys_z"] == 0
+    assert row["weighted_centroid_phys_y"] == 3.5
+    assert row["weighted_centroid_phys_x"] == -5
+
+
 def test_anisotropic_edt_picks_nearest_physical_background():
     vol = np.zeros((3, 3, 3), dtype=bool)
     vol[:, 1, 1] = True  # a column along z; neighbours in y/x are background

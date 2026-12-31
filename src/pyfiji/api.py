@@ -2343,9 +2343,6 @@ def export_report(
     return _export_report(path, images=images, extra=extra, clock=clock)
 
 
-_LENGTH_IN_NM = {"nm": 1, "µm": 1_000, "mm": 1_000_000, "cm": 10_000_000, "m": 1_000_000_000}
-
-
 def _calibration_spacing_and_unit(
     imp: ImagePlus,
     ndim: int,
@@ -2353,28 +2350,15 @@ def _calibration_spacing_and_unit(
 ) -> tuple[tuple[float, ...] | None, str | None]:
     """Express calibrated YX or ZYX spacing in the X unit unless spacing is explicit."""
     from pyfiji.ext.readers import _normalize_unit
+    from pyfiji.ext.volumes import _spatial_calibration
 
     cal = imp.calibration
     if cal is None:
         return spacing, None
-    unit = _normalize_unit(cal.get_x_unit())
     if spacing is not None or ndim not in (2, 3):
-        return spacing, unit
-
-    def in_x_unit(axis: str, axis_unit: str, size: float) -> float:
-        source = _normalize_unit(axis_unit)
-        if source == unit:
-            return float(size)
-        if source not in _LENGTH_IN_NM or unit not in _LENGTH_IN_NM:
-            raise ValueError(f"Incompatible spatial units: X={unit!r}, {axis}={source!r}")
-        return float(size) * (_LENGTH_IN_NM[source] / _LENGTH_IN_NM[unit])
-
-    width = float(cal.pixel_width)
-    height = in_x_unit("Y", cal.get_y_unit(), cal.pixel_height)
-    if ndim == 2:
-        return (height, width), unit
-    depth = in_x_unit("Z", cal.get_z_unit(), cal.pixel_depth)
-    return (depth, height, width), unit
+        return spacing, _normalize_unit(cal.get_x_unit())
+    sizes, unit = _spatial_calibration(cal, z_active=ndim == 3)
+    return sizes[-ndim:], unit
 
 
 def _operand_shape(obj: ImagePlus | np.ndarray) -> tuple[int, ...]:
@@ -2465,6 +2449,37 @@ def watershed_3d(
     )
 
 
+def _measurement_inputs(
+    mask: ImagePlus | np.ndarray,
+    intensity: ImagePlus | np.ndarray | None,
+    spacing: tuple[float, ...] | None,
+    unit: str | None,
+    origin: tuple[float, ...] | None,
+) -> tuple[np.ndarray, np.ndarray | None, tuple[float, ...], str, tuple[float, ...] | None]:
+    """Validate both operands before reading pixels and inherit one spatial transform."""
+    from pyfiji.ext.volumes import _has_spatial_z
+
+    _preflight_operands(mask, intensity)
+    for source in (mask, intensity):
+        if isinstance(source, ImagePlus) and source.calibration is not None:
+            cal = source.calibration
+            ndim = 3 if _has_spatial_z(source) else 2
+            spacing, cal_unit = _calibration_spacing_and_unit(source, ndim, spacing)
+            if unit is None:
+                unit = cal_unit
+            if origin is None:
+                origin = (cal.z_origin, cal.y_origin, cal.x_origin)
+            break
+
+    mask_arr = to_numpy(mask) if isinstance(mask, ImagePlus) else np.asarray(mask)
+    int_arr = None
+    if intensity is not None:
+        int_arr = to_numpy(intensity) if isinstance(intensity, ImagePlus) else np.asarray(intensity)
+    if spacing is None:
+        spacing = (1.0, 1.0, 1.0)
+    return mask_arr, int_arr, spacing, "pixel" if unit is None else unit, origin
+
+
 def analyze_objects_3d(
     mask: ImagePlus | np.ndarray,
     intensity: ImagePlus | np.ndarray | None = None,
@@ -2474,31 +2489,28 @@ def analyze_objects_3d(
     connectivity: int | None = None,
     spacing: tuple[float, ...] | None = None,
     unit: str | None = None,
+    origin: tuple[float, ...] | None = None,
     is_labels: bool = False,
     show: bool = False,
 ) -> tuple[np.ndarray, list[dict[str, Any]]]:
     """Segment and measure 3D/2D objects, returning `(labels, rows)`.
 
     Both mask and intensity images must be grayscale with one channel and one frame.
-    Explicit spacing and unit take precedence over mask and then intensity calibration.
+    With `is_labels=True`, the mask must contain integer IDs, which retain their dtype.
+    Omitted spacing, unit and origin come from the mask ImagePlus, then intensity.
+    Spacing and pixel origins use array order ZYX (YX for 2D), the reverse of
+    `set_calibration`'s XYZ order. Physical centroids use `(index - origin) * spacing`.
     """
     from pyfiji.ext import analysis3d as _analysis3d
 
-    _preflight_operands(mask, intensity)
-    mask_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(
-        mask, spacing=spacing, unit=unit
+    mask_arr, int_arr, eff_spacing, eff_unit, origin = _measurement_inputs(
+        mask, intensity, spacing, unit, origin
     )
-    int_arr: np.ndarray | None = None
-    if intensity is not None:
-        int_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(
-            intensity, spacing=resolved_spacing, unit=resolved_unit
-        )
-
-    eff_spacing = (1.0, 1.0, 1.0) if resolved_spacing is None else resolved_spacing
-    eff_unit = "pixel" if resolved_unit is None else resolved_unit
 
     if is_labels:
-        labels = mask_arr.astype(np.int32, copy=False)
+        if not np.issubdtype(mask_arr.dtype, np.integer):
+            raise ValueError(f"labels must have an integer dtype; got {mask_arr.dtype}")
+        labels = mask_arr
     elif watershed:
         conn = 6 if connectivity is None else int(connectivity)
         labels, _ = _analysis3d.watershed_3d(
@@ -2516,6 +2528,7 @@ def analyze_objects_3d(
         intensity=int_arr,
         spacing=eff_spacing,
         unit=eff_unit,
+        origin=origin,
     )
     if show:
         _analysis3d.objects_3d_to_results_table(rows, show=True)
@@ -2525,20 +2538,24 @@ def analyze_objects_3d(
 def measure_objects_3d(
     labels: np.ndarray | ImagePlus,
     intensity: np.ndarray | ImagePlus | None = None,
-    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
-    unit: str = "pixel",
+    spacing: tuple[float, ...] | None = None,
+    unit: str | None = None,
+    origin: tuple[float, ...] | None = None,
 ) -> list[dict[str, Any]]:
-    """Measure morphological and intensity properties of labeled 3D (or 2D) objects."""
+    """Measure morphological and intensity properties of labeled 3D (or 2D) objects.
+
+    Omitted spacing, unit and origin come from the labels ImagePlus, then intensity.
+    Spacing and pixel origins use array order ZYX (YX for 2D), the reverse of
+    `set_calibration`'s XYZ order. Physical centroids use `(index - origin) * spacing`.
+    """
     from pyfiji.ext.analysis3d import measure_objects_3d as _measure_objects_3d
 
-    _preflight_operands(labels, intensity)
-    lbl_arr = to_numpy(labels) if isinstance(labels, ImagePlus) else np.asarray(labels)
-    int_arr = (
-        to_numpy(intensity)
-        if isinstance(intensity, ImagePlus)
-        else (None if intensity is None else np.asarray(intensity))
+    lbl_arr, int_arr, spacing, unit, origin = _measurement_inputs(
+        labels, intensity, spacing, unit, origin
     )
-    return _measure_objects_3d(lbl_arr, intensity=int_arr, spacing=spacing, unit=unit)
+    return _measure_objects_3d(
+        lbl_arr, intensity=int_arr, spacing=spacing, unit=unit, origin=origin
+    )
 
 
 def estimate_shift(

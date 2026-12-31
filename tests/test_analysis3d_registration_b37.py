@@ -252,6 +252,40 @@ def test_measure_objects_3d_and_results_table():
     assert dicts[1]["unit"] == "um"
 
 
+@pytest.mark.parametrize(
+    "dtype,ids",
+    [
+        (np.uint32, [1, 2**31 + 1]),
+        (np.int64, [1, 2**32 + 1, 2**63 - 1]),
+        (np.uint64, [1, 2**32 + 1, 2**53, 2**53 + 1, 2**64 - 1]),
+    ],
+)
+def test_integer_labels_survive_analysis_and_results_table(dtype, ids):
+    labels = np.array([*ids[::-1], 0, 1], dtype=dtype).reshape(1, 1, -1)
+    output, rows = api.analyze_objects_3d(labels, is_labels=True, show=True)
+    assert output.dtype == labels.dtype
+    np.testing.assert_array_equal(output, labels)
+    assert rows == analysis3d.measure_objects_3d(labels) == api.measure_objects_3d(labels)
+    assert all(type(row["label"]) is int for row in rows)
+    assert [row["label"] for row in rows] == ids
+    assert [row["voxel_count"] for row in rows] == [2] + [1] * (len(ids) - 1)
+    rt = analyzer.get_results_table()
+    assert rt.size() == len(ids)
+    for i, label in enumerate(ids):
+        if label > 2**53:
+            assert rt.get_string_value("label", i) == str(label)
+        else:
+            assert rt.get_value("label", i) == label
+    assert [int(row["label"]) for row in api.results_to_dicts(rt)] == ids
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.bool_, np.complex128, object])
+def test_analyze_objects_rejects_non_integer_labels(dtype):
+    labels = np.array([[1.1, 1.9]], dtype=dtype)
+    with pytest.raises(ValueError, match="integer dtype"):
+        api.analyze_objects_3d(labels, is_labels=True)
+
+
 def _gaussian_blob_2d(h: int, w: int, cy: float, cx: float, sigma: float = 3.0) -> np.ndarray:
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
     return 1000.0 * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * sigma * sigma))

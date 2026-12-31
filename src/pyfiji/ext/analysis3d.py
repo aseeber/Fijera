@@ -64,6 +64,27 @@ def _normalize_spacing(
     return (sz, sy, sx)
 
 
+def _normalize_origin(
+    origin: Any, *, is_2d: bool,
+) -> tuple[float, float, float]:
+    """Return the ImageJ origin in ZYX index coordinates."""
+    if origin is None:
+        return (0.0, 0.0, 0.0)
+    if not isinstance(origin, (tuple, list, np.ndarray)) or np.ndim(origin) != 1:
+        raise ValueError(f"origin must be a sequence of coordinates; got {origin!r}")
+    if len(origin) != 3 and not (is_2d and len(origin) == 2):
+        raise ValueError(f"origin must have 3 elements (or 2 for 2-D inputs); got {origin!r}")
+    if any(isinstance(v, (bool, np.bool_)) for v in origin):
+        raise ValueError(f"origin coordinates cannot be bool; got {origin!r}")
+    try:
+        values = tuple(float(v) for v in origin)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"origin coordinates must be finite numbers; got {origin!r}") from exc
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"origin coordinates must be finite; got {origin!r}")
+    return (values[0] if len(values) == 3 else 0.0, values[-2], values[-1])
+
+
 def _validate_connectivity(connectivity: int) -> int:
     conn = int(connectivity)
     if conn not in _VALID_CONNECTIVITIES:
@@ -779,8 +800,9 @@ def watershed_3d(
 def measure_objects_3d(
     labels: np.ndarray,
     intensity: np.ndarray | None = None,
-    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
-    unit: str = "pixel",
+    spacing: tuple[float, ...] | None = None,
+    unit: str | None = None,
+    origin: tuple[float, ...] | None = None,
 ) -> list[dict[str, Any]]:
     """Measure morphological and intensity properties of labeled 3D (or 2D) objects.
 
@@ -791,9 +813,13 @@ def measure_objects_3d(
     intensity:
         Optional intensity image matching `labels.shape`.
     spacing:
-        Voxel spacing `(sz, sy, sx)` (or `(sy, sx)` for 2D inputs).
+        Voxel spacing `(sz, sy, sx)` (or `(sy, sx)` for 2D inputs), defaulting to ones.
     unit:
         Spatial unit label stored alongside measurements (default `"pixel"`).
+    origin:
+        ImageJ origin in pixel indices, in array order ZYX (or YX for 2D),
+        the reverse of Calibration's XYZ fields. Physical centroids use
+        `(index - origin) * spacing`. The default origin is zero.
 
     Returns
     -------
@@ -813,7 +839,12 @@ def measure_objects_3d(
     if not np.issubdtype(lbl3d.dtype, np.integer):
         raise ValueError(f"labels must have an integer dtype; got {lbl3d.dtype}")
 
+    if spacing is None:
+        spacing = (1.0, 1.0, 1.0)
     sz, sy, sx = _normalize_spacing(spacing, is_2d=is_2d)
+    oz, oy, ox = _normalize_origin(origin, is_2d=is_2d)
+    if unit is None:
+        unit = "pixel"
 
     int3d: np.ndarray | None = None
     if intensity is not None:
@@ -914,9 +945,9 @@ def measure_objects_3d(
             "centroid_z": cz,
             "centroid_y": cy,
             "centroid_x": cx,
-            "centroid_phys_z": float(cz * sz),
-            "centroid_phys_y": float(cy * sy),
-            "centroid_phys_x": float(cx * sx),
+            "centroid_phys_z": (cz - oz) * sz,
+            "centroid_phys_y": (cy - oy) * sy,
+            "centroid_phys_x": (cx - ox) * sx,
             "bbox": (
                 int(min_z[idx]),
                 int(min_y[idx]),
@@ -948,6 +979,9 @@ def measure_objects_3d(
                     "weighted_centroid_z": wcz,
                     "weighted_centroid_y": wcy,
                     "weighted_centroid_x": wcx,
+                    "weighted_centroid_phys_z": (wcz - oz) * sz,
+                    "weighted_centroid_phys_y": (wcy - oy) * sy,
+                    "weighted_centroid_phys_x": (wcx - ox) * sx,
                 }
             )
         rows.append(row)
@@ -959,7 +993,7 @@ def objects_3d_to_results_table(
     rows: list[dict[str, Any]],
     show: bool = False,
 ) -> ResultsTable:
-    """Convert `measure_objects_3d` output dicts into an ImageJ `ResultsTable`."""
+    """Convert measurements to a ResultsTable, storing IDs beyond ±2**53 as text."""
     rt = ResultsTable()
     rt.title = "Results"
     for row in rows:
@@ -975,6 +1009,8 @@ def objects_3d_to_results_table(
                 rt.add_value(str(key), math.nan)
             elif isinstance(val, str):
                 rt.add_value(str(key), val)
+            elif key == "label" and isinstance(val, (int, np.integer)) and abs(int(val)) > (1 << 53):
+                rt.add_value(key, str(val))
             else:
                 rt.add_value(str(key), float(val))
 
