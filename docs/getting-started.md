@@ -4,7 +4,7 @@ Fijera requires **Python 3.10 or newer** and runs on Windows, macOS, and Linux.
 
 ## Installation Options
 
-Choose the smallest install that matches your workflow:
+Once v0.7.0 is published on PyPI, choose the smallest install that matches your workflow.
 
 ```bash
 python -m venv .venv
@@ -12,11 +12,12 @@ source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.
 
 pip install fijera                 # headless library + CLI (no Qt, no display)
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
-pip install "fijera[formats]"      # Nikon .nd2, Zeiss .czi, Leica .lif readers (+ zarr interop)
+pip install "fijera[formats]"      # Nikon .nd2 and Zeiss .czi readers (+ zarr interop)
+pip install "fijera[lif-gpl]"      # opt in to GPLv3 readlif for Leica .lif
 pip install "fijera[codecs]"       # imagecodecs for writing LZW-compressed TIFF
 pip install "fijera[fast]"         # optional scipy acceleration + LZW TIFF codecs
 pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
-pip install "fijera[all]"          # gui + fast (scipy + codecs) + formats together
+pip install "fijera[all]"          # gui + codecs + fast + formats, with no GPLv3 dependencies
 ```
 
 Local OME-NGFF / OME-Zarr reading and writing (v0.4 / Zarr v2 and v0.5 / Zarr v3) are
@@ -27,10 +28,10 @@ standard-library Zstd. The fallback for remote stores that need extra codecs
 uses `zarr` (included in `fijera[formats]`) and `fsspec`. Cloud URLs also use that
 fallback and require a driver (`s3fs` for `s3://` or `gcsfs` for `gs://`).
 
-To install directly from GitHub before a PyPI publish:
+For the release candidate, run `pip install ".[codecs,formats]"` from a local checkout of the candidate revision. To install an existing tagged release from GitHub, substitute its tag for `<tag>`.
 
 ```bash
-pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git"
+pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git@<tag>"
 ```
 
 ### Verify Your Installation
@@ -45,42 +46,50 @@ fijera --info --json
 
 ### Standalone Desktop Bundles
 
-Prebuilt Windows, macOS, and Linux one-folder bundles are attached to [GitHub Releases](https://github.com/aseeber/Fijera/releases/latest). Unpack the archive and run `fijera` (`fijera.exe` on Windows). Qt shared libraries remain replaceable dynamically under LGPLv3.
+Download available Windows, macOS, and Linux one-folder bundles from [GitHub Releases](https://github.com/aseeber/Fijera/releases/latest). Unpack the archive and run `fijera` (`fijera.exe` on Windows). Qt shared libraries remain replaceable dynamically under LGPLv3.
 
 ## Quickstart 1: Headless `.ijm` Macro
 
-Run a macro snippet on a server, container, or CI runner with no display and no JVM:
+Run this offline macro on a server, container, or CI runner. It creates a white
+image and prints its mean intensity, `255`.
 
 ```bash
-fijera --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
+fijera --no-prefs --batch --strict --eval 'newImage("demo", "8-bit white", 64, 64, 1); getStatistics(area, mean); print(mean);'
 ```
 
-`Blobs (25K)` may download a sample image if it is missing from the local cache. To measure a built-in synthetic image offline, use the Python API.
+In Windows PowerShell 5.1, escape the embedded quotes when passing the macro to
+the native launcher.
 
-```python
-from fijera import api
-
-imp = api.sample_image("blobs")
-print(api.to_numpy(imp).mean())
+```powershell
+fijera --no-prefs --batch --strict --eval 'newImage(\"demo\", \"8-bit white\", 64, 64, 1); getStatistics(area, mean); print(mean);'
 ```
 
-To check an existing `.ijm` file for unported commands or missing optional readers *before* running it:
+For automation, use `--strict` with `--batch` so macro errors exit with status
+`1`. To scan an existing `.ijm` file for compatibility issues before running
+it, use `--doctor --strict`. Replace `macro.ijm` with the path to your own file.
 
 ```bash
-fijera --doctor segment_nuclei.ijm --strict
+fijera --doctor macro.ijm --strict
 ```
 
-Run a macro across a whole folder of images and aggregate `ResultsTable` rows into a single CSV:
+To measure a folder of images, put TIFFs in `./raw`. The example uses the
+built-in `Measure` command, exports TIFFs, and collects the measurements in a
+single CSV.
 
 ```bash
 fijera --batch-folder ./raw \
-       --macro segment_nuclei.ijm \
+       --run Measure \
        --pattern "*.ome.tif,*.tif" \
        --out-dir ./out \
+       --output-format tiff \
        --results-csv ./out/results.csv \
        --resume \
        --json
 ```
+
+On resume, completed outputs and their measurements are kept. Successful
+reprocessing replaces the previous rows for that input and scene, and the
+reconciled CSV is replaced atomically.
 
 See the [CLI Reference](cli-reference.md) for every flag and exit code.
 

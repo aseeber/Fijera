@@ -140,12 +140,12 @@ Layer-B format readers (`pyfiji.ext.readers.install()`) wire into `Opener`'s
     NRRD (`.nrrd`), and NumPy (`.npy`, `.npz`).
   - **Pillow formats** (`.bmp`, `.dib`, `.webp`).
 - **Optional vendor & ecosystem readers** (lazy-imported on demand):
-  - Nikon **`.nd2`** (`nd2`), Zeiss **`.czi`** (`czifile` or `pylibCZIrw`), Leica **`.lif`** (`readlif`),
-    and `zarr` ecosystem codecs via `pip install "fijera[formats]"`.
+  - Nikon **`.nd2`** (`nd2`), Zeiss **`.czi`** (`czifile`), and `zarr` ecosystem interop via `pip install "fijera[formats]"`.
+  - Leica **`.lif`** uses GPLv3 `readlif` via the separate, opt-in `pip install "fijera[lif-gpl]"` extra.
   - Imaris / HDF5 **`.ims` / `.h5`** (`h5py`) plus `scipy`, `dask`, `xarray`, `pandas`, and `anndata`
     via `pip install "fijera[science]"` (or `pip install "fijera[fast]"` for `scipy` + LZW `imagecodecs`).
 
-Install the optional vendor format backends with:
+Install the permissive vendor format backends from a checkout with:
 
 ```bash
 pip install -e ".[formats]"

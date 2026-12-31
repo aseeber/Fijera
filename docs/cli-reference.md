@@ -13,7 +13,7 @@ fijera --info [--json]                                # environment, codecs, for
 fijera --list-plugins [--json]                        # discovered directory & entry-point plugins
 fijera --list-steps [--json]                          # list declarative --pipeline built-in steps
 fijera --inspect PATH [--qc-report QC.html] [--json]  # inspect image / OME-Zarr metadata
-fijera --convert IN -o OUT [--scene S] [--level N] [--output-format FMT] [--json]
+fijera --convert IN -o OUT [--scene S] [--level N] [--output-format FMT] [--overwrite] [--json]
 fijera --doctor MACRO [...] [--ijpath DIR] [--strict] [--json]
 fijera --doctor MACRO [...] --rewrite-bioformats [--in-place | -o PATH]
 fijera --to-python MACRO [-o PATH]
@@ -36,7 +36,7 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--list-plugins` | List discovered `<ijpath>/plugins/*/pyfiji.config` directory plugins and `fijera.plugins` / `pyfiji.plugins` entry-point plugins without executing them. |
 | `--list-steps` | List all declarative `--pipeline` built-in (and registered) step operations and exit (supports `--json`). |
 | `--inspect PATH` | Inspect metadata (format, shape, axes, dtype, dims, voxel size, channels, pyramid levels, OME-Zarr version, series, compression, endianness) for an image file or OME-Zarr store. Pair with `--qc-report PATH` for an HTML QC report. |
-| `--convert PATH` | Zero-JVM single-file headless format converter. Requires `-o`/`--output PATH` and supports `--scene`, `--level`, `--output-format`/`--out-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`, and `--json`. |
+| `--convert PATH` | Zero-JVM single-file headless format converter. Requires `-o`/`--output PATH` and supports `--scene`, `--level`, `--output-format`/`--out-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`, `--overwrite`, and `--json`. |
 | `--doctor MACRO [...]` | Statically scan one or more `.ijm` macro files for literal `run(...)` and `open(...)` calls, dynamic calls, unported commands, and missing optional readers. Honors `--ijpath`, `--strict`, and `--rewrite-bioformats` (`--in-place` or `-o`/`--output`). |
 | `--to-python MACRO` | Transpile an `.ijm` macro file to Python (`from fijera import api`), writing to stdout or `-o`/`--output`. |
 | `--check-plugins` | Validate discovered `<ijpath>/plugins/*/pyfiji.config` and `entry_points` plugins against Fijera registries without mutating menus (supports `--ijpath` and `--json`). |
@@ -47,9 +47,16 @@ Only one of these flags may be passed at a time, and none can be combined with e
 
 `fijera --info --json` includes an `"acceleration"` object. It reports
 `native_installed`, `native_version`, `native_api_version`, `native_compatible`,
-`native_disabled_by_env`, `native_enabled`, `macro_jit_disabled_by_env`, and
-`macro_jit_enabled`. The compatibility field identifies the v2-or-newer native API.
-Compatible legacy kernels can still run when the reported API version is 1.
+`native_disabled_by_env`, `native_enabled`, `native_partial_legacy`,
+`native_mode`, `macro_jit_disabled_by_env`, and `macro_jit_enabled`.
+
+| `native_mode` | Meaning |
+| --- | --- |
+| `"full"` | An API v2 or newer accelerator is enabled. `native_enabled` is true. |
+| `"legacy_partial"` | Compatible kernels can run with the API v1 accelerator. `native_partial_legacy` is true. |
+| `"disabled"` | The installed accelerator is disabled by `FIJERA_NO_ACCEL`. |
+| `"incompatible"` | An accelerator is installed but its API is unsupported. |
+| `"unavailable"` | The accelerator module could not be loaded. |
 
 `fijera-accel 0.2.0` exports `API_VERSION = 2` and `CAPABILITIES`, a tuple of
 capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`). Fijera
@@ -74,11 +81,31 @@ exits with status 1 and emits a JSON object on stdout. It contains `"ok": false`
 | `-q`, `--quiet` | All modes | Suppress non-error prefs/props startup chatter, conversion summary lines, and batch progress output. |
 | `--strict` | `--doctor`, `--batch` | Exit with code `1` when `--doctor` finds compatibility issues or when `--batch` encounters a `MacroError`. |
 | `-o`, `--output PATH` | `--convert`, `--to-python`, `--doctor --rewrite-bioformats` | Output file or store path (cannot be combined with `--in-place`). |
+| `--overwrite` | `--convert` | Allow replacement of an existing destination. Files are staged and checked before publication. |
 | `--level N` | `--convert` | Select a multiscale pyramid resolution level (`>= 0`) when converting pyramidal formats or OME-Zarr stores. |
 | `--dir DIR` | `--init-plugin` | Parent directory in which to create the scaffolded plugin package. |
 | `--license SPDX` | `--init-plugin` | SPDX license identifier written into `pyproject.toml` and `LICENSE` (default: `MIT`). |
-| `--rewrite-bioformats` | `--doctor` | Rewrite `run("Bio-Formats Importer", ...)` calls to `open(...)` (pair with `--in-place` or `-o`/`--output`). |
+| `--rewrite-bioformats` | `--doctor` | Preview safe rewrites of literal `run("Bio-Formats Importer", ...)` calls as `open(...)`. Use `--in-place` or `-o`/`--output` to write the result. |
 | `--in-place` | `--doctor --rewrite-bioformats` | Overwrite the input `.ijm` macro file in place when rewriting Bio-Formats calls. |
+
+Use `--strict` for scripted `--batch` runs and for `--doctor` compatibility
+checks so macro errors and compatibility findings produce a failing exit status.
+
+### Rewriting Bio-Formats imports
+
+`--doctor FILE --rewrite-bioformats` reads each input as strict UTF-8. It
+accepts a literal path and only the following importer options.
+
+- `autoscale`, `roimanager`, `windowless`, `quiet`
+- `color_mode=Default`, `color_mode=Composite`, `color_mode=Grayscale`
+- `view=Hyperstack`, `view=Standard ImageJ`, `view=[Standard ImageJ]`
+- `stack_order=XYCZT`, `stack_order=Default`
+
+Dynamic calls and unsupported options such as `series_*`, `split_channels`,
+channel, Z or time ranges, `crop`, and `use_virtual_stack` are refused. An
+unsafe call or invalid UTF-8 in any input exits with code `1` and leaves all
+input and destination files untouched, including with `--in-place` or
+`--output`. `--output` accepts a single input macro.
 
 ## GUI Startup & Preferences
 
@@ -124,7 +151,7 @@ exits with status 1 and emits a JSON object on stdout. It contains `"ok": false`
 | `--all-scenes` | Expand every scene/series in each discovered file via `list_scenes()` and process each independently (writes `_scene<N>` outputs when `--out-dir` is set). |
 | `--fail-fast` | Stop on the first file error instead of continuing. |
 | `--dry-run` | Discover and plan outputs without running or writing files. |
-| `--resume` | Skip input files whose target output already exists. |
+| `--resume` | Skip items with a complete target output. Set `--out-dir` and an explicit `--output-format` such as `tiff` to give each item a target. |
 | `--results-csv PATH` | Write aggregated `ResultsTable` rows from all succeeded files (or a single `--batch` run) to CSV. |
 | `--workers N` | Run `--batch-folder` in parallel across `N` worker processes (integer `>= 1` or `"auto"`). |
 | `--limit N` | Process at most `N` matching files in `--batch-folder`. |
@@ -137,6 +164,12 @@ exits with status 1 and emits a JSON object on stdout. It contains `"ok": false`
 | `--methods PATH` | Write reproducible QUAREP-LiMi methods text/bundle to `PATH` (valid with `--batch-folder` or `--pipeline`). |
 | `--quarep-report PATH` | Write a structured QUAREP-LiMi JSON report to `PATH` (valid with `--batch-folder` or `--pipeline`). |
 | `--json` | Print the batch summary dict as JSON. |
+
+File exports are staged beside their destinations and checked before
+publication. With `--resume --results-csv PATH`, rows for a successfully
+reprocessed input and scene replace its old rows, even if it now yields zero
+rows. Skipped, failed, or unstarted items retain their old rows, as do items
+outside the current run. The reconciled CSV is replaced atomically.
 
 All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--virtual`, `--all-scenes`, `--fail-fast`, `--resume`, `--workers`, `--limit`, `--max-tasks-per-child`, `--progress`) fail with a CLI usage error if passed without `--batch-folder`. Shared conversion flags (`--scene`, `--output-format`, `--pyramid-levels`, `--zarr-format`, `--downsample-mode`) require either `--batch-folder` or `--convert`.
 
@@ -167,5 +200,5 @@ All `--batch-folder`-only flags (`--pattern`, `--recursive`, `--out-dir`, `--vir
 ## Exit Codes
 
 - `0`: success (including `--batch` macro errors when `--strict` is omitted, and `--doctor` warnings when `--strict` is omitted).
-- `1`: expected runtime/domain error (`OSError`, `ValueError`, `RuntimeError`, `NotTranscribed`), missing file, `--batch-folder` with `failed > 0`, `--doctor --strict` with compatibility issues, or `--batch --strict` with a `MacroError`.
+- `1`: expected runtime/domain error (`OSError`, `ValueError`, `RuntimeError`, `NotTranscribed`), missing file, `--batch-folder` with `failed > 0`, `--doctor --strict` with compatibility issues, `--doctor --rewrite-bioformats` with invalid UTF-8 or unsafe calls, or `--batch --strict` with a `MacroError`.
 - `2`: invalid CLI argument combination (raised by `argparse.ArgumentParser.error`).

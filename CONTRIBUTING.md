@@ -93,7 +93,7 @@ Fijera separates public-domain ImageJ 1.x transcription from cleanroom Python ex
 ### Layer B (`src/pyfiji/ext/` and `src/pyfiji/api.py`) — Cleanroom & Permissive Python
 
 - **NEVER copy, transcribe, or derive from GPL-licensed or academic-restricted Fiji Java plugin source code.**
-- Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `readlif`, `zarr`).
+- Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `zarr`). The Leica `.lif` reader uses GPLv3 `readlif` through the separate, opt-in `[lif-gpl]` extra.
 - Every contribution to Fijera core must be compatible with Fijera's **MIT + NO CLAUDE License (`MITNC-1.0`)** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
 
 ### Layer B Clean-Room Policy Under LLM-Assisted Development

@@ -44,6 +44,14 @@ a tuple of capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`
 
 ## Building and Installing
 
+Once the release wheels are published on PyPI, install the optional C11
+companion on a supported Python and operating system with
+`pip install fijera-accel`. Source installs from an sdist or a local
+checkout require a C11 compiler. The companion has no pure-Python build
+fallback. Core Fijera continues to run without `fijera-accel`.
+
+From the repository root, install the companion from source.
+
 ```bash
 uv pip install --no-deps packages/fijera-accel
 ```

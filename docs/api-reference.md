@@ -1066,7 +1066,7 @@ Compute Wadell 3D sphericity `(pi^(1/3) * (6*V)^(2/3)) / S` clamped to `[0.0, 1.
 ### `analyze_objects_3d`
 
 ```python
-api.analyze_objects_3d(mask: ImagePlus | np.ndarray, intensity: ImagePlus | np.ndarray | None = None, *, watershed: bool = False, min_distance: float = 2.0, connectivity: int | None = None, spacing: tuple[float, ...] | None = None, unit: str | None = None, is_labels: bool = False, show: bool = False) -> tuple[np.ndarray, list[dict[str, Any]]]
+api.analyze_objects_3d(mask: ImagePlus | np.ndarray, intensity: ImagePlus | np.ndarray | None = None, *, watershed: bool = False, min_distance: float = 2.0, connectivity: int | None = None, spacing: tuple[float, ...] | None = None, unit: str | None = None, origin: tuple[float, ...] | None = None, is_labels: bool = False, show: bool = False) -> tuple[np.ndarray, list[dict[str, Any]]]
 ```
 
 Segment and measure 3D/2D objects, returning `(labels, rows)`.
@@ -1074,7 +1074,7 @@ Segment and measure 3D/2D objects, returning `(labels, rows)`.
 ### `measure_objects_3d`
 
 ```python
-api.measure_objects_3d(labels: np.ndarray | ImagePlus, intensity: np.ndarray | ImagePlus | None = None, spacing: tuple[float, ...] = (1.0, 1.0, 1.0), unit: str = 'pixel') -> list[dict[str, Any]]
+api.measure_objects_3d(labels: np.ndarray | ImagePlus, intensity: np.ndarray | ImagePlus | None = None, spacing: tuple[float, ...] | None = None, unit: str | None = None, origin: tuple[float, ...] | None = None) -> list[dict[str, Any]]
 ```
 
 Measure morphological and intensity properties of labeled 3D (or 2D) objects.
