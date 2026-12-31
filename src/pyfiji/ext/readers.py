@@ -2995,8 +2995,27 @@ def open_ome_tiff_series(
         if not scenes:
             raise ValueError(f"{p.name}: TIFF contains no readable series or pages")
         idx = 0 if selected is None else _select_scene_index(scenes, selected)
+        ome_root: ET.Element | None = None
+        ome_img_el: ET.Element | None = None
+        ome_pixels_el: ET.Element | None = None
+        if idx < len(ome_images) and tif.ome_metadata:
+            ome_root = _safe_parse_xml(tif.ome_metadata)
+            ome_img_el = ome_images[idx]
+            ome_pixels_el = next((el for el in ome_img_el if _local_tag(el.tag) == "Pixels"), None)
+
         series = None
         target_series = None
+        ome_ifds = (
+            _ome_tiff_ifds(
+                ome_pixels_el,
+                len(tif.pages),
+                packed_rgb=_ome_pixels_packed_rgb(tif, ome_pixels_el),
+                root_uuid=ome_root.get("UUID") if ome_root is not None else None,
+                file_name=p.name,
+            )
+            if (level_int == 0 and ome_pixels_el is not None)
+            else None
+        )
         if tif.series and idx < len(tif.series):
             series = tif.series[idx]
             levels = tuple(getattr(series, "levels", (series,)) or (series,))
@@ -3006,6 +3025,38 @@ def open_ome_tiff_series(
                     f"(series {idx} has {len(levels)} level(s); pyramidal TIFF, SVS, QPTIFF, or OME-Zarr required)"
                 )
             target_series = levels[level_int]
+
+        if ome_ifds is not None:
+            pages_arr = [tif.pages[int(i)].asarray() for i in ome_ifds.ravel()]
+            page0 = tif.pages[int(ome_ifds.flat[0])]
+            kf0 = getattr(page0, "keyframe", page0)
+            st, sz, sc = ome_ifds.shape
+            p0_arr = pages_arr[0]
+            if (
+                p0_arr.ndim == 3
+                and int(getattr(kf0, "planarconfig", 1) or 1) == 2
+                and p0_arr.shape[0] == int(getattr(kf0, "samplesperpixel", 1) or 1)
+            ):
+                pages_arr = [np.moveaxis(a, 0, -1) for a in pages_arr]
+                p0_arr = pages_arr[0]
+            stacked = np.stack(pages_arr, axis=0)
+            if p0_arr.ndim == 3:
+                stacked = stacked.reshape(st, sz, sc, *p0_arr.shape)
+                if stacked.dtype == np.uint16:
+                    arr = np.moveaxis(stacked, -1, 3).reshape(
+                        st, sz, sc * p0_arr.shape[-1], p0_arr.shape[0], p0_arr.shape[1]
+                    )
+                    raw_axes = "TZCYX"
+                elif sc == 1:
+                    arr = stacked[:, :, 0, :, :, :]
+                    raw_axes = "TZYXS"
+                else:
+                    arr = stacked
+                    raw_axes = "TZCYXS"
+            else:
+                arr = stacked.reshape(st, sz, sc, *p0_arr.shape)
+                raw_axes = "TZCYX"
+        elif target_series is not None:
             arr = np.asarray(target_series.asarray())
             raw_axes = str(target_series.axes) if getattr(target_series, "axes", None) else None
         else:
@@ -3031,14 +3082,7 @@ def open_ome_tiff_series(
         time_unit = None
         channel_names: list[str | None] | None = None
 
-        ome_root: ET.Element | None = None
-        ome_img_el: ET.Element | None = None
-        ome_pixels_el: ET.Element | None = None
-        if idx < len(ome_images) and tif.ome_metadata:
-            ome_root = _safe_parse_xml(tif.ome_metadata)
-            ome_img_el = ome_images[idx]
-            ome_pixels_el = next((el for el in ome_img_el if _local_tag(el.tag) == "Pixels"), None)
-        else:
+        if ome_pixels_el is None:
             first_page = None
             if series is not None and getattr(series, "pages", None):
                 first_page = next((pg for pg in series.pages if pg is not None), None)

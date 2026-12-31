@@ -460,6 +460,22 @@ def test_costes_threshold_float32_nep50_and_extreme_scales():
     assert pearson_r(x32, y32, mask=(x32 <= t1) | (y32 <= t2)) <= 0.0
     assert pearson_r(x32, y32, mask=(x32.astype(np.float64) <= t1) | (y32.astype(np.float64) <= t2)) <= 0.0
 
+    res = colocalize(x32, y32)
+    assert (
+        pearson_r(
+            x32,
+            y32,
+            mask=(x32 <= res.costes_threshold_ch1) | (y32 <= res.costes_threshold_ch2),
+        )
+        <= 0.0
+    )
+
+    with np.errstate(all="raise"):
+        for dt in (np.float32, np.float16):
+            v = np.arange(3, dtype=dt)
+            tv1, tv2, _, _ = costes_threshold(v, v)
+            assert pearson_r(v, v, mask=(v <= tv1) | (v <= tv2)) <= 0.0
+
     for scale in (1e-200, 1e200):
         arr = scale * np.arange(3.0, dtype=np.float64)
         t1s, t2s, slope, _ = costes_threshold(arr, arr)

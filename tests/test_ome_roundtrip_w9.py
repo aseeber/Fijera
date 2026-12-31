@@ -438,8 +438,11 @@ def test_ome_local_uuid_packed_rgb8_and_reversed_rgb48_tiffframe(tmp_path: Path)
             with pytest.raises(ValueError, match="external"):
                 api.open_image(ext_path, virtual=virtual, scene=scene)
 
-    # 2. Packed RGB8 without explicit SamplesPerPixel opens eagerly and virtually.
+    # 2. Packed RGB8 without explicit SamplesPerPixel (including reversed IFDs) opens accurately.
     rgb8_path = tmp_path / "rgb8_no_spp.ome.tif"
+    rgb8_arr = np.zeros((2, 8, 8, 3), dtype=np.uint8)
+    rgb8_arr[0, :, :, 0] = 100
+    rgb8_arr[1, :, :, 0] = 200
     rgb8_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
@@ -447,14 +450,18 @@ def test_ome_local_uuid_packed_rgb8_and_reversed_rgb48_tiffframe(tmp_path: Path)
         '<Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint8" '
         'SizeX="8" SizeY="8" SizeZ="2" SizeC="3" SizeT="1">'
         '<Channel ID="Channel:0:0"/>'
-        '<TiffData IFD="0" PlaneCount="2"/>'
+        '<TiffData IFD="1" FirstC="0" FirstZ="0" FirstT="0" PlaneCount="1"/>'
+        '<TiffData IFD="0" FirstC="0" FirstZ="1" FirstT="0" PlaneCount="1"/>'
         "</Pixels></Image></OME>"
     )
-    tifffile.imwrite(rgb8_path, np.zeros((2, 8, 8, 3), dtype=np.uint8), photometric="rgb", description=rgb8_xml)
+    tifffile.imwrite(rgb8_path, rgb8_arr, photometric="rgb", description=rgb8_xml)
     for virtual in (False, True):
         for scene in (None, 0):
             with closing(api.open_image(rgb8_path, virtual=virtual, scene=scene)) as imp_r:
                 assert (imp_r.n_slices, imp_r.stack_size()) == (2, 2)
+                r0 = int((int(imp_r.planes.plane(0, 0, 0)[0, 0]) >> 16) & 0xFF)
+                r1 = int((int(imp_r.planes.plane(0, 1, 0)[0, 0]) >> 16) & 0xFF)
+                assert [r0, r1] == [200, 100]
 
     # 3. Reversed RGB48 OME with TiffFrame as target_pages[0] opens virtually with scene=0.
     a48 = np.zeros((2, 8, 8, 3), dtype=np.uint16)

@@ -1592,6 +1592,9 @@ def open_virtual_tiff(
                 width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
                 proxy_series = type("_PosSeries", (), {"axes": lsm_pos_axes, "shape": lsm_pos_shape})()
                 n_c, n_z, n_t, page_indices = _series_page_layout(proxy_series, len(target_pages))
+                ome_root = None
+                ome_img_el = None
+                ome_pixels_el = None
             else:
                 idx = 0 if selected is None else readers._select_scene_index(scenes, selected)
                 scene_name = str(scenes[idx].get("name")) if scenes[idx].get("name") else None
@@ -1603,35 +1606,49 @@ def open_virtual_tiff(
                         f"(series {idx} has {max(1, len(levels))} level(s); pyramidal TIFF or OME-Zarr required)"
                     )
                 target_series = levels[level_int] if series is not None else None
-                target_pages = (
-                    [pg for pg in target_series.pages if pg is not None]
-                    if target_series is not None
-                    else list(tf.pages)
-                )
-                if not target_pages:
-                    raise ValueError(f"{resolved.name}: series {idx} level {level_int} contains no pages")
+                ome_root = None
+                ome_img_el = None
+                ome_pixels_el = None
+                ome_ifds = None
+                if idx < len(ome_images) and tf.ome_metadata:
+                    ome_root = readers._safe_parse_xml(tf.ome_metadata)
+                    ome_img_el = ome_images[idx]
+                    ome_pixels_el = next((el for el in ome_img_el if readers._local_tag(el.tag) == "Pixels"), None)
+                    if level_int == 0 and ome_pixels_el is not None:
+                        ome_ifds = readers._ome_tiff_ifds(
+                            ome_pixels_el,
+                            len(tf.pages),
+                            packed_rgb=readers._ome_pixels_packed_rgb(tf, ome_pixels_el),
+                            root_uuid=ome_root.get("UUID"),
+                            file_name=resolved.name,
+                        )
+                if ome_ifds is not None:
+                    target_pages = [tf.pages[int(i)] for i in ome_ifds.ravel()]
+                    n_t, n_z, n_c = ome_ifds.shape
+                    page_indices = list(range(len(target_pages)))
+                else:
+                    target_pages = (
+                        [pg for pg in target_series.pages if pg is not None]
+                        if target_series is not None
+                        else list(tf.pages)
+                    )
+                    if not target_pages:
+                        raise ValueError(f"{resolved.name}: series {idx} level {level_int} contains no pages")
+                    n_c, n_z, n_t, page_indices = (
+                        _series_page_layout(target_series, len(target_pages))
+                        if target_series is not None
+                        else (1, len(target_pages), 1, list(range(len(target_pages))))
+                    )
                 first_page = target_pages[0]
                 width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
-                n_c, n_z, n_t, page_indices = (
-                    _series_page_layout(target_series, len(target_pages))
-                    if target_series is not None
-                    else (1, len(target_pages), 1, list(range(len(target_pages))))
-                )
 
             pixel_sizes = None
             unit = None
             time_inc = None
             time_unit = None
             channel_names: list[str | None] | None = None
-            ome_root = None
-            ome_img_el = None
-            ome_pixels_el = None
 
-            if idx < len(ome_images) and lsm_pos_pages is None:
-                ome_root = readers._safe_parse_xml(tf.ome_metadata)
-                ome_img_el = ome_images[idx]
-                ome_pixels_el = next((el for el in ome_img_el if readers._local_tag(el.tag) == "Pixels"), None)
-            else:
+            if ome_pixels_el is None:
                 meta_page = None
                 if series is not None and getattr(series, "pages", None):
                     meta_page = next((pg for pg in series.pages if pg is not None), None)

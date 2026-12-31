@@ -322,12 +322,13 @@ def _narrow_float_entry(raw: np.ndarray, f64: np.ndarray) -> np.ndarray:
     if raw.dtype.kind != "f" or raw.dtype.itemsize >= 8:
         return f64
     dt = raw.dtype.type
-    prev = np.nextafter(raw, dt(-np.inf))
-    mid = 0.5 * (prev.astype(np.float64) + f64)
-    # IEEE-754 round-to-nearest-even flips from prev to raw at the exact midpoint;
-    # if the tie rounds down to prev, the first float64 rounding to raw is nextafter(mid, +inf).
-    entry = np.where(mid.astype(raw.dtype) < raw, np.nextafter(mid, np.inf), mid)
-    return np.where(np.isfinite(prev), entry, f64)
+    with np.errstate(under="ignore", over="ignore", invalid="ignore"):
+        prev = np.nextafter(raw, dt(-np.inf))
+        mid = 0.5 * (prev.astype(np.float64) + f64)
+        # IEEE-754 round-to-nearest-even flips from prev to raw at the exact midpoint;
+        # if the tie rounds down to prev, the first float64 rounding to raw is nextafter(mid, +inf).
+        entry = np.where(mid.astype(raw.dtype) < raw, np.nextafter(mid, np.inf), mid)
+        return np.where(np.isfinite(prev), entry, f64)
 
 
 def _costes_events(x: np.ndarray, y: np.ndarray, slope: float, intercept: float) -> np.ndarray:
@@ -935,7 +936,7 @@ def colocalize(
     f2 = np.asarray(arr2, dtype=np.float64)
 
     r_all = pearson_r(f1, f2, mask=eff_mask)
-    c_t1, c_t2, c_slope, c_intercept = costes_threshold(f1, f2, mask=eff_mask)
+    c_t1, c_t2, c_slope, c_intercept = costes_threshold(arr1, arr2, mask=eff_mask)
 
     t1 = c_t1 if threshold1 is None else float(threshold1)
     t2 = c_t2 if threshold2 is None else float(threshold2)

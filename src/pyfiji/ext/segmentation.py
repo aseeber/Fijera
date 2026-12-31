@@ -158,20 +158,32 @@ def _scipy_gaussian_blur(
     ndimage = _scipy_ndimage()
     if ndimage is None or not hasattr(ndimage, "gaussian_filter"):
         return None
+    arr_f64 = np.asarray(arr, dtype=np.float64)
     try:
-        result = ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", radius=radius)
+        result = ndimage.gaussian_filter(arr_f64, sigma=sigma, mode="mirror", radius=radius)
     except TypeError as exc:
         if "radius" not in str(exc):  # Only fall back for SciPy without radius support.
             raise
         return None
-    return np.asarray(result, dtype=np.float64)
+    out = np.asarray(result, dtype=np.float64)
+    # Every output sample of a separable non-negative Gaussian with radius r is a
+    # convex combination of its local (2r + 1) mirror window; clamping to local box
+    # extrema eliminates floating-point kernel-sum overshoot in constant neighborhoods.
+    if hasattr(ndimage, "minimum_filter") and hasattr(ndimage, "maximum_filter"):
+        radii = (radius,) * arr_f64.ndim if isinstance(radius, int) else tuple(radius)
+        win = tuple(2 * int(r) + 1 for r in radii)
+        lo = np.asarray(ndimage.minimum_filter(arr_f64, size=win, mode="mirror"), dtype=np.float64)
+        hi = np.asarray(ndimage.maximum_filter(arr_f64, size=win, mode="mirror"), dtype=np.float64)
+        out = np.clip(out, lo, hi)
+    return out
 
 
 def _gaussian_blur_numpy(
     arr: np.ndarray, sigmas: tuple[float, ...], radii: tuple[int, ...]
 ) -> np.ndarray:
-    """Use ndimage's kernel normalization and center-first symmetric accumulation."""
-    cur = np.asarray(arr, dtype=np.float64)
+    """Use ndimage's kernel normalization and centered difference accumulation."""
+    cur = np.array(arr, dtype=np.float64, copy=True)
+    is_finite = bool(np.isfinite(cur).all())
     for axis, (sigma, radius) in enumerate(zip(sigmas, radii, strict=True)):
         length = cur.shape[axis]
         if sigma <= 1e-15 or length <= 1:
@@ -184,10 +196,19 @@ def _gaussian_blur_numpy(
         pads = [(radius, radius)] + [(0, 0)] * (cur.ndim - 1)
         padded = np.pad(lines, pads, mode="reflect" if length > radius else "edge")
         with np.errstate(invalid="ignore", over="ignore"):
-            out = kernel[radius] * lines
-            for i in range(radius):
-                j = 2 * radius - i
-                out += kernel[i] * (padded[i : i + length] + padded[j : j + length])
+            if is_finite:
+                delta = np.zeros_like(lines)
+                for i in range(radius):
+                    j = 2 * radius - i
+                    delta += kernel[i] * (
+                        (padded[i : i + length] - lines) + (padded[j : j + length] - lines)
+                    )
+                out = lines + delta
+            else:
+                out = kernel[radius] * lines
+                for i in range(radius):
+                    j = 2 * radius - i
+                    out += kernel[i] * (padded[i : i + length] + padded[j : j + length])
         cur = np.moveaxis(out, 0, axis)
     return cur
 
@@ -195,7 +216,7 @@ def _gaussian_blur_numpy(
 def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian blur with reflect boundary padding."""
     if sigma <= 0.0 or arr.size == 0:
-        return arr.astype(np.float64, copy=True)
+        return np.array(arr, dtype=np.float64, copy=True)
     vmin = float(arr.min())
     vmax = float(arr.max())
     # Preserve equality at a strict foreground threshold on both backends.
@@ -205,16 +226,11 @@ def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     radius = max(1, int(math.ceil(4.0 * sigma)))
     h, w = arr.shape
     is_finite = bool(np.isfinite(arr).all())
-    out: np.ndarray | None = None
     if h > radius and w > radius and is_finite:
         out = _scipy_gaussian_blur(arr, sigma, radius)
-    if out is None:
-        out = _gaussian_blur_numpy(arr, (sigma, sigma), (radius, radius))
-    if is_finite:
-        # Normalized non-negative Gaussian weights form a convex combination;
-        # clamping eliminates floating-point kernel-sum overshoot on both backends.
-        np.clip(out, vmin, vmax, out=out)
-    return out
+        if out is not None:
+            return out
+    return _gaussian_blur_numpy(arr, (sigma, sigma), (radius, radius))
 
 
 def _otsu_threshold(arr: np.ndarray, nbins: int = 256) -> float:
@@ -872,7 +888,7 @@ def _gaussian_blur_3d(
 ) -> np.ndarray:
     """Separable anisotropic 3D Gaussian blur in pure NumPy (with optional SciPy fast path)."""
     if arr.size == 0 or all(s <= 0.0 for s in sigmas):
-        return arr.astype(np.float64, copy=True)
+        return np.array(arr, dtype=np.float64, copy=True)
     vmin = float(arr.min())
     vmax = float(arr.max())
     if vmin == vmax:
@@ -883,14 +899,11 @@ def _gaussian_blur_3d(
     can_use_scipy = is_finite and all(
         r == 0 or arr.shape[ax] > r for ax, r in enumerate(radii)
     )
-    out: np.ndarray | None = None
     if can_use_scipy:
         out = _scipy_gaussian_blur(arr, sigmas, radii)
-    if out is None:
-        out = _gaussian_blur_numpy(arr, sigmas, radii)
-    if is_finite:
-        np.clip(out, vmin, vmax, out=out)
-    return out
+        if out is not None:
+            return out
+    return _gaussian_blur_numpy(arr, sigmas, radii)
 
 
 def _fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int]:

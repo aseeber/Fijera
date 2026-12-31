@@ -538,13 +538,31 @@ def test_constant_gaussian_threshold_2d_and_3d(monkeypatch, backend):
     assert not segmentation.segment_nuclei(volume[0], sigma=0.36, threshold=125).any()
     assert not segmentation.segment_nuclei_3d(volume, sigma=0.36, threshold=125).any()
 
-    # Dropping one pixel below the threshold must not trigger kernel-sum overshoot (> 125).
+    # Dropping one pixel below the threshold (even with a 126 pixel at the
+    # opposite corner) must not trigger kernel-sum overshoot in constant 125 regions.
     dipped = volume.copy()
     dipped[0, 0, 0] = 124
     assert float(segmentation._gaussian_blur_2d(dipped[0], 0.36).max()) <= 125.0
     assert float(segmentation._gaussian_blur_3d(dipped, (0.36,) * 3).max()) <= 125.0
     assert not segmentation.segment_nuclei(dipped[0], sigma=0.36, threshold=125).any()
     assert not segmentation.segment_nuclei_3d(dipped, sigma=0.36, threshold=125).any()
+
+    both2 = dipped[0].copy()
+    both2[-1, -1] = 126
+    both3 = dipped.copy()
+    both3[-1, -1, -1] = 126
+    blur2_both = segmentation._gaussian_blur_2d(both2, 0.36)
+    blur3_both = segmentation._gaussian_blur_3d(both3, (0.36,) * 3)
+    # Unaffected 125 interior must remain <= 125.0 (only the 126 corner neighborhood exceeds 125).
+    assert float(blur2_both[:6, :6].max()) <= 125.0
+    assert float(blur3_both[:6, :6, :6].max()) <= 125.0
+    assert 1 <= int(np.count_nonzero(blur2_both > 125.0)) <= 9
+    assert 1 <= int(np.count_nonzero(blur3_both > 125.0)) <= 27
+
+    # Read-only float64 input with singleton blurred axis must not raise.
+    ro = np.arange(9.0).reshape(1, 3, 3)
+    ro.flags.writeable = False
+    np.testing.assert_array_equal(segmentation._gaussian_blur_3d(ro, (1.0, 0.0, 0.0)), ro)
 
 
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
