@@ -84,10 +84,14 @@ def _assert_bit_identical(actual: np.ndarray, expected: np.ndarray, label: str =
     assert actual.dtype == expected.dtype, f"{label}: dtype {actual.dtype} != {expected.dtype}"
     a_c = np.ascontiguousarray(actual)
     e_c = np.ascontiguousarray(expected)
-    assert a_c.tobytes() == e_c.tobytes(), (
-        f"{label}: raw bit mismatch (max abs diff="
-        f"{np.nanmax(np.abs(a_c.astype(np.float64) - e_c.astype(np.float64))) if a_c.size else 0})"
-    )
+    if a_c.tobytes() != e_c.tobytes():
+        max_diff = 0.0
+        if a_c.size:
+            with np.errstate(invalid="ignore"):
+                diffs = np.abs(a_c.astype(np.float64) - e_c.astype(np.float64))
+                finite = diffs[np.isfinite(diffs)]
+                max_diff = float(finite.max()) if finite.size else 0.0
+        raise AssertionError(f"{label}: raw bit mismatch (max abs diff={max_diff})")
 
 
 def _float_from_bits(bits: int) -> np.float32:

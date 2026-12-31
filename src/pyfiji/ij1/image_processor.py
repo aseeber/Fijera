@@ -1798,6 +1798,23 @@ def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray
     return np.where(inside, values, background)                 # :2058
 
 
+_NP_ADD_NAN_LAST: bool | None = None
+
+
+def _numpy_add_nan_last() -> bool:
+    """Probe whether the active NumPy float64 add keeps the second NaN on dual-NaN ties."""
+    global _NP_ADD_NAN_LAST
+    if _NP_ADD_NAN_LAST is None:
+        n1 = float(np.frombuffer(np.uint32(0x7FC0DEAD).tobytes(), dtype=np.float32)[0])
+        with np.errstate(invalid="ignore"):
+            n2 = float(np.inf) * 0.0
+        a = np.full(8, n1, dtype=np.float64)
+        b = np.full(8, n2, dtype=np.float64)
+        res = a + b
+        _NP_ADD_NAN_LAST = bool(res.view(np.uint64)[0] == b.view(np.uint64)[0])
+    return _NP_ADD_NAN_LAST
+
+
 def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
                                    background: float) -> np.ndarray:
     """`getBicubicInterpolatedPixel(double,double,ImageProcessor)`, `:2032-2048` — *"from
@@ -1868,6 +1885,7 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
                 np.ascontiguousarray(xs_arr.ravel(), dtype=np.float64),
                 np.ascontiguousarray(ys_arr.ravel(), dtype=np.float64),
                 out_arr, float(background), float(CUBIC_A), True,
+                _numpy_add_nan_last(),
             )
             return out_arr
         if xs_arr.shape == out_shape and ys_arr.shape == out_shape:
@@ -1877,6 +1895,7 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
                 np.ascontiguousarray(xs_arr, dtype=np.float64),
                 np.ascontiguousarray(ys_arr, dtype=np.float64),
                 out_arr, float(background), float(CUBIC_A), False,
+                _numpy_add_nan_last(),
             )
             return out_arr
     u0 = np.floor(xs).astype(np.int64)                          # :2033

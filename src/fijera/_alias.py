@@ -12,6 +12,7 @@ import importlib.machinery
 import importlib.util
 import sys
 import types
+from collections.abc import MutableMapping
 
 _ALLOWED_ROOTS = frozenset(
     {"api", "ext", "ij1", "ui", "plugins", "painter", "demo", "bench_core"}
@@ -33,6 +34,53 @@ _OWN_ATTRS = frozenset(
 )
 
 
+class _AliasDict(MutableMapping):
+    """Live mapping view merging an `_AliasModule`'s own metadata over its target's `__dict__`.
+
+    Ensures tools that inspect `module.__dict__` directly (such as `pytest>=9`
+    `monkeypatch.setattr`, which checks `target.__dict__.get(name, NOTSET)` to decide
+    whether to restore or delete on undo) see canonical attributes on `pyfiji.*` rather
+    than treating them as absent and calling `delattr` on teardown.
+    """
+
+    def __init__(self, own: dict, target: types.ModuleType | None) -> None:
+        self._own = own
+        self._target = target
+
+    def _target_dict(self) -> dict:
+        return self._target.__dict__ if self._target is not None else {}
+
+    def __getitem__(self, key: str):
+        if key in self._own:
+            return self._own[key]
+        tdict = self._target_dict()
+        if key in tdict:
+            return tdict[key]
+        raise KeyError(key)
+
+    def __setitem__(self, key: str, value) -> None:
+        if key in _OWN_ATTRS or self._target is None or isinstance(value, _AliasModule):
+            self._own[key] = value
+        else:
+            self._target.__dict__[key] = value
+
+    def __delitem__(self, key: str) -> None:
+        if key in _OWN_ATTRS or self._target is None:
+            del self._own[key]
+        else:
+            del self._target.__dict__[key]
+
+    def __iter__(self):
+        seen = set(self._own)
+        yield from self._own
+        for k in self._target_dict():
+            if k not in seen:
+                yield k
+
+    def __len__(self) -> int:
+        return len(set(self._own) | set(self._target_dict()))
+
+
 class _AliasModule(types.ModuleType):
     """Live proxy module forwarding attribute access and mutations to ``pyfiji.*``."""
 
@@ -40,6 +88,12 @@ class _AliasModule(types.ModuleType):
         super().__init__(alias_name)
         object.__setattr__(self, "_target_name", target_name)
         object.__setattr__(self, "_target", None)
+
+    @property
+    def __dict__(self):  # type: ignore[override]
+        own = types.ModuleType.__dict__.__get__(self)
+        target = object.__getattribute__(self, "_target")
+        return _AliasDict(own, target)
 
     def _load(self) -> types.ModuleType:
         target = object.__getattribute__(self, "_target")

@@ -11,9 +11,14 @@ set -euo pipefail
 
 top="$(git rev-parse --show-toplevel)"
 main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-py="$main/.venv/Scripts/python.exe"
-
-[ -x "$py" ] || { echo "py: no interpreter at $py" >&2; exit 2; }
+if [ -x "$main/.venv/Scripts/python.exe" ]; then
+    py="$main/.venv/Scripts/python.exe"
+elif [ -x "$main/.venv/bin/python" ]; then
+    py="$main/.venv/bin/python"
+else
+    echo "py: no interpreter at $main/.venv/Scripts/python.exe or $main/.venv/bin/python" >&2
+    exit 2
+fi
 [ -d "$top/src/pyfiji" ] || { echo "py: $top has no src/pyfiji" >&2; exit 2; }
 
 if command -v cygpath >/dev/null 2>&1; then

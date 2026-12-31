@@ -3,13 +3,20 @@
 /* =========================================================================
  * 1. bicubic_resample (ImageProcessor.java:2032-2070, FloatProcessor.java:857-876)
  * ========================================================================= */
-static inline double fa_sum4_nan_last(double a, double b, double c, double d) {
+static inline double fa_sum4_nan(double a, double b, double c, double d, int nan_last) {
     double s = (((0.0 + a) + b) + c) + d;
     if (isnan(s)) {
-        if (isnan(d)) return d;
-        if (isnan(c)) return c;
-        if (isnan(b)) return b;
-        if (isnan(a)) return a;
+        if (nan_last) {
+            if (isnan(d)) return d;
+            if (isnan(c)) return c;
+            if (isnan(b)) return b;
+            if (isnan(a)) return a;
+        } else {
+            if (isnan(a)) return a;
+            if (isnan(b)) return b;
+            if (isnan(c)) return c;
+            if (isnan(d)) return d;
+        }
     }
     return s;
 }
@@ -69,13 +76,13 @@ static inline double fa_bilinear_edge(const double *raw, int width, int height,
 PyObject *fa_bicubic_resample(PyObject *self, PyObject *args) {
     (void)self;
     PyObject *src_obj = NULL, *raw_obj = NULL;
-    int is_float = 0, separable = 0;
+    int is_float = 0, separable = 0, nan_last = 0;
     PyObject *xs_obj = NULL, *ys_obj = NULL, *out_obj = NULL;
     double background = 0.0, cubic_a = 0.5;
-    if (!PyArg_ParseTuple(args, "OOpOOOddp",
+    if (!PyArg_ParseTuple(args, "OOpOOOddp|p",
                           &src_obj, &raw_obj, &is_float,
                           &xs_obj, &ys_obj, &out_obj,
-                          &background, &cubic_a, &separable)) {
+                          &background, &cubic_a, &separable, &nan_last)) {
         return NULL;
     }
 
@@ -210,15 +217,15 @@ PyObject *fa_bicubic_resample(PyObject *self, PyObject *args) {
                         double c1 = cx_arr[ix * 4 + 1];
                         double c2 = cx_arr[ix * 4 + 2];
                         double c3 = cx_arr[ix * 4 + 3];
-                        double p0 = fa_sum4_nan_last(r0[u0 - 1] * c0, r0[u0] * c1,
-                                                     r0[u0 + 1] * c2, r0[u0 + 2] * c3);
-                        double p1 = fa_sum4_nan_last(r1[u0 - 1] * c0, r1[u0] * c1,
-                                                     r1[u0 + 1] * c2, r1[u0 + 2] * c3);
-                        double p2 = fa_sum4_nan_last(r2[u0 - 1] * c0, r2[u0] * c1,
-                                                     r2[u0 + 1] * c2, r2[u0 + 2] * c3);
-                        double p3 = fa_sum4_nan_last(r3[u0 - 1] * c0, r3[u0] * c1,
-                                                     r3[u0 + 1] * c2, r3[u0 + 2] * c3);
-                        out_row[ix] = fa_sum4_nan_last(p0 * cy0, p1 * cy1, p2 * cy2, p3 * cy3);
+                        double p0 = fa_sum4_nan(r0[u0 - 1] * c0, r0[u0] * c1,
+                                                r0[u0 + 1] * c2, r0[u0 + 2] * c3, nan_last);
+                        double p1 = fa_sum4_nan(r1[u0 - 1] * c0, r1[u0] * c1,
+                                                r1[u0 + 1] * c2, r1[u0 + 2] * c3, nan_last);
+                        double p2 = fa_sum4_nan(r2[u0 - 1] * c0, r2[u0] * c1,
+                                                r2[u0 + 1] * c2, r2[u0 + 2] * c3, nan_last);
+                        double p3 = fa_sum4_nan(r3[u0 - 1] * c0, r3[u0] * c1,
+                                                r3[u0 + 1] * c2, r3[u0 + 2] * c3, nan_last);
+                        out_row[ix] = fa_sum4_nan(p0 * cy0, p1 * cy1, p2 * cy2, p3 * cy3, nan_last);
                     }
                 } else {
                     for (Py_ssize_t ix = 0; ix < nx; ix++) {
@@ -252,15 +259,15 @@ PyObject *fa_bicubic_resample(PyObject *self, PyObject *args) {
                 const double *r1 = src + (size_t)v0 * (size_t)width;
                 const double *r2 = src + (size_t)(v0 + 1) * (size_t)width;
                 const double *r3 = src + (size_t)(v0 + 2) * (size_t)width;
-                double p0 = fa_sum4_nan_last(r0[u0 - 1] * c0, r0[u0] * c1,
-                                             r0[u0 + 1] * c2, r0[u0 + 2] * c3);
-                double p1 = fa_sum4_nan_last(r1[u0 - 1] * c0, r1[u0] * c1,
-                                             r1[u0 + 1] * c2, r1[u0 + 2] * c3);
-                double p2 = fa_sum4_nan_last(r2[u0 - 1] * c0, r2[u0] * c1,
-                                             r2[u0 + 1] * c2, r2[u0 + 2] * c3);
-                double p3 = fa_sum4_nan_last(r3[u0 - 1] * c0, r3[u0] * c1,
-                                             r3[u0 + 1] * c2, r3[u0 + 2] * c3);
-                out[i] = fa_sum4_nan_last(p0 * cy0, p1 * cy1, p2 * cy2, p3 * cy3);
+                double p0 = fa_sum4_nan(r0[u0 - 1] * c0, r0[u0] * c1,
+                                        r0[u0 + 1] * c2, r0[u0 + 2] * c3, nan_last);
+                double p1 = fa_sum4_nan(r1[u0 - 1] * c0, r1[u0] * c1,
+                                        r1[u0 + 1] * c2, r1[u0 + 2] * c3, nan_last);
+                double p2 = fa_sum4_nan(r2[u0 - 1] * c0, r2[u0] * c1,
+                                        r2[u0 + 1] * c2, r2[u0 + 2] * c3, nan_last);
+                double p3 = fa_sum4_nan(r3[u0 - 1] * c0, r3[u0] * c1,
+                                        r3[u0 + 1] * c2, r3[u0 + 2] * c3, nan_last);
+                out[i] = fa_sum4_nan(p0 * cy0, p1 * cy1, p2 * cy2, p3 * cy3, nan_last);
             } else {
                 out[i] = fa_bilinear_edge(raw, width, height, is_float, x0, y0, background);
             }
