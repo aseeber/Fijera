@@ -573,20 +573,26 @@ jobs:
           done
 
   packaging:
-    name: Packaging, Licenses & Headless Wheel (ubuntu-latest)
+    name: Packaging, Licenses & Headless Wheel (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - name: Set up Python 3.12
+      - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
           cache: "pip"
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            packages/fijera-accel/pyproject.toml
 
       - name: Install build tooling
         run: |
@@ -674,3 +680,23 @@ jobs:
             *'fijera[gui]'*) ;;
             *) echo "stderr missing the fijera[gui] hint"; exit 1 ;;
           esac
+
+      - name: Build, verify, and import the native accelerator wheel
+        shell: bash
+        run: |
+          python -m build --wheel --outdir dist/accel packages/fijera-accel
+          python - <<'PY'
+          import pathlib
+          import runpy
+
+          wheel, = pathlib.Path("dist/accel").glob("fijera_accel-*.whl")
+          verify_accel_wheel = runpy.run_path("packaging/release_check.py")["verify_accel_wheel"]
+          errors = verify_accel_wheel(wheel)
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print(f"Verified native wheel: {wheel.name}")
+          PY
+          native_venv="$(mktemp -d)/venv"
+          python -m venv "${native_venv}"
+          "${native_venv}/bin/python" -m pip install --no-deps dist/accel/fijera_accel-*.whl
+          "${native_venv}/bin/python" -I -c "import fijera_accel; assert fijera_accel.HAS_NATIVE"

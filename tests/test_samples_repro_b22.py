@@ -12,6 +12,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import types
 
 import numpy as np
 import pytest
@@ -408,6 +409,35 @@ def test_session_info_records_backends_by_metadata_without_importing(
     assert not backend_modules & set(imported), imported
     # Other tests may have loaded Qt already; session_info must not load any more.
     assert {m for m in sys.modules if m.startswith("PySide6")} == qt_before
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_session_info_reports_missing_or_legacy_acceleration(
+    monkeypatch: pytest.MonkeyPatch, installed: bool
+) -> None:
+    native = types.ModuleType("fijera_accel")
+    native.__version__ = "0.1.0"
+    monkeypatch.setitem(sys.modules, "fijera_accel", native if installed else None)
+    monkeypatch.delenv("FIJERA_NO_ACCEL", raising=False)
+    monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
+    real_version = importlib.metadata.version
+
+    def no_dist_info(name: str) -> str:
+        if name == "fijera-accel":
+            raise importlib.metadata.PackageNotFoundError(name)
+        return real_version(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", no_dist_info)
+    assert api.session_info()["acceleration"] == {
+        "native_installed": installed,
+        "native_version": "0.1.0" if installed else None,
+        "native_api_version": 1 if installed else None,
+        "native_compatible": False,
+        "native_disabled_by_env": False,
+        "native_enabled": installed,
+        "macro_jit_disabled_by_env": False,
+        "macro_jit_enabled": True,
+    }
 
 
 def test_package_version_metadata_only_never_imports(

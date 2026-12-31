@@ -932,6 +932,35 @@ def test_cli_info_reports_optional_scientific_packages(
     assert set(payload["optional_formats"]) == {"nd2", "pylibczirw", "czifile", "readlif", "zarr"}
 
 
+@pytest.mark.parametrize("disabled", [False, True])
+def test_cli_info_json_reports_native_acceleration(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], disabled: bool
+) -> None:
+    native = types.ModuleType("fijera_accel")
+    native.API_VERSION = 2
+    native.__version__ = "0.2.0"
+    monkeypatch.setitem(sys.modules, "fijera_accel", native)
+    real_version = importlib.metadata.version
+
+    def version(name: str) -> str:
+        return "0.2.0" if name == "fijera-accel" else real_version(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", version)
+    for name in ("FIJERA_NO_ACCEL", "FIJERA_NO_MACRO_JIT"):
+        monkeypatch.setenv(name, "1" if disabled else "0")
+    assert cli.main(["--no-prefs", "--info", "--json"], prog="fijera", brand="Fijera") == 0
+    assert json.loads(capsys.readouterr().out)["acceleration"] == {
+        "native_installed": True,
+        "native_version": "0.2.0",
+        "native_api_version": 2,
+        "native_compatible": True,
+        "native_disabled_by_env": disabled,
+        "native_enabled": not disabled,
+        "macro_jit_disabled_by_env": disabled,
+        "macro_jit_enabled": not disabled,
+    }
+
+
 def test_bioimaging_suite_opt_in_cli_env_and_invented_zero(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:

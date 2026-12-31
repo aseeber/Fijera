@@ -1,7 +1,12 @@
 """Zero-Qt PEP 561 and pyproject.toml packaging metadata checks."""
 from __future__ import annotations
 
+import importlib.util
+import io
 import pathlib
+import tarfile
+
+import pytest
 
 try:
     import tomllib
@@ -18,12 +23,14 @@ PY_TYPED_MARKERS = (
 
 EXPECTED_SDIST_EXCLUDES = {
     "docs/wayfinder/**/*.png",
+    "packages",
     "paper",
     "scripts",
+    "website",
     ".codex",
     "AGENTS.md",
     "hel1.tif",
-    "smFRETAnalyzer-1.0.0-SNAPSHOT.jar",
+    "smFRETAnalyzer*.jar",
     "build",
     ".scratch",
 }
@@ -66,6 +73,48 @@ def test_sdist_uses_exclude_for_lean_archive() -> None:
     assert isinstance(exclude, list)
     assert EXPECTED_SDIST_EXCLUDES.issubset(set(exclude))
     assert len(exclude) == len(set(exclude)), "duplicate entries in sdist.exclude"
+
+
+def _load_sdist_verifier():
+    spec = importlib.util.spec_from_file_location(
+        "_test_sdist_verifier", REPO_ROOT / "packaging" / "build_onefolder.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.verify_sdist
+
+
+def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path) -> None:
+    excluded = [
+        "packages/fijera-accel/pyproject.toml", "website/index.html",
+        ".scratch/run.txt", ".codex/config.toml", "AGENTS.md", "hel1.tif",
+        "plugins/smFRETAnalyzer-2.0.jar",
+    ]
+    sdist = tmp_path / "fijera-test.tar.gz"
+    with tarfile.open(sdist, "w:gz") as archive:
+        for path in ["src/pyfiji/__init__.py", *excluded]:
+            member = tarfile.TarInfo(f"fijera-test/{path}")
+            member.size = 1
+            archive.addfile(member, io.BytesIO(b"x"))
+
+    verify_sdist = _load_sdist_verifier()
+    assert verify_sdist(sdist) == [
+        f"sdist contains excluded entry: fijera-test/{path}" for path in excluded
+    ]
+    sdist.write_bytes(b"invalid archive")
+    assert "invalid sdist archive" in verify_sdist(sdist)[0]
+
+
+def test_built_sdist_excludes_nested_projects_and_local_artifacts(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hatchling_build = pytest.importorskip("hatchling.build")
+    monkeypatch.chdir(REPO_ROOT)
+    sdist = tmp_path / hatchling_build.build_sdist(str(tmp_path))
+    assert _load_sdist_verifier()(sdist) == []
+    with tarfile.open(sdist, "r:gz") as archive:
+        assert any(member.name.endswith("/src/pyfiji/__init__.py") for member in archive)
 
 
 def test_project_classifiers_authors_and_pytest_minversion() -> None:

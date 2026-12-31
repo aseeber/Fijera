@@ -111,6 +111,40 @@ def _package_version(
     return str(ver) if ver is not None else "unknown"
 
 
+def _collect_acceleration_info() -> dict[str, bool | int | str | None]:
+    """Report native kernel availability and the two acceleration switches."""
+    native_version = _package_version("fijera-accel", "fijera_accel", metadata_only=True)
+    native_api_version = None
+    try:
+        # The companion only loads its C extension. Distribution metadata alone
+        # cannot tell us whether that extension loads or which API it implements.
+        native = importlib.import_module("fijera_accel")
+    except (ImportError, OSError):
+        native_installed = native_version is not None
+    else:
+        native_installed = True
+        if native_version is None:
+            version = getattr(native, "__version__", None)
+            if isinstance(version, str) and version:
+                native_version = version
+        api_version = getattr(native, "API_VERSION", 1)
+        if type(api_version) is int and api_version >= 0:
+            native_api_version = api_version
+
+    native_disabled = os.environ.get("FIJERA_NO_ACCEL") == "1"
+    macro_jit_disabled = os.environ.get("FIJERA_NO_MACRO_JIT") == "1"
+    return {
+        "native_installed": native_installed,
+        "native_version": native_version,
+        "native_api_version": native_api_version,
+        "native_compatible": native_api_version is not None and native_api_version >= 2,
+        "native_disabled_by_env": native_disabled,
+        "native_enabled": native_installed and not native_disabled,
+        "macro_jit_disabled_by_env": macro_jit_disabled,
+        "macro_jit_enabled": not macro_jit_disabled,
+    }
+
+
 def _strip_yaml_quotes(value: str) -> str:
     text = value.strip()
     if len(text) >= 2 and (
@@ -254,6 +288,7 @@ def session_info(
         "platform": _platform.platform(),
         "timestamp_utc": timestamp_utc,
         "packages": packages,
+        "acceleration": _collect_acceleration_info(),
         "citation": _parse_citation_cff(),
     }
 
