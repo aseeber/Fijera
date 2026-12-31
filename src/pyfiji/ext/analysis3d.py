@@ -40,9 +40,7 @@ def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
     arr = np.asarray(mask)
     if arr.ndim not in (2, 3):
         raise ValueError(f"Expected a 2-D or 3-D mask; got shape {arr.shape}")
-    # Always canonicalize via `!= 0` so non-canonical bool views (e.g. uint8 255
-    # viewed as bool) cannot break downstream signed-int8 run transitions.
-    fg = arr != 0
+    fg = arr if arr.dtype == np.bool_ else (arr != 0)
     return (fg[np.newaxis], True) if arr.ndim == 2 else (fg, False)
 
 
@@ -136,7 +134,10 @@ def label_objects_3d(
         return np.asarray(labels, dtype=np.int32), int(n_obj)
 
     # Extract maximal X-runs `[xs, xe)` per `(z, y)` row in raster order.
-    padded = np.pad(fg, ((0, 0), (0, 0), (1, 1)), mode="constant", constant_values=False)
+    # Canonicalize via `not_equal(..., 0)` so non-canonical bool views (e.g.
+    # uint8 255 viewed as bool) produce exact {0, 1} bytes for int8 diffing.
+    padded = np.zeros((Z, Y, X + 2), dtype=bool)
+    np.not_equal(fg, 0, out=padded[:, :, 1:-1])
     diffs = np.diff(padded.view(np.int8), axis=2)
     starts = np.argwhere(diffs == 1)
     ends = np.argwhere(diffs == -1)
@@ -381,7 +382,8 @@ def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> 
     """Vectorized exact 1D squared EDT along the last axis of a boolean foreground mask."""
     width = fg.shape[-1]
     step_f = float(step)
-    xs = np.arange(width, dtype=np.int64)
+    idx_dtype = np.int32 if width < (1 << 29) else np.int64
+    xs = np.arange(width, dtype=idx_dtype)
     # Put missing sites at least a full line away, beyond every real distance.
     left = np.where(fg, -width, xs)
     right = np.where(fg, 2 * width, xs)
