@@ -196,17 +196,25 @@ def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian blur with reflect boundary padding."""
     if sigma <= 0.0 or arr.size == 0:
         return arr.astype(np.float64, copy=True)
+    vmin = float(arr.min())
+    vmax = float(arr.max())
     # Preserve equality at a strict foreground threshold on both backends.
-    if arr.min() == arr.max():
+    if vmin == vmax:
         return np.full(arr.shape, arr.flat[0], dtype=np.float64)
 
     radius = max(1, int(math.ceil(4.0 * sigma)))
     h, w = arr.shape
-    if h > radius and w > radius and bool(np.isfinite(arr).all()):
-        blurred = _scipy_gaussian_blur(arr, sigma, radius)
-        if blurred is not None:
-            return blurred
-    return _gaussian_blur_numpy(arr, (sigma, sigma), (radius, radius))
+    is_finite = bool(np.isfinite(arr).all())
+    out: np.ndarray | None = None
+    if h > radius and w > radius and is_finite:
+        out = _scipy_gaussian_blur(arr, sigma, radius)
+    if out is None:
+        out = _gaussian_blur_numpy(arr, (sigma, sigma), (radius, radius))
+    if is_finite:
+        # Normalized non-negative Gaussian weights form a convex combination;
+        # clamping eliminates floating-point kernel-sum overshoot on both backends.
+        np.clip(out, vmin, vmax, out=out)
+    return out
 
 
 def _otsu_threshold(arr: np.ndarray, nbins: int = 256) -> float:
@@ -865,19 +873,24 @@ def _gaussian_blur_3d(
     """Separable anisotropic 3D Gaussian blur in pure NumPy (with optional SciPy fast path)."""
     if arr.size == 0 or all(s <= 0.0 for s in sigmas):
         return arr.astype(np.float64, copy=True)
-    if arr.min() == arr.max():
+    vmin = float(arr.min())
+    vmax = float(arr.max())
+    if vmin == vmax:
         return np.full(arr.shape, arr.flat[0], dtype=np.float64)
 
     radii = tuple(max(1, int(math.ceil(4.0 * s))) if s > 0.0 else 0 for s in sigmas)
-    can_use_scipy = bool(np.isfinite(arr).all()) and all(
+    is_finite = bool(np.isfinite(arr).all())
+    can_use_scipy = is_finite and all(
         r == 0 or arr.shape[ax] > r for ax, r in enumerate(radii)
     )
+    out: np.ndarray | None = None
     if can_use_scipy:
-        blurred = _scipy_gaussian_blur(arr, sigmas, radii)
-        if blurred is not None:
-            return blurred
-
-    return _gaussian_blur_numpy(arr, sigmas, radii)
+        out = _scipy_gaussian_blur(arr, sigmas, radii)
+    if out is None:
+        out = _gaussian_blur_numpy(arr, sigmas, radii)
+    if is_finite:
+        np.clip(out, vmin, vmax, out=out)
+    return out
 
 
 def _fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int]:

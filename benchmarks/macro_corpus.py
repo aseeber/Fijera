@@ -6460,16 +6460,18 @@ def _check_198(r: MacroRunResult) -> tuple[bool, str]:
     std_before = _f(r.metrics, "std_before")
     std_after = _f(r.metrics, "std_after")
     max_s = _f(r.metrics, "max_shift")
+    kymo_w = int(round(_f(r.metrics, "kymo_w")))
     matching_rows = _f(r.metrics, "kymo_matching_rows")
     csv_ok = int(round(_f(r.metrics, "csv_ok")))
     ok = (
         max_s >= 2.5
         and std_before > 8.0
         and std_after < std_before * 0.25
+        and kymo_w == 32
         and matching_rows == 6
         and csv_ok == 1
     )
-    return ok, f"shift={max_s:.2f}, roi_std={std_before:.1f}->{std_after:.2f}, kymo={matching_rows:g}/6 rows"
+    return ok, f"shift={max_s:.2f}, roi_std={std_before:.1f}->{std_after:.2f}, kymo_w={kymo_w}, kymo={matching_rows:g}/6 rows"
 
 
 def _setup_199(d: pathlib.Path) -> None:
@@ -17300,11 +17302,14 @@ for (f = 0; f < nf; f++) {
 }
 csvPath = "{WORKDIR}/reg_198.csv";
 Table.save(csvPath, "Stability_198");
+selectWindow("Kymo_198");
+kw = getWidth();
 close("*");
 
 print("METRIC max_shift=" + maxShift);
 print("METRIC std_before=" + d2s(stdBefore, 4));
 print("METRIC std_after=" + d2s(stdAfter, 4));
+print("METRIC kymo_w=" + kw);
 print("METRIC kymo_matching_rows=" + matchingRows);
 print("METRIC csv_ok=" + File.exists(csvPath));
 ''',

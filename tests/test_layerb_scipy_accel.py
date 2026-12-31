@@ -538,6 +538,14 @@ def test_constant_gaussian_threshold_2d_and_3d(monkeypatch, backend):
     assert not segmentation.segment_nuclei(volume[0], sigma=0.36, threshold=125).any()
     assert not segmentation.segment_nuclei_3d(volume, sigma=0.36, threshold=125).any()
 
+    # Dropping one pixel below the threshold must not trigger kernel-sum overshoot (> 125).
+    dipped = volume.copy()
+    dipped[0, 0, 0] = 124
+    assert float(segmentation._gaussian_blur_2d(dipped[0], 0.36).max()) <= 125.0
+    assert float(segmentation._gaussian_blur_3d(dipped, (0.36,) * 3).max()) <= 125.0
+    assert not segmentation.segment_nuclei(dipped[0], sigma=0.36, threshold=125).any()
+    assert not segmentation.segment_nuclei_3d(dipped, sigma=0.36, threshold=125).any()
+
 
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     """When real `scipy.ndimage` is installed, fast paths match pure-NumPy outputs."""

@@ -404,3 +404,78 @@ def test_ome_tiff_rgb48_and_unused_ifds(tmp_path: Path):
             assert (imp_s.n_frames, imp_s.n_slices, imp_s.n_channels) == (1, 1, 2)
             assert int(imp_s.planes.plane(0, 0, 0)[0, 0]) == 10
             assert int(imp_s.planes.plane(0, 0, 1)[0, 0]) == 20
+
+
+def test_ome_local_uuid_packed_rgb8_and_reversed_rgb48_tiffframe(tmp_path: Path):
+    """Local OME UUIDs, packed RGB8 without SamplesPerPixel, and reversed RGB48 TiffFrame open cleanly."""
+    import io
+
+    # 1. Local self-referential UUID opens; external FileName still rejected.
+    local_path = tmp_path / "local_uuid.ome.tif"
+    local_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" '
+        'UUID="urn:uuid:11111111-2222-3333-4444-555555555555">'
+        '<Image ID="Image:0" Name="local">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" '
+        'SizeX="8" SizeY="8" SizeZ="2" SizeC="1" SizeT="1">'
+        '<Channel ID="Channel:0:0" SamplesPerPixel="1"/>'
+        '<TiffData IFD="0" PlaneCount="2">'
+        '<UUID FileName="local_uuid.ome.tif">urn:uuid:11111111-2222-3333-4444-555555555555</UUID>'
+        "</TiffData></Pixels></Image></OME>"
+    )
+    tifffile.imwrite(local_path, np.arange(2 * 8 * 8, dtype=np.uint16).reshape(2, 8, 8), description=local_xml)
+    for virtual in (False, True):
+        for scene in (None, 0):
+            with closing(api.open_image(local_path, virtual=virtual, scene=scene)) as imp_u:
+                assert imp_u.stack_size() == 2
+
+    ext_path = tmp_path / "ext_uuid.ome.tif"
+    ext_xml = local_xml.replace('FileName="local_uuid.ome.tif"', 'FileName="other.ome.tif"')
+    tifffile.imwrite(ext_path, np.arange(2 * 8 * 8, dtype=np.uint16).reshape(2, 8, 8), description=ext_xml)
+    for virtual in (False, True):
+        for scene in (None, 0):
+            with pytest.raises(ValueError, match="external"):
+                api.open_image(ext_path, virtual=virtual, scene=scene)
+
+    # 2. Packed RGB8 without explicit SamplesPerPixel opens eagerly and virtually.
+    rgb8_path = tmp_path / "rgb8_no_spp.ome.tif"
+    rgb8_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0" Name="rgb8">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYCZT" Type="uint8" '
+        'SizeX="8" SizeY="8" SizeZ="2" SizeC="3" SizeT="1">'
+        '<Channel ID="Channel:0:0"/>'
+        '<TiffData IFD="0" PlaneCount="2"/>'
+        "</Pixels></Image></OME>"
+    )
+    tifffile.imwrite(rgb8_path, np.zeros((2, 8, 8, 3), dtype=np.uint8), photometric="rgb", description=rgb8_xml)
+    for virtual in (False, True):
+        for scene in (None, 0):
+            with closing(api.open_image(rgb8_path, virtual=virtual, scene=scene)) as imp_r:
+                assert (imp_r.n_slices, imp_r.stack_size()) == (2, 2)
+
+    # 3. Reversed RGB48 OME with TiffFrame as target_pages[0] opens virtually with scene=0.
+    a48 = np.zeros((2, 8, 8, 3), dtype=np.uint16)
+    a48[0, :, :, 0] = 100
+    a48[1, :, :, 0] = 200
+    buf = io.BytesIO()
+    tifffile.imwrite(buf, a48, ome=True, photometric="rgb")
+    buf.seek(0)
+    with tifffile.TiffFile(buf) as tf_tmp:
+        desc = tf_tmp.ome_metadata
+    assert desc is not None
+    desc_rev = desc.replace(
+        '<TiffData IFD="0" PlaneCount="2"/>',
+        '<TiffData IFD="1" FirstC="0" FirstZ="0" FirstT="0" PlaneCount="1"/>'
+        '<TiffData IFD="0" FirstC="1" FirstZ="0" FirstT="0" PlaneCount="1"/>',
+    )
+    rev_path = tmp_path / "rgb48_tiffframe_rev.ome.tif"
+    tifffile.imwrite(rev_path, a48, photometric="rgb", description=desc_rev, metadata=None)
+    for virtual in (False, True):
+        for scene in (None, 0):
+            with closing(api.open_image(rev_path, virtual=virtual, scene=scene)) as imp48:
+                assert imp48.n_channels == 6
+                assert int(api.to_numpy(imp48, slice_index=1)[0, 0]) == 200
+                assert int(api.to_numpy(imp48, slice_index=4)[0, 0]) == 100

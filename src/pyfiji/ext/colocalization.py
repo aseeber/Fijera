@@ -267,25 +267,67 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
     mean_y = y_off + m_y0
     dx = x0 - m_x0
     dy = y0 - m_y0
-    s_xx = float(np.dot(dx, dx))
-    s_yy = float(np.dot(dy, dy))
-    s_xy = float(np.dot(dx, dy))
 
-    if s_xx <= 0.0 and s_yy <= 0.0:
-        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
-    if s_xx <= 0.0 or s_yy <= 0.0:
-        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
-    if s_xy == 0.0:
-        return (0.0, mean_y, s_xx, s_yy, s_xy)
+    peak_x = float(np.max(np.abs(dx)))
+    peak_y = float(np.max(np.abs(dy)))
+    if peak_x <= 0.0 or peak_y <= 0.0:
+        return (1.0, mean_y - mean_x, 0.0, 0.0, 0.0)
 
-    diff = s_yy - s_xx
-    disc = math.hypot(diff, 2.0 * s_xy)
-    if diff >= 0.0:
-        slope = (diff + disc) / (2.0 * s_xy)
+    # Keep normal-range dot products unscaled so exact symmetry (slope == 1.0) is preserved.
+    if 1e-100 <= peak_x <= 1e100 and 1e-100 <= peak_y <= 1e100:
+        s_xx = float(np.dot(dx, dx))
+        s_yy = float(np.dot(dy, dy))
+        s_xy = float(np.dot(dx, dy))
+        if s_xy == 0.0:
+            return (0.0, mean_y, s_xx, s_yy, 0.0)
+        diff = s_yy - s_xx
+        disc = math.hypot(diff, 2.0 * s_xy)
+        if diff >= 0.0:
+            slope = (diff + disc) / (2.0 * s_xy)
+        else:
+            slope = (2.0 * s_xy) / (disc - diff)
+        return (slope, mean_y - slope * mean_x, s_xx, s_yy, s_xy)
+
+    ux = dx / peak_x
+    uy = dy / peak_y
+    u_xx = float(np.dot(ux, ux))
+    u_yy = float(np.dot(uy, uy))
+    u_xy = float(np.dot(ux, uy))
+    if u_xy == 0.0:
+        return (0.0, mean_y, u_xx, u_yy, 0.0)
+
+    scale = max(peak_x, peak_y)
+    rx = peak_x / scale
+    ry = peak_y / scale
+    if rx > 1e-150 and ry > 1e-150:
+        s_xx = (rx * rx) * u_xx
+        s_yy = (ry * ry) * u_yy
+        s_xy = (rx * ry) * u_xy
+        diff = s_yy - s_xx
+        disc = math.hypot(diff, 2.0 * s_xy)
+        if diff >= 0.0:
+            slope = (diff + disc) / (2.0 * s_xy)
+        else:
+            slope = (2.0 * s_xy) / (disc - diff)
+    elif rx <= 1e-150:
+        slope = (peak_y / peak_x) * (u_yy / u_xy)
     else:
-        slope = (2.0 * s_xy) / (disc - diff)
+        slope = (peak_y / peak_x) * (u_xy / u_xx)
     intercept = mean_y - slope * mean_x
-    return (slope, intercept, s_xx, s_yy, s_xy)
+    return (slope, intercept, u_xx, u_yy, u_xy)
+
+
+def _narrow_float_entry(raw: np.ndarray, f64: np.ndarray) -> np.ndarray:
+    """First float64 scalar `t` for which `raw <= float(t)` holds under NEP-50."""
+    if raw.dtype.kind != "f" or raw.dtype.itemsize >= 8:
+        return f64
+    dt = raw.dtype.type
+    prev = np.nextafter(raw, dt(-np.inf))
+    mid = 0.5 * (prev.astype(np.float64) + f64)
+    # IEEE-754 round-to-nearest-even flips from prev to raw at the exact midpoint;
+    # if the tie rounds down to prev, the first float64 rounding to raw is nextafter(mid, +inf).
+    entry = np.where(mid.astype(raw.dtype) < raw, np.nextafter(mid, np.inf), mid)
+    return np.where(np.isfinite(prev), entry, f64)
 
 
 def _costes_events(x: np.ndarray, y: np.ndarray, slope: float, intercept: float) -> np.ndarray:
@@ -375,7 +417,9 @@ def costes_threshold(
 
     Handles degenerate, flat, and negatively correlated inputs safely without raising.
     """
-    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    x_raw, y_raw = _extract_masked_vectors(ch1, ch2, mask=mask, preserve_dtype=True)
+    x = np.asarray(x_raw, dtype=np.float64)
+    y = np.asarray(y_raw, dtype=np.float64)
     n = x.size
     if n == 0:
         return (0.0, 0.0, 1.0, 0.0)
@@ -400,24 +444,31 @@ def costes_threshold(
             if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
                 reg_x, reg_y = cand_x, cand_y
 
+    overall_r = _pearson_1d(x, y)
     slope, intercept, _, _, s_xy = _tls_regression(reg_x, reg_y)
+    if reg_x is not x and overall_r > 0.0 and (not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0):
+        slope, intercept, _, _, s_xy = _tls_regression(x, y)
 
     # If signal has no positive correlation (or overall correlation is non-positive),
     # Costes cannot walk down a positive-slope line; place thresholds at the upper bound.
-    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
+    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or overall_r <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
     # Membership is monotone, but Pearson's sign can change multiple times.
     # Sort once and evaluate all tied transitions with linear prefix work.
-    keys = _costes_events(x, y, slope, intercept)
+    x_eff = _narrow_float_entry(x_raw, x)
+    y_eff = _narrow_float_entry(y_raw, y)
+    keys = _costes_events(x_eff, y_eff, slope, intercept)
     order = np.argsort(keys, kind="stable")
     keys = keys[order]
     for count in _costes_candidates(keys, x[order], y[order]):
         t1 = math.nextafter(float(keys[count]), -math.inf)
         t2 = slope * t1 + intercept
-        below = (x <= t1) | (y <= t2)
-        if pearson_r(x, y, mask=below) <= 0.0:
-            return (t1, t2, slope, intercept)
+        below_raw = (x_raw <= t1) | (y_raw <= t2)
+        if pearson_r(x, y, mask=below_raw) <= 0.0:
+            below_f64 = (x <= t1) | (y <= t2)
+            if np.array_equal(below_raw, below_f64) or pearson_r(x, y, mask=below_f64) <= 0.0:
+                return (t1, t2, slope, intercept)
 
     raise AssertionError("The empty Costes prefix must have zero correlation")
 

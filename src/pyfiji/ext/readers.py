@@ -616,11 +616,59 @@ def _extract_ome_rich_metadata(
 # --------------------------------------------------------------------------
 # OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
 # --------------------------------------------------------------------------
+def _ome_is_external_uuid(
+    uuid_el: ET.Element,
+    root_uuid: str | None,
+    file_name: str | None,
+) -> bool:
+    """Return True if an OME `<TiffData><UUID>` child points to an external TIFF file."""
+    ref_name = uuid_el.get("FileName")
+    ref_uuid = (uuid_el.text or "").strip() or None
+    if not ref_name and not ref_uuid:
+        return False
+    if ref_uuid is not None and root_uuid is not None and ref_uuid != root_uuid:
+        return True
+    if ref_name is not None:
+        if file_name is None:
+            return not (ref_uuid is not None and root_uuid is not None and ref_uuid == root_uuid)
+        norm_ref = ref_name.replace("\\", "/")
+        if norm_ref.startswith("./"):
+            norm_ref = norm_ref[2:]
+        if norm_ref != file_name:
+            return True
+    return False
+
+
+def _ome_pixels_packed_rgb(tif: Any, pixels: ET.Element) -> bool:
+    """Return True when the first TIFF page referenced by `pixels` is packed 8-bit RGB/RGBA."""
+    pages = getattr(tif, "pages", None)
+    if not pages:
+        return False
+    n_pages = len(pages)
+    ref_ifd = 0
+    for el in pixels:
+        if _local_tag(el.tag) == "TiffData":
+            try:
+                cand = int(el.get("IFD", "0"))
+            except ValueError:
+                cand = 0
+            if 0 <= cand < n_pages:
+                ref_ifd = cand
+            break
+    page = pages[ref_ifd]
+    kf = getattr(page, "keyframe", page)
+    bits = int(getattr(kf, "bitspersample", 8) or 8)
+    spp = int(getattr(kf, "samplesperpixel", 1) or 1)
+    return bits == 8 and spp in (3, 4)
+
+
 def _ome_ifd_indexes(
     pixels: ET.Element,
     sizes: dict[str, int],
     *,
     n_ifds: int | None = None,
+    root_uuid: str | None = None,
+    file_name: str | None = None,
 ) -> np.ndarray:
     """Map physical TIFF IFD indices into canonical `(T, Z, C)` order."""
     order = (pixels.attrib.get("DimensionOrder") or "XYZCT").upper()
@@ -631,7 +679,12 @@ def _ome_ifd_indexes(
     total = math.prod(shape)
     n_pages = total if n_ifds is None else int(n_ifds)
     runs = [el for el in pixels if _local_tag(el.tag) == "TiffData"]
-    if any(_local_tag(child.tag) == "UUID" and child.get("FileName") for run in runs for child in run):
+    if any(
+        _local_tag(child.tag) == "UUID"
+        and _ome_is_external_uuid(child, root_uuid, file_name)
+        for run in runs
+        for child in run
+    ):
         raise ValueError("OME TiffData references an external TIFF file")
     if total > n_pages:
         raise ValueError("OME TiffData requires more planes than available TIFF pages")
@@ -693,7 +746,12 @@ def _ome_channel_samples(pixels: ET.Element) -> int:
 
 
 def _ome_tiff_ifds(
-    pixels: ET.Element, n_ifds: int, *, packed_rgb: bool = False
+    pixels: ET.Element,
+    n_ifds: int,
+    *,
+    packed_rgb: bool = False,
+    root_uuid: str | None = None,
+    file_name: str | None = None,
 ) -> np.ndarray | None:
     """Resolve physical pages in TZC order, with one C per biological channel."""
     size_c = _parse_positive_int(pixels.get("SizeC"))
@@ -712,7 +770,11 @@ def _ome_tiff_ifds(
     ):
         return None
     indexes = _ome_ifd_indexes(
-        pixels, {"T": size_t, "Z": size_z, "C": size_c}, n_ifds=n_ifds
+        pixels,
+        {"T": size_t, "Z": size_z, "C": size_c},
+        n_ifds=n_ifds,
+        root_uuid=root_uuid,
+        file_name=file_name,
     )
     return indexes.reshape(size_t, size_z, size_c)
 
@@ -734,7 +796,14 @@ def enrich_ome_tiff(
     # The eager RGB48 decoder has already split each IFD into scalar planes.
     spp = _ome_channel_samples(pixels) if imp.image_type == GRAY16 else 1
     n_stack = imp.stack_size()
-    ifds = _ome_tiff_ifds(pixels, n_stack // spp, packed_rgb=imp.image_type == COLOR_RGB)
+    file_name = path.name if path is not None else (fi.file_name if fi is not None and fi.file_name else None)
+    ifds = _ome_tiff_ifds(
+        pixels,
+        n_stack // spp,
+        packed_rgb=imp.image_type == COLOR_RGB,
+        root_uuid=root.get("UUID"),
+        file_name=file_name,
+    )
     if ifds is not None:
         size_t, size_z, logical_c = ifds.shape
         eff_c = logical_c * spp
@@ -2831,12 +2900,21 @@ def _tiff_scenes_from_tif(tif: Any) -> tuple[list[dict[str, Any]], list[ET.Eleme
         try:
             root = _safe_parse_xml(tif.ome_metadata)
             ome_images = [el for el in root if _local_tag(el.tag) == "Image"]
+            root_uuid = root.get("UUID")
+            tif_name = getattr(tif, "filename", None)
+            file_name = pathlib.Path(tif_name).name if tif_name else None
             # Validate before tifffile constructs series, which may otherwise
             # resolve external files or fill missing planes with zeros.
             for image in ome_images:
                 for child in image:
                     if _local_tag(child.tag) == "Pixels":
-                        _ome_tiff_ifds(child, len(tif.pages))
+                        _ome_tiff_ifds(
+                            child,
+                            len(tif.pages),
+                            packed_rgb=_ome_pixels_packed_rgb(tif, child),
+                            root_uuid=root_uuid,
+                            file_name=file_name,
+                        )
         except ET.ParseError:
             ome_images = []
 

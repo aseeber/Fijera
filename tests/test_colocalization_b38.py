@@ -450,3 +450,18 @@ def test_costes_threshold_large_offset_exact_zero_covariance():
     assert b + 1.0 <= t1 <= b + 100.0
     assert b + 1.0 <= t2 <= b + 100.0
     assert li_icq(np.array([0.0, 0.1, 0.2]), np.array([0.0, 0.1, 0.2])) == pytest.approx(1.0 / 6.0)
+
+
+def test_costes_threshold_float32_nep50_and_extreme_scales():
+    """Float32 NEP-50 comparisons and 1e-200/1e200 scales preserve Costes r <= 0 contract."""
+    x32 = np.array([[4, 4, 8, 8]], dtype=np.float32)
+    y32 = np.array([[3, 5, 7, 5]], dtype=np.float32)
+    t1, t2, _, _ = costes_threshold(x32, y32)
+    assert pearson_r(x32, y32, mask=(x32 <= t1) | (y32 <= t2)) <= 0.0
+    assert pearson_r(x32, y32, mask=(x32.astype(np.float64) <= t1) | (y32.astype(np.float64) <= t2)) <= 0.0
+
+    for scale in (1e-200, 1e200):
+        arr = scale * np.arange(3.0, dtype=np.float64)
+        t1s, t2s, slope, _ = costes_threshold(arr, arr)
+        assert slope == pytest.approx(1.0, rel=1e-12)
+        assert pearson_r(arr, arr, mask=(arr <= t1s) | (arr <= t2s)) <= 0.0

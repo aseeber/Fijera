@@ -1535,3 +1535,38 @@ def test_w3_1_verifier_tiff_stream_and_fallback_regressions():
     for sl in (2, 5):
         pages, _hdr = opener.read_tiff_planes(io.BytesIO(damaged), slice_index=sl)
         np.testing.assert_array_equal(pages[0], stack[sl - 1])
+
+
+def test_single_ifd_imagej_multiaxis_and_virtual_scene_axes(tmp_path):
+    """Single-IFD ImageJ ZCYX/CYX/TYX stacks preserve plane count and axis roles."""
+    from contextlib import closing
+
+    import tifffile
+
+    from pyfiji import api
+
+    zcyx = np.arange(2 * 2 * 7 * 9, dtype=np.uint16).reshape(2, 2, 7, 9)
+    p_zcyx = tmp_path / "zcyx_1ifd.tif"
+    tifffile.imwrite(p_zcyx, zcyx, imagej=True, truncate=True, metadata={"axes": "ZCYX"})
+    with tifffile.TiffFile(p_zcyx) as tf:
+        assert len(tf.pages) == 1
+
+    imp_eager = api.open_image(p_zcyx)
+    assert (imp_eager.n_channels, imp_eager.n_slices, imp_eager.n_frames, imp_eager.stack_size()) == (2, 2, 1, 4)
+    for z in range(2):
+        for c in range(2):
+            np.testing.assert_array_equal(imp_eager.planes.plane(0, z, c), zcyx[z, c])
+
+    for scene in (None, 0):
+        with closing(api.open_image(p_zcyx, virtual=True, scene=scene)) as imp_v:
+            assert (imp_v.n_channels, imp_v.n_slices, imp_v.n_frames, imp_v.stack_size()) == (2, 2, 1, 4)
+            for z in range(2):
+                for c in range(2):
+                    np.testing.assert_array_equal(imp_v.planes.plane(0, z, c), zcyx[z, c])
+
+    for ax, expected_dims in (("CYX", (3, 1, 1)), ("TYX", (1, 1, 3))):
+        arr = np.arange(3 * 7 * 9, dtype=np.uint16).reshape(3, 7, 9)
+        p_ax = tmp_path / f"{ax}_1ifd.tif"
+        tifffile.imwrite(p_ax, arr, imagej=True, truncate=True, metadata={"axes": ax})
+        with closing(api.open_image(p_ax, virtual=True, scene=0)) as imp_ax:
+            assert (imp_ax.n_channels, imp_ax.n_slices, imp_ax.n_frames, imp_ax.stack_size()) == (*expected_dims, 3)

@@ -130,7 +130,12 @@ def _trace_peak():
             tracemalloc.stop()
 
 
-def _measure(workload: Callable[[], _Result], *, warmup: bool = False) -> tuple[_Result, float, int]:
+def _measure(
+    workload: Callable[[], _Result],
+    *,
+    warmup: bool = False,
+    validate: Callable[[_Result], None] | None = None,
+) -> tuple[_Result, float, int]:
     """Time one untraced run and measure peak allocation on a separate run.
 
     tracemalloc has no pause operation. Restarting a caller's trace preserves its
@@ -148,8 +153,12 @@ def _measure(workload: Callable[[], _Result], *, warmup: bool = False) -> tuple[
     finally:
         if depth is not None:
             tracemalloc.start(depth)
+    if validate is not None:
+        validate(result)
     with _trace_peak() as peak:
-        workload()
+        mem_result = workload()
+    if validate is not None:
+        validate(mem_result)
     return result, wall_ms, peak[0]
 
 
@@ -1900,7 +1909,13 @@ def _bench_scale_3d_watershed() -> ApiBenchRow:
         _, n_dn = api.watershed_3d(mask_dn, min_distance=3.0, connectivity=6)
         return n_sp, n_dn
 
-    (n_sp, n_dn), wall_ms, peak_bytes = _measure(workload)
+    def _check_watershed(counts: tuple[int, int]) -> None:
+        if counts != (27, 2):
+            raise AssertionError(
+                f"watershed_3d object count mismatch: expected (27, 2), got {counts}"
+            )
+
+    (n_sp, n_dn), wall_ms, peak_bytes = _measure(workload, validate=_check_watershed)
 
     total_vox = (mask_sp.size + mask_dn.size) / 1e6
     mvox_s = total_vox / max(wall_ms / 1000.0, 1e-9)
@@ -2192,11 +2207,14 @@ def _bench_perf_edt() -> ApiBenchRow:
     previous = sys.modules.get("scipy.ndimage")
     had_module = "scipy.ndimage" in sys.modules
     sys.modules["scipy.ndimage"] = None
+    def _check_edt(arr: np.ndarray) -> None:
+        dig = hashlib.sha256(arr.astype("<f4", copy=False).tobytes()).hexdigest()
+        if arr.shape != mask.shape or arr.dtype != np.float32 or dig != _EDT_SPHERE_SHA256:
+            raise AssertionError(f"NumPy EDT distance digest mismatch: {dig}")
+
     try:
-        edt, wall_ms, peak = _measure(lambda: api.distance_transform_3d(mask))
+        edt, wall_ms, peak = _measure(lambda: api.distance_transform_3d(mask), validate=_check_edt)
         digest = hashlib.sha256(edt.astype("<f4", copy=False).tobytes()).hexdigest()
-        if edt.shape != mask.shape or edt.dtype != np.float32 or digest != _EDT_SPHERE_SHA256:
-            raise AssertionError(f"NumPy EDT distance digest mismatch: {digest}")
 
         # The sphere crops to 27 rows and misses the long-line search. Full-width
         # stripes have 64 background rows and an exact distance pattern along Y.

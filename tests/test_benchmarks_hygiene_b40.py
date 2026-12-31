@@ -222,3 +222,31 @@ def test_measure_uses_one_warmup_and_a_separate_traced_pass():
     assert wall_ms >= 0
     assert peak >= 4096
     assert not tracemalloc.is_tracing()
+
+
+def test_measure_validates_memory_pass_and_watershed_scale_checks_counts(monkeypatch):
+    """Both timed and traced passes are validated, and mocked 0-object watershed fails."""
+    import numpy as np
+
+    from pyfiji import api
+
+    seen = []
+
+    def bad_on_second():
+        seen.append(len(seen) + 1)
+        return "ok" if len(seen) == 1 else "corrupt"
+
+    def check(val):
+        if val != "ok":
+            raise AssertionError(f"bad value: {val}")
+
+    with pytest.raises(AssertionError, match="bad value: corrupt"):
+        api_bench._measure(bad_on_second, validate=check)
+
+    monkeypatch.setattr(
+        api,
+        "watershed_3d",
+        lambda *_a, **_kw: (np.zeros((1, 1, 1), dtype=np.int32), 0),
+    )
+    with pytest.raises(AssertionError, match="object count mismatch"):
+        api_bench._bench_scale_3d_watershed()

@@ -121,6 +121,7 @@ class _TiffHandleState:
 
 def _infer_page_geometry_and_type(page: Any) -> tuple[int, int, int, np.ndarray | None]:
     """Determine `(width, height, image_type, palette)` from a `TiffPage` without decoding pixels."""
+    page = getattr(page, "keyframe", page)
     width = int(page.imagewidth)
     height = int(page.imagelength)
     bits = int(page.bitspersample) if page.bitspersample else 8
@@ -217,7 +218,7 @@ class TiffVirtualStack(VirtualStack):
                 header = opener.read_header(own_tif, own_tif.pages[0])
                 self._imagej_series = opener._imagej_stack_series(own_tif, header)
                 if self._imagej_series is not None:
-                    total_pages = self._imagej_series.shape[0]
+                    total_pages = opener._imagej_series_n_planes(self._imagej_series, own_tif.pages[0])
                     page_indices = None
                     n_images = total_pages
         except Exception:
@@ -365,7 +366,8 @@ class TiffVirtualStack(VirtualStack):
                 page = tf.pages[0]
             else:
                 page = self._pages[page_idx] if self._pages is not None else tf.pages[page_idx]
-            comp = int(page.compression)
+            kf = getattr(page, "keyframe", page)
+            comp = int(kf.compression)
             phys_idx = getattr(page, "index", page_idx)
             opener.refuse_compression(comp, phys_idx + 1)
             try:
@@ -388,7 +390,7 @@ class TiffVirtualStack(VirtualStack):
 
             if self._samples_per_page > 1:
                 # Series may contain lightweight TiffFrames sharing the keyframe's tags.
-                raw = raw[sample] if page.keyframe.planarconfig == 2 else raw[..., sample]
+                raw = raw[sample] if kf.planarconfig == 2 else raw[..., sample]
             target_type = self.image_type_tag
             plane_arr = _coerce_page_to_plane_array(raw, target_type, self.height, self.width)
             if plane_arr.shape != (self.height, self.width):
@@ -1672,9 +1674,16 @@ def open_virtual_tiff(
                 page_indices=page_indices,
             )
             stack.set_bit_depth(BIT_DEPTH[image_type])
-            n_c *= stack._samples_per_page
             if stack._imagej_series is not None:
-                n_z = stack._imagej_series.shape[0]
+                n_planes = opener._imagej_series_n_planes(stack._imagej_series, tf.pages[0])
+                n_c, n_z, n_t, ij_page_indices = _series_page_layout(stack._imagej_series, n_planes)
+                if ij_page_indices != list(range(n_planes)):
+                    stack._page_indices = [
+                        pg * stack._samples_per_page + sample
+                        for pg in ij_page_indices
+                        for sample in range(stack._samples_per_page)
+                    ]
+            n_c *= stack._samples_per_page
             stack._dims = (n_t, n_z, n_c)
             luts = [grayscale() for _ in range(max(1, n_c))]
             if palette is not None and image_type != COLOR_RGB:
@@ -1756,8 +1765,19 @@ def open_virtual_tiff(
             if isinstance(description, str) and "<" in description:
                 ome_xml = description
         elements = readers._ome_tiff_elements(ome_xml)
-        ifds = readers._ome_tiff_ifds(elements[2], n_pages) if elements is not None else None
+        ifds = (
+            readers._ome_tiff_ifds(
+                elements[2],
+                n_pages,
+                packed_rgb=readers._ome_pixels_packed_rgb(tf, elements[2]),
+                root_uuid=elements[0].get("UUID"),
+                file_name=resolved.name,
+            )
+            if elements is not None
+            else None
+        )
         first_page = pages[int(ifds.flat[0])] if ifds is not None else pages[0]
+        first_page = getattr(first_page, "keyframe", first_page)
         header = opener.read_header(tf, first_page)
         width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
 

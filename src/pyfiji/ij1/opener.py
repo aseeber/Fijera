@@ -130,6 +130,7 @@ sits above the `II` test (`Opener.java:1331-1345`). Read the bytes, not the labe
 from __future__ import annotations
 
 import io
+import math
 import os
 import pathlib
 import struct
@@ -972,18 +973,28 @@ def get_tiff_info(directory, name):
 # --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
+def _imagej_series_n_planes(series, page) -> int:
+    """Return total 2-D planes described by a single-IFD ImageJ series, or 0."""
+    page_ndim = len(page.shape)
+    if series.ndim <= page_ndim or series.shape[-page_ndim:] != page.shape:
+        return 0
+    return math.prod(int(d) for d in series.shape[:-page_ndim])
+
+
 def _imagej_stack_series(tf, header):
     """Resolve a single ImageJ IFD whose raw data contains multiple planes."""
-    n_images = _n_images(header, _compression_of(tf.pages[0]))
+    page = tf.pages[0]
+    n_images = _n_images(header, _compression_of(page))
     if n_images > 1 and tf.series:
         series = tf.series[0]
-        if series.ndim >= 3 and series.shape[0] == n_images:
+        if _imagej_series_n_planes(series, page) == n_images:
             return series
     return None
 
 
 def _imagej_plane(tf, page, series, index):
     """Read one raw ImageJ plane when the series describes consecutive page-sized slabs."""
+    n_planes = _imagej_series_n_planes(series, page)
     if (
         int(page.compression) == TIFF_NONE
         and not page.is_tiled
@@ -994,17 +1005,17 @@ def _imagej_plane(tf, page, series, index):
         and series.kind == "imagej"
         and series.transform is None
         and series.dtype == page.dtype
-        and series.shape[1:] == page.shape
+        and n_planes > 0
         and len(page.dataoffsets) == 1
         and page.databytecounts == (page.nbytes,)
         and series.dataoffset == page.dataoffsets[0] > 0
-        and series.dataoffset + series.shape[0] * page.nbytes <= tf.filehandle.size
+        and series.dataoffset + n_planes * page.nbytes <= tf.filehandle.size
     ):
         # FileHandle.read_array reads into a writable array and swaps to native order.
         dtype = page.dtype.newbyteorder(tf.byteorder)
         tf.filehandle.seek(series.dataoffset + int(index) * page.nbytes)
         return tf.filehandle.read_array(dtype, page.size).reshape(page.shape)
-    return series.asarray()[index].copy()
+    return series.asarray().reshape((n_planes, *page.shape))[int(index)].copy()
 
 
 def read_tiff_planes(source, silent_mode=False, slice_index=None):
@@ -1096,7 +1107,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 if not multiple:
                     series = _imagej_stack_series(tf, header)
             if series is not None:
-                n_images = series.shape[0]
+                n_images = _imagej_series_n_planes(series, pages[0])
                 if slice_index < 1 or slice_index > n_images:     # :968-969
                     raise ValueError(f"N out of 1-{n_images} range")
                 comp = int(pages[0].compression)
@@ -1138,14 +1149,15 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         if n == 1 and header.created_by_imagej:
             series = _imagej_stack_series(tf, header)
             if series is not None:
+                n_images = _imagej_series_n_planes(series, pages[0])
                 if not silent_mode:
-                    IJ.show_status(f"Reading: 1/{series.shape[0]}")
+                    IJ.show_status(f"Reading: 1/{n_images}")
                 if IJ.escape_pressed():
                     IJ.beep()
                     IJ.show_progress(1.0)
                     return None
                 refuse_compression(int(pages[0].compression), 1)
-                planes = list(series.asarray())
+                planes = list(series.asarray().reshape((n_images, *pages[0].shape)))
                 IJ.show_progress(1.0)
                 return planes, header
         if (
