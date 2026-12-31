@@ -15,8 +15,11 @@ a tuple of capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`
 - **GIL-free compute loops:** releases the GIL (`Py_BEGIN_ALLOW_THREADS` /
   `Py_END_ALLOW_THREADS`) around all inner compute loops.
 - **Automatic fallback & parity toggle:** Fijera automatically uses compatible kernels
-  from the legacy `0.1.0` package (native API v1) and falls back to pure Python when a
-  kernel is unavailable, requires a newer native API, or `FIJERA_NO_ACCEL=1` is set.
+  from the legacy `0.1.0` package (native API v1) and falls back when a kernel is
+  unavailable or requires a newer native API. `FIJERA_NO_ACCEL=1` disables the
+  `fijera-accel` C11 kernels. SciPy fast paths, including `scipy.ndimage` median
+  filtering and Layer-B operations, still run when SciPy is installed and the
+  operation supports them.
 - **Macro JIT:** Fijera automatically compiles eligible macro code independently of
   the native wheel. Set `FIJERA_NO_MACRO_JIT=1` to use normal macro interpretation.
   Run `fijera --info --json` for the `"acceleration"` diagnostics.
@@ -45,7 +48,7 @@ a tuple of capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`
 uv pip install --no-deps packages/fijera-accel
 ```
 
-Disable native acceleration at runtime (for differential parity testing):
+Disable the wheel's C11 kernels at runtime for differential parity testing.
 
 ```bash
 FIJERA_NO_ACCEL=1 pytest tests/test_fijera_accel.py

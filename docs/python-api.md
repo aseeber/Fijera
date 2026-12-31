@@ -98,6 +98,12 @@ shows a complete OME-TIFF round trip using the base install.
 
 Open large multi-page TIFF and OME-TIFF stacks lazily with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale `.ome.zarr` pyramids with `save_ome_zarr`. Fijera includes a built-in pure-Python OME-Zarr reader and writer in the base install (no `fijera[formats]` needed). It writes OME-NGFF v0.4 (`zarr_format=2`, the default) or OME-NGFF v0.5 (`zarr_format=3`, which preserves `dimension_names` and explicit chunking/codecs), and rolls back a staged write on failure. CI also exercises the optional `zarr>=2.16,<3` and `zarr>=3,<4` packages. The `fijera._alias` compatibility imports are order-independent, and `fijera --doctor` reports native OME-Zarr support.
 
+Fijera tries the built-in reader first for local and HTTP(S) OME-Zarr stores,
+including support for OME-NGFF v0.5 `sharding_indexed` and `crc32c`. Some codecs,
+such as Zstd, may need an optional backend. The fallback for remote stores that
+need extra codecs uses `zarr` and `fsspec`. The same packages handle cloud URLs
+such as `s3://` and `gs://` with the corresponding `s3fs` or `gcsfs` driver.
+
 ```python
 from fijera import api
 
@@ -135,7 +141,7 @@ Opening the stack may warm plane 1. Each later cache miss decodes one plane on d
 `python benchmarks/api_bench.py --scaling` observed two decodes at each of 8, 64 and
 256 planes, one at open and one for the uncached request.
 
-For eager loading across TIFF, OME-TIFF, `.lsm`, `.svs`, `.qptiff`, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, optional `h5py` formats (`.ims`, `.h5` via `pip install "fijera[science]"`), or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`; local `.ome.zarr` is built in, including OME-NGFF v0.5 `sharding_indexed` and `crc32c`. Some codecs, such as Zstd, may need an optional backend. Remote URLs require `zarr`, `fsspec`, and the relevant cloud driver), call `api.open_image(path)` with `virtual=False` (the default). Use `api.list_scenes(path)` to inspect multi-scene/multi-position containers via header-only reads and pass `scene=` or `position=` to `open_image(...)`. Use `api.open_ome_zarr_plate(...)` / `api.save_ome_zarr_plate(...)` for HCS plates, and `virtual=True` on `.ome.zarr` stores for chunk-LRU `ZarrVirtualStack` access. Multiscale OME-Zarr stores, pyramidal `.svs`/`.qptiff`/TIFF files, and Imaris `.ims` files can be opened at any pyramid level directly via `api.open_image(path, level=1)`.
+For eager loading across TIFF, OME-TIFF, OME-Zarr, `.lsm`, `.svs`, `.qptiff`, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, optional `h5py` formats (`.ims`, `.h5` via `pip install "fijera[science]"`), or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`), call `api.open_image(path)` with `virtual=False` (the default). Use `api.list_scenes(path)` to inspect multi-scene/multi-position containers via header-only reads and pass `scene=` or `position=` to `open_image(...)`. Use `api.open_ome_zarr_plate(...)` / `api.save_ome_zarr_plate(...)` for HCS plates, and `virtual=True` on `.ome.zarr` stores for chunk-LRU `ZarrVirtualStack` access. Multiscale OME-Zarr stores, pyramidal `.svs`/`.qptiff`/TIFF files, and Imaris `.ims` files can be opened at any pyramid level directly via `api.open_image(path, level=1)`.
 
 ### Hyperstacks, Channel Display, ROI Quantification, Line Profiles & Montages
 
