@@ -2538,7 +2538,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1164 -> 1165 (batch 2026-12-17, next-82-85 Waves 82-85): +1 built (`ContrastEnhancer._reset_masked` flips `refuses -> built` after `plugin_filter_runner._reset_outside_mask` retired its `NotTranscribed` branch in `w82-5`; `1165/1800/10` over `2975`).
     # 1165 -> 1217 (batch/tiers-1-3): +52 built (`M1C` deleted `ext/scripting.py` duplicate `Shim*` classes whose `by-name` collisions had widened B38 by 52 methods `1213/1744 -> 1161/1796`, restoring those 52 methods `refuses -> built`; `1217/1749/10` over `2976` methods).
     # 1217 -> 1218 (batch/wave2-improvements, Track 3): +1 built (`RoiManager._get_hex` added in `ij1/roi_manager.py`; `0` removed, `0` changed; `1218/1753/10` over `2981` methods).
-    assert census["built"] == 1218, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 1218 -> 1219 (batch/fq26-wave1, fq26-w1-4): +1 built (`CurveFitter._can_use_compiled_equation` added in `ij1/curve_fitter.py` for R3-12 stale-program guard; `0` removed, `0` changed; `1219/1753/10` over `2982` methods).
+    assert census["built"] == 1219, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
