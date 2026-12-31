@@ -3295,6 +3295,14 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
     table = pgm.table
     pos = loop_pc
 
+    def symbol(addr: int):
+        # A cleared slot must fail at the scalar get_token(), after any earlier
+        # statements have run. Parsing can dereference it before the signature check.
+        sym = table[addr]
+        if sym is None:
+            raise _JitBailout
+        return sym
+
     def peek() -> int:
         return code[pos] & _TOK_MASK
 
@@ -3363,7 +3371,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
         addr = raw >> _TOK_SHIFT
         if tok == _NUMBER:
             pos += 1
-            return ("num", float(table[addr].value))
+            return ("num", float(symbol(addr).value))
         if tok == mc.PI:
             pos += 1
             return ("num", math.pi)
@@ -3423,7 +3431,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
                 pos += 1
                 if peek() != _WORD:
                     raise _JitBailout
-                if table[code[pos] >> _TOK_SHIFT].str != "length":
+                if symbol(code[pos] >> _TOK_SHIFT).str != "length":
                     raise _JitBailout
                 pos += 1
                 if peek() in (_LPAREN, _PLUS_PLUS, _MINUS_MINUS):
@@ -3436,7 +3444,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             return ("var", addr)
         if tok == _NUMERIC_FUNCTION:
             fpc = pos
-            ftype = table[addr].type
+            ftype = symbol(addr).type
             pos += 1
             if ftype in _JIT_FUNC1_IDS:
                 expect(_LPAREN)
@@ -3476,7 +3484,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
                 expect(_DOT)
                 if peek() not in (_WORD, _NUMERIC_FUNCTION):
                     raise _JitBailout
-                mname = table[code[pos] >> _TOK_SHIFT].str
+                mname = symbol(code[pos] >> _TOK_SHIFT).str
                 pos += 1
                 if mname in _JIT_MATH1_NAMES:
                     expect(_LPAREN)
@@ -3610,7 +3618,8 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
                 break
         expect(_RPAREN)
         body = parse_statement()
-        return ("for", tuple(inits), cond, cond_pc, tuple(incs), body)
+        # do_for checks the condition at cond_pc but polls Escape at the closing ')'.
+        return ("for", tuple(inits), cond, cond_pc, tuple(incs), body, scan)
 
     def parse_while():
         nonlocal pos
@@ -3739,7 +3748,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             return ("var", tuple(items))
         if tok == _PREDEFINED_FUNCTION:
             fpc = pos
-            ftype = table[code[pos] >> _TOK_SHIFT].type
+            ftype = symbol(code[pos] >> _TOK_SHIFT).type
             if ftype not in (mc.SET_PIXEL, mc.PUT_PIXEL):
                 raise _JitBailout
             pos += 1
@@ -3950,7 +3959,7 @@ def _jit_analyze(ast, end_pc: int) -> _CompiledLoopPlan | None:
                 defs.clear()
                 defs.update(d_then & d_else)
         elif tag == "for":
-            _, inits, cond, _, incs, body = node
+            _, inits, cond, _, incs, body, _ = node
             for init in inits:
                 walk_expr(init, defs)
             if cond is not None:
@@ -4545,6 +4554,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
         inits,
         cond,
         cond_pc: int,
+        header_end_pc: int,
         incs,
         body,
         int_vars: set[int],
@@ -4583,7 +4593,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
                     emit(indent + 1, f"if not {cc}:")
                     emit(indent + 2, "break")
-            emit_loop_tick(indent + 1, cond_pc)
+            emit_loop_tick(indent + 1, header_end_pc)
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
         else:
             if cond is None:
@@ -4601,7 +4611,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
             else:
                 cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
                 emit(indent, f"while {cc}:")
-            emit_loop_tick(indent + 1, cond_pc)
+            emit_loop_tick(indent + 1, header_end_pc)
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
             for inc in incs:
                 emit_assign_expr_stmt(indent + 1, inc, int_vars, row_map, in_bounds_px)
@@ -4835,7 +4845,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                 wb = new_tmp("_wb")
                 emit(indent, f"{wb} = True")
             emit(indent, f"while {cc}:")
-            emit_loop_tick(indent + 1, cond_pc)
+            emit_loop_tick(indent + 1, cond_pc + 1)  # get_boolean has consumed ')'
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
             if recheck_on_break:
                 emit(indent, "else:")
@@ -4844,7 +4854,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                 emit(indent, f"if {wb}:")
                 emit(indent + 1, cc2)
         elif tag == "for":
-            _, inits, cond, cond_pc, incs, body = node
+            _, inits, cond, cond_pc, incs, body, header_end_pc = node
             canon = try_canonical_for(inits, cond, incs, body)
             if canon is not None:
                 iv, start_expr, cmp_op, lim_expr, step, has_brk, has_inner_loop = canon
@@ -4879,16 +4889,16 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     emit(indent + 1, f"{ei} = _ceil({rl}) - 1")
                     emit(indent + 1, f"if {si} > {ei}:")
                 emit_range_loop_body(
-                    indent + 2, iv, si, ei, step, body, has_brk, has_inner_loop, int_vars, row_map, cond_pc
+                    indent + 2, iv, si, ei, step, body, has_brk, has_inner_loop, int_vars, row_map, header_end_pc
                 )
                 emit(indent, "else:")
                 emit_general_for(
-                    indent + 1, inits, cond, cond_pc, incs, body,
+                    indent + 1, inits, cond, cond_pc, header_end_pc, incs, body,
                     int_vars, row_map, in_bounds_px, skip_init=True,
                 )
             else:
                 emit_general_for(
-                    indent, inits, cond, cond_pc, incs, body,
+                    indent, inits, cond, cond_pc, header_end_pc, incs, body,
                     int_vars, row_map, in_bounds_px, skip_init=False,
                 )
         if nested_loop:
@@ -4930,6 +4940,8 @@ def _try_run_jit_loop(interp: Interpreter, loop_pc: int, is_for: bool) -> bool:
     Returns `True` if the loop ran via JIT (leaving `interp` state identical to the standard
     interpreter), or `False` to fall back cleanly before executing iteration 0.
     """
+    if interp.checkingType:
+        return False
     pgm = interp.pgm
     if pgm is None or interp.prefixValue != 0:
         return False

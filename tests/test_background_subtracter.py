@@ -611,14 +611,19 @@ def test_roll_ball_allocates_only_one_image_sized_grid():
 
     ball = bs.RollingBall(2)
     pixels = np.zeros(1024 * 1024, dtype=np.float32)
-    tracemalloc.start()
+    owned = not tracemalloc.is_tracing()
+    if owned:
+        tracemalloc.start()
     try:
+        baseline, _ = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
         bs.roll_ball(ball, pixels, 1024, 1024)
         _, peak = tracemalloc.get_traced_memory()
     finally:
-        tracemalloc.stop()
+        if owned:
+            tracemalloc.stop()
     # Allow the expanded centre grid and strips, but no second full plane.
-    assert peak < 2 * pixels.nbytes
+    assert peak - baseline < 2 * pixels.nbytes
 
 
 def test_large_presmooth_matches_rows_then_columns_bit_for_bit():

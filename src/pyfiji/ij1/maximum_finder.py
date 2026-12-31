@@ -816,7 +816,7 @@ class MaximumFinder:
             maximum_possible = False
 
         if threshold != NO_THRESHOLD:                                    # `:510-511`
-            threshold -= (float(global_max) - float(global_min)) * 1e-6
+            threshold = float(threshold) - float(global_range) * 1e-6
         exclude_edges_now = exclude_on_edges and output_type != SEGMENTED  # `:513`
 
         true_heights = (_true_edm_heights(values, self.dir_offset, width, height)
@@ -907,7 +907,8 @@ class MaximumFinder:
             if roi_x <= width - 1 < roi_x + roi_w:
                 is_max[:, width - 1 - roi_x] = False
         if threshold != NO_THRESHOLD:                                   # `:589`
-            is_max &= ~(v < threshold)
+            # Java promotes the float pixel to the double threshold's precision.
+            is_max &= ~np.less(v, threshold, signature=(np.float64, np.float64, np.bool_))
 
         y0, y1 = roi_y, roi_y + roi_h
         x0, x1 = roi_x, roi_x + roi_w
