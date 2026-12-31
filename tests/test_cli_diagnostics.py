@@ -498,6 +498,26 @@ def test_doctor_check_macro_files_and_text_format(tmp_path):
     assert str(one) in text
 
 
+@pytest.mark.parametrize("prog", ["fijera", "pyfiji"])
+def test_doctor_and_info_use_canonical_extra_names(tmp_path, capsys, monkeypatch, prog):
+    from pyfiji.ext import doctor
+
+    monkeypatch.setattr(doctor, "_backend_available", lambda ext, module: False)
+    macro = tmp_path / "vendor.ijm"
+    macro.write_text('open("cell.nd2");\n', encoding="utf-8")
+    assert entry.main(["--no-prefs", "--doctor", str(macro)], prog=prog) == 0
+    text = capsys.readouterr().out
+    assert f"{prog} --doctor:" in text
+    assert 'pip install "fijera[formats]"' in text
+    assert "pyfiji[formats]" not in text
+
+    assert entry.main(["--no-prefs", "--info"], prog=prog) == 0
+    text = capsys.readouterr().out
+    assert "Optional formats (fijera[formats]):" in text
+    assert "Optional packages (fijera[science] / fijera[fast]):" in text
+    assert "pyfiji[" not in text
+
+
 def test_doctor_cli_json_in_process(tmp_path, capsys):
     macro = tmp_path / "clean.ijm"
     macro.write_text(CLEAN_MACRO, encoding="utf-8")

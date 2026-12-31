@@ -2,15 +2,18 @@
 
     python packaging/release_check.py
     python packaging/release_check.py --wheel dist/fijera-0.7.0-py3-none-any.whl
+    python packaging/release_check.py --sdist dist/fijera-0.7.0.tar.gz
+    python packaging/release_check.py --accel-wheel PATH
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder
 packaging prerequisites, display-free public imports, headless CLI smoke checks,
-and (when supplied) a built wheel and/or one-folder distribution bundle.
+and any supplied wheel, sdist, or one-folder distribution bundle.
 """
 from __future__ import annotations
 
 import argparse
+import email.parser
 import importlib.util
 import json
 import os
@@ -18,6 +21,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import zipfile
 from typing import Any
 
 try:
@@ -28,6 +32,7 @@ except ImportError:  # Python 3.10
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "src"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+ACCEL_PYPROJECT_PATH = REPO_ROOT / "packages" / "fijera-accel" / "pyproject.toml"
 CITATION_PATH = REPO_ROOT / "CITATION.cff"
 CONDA_META_PATH = REPO_ROOT / "packaging" / "conda-recipe" / "meta.yaml"
 NEXTFLOW_CONFIG_PATH = REPO_ROOT / "examples" / "hpc" / "nextflow.config"
@@ -510,6 +515,60 @@ def _is_size(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def verify_accel_wheel(wheel_path: pathlib.Path) -> list[str]:
+    """Verify a built native accelerator wheel against the companion project."""
+    wheel = pathlib.Path(wheel_path)
+    if not wheel.is_file():
+        return [f"missing accelerator wheel file: {wheel}"]
+
+    project = tomllib.loads(ACCEL_PYPROJECT_PATH.read_text(encoding="utf-8"))["project"]
+    errors: list[str] = []
+    try:
+        with zipfile.ZipFile(wheel) as archive:
+            files = {item.filename: item for item in archive.infolist() if not item.is_dir()}
+            if "fijera_accel/__init__.py" not in files:
+                errors.append("accelerator wheel missing fijera_accel/__init__.py")
+            if not any(
+                re.fullmatch(r"fijera_accel/_kernels(?:\.[^/]+)?\.(so|pyd)", name)
+                and item.file_size > 0
+                for name, item in files.items()
+            ):
+                errors.append("accelerator wheel missing compiled fijera_accel/_kernels extension")
+            for name in sorted(files):
+                if pathlib.PurePosixPath(name).suffix.lower() in {".c", ".h"}:
+                    errors.append(f"accelerator wheel contains source file: {name}")
+
+            metadata_entries = [name for name in files if name.endswith(".dist-info/METADATA")]
+            if len(metadata_entries) != 1:
+                errors.append("accelerator wheel must contain exactly one *.dist-info/METADATA")
+                return errors
+
+            (metadata,) = metadata_entries
+            headers = email.parser.BytesParser().parsebytes(
+                archive.read(metadata), headersonly=True
+            )
+            for header, expected in (
+                ("Name", project["name"]),
+                ("Version", project["version"]),
+                ("License-Expression", project["license"]),
+            ):
+                if headers.get(header) != expected:
+                    errors.append(
+                        f"{metadata} {header}={headers.get(header)!r}, expected {expected!r}"
+                    )
+            dist_info = metadata.removesuffix("METADATA")
+            for license_file in project["license-files"]:
+                if license_file not in (headers.get_all("License-File") or []):
+                    errors.append(f"{metadata} missing License-File: {license_file}")
+                bundled = f"{dist_info}licenses/{license_file}"
+                if bundled not in files or files[bundled].file_size == 0:
+                    errors.append(f"accelerator wheel missing license file: {bundled}")
+    except (zipfile.BadZipFile, OSError) as exc:
+        return [f"invalid accelerator wheel zip archive {wheel}: {exc}"]
+
+    return errors
+
+
 def validate_info_payload(payload: object, expected_version: str) -> list[str]:
     """Validate the ``--info --json`` payload; return a list of problems (empty when valid)."""
     if not isinstance(payload, dict):
@@ -545,6 +604,26 @@ def validate_info_payload(payload: object, expected_version: str) -> list[str]:
                 errors.append(
                     f"--info crash_log.{key} is not a non-negative int: {crash.get(key)!r}"
                 )
+
+    acceleration = payload.get("acceleration")
+    if not isinstance(acceleration, dict):
+        errors.append(f"--info acceleration is not an object: {acceleration!r}")
+    else:
+        for key in (
+            "native_installed",
+            "native_compatible",
+            "native_disabled_by_env",
+            "native_enabled",
+            "macro_jit_disabled_by_env",
+            "macro_jit_enabled",
+        ):
+            if not isinstance(acceleration.get(key), bool):
+                errors.append(f"--info acceleration.{key} is not a bool: {acceleration.get(key)!r}")
+        for key, is_valid in (("native_version", _is_nonempty_str), ("native_api_version", _is_size)):
+            if key not in acceleration or (
+                acceleration[key] is not None and not is_valid(acceleration[key])
+            ):
+                errors.append(f"--info acceleration.{key} invalid: {acceleration.get(key)!r}")
     return errors
 
 
@@ -652,6 +731,8 @@ def check_cli_smoke(expected_version: str) -> list[str]:
 def run_release_checks(
     *,
     wheel_path: pathlib.Path | None = None,
+    sdist_path: pathlib.Path | None = None,
+    accel_wheel_path: pathlib.Path | None = None,
     dist_path: pathlib.Path | None = None,
 ) -> tuple[list[tuple[str, bool, str]], list[str]]:
     """Run all release checks and return ``(summary_rows, all_errors)``."""
@@ -717,6 +798,14 @@ def run_release_checks(
         )
         _record("wheel", wheel_errs, f"{wheel_path} verified")
 
+    if sdist_path is not None:
+        _record("sdist", build_onefolder.verify_sdist(sdist_path), f"{sdist_path} verified")
+
+    if accel_wheel_path is not None:
+        _record(
+            "accelerator wheel", verify_accel_wheel(accel_wheel_path), f"{accel_wheel_path} verified"
+        )
+
     if dist_path is not None:
         dist_errs = list(build_onefolder.verify_bundle(dist_path))
         dist_errs += build_onefolder.find_missing_dependency_licenses(
@@ -738,6 +827,16 @@ def main(argv: list[str] | None = None) -> int:
         help="optional path to a built .whl file to verify",
     )
     parser.add_argument(
+        "--sdist",
+        type=pathlib.Path,
+        help="optional path to a built .tar.gz source distribution to verify",
+    )
+    parser.add_argument(
+        "--accel-wheel",
+        type=pathlib.Path,
+        help="optional path to a built fijera-accel wheel to verify",
+    )
+    parser.add_argument(
         "--dist",
         type=pathlib.Path,
         default=None,
@@ -747,6 +846,8 @@ def main(argv: list[str] | None = None) -> int:
 
     summary, all_errors = run_release_checks(
         wheel_path=args.wheel,
+        sdist_path=args.sdist,
+        accel_wheel_path=args.accel_wheel,
         dist_path=args.dist,
     )
 

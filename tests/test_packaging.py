@@ -18,6 +18,14 @@ except ImportError:  # Python 3.10
     import tomli as tomllib
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+WHEEL_REQUIREMENTS = (
+    "numpy>=1.24",
+    "tifffile>=2023.7.10",
+    "Pillow>=10",
+    "simplejpeg>=1.9",
+    "imagecodecs>=2024.12.30; extra == 'codecs'",
+    "PySide6-Essentials>=6.5; (sys_platform != 'linux' or python_version >= '3.11') and extra == 'gui'",
+)
 
 
 def _load_pyproject() -> dict:
@@ -63,6 +71,7 @@ def _make_synthetic_wheel(
     omit: set[str] | None = None,
     name: str = "fijera",
     entry_points: str | None = None,
+    requirements: tuple[str, ...] = WHEEL_REQUIREMENTS,
 ) -> pathlib.Path:
     omit_set = omit or set()
     if entry_points is None:
@@ -84,14 +93,35 @@ def _make_synthetic_wheel(
         "pyfiji/CITATION.cff": 'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n',
         "pyfiji/ext/napari.yaml": "name: fijera\n",
         "ij/__init__.py": "",
+        "fijera/py.typed": "",
+        "pyfiji/py.typed": "",
+        "ij/py.typed": "",
+        "pyfiji/ij1/IJ_Props.txt": "data\n",
+        "pyfiji/ij1/dicom_dictionary.txt": "data\n",
+        "pyfiji/ij1/font_advances.txt": "data\n",
+        "pyfiji/ij1/glyph_ink.txt": "data\n",
+        "pyfiji/ij1/glyph_pixels.txt": "data\n",
+        "pyfiji/ij1/glyph_pixels_grey.txt": "data\n",
+        "pyfiji/ij1/glyph_rotated_grey.txt": "data\n",
+        "pyfiji/ij1/glyph_serif.txt": "data\n",
+        "pyfiji/ij1/text_blend.txt": "data\n",
         "pyfiji/licenses/NOTICE.md": "notices\n",
         "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
         "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
         "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
         f"fijera-{version}.dist-info/METADATA": (
             f"Metadata-Version: 2.3\nName: {name}\nVersion: {version}\n"
+            "Requires-Python: >=3.10\n"
+            "Provides-Extra: gui\n"
             "Provides-Extra: codecs\n"
-            "Requires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n"
+            "Provides-Extra: fast\n"
+            "Provides-Extra: science\n"
+            "Provides-Extra: formats\n"
+            "Provides-Extra: all\n"
+            "Provides-Extra: dev\n"
+            "Provides-Extra: docs\n"
+            "Provides-Extra: packaging\n"
+            + "".join(f"Requires-Dist: {requirement}\n" for requirement in requirements)
         ),
         f"fijera-{version}.dist-info/entry_points.txt": entry_points,
         f"fijera-{version}.dist-info/licenses/LICENSE": "MIT License\n",
@@ -225,7 +255,12 @@ def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
     mod = _load_build_onefolder()
     assert mod.verify_wheel(_make_synthetic_wheel(tmp_path / "ok.whl"), expected_version="0.7.0") == []
 
-    for entry in ("fijera/_alias.py", "pyfiji/__main__.py", "pyfiji/api.py"):
+    for entry in (
+        "fijera/_alias.py", "pyfiji/__main__.py", "pyfiji/api.py",
+        "fijera/py.typed", "pyfiji/py.typed", "ij/py.typed",
+        "pyfiji/ij1/IJ_Props.txt", "pyfiji/ij1/dicom_dictionary.txt",
+        "pyfiji/ij1/font_advances.txt",
+    ):
         whl = _make_synthetic_wheel(
             tmp_path / f"no_{entry.replace('/', '_')}.whl", omit={entry}
         )
@@ -271,6 +306,42 @@ def test_verify_wheel_synthetic_negative_cases(tmp_path: pathlib.Path) -> None:
     with zipfile.ZipFile(legacy, "a") as zf:
         zf.writestr("fijera-0.7.0.dist-info/LICENSE", "MIT License\n")
     assert mod.verify_wheel(legacy, expected_version="0.7.0") == []
+
+
+@pytest.mark.parametrize(
+    ("old_requirement", "replacement", "expected"),
+    [
+        (
+            "numpy>=1.24",
+            "numpy>=1.24; extra == 'fast'",
+            "missing unconditional Requires-Dist: numpy",
+        ),
+        (
+            WHEEL_REQUIREMENTS[-1],
+            "PySide6-Essentials>=6.5",
+            "has non-extra Requires-Dist: PySide6-Essentials>=6.5",
+        ),
+        (
+            WHEEL_REQUIREMENTS[-1],
+            "PySide6>=6.5; sys_platform == 'linux'",
+            "has non-extra Requires-Dist: PySide6>=6.5",
+        ),
+        (
+            WHEEL_REQUIREMENTS[-1],
+            "PySide6-Essentials>=6.5; extra == 'gui' or python_version >= '3.10'",
+            "has non-extra Requires-Dist: PySide6-Essentials>=6.5",
+        ),
+    ],
+)
+def test_verify_wheel_requires_headless_dependency_metadata(
+    tmp_path: pathlib.Path, old_requirement: str, replacement: str, expected: str
+) -> None:
+    requirements = tuple(
+        replacement if req == old_requirement else req for req in WHEEL_REQUIREMENTS
+    )
+    wheel = _make_synthetic_wheel(tmp_path / "dependencies.whl", requirements=requirements)
+    (error,) = _load_build_onefolder().verify_wheel(wheel, expected_version="0.7.0")
+    assert expected in error
 
 
 def test_release_check_default_contract_and_isolated_probe(tmp_path: pathlib.Path) -> None:

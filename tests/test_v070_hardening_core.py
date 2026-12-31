@@ -78,14 +78,40 @@ def _make_wheel(
         "pyfiji/CITATION.cff": 'cff-version: 1.2.0\ntitle: "Fijera"\nversion: "0.7.0"\n',
         "pyfiji/ext/napari.yaml": "name: fijera\n",
         "ij/__init__.py": "",
+        "fijera/py.typed": "",
+        "pyfiji/py.typed": "",
+        "ij/py.typed": "",
+        "pyfiji/ij1/IJ_Props.txt": "data\n",
+        "pyfiji/ij1/dicom_dictionary.txt": "data\n",
+        "pyfiji/ij1/font_advances.txt": "data\n",
+        "pyfiji/ij1/glyph_ink.txt": "data\n",
+        "pyfiji/ij1/glyph_pixels.txt": "data\n",
+        "pyfiji/ij1/glyph_pixels_grey.txt": "data\n",
+        "pyfiji/ij1/glyph_rotated_grey.txt": "data\n",
+        "pyfiji/ij1/glyph_serif.txt": "data\n",
+        "pyfiji/ij1/text_blend.txt": "data\n",
         "pyfiji/licenses/NOTICE.md": "notices\n",
         "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
         "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
         "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
         f"fijera-{version}.dist-info/METADATA": (
             f"Metadata-Version: 2.3\nName: fijera\nVersion: {version}\n"
+            "Requires-Python: >=3.10\n"
+            "Provides-Extra: gui\n"
             "Provides-Extra: codecs\n"
+            "Provides-Extra: fast\n"
+            "Provides-Extra: science\n"
+            "Provides-Extra: formats\n"
+            "Provides-Extra: all\n"
+            "Provides-Extra: dev\n"
+            "Provides-Extra: docs\n"
+            "Provides-Extra: packaging\n"
+            "Requires-Dist: numpy>=1.24\n"
+            "Requires-Dist: tifffile>=2023.7.10\n"
+            "Requires-Dist: Pillow>=10\n"
+            "Requires-Dist: simplejpeg>=1.9\n"
             "Requires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n"
+            "Requires-Dist: PySide6-Essentials>=6.5; extra == 'gui'\n"
         ),
         f"fijera-{version}.dist-info/entry_points.txt": entry_points,
         f"fijera-{version}.dist-info/licenses/LICENSE": "MIT License\n",

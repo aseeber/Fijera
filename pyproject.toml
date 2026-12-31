@@ -191,12 +191,14 @@ force-include = { "licenses" = "pyfiji/licenses", "CITATION.cff" = "pyfiji/CITAT
 # a git checkout rather than the lean sdist.
 exclude = [
     "docs/wayfinder/**/*.png",
+    "packages",
     "paper",
     "scripts",
+    "website",
     ".codex",
     "AGENTS.md",
     "hel1.tif",
-    "smFRETAnalyzer-1.0.0-SNAPSHOT.jar",
+    "smFRETAnalyzer*.jar",
     "build",
     ".scratch",
 ]

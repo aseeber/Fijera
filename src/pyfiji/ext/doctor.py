@@ -945,7 +945,7 @@ def format_doctor_text(report: dict[str, Any], *, prog: str = "fijera") -> str:
     else:
         lines.append(
             f'{prog} --doctor: see the hints above; optional readers come from '
-            f'pip install "{prog}[formats]"'
+            'pip install "fijera[formats]"'
         )
     return "\n".join(lines)
 
