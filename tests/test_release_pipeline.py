@@ -256,14 +256,18 @@ def test_github_release_notes_config_is_valid_yaml() -> None:
         assert isinstance(cats, list) and len(cats) >= 1
 
 
+def _workflow_errors(tmp_path, text):
+    path = tmp_path / "release.yml"
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return _load_release_check().check_release_workflow(path)
+
+
 def _assert_job_rejected(tmp_path, job, original, replacement, expected=""):
     text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     block = _job_block(text, job)
     assert original in block
     mutated = text.replace(block, block.replace(original, replacement, 1))
-    path = tmp_path / "release.yml"
-    path.write_text(mutated, encoding="utf-8", newline="\n")
-    errors = _load_release_check().check_release_workflow(path)
+    errors = _workflow_errors(tmp_path, mutated)
     assert any(f" {job}: " in error and expected in error for error in errors), errors
 
 
@@ -343,6 +347,85 @@ def test_release_check_rejects_skipping_wheel_tests_at_job_level(tmp_path):
         tmp_path, "build-accel-wheels", "    steps:",
         '    env:\n      CIBW_TEST_SKIP: "cp311-*"\n    steps:', "CIBW_TEST_SKIP cp311-*",
     )
+
+
+@pytest.mark.parametrize("key", ["CIBW_SKIP", "CIBW_TEST_SKIP"])
+@pytest.mark.parametrize(("selector", "excluded"), [
+    ('"cp{310,311}-*"', "cp311-*"),
+    ("'cp{310,311}-*'", "cp310-*"),
+    ('"cp{3{10,11}}-*"', "cp310-*"),
+    ('"pp* cp{3{08,09},313}-{win32,win_amd64}"', "cp313-win_amd64"),
+    ('"cp{308..312..2}-macosx_arm64"', "cp312-macosx_arm64"),
+])
+def test_release_check_expands_wheel_skip_patterns(tmp_path, key, selector, excluded):
+    _assert_job_rejected(
+        tmp_path, "build-accel-wheels", 'CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_*"',
+        f"{key}: {selector}", f"{key} {excluded} excludes required target",
+    )
+
+
+@pytest.mark.parametrize("key", ["CIBW_SKIP", "CIBW_TEST_SKIP"])
+def test_release_check_rejects_inherited_workflow_skip(tmp_path, key):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    # Let the workflow setting reach the builder even for keys it normally overrides.
+    text = re.sub(rf"(?m)^          {key}: .*\n", "", text)
+    errors = _workflow_errors(tmp_path, f'env:\n  {key}: "cp311-*"\n' + text)
+    assert any(f"build-accel-wheels: {key} cp311-* excludes required target" in e for e in errors), errors
+
+
+def test_release_check_uses_most_specific_wheel_env(tmp_path):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    text = 'env:\n  CIBW_TEST_SKIP: "cp310-*"\n  CIBW_SKIP: "cp311-*"\n' + text
+    text = text.replace(
+        "  build-accel-wheels:\n",
+        '  build-accel-wheels:\n    env:\n      CIBW_TEST_SKIP: ""\n      CIBW_SKIP: "cp312-*"\n',
+    )
+    assert _workflow_errors(tmp_path, text) == []
+
+
+def test_release_check_accepts_inherited_wheel_build_and_test_settings(tmp_path):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    text, count = re.subn(r"(?m)^          CIBW_(BUILD|TEST_COMMAND): .*(?:\n            .*)*", "", text)
+    assert count == 2
+    workflow_env = """\
+env:
+  CIBW_BUILD: "cp{3{10,11},312}-* cp313-*"
+  CIBW_TEST_COMMAND: python -I -m pytest
+  CIBW_TEST_SKIP: "cp{38,39}-{win_amd64,macosx_*}"
+  CIBW_ARCHS_MACOS: "arm64 x86_64"
+"""
+    assert _workflow_errors(tmp_path, workflow_env + text) == []
+
+
+def test_release_check_expands_wheel_build_patterns(tmp_path):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    original = "cp310-* cp311-* cp312-* cp313-*"
+    assert original in text
+    assert _workflow_errors(tmp_path, text.replace(original, "cp{310,311,312,313}-*")) == []
+    errors = _workflow_errors(tmp_path, text.replace(original, "cp{310,311}-* cp{311,313}-*"))
+    assert any("CIBW_BUILD missing cp312-*" in error for error in errors), errors
+
+
+@pytest.mark.parametrize("pattern", [
+    "cp{310,311-*", "cp310}-*", "cp{310}-*", "{" * 40 + "a,b" + "}" * 40,
+    "{a,b}" * 20, "cp{1..999999999}-*",
+])
+def test_release_check_rejects_invalid_or_excessive_braces(tmp_path, pattern):
+    _assert_job_rejected(
+        tmp_path, "build-accel-wheels", 'CIBW_SKIP: "', f'CIBW_SKIP: "{pattern} ', "CIBW_SKIP invalid selector",
+    )
+
+
+@pytest.mark.parametrize(("key", "archs"), [
+    ("CIBW_ARCHS", "auto32"),
+    ("CIBW_ARCHS_LINUX", "aarch64"),
+    ("CIBW_ARCHS_MACOS", "arm64"),
+    ("CIBW_ARCHS_WINDOWS", "x86"),
+])
+def test_release_check_rejects_inherited_archs_missing_required_wheels(tmp_path, key, archs):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    errors = _workflow_errors(tmp_path, f'env:\n  {key}: "{archs}"\n' + text)
+    assert any(f"build-accel-wheels: {key} " in error for error in errors), errors
 
 
 @pytest.mark.parametrize(("job", "original", "replacement"), [
