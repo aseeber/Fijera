@@ -304,34 +304,46 @@ def _solve_nnls_fista(
         return np.maximum(x_ols, 0.0)
 
     y_sub = y_mat[:, neg_mask]
-    rhs_sub = mixing_matrix.T @ y_sub
     n_sub = int(y_sub.shape[1])
 
     # Exact vectorized combinatorial active-set solver for full-rank small K (1..6).
     # Only needs 2^K - 2 proper non-empty subsets (full set is already known infeasible on y_sub).
     if 1 <= n_fluor <= 6 and float(eigs[0]) > 1e-12 * lip and n_iter >= 100:
         best_x = np.zeros((n_fluor, n_sub), dtype=np.float64)
-        best_score = np.zeros(n_sub, dtype=np.float64)
+        # Track the exact residual r = M x - y of the current best candidate.
+        best_r = -y_sub.copy()
         full_mask = (1 << n_fluor) - 1
         for mask in range(1, full_mask):
             idx = [k for k in range(n_fluor) if (mask >> k) & 1]
-            g_ss = gram[np.ix_(idx, idx)]
-            rhs_s = rhs_sub[idx, :]
-            x_s = np.linalg.solve(g_ss, rhs_s)
+            # Factor the active spectra directly. Forming their normal equations
+            # can lose a weak component before the residual comparison runs.
+            active = mixing_matrix[:, idx]
+            q, r = np.linalg.qr(active, mode="reduced")
+            x_s = np.linalg.solve(r, q.T @ y_sub)
             feas = np.all(x_s >= 0.0, axis=0)
             if not np.any(feas):
                 continue
-            score = np.sum(x_s * rhs_s, axis=0)
-            better = feas & (score > best_score)
+            # Compare ||r_cand||^2 - ||r_best||^2 = (M(x_cand - x_best))^T (r_cand + r_best)
+            # directly so neither a dominant matched signal nor a huge irreducible
+            # residual can wash out a real improvement.
+            residual = active @ x_s
+            residual -= y_sub
+            x_diff = -best_x
+            for row_i, k in enumerate(idx):
+                x_diff[k, :] += x_s[row_i, :]
+            delta_r = mixing_matrix @ x_diff
+            delta_sse = np.einsum("ij,ij->j", delta_r, residual + best_r)
+            better = feas & (delta_sse < 0.0)
             if np.any(better):
-                best_score[better] = score[better]
                 best_x[:, better] = 0.0
                 for row_i, k in enumerate(idx):
                     best_x[k, better] = x_s[row_i, better]
+                best_r[:, better] = residual[:, better]
         out = x_ols.copy()
         out[:, neg_mask] = best_x
         return out
 
+    rhs_sub = mixing_matrix.T @ y_sub
     x_cur = np.maximum(x_ols[:, neg_mask], 0.0)
     inv_lip = 1.0 / lip
     z_cur = x_cur.copy()

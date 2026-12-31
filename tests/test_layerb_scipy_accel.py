@@ -7,6 +7,7 @@ import subprocess
 import sys
 import types
 import warnings
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -92,8 +93,11 @@ def _make_simulated_ndimage() -> tuple[types.SimpleNamespace, list[str]]:
                         stack.append(nb)
         return out, next_lbl
 
-    def gaussian_filter(inp: np.ndarray, sigma=1.0, mode="reflect", truncate=4.0) -> np.ndarray:
-        calls.append(f"gaussian_filter:{mode}:{truncate}")
+    def gaussian_filter(
+        inp: np.ndarray, sigma=1.0, mode="reflect", truncate=4.0, *, radius=None
+    ) -> np.ndarray:
+        extent = f"truncate={truncate}" if radius is None else f"radius={radius}"
+        calls.append(f"gaussian_filter:{mode}:{extent}")
         arr = np.asarray(inp, dtype=np.float64)
         if np.isscalar(sigma):
             sigmas = (float(sigma),) * arr.ndim
@@ -104,7 +108,10 @@ def _make_simulated_ndimage() -> tuple[types.SimpleNamespace, list[str]]:
         for axis, s_val in enumerate(sigmas):
             if s_val <= 0.0:
                 continue
-            rad = int(float(truncate) * s_val + 0.5)
+            if radius is None:
+                rad = int(float(truncate) * s_val + 0.5)
+            else:
+                rad = radius if np.isscalar(radius) else radius[axis]
             if rad <= 0:
                 continue
             coords = np.arange(-rad, rad + 1, dtype=np.float64)
@@ -282,7 +289,7 @@ def test_morphology3d_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.
         assert len(calls) == calls_before_even  # even footprint falls back cleanly
         med_sp = morphology3d.median_filter_3d(grey, size=3)
 
-    assert "gaussian_filter:reflect:4.0" in calls
+    assert "gaussian_filter:reflect:truncate=4.0" in calls
     assert calls.count("grey_erosion:nearest") == 3
     assert calls.count("grey_dilation:nearest") == 3
     assert "median_filter:nearest" in calls
@@ -295,6 +302,56 @@ def test_morphology3d_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.
     assert di_g_sp.dtype == np.float32 and np.array_equal(di_g_sp, di_g_np)
     assert er_even_sp.dtype == np.float32 and np.array_equal(er_even_sp, er_even_np)
     assert med_sp.dtype == np.float32 and np.array_equal(med_sp, med_np)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "value"), [(np.float16, 2), (np.int64, 2**53 + 1), (np.uint64, 2**63 + 1)]
+)
+def test_morphology3d_preserves_dtypes_unsupported_by_ndimage(monkeypatch, dtype, value):
+    calls = _install_simulated_scipy(monkeypatch)
+    volume = np.full((3, 4, 5), value, dtype=dtype)
+    for op in (morphology3d.erode_3d, morphology3d.dilate_3d, morphology3d.median_filter_3d):
+        result = op(volume)
+        assert result.dtype == volume.dtype
+        np.testing.assert_array_equal(result, volume)
+    assert not calls
+
+
+def test_gaussian_radius_matches_numpy_for_fractional_sigmas(monkeypatch):
+    rng = np.random.default_rng(17)
+    image = rng.poisson(25.0, size=(48, 48)).astype(np.float64)
+    volume = rng.normal(size=(9, 9, 9))
+
+    def filtered():
+        return (
+            segmentation.segment_nuclei(image, sigma=0.87),
+            segmentation.segment_nuclei_3d(volume, sigma=0.8),
+            segmentation._gaussian_blur_3d(volume, (0.0, 0.8, 0.55)),
+            denoise.anscombe_denoise(image, method="gaussian", sigma_spatial=1.1),
+        )
+
+    real = filtered() if segmentation._scipy_ndimage() is not None else None
+    _block_scipy(monkeypatch)
+    expected = filtered()
+    calls = _install_simulated_scipy(monkeypatch)
+    simulated = filtered()
+    assert calls.count("gaussian_filter:mirror:radius=4") == 2
+    assert "gaussian_filter:mirror:radius=(4, 4, 4)" in calls
+    assert "gaussian_filter:mirror:radius=(0, 4, 3)" in calls
+    for actual in (simulated, real):
+        if actual is not None:
+            np.testing.assert_array_equal(actual[0], expected[0])
+            np.testing.assert_array_equal(actual[1], expected[1])
+            np.testing.assert_allclose(actual[2], expected[2], rtol=1e-12, atol=1e-12)
+            np.testing.assert_allclose(actual[3], expected[3], rtol=1e-12, atol=1e-12)
+
+    # Older SciPy lacks the radius keyword. Its rounded kernel must never run.
+    def legacy_gaussian_filter(inp, sigma, mode, truncate=4.0):
+        pytest.fail("used a Gaussian kernel with a rounded radius")
+
+    monkeypatch.setattr(sys.modules["scipy.ndimage"], "gaussian_filter", legacy_gaussian_filter)
+    for result, reference in zip(filtered(), expected, strict=True):
+        np.testing.assert_array_equal(result, reference)
 
 
 def test_segmentation_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.MonkeyPatch):
@@ -321,7 +378,7 @@ def test_segmentation_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.
         edt_all_true = segmentation._edt_2d(np.ones((8, 8), dtype=bool))
         blur_tiny = segmentation._gaussian_blur_2d(np.ones((2, 2), dtype=np.float64), 1.0)
 
-    assert "gaussian_filter:mirror:4.0" in calls
+    assert "gaussian_filter:mirror:radius=4" in calls
     assert "distance_transform_edt" in calls
     assert blur_sp.dtype == np.float64 and blur_sp.shape == img.shape
     np.testing.assert_allclose(blur_sp, blur_np, atol=1e-12, rtol=1e-12)
@@ -369,7 +426,7 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
         fused_sp, hmap_sp = denoise.extended_depth_of_field(stack, method="laplacian", window_size=5, smooth_height_sigma=1.0)
         imp_fused_sp, imp_hmap_sp = denoise.extended_depth_of_field(imp_stack, method="variance", window_size=3, smooth_height_sigma=1.0)
 
-    assert "gaussian_filter:mirror:3.0" in calls
+    assert "gaussian_filter:mirror:radius=5" in calls
     assert "uniform_filter:mirror" in calls
     assert sm_sp.dtype == np.float64 and sm_sp.shape == plane.shape
     np.testing.assert_allclose(sm_sp, sm_np, atol=1e-12, rtol=1e-12)
@@ -384,6 +441,48 @@ def test_denoise_numpy_fallback_and_scipy_accel_parity(monkeypatch: pytest.Monke
     assert imp_hmap_sp.dtype == np.float32
     np.testing.assert_allclose(imp_fused_sp.plane(), imp_fused_np.plane(), atol=1e-5, rtol=1e-5)
     np.testing.assert_allclose(imp_hmap_sp, imp_hmap_np, atol=1e-6, rtol=1e-6)
+
+
+@pytest.mark.parametrize("backend", [_block_scipy, _install_simulated_scipy])
+@pytest.mark.parametrize("smooth", [0.0, 1.0])
+def test_variance_focus_ignores_brightness_but_preserves_sharpness(monkeypatch, backend, smooth):
+    backend(monkeypatch)
+    checker = (np.indices((9, 9)).sum(axis=0) % 2).astype(np.uint8)
+    for contrast, winner in [(1, 0), (2, 1)]:
+        stack = np.stack((checker, checker * contrast + 250))
+        fused, heights = denoise.extended_depth_of_field(
+            stack, method="variance", smooth_height_sigma=smooth
+        )
+        np.testing.assert_array_equal(fused, stack[winner])
+        np.testing.assert_array_equal(heights, winner)
+
+
+def test_variance_focus_local_shift_and_distant_outlier(monkeypatch: pytest.MonkeyPatch):
+    """Piecewise brightness shifts and distant outliers preserve local variance parity."""
+    checker = (np.indices((8, 8)).sum(axis=0) % 2).astype(np.uint8)
+    shifted = checker.astype(np.float64) + 30.0
+    shifted[4:] += 200.0
+    stack = np.stack((checker.astype(np.float64), shifted))
+
+    _block_scipy(monkeypatch)
+    fused_np, heights_np = denoise.extended_depth_of_field(
+        stack, method="variance", window_size=5, smooth_height_sigma=0.0
+    )
+    _install_simulated_scipy(monkeypatch)
+    fused_sp, heights_sp = denoise.extended_depth_of_field(
+        stack, method="variance", window_size=5, smooth_height_sigma=0.0
+    )
+    np.testing.assert_array_equal(fused_sp, fused_np)
+    np.testing.assert_array_equal(heights_sp, heights_np)
+    # Top two rows lie strictly inside the uniform +30 region: exact tie -> Z=0.
+    np.testing.assert_array_equal(heights_np[:2, :], 0.0)
+
+    # A distant 1e8 pixel must not distort variance in unaffected windows.
+    outlier = checker.astype(np.float64).copy()
+    outlier[7, 7] = 1e8
+    var_clean = denoise._compute_focus_map(checker.astype(np.float64), "variance", 5)
+    var_outlier = denoise._compute_focus_map(outlier, "variance", 5)
+    np.testing.assert_array_equal(var_outlier[:4, :4], var_clean[:4, :4])
 
 
 def test_watershed_3d_touching_disks_numpy_and_scipy_parity(monkeypatch: pytest.MonkeyPatch):
@@ -422,13 +521,69 @@ def test_watershed_3d_touching_disks_numpy_and_scipy_parity(monkeypatch: pytest.
     assert ws3_sp[9, 10, 9] > 0 and ws3_sp[9, 10, 19] > 0 and ws3_sp[9, 10, 9] != ws3_sp[9, 10, 19]
 
 
+@pytest.mark.parametrize("backend", ["numpy", "scipy"])
+def test_constant_gaussian_threshold_2d_and_3d(monkeypatch, backend):
+    if backend == "numpy":
+        _block_scipy(monkeypatch)
+    else:
+        if importlib.util.find_spec("scipy") is None:
+            pytest.skip("SciPy is not installed")
+        from scipy import ndimage
+
+        assert segmentation._scipy_ndimage() is ndimage
+
+    volume = np.full((9, 9, 9), 125, dtype=np.uint8)
+    np.testing.assert_array_equal(segmentation._gaussian_blur_2d(volume[0], 0.36), 125)
+    np.testing.assert_array_equal(segmentation._gaussian_blur_3d(volume, (0.36,) * 3), 125)
+    assert not segmentation.segment_nuclei(volume[0], sigma=0.36, threshold=125).any()
+    assert not segmentation.segment_nuclei_3d(volume, sigma=0.36, threshold=125).any()
+
+    # Dropping one pixel below the threshold (even with a 126 pixel at the
+    # opposite corner) must not trigger kernel-sum overshoot in constant 125 regions.
+    dipped = volume.copy()
+    dipped[0, 0, 0] = 124
+    assert float(segmentation._gaussian_blur_2d(dipped[0], 0.36).max()) <= 125.0
+    assert float(segmentation._gaussian_blur_3d(dipped, (0.36,) * 3).max()) <= 125.0
+    assert not segmentation.segment_nuclei(dipped[0], sigma=0.36, threshold=125).any()
+    assert not segmentation.segment_nuclei_3d(dipped, sigma=0.36, threshold=125).any()
+
+    both2 = dipped[0].copy()
+    both2[-1, -1] = 126
+    both3 = dipped.copy()
+    both3[-1, -1, -1] = 126
+    blur2_both = segmentation._gaussian_blur_2d(both2, 0.36)
+    blur3_both = segmentation._gaussian_blur_3d(both3, (0.36,) * 3)
+    # Unaffected 125 interior must remain <= 125.0 (only the 126 corner neighborhood exceeds 125).
+    assert float(blur2_both[:6, :6].max()) <= 125.0
+    assert float(blur3_both[:6, :6, :6].max()) <= 125.0
+    assert 1 <= int(np.count_nonzero(blur2_both > 125.0)) <= 9
+    assert 1 <= int(np.count_nonzero(blur3_both > 125.0)) <= 27
+
+    # Read-only float64 input with singleton blurred axis must not raise.
+    ro = np.arange(9.0).reshape(1, 3, 3)
+    ro.flags.writeable = False
+    np.testing.assert_array_equal(segmentation._gaussian_blur_3d(ro, (1.0, 0.0, 0.0)), ro)
+
+    # Extreme finite float64 peak (~1e308) must not overflow difference accumulation.
+    peak = np.zeros((9, 9), dtype=np.float64)
+    peak[4, 4] = 1e308
+    blurred_peak = segmentation._gaussian_blur_2d(peak, 0.5)
+    assert np.isfinite(blurred_peak).all()
+    assert blurred_peak[4, 4] > 5e307
+    lbl_peak = segmentation.segment_nuclei(peak, sigma=0.5, threshold=5e307, min_area=1)
+    assert int(np.count_nonzero(lbl_peak > 0)) == 1
+
+
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     """When real `scipy.ndimage` is installed, fast paths match pure-NumPy outputs."""
-    if importlib.util.find_spec("scipy") is None or importlib.util.find_spec("scipy.ndimage") is None:
-        # Real scipy is absent in minimal `.venv`; verify clean fallback without errors.
-        _block_scipy(monkeypatch)
-        assert analysis3d._scipy_ndimage() is None
-        return
+    if importlib.util.find_spec("scipy") is None:
+        pytest.skip("SciPy is not installed")
+    from scipy import ndimage
+
+    spies = {}
+    for name in ("distance_transform_edt", "label", "gaussian_filter", "grey_erosion", "uniform_filter"):
+        spies[name] = Mock(wraps=getattr(ndimage, name))
+        monkeypatch.setattr(ndimage, name, spies[name])
 
     rng = np.random.default_rng(99)
     mask3d = rng.random((8, 10, 12)) > 0.4
@@ -443,6 +598,20 @@ def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     sm_real = denoise._gaussian_smooth_2d(plane2d, 1.0)
     bm_real = denoise._box_mean_2d(plane2d, 5)
     edt2_real = segmentation._edt_2d(mask3d[2])
+    gaussian_calls = spies["gaussian_filter"].call_count
+    assert gaussian_calls >= 2
+    blur2_real = segmentation._gaussian_blur_2d(plane2d, 0.36)
+    blur3_real = segmentation._gaussian_blur_3d(grey3d, (0.36,) * 3)
+    assert spies["gaussian_filter"].call_count == gaussian_calls + 2
+    checker = (np.indices((9, 9)).sum(axis=0) % 2).astype(np.uint8)
+    fused, heights = denoise.extended_depth_of_field(
+        np.stack((checker, checker + 250)), method="variance"
+    )
+    np.testing.assert_array_equal(fused, checker)
+    np.testing.assert_array_equal(heights, 0)
+    for name, spy in spies.items():
+        assert spy.call_count > 0, name
+    assert spies["distance_transform_edt"].call_count >= 2
 
     _block_scipy(monkeypatch)
     edt_np = analysis3d.distance_transform_3d(mask3d, spacing=(1.5, 1.0, 0.75))
@@ -452,6 +621,8 @@ def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     sm_np = denoise._gaussian_smooth_2d(plane2d, 1.0)
     bm_np = denoise._box_mean_2d(plane2d, 5)
     edt2_np = segmentation._edt_2d(mask3d[2])
+    np.testing.assert_allclose(blur2_real, segmentation._gaussian_blur_2d(plane2d, 0.36), atol=1e-12, rtol=1e-12)
+    np.testing.assert_allclose(blur3_real, segmentation._gaussian_blur_3d(grey3d, (0.36,) * 3), atol=1e-12, rtol=1e-12)
 
     assert edt_real.dtype == edt_np.dtype and edt_real.shape == edt_np.shape
     np.testing.assert_allclose(edt_real, edt_np, atol=1e-5, rtol=1e-5)

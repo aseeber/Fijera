@@ -742,14 +742,17 @@ def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.
     """
     xbase = xs.astype(np.int64)                                 # `(int)x`
     ybase = ys.astype(np.int64)
+    # On a singleton axis the edge sample is its own neighbour.
+    xright = xbase + 1 if plane.width > 1 else xbase
+    yupper = ybase + 1 if plane.height > 1 else ybase
     x_fraction = xs - xbase
     y_fraction = ys - ybase
     if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:930
         packed = plane.pixels.astype(np.int64)
         lower_left = packed[ybase, xbase]
-        lower_right = packed[ybase, xbase + 1]
-        upper_right = packed[ybase + 1, xbase + 1]
-        upper_left = packed[ybase + 1, xbase]
+        lower_right = packed[ybase, xright]
+        upper_right = packed[yupper, xright]
+        upper_left = packed[yupper, xbase]
         xf = x_fraction
         yf = y_fraction
         out = np.full(np.broadcast(xf, yf).shape, 0xFF000000, np.int64)   # :969
@@ -766,9 +769,9 @@ def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.
         return out
     pixels = plane.pixels.astype(np.float64)
     ll = pixels[ybase, xbase]
-    lr = pixels[ybase, xbase + 1]
-    ur = pixels[ybase + 1, xbase + 1]
-    ul = pixels[ybase + 1, xbase]
+    lr = pixels[ybase, xright]
+    ur = pixels[yupper, xright]
+    ul = pixels[yupper, xbase]
     xf = x_fraction
     yf = y_fraction
     if plane.image_type != GRAY32:                              # the two integer arms
@@ -1784,6 +1787,8 @@ def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray
     `background` is `getBackgroundValue()` as a parameter, because `Plane` has no such field.
     `set_background_value` above is where the number comes from.
     """
+    xs = np.asarray(xs, dtype=np.float64)
+    ys = np.asarray(ys, dtype=np.float64)
     inside = (xs >= -1) & (xs < plane.width) & (ys >= -1) & (ys < plane.height)   # :2051
     if not inside.any():
         return np.full(np.broadcast(xs, ys).shape, float(background), dtype=np.float64)
@@ -1792,8 +1797,9 @@ def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray
     # masked, because the read below must be in bounds even where ij1 never evaluates it.
     x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001
     y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001
-    xc = np.where(xs < 0.0, 0.0, np.where(xs >= x_limit, x_limit2, xs))
-    yc = np.where(ys < 0.0, 0.0, np.where(ys >= y_limit, y_limit2, ys))
+    # The positive tests also route NaN to a safe index before the masked gather.
+    xc = np.where(xs >= 0.0, np.where(xs >= x_limit, x_limit2, xs), 0.0)
+    yc = np.where(ys >= 0.0, np.where(ys >= y_limit, y_limit2, ys), 0.0)
     values = _interpolated_pixels_at(plane, xc, yc)             # :2054
     return np.where(inside, values, background)                 # :2058
 
@@ -1856,65 +1862,56 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
     `background` is the edge arm's, and the three grey `rotate` arms do not all set it — see
     `rotate`'s third section, which is the one asymmetry between them.
     """
+    # Both implementations use IJ1 double coordinates, including the 1.001 edge clamp.
+    xs = np.asarray(xs, dtype=np.float64)
+    ys = np.asarray(ys, dtype=np.float64)
+    out_shape = np.broadcast(xs, ys).shape
     low = _BICUBIC_EDGE_LOW
     if (
         _fijera_accel is not None
+        and getattr(_fijera_accel, "API_VERSION", 1) >= 2  # 0.1.0 lacks nan_last
         and os.environ.get("FIJERA_NO_ACCEL") != "1"
         and low == 0
         and plane.width >= 4
         and plane.height >= 4
         and plane.image_type != COLOR_RGB
     ):
-        xs_arr = np.asarray(xs, dtype=np.float64)
-        ys_arr = np.asarray(ys, dtype=np.float64)
-        out_shape = np.broadcast(xs_arr, ys_arr).shape
-        values = _gather_samples(plane)
-        src_c = np.ascontiguousarray(values, dtype=np.float64)
-        raw_c = (
-            None if _gather_samples is _ORIG_GATHER_SAMPLES
-            else np.ascontiguousarray(plane.pixels, dtype=np.float64)
+        separable = (
+            xs.ndim == 2 and ys.ndim == 2 and xs.shape[0] == 1 and ys.shape[1] == 1
         )
-        is_f32 = plane.image_type == GRAY32
-        if (
-            xs_arr.ndim == 2 and ys_arr.ndim == 2
-            and xs_arr.shape[0] == 1 and ys_arr.shape[1] == 1
-        ):
-            out_arr = np.empty((ys_arr.shape[0], xs_arr.shape[1]), dtype=np.float64)
-            _fijera_accel.bicubic_resample(
-                src_c, raw_c, is_f32,
-                np.ascontiguousarray(xs_arr.ravel(), dtype=np.float64),
-                np.ascontiguousarray(ys_arr.ravel(), dtype=np.float64),
-                out_arr, float(background), float(CUBIC_A), True,
-                _numpy_add_nan_last(),
+        if separable or xs.shape == ys.shape:
+            src_c = np.ascontiguousarray(_gather_samples(plane), dtype=np.float64)
+            raw_c = (
+                None if _gather_samples is _ORIG_GATHER_SAMPLES
+                else np.ascontiguousarray(plane.pixels, dtype=np.float64)
             )
-            return out_arr
-        if xs_arr.shape == out_shape and ys_arr.shape == out_shape:
             out_arr = np.empty(out_shape, dtype=np.float64)
             _fijera_accel.bicubic_resample(
-                src_c, raw_c, is_f32,
-                np.ascontiguousarray(xs_arr, dtype=np.float64),
-                np.ascontiguousarray(ys_arr, dtype=np.float64),
-                out_arr, float(background), float(CUBIC_A), False,
+                src_c, raw_c, plane.image_type == GRAY32,
+                np.ascontiguousarray(xs.ravel() if separable else xs),
+                np.ascontiguousarray(ys.ravel() if separable else ys),
+                out_arr, float(background), float(CUBIC_A), separable,
                 _numpy_add_nan_last(),
             )
             return out_arr
-    u0 = np.floor(xs).astype(np.int64)                          # :2033
-    v0 = np.floor(ys).astype(np.int64)                          # :2034
-    edge = ((u0 <= low) | (u0 >= plane.width - 2)               # :2035
-            | (v0 <= low) | (v0 >= plane.height - 2))
+    # Keep floors in double until the bounds tests exclude NaN, infinities and
+    # finite coordinates outside the integer range.
+    u0 = np.floor(xs)                                           # :2033
+    v0 = np.floor(ys)                                           # :2034
+    edge = ~((u0 > low) & (u0 < plane.width - 2)                # :2035
+             & (v0 > low) & (v0 < plane.height - 2))
     if plane.width < 4 or plane.height < 4 or edge.all():
         return get_bilinear_interpolated_pixel(plane, xs, ys, background)
     values = _gather_samples(plane)
-    out_shape = np.broadcast(xs, ys).shape
-    if low == 0 and np.asarray(xs).shape == out_shape and np.asarray(ys).shape == out_shape:
+    if low == 0 and xs.shape == ys.shape:
         # Branch-specialized direct-distance evaluation ONLY on interior (`~edge`) pixels.
         # Uses exact direct differences `xs - (u0 - 1)`, `xs - u0`, `(u0 + 1) - xs`,
         # `(u0 + 2) - xs` (0 IEEE-754 bit diffs vs `_cubic_array(xs - u)`).
         interior = ~edge
         xs_i = xs[interior]
         ys_i = ys[interior]
-        u0_i = u0[interior]
-        v0_i = v0[interior]
+        u0_i = u0[interior].astype(np.int64)
+        v0_i = v0[interior].astype(np.int64)
         a = CUBIC_A
         c1a = -a + 2.0
         c1b = a - 3.0
@@ -1967,12 +1964,12 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
         return res
 
     # Where `edge` is true ij1 has already returned and these indices are never formed; the
-    # clip keeps the gather in bounds so the whole window can be read at once and thrown away.
-    u0_safe = np.clip(u0, 1, max(plane.width - 3, 1))
-    v0_safe = np.clip(v0, 1, max(plane.height - 3, 1))
+    # substitute index keeps each axis in bounds without expanding a separable grid.
+    u0_safe = np.where((u0 >= 1) & (u0 < plane.width - 2), u0, 1).astype(np.int64)
+    v0_safe = np.where((v0 >= 1) & (v0 < plane.height - 2), v0, 1).astype(np.int64)
     q = np.zeros(out_shape, dtype=np.float64)                   # :2037
     us = [u0_safe - 1 + i for i in range(4)]                    # :2042
-    with np.errstate(invalid="ignore"):
+    with np.errstate(invalid="ignore", over="ignore"):
         cx = [_cubic_array(xs - u) for u in us]                 # :2043
         for j in range(4):                                      # :2038
             v = v0_safe - 1 + j                                 # :2039

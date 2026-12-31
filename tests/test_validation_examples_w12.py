@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
+PYTHON_FENCE = re.compile(r"^```python[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
 
 
 def _run_headless(code: str, cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -31,7 +37,7 @@ finally:
     assert not qt_requests and not qt_modules, (qt_requests, qt_modules)
 """
     result = subprocess.run(
-        [sys.executable, "-I", "-X", "utf8", "-c", probe, *args],
+        [sys.executable, "-I", "-B", "-X", "utf8", "-c", probe, *args],
         cwd=cwd,
         capture_output=True,
         encoding="utf-8",
@@ -39,6 +45,56 @@ finally:
     )
     assert result.returncode == 0, result.stderr or result.stdout
     return result
+
+
+@pytest.mark.parametrize("path", ["docs/getting-started.md", "docs/python-api.md"])
+def test_python_doc_examples_bind_to_live_api(path):
+    from fijera import api
+
+    document = (ROOT / path).read_text(encoding="utf-8")
+    examples = list(PYTHON_FENCE.finditer(document))
+    assert examples, f"No Python examples found in {path}"
+    for example in examples:
+        first_line = document.count("\n", 0, example.start(1)) + 1
+        tree = ast.parse("\n" * (first_line - 1) + example[1], filename=path)
+        for call in ast.walk(tree):
+            if not (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "api"
+            ):
+                continue
+            name = call.func.attr
+            location = f"{path}:{call.lineno}: api.{name}"
+            assert name in api.__all__, f"{location} is not a public export"
+            function = getattr(api, name, None)
+            assert callable(function), f"{location} is not callable"
+
+            # Unpacking can supply an unknown number of arguments or keyword names.
+            if any(isinstance(arg, ast.Starred) for arg in call.args) or any(
+                keyword.arg is None for keyword in call.keywords
+            ):
+                continue
+
+            keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+            assert len(keywords) == len(call.keywords), f"{location} repeats a keyword"
+            try:
+                inspect.signature(function).bind(*call.args, **keywords)
+            except TypeError as exc:
+                pytest.fail(f"{location}: {exc}")
+
+
+def test_getting_started_methods_text_runs_headlessly(tmp_path):
+    document = (ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
+    (example,) = (
+        fence[1] for fence in PYTHON_FENCE.finditer(document)
+        if "api.generate_methods_text(" in fence[1]
+    )
+    result = _run_headless(example, tmp_path)
+    assert "Processing steps" in result.stdout
+    assert "segment_nuclei" in result.stdout
+    assert "otsu" in result.stdout
 
 
 def test_readme_calibrated_headless_workflow(tmp_path):

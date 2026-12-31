@@ -17,6 +17,7 @@ from __future__ import annotations
 import pathlib
 import subprocess
 import sys
+import tracemalloc
 
 import pytest
 
@@ -186,6 +187,56 @@ def test_run_single_macro_grades_a_minimal_spec_end_to_end(tmp_path):
 
     rows = bench_core.run_corpus((spec,), measure_memory=False)
     assert len(rows) == 1 and rows[0].passed
+
+
+def test_memory_pass_check_failure_fails_the_macro():
+    def check(result):
+        if result.peak_kb is None:
+            return True, "timed run OK"
+        assert result.workdir.is_dir()
+        assert result.metrics == {"value": "1"}
+        return False, "second-run mismatch"
+
+    spec = bench_core.MacroSpec(
+        "memory_check", "test", "Memory check", lambda _: None, 'print("METRIC value=1");', check
+    )
+    result = bench_core.run_corpus((spec,))[0]
+    assert not result.passed
+    assert result.detail == "memory pass check failed: second-run mismatch"
+    assert result.peak_kb > 0
+    assert not tracemalloc.is_tracing()
+
+
+def test_memory_pass_macro_error_preserves_caller_trace(monkeypatch):
+    from pyfiji.ij1.interpreter import Interpreter
+
+    real_run = Interpreter.run
+    calls = []
+
+    def flaky_run(interp, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("boom in memory pass")
+        return real_run(interp, *args, **kwargs)
+
+    monkeypatch.setattr(Interpreter, "run", flaky_run)
+    spec = bench_core.MacroSpec(
+        "memory_error", "test", "Memory error", lambda _: None,
+        'print("METRIC value=1");', lambda _: (True, "OK"),
+    )
+    tracemalloc.start(3)
+    try:
+        sentinel = bytearray(2048)
+        result = bench_core.run_single_macro(spec)
+        assert not result.passed
+        assert "memory pass macro error: RuntimeError: boom in memory pass" == result.detail
+        assert result.errors == ["memory pass: RuntimeError: boom in memory pass"]
+        assert result.metrics == {"value": "1"}
+        assert tracemalloc.is_tracing()
+        assert tracemalloc.get_traceback_limit() == 3
+        assert tracemalloc.get_object_traceback(sentinel) is not None
+    finally:
+        tracemalloc.stop()
 
 
 def test_reset_pyfiji_state_clears_the_shared_capture_lists():

@@ -675,6 +675,22 @@ def test_the_geometry_the_sweep_already_measured_on_two_real_specimens():
         assert out.title == "Reslice of s"
 
 
+@pytest.mark.parametrize("full_frame_roi", [False, True])
+def test_single_row_reslice_owns_its_pixels(full_frame_roi):
+    pixels = np.arange(12, dtype=np.uint16).reshape(3, 1, 4)
+    imp = ImagePlus("raw", pixels.copy())
+    if full_frame_roi:
+        imp.set_roi_rect(0, 0, imp.width, imp.height)
+
+    resliced = sl.Slicer().reslice_rect_or_line(imp)
+    out = resliced.planes.array
+    assert out.flags.c_contiguous
+    np.testing.assert_array_equal(out, pixels[:, 0, :].reshape(1, 1, 1, 3, 4))
+    out.fill(99)
+    np.testing.assert_array_equal(imp.planes.array.reshape(pixels.shape), pixels)
+    assert not np.shares_memory(out, imp.planes.array)
+
+
 def test_an_rgb_reslice_drops_the_alpha_byte_every_source_pixel_had():
     """`getLine:627` masks with `0xffffff` and `putRow:517` never puts it back.
 

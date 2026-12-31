@@ -1223,6 +1223,7 @@ def _op_label_objects_3d(
     if mask is None:
         raise ValueError("'label_objects_3d' step requires a mask or image")
     if "threshold" in kw and kw["threshold"] is not None:
+        api._preflight_operands(mask)
         arr = api.to_numpy(mask) if isinstance(mask, ImagePlus) else np.asarray(mask)
         mask = arr >= float(kw["threshold"])
     return api.label_objects_3d(mask, connectivity=int(kw.get("connectivity", 26)))
@@ -1234,8 +1235,6 @@ def _op_measure_objects_3d(
     _output: str | None,
     _ctx: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    from pyfiji.ext.analysis3d import measure_objects_3d as _measure_objects_3d
-
     pos, kw = _coerce_inputs(inputs, params)
     labels = kw.get("labels")
     if labels is None:
@@ -1245,10 +1244,6 @@ def _op_measure_objects_3d(
     labels = _unwrap_image_value(labels)
     if labels is None:
         raise ValueError("'measure_objects_3d' step requires 'labels'")
-    if isinstance(labels, ImagePlus):
-        labels_arr = api.to_numpy(labels)
-    else:
-        labels_arr = np.asarray(labels)
 
     intensity = kw.get("intensity")
     if intensity is None:
@@ -1257,29 +1252,20 @@ def _op_measure_objects_3d(
         intensity = pos[1]
     intensity = _unwrap_image_value(intensity)
 
-    spacing = kw.get("spacing")
+    spacing = None if kw.get("spacing") is None else tuple(float(v) for v in kw["spacing"])
     unit = kw.get("unit")
-    int_arr: np.ndarray | None = None
-    if isinstance(intensity, ImagePlus):
-        int_arr = api.to_numpy(intensity)
-        cal_spacing, cal_unit = api._calibration_spacing_and_unit(intensity, int_arr.ndim)
-        if spacing is None and cal_spacing is not None:
-            spacing = cal_spacing
-        if unit is None and cal_unit is not None:
+    # Keep the pipeline's intensity calibration priority, falling back to label metadata.
+    source = intensity if isinstance(intensity, ImagePlus) else labels
+    if isinstance(source, ImagePlus):
+        ndim = len(api._operand_shape(source))
+        spacing, cal_unit = api._calibration_spacing_and_unit(source, ndim, spacing)
+        if unit is None:
             unit = cal_unit
-    elif intensity is not None:
-        int_arr = np.asarray(intensity)
-
-    if spacing is None:
-        resolved_spacing: tuple[float, ...] = (1.0, 1.0) if labels_arr.ndim == 2 else (1.0, 1.0, 1.0)
-    else:
-        resolved_spacing = tuple(float(v) for v in spacing)
-    resolved_unit = "pixel" if unit is None else str(unit)
-    return _measure_objects_3d(
-        labels_arr,
-        intensity=int_arr,
-        spacing=resolved_spacing,
-        unit=resolved_unit,
+    return api.measure_objects_3d(
+        labels,
+        intensity=intensity,
+        spacing=(1.0, 1.0, 1.0) if spacing is None else spacing,
+        unit="pixel" if unit is None else str(unit),
     )
 
 

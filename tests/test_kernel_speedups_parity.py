@@ -11,12 +11,14 @@ import json
 import os
 import pathlib
 import subprocess
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
     background_subtracter as bs,
+    convolver,
     edm,
     float_processor,
     flood_filler as ff,
@@ -27,6 +29,7 @@ from pyfiji.ij1 import (
     particle_analyzer as pa,
     rank_filters as rf,
     results_table,
+    short_processor,
 )
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, Plane
 
@@ -37,6 +40,225 @@ def _bits_equal(a: np.ndarray, b: np.ndarray) -> bool:
     if a.dtype == np.float32:
         return bool(np.array_equal(a.view(np.uint32), b.view(np.uint32)))
     return bool(np.array_equal(a, b))
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("first", [np.uint16, int, float, np.int64])
+def test_short_display_full_range_cache_is_independent_of_bound_types(monkeypatch, first):
+    monkeypatch.setattr(short_processor, "_DISPLAY_LUT_CACHE", {})
+    ramp = np.arange(65536, dtype=np.uint16)
+    probe = np.array([0, 1, 127, 128, 256, 32768, 65535], dtype=np.uint16)
+    expected = np.minimum((ramp.astype(np.uint32) + 128) // 256, 255).astype(np.uint8)
+    lo, hi = first(0), first(65535)
+    # Exercise the small-image calculation before the ramp populates the shared LUT.
+    assert _bits_equal(short_processor.to_display(probe, lo, hi), expected[probe])
+    assert _bits_equal(short_processor.to_display(ramp, lo, hi), expected)
+    for scalar in (int, float, np.uint16, np.int64):
+        result = short_processor.to_display(probe, scalar(0), scalar(65535))
+        assert _bits_equal(result, expected[probe])
+
+
+def _assert_filter_backends(monkeypatch, accel, name, run, expected, *, native_calls=1):
+    """Check the fallback even without the optional extension, and verify actual dispatch."""
+    if accel is not None:
+        spy = Mock(wraps=getattr(accel, name))
+        monkeypatch.setattr(accel, name, spy)
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    assert _bits_equal(run(), expected)
+    if accel is not None:
+        spy.assert_not_called()
+        monkeypatch.delenv("FIJERA_NO_ACCEL")
+        assert _bits_equal(run(), expected)
+        assert spy.call_count == native_calls
+
+
+def _scalar_convolve_lines_ref(lines: np.ndarray, kernel, write_from: int, write_to: int) -> np.ndarray:
+    """Independent scalar float32 oracle for GaussianBlur.java:451-490."""
+    kern = np.asarray(kernel[0], dtype=np.float32)
+    kern_sum = np.asarray(kernel[1], dtype=np.float32)
+    k_radius = len(kern)
+    n_lines, length = lines.shape
+    out = np.full_like(lines, -1.0, dtype=np.float32)
+    first_part = min(k_radius, length)
+    for r in range(n_lines):
+        row = lines[r]
+        first, last = np.float32(row[0]), np.float32(row[length - 1])
+        i = write_from
+        while i < first_part:
+            res = np.float32(row[i] * kern[0])
+            res = np.float32(res + np.float32(kern_sum[i] * first))
+            if i + k_radius > length:
+                res = np.float32(res + np.float32(kern_sum[length - i - 1] * last))
+            for k in range(1, k_radius):
+                v = np.float32(0.0)
+                if i - k >= 0:
+                    v = np.float32(v + row[i - k])
+                if i + k < length:
+                    v = np.float32(v + row[i + k])
+                res = np.float32(res + np.float32(kern[k] * v))
+            out[r, i] = res
+            i += 1
+        while i < min(length - k_radius, write_to):
+            res = np.float32(row[i] * kern[0])
+            for k in range(1, k_radius):
+                res = np.float32(res + np.float32(kern[k] * np.float32(row[i - k] + row[i + k])))
+            out[r, i] = res
+            i += 1
+        while i < write_to:
+            res = np.float32(row[i] * kern[0])
+            if i < k_radius:
+                res = np.float32(res + np.float32(kern_sum[i] * first))
+            if i + k_radius >= length:
+                res = np.float32(res + np.float32(kern_sum[length - i - 1] * last))
+            for k in range(1, k_radius):
+                v = np.float32(0.0)
+                if i - k >= 0:
+                    v = np.float32(v + row[i - k])
+                if i + k < length:
+                    v = np.float32(v + row[i + k])
+                res = np.float32(res + np.float32(kern[k] * v))
+            out[r, i] = res
+            i += 1
+    return out
+
+
+def _scalar_convolve_2d_ref(pixels: np.ndarray, kernel: np.ndarray, kw: int, kh: int, normalize: bool) -> np.ndarray:
+    """Independent scalar oracle for Convolver.java:240-291."""
+    k = np.asarray(kernel, dtype=np.float32).ravel()
+    s = float(np.sum(k, dtype=np.float64))
+    scale = (1.0 / s) if (normalize and s != 0.0) else 1.0
+    h, w = pixels.shape
+    uc, vc = kw // 2, kh // 2
+    out = np.empty((h, w), dtype=np.float32)
+    for y in range(h):
+        for x in range(w):
+            acc = 0.0
+            idx = 0
+            for v in range(-vc, vc + 1):
+                yy = min(max(y + v, 0), h - 1)
+                for u in range(-uc, uc + 1):
+                    xx = min(max(x + u, 0), w - 1)
+                    acc += float(np.float32(pixels[yy, xx] * k[idx]))
+                    idx += 1
+            out[y, x] = np.float32(acc * scale)
+    return out
+
+
+@pytest.mark.parametrize("shift_rows", [0, 1], ids=["in-place", "overlapping-rows"])
+def test_gaussian_lines_read_original_pixels_when_output_overlaps(monkeypatch, shift_rows):
+    # The shifted view overlaps the next 32-line tile as well as the current one.
+    lines = np.random.default_rng(7).normal(size=(35, 23)).astype(np.float32)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 23)
+    expected = _scalar_convolve_lines_ref(lines, kernel, 0, 23)
+
+    def run():
+        buf = np.empty((len(lines) + shift_rows, 23), dtype=np.float32)
+        inp = buf[:len(lines)]
+        inp[:] = lines
+        out = buf[shift_rows:] if shift_rows else inp
+        gb.convolve_lines(inp, out, kernel, 0, 23, 0, 23)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+def test_gaussian_lines_broadcast_zero_stride_in_place_snapshots(monkeypatch):
+    # Writable broadcast view with strides=(0, 4) where row 0 and row 1 alias the same memory.
+    kernel = (np.array([0.5, 0.25], dtype=np.float32), np.array([0.25, 0.0], dtype=np.float32))
+    expected = np.array([[1.0, 2.0, 1.0], [1.0, 2.0, 1.0]], dtype=np.float32)
+
+    def run():
+        base = np.array([0.0, 4.0, 0.0], dtype=np.float32)
+        view = np.lib.stride_tricks.as_strided(base, shape=(2, 3), strides=(0, 4), writeable=True)
+        gb.convolve_lines(view, view, kernel, 0, 3, 0, 3)
+        return view.copy()
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+def test_gaussian_lines_round_float64_weights_and_running_sums_to_float32(monkeypatch):
+    lines = np.random.default_rng(23).normal(size=(4, 17)).astype(np.float32)
+    kernel = (np.array([0.4, 0.2, 0.1]), np.array([0.3, 0.1, 0.0]))
+    expected = _scalar_convolve_lines_ref(lines, kernel, 0, 17)
+
+    def run(weights=kernel):
+        out = np.empty_like(lines)
+        gb.convolve_lines(lines, out, weights, 0, 17, 0, 17)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+def test_gaussian_lines_empty_batch_returns_before_dispatch(monkeypatch):
+    lines = np.empty((0, 17), dtype=np.float32)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 17)
+
+    def run():
+        out = np.empty_like(lines)
+        gb.convolve_lines(lines, out, kernel, 0, 17, 0, 17)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run,
+                            lines, native_calls=0)
+
+
+def test_gaussian_lines_narrow_left_roi_writes_through_first_part(monkeypatch):
+    lines = np.arange(34, dtype=np.float32).reshape(2, 17)
+    kernel = gb.make_gaussian_kernel(1.2, 0.002, 17)
+    first_part = len(kernel[0])
+    assert 2 < first_part < 17
+    expected = _scalar_convolve_lines_ref(lines, kernel, 1, 2)  # GaussianBlur.java:475-490
+
+    def run(start=1, stop=2):
+        out = np.full_like(lines, -1)
+        gb.convolve_lines(lines, out, kernel, 0, 17, start, stop)
+        return out
+
+    _assert_filter_backends(monkeypatch, gb._fijera_accel, "gaussian_blur_lines", run, expected)
+
+
+@pytest.mark.parametrize("normalize", [False, True])
+@pytest.mark.parametrize("method,kw,kh", [
+    ("convolve_float", 3, 3),
+    ("convolve_float_1d", 3, 1),
+    ("convolve_float_1d", 1, 3),
+])
+def test_convolver_direct_calls_accept_matrix_kernels(monkeypatch, method, kw, kh, normalize):
+    pixels = np.arange(35, dtype=np.float32).reshape(5, 7)
+    kernel = np.arange(1, kw * kh + 1, dtype=np.float64).reshape(kh, kw)[:, ::-1]
+    conv = convolver.Convolver()
+    conv.set_normalize(normalize)
+    apply = getattr(conv, method)
+    expected = _scalar_convolve_2d_ref(pixels, kernel, kw, kh, normalize)
+
+    def run(weights=kernel):
+        plane = Plane(pixels.copy(), image_plus.GRAY32)
+        return apply(plane, weights, kw, kh).pixels
+
+    _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run,
+                            expected, native_calls=1)
+
+
+def test_convolver_rounds_fractional_products_before_accumulation(monkeypatch):
+    pixels = np.full((3, 3), 3.0, dtype=np.float32)
+    kernel = np.array([0.1, 0.2, -0.3, 0, 0, 0, 0, 0, 0], dtype=np.float32)
+    expected = _scalar_convolve_2d_ref(pixels, kernel, 3, 3, False)
+    np.testing.assert_array_equal(expected, 0.0)
+    conv = convolver.Convolver()
+    conv.set_normalize(False)
+
+    def run():
+        return conv.convolve_float(Plane(pixels.copy(), image_plus.GRAY32), kernel, 3, 3).pixels
+
+    _assert_filter_backends(monkeypatch, convolver._fijera_accel, "convolve_float_2d", run, expected)
+
+
+@pytest.mark.parametrize("method,kh", [("convolve_float", 3), ("convolve_float_1d", 1)])
+def test_convolver_rejects_wrong_coefficient_count_before_dispatch(method, kh):
+    plane = Plane(np.ones((5, 7), dtype=np.float32), image_plus.GRAY32)
+    apply = getattr(convolver.Convolver(), method)
+    with pytest.raises(ValueError, match="kernel coefficients"):
+        apply(plane, np.ones((kh, 4)), 3, kh)
 
 
 # ---------------------------------------------------------------------------
@@ -539,6 +761,99 @@ def test_rank_filters_scale_512_and_1024():
         mn = rf.rank(plane, 3.0, rf.MIN)
         assert (mx.pixels >= arr).all()
         assert (mn.pixels <= arr).all()
+
+
+# ---------------------------------------------------------------------------
+# Benchmark validation for the accelerated kernels
+# ---------------------------------------------------------------------------
+
+def test_benchmark_peak_excludes_caller_allocations_and_history():
+    import tracemalloc
+
+    from benchmarks import api_bench
+    from pyfiji import bench_core
+
+    owned = not tracemalloc.is_tracing()
+    if owned:
+        tracemalloc.start(3)
+    try:
+        depth = tracemalloc.get_traceback_limit()
+        sentinel = bytearray(2**20)
+        bytearray(8 * 2**20)
+        with api_bench._trace_peak() as peak:
+            bytearray(5)
+        assert 0 < peak[0] < len(sentinel)
+        with bench_core.isolated_pyfiji_runtime():
+            bytearray(8 * 2**20)
+            spec = bench_core.MacroSpec(
+                "peak", "test", "Peak", lambda _: None, "v = 1;", lambda _: (True, "OK")
+            )
+            result = bench_core.run_single_macro(spec)
+        assert result.passed and 0 < result.peak_kb < len(sentinel) / 1024
+        assert tracemalloc.get_object_traceback(sentinel) is not None
+
+        states = []
+
+        def workload():
+            states.append(tracemalloc.is_tracing())
+            return bytearray(5)
+
+        _, _, peak_bytes = api_bench._measure(workload, warmup=True)
+        assert states == [False, False, True]
+        assert 0 < peak_bytes < len(sentinel)
+        assert tracemalloc.is_tracing()
+        assert tracemalloc.get_traceback_limit() == depth
+    finally:
+        if owned:
+            tracemalloc.stop()
+
+
+@pytest.mark.parametrize("mode", ["mean", "median"])
+def test_scale_benchmarks_reject_identity_rank_filter(monkeypatch, mode):
+    from benchmarks import api_bench
+
+    def run():
+        if mode == "mean":
+            return api_bench._bench_scale_2d_rank_mean()
+        return api_bench._bench_scale_2d(64)
+
+    monkeypatch.setattr(api_bench, "_measure", lambda workload: (workload(), 1.0, 1))
+    assert run().passed
+    monkeypatch.setattr(rf.RankFilters, "run", lambda self, plane: plane)
+    with pytest.raises(AssertionError, match="RankFilters"):
+        run()
+
+
+def test_edt_sphere_digest():
+    from benchmarks import api_bench
+
+    # The nearest exterior lattice point lies in the same octant and
+    # never needs a coordinate larger than radius + 1.
+    center = (16, 128, 128)
+    reference = np.zeros((32, 256, 256), dtype="<f4")
+    coords = np.indices((14, 14, 14)).reshape(3, -1).T
+    inside = (coords**2).sum(axis=1) <= 144
+    exterior = coords[~inside]
+    for point in coords[inside]:
+        distance = np.sqrt(((point - exterior)**2).sum(axis=1).min())
+        reference[np.ix_(*([c - d, c + d] for c, d in zip(center, point, strict=True)))] = distance
+    assert hashlib.sha256(reference.tobytes()).hexdigest() == api_bench._EDT_SPHERE_SHA256
+
+
+def test_edt_benchmark_rejects_wrong_off_center_distance(monkeypatch):
+    from benchmarks import api_bench
+    from pyfiji import api
+
+    transform = api.distance_transform_3d
+
+    def wrong_distance(mask):
+        result = transform(mask)
+        result[16, 128, 129] += 1
+        return result
+
+    monkeypatch.setattr(api, "distance_transform_3d", wrong_distance)
+    with pytest.raises(AssertionError, match="digest"):
+        api_bench._bench_perf_edt()
 
 
 # ---------------------------------------------------------------------------

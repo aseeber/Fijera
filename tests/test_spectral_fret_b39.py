@@ -175,6 +175,49 @@ def test_unmix_spectral_3channel_ols_and_nnls_gradients():
     assert np.allclose(u_4d[:, 1], 0.5 * gt, atol=1e-6)
 
 
+@pytest.mark.parametrize("n_iter", [99, 100, 200])
+@pytest.mark.parametrize("overlap", [0.0, 0.5])
+def test_nnls_retains_weak_fluorophore_at_high_dynamic_range(n_iter: int, overlap: float) -> None:
+    mixing = np.eye(3)
+    mixing[0, 1] = overlap
+    # The first two measurements can be fitted exactly. The negative third
+    # measurement forces a zero abundance and leaves a unit residual.
+    y = np.array([1e9 + overlap, 1.0, -1.0])
+    unmixed, rms = unmix_spectral(y[:, None, None], mixing, n_iter=n_iter)
+    assert isinstance(unmixed, np.ndarray)
+    x = unmixed[:, 0, 0]
+    # Only the iterative fit with overlapping spectra needs a rounding tolerance.
+    atol = 1e-7 if n_iter == 99 and overlap else 0.0
+    np.testing.assert_allclose(x, [1e9, 1.0, 0.0], rtol=0, atol=atol)
+    assert rms == pytest.approx(math.sqrt(1 / 3), abs=1e-12)
+
+    # KKT requires zero gradient on active components and a nonnegative
+    # gradient on the inactive third component.
+    gradient = mixing.T @ (mixing @ x - y)
+    assert np.all(x >= 0.0)
+    np.testing.assert_allclose(gradient, [0.0, 0.0, 1.0], rtol=0, atol=atol)
+
+
+def test_nnls_nearly_parallel_active_spectra_satisfy_kkt() -> None:
+    mixing = np.eye(3)
+    mixing[0, 1] = 1.0
+    mixing[1, 1] = 1e-4
+    y = np.array([1e9 + 1, 1e-4, -1.0])
+    unmixed, _ = unmix_spectral(y[:, None, None], mixing)
+    x = unmixed[:, 0, 0]
+    np.testing.assert_array_equal(x, [1e9, 1.0, 0.0])
+    np.testing.assert_array_equal(mixing.T @ (mixing @ x - y), [0.0, 0.0, 1.0])
+
+
+def test_nnls_keeps_weak_signal_beside_large_unavoidable_residual() -> None:
+    # The negative observation cannot be fitted. Its squared residual is
+    # large enough to hide the improvement from fitting the unit signal.
+    y = np.array([-1e9, 1.0, -1.0])[:, None, None]
+    unmixed, _ = unmix_spectral(y, np.eye(3))
+    assert isinstance(unmixed, np.ndarray)
+    np.testing.assert_array_equal(unmixed[:, 0, 0], [0.0, 1.0, 0.0])
+
+
 def test_unmix_spectral_imageplus_calibration_and_hyperstack():
     """unmix_spectral on multi-channel ImagePlus preserves spatial calibration and supports K != C."""
     # 4 spectral channels -> 3 fluorophores
@@ -561,3 +604,16 @@ def test_fit_param_stderr_degenerate_inputs() -> None:
     }
     if res_bi.covariance is not None:
         assert res_bi.covariance.shape == (5, 5)
+
+
+def test_nnls_active_set_resolves_huge_irreducible_residual_tie() -> None:
+    """Exact residual-difference comparison beats SSE ties with huge negative channel."""
+    from pyfiji.ext.spectral import _solve_nnls_fista
+
+    m = np.array([[0.36, 0.35, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    y = np.array([[1.0], [0.0], [-1e9]], dtype=np.float64)
+    x = _solve_nnls_fista(m, y, n_iter=200)
+    assert x.shape == (3, 1)
+    assert x[0, 0] == pytest.approx(1.0 / 0.36, rel=1e-12)
+    assert x[1, 0] == 0.0
+    assert x[2, 0] == 0.0

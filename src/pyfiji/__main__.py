@@ -172,7 +172,7 @@ def _probe_codecs() -> dict[str, dict[str, Any]]:
 
 
 def _probe_optional_formats() -> dict[str, dict[str, Any]]:
-    """Return installed status and version for `pyfiji[formats]` microscope packages."""
+    """Return installed status and version for `fijera[formats]` microscope packages."""
     result: dict[str, dict[str, Any]] = {}
     for pkg, exts in _OPTIONAL_FORMAT_PACKAGES:
         ver = _dist_version(pkg)
@@ -258,6 +258,7 @@ def collect_info(
 
     from pyfiji import __version__
     from pyfiji.ext import readers
+    from pyfiji.ext.reproducibility import _collect_acceleration_info
     from pyfiji.ui import crash_log, theme
 
     plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
@@ -277,6 +278,7 @@ def collect_info(
         "codecs": _probe_codecs(),
         "optional_formats": _probe_optional_formats(),
         "optional_packages": _probe_optional_packages(),
+        "acceleration": _collect_acceleration_info(),
         "supported_extensions": list(readers.supported_extensions()),
         "entry_point_plugins": [item["name"] for item in ep_plugins],
         "directory_plugins": [item["name"] for item in dir_plugins],
@@ -355,7 +357,7 @@ def format_info_text(
         tag = "optional, " if details["optional"] else ""
         lines.append(f"  {name} ({tag}{details['purpose']}): {status}")
 
-    lines.append(f"Optional formats ({prog}[formats]):")
+    lines.append("Optional formats (fijera[formats]):")
     for name, details in info["optional_formats"].items():
         status = details["version"] if details["installed"] else "not installed"
         exts = ", ".join(details["extensions"])
@@ -363,7 +365,7 @@ def format_info_text(
 
     opt_pkgs = info.get("optional_packages")
     if opt_pkgs:
-        lines.append(f"Optional packages ({prog}[science] / {prog}[fast]):")
+        lines.append("Optional packages (fijera[science] / fijera[fast]):")
         for name, details in opt_pkgs.items():
             status = details["version"] if details["installed"] else "not installed"
             purpose = details.get("purpose", "")
@@ -1773,22 +1775,25 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         return 0
     if args.inspect is not None:
         from pyfiji.ext import readers
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         try:
             meta = readers.inspect_metadata(args.inspect)
-        except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+        except (ImportError, ValueError, OSError, NotTranscribed) as exc:
             return _emit_cli_error(
                 prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
             )
         if args.qc_report is not None:
-            from pyfiji import api
-            from pyfiji.ext.reporting import export_qc_report
-
             imp = None
             try:
+                from pyfiji import api
+                from pyfiji.ext.reporting import export_qc_report
+
                 readers.install()
                 try:
                     imp = api.open_image(args.inspect, virtual=False)
+                except (ImportError, NotTranscribed):
+                    raise
                 except Exception:
                     imp = None
                 if imp is None and meta.get("format") in ("OME-ZARR", "ZARR"):
@@ -1803,7 +1808,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                     title=f"{brand} QC Report - {meta.get('name') or args.inspect}",
                     metadata=meta,
                 )
-            except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+            except (ImportError, ValueError, OSError, NotTranscribed) as exc:
                 return _emit_cli_error(
                     prog, str(exc), json_output=bool(args.json), kind=type(exc).__name__
                 )
@@ -1922,7 +1927,7 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                 raise
             print(
                 f'{prog}: error: desktop GUI requires Qt — install it with: '
-                f'pip install "{prog}[gui]"',
+                'pip install "fijera[gui]"',
                 file=sys.stderr,
             )
             return 2

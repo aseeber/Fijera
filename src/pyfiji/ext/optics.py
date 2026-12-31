@@ -1195,16 +1195,8 @@ def _stream_apply_z_gains(
     n_z = int(gains.shape[0])
     if n_z == 0:
         return
-    # Use float32 streaming for <=16-bit integer / float32 volumes to avoid full-volume float64 copies;
-    # retain float64 streaming for float64 and >=32-bit integer dtypes where precision exceeds 24 bits.
-    use_f32 = out_dtype in (
-        np.dtype(np.uint8),
-        np.dtype(np.uint16),
-        np.dtype(np.int8),
-        np.dtype(np.int16),
-        np.dtype(np.float32),
-        np.dtype(np.bool_),
-    )
+    # Even 8-bit pixels need float64 gains through rounding at half-integers.
+    use_f32 = out_dtype in (np.dtype(np.float32), np.dtype(np.bool_))
     work_dtype = np.float32 if use_f32 else np.float64
     is_int = np.issubdtype(out_dtype, np.integer)
     is_bool = out_dtype == np.dtype(bool)
@@ -1212,8 +1204,6 @@ def _stream_apply_z_gains(
         info = np.iinfo(out_dtype)
         lo = float(info.min)
         hi = float(info.max)
-        if int(hi) > info.max:
-            hi = math.nextafter(hi, 0.0)
     else:
         lo = 0.0
         hi = 0.0
@@ -1230,8 +1220,17 @@ def _stream_apply_z_gains(
         buf *= work_dtype(g)
         if is_int:
             np.rint(buf, out=buf)
-            np.clip(buf, work_dtype(lo), work_dtype(hi), out=buf)
-            np.copyto(out_vol[z], buf, casting="unsafe")
+            if int(hi) > info.max:
+                # float64 rounds the 64-bit maxima up to the next power of
+                # two. Only cast interior pixels, then store exact endpoints.
+                low = buf <= lo
+                high = buf >= hi
+                np.copyto(out_vol[z], buf, where=~(low | high), casting="unsafe")
+                out_vol[z][low] = info.min
+                out_vol[z][high] = info.max
+            else:
+                np.clip(buf, lo, hi, out=buf)
+                np.copyto(out_vol[z], buf, casting="unsafe")
         elif is_bool:
             out_vol[z] = buf >= work_dtype(0.5)
         else:
@@ -1277,16 +1276,12 @@ def correct_z_attenuation(
                     )
                 else:
                     levels = np.empty(n_z, dtype=np.float64)
-                    luma_buf = np.empty((h, w), dtype=np.float32)
-                    rgb_buf = np.empty((h, w, 3), dtype=np.float32)
                     for z in range(n_z):
-                        rgb_z = deconvolution._unpack_rgb_planes(imp.planes.plane(t, z, c))
-                        np.copyto(rgb_buf, rgb_z, casting="unsafe")
-                        np.multiply(rgb_buf[..., 0], np.float32(0.299), out=luma_buf)
-                        luma_buf += rgb_buf[..., 1] * np.float32(0.587)
-                        luma_buf += rgb_buf[..., 2] * np.float32(0.114)
-                        levels[z] = _slice_level(luma_buf, method_norm)
+                        levels[z] = _slice_level(
+                            _unpack_rgb_to_luma(imp.planes.plane(t, z, c)), method_norm
+                        )
                     gains = _gains_from_levels(levels, method_norm, ref_z)
+                    rgb_buf = np.empty((h, w, 3), dtype=np.float64)
                     u8_buf = np.empty((h, w, 3), dtype=np.uint8)
                     for z in range(n_z):
                         g = float(gains[z])
@@ -1297,10 +1292,9 @@ def correct_z_attenuation(
                             )
                             continue
                         rgb_z = deconvolution._unpack_rgb_planes(imp.planes.plane(t, z, c))
-                        np.copyto(rgb_buf, rgb_z, casting="unsafe")
-                        rgb_buf *= np.float32(g)
+                        np.multiply(rgb_z, g, out=rgb_buf, dtype=np.float64)
                         np.rint(rgb_buf, out=rgb_buf)
-                        np.clip(rgb_buf, np.float32(0.0), np.float32(255.0), out=rgb_buf)
+                        np.clip(rgb_buf, 0.0, 255.0, out=rgb_buf)
                         np.copyto(u8_buf, rgb_buf, casting="unsafe")
                         out_arr[t, z, c] = color_processor.pack_rgb(u8_buf)
 

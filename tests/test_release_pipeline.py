@@ -7,6 +7,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import zipfile
+
+import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
@@ -97,6 +100,7 @@ def test_release_workflow_exists_uses_lf_and_has_expected_jobs_and_gates() -> No
     dist_blk = _job_block(text, "build-dist")
     assert "needs: verify" in dist_blk
     assert "verify_wheel" in dist_blk
+    assert "verify_sdist" in dist_blk
 
     onefolder_blk = _job_block(text, "build-onefolder")
     assert "needs: verify" in onefolder_blk
@@ -185,6 +189,16 @@ def _valid_info_payload(version: str = "1.2.3") -> dict:
             "native_exists": True,
             "native_size_bytes": 12,
         },
+        "acceleration": {
+            "native_installed": False,
+            "native_version": None,
+            "native_api_version": None,
+            "native_compatible": False,
+            "native_disabled_by_env": False,
+            "native_enabled": False,
+            "macro_jit_disabled_by_env": False,
+            "macro_jit_enabled": True,
+        },
     }
 
 
@@ -207,6 +221,24 @@ def test_validate_info_payload_accepts_valid_and_live_output() -> None:
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert mod.validate_info_payload(payload, pyfiji.__version__) == []
+
+
+@pytest.mark.parametrize(("api_version", "disabled"), [(1, False), (2, False), (2, True)])
+def test_validate_info_payload_accepts_installed_acceleration(
+    api_version: int, disabled: bool
+) -> None:
+    payload = _valid_info_payload()
+    payload["acceleration"].update(
+        native_installed=True,
+        native_version="0.1.0",
+        native_api_version=api_version,
+        native_compatible=api_version >= 2,
+        native_disabled_by_env=disabled,
+        native_enabled=not disabled,
+        macro_jit_disabled_by_env=disabled,
+        macro_jit_enabled=not disabled,
+    )
+    assert _load_release_check().validate_info_payload(payload, "1.2.3") == []
 
 
 def test_validate_info_payload_flags_bad_payloads() -> None:
@@ -236,3 +268,54 @@ def test_validate_info_payload_flags_bad_payloads() -> None:
     bad(lambda p: p["crash_log"].update(size_bytes=-1))
     bad(lambda p: p["crash_log"].update(native_size_bytes=True))
     bad(lambda p: p["crash_log"].update(native_size_bytes=-5))
+    bad(lambda p: p.pop("acceleration"))
+    bad(lambda p: p["acceleration"].pop("native_version"))
+    bad(lambda p: p["acceleration"].update(native_version=1))
+    bad(lambda p: p["acceleration"].pop("native_api_version"))
+    bad(lambda p: p["acceleration"].update(native_api_version=True))
+    bad(lambda p: p["acceleration"].update(native_enabled=1))
+    bad(lambda p: p["acceleration"].pop("macro_jit_enabled"))
+
+
+@pytest.mark.parametrize(
+    ("variant", "expected"),
+    [
+        ("valid", None),
+        ("source", "contains source file: fijera_accel/_kernels.c"),
+        ("no-init", "missing fijera_accel/__init__.py"),
+        ("no-binary", "missing compiled fijera_accel/_kernels extension"),
+        ("bad-version", "Version='wrong'"),
+        ("bad-license", "License-Expression='MIT'"),
+        ("no-license", "missing license file"),
+    ],
+)
+def test_verify_accel_wheel(
+    tmp_path: pathlib.Path, variant: str, expected: str | None
+) -> None:
+    mod = _load_release_check()
+    project = mod.tomllib.loads(mod.ACCEL_PYPROJECT_PATH.read_text(encoding="utf-8"))["project"]
+    dist = f"fijera_accel-{project['version']}.dist-info"
+    wheel_path = tmp_path / "fijera_accel-test.whl"
+    version = "wrong" if variant == "bad-version" else project["version"]
+    license_expression = "MIT" if variant == "bad-license" else project["license"]
+    with zipfile.ZipFile(wheel_path, "w") as wheel:
+        wheel.writestr(
+            f"{dist}/METADATA",
+            f"Metadata-Version: 2.4\nName: fijera-accel\nVersion: {version}\n"
+            f"License-Expression: {license_expression}\nLicense-File: LICENSE\n",
+        )
+        if variant != "no-init":
+            wheel.writestr("fijera_accel/__init__.py", "HAS_NATIVE = True\n")
+        if variant != "no-binary":
+            wheel.writestr("fijera_accel/_kernels.cpython-313-x86_64-linux-gnu.so", b"\x7fELF")
+        if variant != "no-license":
+            wheel.writestr(f"{dist}/licenses/LICENSE", "license text")
+        if variant == "source":
+            wheel.writestr("fijera_accel/_kernels.c", "source")
+
+    errors = mod.verify_accel_wheel(wheel_path)
+    if expected is None:
+        assert errors == []
+    else:
+        (error,) = errors
+        assert expected in error

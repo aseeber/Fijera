@@ -9,7 +9,9 @@ import sys
 import numpy as np
 import pytest
 
+from pyfiji.ext import denoise
 from pyfiji.ext.segmentation import (
+    _squared_distance_tiles,
     clark_evans_index,
     expand_labels,
     glcm_features,
@@ -130,6 +132,21 @@ def test_segment_nuclei_dumbbell_and_triple_cluster_and_filtering():
     lbl_const = segment_nuclei(const)
     assert lbl_const.dtype == np.int32
     assert np.all(lbl_const == 0)
+
+
+@pytest.mark.parametrize("smooth", [0.0, 1.0])
+def test_variance_focus_retains_sharper_plane_at_large_scale(smooth):
+    checker = (np.indices((9, 9)).sum(axis=0) % 2).astype(np.float64)
+    stack = np.stack((0.5 * checker, checker))
+    with np.errstate(over="raise", invalid="raise"):
+        variance = denoise._compute_focus_map(1e154 * checker, "variance", 5)
+    np.testing.assert_allclose(variance / 1e308, denoise._compute_focus_map(checker, "variance", 5))
+    for scale in (1.0, 1e154):
+        fused, heights = denoise.extended_depth_of_field(
+            stack * scale, method="variance", smooth_height_sigma=smooth
+        )
+        np.testing.assert_array_equal(heights, 1.0)
+        np.testing.assert_array_equal(fused, stack[1] * scale)
 
 
 def test_expand_labels_bounded_radius_voronoi_invariance_and_mask():
@@ -454,7 +471,7 @@ def test_edge_cases_and_validation_errors():
 
 
 # ---------------------------------------------------------------------------
-# Bounded-memory tiled spatial statistics (W16.3)
+# Bounded-memory spatial statistics
 # ---------------------------------------------------------------------------
 
 
@@ -560,11 +577,78 @@ def test_tiled_ripley_k_per_radius_focal_gating():
     assert k[0] == pytest.approx(1.0e4 * 6.0 / 15.0, rel=0, abs=1e-9)
 
 
-def test_bounded_memory_tracemalloc_at_n8000():
+@pytest.mark.parametrize("n", [1, 2, 50, 300, 1000, 4000])
+def test_spatial_grid_matches_all_pairs_tiles(n):
+    pts = np.random.default_rng(n).uniform(0.0, 100.0, (n, 2))
+    radii = np.array([5.0, 2.0, 0.125, 2.0])
+    best = np.full(n, np.inf)
+    edges = np.minimum(pts, 100.0 - pts).min(axis=1)
+    counts = np.zeros(len(radii), dtype=np.int64)
+    for start, stop, _, d2 in _squared_distance_tiles(pts, np.arange(n)):
+        best[start:stop] = np.minimum(best[start:stop], d2.min(axis=1))
+        for j, r in enumerate(radii):
+            counts[j] += np.count_nonzero(d2[edges[start:stop] >= r] <= r * r)
+    np.testing.assert_array_equal(nearest_neighbor_distances(pts), np.sqrt(best))
+    inner = np.count_nonzero(edges[:, None] >= radii, axis=0)
+    expected = 10000.0 * counts / ((n - 1) * inner) if n > 1 else np.zeros(len(radii))
+    k, lr = ripley_k(pts, radii, bounds=_BND)
+    np.testing.assert_array_equal(k, expected)
+    np.testing.assert_array_equal(lr, np.sqrt(expected / np.pi) - radii)
+
+
+@pytest.mark.parametrize("kind", ["cluster", "duplicates", "horizontal", "vertical", "nonfinite"])
+def test_spatial_grid_degenerate_clouds(kind):
+    pts = np.random.default_rng(12).normal(50.0, 0.001, (701, 2))
+    if kind == "cluster":
+        pts[-1] = [98.0, 99.0]
+    elif kind == "duplicates":
+        pts[::3] = pts[1]
+    elif kind == "nonfinite":
+        pts[2, 0] = np.nan
+        pts[3, 1] = np.inf
+    else:
+        pts[:, int(kind == "vertical")] = 50.0
+    with np.errstate(invalid="ignore"):
+        np.testing.assert_array_equal(nearest_neighbor_distances(pts), _ref_nn(pts))
+    radii = [0.0, 0.0001, 0.002, 60.0]
+    k, _ = ripley_k(pts, radii, bounds=_BND)
+    np.testing.assert_array_equal(k, _ref_ripley(pts, radii, _BND))
+
+
+@pytest.mark.parametrize("outlier", [False, True])
+def test_spatial_grid_prunes_distant_pairs(monkeypatch, outlier):
+    """Count evaluated pairs (including padding) without a timing threshold."""
+    from pyfiji.ext import segmentation
+
+    n = 2000
+    pts = np.random.default_rng(42).uniform(49.99, 50.01, (n, 2))
+    if outlier:
+        pts[-1] = [99.0, 99.0]
+    evaluated = 0
+    original = segmentation._spatial_distance_tiles
+
+    def counted(*args):
+        nonlocal evaluated
+        for rows, d2 in original(*args):
+            evaluated += d2.size
+            yield rows, d2
+
+    monkeypatch.setattr(segmentation, "_spatial_distance_tiles", counted)
+    nearest_neighbor_distances(pts)
+    assert 0 < evaluated < n * n // 4
+    evaluated = 0
+    ripley_k(pts, [0.0005], bounds=_BND)
+    assert 0 < evaluated < n * n // 4
+
+
+@pytest.mark.parametrize("one_cell", [False, True])
+def test_bounded_memory_tracemalloc_at_n8000(one_cell):
     import tracemalloc
 
     rng = np.random.default_rng(8000)
     pts = rng.uniform(0.0, 100.0, size=(8000, 2))
+    if one_cell:
+        pts = 49.0 + pts / 100.0
     limit = 16 * 1024 * 1024
 
     tracemalloc.start()
@@ -576,7 +660,20 @@ def test_bounded_memory_tracemalloc_at_n8000():
         _cur, peak_k = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    assert peak_nn <= limit, peak_nn
-    assert peak_k <= limit, peak_k
+    assert peak_nn < limit, peak_nn
+    assert peak_k < limit, peak_k
     assert nn.shape == (8000,) and np.all(nn > 0.0)
-    assert np.all(np.isfinite(k)) and np.all(np.diff(k) > 0.0)
+    if one_cell:
+        np.testing.assert_array_equal(k, np.full(4, 10000.0))
+    else:
+        assert np.all(np.isfinite(k)) and np.all(np.diff(k) > 0.0)
+
+
+def test_spatial_grid_underflow_errstate_safe():
+    s = 2.0 ** 500
+    pts = np.array([[0.0, 0.0]] * 255 + [[2.0 ** -537, 0.5], [s, s]], dtype=np.float64)
+    with np.errstate(under="raise"):
+        nn = nearest_neighbor_distances(pts)
+        k, lr = ripley_k(pts, [s / 32.0], bounds=(-s, 2.0 * s, -s, 2.0 * s))
+    assert np.all(np.isfinite(nn))
+    assert np.all(np.isfinite(k)) and np.all(np.isfinite(lr))

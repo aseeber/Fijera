@@ -27,6 +27,8 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
+import math
+
 #: `:4` — the three answers `get_type` gives.
 VALUE = 0
 ARRAY = 1
@@ -122,7 +124,7 @@ class Variable:
             if len(s) > 80:
                 s = s[:80] + "..."
             return '"' + s.replace("\n", " | ") + '"'
-        if self._value == int(self._value):
+        if math.isfinite(self._value) and self._value == int(self._value):
             return str(int(self._value))
         return d2s(self._value, 4)
 

@@ -79,7 +79,22 @@ def test_verify_wheel_and_bundle_require_citation_cff(tmp_path: pathlib.Path) ->
         zf.writestr(
             "fijera-0.7.0.dist-info/METADATA",
             "Metadata-Version: 2.3\nName: fijera\nVersion: 0.7.0\n"
-            "Provides-Extra: codecs\nRequires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n",
+            "Requires-Python: >=3.10\n"
+            "Provides-Extra: gui\n"
+            "Provides-Extra: codecs\n"
+            "Provides-Extra: fast\n"
+            "Provides-Extra: science\n"
+            "Provides-Extra: formats\n"
+            "Provides-Extra: all\n"
+            "Provides-Extra: dev\n"
+            "Provides-Extra: docs\n"
+            "Provides-Extra: packaging\n"
+            "Requires-Dist: numpy>=1.24\n"
+            "Requires-Dist: tifffile>=2023.7.10\n"
+            "Requires-Dist: Pillow>=10\n"
+            "Requires-Dist: simplejpeg>=1.9\n"
+            "Requires-Dist: imagecodecs>=2024.12.30; extra == 'codecs'\n"
+            "Requires-Dist: PySide6-Essentials>=6.5; extra == 'gui'\n",
         )
         zf.writestr(
             "fijera-0.7.0.dist-info/entry_points.txt",

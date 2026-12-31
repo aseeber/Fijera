@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fijera-accel"
-version = "0.1.0"
+version = "0.2.0"
 description = "Optional pure-C11 bit-exact native accelerator kernels for Fijera Layer-A ImageJ 1.x operations"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.0"

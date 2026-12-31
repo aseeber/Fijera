@@ -585,7 +585,10 @@ def _read_line_to_cache(pixels, pixel_line_p: int, xmin_inside: int, width_insid
     if image_type == COLOR_RGB:                              # :632-637
         shift = 16 - 8 * color_channel
         row = (row >> shift) & 255
-    cache[start:start + width_inside] = row.astype(np.float64).tolist()
+    # Widening a signaling NaN quiets it in the comparison cache. Keep the
+    # original float pixel intact when OUTLIERS does not replace it.
+    with np.errstate(invalid="ignore"):
+        cache[start:start + width_inside] = row.astype(np.float64).tolist()
     if pad_left > 0:                                         # :639-640
         cache[cache_line_p:start] = [cache[start]] * pad_left
     if pad_right > 0:                                        # :641-642
@@ -686,6 +689,14 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
     the specimen that would have shown it.
     """
     roi_x, _roi_y, roi_w, _roi_h = roi
+    if filter_type == OUTLIERS:
+        # Compute the two comparisons' common limit once per pixel in float32.
+        # Java overflow gives infinity regardless of NumPy's caller error mode.
+        sign_f = np.float32(sign)
+        with np.errstate(over="ignore"):
+            limits = np.array(cache[cache_line_p:cache_line_p + roi_w], dtype=np.float32)
+            limits *= sign_f
+            limits += np.float32(threshold)
     values_p = roi_x + y * width if is_float else 0          # :531
     maximum = 0.0                                            # :532
     first = cache[cache_line_p]
@@ -743,12 +754,13 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
             values[values_p] = median                        # :581
         elif filter_type == OUTLIERS:                        # :582
             v = cache[cache_line_p + x]                      # :583
-            if v * sign + threshold < maximum:               # :584
+            if limits[x] < np.float32(maximum):              # :584
                 median = _get_median(cache, x, cache_pointers, median_buf1, median_buf2,
                                      k_points, median)
-                if v * sign + threshold < median * sign:     # :586
+                if limits[x] < np.float32(median * sign_f):  # :586
                     v = median                               # :587
-            values[values_p] = v                             # :589
+            if not is_float or not math.isnan(v):            # :589, preserve the input NaN bits
+                values[values_p] = v
         elif filter_type == REMOVE_NAN:                      # :590
             pixel = float(values[values_p])
             if pixel != pixel:                               # :591
@@ -780,6 +792,7 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     `IJ.escapePressed()`; both are properties of the run rather than of the pixels, and
     `gaussian_blur`'s docstring gives the same reason for the same omission.
     """
+    threshold = float(threshold)
     roi_x, roi_y, roi_w, roi_h = roi
     num_threads = min(roi_h, 1)                              # :324, one worker
     if num_threads == 0:                                     # :325-326
@@ -793,6 +806,13 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
         and roi_h > 0
         and pixels.flags.c_contiguous
         and filter_type in (MEAN, MIN, MAX, VARIANCE, MEDIAN, OUTLIERS, REMOVE_NAN)
+        # fijera-accel 0.1.0 evaluated OUTLIERS threshold comparisons in double;
+        # require API_VERSION >= 2 so float32 arithmetic matches RankFilters.java:583-587.
+        and (filter_type != OUTLIERS or getattr(_fijera_accel, "API_VERSION", 1) >= 2)
+        # Multiple NaNs can propagate different payloads in C and Python. Use the
+        # same ordered sum for both backends when a float plane contains NaNs.
+        and not (image_type == GRAY32 and filter_type in (MEAN, VARIANCE)
+                 and np.isnan(pixels).any())
         and (
             (image_type in (GRAY8, COLOR_256) and pixels.dtype == np.uint8)
             or (image_type == GRAY16 and pixels.dtype == np.uint16)
@@ -805,7 +825,7 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
             pixels, image_type == COLOR_RGB, int(width), int(height),
             int(roi_x), int(roi_y), int(roi_w), int(roi_h),
             np.asarray(line_radii, dtype=np.int32), int(filter_type),
-            float(sign), float(threshold), max_val, int(color_channel),
+            float(sign), threshold, max_val, int(color_channel),
         )
         return
 
@@ -820,6 +840,10 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
     # the padded ROI; float VARIANCE, NaN-bearing float MEDIAN/MEAN, and REMOVE_NAN fall
     # through to _filter_line. All non-float fast paths write through _write_line_to_pixels.
     non_float_sum = (not is_float) and filter_type in (MEAN, VARIANCE)
+    if image_type == GRAY16 and filter_type == VARIANCE:
+        # Above 2**53 an exact integer sum of squares can differ from ImageJ's
+        # successive double additions. Keep the ordered area and side sums (:695-723).
+        non_float_sum = k_points * 65535**2 <= 2**53
     non_float_med = (not is_float) and filter_type == MEDIAN and (k_points & 1)
     float_mean = is_float and filter_type == MEAN and (_add_side_sums is _ORIG_ADD_SIDE_SUMS)
     float_med = is_float and filter_type == MEDIAN and (k_points & 1)
@@ -941,8 +965,12 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                     op(ext_2d, h_bands[line_radii[2 * i + 1]][i:i + roi_h], out=ext_2d)
                 cy0 = kh // 2
                 center = pad[cy0:cy0 + roi_h, kr:kr + roi_w]
-                center_f = center.astype(np.float64)
-                cand = (center_f * sign + threshold) < (ext_2d.astype(np.float64) * sign)
+                sign_f = np.float32(sign)
+                threshold_f = np.float32(threshold)
+                center_f = center.astype(np.float32)
+                with np.errstate(over="ignore"):
+                    cand = (center_f * sign_f + threshold_f) < (
+                        ext_2d.astype(np.float32) * sign_f)
                 out_2d = center.copy()
                 if cand.any():
                     ys_c, xs_c = np.nonzero(cand)
@@ -954,8 +982,9 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
                     for idx_o, (iy, ix) in enumerate(offsets):
                         nbrs[idx_o] = pad[ys_c + iy, xs_c + ix]
                     med = np.partition(nbrs, half, axis=0)[half]
-                    repl = (center_f[ys_c, xs_c] * sign + threshold) < (
-                        med.astype(np.float64) * sign)
+                    with np.errstate(over="ignore"):
+                        repl = (center_f[ys_c, xs_c] * sign_f + threshold_f) < (
+                            med.astype(np.float32) * sign_f)
                     if repl.any():
                         out_2d[ys_c[repl], xs_c[repl]] = med[repl]
                 if roi_w == width:
@@ -1316,7 +1345,7 @@ def rank(plane: Plane, radius: float, filter_type: int, which_outliers: int = 0,
     Returns a new `Plane`; ij1 mutates the processor in place, and the pixels here are a
     copy taken at the top for the same reason `Plane` is frozen.
     """
-    out2d = np.array(plane.pixels, copy=True)
+    out2d = np.array(plane.pixels, copy=True, order="C")
     pixels = out2d.reshape(-1)
     width = plane.width
     height = plane.height

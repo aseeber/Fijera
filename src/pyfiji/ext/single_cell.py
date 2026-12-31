@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 
 from pyfiji.ext import analysis3d, segmentation
+from pyfiji.ext.colocalization import _float_icq_signs, _integer_deviations
 from pyfiji.ij1 import background_subtracter, image_processor
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ImagePlus
 
@@ -112,7 +113,7 @@ def _to_signal_nd(
     expected_shape: tuple[int, ...],
     name: str = "image",
 ) -> np.ndarray:
-    """Extract a 2D or 3D `float64` intensity array matching `expected_shape`."""
+    """Extract a 2D or 3D intensity array, preserving integer pixels for ICQ."""
     if isinstance(image, ImagePlus):
         n_t, n_z, n_c, _h, _w = image.planes.shape
         if len(expected_shape) == 2:
@@ -124,7 +125,7 @@ def _to_signal_nd(
             if image.image_type == COLOR_RGB:
                 arr = segmentation._unpack_rgb_luminance(plane)
             else:
-                arr = np.asarray(plane, dtype=np.float64)
+                arr = np.asarray(plane)
         else:
             if n_t != 1 or n_c != 1:
                 raise ValueError(
@@ -136,16 +137,16 @@ def _to_signal_nd(
                 if image.image_type == COLOR_RGB:
                     planes.append(segmentation._unpack_rgb_luminance(plane))
                 else:
-                    planes.append(np.asarray(plane, dtype=np.float64))
+                    planes.append(np.asarray(plane))
             arr = np.stack(planes, axis=0)
     else:
-        arr = np.asarray(image, dtype=np.float64)
+        arr = np.asarray(image)
 
     if arr.shape != expected_shape:
         raise ValueError(
             f"{name} shape {arr.shape} does not match labels shape {expected_shape}"
         )
-    return np.ascontiguousarray(arr, dtype=np.float64)
+    return np.ascontiguousarray(arr)
 
 
 def relate_objects(
@@ -460,6 +461,29 @@ def assign_spots_to_cells(
     return out
 
 
+def _label_deviations(
+    values: np.ndarray, inv: np.ndarray, counts: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return per-pixel Pearson deviations and ICQ signs relative to each label."""
+    if values.dtype.kind in "biu":
+        exact = _integer_deviations(values, (inv, counts))
+        return exact.astype(np.float64) / counts[inv], np.sign(exact).astype(np.int8)
+
+    low = np.full(counts.size, np.inf)
+    np.minimum.at(low, inv, values)
+    shifted = values - low[inv]
+    # Split at a common power of two above each label's nonnegative sum.
+    # Adding and subtracting that power rounds the high parts to a common
+    # grid, so bincount sums them exactly. Sum the small residuals separately.
+    _, exponent = np.frexp(np.bincount(inv, weights=shifted))
+    bias = np.ldexp(1.0, exponent + 1)[inv]
+    high = (shifted + bias) - bias
+    totals = np.bincount(inv, weights=high)
+    totals += np.bincount(inv, weights=shifted - high)
+    mean = (totals / counts)[inv]
+    return shifted - mean, _float_icq_signs(shifted, mean)
+
+
 def colocalize_by_label(
     ch1: ImagePlus | np.ndarray,
     ch2: ImagePlus | np.ndarray,
@@ -481,10 +505,7 @@ def colocalize_by_label(
     def _extract_fg_signal(
         img: ImagePlus | np.ndarray, fg_mask: np.ndarray | None, name: str
     ) -> tuple[np.ndarray, bool]:
-        if isinstance(img, ImagePlus):
-            arr = _to_signal_nd(img, lbl.shape, name)
-            return (arr[fg_mask] if fg_mask is not None else np.empty(0, dtype=np.float64)), False
-        raw = np.asarray(img)
+        raw = _to_signal_nd(img, lbl.shape, name) if isinstance(img, ImagePlus) else np.asarray(img)
         if raw.shape != lbl.shape:
             raise ValueError(
                 f"{name} shape {raw.shape} does not match labels shape {lbl.shape}"
@@ -494,7 +515,7 @@ def colocalize_by_label(
             if not (is_int or np.issubdtype(raw.dtype, np.floating)):
                 np.asarray(raw, dtype=np.float64)
             return np.empty(0, dtype=np.float64), is_int
-        return np.ascontiguousarray(raw[fg_mask], dtype=np.float64), is_int
+        return np.ascontiguousarray(raw[fg_mask], dtype=None if is_int else np.float64), is_int
 
     fg = lbl > 0
     if not np.any(fg):
@@ -559,22 +580,13 @@ def colocalize_by_label(
             use_direct = y_ok
 
     if use_direct:
+        x_center, y_center = x, y
         obj_finite_x = np.ones(n_obj, dtype=bool)
         obj_finite_y = np.ones(n_obj, dtype=bool)
         sum_x = np.bincount(inv, weights=x, minlength=n_obj)
         sum_y = np.bincount(inv, weights=y, minlength=n_obj)
         mean_x = sum_x / counts
         mean_y = sum_y / counts
-
-        dx = x - mean_x[inv]
-        dy = y - mean_y[inv]
-        dxy = dx * dy
-        sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
-        syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
-        sxy = np.bincount(inv, weights=dxy, minlength=n_obj)
-        pos_pdm = np.bincount(inv[dxy > 0.0], minlength=n_obj)
-        dx_nz = np.bincount(inv[dx != 0.0], minlength=n_obj)
-        dy_nz = np.bincount(inv[dy != 0.0], minlength=n_obj)
 
         x_nonneg = float(x.min()) >= 0.0
         y_nonneg = float(y.min()) >= 0.0
@@ -621,19 +633,8 @@ def colocalize_by_label(
         sx_scale = np.where(max_ax > 0.0, max_ax, 1.0)
         sy_scale = np.where(max_ay > 0.0, max_ay, 1.0)
 
-        xs = x_clean / sx_scale[inv]
-        ys = y_clean / sy_scale[inv]
-        mean_xs = np.bincount(inv, weights=xs, minlength=n_obj) / counts
-        mean_ys = np.bincount(inv, weights=ys, minlength=n_obj) / counts
-        dx = xs - mean_xs[inv]
-        dy = ys - mean_ys[inv]
-
-        sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
-        syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
-        sxy = np.bincount(inv, weights=dx * dy, minlength=n_obj)
-        pos_pdm = np.bincount(inv, weights=((dx * dy) > 0.0).astype(np.float64), minlength=n_obj)
-        dx_nz = np.bincount(inv, weights=(dx != 0.0).astype(np.float64), minlength=n_obj)
-        dy_nz = np.bincount(inv, weights=(dy != 0.0).astype(np.float64), minlength=n_obj)
+        x_center = x if x_is_int else x_clean / sx_scale[inv]
+        y_center = y if y_is_int else y_clean / sy_scale[inv]
 
         pos1 = x_fin > 0.0
         pos2 = y_fin > 0.0
@@ -647,6 +648,13 @@ def colocalize_by_label(
         tm1_num = np.bincount(inv, weights=np.where(pos1 & (y_fin > t2), x_fin / sx_scale[inv], 0.0), minlength=n_obj)
         tm2_num = np.bincount(inv, weights=np.where(pos2 & (x_fin > t1), y_fin / sy_scale[inv], 0.0), minlength=n_obj)
 
+    dx, sign_x = _label_deviations(x_center, inv, counts)
+    dy, sign_y = _label_deviations(y_center, inv, counts)
+    sxx = np.bincount(inv, weights=dx * dx, minlength=n_obj)
+    syy = np.bincount(inv, weights=dy * dy, minlength=n_obj)
+    sxy = np.bincount(inv, weights=dx * dy, minlength=n_obj)
+    pos_pdm = np.bincount(inv[(sign_x != 0) & (sign_x == sign_y)], minlength=n_obj)
+
     rows: list[dict[str, Any]] = []
     for idx in range(n_obj):
         n_pix = int(counts[idx])
@@ -657,16 +665,15 @@ def colocalize_by_label(
 
         vx = float(sxx[idx])
         vy = float(syy[idx])
-        if n_pix < 2 or vx <= 0.0 or vy <= 0.0:
+        if vx <= 0.0 or vy <= 0.0:
             r_val = 0.0
-        else:
-            denom_r = math.sqrt(vx * vy)
-            r_raw = float(sxy[idx]) / denom_r if denom_r > 0.0 else 0.0
-            r_val = max(-1.0, min(1.0, r_raw)) if math.isfinite(r_raw) else 0.0
-
-        if dx_nz[idx] <= 0.0 or dy_nz[idx] <= 0.0:
             icq = 0.0
         else:
+            # The product of the variances can overflow or underflow even
+            # when both standard deviations and their product are finite.
+            denom_r = math.sqrt(vx) * math.sqrt(vy)
+            r_raw = float(sxy[idx]) / denom_r if denom_r > 0.0 else 0.0
+            r_val = max(-1.0, min(1.0, r_raw)) if math.isfinite(r_raw) else 0.0
             icq = float(pos_pdm[idx]) / float(n_pix) - 0.5
 
         d1 = float(denom1[idx])

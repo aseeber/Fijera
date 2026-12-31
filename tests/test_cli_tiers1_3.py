@@ -355,7 +355,8 @@ def test_cli_eval_stdin_results_csv_and_json(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     analyzer.set_results_table(ResultsTable())
-    monkeypatch.setattr(sys, "stdin", io.StringIO('run("Blobs (25K)");\nrun("Measure");\n'))
+    macro = 'newImage("stdin", "8-bit white", 16, 16, 1);\nrun("Measure");\n'
+    monkeypatch.setattr(sys, "stdin", io.StringIO(macro))
     csv_out = tmp_path / "single.csv"
     rc = cli.main(
         ["--no-prefs", "--quiet", "--batch", "--eval", "-", "--results-csv", str(csv_out)],
@@ -550,3 +551,34 @@ def test_scale_benchmark_suite_smoke() -> None:
         "scale_virtual_streaming",
         "scale_parallel_batch_w2",
     } == names
+
+
+
+@pytest.mark.parametrize("corrupt", [False, True])
+def test_scale_parallel_batch_checks_output_pixels(monkeypatch, corrupt) -> None:
+    from benchmarks import api_bench
+    from pyfiji.ext import batch
+
+    run_batch = batch.run_batch_folder
+    output_dirs = []
+
+    def run_in_process(in_dir, *, workers, **kwargs):
+        assert workers == 2
+        output_dirs.append(kwargs["out_dir"])
+        summary = run_batch(in_dir, workers=1, **kwargs)
+        if corrupt:
+            output_path = summary["files"][0]["output_path"]
+            pixels = tifffile.imread(output_path)
+            pixels[0, 0] ^= 1
+            tifffile.imwrite(output_path, pixels)
+        return summary
+
+    monkeypatch.setattr(batch, "run_batch_folder", run_in_process)
+    if corrupt:
+        with pytest.raises(AssertionError, match="parallel batch output pixels differ"):
+            api_bench._bench_scale_parallel_batch()
+    else:
+        row = api_bench._bench_scale_parallel_batch()
+        assert row.passed
+        assert row.peak_kb > 0
+    assert len(set(output_dirs)) == 2

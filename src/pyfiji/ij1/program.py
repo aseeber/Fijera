@@ -189,21 +189,18 @@ class Program:
         self.lineNumbers[self.pc] = line_number
 
     def lookup_word(self, string: str) -> Symbol | None:
-        """`:115-127` — a **linear scan from slot 0**, and it sets `symTabLoc` on a hit.
+        """`:115-127` — return the first non-string match from slot zero and set `symTabLoc`.
 
-        Linear and not a dict, and the difference is visible: the scan skips
-        `STRING_CONSTANT` symbols (`:121`), so a program that has already stored the string
-        `"sin"` still finds the *built-in* `sin` rather than its own constant. A dict keyed
-        on `str` would have to carry the same exclusion, and the scan order is also what
-        makes the **first** matching slot win when a user function has overridden a
-        built-in and both spellings are in the table.
+        Both the symbol table and its entries are mutable (a caller may rename an earlier
+        slot to collide with a later cached spelling), so scanning from slot zero matches
+        `Program.java:115-127` exactly while keeping `_word_index` synchronized.
         """
-        idx = self._word_index.get(string)
-        if idx is not None and idx <= self.stLoc:
+        for idx in range(self.stLoc + 1):
             symbol = self.table[idx]
             if symbol is not None and symbol.type != mc.STRING_CONSTANT and symbol.str == string:
-                self.symTabLoc = idx
+                self._word_index[string] = self.symTabLoc = idx
                 return symbol
+        self._word_index.pop(string, None)
         return None
 
     def save_globals(self, interp) -> None:

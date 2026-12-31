@@ -1,6 +1,7 @@
 """Zero-Qt HPC command fixes and CLI --json/--quiet/--help/--info tests (Wave 1D)."""
 from __future__ import annotations
 
+import importlib
 import json
 import pathlib
 import shutil
@@ -87,6 +88,66 @@ def test_cli_json_error_envelopes_unified_across_modes(
         assert payload["exit_code"] == 1
         assert isinstance(payload["error"], str) and payload["error"]
         assert isinstance(payload["errors"], list) and len(payload["errors"]) >= 1
+
+
+@pytest.mark.parametrize(
+    ("suffix", "modules", "extra"),
+    [
+        (".nd2", {"nd2"}, "formats"),
+        (".czi", {"pylibCZIrw", "czifile"}, "formats"),
+        (".lif", {"readlif"}, "formats"),
+        (".h5", {"h5py"}, "science"),
+    ],
+)
+@pytest.mark.parametrize("with_qc", [False, True])
+def test_inspect_missing_optional_reader_returns_json(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str], suffix: str, modules: set[str], extra: str,
+    with_qc: bool,
+) -> None:
+    import_module = importlib.import_module
+
+    def block_optional_reader(name: str, package: str | None = None):
+        if name.split(".")[0] in modules:
+            raise ModuleNotFoundError(name, name=name)
+        return import_module(name, package)
+
+    monkeypatch.setattr(importlib, "import_module", block_optional_reader)
+    path = tmp_path / f"dummy{suffix}"
+    path.write_bytes(b"dummy image")
+    report = tmp_path / "qc.html"
+    args = ["--no-prefs", "--inspect", str(path), "--json"]
+    if with_qc:
+        args.extend(["--qc-report", str(report)])
+
+    assert cli.main(args, prog="fijera") == 1
+    cap = capsys.readouterr()
+    payload = json.loads(cap.out)
+    assert payload["ok"] is False
+    assert payload["exit_code"] == 1
+    assert payload["errors"] == [{"kind": "ImportError", "message": payload["error"]}]
+    assert f'fijera[{extra}]' in payload["error"]
+    assert cap.err == f"fijera: error: {payload['error']}\n"
+    assert not report.exists()
+
+
+def test_inspect_qc_reports_import_error_during_image_open(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from pyfiji import api
+
+    def missing_reader(*args, **kwargs):
+        raise ImportError("reader is unavailable for QC")
+
+    path = tmp_path / "image.tif"
+    tifffile.imwrite(path, np.ones((8, 8), dtype=np.uint8))
+    monkeypatch.setattr(api, "open_image", missing_reader)
+    report = tmp_path / "qc.html"
+    assert cli.main(["--no-prefs", "--inspect", str(path), "--qc-report", str(report), "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["errors"] == [
+        {"kind": "ImportError", "message": "reader is unavailable for QC"}
+    ]
+    assert not report.exists()
 
 
 def test_cli_quiet_suppresses_batch_folder_and_pipeline_text_summaries(

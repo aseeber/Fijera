@@ -143,6 +143,16 @@ def test_rank_filters_u8_outliers_bit_exact(which, radius):
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture
+def scalar_pixels(monkeypatch):
+    def evaluate(plane, expr, **kwargs):
+        with monkeypatch.context() as scalar:
+            scalar.setattr(image_math, "_try_eval_vectorized_macro", lambda pgm, env: None)
+            return image_math.ImageMath.apply_macro(plane, expr, False, **kwargs).pixels
+
+    return evaluate
+
+
 @pytest.mark.parametrize(
     "expr",
     [
@@ -163,7 +173,7 @@ def test_rank_filters_u8_outliers_bit_exact(which, radius):
         (image_plus.COLOR_RGB, np.uint32),
     ],
 )
-def test_image_math_apply_macro_vectorized_bit_exact(expr, img_type, dtype):
+def test_image_math_apply_macro_vectorized_bit_exact(scalar_pixels, expr, img_type, dtype):
     rng = np.random.default_rng(777 + img_type)
     if img_type == image_plus.GRAY8:
         arr = rng.integers(0, 256, size=(12, 14), dtype=np.uint8)
@@ -180,10 +190,7 @@ def test_image_math_apply_macro_vectorized_bit_exact(expr, img_type, dtype):
     plane = image_processor.Plane(arr, img_type)
     roi = (2, 1, 9, 8)
     fast = image_math.ImageMath.apply_macro(plane, expr, False, roi=roi).pixels
-    # Adding a trailing no-op statement forces the per-pixel Interpreter loop
-    scalar = image_math.ImageMath.apply_macro(
-        plane, f"{expr}; if (false) v=0;", False, roi=roi
-    ).pixels
+    scalar = scalar_pixels(plane, expr, roi=roi)
     if img_type == image_plus.GRAY32:
         np.testing.assert_allclose(fast, scalar, rtol=1e-6, atol=1e-5)
     else:
@@ -254,7 +261,27 @@ def test_int8_tiff_opens_as_gray8_single_and_stack(tmp_path):
     np.testing.assert_array_equal(imp_s.plane(1, 2, 1), stk[1].view(np.uint8))
 
 
-def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar():
+@pytest.mark.parametrize("exponent, expected", [(32767, 0), (32766, 65535)])
+def test_apply_macro_clamps_signed_power_overflow(monkeypatch, scalar_pixels, exponent, expected):
+    vectorized = image_math._try_eval_vectorized_macro
+    results = []
+
+    def record_result(pgm, env):
+        value = vectorized(pgm, env)
+        results.append(value)
+        return value
+
+    monkeypatch.setattr(image_math, "_try_eval_vectorized_macro", record_result)
+    plane = image_processor.Plane(np.array([[1, 2]], dtype=np.uint16), image_plus.GRAY16)
+    expr = f"v = pow(-2, {exponent})"
+    fast = image_math.ImageMath.apply_macro(plane, expr, False).pixels
+    np.testing.assert_array_equal(fast, expected)
+    np.testing.assert_array_equal(scalar_pixels(plane, expr), expected)
+    assert len(results) == 1
+    np.testing.assert_array_equal(results[0], -np.inf if exponent == 32767 else np.inf)
+
+
+def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar(scalar_pixels):
     """Fast path must match scalar Interpreter bit-for-bit on edge values & non-IJ1 syntax."""
     f32 = image_processor.Plane(
         np.array([[0.0, -0.0, float("nan"), -0.5]], dtype=np.float32), image_plus.GRAY32
@@ -267,11 +294,15 @@ def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar():
         (f32, "v = round(-0.0)"),
         (f32, "v = floor(-0.0)"),
         (f32, "v = round(sqrt(-1))"),
-        (u16, "v = pow(-2, 32767)"),
+        (f32, "v = minOf(-0.0,v)"),
+        (f32, "v = maxOf(0.0,v)"),
+        (f32, "v = pow(1,v)"),
+        (f32, "v = pow(v,-3)"),
         (u16, "v = pow(0, -1)"),
+        (u16, "v = pow(-0, -1 + 1 / pow(2, 53))"),
     ):
         fast = image_math.ImageMath.apply_macro(pl, expr, False).pixels
-        slow = image_math.ImageMath.apply_macro(pl, "z0 = 0; " + expr, False).pixels
+        slow = scalar_pixels(pl, expr)
         if fast.dtype == np.float32:
             both_nan = np.isnan(fast) & np.isnan(slow)
             assert np.all((fast.view(np.uint32) == slow.view(np.uint32)) | both_nan), expr
@@ -291,7 +322,7 @@ def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar():
         except MacroError:
             fast_err = "MacroError"
         try:
-            slow_px = image_math.ImageMath.apply_macro(u16, "z0 = 0; " + bad_expr, False).pixels
+            slow_px = scalar_pixels(u16, bad_expr)
         except MacroError:
             slow_err = "MacroError"
         assert fast_err == slow_err, (bad_expr, fast_err, slow_err)

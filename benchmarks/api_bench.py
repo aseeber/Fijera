@@ -22,20 +22,24 @@ CLI usage::
     python benchmarks/api_bench.py --suite core --json results.json
     python benchmarks/api_bench.py --suite layerb2 --json
     python benchmarks/api_bench.py --suite layerb3 --json
+    python benchmarks/api_bench.py --suite perf_targets --json
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
 import dataclasses
+import hashlib
 import io
 import json
+import os
 import pathlib
 import sys
 import tempfile
 import time
 import tracemalloc
-from typing import Any
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 import numpy as np
 import tifffile
@@ -45,7 +49,10 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-VALID_SUITES = ("default", "core", "bioimaging", "all", "layerb2", "layerb3", "scale", "hotspots")
+VALID_SUITES = (
+    "default", "core", "bioimaging", "all", "layerb2", "layerb3", "scale", "hotspots", "perf_targets",
+)
+_Result = TypeVar("_Result")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,6 +63,12 @@ class ApiBenchRow:
     throughput: str
     peak_kb: float
     detail: str
+    passed: bool = True
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class TiffPerfBenchRow(ApiBenchRow):
+    measurements: dict[str, dict[str, float | str]]
 
 
 def _bench_to_numpy_zero_copy() -> ApiBenchRow:
@@ -70,24 +83,19 @@ def _bench_to_numpy_zero_copy() -> ApiBenchRow:
 
     n_iters = 50
     t0 = time.perf_counter()
-    shared = False
     for _ in range(n_iters):
         view = api.to_numpy(imp, copy=False)
-        shared = np.shares_memory(view, imp.planes.array)
     view_ms = ((time.perf_counter() - t0) * 1000.0) / n_iters
-
-    tracemalloc.start()
-    _ = api.to_numpy(imp, copy=False)
-    _, view_peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
 
     t1 = time.perf_counter()
     for _ in range(n_iters):
         _ = api.to_numpy(imp, copy=True)
     copy_ms = ((time.perf_counter() - t1) * 1000.0) / n_iters
 
-    view_kb = view_peak_bytes / 1024.0
-    if not shared:
+    with _trace_peak() as peak:
+        api.to_numpy(imp, copy=False)
+    view_kb = peak[0] / 1024.0
+    if not np.shares_memory(view, imp.planes.array):
         raise AssertionError("to_numpy(copy=False) did not share memory with ArrayPlanes")
 
     return ApiBenchRow(
@@ -102,22 +110,56 @@ def _bench_to_numpy_zero_copy() -> ApiBenchRow:
 
 @contextlib.contextmanager
 def _trace_peak():
-    """Yield a one-item list that receives the tracemalloc peak (bytes) on exit.
+    """Report peak bytes above the live allocation baseline during this block.
 
-    Pre-existing tracing is never restarted or stopped (``is_tracing()``); tracing we
-    started is always stopped, even when the body raises.
+    Reset the process-wide peak while retaining caller-owned allocation traces.
+    Only stop tracing when this context started it.
     """
     box: list[int] = [0]
     started_here = not tracemalloc.is_tracing()
     if started_here:
         tracemalloc.start()
     try:
+        baseline = tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
         yield box
-        if tracemalloc.is_tracing():
-            box[0] = tracemalloc.get_traced_memory()[1]
     finally:
+        if tracemalloc.is_tracing():
+            box[0] = max(0, tracemalloc.get_traced_memory()[1] - baseline)
         if started_here and tracemalloc.is_tracing():
             tracemalloc.stop()
+
+
+def _measure(
+    workload: Callable[[], _Result],
+    *,
+    warmup: bool = False,
+    validate: Callable[[_Result], None] | None = None,
+) -> tuple[_Result, float, int]:
+    """Time one untraced run and measure peak allocation on a separate run.
+
+    tracemalloc has no pause operation. Restarting a caller's trace preserves its
+    traceback depth but discards allocation history from before this benchmark.
+    """
+    depth = tracemalloc.get_traceback_limit() if tracemalloc.is_tracing() else None
+    if depth is not None:
+        tracemalloc.stop()
+    try:
+        if warmup:
+            workload()
+        start = time.perf_counter()
+        result = workload()
+        wall_ms = (time.perf_counter() - start) * 1000.0
+    finally:
+        if depth is not None:
+            tracemalloc.start(depth)
+    if validate is not None:
+        validate(result)
+    with _trace_peak() as peak:
+        mem_result = workload()
+    if validate is not None:
+        validate(mem_result)
+    return result, wall_ms, peak[0]
 
 
 def _probe_virtual_stack(n_slices: int, slice_index: int, *, h: int = 256, w: int = 256) -> dict[str, Any]:
@@ -139,27 +181,29 @@ def _probe_virtual_stack(n_slices: int, slice_index: int, *, h: int = 256, w: in
         tifffile.imwrite(str(tif_path), cube)
         del cube
 
-        with _trace_peak() as v_peak:
-            t0 = time.perf_counter()
-            v_imp = api.open_image(tif_path, virtual=True)
-            open_misses = int(getattr(v_imp.planes, "cache_misses", 0))
-            plane = api.to_numpy(v_imp, slice_index=slice_index)
-            v_ms = (time.perf_counter() - t0) * 1000.0
+        def open_and_read():
+            imp = api.open_image(tif_path, virtual=True)
+            try:
+                open_misses = int(getattr(imp.planes, "cache_misses", 0))
+                plane = api.to_numpy(imp, slice_index=slice_index)
+                stack = imp.planes
+                is_virtual = isinstance(stack, TiffVirtualStack)
+                cached_n = len(stack.cached_slices()) if is_virtual else 0
+                planes_read = int(stack.cache_misses) if is_virtual else -1
+                return is_virtual, cached_n, planes_read, open_misses, plane
+            finally:
+                if isinstance(imp.planes, TiffVirtualStack):
+                    imp.planes.close()
 
-        stack = v_imp.planes
-        is_virtual = isinstance(stack, TiffVirtualStack)
-        cached_n = len(stack.cached_slices())
-        planes_read = int(stack.cache_misses) if is_virtual else -1
+        (is_virtual, cached_n, planes_read, open_misses, plane), v_ms, v_peak = _measure(open_and_read)
         val_ok = int(plane[0, 10]) == ((slice_index - 1) * 100 + 10)
-        stack.close()
 
         with _trace_peak() as e_peak:
-            e_imp = api.open_image(tif_path, virtual=False)
-        del e_imp
+            api.open_image(tif_path, virtual=False)
 
     return {
         "wall_ms": v_ms,
-        "peak_kb": v_peak[0] / 1024.0,
+        "peak_kb": v_peak / 1024.0,
         "eager_peak_kb": e_peak[0] / 1024.0,
         "cube_kb": cube_kb,
         "planes_total": n_slices,
@@ -241,13 +285,12 @@ def _bench_labels_rois_roundtrip() -> ApiBenchRow:
             labels[mask] = label_id
             label_id += 1
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    rois = api.labels_to_rois(labels, add_to_manager=False)
-    rebuilt = api.rois_to_labels(rois, (h, w))
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        rois = api.labels_to_rois(labels, add_to_manager=False)
+        rebuilt = api.rois_to_labels(rois, (h, w))
+        return rois, rebuilt
+
+    (rois, rebuilt), wall_ms, peak_bytes = _measure(workload)
 
     if len(rois) != 25 or not np.array_equal(labels, rebuilt):
         raise AssertionError(f"labels/rois round-trip mismatch: len={len(rois)}")
@@ -274,15 +317,18 @@ def _bench_save_ome_tiff() -> ApiBenchRow:
     size_mb = arr5d.nbytes / (1024.0 * 1024.0)
 
     with tempfile.TemporaryDirectory(prefix="pyfiji_apibench_ome_") as td:
-        out_path = pathlib.Path(td) / "bench_out.ome.tif"
-        tracemalloc.start()
-        t0 = time.perf_counter()
-        written = api.save_ome_tiff(imp, out_path, channel_names=("DAPI", "GFP"))
-        wall_ms = (time.perf_counter() - t0) * 1000.0
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        def workload():
+            return api.save_ome_tiff(imp, out_path, channel_names=("DAPI", "GFP"))
 
+        out_path = pathlib.Path(td) / "bench_out.ome.tif"
+        t0 = time.perf_counter()
+        written = workload()
+        wall_ms = (time.perf_counter() - t0) * 1000.0
         file_kb = written.stat().st_size / 1024.0
+        out_path = pathlib.Path(td) / "memory.ome.tif"
+        with _trace_peak() as peak:
+            workload()
+        peak_bytes = peak[0]
 
     mb_s = size_mb / max(wall_ms / 1000.0, 1e-6)
     return ApiBenchRow(
@@ -331,36 +377,39 @@ def _bench_run_batch_folder() -> ApiBenchRow:
         saved_logs = list(IJ.logs)
         saved_statuses = list(IJ.statuses)
 
-        tracemalloc.start()
-        t0 = time.perf_counter()
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                summary = run_batch_folder(
-                    in_dir,
-                    eval_code=eval_code,
-                    out_dir=out_dir,
-                    continue_on_error=False,
-                )
-            wall_ms = (time.perf_counter() - t0) * 1000.0
-            _, peak_bytes = tracemalloc.get_traced_memory()
-        finally:
-            if tracemalloc.is_tracing():
-                tracemalloc.stop()
-            threshold_adjuster.method = saved_method
-            thresholder._static_method = saved_th_method
-            thresholder._static_background = saved_th_bg
-            analyzer.set_measurements(saved_meas)
-            analyzer.set_precision(saved_prec)
-            analyzer.set_results_table(saved_rt)
-            WindowManager.reset()
-            for im in saved_imgs:
-                WindowManager.add_image(im)
-            WindowManager.set_current_image(saved_curr)
-            IJ.logs[:] = saved_logs
-            IJ.statuses[:] = saved_statuses
+        def workload():
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    summary = run_batch_folder(
+                        in_dir,
+                        eval_code=eval_code,
+                        out_dir=out_dir,
+                        continue_on_error=False,
+                    )
+                if summary["succeeded"] != 10 or summary["failed"] != 0:
+                    raise AssertionError(f"run_batch_folder failed: {summary}")
+                return summary
+            finally:
+                threshold_adjuster.method = saved_method
+                thresholder._static_method = saved_th_method
+                thresholder._static_background = saved_th_bg
+                analyzer.set_measurements(saved_meas)
+                analyzer.set_precision(saved_prec)
+                analyzer.set_results_table(saved_rt)
+                WindowManager.reset()
+                for im in saved_imgs:
+                    WindowManager.add_image(im)
+                WindowManager.set_current_image(saved_curr)
+                IJ.logs[:] = saved_logs
+                IJ.statuses[:] = saved_statuses
 
-    if summary["succeeded"] != 10 or summary["failed"] != 0:
-        raise AssertionError(f"run_batch_folder failed: {summary}")
+        t0 = time.perf_counter()
+        summary = workload()
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+        out_dir = root / "memory"
+        with _trace_peak() as peak:
+            workload()
+        peak_bytes = peak[0]
 
     fps = 10.0 / max(wall_ms / 1000.0, 1e-6)
     return ApiBenchRow(
@@ -390,12 +439,11 @@ def _bench_colocalize() -> ApiBenchRow:
                 ch2 += (180.0 * spot).astype(np.float32)
     mask = ((yy - 64) ** 2 + (xx - 64) ** 2) <= 58 ** 2
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    res = api.colocalize(ch1, ch2, mask=mask, costes_randomizations=0)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        res = api.colocalize(ch1, ch2, mask=mask, costes_randomizations=0)
+        return res
+
+    res, wall_ms, peak_bytes = _measure(workload)
 
     if res.pearson_r <= 0.5 or res.manders_m1 <= 0.0 or res.manders_m2 <= 0.0:
         raise AssertionError(
@@ -428,18 +476,17 @@ def _bench_track_spots() -> ApiBenchRow:
                 np.float32
             )
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    tracks = api.track_spots(
-        stack,
-        radius=2.0,
-        threshold=20.0,
-        max_distance=5.0,
-        min_track_length=5,
-    )
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        tracks = api.track_spots(
+            stack,
+            radius=2.0,
+            threshold=20.0,
+            max_distance=5.0,
+            min_track_length=5,
+        )
+        return tracks
+
+    tracks, wall_ms, peak_bytes = _measure(workload)
 
     if len(tracks) != len(starts) or any(len(tr.spots) != n_frames for tr in tracks):
         raise AssertionError(
@@ -472,12 +519,11 @@ def _bench_deconvolve_rl() -> ApiBenchRow:
     pad = np.roll(pad, (-5, -5), axis=(0, 1))
     blurred = np.real(np.fft.ifft2(np.fft.fft2(truth) * np.fft.fft2(pad)))
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    deconv = api.deconvolve_rl(blurred, psf, iterations=10)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        deconv = api.deconvolve_rl(blurred, psf, iterations=10)
+        return deconv
+
+    deconv, wall_ms, peak_bytes = _measure(workload)
 
     blur_peak = float(np.max(blurred))
     deconv_peak = float(np.max(deconv))
@@ -520,12 +566,11 @@ def _bench_segment_nuclei() -> ApiBenchRow:
         )
     nuclei_u16 = img.astype(np.uint16)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    labels = api.segment_nuclei(nuclei_u16, min_distance=6, sigma=1.0, min_area=20)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        labels = api.segment_nuclei(nuclei_u16, min_distance=6, sigma=1.0, min_area=20)
+        return labels
+
+    labels, wall_ms, peak_bytes = _measure(workload)
 
     n_labels = int(labels.max())
     if labels.shape != nuclei_u16.shape or n_labels != len(centers):
@@ -560,18 +605,17 @@ def _bench_stitch_grid() -> ApiBenchRow:
         [canvas[60:140, 0:80].copy(), canvas[60:140, 60:140].copy()],
     ]
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    stitched = api.stitch_grid(
-        tile_grid,
-        overlap=0.25,
-        compute_overlap=True,
-        blend="linear",
-        upsample_factor=4,
-    )
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        stitched = api.stitch_grid(
+            tile_grid,
+            overlap=0.25,
+            compute_overlap=True,
+            blend="linear",
+            upsample_factor=4,
+        )
+        return stitched
+
+    stitched, wall_ms, peak_bytes = _measure(workload)
 
     if len(stitched.placements) != 4 or stitched.image.shape != (140, 140):
         raise AssertionError(
@@ -601,13 +645,12 @@ def _bench_morphology3d() -> ApiBenchRow:
     mask3d = labels3d > 0
     intensity3d = (mask3d.astype(np.float32) * 100.0) + 5.0
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    eroded = api.erode_3d(mask3d, radius=1)
-    stats = api.analyze_morphology_3d(labels3d, intensity=intensity3d, voxel_size=(1.0, 0.5, 0.5))
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        eroded = api.erode_3d(mask3d, radius=1)
+        stats = api.analyze_morphology_3d(labels3d, intensity=intensity3d, voxel_size=(1.0, 0.5, 0.5))
+        return eroded, stats
+
+    (eroded, stats), wall_ms, peak_bytes = _measure(workload)
 
     orig_fg = int(np.count_nonzero(mask3d))
     eroded_fg = int(np.count_nonzero(eroded))
@@ -682,14 +725,18 @@ def _bench_pipeline() -> ApiBenchRow:
             encoding="utf-8",
         )
 
-        tracemalloc.start()
-        t0 = time.perf_counter()
-        result = api.run_pipeline(yaml_path)
-        wall_ms = (time.perf_counter() - t0) * 1000.0
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        def workload():
+            return api.run_pipeline(yaml_path, variables={"output_path": output_path.as_posix()})
 
+        output_path = out_tif
+        t0 = time.perf_counter()
+        result = workload()
+        wall_ms = (time.perf_counter() - t0) * 1000.0
         out_exists = out_tif.exists() and out_tif.stat().st_size > 0
+        output_path = root / "memory.tif"
+        with _trace_peak() as peak:
+            workload()
+        peak_bytes = peak[0]
         seg_labels = result.outputs.get("seg")
         n_seg = int(np.max(seg_labels)) if seg_labels is not None else 0
 
@@ -726,13 +773,12 @@ def _bench_optical_flow() -> ApiBenchRow:
     f0 = _tex(yy, xx)
     f1 = _tex(yy - 1.2, xx - 1.8)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    flow = api.optical_flow_pyramid(f0, f1, levels=3, window_radius=3, warp_iters=2)
-    kin = api.flow_kinematics(flow, pixel_size=0.25, dt=0.5)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        flow = api.optical_flow_pyramid(f0, f1, levels=3, window_radius=3, warp_iters=2)
+        kin = api.flow_kinematics(flow, pixel_size=0.25, dt=0.5)
+        return flow, kin
+
+    (flow, kin), wall_ms, peak_bytes = _measure(workload)
 
     if (
         flow.shape != (2, h, w)
@@ -771,20 +817,19 @@ def _bench_smlm_localize() -> ApiBenchRow:
                 np.float32
             )
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    emitters = api.localize_emitters(
-        stack,
-        sigma_psf=1.3,
-        threshold_factor=3.0,
-        fit_radius=3,
-        method="lsq",
-        pixel_size=0.1,
-    )
-    sr = api.render_superres(emitters, shape=(128, 128), pixel_size=0.5, mode="gaussian")
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        emitters = api.localize_emitters(
+            stack,
+            sigma_psf=1.3,
+            threshold_factor=3.0,
+            fit_radius=3,
+            method="lsq",
+            pixel_size=0.1,
+        )
+        sr = api.render_superres(emitters, shape=(128, 128), pixel_size=0.5, mode="gaussian")
+        return emitters, sr
+
+    (emitters, sr), wall_ms, peak_bytes = _measure(workload)
 
     expected_n = n_frames * len(centers)
     sr_peak = float(np.max(sr))
@@ -817,13 +862,12 @@ def _bench_kymograph_orientation() -> ApiBenchRow:
             np.float32
         )
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    kymo = api.build_kymograph(stack, [(32.0, 6.0), (32.0, 58.0)], line_width=3, step=1.0)
-    ori = api.structure_tensor_orientation(kymo, sigma=1.5, gradient_sigma=0.8, degrees=True)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        kymo = api.build_kymograph(stack, [(32.0, 6.0), (32.0, 58.0)], line_width=3, step=1.0)
+        ori = api.structure_tensor_orientation(kymo, sigma=1.5, gradient_sigma=0.8, degrees=True)
+        return kymo, ori
+
+    (kymo, ori), wall_ms, peak_bytes = _measure(workload)
 
     max_coh = float(np.max(ori.coherency))
     if (
@@ -857,13 +901,12 @@ def _bench_volumes_3d() -> ApiBenchRow:
         + 200.0 * np.exp(-((zz - 5.5) ** 2 / 1.5 + ((yy - 42.0) ** 2 + (xx - 42.0) ** 2) / (2.0 * 5.0 ** 2)))
     ).astype(np.float32)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    iso = api.make_isotropic_3d(vol, voxel_size=(1.0, 0.5, 0.5), target_voxel_size=0.5)
-    proj = api.depth_coded_projection(iso, colormap="fire", mode="max")
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        iso = api.make_isotropic_3d(vol, voxel_size=(1.0, 0.5, 0.5), target_voxel_size=0.5)
+        proj = api.depth_coded_projection(iso, colormap="fire", mode="max")
+        return iso, proj
+
+    (iso, proj), wall_ms, peak_bytes = _measure(workload)
 
     proj_max = int(np.max(proj))
     if iso.shape != (16, 64, 64) or proj.shape != (64, 64, 3) or proj.dtype != np.uint8 or proj_max <= 0:
@@ -895,16 +938,15 @@ def _bench_denoise_edof() -> ApiBenchRow:
         plane = 20.0 + 180.0 * np.exp(-((yy - 32.0) ** 2 + (xx - 32.0) ** 2) / (2.0 * (8.0 + sig) ** 2))
         stack[z] = (plane + rng.normal(0.0, 4.0, size=(h, w))).astype(np.float32)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    denoised = np.stack(
-        [api.bilateral_filter_2d(stack[z], sigma_spatial=1.5, radius=2) for z in range(n_slices)],
-        axis=0,
-    )
-    fused, height_map = api.extended_depth_of_field(denoised, method="laplacian", window_size=5)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        denoised = np.stack(
+            [api.bilateral_filter_2d(stack[z], sigma_spatial=1.5, radius=2) for z in range(n_slices)],
+            axis=0,
+        )
+        fused, height_map = api.extended_depth_of_field(denoised, method="laplacian", window_size=5)
+        return fused, height_map
+
+    (fused, height_map), wall_ms, peak_bytes = _measure(workload)
 
     if (
         fused.shape != (h, w)
@@ -954,16 +996,15 @@ def _bench_timeseries() -> ApiBenchRow:
             cal[k] = (gamma_true * cal[k - 1] if k > 0 else 0.0) + spikes[k]
         traces[r] = 100.0 + 40.0 * cal + rng.normal(0.0, 0.5, size=n_frames)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    bleached = api.correct_bleaching(stack, method="exponential")
-    dff_res = api.compute_dff(traces, method="rolling_percentile", window=21, percentile=15.0)
-    denoised, inferred = api.deconvolve_calcium_ar1(
-        dff_res["dff"], gamma=gamma_true, lam=0.05, max_iter=150
-    )
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        bleached = api.correct_bleaching(stack, method="exponential")
+        dff_res = api.compute_dff(traces, method="rolling_percentile", window=21, percentile=15.0)
+        denoised, inferred = api.deconvolve_calcium_ar1(
+            dff_res["dff"], gamma=gamma_true, lam=0.05, max_iter=150
+        )
+        return bleached, denoised, inferred
+
+    (bleached, denoised, inferred), wall_ms, peak_bytes = _measure(workload)
 
     after_means = bleached.frame_means_after
     drift_pct = 100.0 * abs(float(after_means[-1] - after_means[0])) / max(float(after_means[0]), 1e-6)
@@ -1009,14 +1050,13 @@ def _bench_pathology() -> ApiBenchRow:
     od = c_h[:, :, None] * v_h[None, None, :] + c_dab[:, :, None] * v_dab[None, None, :]
     rgb = pathology.optical_density_to_rgb(od, white_level=255.0)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    unmixed = api.unmix_stains(rgb, stain="H-DAB", nonneg=True)
-    macenko = api.estimate_stain_vectors_macenko(rgb)
-    hscore = api.quantify_stain_hscore(rgb, nuclei, stain="H-DAB")
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        unmixed = api.unmix_stains(rgb, stain="H-DAB", nonneg=True)
+        macenko = api.estimate_stain_vectors_macenko(rgb)
+        hscore = api.quantify_stain_hscore(rgb, nuclei, stain="H-DAB")
+        return unmixed, macenko, hscore
+
+    (unmixed, macenko, hscore), wall_ms, peak_bytes = _measure(workload)
 
     n_nuclei = len(hscore.cell_labels)
     if (
@@ -1054,14 +1094,13 @@ def _bench_morphometry() -> ApiBenchRow:
     vol |= ((zz - 8) ** 2 + (yy - 16) ** 2 <= 2 ** 2) & (xx >= 8) & (xx <= 24)
     vol |= ((yy - 16) ** 2 + (xx - 16) ** 2 <= 2 ** 2) & (zz >= 2) & (zz <= 14)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    thick = api.local_thickness_3d(vol, spacing=(1.0, 1.0, 1.0))
-    chi = api.euler_characteristic(vol)
-    frac = api.fractal_lacunarity(vol[8])
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        thick = api.local_thickness_3d(vol, spacing=(1.0, 1.0, 1.0))
+        chi = api.euler_characteristic(vol)
+        frac = api.fractal_lacunarity(vol[8])
+        return thick, chi, frac
+
+    (thick, chi, frac), wall_ms, peak_bytes = _measure(workload)
 
     max_th = float(np.max(thick))
     if thick.shape != vol.shape or max_th <= 0.0 or not np.isfinite(frac.fractal_dimension):
@@ -1098,21 +1137,20 @@ def _bench_classify() -> ApiBenchRow:
     scribbles[2:8, 2:60] = 1
     scribbles[56:62, 2:60] = 1
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    model = api.train_pixel_classifier(
-        img,
-        scribbles,
-        sigmas=(1.0, 2.0),
-        features=("gaussian", "gradient", "laplacian"),
-        n_trees=15,
-        max_depth=6,
-        seed=42,
-    )
-    preds = api.predict_pixel_labels(model, img)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        model = api.train_pixel_classifier(
+            img,
+            scribbles,
+            sigmas=(1.0, 2.0),
+            features=("gaussian", "gradient", "laplacian"),
+            n_trees=15,
+            max_depth=6,
+            seed=42,
+        )
+        preds = api.predict_pixel_labels(model, img)
+        return model, preds
+
+    (model, preds), wall_ms, peak_bytes = _measure(workload)
 
     acc = float(np.mean((preds == 2) == gt))
     if preds.shape != (h, w) or acc < 0.90:
@@ -1145,15 +1183,14 @@ def _bench_fourier() -> ApiBenchRow:
     decay = np.exp(-t_ns / 2.5)
     flim = np.broadcast_to(decay[:, None, None], (n_bins, 32, 32)).astype(np.float32).copy()
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    destriped = api.destripe_fourier_2d(striped, angle_deg=0.0, sigma_perp=3.0, sigma_parallel=0.5)
-    details, residual = api.atrous_decompose_2d(clean, scales=3)
-    recon = api.atrous_reconstruct_2d(details, residual)
-    phasor = api.compute_phasor(flim, frequency_mhz=80.0)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        destriped = api.destripe_fourier_2d(striped, angle_deg=0.0, sigma_perp=3.0, sigma_parallel=0.5)
+        details, residual = api.atrous_decompose_2d(clean, scales=3)
+        recon = api.atrous_reconstruct_2d(details, residual)
+        phasor = api.compute_phasor(flim, frequency_mhz=80.0)
+        return destriped, recon, phasor
+
+    (destriped, recon, phasor), wall_ms, peak_bytes = _measure(workload)
 
     recon_err = float(np.max(np.abs(recon - clean)))
     stripe_before = float(np.std(striped - clean))
@@ -1187,12 +1224,11 @@ def _bench_filaments() -> ApiBenchRow:
     image = (10.0 + 200.0 * np.exp(-(dist**2) / (2.0 * 1.5**2))).astype(np.float32)
     start, end = (6, 6), (57, 57)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    path, cost = api.trace_filament(image, start, end, ridge_sigma=1.0, cost_power=2.0)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        path, cost = api.trace_filament(image, start, end, ridge_sigma=1.0, cost_power=2.0)
+        return path, cost
+
+    (path, cost), wall_ms, peak_bytes = _measure(workload)
 
     path = np.asarray(path)
     off_ridge = float(np.max(np.abs(path[:, 0] - path[:, 1]))) if len(path) else float("inf")
@@ -1224,14 +1260,13 @@ def _bench_registration() -> ApiBenchRow:
         frames.append(100.0 * blob)
     stack = np.stack(frames).astype(np.float32)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    aligned, transforms = api.register_rigid_stack(
-        stack, reference_index=0, angle_range=(-4.0, 4.0), angle_step=2.0
-    )
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        aligned, transforms = api.register_rigid_stack(
+            stack, reference_index=0, angle_range=(-4.0, 4.0), angle_step=2.0
+        )
+        return aligned, transforms
+
+    (aligned, transforms), wall_ms, peak_bytes = _measure(workload)
 
     aligned = np.asarray(aligned)
     if aligned.shape != stack.shape or len(transforms) != stack.shape[0]:
@@ -1240,7 +1275,7 @@ def _bench_registration() -> ApiBenchRow:
         )
     err_before = float(np.mean(np.abs(stack[1:] - stack[0])))
     err_after = float(np.mean(np.abs(aligned[1:] - aligned[0])))
-    if not np.isfinite(err_after) or err_after > err_before:
+    if not np.isfinite(err_after) or err_after >= err_before:
         raise AssertionError(f"registration did not reduce error: {err_before:.3f}->{err_after:.3f}")
 
     mpix_s = (stack.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
@@ -1266,12 +1301,11 @@ def _bench_spectral() -> ApiBenchRow:
     mixing = np.array([[0.8, 0.1], [0.15, 0.3], [0.05, 0.6]], dtype=np.float64)  # (n_channels, n_fluors)
     stack = np.tensordot(mixing, sources, axes=([1], [0])).astype(np.float32)  # (3, H, W)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    unmixed, residual = api.unmix_spectral(stack, mixing, method="nnls", n_iter=50)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        unmixed, residual = api.unmix_spectral(stack, mixing, method="nnls", n_iter=50)
+        return unmixed, residual
+
+    (unmixed, residual), wall_ms, peak_bytes = _measure(workload)
 
     unmixed = np.asarray(unmixed)
     recovered = float(np.max(np.abs(unmixed - sources.astype(unmixed.dtype)))) if unmixed.shape == sources.shape else float("inf")
@@ -1302,13 +1336,12 @@ def _bench_profiling() -> ApiBenchRow:
     )
     center = (32.0, 32.0)
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    radial = api.radial_profile(image, center=center, max_radius=30.0, bin_width=1.0)
-    angles, values = api.azimuthal_profile(image, center=center, r_min=0.0, r_max=20.0, n_bins=36)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        radial = api.radial_profile(image, center=center, max_radius=30.0, bin_width=1.0)
+        angles, values = api.azimuthal_profile(image, center=center, r_min=0.0, r_max=20.0, n_bins=36)
+        return radial, angles, values
+
+    (radial, angles, values), wall_ms, peak_bytes = _measure(workload)
 
     profile = np.asarray(radial.profile, dtype=np.float64)
     values = np.asarray(values, dtype=np.float64)
@@ -1334,8 +1367,7 @@ def _bench_hyperstack_ops() -> ApiBenchRow:
     from pyfiji import api
 
     arr = np.arange(2 * 3 * 2 * 16 * 16, dtype=np.uint16).reshape(2, 3, 2, 16, 16)
-    with _trace_peak() as peak_box:
-        t0 = time.perf_counter()
+    def workload():
         imp = api.from_numpy(
             arr,
             title="hyper_b3",
@@ -1348,7 +1380,9 @@ def _bench_hyperstack_ops() -> ApiBenchRow:
         sliced = api.slice_hyperstack(merged, t=0, z=slice(0, 2))
         proj = api.project_hyperstack(sliced, axis="z", method="max")
         out_cyx = api.to_numpy(proj, axes="CYX")
-        wall_ms = (time.perf_counter() - t0) * 1000.0
+        return chs, out_cyx
+
+    (chs, out_cyx), wall_ms, peak_bytes = _measure(workload)
 
     if len(chs) != 3 or out_cyx.shape != (3, 16, 16):
         raise AssertionError(
@@ -1361,7 +1395,7 @@ def _bench_hyperstack_ops() -> ApiBenchRow:
         operation="from_numpy(2x3x2x16x16 TCZYX) + split/merge/slice/project/to_numpy",
         wall_ms=wall_ms,
         throughput=f"{mpix_s:.2f} MPix/s",
-        peak_kb=peak_box[0] / 1024.0,
+        peak_kb=peak_bytes / 1024.0,
         detail=f"3 channels split->merged->sliced->maxZ {out_cyx.shape}",
     )
 
@@ -1376,21 +1410,38 @@ def _bench_ome_zarr_display_roundtrip() -> ApiBenchRow:
     api.set_channel_display(imp, 1, color="#FF00FF", display_range=(20.0, 2000.0), name="Magenta")
 
     with tempfile.TemporaryDirectory(prefix="pyfiji_apibench_zarr3_") as td:
-        store = pathlib.Path(td) / "disp_b3.ome.zarr"
-        with _trace_peak() as peak_box:
-            t0 = time.perf_counter()
+        def workload():
             api.save_ome_zarr(imp, store, pyramid_levels=2, zarr_format=3)
-            meta = api.inspect_metadata(store)
-            reopened_l0 = api.open_image(store, level=0)
-            reopened_l1 = api.open_image(store, level=1)
-            wall_ms = (time.perf_counter() - t0) * 1000.0
+            return api.inspect_metadata(store), api.open_image(store, level=0), api.open_image(store, level=1)
 
-    if meta.get("pyramid_levels") != 2 or (reopened_l0.height, reopened_l0.width) != (16, 16):
-        raise AssertionError(
-            f"ome_zarr_display_roundtrip check failed: meta={meta}, shape={reopened_l0.planes.shape}"
-        )
-    if (reopened_l1.height, reopened_l1.width) != (8, 8):
-        raise AssertionError(f"level=1 shape mismatch: {reopened_l1.planes.shape}")
+        store = pathlib.Path(td) / "disp_b3.ome.zarr"
+        t0 = time.perf_counter()
+        meta, reopened_l0, reopened_l1 = workload()
+        wall_ms = (time.perf_counter() - t0) * 1000.0
+        store = pathlib.Path(td) / "memory.ome.zarr"
+        with _trace_peak() as peak:
+            workload()
+
+    names = ["Cyan", "Magenta"]
+    colors = ["#00FFFF", "#FF00FF"]
+    ranges = [[10.0, 1000.0], [20.0, 2000.0]]
+    if (
+        meta.get("zarr_format") != 3
+        or meta.get("pyramid_levels") != 2
+        or meta.get("channels") != names
+        or meta.get("channel_colors") != colors
+        or meta.get("channel_ranges") != ranges
+    ):
+        raise AssertionError(f"OME-Zarr metadata mismatch: {meta}")
+
+    expected_l1 = np.rint(arr.reshape(1, 2, 2, 8, 2, 8, 2).mean(axis=(-3, -1))).astype(arr.dtype)
+    for level, reopened, expected in ((0, reopened_l0, arr), (1, reopened_l1, expected_l1)):
+        pixels = api.to_numpy(reopened, axes="TZCYX")
+        if pixels.dtype != expected.dtype or not np.array_equal(pixels, expected):
+            raise AssertionError(f"OME-Zarr level {level} pixel mismatch")
+        lut_colors = ["#" + bytes(lut.palette[-1]).hex().upper() for lut in reopened.luts]
+        if lut_colors != colors or [[lut.min, lut.max] for lut in reopened.luts] != ranges:
+            raise AssertionError(f"OME-Zarr level {level} display LUT mismatch")
 
     mpix_s = (arr.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
     return ApiBenchRow(
@@ -1398,7 +1449,7 @@ def _bench_ome_zarr_display_roundtrip() -> ApiBenchRow:
         operation="set_channel_display + save_ome_zarr(v0.5, L=2) + inspect + open(0,1)",
         wall_ms=wall_ms,
         throughput=f"{mpix_s:.2f} MPix/s",
-        peak_kb=peak_box[0] / 1024.0,
+        peak_kb=peak[0] / 1024.0,
         detail=f"zarr_format=3, levels={meta['pyramid_levels']}, l1={reopened_l1.height}x{reopened_l1.width}",
     )
 
@@ -1423,10 +1474,11 @@ def _bench_roi_multichannel_quant() -> ApiBenchRow:
     labels[18:26, 18:26] = 4
     rois = api.labels_to_rois(labels)
 
-    with _trace_peak() as peak_box:
-        t0 = time.perf_counter()
+    def workload():
         rows = api.measure_rois(imp, rois)
-        wall_ms = (time.perf_counter() - t0) * 1000.0
+        return rows
+
+    rows, wall_ms, peak_bytes = _measure(workload)
 
     if len(rows) != 4 or "DAPI_mean" not in rows[0]:
         raise AssertionError(f"roi_multichannel_quant check failed: rows={rows[:1]}")
@@ -1437,7 +1489,7 @@ def _bench_roi_multichannel_quant() -> ApiBenchRow:
         operation="api.measure_rois(3x32x32 CYX, 4 calibrated ROIs)",
         wall_ms=wall_ms,
         throughput=f"{rois_s:.1f} ROIs/s",
-        peak_kb=peak_box[0] / 1024.0,
+        peak_kb=peak_bytes / 1024.0,
         detail=f"{len(rows)} ROIs x 3 channels, unit={rows[0]['unit']}",
     )
 
@@ -1461,14 +1513,15 @@ def _bench_line_profile_montage() -> ApiBenchRow:
         channel_colors=["#00FFFF", "#00FF00", "#FF00FF"],
     )
 
-    with _trace_peak() as peak_box:
-        t0 = time.perf_counter()
+    def workload():
         prof = api.line_profile(imp, [(4.0, 4.0), (28.0, 28.0)], line_width=3)
         comp = api.render_composite_rgb(imp)
         montage = api.build_channel_montage(
             imp, include_merge=True, layout="row", gap_px=4, scale_bar_length=2.0
         )
-        wall_ms = (time.perf_counter() - t0) * 1000.0
+        return prof, comp, montage
+
+    (prof, comp, montage), wall_ms, peak_bytes = _measure(workload)
 
     if prof["values"].shape[0] != 3 or comp.shape != (h, w, 3) or montage.shape[0] != h:
         raise AssertionError(
@@ -1481,7 +1534,7 @@ def _bench_line_profile_montage() -> ApiBenchRow:
         operation="line_profile + render_composite_rgb + build_channel_montage (3x32x32)",
         wall_ms=wall_ms,
         throughput=f"{mpix_s:.2f} MPix/s",
-        peak_kb=peak_box[0] / 1024.0,
+        peak_kb=peak_bytes / 1024.0,
         detail=f"profile_pts={prof['distance'].size}, montage={montage.shape}",
     )
 
@@ -1571,17 +1624,18 @@ def run_all_benchmarks(*, suite: str = "default", include_scaling: bool = False)
     ``benchmarks`` contract is untouched.
     """
     payload = _run_all_benchmarks(suite=suite)
+    qt_before = _pyside6_modules()
+    payload["backend_info"] = _backend_info()
     if include_scaling:
-        qt_before = _pyside6_modules()
         payload["scaling_benchmarks"] = _bench_virtual_stack_scaling()
-        _assert_display_free(qt_before)
+    _assert_display_free(qt_before)
     return payload
 
 
 def _bench_scale_2d(size: int) -> ApiBenchRow:
     """Benchmark 2D `(size, size)` Layer-A kernels (blur, rolling ball, median, EDM, particles)."""
     from pyfiji import api
-    from pyfiji.ij1.background_subtracter import BackgroundSubtracter
+    from pyfiji.ij1.background_subtracter import rolling_ball_background
     from pyfiji.ij1.edm import EDM
     from pyfiji.ij1.gaussian_blur import GaussianBlur
     from pyfiji.ij1.particle_analyzer import ParticleAnalyzer
@@ -1607,35 +1661,40 @@ def _bench_scale_2d(size: int) -> ApiBenchRow:
     imp_u8 = api.from_numpy(bin_u8.copy(), title=f"scale_{size}_u8")
 
     rf_radius = 2 if size <= 1024 else 1
-    t0 = time.perf_counter()
 
-    gb = GaussianBlur()
-    gb.blur_gaussian(imp_f32.duplicate().processor(), 1.5)
+    def workload():
+        # Retain just one tile per result so earlier planes can be released
+        # before the next kernel's peak allocation.
+        blurred = GaussianBlur().blur_gaussian(
+            imp_f32.duplicate().processor(), 1.5
+        ).pixels[:step, :step].copy()
+        corrected = rolling_ball_background(
+            imp_f32.duplicate().processor(), radius=25.0, create_background=False,
+            light_background=False, use_paraboloid=False, do_presmooth=True, correct_corners_flag=True,
+        ).pixels[:step, :step].copy()
+        rf = RankFilters()
+        rf.setup("median", imp_u8)
+        rf.radius = float(rf_radius)
+        median = rf.run(imp_u8.duplicate().processor()).pixels[:step, :step].copy()
+        distances = EDM().to_edm(imp_u8.duplicate().processor()).pixels[:step, :step].copy()
+        rt = ResultsTable()
+        analyzed = ParticleAnalyzer(rt=rt, min_size=16.0).analyze(imp_u8.duplicate())
+        return blurred, corrected, median, distances, analyzed, rt
 
-    bg = BackgroundSubtracter()
-    bg.setup("rolling=25", imp_f32)
-    bg.run(imp_f32.duplicate().processor())
-
-    rf = RankFilters()
-    rf.setup("median", imp_u8)
-    rf.radius = float(rf_radius)
-    rf.run(imp_u8.duplicate().processor())
-
-    EDM().to_edm(imp_u8.duplicate().processor())
-
-    rt = ResultsTable()
-    ParticleAnalyzer(rt=rt, min_size=16.0).analyze(imp_u8)
-
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-
-    # Measure peak memory separately from the timed pass so tracemalloc hooks do not
-    # distort pure-Python RankFilters/EDM pixel-loop wall time at 2048x2048.
-    tracemalloc.start()
-    gb.blur_gaussian(imp_f32.duplicate().processor(), 1.5)
-    bg.run(imp_f32.duplicate().processor())
-    ParticleAnalyzer(rt=ResultsTable(), min_size=16.0).analyze(imp_u8)
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    (blurred, corrected, median, distances, analyzed, rt), wall_ms, peak_bytes = _measure(workload)
+    for name, tile in (("blur", blurred), ("rolling ball", corrected)):
+        if not np.isfinite(tile).all() or np.array_equal(tile, base_f32[:step, :step]):
+            raise AssertionError(f"{name} produced invalid or unchanged pixels")
+    # Both median footprints remove exactly the four corners of each square.
+    expected = bin_u8[:step, :step].copy()
+    corners = [step // 4 + 1, 3 * step // 4 - 1]
+    expected[np.ix_(corners, corners)] = 0
+    if not np.array_equal(median, expected):
+        raise AssertionError("RankFilters median pixel mismatch")
+    if distances[step // 2, step // 2] != step // 4 or distances[0, 0] != 0:
+        raise AssertionError("EDM square distance mismatch")
+    if not analyzed or not rt.size():
+        raise AssertionError("particle analysis returned no measurements")
 
     mpix = (size * size) / 1e6
     mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
@@ -1664,16 +1723,13 @@ def _bench_scale_3d_volume() -> ApiBenchRow:
                 mask_u8[zc - 4 : zc + 5, yc - 8 : yc + 9, xc - 8 : xc + 9] = 255
     vol_f32 += mask_u8.astype(np.float32) * 0.5
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
+    def workload():
+        filtered = gaussian_filter_3d(vol_f32, sigma=(1.0, 1.5, 1.5))
+        _labels, n_obj = api.label_objects_3d(mask_u8, connectivity=6)
+        edt = api.distance_transform_3d(mask_u8, spacing=(2.0, 1.0, 1.0))
+        return filtered, n_obj, edt
 
-    filtered = gaussian_filter_3d(vol_f32, sigma=(1.0, 1.5, 1.5))
-    _labels, n_obj = api.label_objects_3d(mask_u8, connectivity=6)
-    edt = api.distance_transform_3d(mask_u8, spacing=(2.0, 1.0, 1.0))
-
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    (filtered, n_obj, edt), wall_ms, peak_bytes = _measure(workload)
 
     mvox = (shape[0] * shape[1] * shape[2]) / 1e6
     mvox_s = mvox / max(wall_ms / 1000.0, 1e-9)
@@ -1702,21 +1758,28 @@ def _bench_scale_virtual_streaming() -> ApiBenchRow:
         tifffile.imwrite(tiff_in, vol)
         api.save_ome_zarr(api.from_numpy(vol, title="zsrc"), zarr_in)
 
-        tracemalloc.start()
+        def workload():
+            imp_v_tiff = open_virtual_tiff(tiff_in)
+            try:
+                imp_v_tiff.set_slice(16)
+                imp_v_tiff.processor()
+                zv = ZarrVirtualStack(zarr_in, level=0)
+                try:
+                    zv.get_pixels(16)
+                    api.save_ome_tiff(imp_v_tiff, ome_out)
+                finally:
+                    zv.close()
+            finally:
+                imp_v_tiff.planes.close()
+
         t0 = time.perf_counter()
-
-        imp_v_tiff = open_virtual_tiff(tiff_in)
-        imp_v_tiff.set_slice(16)
-        _ = imp_v_tiff.processor()
-        zv = ZarrVirtualStack(zarr_in, level=0)
-        _ = zv.get_pixels(16)
-        api.save_ome_tiff(imp_v_tiff, ome_out)
-
+        workload()
         wall_ms = (time.perf_counter() - t0) * 1000.0
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        ome_out = tmp_path / "memory.ome.tiff"
+        with _trace_peak() as peak:
+            workload()
+        peak_bytes = peak[0]
 
-        imp_v_tiff.close()
         nbytes_mb = vol.nbytes / (1024.0 * 1024.0)
         mb_s = nbytes_mb / max(wall_ms / 1000.0, 1e-9)
         return ApiBenchRow(
@@ -1743,21 +1806,36 @@ def _bench_scale_parallel_batch() -> ApiBenchRow:
         for i in range(n_files):
             tifffile.imwrite(in_dir / f"img_{i:02d}.tif", tile)
 
-        tracemalloc.start()
+        def workload():
+            return run_batch_folder(
+                in_dir,
+                eval_code='run("Gaussian Blur...", "sigma=1");',
+                out_dir=out_dir,
+                output_format="tiff",
+                workers=2,
+                quiet=True,
+            )
+
         t0 = time.perf_counter()
-
-        summary = run_batch_folder(
-            in_dir,
-            eval_code='run("Gaussian Blur...", "sigma=1");',
-            out_dir=out_dir,
-            output_format="tiff",
-            workers=2,
-            quiet=True,
-        )
-
+        summary = workload()
         wall_ms = (time.perf_counter() - t0) * 1000.0
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        out_dir = tmp_path / "memory"
+        with _trace_peak() as peak:
+            mem_summary = workload()
+        peak_bytes = peak[0]
+
+        from pyfiji.ij1.gaussian_blur import GaussianBlur
+        from pyfiji.ij1.image_plus import GRAY16
+        from pyfiji.ij1.image_processor import Plane
+
+        expected = Plane(tile.copy(), GRAY16)
+        GaussianBlur().blur_gaussian(expected, 1.0)
+        for batch in (summary, mem_summary):
+            if batch["succeeded"] != n_files or batch["failed"] != 0:
+                raise AssertionError(f"parallel batch failed: {batch}")
+            output = tifffile.imread(batch["files"][0]["output_path"])
+            if output.dtype != tile.dtype or not np.array_equal(output, expected.pixels):
+                raise AssertionError("parallel batch output pixels differ from the direct Gaussian blur")
 
         files_s = n_files / max(wall_ms / 1000.0, 1e-9)
         return ApiBenchRow(
@@ -1766,7 +1844,7 @@ def _bench_scale_parallel_batch() -> ApiBenchRow:
             wall_ms=wall_ms,
             throughput=f"{files_s:.2f} files/s",
             peak_kb=peak_bytes / 1024.0,
-            detail=f"processed={summary.get('succeeded', 0)}/{n_files}, workers=2",
+            detail=f"processed={summary['succeeded']}/{n_files}, workers=2, parent allocation peak",
         )
 
 
@@ -1783,12 +1861,19 @@ def _bench_scale_2d_rank_mean() -> ApiBenchRow:
     rf.setup("mean", imp)
     rf.radius = 2.0
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    out_plane = rf.run(imp.duplicate().processor())
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        out_plane = rf.run(imp.duplicate().processor())
+        return out_plane
+
+    out_plane, wall_ms, peak_bytes = _measure(workload)
+    pixels = out_plane.pixels
+    if pixels.shape != u8.shape or pixels.dtype != u8.dtype or np.array_equal(pixels, u8):
+        raise AssertionError("RankFilters mean produced invalid or unchanged pixels")
+    # Radius 2 uses 21 pixels (a 5x5 window without its corners).
+    window = u8[:5, :5].astype(np.int32)
+    total = window.sum() - window[::4, ::4].sum()
+    if pixels[2, 2] != (total + 10) // 21:
+        raise AssertionError("RankFilters mean pixel mismatch")
 
     mpix = (size * size) / 1e6
     mp_per_s = mpix / max(wall_ms / 1000.0, 1e-9)
@@ -1819,13 +1904,18 @@ def _bench_scale_3d_watershed() -> ApiBenchRow:
         | ((zz - 16) ** 2 + (yy - 64) ** 2 + (xx - 76) ** 2 <= 24**2)
     )
 
-    tracemalloc.start()
-    t0 = time.perf_counter()
-    _, n_sp = api.watershed_3d(mask_sp, min_distance=2.0, connectivity=6)
-    _, n_dn = api.watershed_3d(mask_dn, min_distance=3.0, connectivity=6)
-    wall_ms = (time.perf_counter() - t0) * 1000.0
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    def workload():
+        _, n_sp = api.watershed_3d(mask_sp, min_distance=2.0, connectivity=6)
+        _, n_dn = api.watershed_3d(mask_dn, min_distance=3.0, connectivity=6)
+        return n_sp, n_dn
+
+    def _check_watershed(counts: tuple[int, int]) -> None:
+        if counts != (27, 2):
+            raise AssertionError(
+                f"watershed_3d object count mismatch: expected (27, 2), got {counts}"
+            )
+
+    (n_sp, n_dn), wall_ms, peak_bytes = _measure(workload, validate=_check_watershed)
 
     total_vox = (mask_sp.size + mask_dn.size) / 1e6
     mvox_s = total_vox / max(wall_ms / 1000.0, 1e-9)
@@ -1841,6 +1931,7 @@ def _bench_scale_3d_watershed() -> ApiBenchRow:
 
 def _bench_hotspots() -> list[ApiBenchRow]:
     """Realistic-scale hotspot benchmarks covering display, Layer-B cliffs, Layer-A, and macros."""
+    from pyfiji import api
     from pyfiji.ext import smlm, spectral, timeseries, tracking, volumes
     from pyfiji.ij1 import (
         composite_image,
@@ -1860,26 +1951,57 @@ def _bench_hotspots() -> list[ApiBenchRow]:
     imp3 = image_plus.ImagePlus.from_array("comp3", stack3)
     imp3.set_dimensions(3, 1, 1)
     composite_image.set_mode(imp3, composite_image.COMPOSITE)
-    composite_image.update_image(imp3)
-    t0 = time.perf_counter()
-    composite_image.update_image(imp3)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_composite_3ch_1024", "composite_image.update_image (3x1024^2 u16 SUM)", ms, f"{1000.0 / max(ms, 1e-6):.1f} FPS", 0.0, "3-ch 16-bit"))
+    colors = ((255, 0, 0), (255, 255, 0), (0, 0, 255))
+    for channel, color in enumerate(colors):
+        api.set_channel_display(imp3, channel, color=color, display_range=(0.0, 65535.0))
+    stack3[:, 0, 0] = (65535, 65535, 0)
+    stack3[:, 0, 1] = (16384, 32768, 65535)
+
+    rgb, ms, peak = _measure(lambda: composite_image.update_image(imp3), warmup=True)
+    if rgb.shape != stack3.shape[1:] or tuple(rgb[0, :2]) != (0xFFFFFF00, 0xFFC080FF):
+        raise AssertionError("composite SUM pixel mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_composite_3ch_1024", "composite_image.update_image (3x1024^2 u16 SUM)",
+        ms, f"{1000.0 / max(ms, 1e-6):.1f} FPS", peak / 1024.0, "3-ch 16-bit",
+    ))
 
     # 2. 32x512x512 uint16 3D volume projection at 30 deg
     vol = rng.integers(0, 4096, size=(32, 512, 512), dtype=np.uint16)
-    t0 = time.perf_counter()
-    proj = volumes.project_volume_3d(vol, angle_deg=30.0, axis="y", mode="max")
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_project_volume_3d", "volumes.project_volume_3d (32x512^2 u16, 30 deg)", ms, f"{vol.size / 1e6 / max(ms / 1000.0, 1e-9):.2f} MVox/s", 0.0, f"out={tuple(proj.shape)}"))
+    vol[:, 0, :] = 123
+    vol[:, -1, :] = 234
+    proj, ms, peak = _measure(
+        lambda: volumes.project_volume_3d(vol, angle_deg=30.0, axis="y", mode="max"), warmup=True,
+    )
+    # Rotation about Y preserves a uniform Y plane along any ray through the volume.
+    if proj.shape != (512, 459) or tuple(proj[[0, -1], 229]) != (123, 234):
+        raise AssertionError("volume projection geometry or pixel mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_project_volume_3d", "volumes.project_volume_3d (32x512^2 u16, 30 deg)",
+        ms, f"{vol.size / max(ms, 1e-6) / 1000:.2f} MVox/s", peak / 1024.0, f"out={proj.shape}",
+    ))
 
     # 3. 3x512x512 spectral NNLS unmixing
     spec_img = rng.random((3, 512, 512), dtype=np.float64) * 100.0
     ref_mat = np.array([[0.9, 0.2, 0.05], [0.1, 0.85, 0.15], [0.05, 0.1, 0.9]], dtype=np.float64)
-    t0 = time.perf_counter()
-    _ = spectral.unmix_spectral(spec_img, ref_mat, method="nnls")
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_spectral_nnls_512", "spectral.unmix_spectral (3x512^2 nnls)", ms, f"{(512 * 512) / 1e6 / max(ms / 1000.0, 1e-9):.2f} MP/s", 0.0, "K=3 NNLS"))
+    (unmixed, rms), ms, peak = _measure(
+        lambda: spectral.unmix_spectral(spec_img, ref_mat, method="nnls"), warmup=True,
+    )
+    # NNLS requires a nonnegative solution and a zero projected gradient.
+    recon_error = ref_mat @ unmixed.reshape(3, -1) - spec_img.reshape(3, -1)
+    gradient = ref_mat.T @ recon_error
+    coefficients = unmixed.reshape(3, -1)
+    projected = coefficients - np.maximum(0.0, coefficients - gradient)
+    if (
+        unmixed.shape != spec_img.shape
+        or not np.all(unmixed >= 0)
+        or not np.allclose(projected, 0.0, atol=1e-4)
+        or not np.isclose(rms, np.sqrt(np.mean(recon_error**2)))
+    ):
+        raise AssertionError("spectral NNLS solution mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_spectral_nnls_512", "spectral.unmix_spectral (3x512^2 nnls)",
+        ms, f"{512 * 512 / max(ms, 1e-6) / 1000:.2f} MP/s", peak / 1024.0, "K=3 NNLS",
+    ))
 
     # 4. SMLM superres rendering (500 emitters, sigma_px=35 -> fixed_sigma=3.5 at pixel_size=0.1)
     xs = rng.uniform(4.0, 47.0, size=500)
@@ -1889,10 +2011,32 @@ def _bench_hotspots() -> list[ApiBenchRow]:
                      sigma_x=1.2, sigma_y=1.2, uncertainty_xy=3.5, snr=20.0)
         for x, y in zip(xs, ys, strict=True)
     ]
-    t0 = time.perf_counter()
-    _ = smlm.render_superres(spots_smlm, shape=(512, 512), pixel_size=0.1, mode="gaussian", fixed_sigma=3.5)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_smlm_render", "smlm.render_superres (500 emitters, sigma_px=35)", ms, f"{500 / max(ms / 1000.0, 1e-9):.0f} emitters/s", 0.0, "512x512 gaussian"))
+    rendered, ms, peak = _measure(
+        lambda: smlm.render_superres(
+            spots_smlm, shape=(512, 512), pixel_size=0.1, mode="gaussian", fixed_sigma=3.5,
+        ),
+        warmup=True,
+    )
+    # Evaluate the normalized separable kernels at one interior pixel.
+    center_x, center_y = xs / 0.1, ys / 0.1
+    offsets = np.arange(-140, 142)
+    def gaussian_sample(centers):
+        samples = np.floor(centers)[:, None] + offsets
+        weights = np.exp(-0.5 * ((samples - centers[:, None]) / 35)**2)
+        return np.exp(-0.5 * ((256 - centers) / 35)**2) / weights.sum(axis=1)
+
+    # Only emitters whose truncated kernels include this pixel contribute.
+    within_support = (
+        (np.floor(center_x) - 140 <= 256) & (np.ceil(center_x) + 140 >= 256)
+        & (np.floor(center_y) - 140 <= 256) & (np.ceil(center_y) + 140 >= 256)
+    )
+    expected = np.sum(gaussian_sample(center_x)[within_support] * gaussian_sample(center_y)[within_support])
+    if rendered.shape != (512, 512) or not np.isclose(rendered[256, 256], expected, rtol=1e-6):
+        raise AssertionError("SMLM rendered pixel mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_smlm_render", "smlm.render_superres (500 emitters, sigma_px=35)",
+        ms, f"{500_000 / max(ms, 1e-6):.0f} emitters/s", peak / 1024.0, "512x512 gaussian",
+    ))
 
     # 5. Sparse LAP tracking with gap closing (400 spots/frame x 10 frames)
     base_xy = rng.uniform(10, 500, size=(400, 2))
@@ -1905,10 +2049,20 @@ def _bench_hotspots() -> list[ApiBenchRow]:
                 continue
             trk_spots.append(tracking.Spot(id=sid, frame=f, y=float(pos[i, 1]), x=float(pos[i, 0]), intensity=100.0))
             sid += 1
-    t0 = time.perf_counter()
-    tracks = tracking.link_tracks(trk_spots, max_distance=10.0, max_gap_frames=2, max_gap_distance=18.0)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_link_tracks_400x10", "tracking.link_tracks (400/f x 10f, gap=2)", ms, f"{len(trk_spots) / max(ms / 1000.0, 1e-9):.0f} spots/s", 0.0, f"tracks={len(tracks)}"))
+    tracks, ms, peak = _measure(
+        lambda: tracking.link_tracks(trk_spots, max_distance=10.0, max_gap_frames=2, max_gap_distance=18.0),
+        warmup=True,
+    )
+    ids = sorted(spot.id for track in tracks for spot in track.spots)
+    if ids != list(range(len(trk_spots))) or not any(
+        a.frame == 3 and b.frame == 5
+        for track in tracks for a, b in zip(track.spots, track.spots[1:], strict=False)
+    ):
+        raise AssertionError("tracking lost detections or failed to close gaps")
+    rows.append(ApiBenchRow(
+        "hotspot_link_tracks_400x10", "tracking.link_tracks (400/f x 10f, gap=2)",
+        ms, f"{1000 * len(trk_spots) / max(ms, 1e-6):.0f} spots/s", peak / 1024.0, f"tracks={len(tracks)}",
+    ))
 
     # 6. Calcium AR(1) OASIS deconvolution (50 traces x 500 frames)
     traces = np.maximum(0.0, rng.normal(0.0, 0.1, size=(50, 500)))
@@ -1916,41 +2070,254 @@ def _bench_hotspots() -> list[ApiBenchRow]:
         traces[tr_i, 50::80] += 3.0
         for t in range(1, 500):
             traces[tr_i, t] += 0.9 * traces[tr_i, t - 1]
-    t0 = time.perf_counter()
-    _ = timeseries.deconvolve_calcium_ar1(traces, gamma=0.9, lam=0.2)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_oasis_ar1_50x500", "timeseries.deconvolve_calcium_ar1 (50x500)", ms, f"{50 / max(ms / 1000.0, 1e-9):.0f} traces/s", 0.0, "OASIS active-set"))
+    (calcium, spikes), ms, peak = _measure(
+        lambda: timeseries.deconvolve_calcium_ar1(traces, gamma=0.9, lam=0.2), warmup=True,
+    )
+    if (
+        calcium.shape != traces.shape
+        or spikes.shape != traces.shape
+        or not np.all(spikes >= 0.0)
+        or not np.allclose(calcium[:, 1:] - 0.9 * calcium[:, :-1], spikes[:, 1:])
+        or not np.all(spikes[:, 50::80] > 2.5)
+    ):
+        raise AssertionError("OASIS reconstruction or spike mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_oasis_ar1_50x500", "timeseries.deconvolve_calcium_ar1 (50x500)",
+        ms, f"{50_000 / max(ms, 1e-6):.0f} traces/s", peak / 1024.0, "OASIS active-set",
+    ))
 
     # 7. Layer-A orthogonal Slicer reslice (32x512^2 u16)
     imp_vol = image_plus.ImagePlus.from_array("vol32", vol)
-    t0 = time.perf_counter()
-    resliced = slicer.Slicer().reslice(imp_vol)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_slicer_reslice_32x512", "Slicer.reslice (32x512^2 u16)", ms, f"{vol.size / 1e6 / max(ms / 1000.0, 1e-9):.1f} MVox/s", 0.0, f"slices={resliced.n_slices}"))
+    resliced, ms, peak = _measure(lambda: slicer.Slicer().reslice(imp_vol), warmup=True)
+    if not np.array_equal(api.to_numpy(resliced, copy=False), vol.transpose(1, 0, 2)):
+        raise AssertionError("orthogonal reslice pixel mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_slicer_reslice_32x512", "Slicer.reslice (32x512^2 u16)",
+        ms, f"{vol.size / max(ms, 1e-6) / 1000:.1f} MVox/s", peak / 1024.0, f"slices={resliced.n_slices}",
+    ))
 
     # 8. Layer-A RankFilters Despeckle / 3x3 median (1024^2 u8)
     u8_1k = rng.integers(0, 256, size=(1024, 1024), dtype=np.uint8)
     p_u8 = image_processor.Plane(u8_1k, image_plus.GRAY8)
-    t0 = time.perf_counter()
-    _ = rank_filters.rank(p_u8, 1.0, rank_filters.MEDIAN)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_rank_despeckle_1024", "RankFilters MEDIAN r=1 / Despeckle (1024^2 u8)", ms, f"{(1024 * 1024) / 1e6 / max(ms / 1000.0, 1e-9):.1f} MP/s", 0.0, "19-compare network"))
+    ranked, ms, peak = _measure(lambda: rank_filters.rank(p_u8, 1.0, rank_filters.MEDIAN), warmup=True)
+    neighborhoods = np.lib.stride_tricks.sliding_window_view(np.pad(u8_1k, 1, mode="edge"), (3, 3))
+    if not np.array_equal(ranked.pixels, np.median(neighborhoods, axis=(-2, -1))):
+        raise AssertionError("Despeckle pixel mismatch")
+    # rank() supplies contiguous uint8 pixels and a nonempty full-plane ROI.
+    use_accel = (
+        rank_filters._fijera_accel is not None
+        and os.environ.get("FIJERA_NO_ACCEL") != "1"
+        and rank_filters._add_side_sums is rank_filters._ORIG_ADD_SIDE_SUMS
+    )
+    rows.append(ApiBenchRow(
+        "hotspot_rank_despeckle_1024", "RankFilters MEDIAN r=1 / Despeckle (1024^2 u8)",
+        ms, f"{u8_1k.size / max(ms, 1e-6) / 1000:.1f} MP/s", peak / 1024.0,
+        "backend=fijera_accel" if use_accel else "backend=pure_python",
+    ))
 
     # 9. Layer-A ImageMath.apply_macro branching expression (512^2 u8)
     p_u8_512 = image_processor.Plane(u8_1k[:512, :512], image_plus.GRAY8)
-    t0 = time.perf_counter()
-    _ = image_math.ImageMath.apply_macro(p_u8_512, "if (v > 100) v = 255; else v = 0;", False)
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_image_math_if_512", "ImageMath.apply_macro if/else (512^2 u8)", ms, f"{(512 * 512) / 1e6 / max(ms / 1000.0, 1e-9):.1f} MP/s", 0.0, "vectorized AST/tokens"))
+    thresholded, ms, peak = _measure(
+        lambda: image_math.ImageMath.apply_macro(p_u8_512, "if (v > 100) v = 255; else v = 0;", False),
+        warmup=True,
+    )
+    if not np.array_equal(thresholded.pixels, np.where(u8_1k[:512, :512] > 100, 255, 0)):
+        raise AssertionError("ImageMath threshold pixel mismatch")
+    rows.append(ApiBenchRow(
+        "hotspot_image_math_if_512", "ImageMath.apply_macro if/else (512^2 u8)",
+        ms, f"{512 * 512 / max(ms, 1e-6) / 1000:.1f} MP/s", peak / 1024.0, "vectorized AST/tokens",
+    ))
 
     # 10. Macro engine tight 100k loop
-    t0 = time.perf_counter()
-    interp = interpreter.Interpreter()
-    interp.run("s=0; for (i=0; i<100000; i++) s = s + i;")
-    ms = (time.perf_counter() - t0) * 1000.0
-    rows.append(ApiBenchRow("hotspot_macro_for_100k", "Interpreter.run tight for(100k)", ms, f"{100000 / max(ms / 1000.0, 1e-9):.0f} iter/s", 0.0, f"s={int(interp.get_variable('s'))}"))
+    def run_macro():
+        interp = interpreter.Interpreter()
+        interp.run("s=0; for (i=0; i<100000; i++) s = s + i;")
+        return interp
+
+    interp, ms, peak = _measure(run_macro, warmup=True)
+    total = int(interp.get_variable("s"))
+    if total != 4999950000:
+        raise AssertionError(f"macro sum mismatch: {total}")
+    rows.append(ApiBenchRow(
+        "hotspot_macro_for_100k", "Interpreter.run tight for(100k)",
+        ms, f"{100_000_000 / max(ms, 1e-6):.0f} iter/s", peak / 1024.0, f"s={total}",
+    ))
 
     return rows
+
+
+def _pixel_digest(pixels: np.ndarray) -> str:
+    return hashlib.sha256(pixels.astype("<u2", copy=False).tobytes(order="C")).hexdigest()
+
+
+def _bench_perf_tiff() -> ApiBenchRow:
+    from pyfiji import api
+    from pyfiji.ij1 import opener
+
+    rng = np.random.default_rng(413)
+    stack = rng.integers(0, 65536, size=(32, 512, 512), dtype=np.uint16)
+    expected_plane = _pixel_digest(stack[15])
+    expected_stack = _pixel_digest(stack)
+
+    with tempfile.TemporaryDirectory(prefix="pyfiji_perftiff_") as td:
+        path = pathlib.Path(td) / "stack.tif"
+        tifffile.imwrite(path, stack, photometric="minisblack")
+        plane, plane_ms, plane_peak = _measure(lambda: opener.open_image(path, n=16))
+        eager, eager_ms, eager_peak = _measure(lambda: api.open_image(path, virtual=False))
+
+    plane_pixels = api.to_numpy(plane, copy=False)
+    eager_pixels = api.to_numpy(eager, copy=False)
+    for pixels, shape, digest in (
+        (plane_pixels, stack.shape[1:], expected_plane),
+        (eager_pixels, stack.shape, expected_stack),
+    ):
+        if pixels.shape != shape or pixels.dtype != np.uint16 or _pixel_digest(pixels) != digest:
+            raise AssertionError(f"TIFF pixel digest mismatch for expected shape {shape}")
+
+    return TiffPerfBenchRow(
+        name="perf_tiff_single_plane_and_eager",
+        operation="TIFF open_image (32x512x512 u16, slice 16 and eager)",
+        wall_ms=plane_ms + eager_ms,
+        throughput=f"slice {plane_ms:.3f} ms, eager {eager_ms:.3f} ms",
+        peak_kb=max(plane_peak, eager_peak) / 1024.0,
+        detail=f"slice {plane_peak / 1024.0:.1f} KB, eager {eager_peak / 1024.0:.1f} KB; pixels verified",
+        measurements={
+            "single_plane": {"wall_ms": plane_ms, "peak_kb": plane_peak / 1024.0, "sha256": expected_plane},
+            "eager": {"wall_ms": eager_ms, "peak_kb": eager_peak / 1024.0, "sha256": expected_stack},
+        },
+    )
+
+
+# Brute-force nearest exterior lattice points, independently recomputed in
+# test_edt_sphere_digest for the 32x256x256 radius-12 sphere.
+_EDT_SPHERE_SHA256 = "b2aa04db077df11325bdcd25d59ef3c164ee738136d1a26e2d78d3e79278c9fb"
+
+
+def _bench_perf_edt() -> ApiBenchRow:
+    from unittest.mock import patch
+
+    from pyfiji import api
+    from pyfiji.ext import analysis3d
+
+    center = (16, 128, 128)
+    z, y, x = np.ogrid[:32, :256, :256]
+    mask = (z - center[0])**2 + (y - center[1])**2 + (x - center[2])**2 <= 12**2
+
+    # The optional SciPy loader honors an explicit module block, including warm imports.
+    previous = sys.modules.get("scipy.ndimage")
+    had_module = "scipy.ndimage" in sys.modules
+    sys.modules["scipy.ndimage"] = None
+    def _check_edt(arr: np.ndarray) -> None:
+        dig = hashlib.sha256(arr.astype("<f4", copy=False).tobytes()).hexdigest()
+        if arr.shape != mask.shape or arr.dtype != np.float32 or dig != _EDT_SPHERE_SHA256:
+            raise AssertionError(f"NumPy EDT distance digest mismatch: {dig}")
+
+    try:
+        edt, wall_ms, peak = _measure(lambda: api.distance_transform_3d(mask), validate=_check_edt)
+        digest = hashlib.sha256(edt.astype("<f4", copy=False).tobytes()).hexdigest()
+
+        # The sphere crops to 27 rows and misses the long-line search. Full-width
+        # stripes have 64 background rows and an exact distance pattern along Y.
+        rows = np.arange(256) % 4
+        stripes = np.broadcast_to((rows != 2)[None, :, None], (16, 256, 256))
+        with patch.object(analysis3d, "_monotone_edt", wraps=analysis3d._monotone_edt) as search:
+            uncropped = api.distance_transform_3d(stripes)
+            if not search.called:
+                raise AssertionError("uncropped NumPy EDT skipped the monotone search")
+        if (
+            uncropped.shape != stripes.shape
+            or uncropped.dtype != np.float32
+            or not np.all(uncropped == np.abs(rows - 2)[None, :, None])
+        ):
+            raise AssertionError("uncropped NumPy EDT stripe distance mismatch")
+    finally:
+        if had_module:
+            sys.modules["scipy.ndimage"] = previous
+        else:
+            del sys.modules["scipy.ndimage"]
+
+    return ApiBenchRow(
+        "perf_edt_3d_numpy", "NumPy EDT (32x256x256 boolean sphere)", wall_ms,
+        f"{mask.size / max(wall_ms, 1e-6) / 1000:.2f} MVox/s", peak / 1024.0,
+        f"center={float(edt[center]):.8f}, sha256={digest}, uncropped stripes verified, SciPy blocked",
+    )
+
+
+def _bench_perf_rolling_ball() -> ApiBenchRow:
+    from pyfiji.ij1.background_subtracter import rolling_ball_background
+    from pyfiji.ij1.image_plus import GRAY16
+    from pyfiji.ij1.image_processor import Plane
+
+    y, x = np.ogrid[:1024, :1024]
+    image = (1200 + y // 2 + x // 4 + 900 * (((y % 97 - 48)**2 + (x % 101 - 50)**2) <= 9**2)).astype(
+        np.uint16
+    )
+
+    def workload():
+        plane = Plane(image.copy(), GRAY16)
+        return rolling_ball_background(
+            plane, radius=50.0, create_background=False, light_background=False,
+            use_paraboloid=False, do_presmooth=True, correct_corners_flag=True,
+        ).pixels
+
+    pixels, wall_ms, peak = _measure(workload)
+    digest = _pixel_digest(pixels)
+    expected = "8e97f7fbed5a4a3cef6d54d17395c695c845aa08c3767cf5e45eb25d3042f42b"
+    if pixels.shape != image.shape or pixels.dtype != image.dtype or digest != expected:
+        raise AssertionError(f"rolling-ball pixel digest mismatch: {digest}")
+
+    return ApiBenchRow(
+        "perf_rolling_ball_2d", "Rolling ball (1024x1024 u16, radius 50)", wall_ms,
+        f"{image.size / max(wall_ms, 1e-6) / 1000:.2f} MP/s", peak / 1024.0, f"sha256={digest}",
+    )
+
+
+def _bench_perf_spatial() -> ApiBenchRow:
+    from pyfiji import api
+
+    points = 2.0 * np.indices((50, 80)).reshape(2, -1).T
+    radii = np.array([2.0, 4.0, 6.0, 8.0, 10.0])
+    bounds = (-1.0, 99.0, -1.0, 159.0)
+
+    def workload():
+        nn = api.nearest_neighbor_distances(points)
+        k, l_minus_r = api.ripley_k(points, radii, bounds=bounds)
+        return nn, k, l_minus_r
+
+    (nn, k, l_minus_r), wall_ms, peak = _measure(workload)
+    # Every interior focal point has the same neighbor count for a given radius.
+    oy, ox = np.ogrid[-5:6, -5:6]
+    offset_distances_sq = 4 * (oy**2 + ox**2)
+    neighbor_counts = np.array([np.count_nonzero(offset_distances_sq <= r*r) - 1 for r in radii])
+    expected_k = 16000.0 * neighbor_counts / (len(points) - 1)
+    expected_l = np.sqrt(expected_k / np.pi) - radii
+    if (
+        not np.array_equal(nn, np.full(len(points), 2.0))
+        or not np.array_equal(k, expected_k)
+        or not np.array_equal(l_minus_r, expected_l)
+    ):
+        raise AssertionError(f"spatial neighbor or Ripley mismatch: K={k}, L-r={l_minus_r}")
+
+    return ApiBenchRow(
+        "perf_spatial_ripley_nn", "Nearest neighbor and Ripley K (4000 points, 5 radii)", wall_ms,
+        f"{1000 * len(points) / max(wall_ms, 1e-6):.0f} points/s", peak / 1024.0,
+        f"NN=2, K={k.tolist()}",
+    )
+
+
+def _run_perf_target_rows() -> list[ApiBenchRow]:
+    return [_bench_perf_tiff(), _bench_perf_edt(), _bench_perf_rolling_ball(), _bench_perf_spatial()]
+
+
+def _backend_info() -> dict[str, bool]:
+    from pyfiji.ext._common import scipy_ndimage
+    from pyfiji.ij1 import rank_filters
+
+    return {
+        "fijera_accel_active": rank_filters._fijera_accel is not None and os.environ.get("FIJERA_NO_ACCEL") != "1",
+        "macro_jit_active": os.environ.get("FIJERA_NO_MACRO_JIT") != "1",
+        "scipy_available": scipy_ndimage() is not None,
+    }
 
 
 def _run_scale_rows() -> list[ApiBenchRow]:
@@ -2012,12 +2379,12 @@ def _run_all_benchmarks(*, suite: str) -> dict[str, Any]:
             "benchmarks": [dataclasses.asdict(r) for r in scale_rows],
         }
 
-    if suite == "hotspots":
-        hot_rows = _bench_hotspots()
+    if suite in ("hotspots", "perf_targets"):
+        hot_rows = _bench_hotspots() if suite == "hotspots" else _run_perf_target_rows()
         display_free = _assert_display_free(qt_before)
         return {
             "display_free": display_free,
-            "suite": "hotspots",
+            "suite": suite,
             "total_wall_ms": sum(r.wall_ms for r in hot_rows),
             "benchmarks": [dataclasses.asdict(r) for r in hot_rows],
         }
@@ -2121,22 +2488,24 @@ def _format_markdown_main(payload: dict[str, Any]) -> str:
         lines.extend(["", "### Layer-B Bioimaging", ""])
         lines.extend(_format_rows_table(bio_rows))
         total_n = len(core_rows) + len(bio_rows)
+        passed = sum(row.get("passed", True) for row in core_rows + bio_rows)
         combined_ms = float(payload.get("combined_wall_ms", payload["total_wall_ms"]))
         bio_ms = float(payload.get("bioimaging_wall_ms", 0.0))
         lines.append("")
         lines.append(
             f"**Display-free (`PySide6` imported = {not payload['display_free']}):** "
-            f"{total_n}/{total_n} benchmarks passed ({len(core_rows)} core + {len(bio_rows)} bioimaging) | "
+            f"{passed}/{total_n} benchmarks passed ({len(core_rows)} core + {len(bio_rows)} bioimaging) | "
             f"Combined wall time: **{combined_ms:.1f} ms** "
             f"(core: {payload['total_wall_ms']:.1f} ms, bioimaging: {bio_ms:.1f} ms)"
         )
         return "\n".join(lines)
 
+    passed = sum(row.get("passed", True) for row in core_rows)
     lines = _format_rows_table(core_rows)
     lines.append("")
     lines.append(
         f"**Display-free (`PySide6` imported = {not payload['display_free']}):** "
-        f"{len(core_rows)}/{len(core_rows)} benchmarks passed | "
+        f"{passed}/{len(core_rows)} benchmarks passed | "
         f"Total wall time: **{payload['total_wall_ms']:.1f} ms**"
     )
     return "\n".join(lines)
@@ -2154,7 +2523,7 @@ def main(argv: list[str] | None = None) -> int:
         "layerb2 (4 extra Layer-B rows: filaments, registration, spectral, profiling), "
         "layerb3 (4 extra Layer-B rows: hyperstack_ops, ome_zarr_display_roundtrip, "
         "roi_multichannel_quant, line_profile_montage; outside the 22), or "
-        "scale (large 2D 1024/2048, 3D 64x512x512, virtual streaming, parallel workers=2).",
+        "scale (large 2D/3D and streaming), hotspots, or perf_targets (TIFF, EDT, rolling ball, spatial).",
     )
     parser.add_argument(
         "--json",

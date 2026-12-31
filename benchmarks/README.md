@@ -12,7 +12,8 @@ deterministic generators, isolated runtime, metric/result parsers, differential 
 **22-benchmark** Python API & I/O benchmark suite (`5` core + `17` Layer-B bioimaging) covering
 `to_numpy`, `TiffVirtualStack`, `labels_to_rois` / `rois_to_labels`, `save_ome_tiff`,
 `run_batch_folder`, and the cleanroom Layer-B bioimaging workflows, plus separate opt-in
-`--suite layerb2` (`4` rows), `--suite layerb3` (`4` rows), and `--suite scale` (`7` rows) suites.
+`--suite layerb2` (`4` rows), `--suite layerb3` (`4` rows), `--suite scale` (`7` rows),
+`--suite hotspots`, and `--suite perf_targets` suites.
 
 ## Coverage (12 Bioimaging Categories, 240 Macros)
 
@@ -106,13 +107,13 @@ Run these from the repository root with the virtual environment active. (Inside 
 
 For the patched ImageJ comparison, see [Headless Dual-Engine Conformance](#headless-dual-engine-conformance).
 
-Run the full 240-macro Fijera benchmark:
+Run the full 240-macro Fijera benchmark. The recorded **240/240** result counts passes against the corpus’s in-repo assertions.
 
 ```bash
 python benchmarks/macro_corpus.py
 ```
 
-Run the pure display-free Python API & I/O benchmark suite (Markdown table or JSON across all 22 benchmarks, plus opt-in `--scaling` and separate `--suite layerb2` / `--suite layerb3` suites):
+Run the display-free Fijera benchmarks. `--suite all` runs the 22 API and I/O rows. `--scaling` adds the virtual TIFF read check.
 
 ```bash
 python benchmarks/api_bench.py --suite all
@@ -120,7 +121,14 @@ python benchmarks/api_bench.py --suite all --json
 python benchmarks/api_bench.py --suite all --scaling
 python benchmarks/api_bench.py --suite layerb2 --json
 python benchmarks/api_bench.py --suite layerb3 --json
+python benchmarks/api_bench.py --suite scale --json
+python benchmarks/api_bench.py --suite hotspots --json
+python benchmarks/api_bench.py --suite perf_targets --json
 ```
+
+- `--suite scale` measures large Fijera 2D, 3D, streaming, and parallel batch workloads.
+- `--suite hotspots` measures Fijera operations such as composite rendering, 3D projection, spectral unmixing, tracking, rank filtering, and macro execution.
+- `--suite perf_targets` runs Fijera TIFF I/O, Euclidean distance transform, rolling-ball background subtraction, and spatial statistics benchmarks with result checks.
 
 Run with matched headless ImageJ 1.54p (`jjs -J-Djava.awt.headless=true` against
 `C:\Utility\Fiji.app\jars\ij-1.54p.jar`) numeric parity & timing comparison:
@@ -273,7 +281,7 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 
 </details>
 
-## Python API & I/O Benchmarks (`benchmarks/api_bench.py --suite all`)
+## Historical Python API & I/O timings (`v0.5.0`, 2026-12-07)
 
 Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscopy buffers (`v0.5.0`, 2026-12-07):
 
@@ -304,7 +312,7 @@ Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscop
 
 - **Display-free (`PySide6` imported = `False`):** **22 / 22 passed** | Total wall time: **621.2 ms** (warmed; **755.7 ms** fresh process)
 
-### `v0.5.0` Hot-Path Optimization Summary (Before vs After)
+### Hot-path optimization timings (`v0.5.0`, 2026-12-07)
 
 | Target | Before Wall (ms) | After Wall (ms) | Speedup | Notes |
 | --- | ---: | ---: | ---: | --- |
@@ -315,11 +323,11 @@ Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscop
 
 Pass `--scaling` for the 8/64/256-plane virtual-stack check (`planes_read=2` each), or run `--suite layerb2` (`4/4`) and `--suite layerb3` (`4/4`) for the additional Layer-B workflow rows.
 
-## Headless ImageJ 1.54p (`ij-1.54p.jar`) Parity & Runtime Comparison
+## Historical unpatched ImageJ 1.54p oracle timings
 
-Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bundled Zulu JDK 8
-`jjs.exe -J-Djava.awt.headless=true` (with `Menus.pluginsTable` seeded via reflection from
-`IJ_Props.txt` + core built-in commands):
+The early baseline used vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bundled Zulu JDK 8
+`jjs.exe -J-Djava.awt.headless=true` with `Menus.pluginsTable` seeded via reflection from
+`IJ_Props.txt` and core built-in commands.
 
 | Macro | PyFiji (ms) | IJ1 in-JVM (ms) | Parity | Details |
 | --- | ---: | ---: | --- | --- |
@@ -339,8 +347,8 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
 
 - **Pure-IJ1 headless subset parity:** **13 / 13 macros matched (83 / 83 numeric & string metrics exact)**
 - **PyFiji subset runtime:** **641.1 ms**
-- **Headless IJ1 in-JVM runtime:** **292.6 ms** (dominated by Python interpreter loop in macro 32's 4,200-step histogram accumulation)
-- **Headless IJ1 wall-clock (including JVM cold startup):** **1,305.3 ms** (~2.0× slower end-to-end than PyFiji)
+- **Headless IJ1 in-JVM runtime:** **292.6 ms**
+- **Headless IJ1 wall-clock (including JVM cold startup):** **1,305.3 ms**
 - **Headless coverage advantage:** The remaining **87 / 100** macros run headless cleanly in PyFiji
   without any bytecode patcher, whereas vanilla `ij-1.54p.jar` under `-Djava.awt.headless=true`
   throws `java.awt.HeadlessException` when commands construct `GenericDialog`, `RoiManager`, or
@@ -348,11 +356,16 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `OME-TIFF...`).
 
 The `13 / 13` table above is the earlier unpatched baseline, superseded by the frozen
-Wave 45 unpatched run: **14 / 14 exact** across **93** numeric and string metrics, with zero
+Wave 45 unpatched run (2026-12-15, `0d7ef38d`): **14/14** macros matched exactly across **93/93** numeric and string metrics, with zero
 tolerance-only matches or failures (**1,107.0 ms** Fijera vs **295.9 ms** IJ1 in-JVM, **1,283.5 ms**
 including cold JVM). Reproduce that
 comparison with `python benchmarks/macro_corpus.py --compare-fiji --no-mem --json unpatched.json`
 using the bundled Nashorn and unpatched `ij-1.54p.jar` described above.
+
+The v0.6.0 snapshot (2026-12-18, `ce9bf067`) recorded 1,110.1 ms for Fijera, 285.7 ms
+for ImageJ in the JVM, and 1,221.6 ms for ImageJ including JVM startup. For these
+wall-time comparisons, the JVM startup figure includes a cold launch. The Python
+measurements exclude the corresponding interpreter cold-start latency.
 
 ## Headless Dual-Engine Conformance
 
@@ -385,7 +398,7 @@ unknown IDs. [`ij_portable.json`](ij_portable.json) lists **148 active portable 
 10 core, plus 138 `active_extended` (`extended_initial` + `stage_a`), derived from the
 manifest rather than hand-copied. `stage_b_staged` is empty (0 staged), and 4 `excluded` specs stay
 listed separately. The [CI workflow](../.github/workflows/ij-conformance.yml) asserts exact
-matches and IDs for both selections. A manual CI dispatch can use `--full` to run all 240
+matches and IDs for both selections (**148/148** exact matches required). A manual CI dispatch can use `--full` to run all 240
 specs with the same three jars.
 
 ### Reproduce the full local-Fiji comparison
@@ -436,13 +449,15 @@ produce their expected ImageJ errors and abort before printing their sentinel me
 Two additional probes record behavior. See the
 [output schemas and comparison rules](../docs/bench-contracts.md#imagej-conformance-outputs).
 
-### Current headless conformance results (post-`v0.6.0`, `local-fiji-548-jars`)
+### Patched conformance snapshot (2026-12-27, `b2be2dfd`, `local-fiji-548-jars`)
 
 After landing `fix_batch_processor` (`#159`) and `loci.plugins.` Bio-Formats extension
 classification (`#44`, `#58`, `#78`), the local-Fiji 240-macro sweep records **154 exact
-matches** and zero close matches (**154 / 161 comparable = 95.65%**, up from 153 / 160 =
+matches** and zero close matches (**154/161** comparable macros, **95.65%**, up from 153 / 160 =
 95.63% at `v0.6.0`, Wave 37 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11
-111 / 117).
+111 / 117). The 154 exact matches represent **154/181** of the non-extension ceiling
+and **154/240** of the full corpus. The seven comparable divergences have documented
+upstream, JDK, or headless causes.
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |
@@ -465,6 +480,9 @@ local-Fiji headline, and the `v0.6.0` freeze re-measured it unchanged. The local
 report contained 240 rows, with **153 exact matches** and zero close
 matches. The agreement rate among the 160 comparable rows was **153 / 160 (95.63%)**
 (Wave 37 recorded 144 / 151, Wave 27 120 / 127, Wave 19 117 / 124, Wave 11 111 / 117).
+The 153 exact matches represent **153/181** of the non-extension ceiling
+and **153/240** of the full corpus. The seven comparable divergences have documented
+upstream, JDK, or headless causes.
 
 | Raw classification | Rows | Contract outcome |
 | --- | ---: | --- |

@@ -237,6 +237,37 @@ def test_ripley_k_cross_border_and_empty_radii():
 
 
 # ------------------------------------------------------ analytical invariants
+@pytest.mark.parametrize("level", [0.1, 1e8 + 0.1])
+def test_per_label_constant_channel_has_zero_pearson_and_icq(level: float) -> None:
+    labels = np.ones((1, 3), dtype=int)
+    constant = np.full((1, 3), level)
+    ramp = np.array([[0.0, 1.0, 2.0]])
+    for x, y in ((constant, constant), (constant, ramp), (ramp, constant)):
+        row = single_cell.colocalize_by_label(x, y, labels)[0]
+        assert row["pearson_r"] == 0.0
+        assert row["li_icq"] == 0.0
+
+
+@pytest.mark.parametrize("scale", [1e-150, 1e-120, 1e-90, 1.0, 1e90, 1e120, 1e150])
+def test_per_label_pearson_and_icq_are_scale_invariant(scale: float) -> None:
+    ramp = scale * np.array([[0.0, 1.0, 2.0]])
+    row = single_cell.colocalize_by_label(ramp, ramp, np.ones_like(ramp, dtype=int))[0]
+    assert row["pearson_r"] == pytest.approx(1.0)
+    assert row["li_icq"] == pytest.approx(2 / 3 - 0.5)
+
+
+@pytest.mark.parametrize("scale", [1e90, 1e150])
+def test_per_label_correlations_with_mixed_scales(scale: float) -> None:
+    labels = np.array([[1, 1, 1], [2, 2, 2], [3, 3, 3]])
+    ramp = np.array([0.0, 1.0, 2.0])
+    x = np.stack([ramp / scale, ramp * scale, np.full(3, 0.1)])
+    y = np.stack([ramp / scale, ramp * scale, ramp])
+
+    rows = single_cell.colocalize_by_label(x, y, labels)
+    assert [row["pearson_r"] for row in rows] == pytest.approx([1.0, 1.0, 0.0])
+    assert rows[2]["li_icq"] == 0.0
+
+
 def test_analytical_colocalization_and_3d_cuboid_and_neighbors():
     lbl = np.zeros((10, 10), dtype=np.int32)
     lbl[1:5, 1:5] = 1
@@ -267,3 +298,15 @@ def test_analytical_colocalization_and_3d_cuboid_and_neighbors():
     r3 = single_cell.measure_objects(imp3, lbl3)
     assert r3[0]["volume"] == pytest.approx(24.0)
     assert r3[0]["surface_area"] == pytest.approx(52.0)
+
+
+def test_per_label_icq_zero_deviation_midpoint_not_counted_positive() -> None:
+    """Identical [0, 0.1, 0.2] ramps have analytical ICQ = 1/6, not 0.5."""
+    ramp = np.array([[0.0, 0.1, 0.2]], dtype=np.float64)
+    labels = np.ones((1, 3), dtype=np.int32)
+    row = single_cell.colocalize_by_label(ramp, ramp, labels)[0]
+    assert row["pearson_r"] == pytest.approx(1.0, abs=1e-12)
+    assert row["li_icq"] == pytest.approx(1.0 / 6.0, abs=1e-12)
+    # Offset by 1e9 must preserve exact ICQ too.
+    row_off = single_cell.colocalize_by_label(ramp + 1e9, ramp + 1e9, labels)[0]
+    assert row_off["li_icq"] == pytest.approx(1.0 / 6.0, abs=1e-12)

@@ -266,8 +266,8 @@ MESSAGE_32_BIT = "Equalization of 32-bit images not supported."
 # [#509](https://github.com/aseeber/PyFiji/issues/509). The table held one key and the raiser
 # had one caller, and the sentence was:
 #
-#     a modal message box, which `Equalize histogram` needs on a 32-bit image and on no other
-#     type: ContrastEnhancer.java:254 is IJ.showMessage("Contrast Enhancer", "Equalization of
+#     a modal message box, which `Equalize histogram` needs on a 32-bit image and on no other type:
+#     ContrastEnhancer.java:254 is IJ.showMessage("Contrast Enhancer", "Equalization of
 #     32-bit images not supported.") and then a return, so the row has to say no and carry on.
 #     ij.gui.MessageDialog is a raw modal java.awt.Dialog (ij.py's showMessage ruling) and
 #     IJ.error is not it, because error aborts the macro where showMessage does not

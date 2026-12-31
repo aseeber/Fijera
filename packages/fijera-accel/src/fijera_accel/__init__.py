@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from fijera_accel._kernels import (
+    API_VERSION,
+    CAPABILITIES,
     bicubic_resample,
     binary_skeletonize_loop,
     binary_thin_pass,
@@ -26,10 +28,12 @@ from fijera_accel._kernels import (
     stats_histogram_ordered,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 HAS_NATIVE = True
 
 __all__ = [
+    "API_VERSION",
+    "CAPABILITIES",
     "HAS_NATIVE",
     "__version__",
     "bicubic_resample",

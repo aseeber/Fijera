@@ -17,6 +17,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tarfile
 import zipfile
 from typing import Any
 
@@ -56,13 +57,28 @@ REQUIRED_WHEEL_ENTRIES = (
     "fijera/__init__.py",
     "fijera/__main__.py",
     "fijera/_alias.py",
+    "fijera/py.typed",
     "pyfiji/__init__.py",
     "pyfiji/__main__.py",
     "pyfiji/api.py",
+    "pyfiji/py.typed",
     "pyfiji/CITATION.cff",
     "pyfiji/ext/napari.yaml",
+    "pyfiji/ij1/IJ_Props.txt",
+    "pyfiji/ij1/dicom_dictionary.txt",
+    "pyfiji/ij1/font_advances.txt",
+    "pyfiji/ij1/glyph_ink.txt",
+    "pyfiji/ij1/glyph_pixels.txt",
+    "pyfiji/ij1/glyph_pixels_grey.txt",
+    "pyfiji/ij1/glyph_rotated_grey.txt",
+    "pyfiji/ij1/glyph_serif.txt",
+    "pyfiji/ij1/text_blend.txt",
     "ij/__init__.py",
+    "ij/py.typed",
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
+)
+REQUIRED_WHEEL_EXTRAS = (
+    "gui", "codecs", "fast", "science", "formats", "all", "dev", "docs", "packaging",
 )
 REQUIRED_SRC_PATHS = (
     REPO_ROOT / "src" / "fijera" / "__init__.py",
@@ -373,6 +389,56 @@ def _console_script_errors(text: str, entry_points: str) -> list[str]:
     return _entry_point_errors(text, entry_points)
 
 
+def _requires_extra(marker: str) -> bool:
+    """Check that every branch of the generated Qt marker requires an extra."""
+    try:
+        expression = ast.parse(marker.strip(), mode="eval")
+    except SyntaxError:
+        return False
+
+    def guarded(node: ast.AST) -> bool:
+        match node:
+            case ast.BoolOp(op=ast.And(), values=values):
+                return any(guarded(value) for value in values)
+            case ast.BoolOp(op=ast.Or(), values=values):
+                return all(guarded(value) for value in values)
+            case ast.Compare(
+                left=ast.Name(id="extra"), ops=[ast.Eq()], comparators=[ast.Constant(value=str(extra))]
+            ) | ast.Compare(
+                left=ast.Constant(value=str(extra)), ops=[ast.Eq()], comparators=[ast.Name(id="extra")]
+            ):
+                return bool(extra)
+            case _:
+                return False
+
+    return guarded(expression.body)
+
+
+def verify_sdist(sdist_path: pathlib.Path) -> list[str]:
+    """Check a built source archive for excluded directories and local artifacts."""
+    sdist = pathlib.Path(sdist_path)
+    if not sdist.is_file():
+        return [f"missing sdist file: {sdist}"]
+
+    errors: list[str] = []
+    try:
+        with tarfile.open(sdist, "r:gz") as archive:
+            for member in archive:
+                path = pathlib.PurePosixPath(member.name)
+                # The first path component is the sdist's distribution/version directory.
+                relative = path.parts[1:]
+                if (
+                    (relative and relative[0] in {"packages", "website"})
+                    or {".scratch", ".codex"}.intersection(path.parts)
+                    or path.name in {"AGENTS.md", "hel1.tif"}
+                    or path.match("smFRETAnalyzer*.jar")
+                ):
+                    errors.append(f"sdist contains excluded entry: {member.name}")
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        return [f"invalid sdist archive {sdist}: {exc}"]
+    return errors
+
+
 def verify_wheel(
     wheel_path: pathlib.Path,
     *,
@@ -414,10 +480,29 @@ def verify_wheel(
                 if found_name is None or found_name.strip() != "fijera":
                     errors.append(f"{meta_name} Name={found_name!r} is not 'fijera'")
                 extras = {e.strip().lower() for e in headers.get_all("Provides-Extra") or []}
-                requires = [r.strip().lower() for r in headers.get_all("Requires-Dist") or []]
-                if "codecs" not in extras:
-                    errors.append(f"{meta_name} missing Provides-Extra: codecs")
-                if not any(r.startswith("imagecodecs") for r in requires):
+                for extra in REQUIRED_WHEEL_EXTRAS:
+                    if extra not in extras:
+                        errors.append(f"{meta_name} missing Provides-Extra: {extra}")
+                if (headers.get("Requires-Python") or "").strip() != ">=3.10":
+                    errors.append(f"{meta_name} missing Requires-Python: >=3.10")
+
+                required_names = set()
+                core_names = set()
+                for requirement in headers.get_all("Requires-Dist") or []:
+                    specifier, separator, marker = requirement.partition(";")
+                    match = re.match(r"[a-z0-9][a-z0-9_.-]*", specifier.strip().lower())
+                    if match is None:
+                        continue
+                    name = re.sub(r"[-_.]+", "-", match[0])
+                    required_names.add(name)
+                    if not separator:
+                        core_names.add(name)
+                    if name in {"pyside6", "pyside6-essentials"} and not _requires_extra(marker):
+                        errors.append(f"{meta_name} has non-extra Requires-Dist: {requirement}")
+                for dependency in BUNDLED_DISTRIBUTIONS:
+                    if dependency not in core_names:
+                        errors.append(f"{meta_name} missing unconditional Requires-Dist: {dependency}")
+                if "imagecodecs" not in required_names:
                     errors.append(f"{meta_name} missing Requires-Dist: imagecodecs")
 
                 if not any(
@@ -434,7 +519,7 @@ def verify_wheel(
                             zf.read(entry_points).decode("utf-8", errors="replace"), entry_points
                         )
                     )
-    except zipfile.BadZipFile as exc:
+    except (zipfile.BadZipFile, OSError) as exc:
         return [f"invalid wheel zip archive {wheel}: {exc}"]
 
     return errors

@@ -144,3 +144,30 @@ def test_layerb3_markdown_reports_all_passed(payload: dict) -> None:
 def test_layerb3_never_imports_pyside6(payload: dict) -> None:
     assert payload["display_free"] is True
     assert len(payload["benchmarks"]) == 4
+
+
+@pytest.mark.parametrize("damage", ["metadata", "pixels"])
+def test_ome_zarr_benchmark_rejects_a_corrupt_roundtrip(monkeypatch, damage):
+    from pyfiji import api
+
+    if damage == "metadata":
+        inspect = api.inspect_metadata
+
+        def inspect_without_display(path):
+            metadata = inspect(path)
+            metadata.pop("channel_ranges")
+            return metadata
+
+        monkeypatch.setattr(api, "inspect_metadata", inspect_without_display)
+    else:
+        open_image = api.open_image
+
+        def open_with_bad_pixel(path, **kwargs):
+            imp = open_image(path, **kwargs)
+            api.to_numpy(imp, copy=False, axes="TZCYX")[0, 0, 0, 0, 0] = 999
+            return imp
+
+        monkeypatch.setattr(api, "open_image", open_with_bad_pixel)
+
+    with pytest.raises(AssertionError, match=f"OME-Zarr .*{damage.rstrip('s')} mismatch"):
+        api_bench._bench_ome_zarr_display_roundtrip()

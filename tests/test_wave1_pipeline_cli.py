@@ -659,6 +659,19 @@ def test_cli_positional_files_open_in_gui_and_combine_with_open(
         assert "positional FILE" in capsys.readouterr().err
 
 
+def test_inspect_qc_reports_unsupported_tiff_compression(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = REPO_ROOT / "docs/wayfinder/tiff-specimens/compr/jpeg.tif"
+    report = tmp_path / "qc.html"
+    rc = cli.main(["--no-prefs", "--inspect", str(path), "--qc-report", str(report), "--json"])
+    response = json.loads(capsys.readouterr().out)
+    assert rc == 1 and response["ok"] is False
+    assert response["errors"][0]["kind"] == "NotTranscribed"
+    assert "TIFF compression 7" in response["error"]
+    assert not report.exists()
+
+
 def test_cli_convert_single_file_formats_scene_level_and_zero_qt(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -930,6 +943,35 @@ def test_cli_info_reports_optional_scientific_packages(
     # Existing codec/optional_formats sets remain intact.
     assert set(payload["codecs"]) == {"numpy", "tifffile", "Pillow", "simplejpeg", "imagecodecs"}
     assert set(payload["optional_formats"]) == {"nd2", "pylibczirw", "czifile", "readlif", "zarr"}
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_cli_info_json_reports_native_acceleration(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], disabled: bool
+) -> None:
+    native = types.ModuleType("fijera_accel")
+    native.API_VERSION = 2
+    native.__version__ = "0.2.0"
+    monkeypatch.setitem(sys.modules, "fijera_accel", native)
+    real_version = importlib.metadata.version
+
+    def version(name: str) -> str:
+        return "0.2.0" if name == "fijera-accel" else real_version(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", version)
+    for name in ("FIJERA_NO_ACCEL", "FIJERA_NO_MACRO_JIT"):
+        monkeypatch.setenv(name, "1" if disabled else "0")
+    assert cli.main(["--no-prefs", "--info", "--json"], prog="fijera", brand="Fijera") == 0
+    assert json.loads(capsys.readouterr().out)["acceleration"] == {
+        "native_installed": True,
+        "native_version": "0.2.0",
+        "native_api_version": 2,
+        "native_compatible": True,
+        "native_disabled_by_env": disabled,
+        "native_enabled": not disabled,
+        "macro_jit_disabled_by_env": disabled,
+        "macro_jit_enabled": not disabled,
+    }
 
 
 def test_bioimaging_suite_opt_in_cli_env_and_invented_zero(

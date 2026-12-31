@@ -143,7 +143,8 @@ PyObject *fa_bicubic_resample(PyObject *self, PyObject *args) {
     if (ok) {
         size_t sep_total = 0;
         if (height < 4 || width < 4) ok = 0;
-        else if (separable && (fa_mul_size_overflow((size_t)nx, (size_t)ny, &sep_total) ||
+        else if (separable && ((size_t)nx > SIZE_MAX / (4 * sizeof(double)) ||
+                               fa_mul_size_overflow((size_t)nx, (size_t)ny, &sep_total) ||
                                (size_t)nout != sep_total)) ok = 0;
         else if (!separable && (nx != ny || nout != nx)) ok = 0;
     }
@@ -532,6 +533,7 @@ PyObject *fa_stats_histogram_ordered(PyObject *self, PyObject *args) {
     double i_acc = 0.0;
     int64_t max_count = 0;
     Py_ssize_t mode_bin = 0;
+    int overflow = 0;
 
     Py_BEGIN_ALLOW_THREADS
     for (Py_ssize_t i = lo_i; i <= hi_i; i++) {
@@ -544,31 +546,28 @@ PyObject *fa_stats_histogram_ordered(PyObject *self, PyObject *args) {
         } else {
             v = ct64[i];
         }
+        if (skip_nan_zero && (count <= 0 || isnan(v))) continue;
+        if (fa_add_i64_overflow(total, count, &total)) {
+            overflow = 1;
+            break;
+        }
+        if (count > max_count) {
+            max_count = count;
+            mode_bin = i;
+        }
+        double c_d = (double)count;
+        acc += v * c_d;
+        acc2 += (v * v) * c_d;
         if (skip_nan_zero) {
-            if (count > 0 && !isnan(v)) {
-                total += count;
-                double c_d = (double)count;
-                acc += v * c_d;
-                i_acc += (double)i * c_d;
-                acc2 += (v * v) * c_d;
-                if (count > max_count) {
-                    max_count = count;
-                    mode_bin = i;
-                }
-            }
-        } else {
-            if (count > max_count) {
-                max_count = count;
-                mode_bin = i;
-            }
-            total += count;
-            double c_d = (double)count;
-            acc += v * c_d;
-            acc2 += (v * v) * c_d;
-            if (out_hist != NULL) {
-                int32_t idx = fa_java_double_to_int32(scale * (double)(i - h_min));
-                if ((Py_ssize_t)idx >= n_bins) idx = (int32_t)(n_bins - 1);
-                if (idx >= 0) out_hist[idx] += count;
+            i_acc += (double)i * c_d;
+        } else if (out_hist != NULL) {
+            /* i >= 0, so a negative h_min can make the distance exceed PY_SSIZE_T_MAX. */
+            double offset = h_min < 0 ? (double)((size_t)i - (size_t)h_min) : (double)(i - h_min);
+            int32_t idx = fa_java_double_to_int32(scale * offset);
+            if ((Py_ssize_t)idx >= n_bins) idx = (int32_t)(n_bins - 1);
+            if (idx >= 0 && fa_add_i64_overflow(out_hist[idx], count, &out_hist[idx])) {
+                overflow = 1;
+                break;
             }
         }
     }
@@ -578,6 +577,10 @@ PyObject *fa_stats_histogram_ordered(PyObject *self, PyObject *args) {
     if (have_ct) PyBuffer_Release(&ct_buf);
     PyBuffer_Release(&h_buf);
 
+    if (overflow) {
+        PyErr_SetString(PyExc_OverflowError, "histogram count exceeds int64 range");
+        return NULL;
+    }
     return Py_BuildValue("(LdddLn)",
                          (long long)total, acc, acc2, i_acc,
                          (long long)max_count, mode_bin);

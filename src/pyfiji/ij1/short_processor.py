@@ -58,8 +58,8 @@ def to_display(img16, dmin, dmax):
                 if lut is None:
                     if _U16_RAMP is None:
                         _U16_RAMP = np.arange(65536, dtype=np.int32)
-                    scale = 256.0 / (dmax - dmin + 1)
-                    v = _U16_RAMP - int(dmin)
+                    scale = 256.0 / denom
+                    v = _U16_RAMP - int(fmin)
                     np.clip(v, 0, None, out=v)
                     with np.errstate(over="ignore", invalid="ignore"):
                         vf = v * scale + 0.5
@@ -69,8 +69,8 @@ def to_display(img16, dmin, dmax):
                         _DISPLAY_LUT_CACHE.pop(next(iter(_DISPLAY_LUT_CACHE)))
                     _DISPLAY_LUT_CACHE[key] = lut
             return lut[img16]
-    scale = 256.0 / (dmax - dmin + 1)
-    v = img16.astype(np.int64) - int(dmin)
+    scale = 256.0 / denom
+    v = img16.astype(np.int64) - int(fmin)
     np.clip(v, 0, None, out=v)
     with np.errstate(over="ignore", invalid="ignore"):
         vf = v * scale + 0.5

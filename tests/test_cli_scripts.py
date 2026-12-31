@@ -312,17 +312,17 @@ for _m in [k for k in sys.modules if k == "PySide6" or k.startswith("PySide6.")]
 
 from pyfiji.__main__ import main
 
-raise SystemExit(main(%s, prog="fijera", brand="Fijera"))
+raise SystemExit(main(%r, prog=%r, brand=%r))
 """
 
 
-def _run_without_qt(argv):
+def _run_without_qt(argv, prog="fijera"):
     env = os.environ.copy()
     existing = env.get("PYTHONPATH", "")
     src = str(SRC_ROOT)
     env["PYTHONPATH"] = src if not existing else src + os.pathsep + existing
     return subprocess.run(
-        [sys.executable, "-c", _QT_BLOCKED % (argv,)],
+        [sys.executable, "-c", _QT_BLOCKED % (argv, prog, "Fijera" if prog == "fijera" else "PyFiji")],
         capture_output=True,
         text=True,
         timeout=180,
@@ -331,11 +331,14 @@ def _run_without_qt(argv):
     )
 
 
-def test_gui_launch_without_pyside6_exits_2_with_install_hint():
-    proc = _run_without_qt(["--no-prefs"])
+@pytest.mark.parametrize("prog", ["fijera", "pyfiji"])
+def test_gui_launch_without_pyside6_exits_2_with_install_hint(prog):
+    proc = _run_without_qt(["--no-prefs"], prog=prog)
 
     assert proc.returncode == 2, proc.stderr
+    assert proc.stderr.startswith(f"{prog}: error:")
     assert 'pip install "fijera[gui]"' in proc.stderr
+    assert 'pip install "pyfiji[gui]"' not in proc.stderr
     assert "desktop GUI requires Qt" in proc.stderr
     # A named error, not a traceback.
     assert "Traceback" not in proc.stderr

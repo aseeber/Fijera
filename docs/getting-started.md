@@ -13,13 +13,19 @@ source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.
 pip install fijera                 # headless library + CLI (no Qt, no display)
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
 pip install "fijera[formats]"      # Nikon .nd2, Zeiss .czi, Leica .lif readers (+ zarr interop)
-pip install "fijera[codecs]"       # imagecodecs for LZW-compressed TIFF support
+pip install "fijera[codecs]"       # imagecodecs for writing LZW-compressed TIFF
 pip install "fijera[fast]"         # optional scipy acceleration + LZW TIFF codecs
 pip install "fijera[science]"      # scipy, dask, xarray, pandas, anndata, h5py (.ims/.h5)
 pip install "fijera[all]"          # gui + fast (scipy + codecs) + formats together
 ```
 
-OME-NGFF / OME-Zarr reading and writing (both v0.4 / Zarr v2 and v0.5 / Zarr v3) are **built into the base install** — no extra package is required.
+Local OME-NGFF / OME-Zarr reading and writing (v0.4 / Zarr v2 and v0.5 / Zarr v3) are
+**built into the base install**. Fijera also tries its built-in pure-Python
+reader first for HTTP(S) OME-Zarr stores. Reading Zstd-compressed chunks requires
+a Zstd backend such as `zstandard` or `imagecodecs` on Python versions without
+standard-library Zstd. The fallback for remote stores that need extra codecs
+uses `zarr` (included in `fijera[formats]`) and `fsspec`. Cloud URLs also use that
+fallback and require a driver (`s3fs` for `s3://` or `gcsfs` for `gs://`).
 
 To install directly from GitHub before a PyPI publish:
 
@@ -49,6 +55,15 @@ Run a macro snippet on a server, container, or CI runner with no display and no 
 fijera --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
 ```
 
+`Blobs (25K)` may download a sample image if it is missing from the local cache. To measure a built-in synthetic image offline, use the Python API.
+
+```python
+from fijera import api
+
+imp = api.sample_image("blobs")
+print(api.to_numpy(imp).mean())
+```
+
 To check an existing `.ijm` file for unported commands or missing optional readers *before* running it:
 
 ```bash
@@ -71,7 +86,7 @@ See the [CLI Reference](cli-reference.md) for every flag and exit code.
 
 ## Quickstart 2: Native Python API (`fijera.api`)
 
-Wrap a NumPy array with physical calibration, save it as a compressed OME-TIFF, and reopen one plane lazily in O(1) RAM:
+Wrap a NumPy array with physical calibration, save it as a compressed OME-TIFF, and reopen the stack with a bounded cache for decoded pixels.
 
 ```python
 import numpy as np
@@ -121,14 +136,13 @@ fijera --cite bibtex
 fijera --cite text
 ```
 
-Or generate a QUAREP-LiMi-aligned Methods paragraph and structured JSON report from Python:
+Use Python to generate a QUAREP-LiMi-aligned Methods paragraph and a software citation.
 
 ```python
 from fijera import api
 
 methods = api.generate_methods_text(
     steps=[{"name": "segment_nuclei", "params": {"method": "otsu"}}],
-    include_packages=True,
 )
 print(methods)
 print(api.format_citation(style="text"))

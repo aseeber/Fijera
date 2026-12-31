@@ -161,6 +161,100 @@ def _make_puncta_pair_2d(
     return ch1, ch2
 
 
+def test_icq_exact_integer_mean_on_large_and_wide_images() -> None:
+    image = np.full((1024, 1024), 32767, dtype=np.uint16)
+    image.flat[:2] = [0, 65535]
+    # The mean exceeds the repeated value by exactly 1 / image.size.
+    assert li_icq(image, image) == 0.5
+    wide = np.array([0, 2**63, 2**64 - 1], dtype=np.uint64)
+    assert li_icq(wide, wide) == 0.5
+
+
+@pytest.mark.parametrize("scale", [1e-200, 0.1, 1e200, 8e307])
+def test_float_colocalization_scale_invariance(scale: float) -> None:
+    x = scale * np.arange(3.0)
+    with np.errstate(over="raise", under="raise", invalid="raise"):
+        assert li_icq(x, x) == pytest.approx(1 / 6)
+        assert li_icq(x, x[::-1]) == -0.5
+        assert pearson_r(x, x) == pytest.approx(1.0)
+        assert pearson_r(x, x[::-1]) == pytest.approx(-1.0)
+    assert li_icq(np.full(7, 0.1), np.arange(7)) == 0.0
+
+
+def test_costes_uses_forward_predicate_at_rounded_boundary() -> None:
+    x = np.array([[4, 4, 8, 8]])
+    y = np.array([[3, 5, 7, 5]])
+    t, u, slope, intercept = costes_threshold(x, y)
+    assert u == slope * t + intercept
+    assert pearson_r(x, y, (x <= t) | (y <= u)) <= 0
+    higher = math.nextafter(t, math.inf)
+    assert pearson_r(x, y, (x <= higher) | (y <= slope * higher + intercept)) > 0
+
+
+@pytest.mark.parametrize("start", [-3, 1])
+def test_costes_locates_edge_of_wide_rounding_plateau(start: int) -> None:
+    x = start + np.arange(4.0)
+    y = 1e16 + 2 * x
+    t, u, slope, intercept = costes_threshold(x, y)
+    assert u == slope * t + intercept
+    assert np.count_nonzero((x <= t) | (y <= u)) == 1
+    higher = math.nextafter(t, math.inf)
+    assert pearson_r(x, y, (x <= higher) | (y <= slope * higher + intercept)) > 0
+
+
+def test_costes_finds_highest_nonmonotone_crossing() -> None:
+    x = np.array([1, 5] + [6, 10] * 7 + [10])
+    y = np.array([1, 5] + [10, 6] * 7 + [10])
+    t, u, _, _ = costes_threshold(x, y)
+    assert t == u == math.nextafter(10.0, -math.inf)
+    assert pearson_r(x, y, (x <= t) | (y <= u)) < 0
+
+
+@pytest.mark.parametrize("offset", [0, 10_000_000])
+def test_costes_threshold_stops_at_constant_low_subset(offset: int) -> None:
+    x = np.array([2] * 49 + [49, 57]).reshape(3, 17) + offset
+    y = np.array([1] * 16 + [3] * 16 + [2] * 17 + [53, 53]).reshape(3, 17) + offset
+
+    result = colocalize(x, y)
+
+    # Exactly 49 pixels have constant x below the first bright pixel.
+    assert result.costes_threshold_ch1 == math.nextafter(49.0 + offset, -math.inf)
+    assert result.manders_tM1 == pytest.approx((106 + 2 * offset) / (204 + 51 * offset), abs=1e-9)
+
+
+def test_costes_preserves_real_variation_below_a_bright_outlier() -> None:
+    # The outlier makes the global squared deviations so large that the
+    # first two pixels' variance can be lost when subtracting the mean term.
+    x = np.array([[1e9, 1e9 + 1, 1e9 + 2, 2e9]])
+    t1, t2, _, _ = costes_threshold(x, x)
+    # Including a second pixel already gives r = 1.
+    assert t1 == t2 == math.nextafter(1e9 + 1, -math.inf)
+
+
+def test_costes_tiny_prefix_uses_one_public_validation(monkeypatch) -> None:
+    x = np.append(np.arange(1024) * 1e-200, 1.0)
+    calls = 0
+
+    def validate(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return pearson_r(*args, **kwargs)
+
+    monkeypatch.setattr(colocalization, "pearson_r", validate)
+    t, u, _, _ = costes_threshold(x, x)
+    assert t == u == math.nextafter(1e-200, -math.inf)
+    assert calls == 1
+
+
+def test_costes_accepts_zero_covariance_with_nonconstant_channels() -> None:
+    # All four low pairs of 1 and 3 occur exactly once. Their covariance
+    # is zero, and admitting the bright pair makes it positive.
+    x = np.array([[1, 1, 3, 3, 1000, 2000]])
+    y = np.array([[1, 3, 1, 3, 2000, 1000]])
+    t1, t2, _, _ = costes_threshold(x, y)
+    assert t1 == t2 == math.nextafter(1000.0, -math.inf)
+
+
 def test_costes_threshold_and_significance_2d():
     """Costes threshold cleanly separates correlated puncta from noise; p >= 0.95 vs random."""
     ch1, ch2 = _make_puncta_pair_2d(shape=(96, 96), seed=11, correlated=True)
@@ -344,3 +438,46 @@ def test_validation_errors():
     with pytest.raises(TypeError, match="Roi"):
         colocalize(a, a, roi="not_a_roi")  # type: ignore[arg-type]
     assert colocalization.__all__ is not None
+
+
+def test_costes_threshold_large_offset_exact_zero_covariance():
+    """Large additive offset B=1e9 must not turn exact zero background covariance positive."""
+    b = 1e9
+    ch1 = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 100, 150], dtype=np.float64) + b
+    ch2 = np.array([0, 0, 0, 0, 1, 1, 0, 0, 1, 100, 150], dtype=np.float64) + b
+    t1, t2, slope, _ = costes_threshold(ch1, ch2)
+    assert slope == pytest.approx(1.0, rel=1e-9)
+    assert b + 1.0 <= t1 <= b + 100.0
+    assert b + 1.0 <= t2 <= b + 100.0
+    assert li_icq(np.array([0.0, 0.1, 0.2]), np.array([0.0, 0.1, 0.2])) == pytest.approx(1.0 / 6.0)
+
+
+def test_costes_threshold_float32_nep50_and_extreme_scales():
+    """Float32 NEP-50 comparisons and 1e-200/1e200 scales preserve Costes r <= 0 contract."""
+    x32 = np.array([[4, 4, 8, 8]], dtype=np.float32)
+    y32 = np.array([[3, 5, 7, 5]], dtype=np.float32)
+    t1, t2, _, _ = costes_threshold(x32, y32)
+    assert pearson_r(x32, y32, mask=(x32 <= t1) | (y32 <= t2)) <= 0.0
+    assert pearson_r(x32, y32, mask=(x32.astype(np.float64) <= t1) | (y32.astype(np.float64) <= t2)) <= 0.0
+
+    res = colocalize(x32, y32)
+    assert (
+        pearson_r(
+            x32,
+            y32,
+            mask=(x32 <= res.costes_threshold_ch1) | (y32 <= res.costes_threshold_ch2),
+        )
+        <= 0.0
+    )
+
+    with np.errstate(all="raise"):
+        for dt in (np.float32, np.float16):
+            v = np.arange(3, dtype=dt)
+            tv1, tv2, _, _ = costes_threshold(v, v)
+            assert pearson_r(v, v, mask=(v <= tv1) | (v <= tv2)) <= 0.0
+
+    for scale in (1e-200, 1e200):
+        arr = scale * np.arange(3.0, dtype=np.float64)
+        t1s, t2s, slope, _ = costes_threshold(arr, arr)
+        assert slope == pytest.approx(1.0, rel=1e-12)
+        assert pearson_r(arr, arr, mask=(arr <= t1s) | (arr <= t2s)) <= 0.0

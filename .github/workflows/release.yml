@@ -134,7 +134,7 @@ jobs:
         run: |
           python -m build
 
-      - name: Verify wheel contents, licenses, and twine metadata
+      - name: Verify wheel and sdist contents, licenses, and twine metadata
         env:
           PYTHONPATH: ${{ github.workspace }}/src
         run: |
@@ -159,6 +159,11 @@ jobs:
               if errors:
                   raise SystemExit(f"verify_wheel failed for {whl.name}: {errors}")
               print(f"Verified wheel: {whl.name}")
+          for sdist in sdists:
+              errors = mod.verify_sdist(sdist)
+              if errors:
+                  raise SystemExit(f"verify_sdist failed for {sdist.name}: {errors}")
+              print(f"Verified sdist: {sdist.name}")
           PY
           twine check dist/*
 

@@ -109,6 +109,14 @@ Fiji boundaries:
 
 ## 3. Branch-Level Refusals & Named Absences
 
+On `batch/fq26-wave3`, the live `port_barrier` pins cover **399 modules** and **60
+refusing definitions** (6 whole-body and 54 branch). The barrier census counts
+**1,219 built, 1,755 refuses, and 10 unresolved** across 2,984 transcribed methods.
+The public API has **247 exports** across **42 cleanroom Layer-B modules**.
+`packaging/release_check.py` probes **51 display-free modules**.
+
+### Historical snapshots
+
 At Wave 45 (2026-12-15, `0d7ef38d`), the `port_barrier` census scanned 385 Python modules
 (8941 definitions) under `src/pyfiji` and found 81 definitions that can raise
 `NotTranscribed`. Of those, 8 refuse in their entire body and 73 refuse on particular
@@ -180,7 +188,7 @@ Post-Tiers-1–3 (`batch/tiers-1-3` + M1–M3, 2026-12-27): adding `6` cleanroom
 modules (`ext/display`, `ext/annotations`, `ext/single_cell`, `ext/assay_qc`, `ext/optics`,
 `ext/plugin_scaffold`), `IJ.convert()` (53 retired macro command aliases), `executer.run_with_options`,
 `opener.get_file_type` 132-byte header / BigTIFF magic `43` support, `apply_tiled`, and Layer-A/B
-kernel speedups brings the live `port_barrier` census to **`393` modules, `9,225` definitions,
+kernel speedups brought the `port_barrier` census to **`393` modules, `9,225` definitions,
 `62` refusing (`6` whole-body + `56` branch)**, with the barrier census at **`1217` built,
 `1749` refuses, and `10` unresolved** over `2,976` transcribed methods.
 
@@ -189,7 +197,7 @@ Wave 1 (`batch/wave1-improvements`, 2026-12-28): adding `ui/function_finder.py`
 commands under `Plugins>Fijera Bioimaging`, `invented == 0` on bare install), removing the
 remaining `4` Layer-A `PySide6` imports, breaking the eager `executer` import cascade,
 expanding `fijera.api` to `231` exports across `40` Layer-B modules, and adding pyramidal
-`.svs`/`.qptiff`, `.lsm`, and optional `h5py` `.ims`/`.h5` readers brings the live
+`.svs`/`.qptiff`, `.lsm`, and optional `h5py` `.ims`/`.h5` readers brought the
 `port_barrier` census to **`395` modules, `9,384` definitions, `62` refusing (`6` whole-body
 + `56` branch)**, with the barrier census at **`1217` built, `1752` refuses, and `10`
 unresolved** over `2,979` transcribed methods.
@@ -201,7 +209,7 @@ Layer-A `def`s and adding O(slab)-RAM `apply_tiled(..., out_path=...)` disk stre
 completing interactive Canvas/Toolbar/ColorPicker/Macro Recorder tools (adding
 `RoiManager._get_hex` and `RoiManager._record_add`), and expanding `src/ij/` Jython idioms
 (`src/ij/text.py`), vector SVG figures (`build_figure_svg`, `export_figure`, `231 -> 233`
-`fijera.api` exports), and `ProvenanceRecorder.to_pipeline_yaml()` brings the live
+`fijera.api` exports), and `ProvenanceRecorder.to_pipeline_yaml()` brought the
 `port_barrier` census to **`395` modules, `9,776` definitions, `62` refusing (`6` whole-body
 + `56` branch)**, with the barrier census at **`1218` built, `1753` refuses, and `10`
 unresolved** over `2,981` transcribed methods.
@@ -214,7 +222,7 @@ bridge (`ext/spatialdata_bridge.py`: `to_spatialdata`, `from_spatialdata`), the 
 Napari reader/writer plugin (`ext/napari_npe2.py`, `ext/napari.yaml`), `api.py` signature
 fixes (`env_vars`, `clock`, calibrated `ImagePlus` `warp_affine_2d`) plus all 8 Wave 3
 exports (`233 -> 241` across `42` Layer-B modules and `51` display-free modules), and
-opt-in parallel non-Qt Tier-2 `batch-gate` sharding (`BATCH_GATE_WORKERS`) brings the live
+opt-in parallel non-Qt Tier-2 `batch-gate` sharding (`BATCH_GATE_WORKERS`) brought the
 `port_barrier` census to **`397` modules, `9,859` definitions, `62` refusing (`6` whole-body
 + `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
 `10` unresolved** over `2,981` transcribed methods.
@@ -225,7 +233,7 @@ parity from `130/240` to `240/240` (`+24` defs), fixing `src/ij/` (`outline`/`sk
 batch-mode `IJ.open(path, n)`), expanding CI `mypy`+`numpy` checking to `17` source files,
 enforcing `napari.yaml` / `[napari.manifest]` in `verify_wheel()`, adding `AboutBox`
 `330x270` bare-install fallback & `SUBTYPE_TEXT` overlay ROIs (`+0` Layer-A defs), and
-admitting 4 hardening suites to Tier-1 CI Stage 33 (`440 -> 444`) brings the live
+admitting 4 hardening suites to Tier-1 CI Stage 33 (`440 -> 444` before CI streamlining) brought the RC
 `port_barrier` census to **`397` modules, `9,886` definitions, `62` refusing (`6` whole-body
 + `56` branch)**, with the barrier census unchanged at **`1218` built, `1753` refuses, and
 `10` unresolved** over `2,981` transcribed methods.

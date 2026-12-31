@@ -130,9 +130,11 @@ sits above the `II` test (`Opener.java:1331-1345`). Read the bytes, not the labe
 from __future__ import annotations
 
 import io
+import math
 import os
 import pathlib
 import struct
+import sys
 import threading
 import zipfile
 import zlib
@@ -971,6 +973,51 @@ def get_tiff_info(directory, name):
 # --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
+def _imagej_series_n_planes(series, page) -> int:
+    """Return total 2-D planes described by a single-IFD ImageJ series, or 0."""
+    page_ndim = len(page.shape)
+    if series.ndim <= page_ndim or series.shape[-page_ndim:] != page.shape:
+        return 0
+    return math.prod(int(d) for d in series.shape[:-page_ndim])
+
+
+def _imagej_stack_series(tf, header):
+    """Resolve a single ImageJ IFD whose raw data contains multiple planes."""
+    page = tf.pages[0]
+    n_images = _n_images(header, _compression_of(page))
+    if n_images > 1 and tf.series:
+        series = tf.series[0]
+        if _imagej_series_n_planes(series, page) == n_images:
+            return series
+    return None
+
+
+def _imagej_plane(tf, page, series, index):
+    """Read one raw ImageJ plane when the series describes consecutive page-sized slabs."""
+    n_planes = _imagej_series_n_planes(series, page)
+    if (
+        int(page.compression) == TIFF_NONE
+        and not page.is_tiled
+        and page.is_final  # contiguous, no predictor, bit reversal or subsampling
+        and page.planarconfig == 1
+        and page.axes in ("YX", "YXS")
+        and page.dtype is not None
+        and series.kind == "imagej"
+        and series.transform is None
+        and series.dtype == page.dtype
+        and n_planes > 0
+        and len(page.dataoffsets) == 1
+        and page.databytecounts == (page.nbytes,)
+        and series.dataoffset == page.dataoffsets[0] > 0
+        and series.dataoffset + n_planes * page.nbytes <= tf.filehandle.size
+    ):
+        # FileHandle.read_array reads into a writable array and swaps to native order.
+        dtype = page.dtype.newbyteorder(tf.byteorder)
+        tf.filehandle.seek(series.dataoffset + int(index) * page.nbytes)
+        return tf.filehandle.read_array(dtype, page.size).reshape(page.shape)
+    return series.asarray().reshape((n_planes, *page.shape))[int(index)].copy()
+
+
 def read_tiff_planes(source, silent_mode=False, slice_index=None):
     """Every page of a TIFF (or a single 1-based `slice_index`), with the header of the first.
 
@@ -1031,9 +1078,8 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         raise
     with tf_ctx as tf:
         pages = tf.pages
-        n = len(pages)
         try:
-            header = read_header(tf, pages[0]) if n else TiffHeader()
+            header = read_header(tf, pages[0]) if pages else TiffHeader()
         except OSError as e:
             if slice_index is not None:
                 msg = str(e) or type(e).__name__
@@ -1041,20 +1087,39 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 return None
             raise
         if slice_index is not None:
-            if n == 0:
+            if not pages:
                 return None                                       # :965
-            n_images = _n_images(header, _compression_of(pages[0])) if n == 1 else n
-            if (n == 1 and n_images > 1 and tf.series
-                    and tf.series[0].ndim >= 3 and tf.series[0].shape[0] == n_images):
+            # len(pages) walks the whole IFD chain. For a valid index only
+            # follow links as far as the requested page.
+            series = None
+            if header.created_by_imagej:
+                multiple = getattr(pages, "is_multipage", None)
+                if multiple is None:  # Older tifffile
+                    multiple = len(pages) > 1
+                elif multiple:
+                    # A truncated ImageJ stack can have a dangling next-IFD link;
+                    # probe page 1 and fall back to len(pages) only on corruption
+                    # so tifffile cleans its page cache before tf.series runs.
+                    try:
+                        _ = pages[1]
+                    except (IndexError, tifffile.TiffFileError):
+                        multiple = len(pages) > 1
+                if not multiple:
+                    series = _imagej_stack_series(tf, header)
+            if series is not None:
+                n_images = _imagej_series_n_planes(series, pages[0])
                 if slice_index < 1 or slice_index > n_images:     # :968-969
                     raise ValueError(f"N out of 1-{n_images} range")
                 comp = int(pages[0].compression)
                 refuse_compression(comp, slice_index)
-                return [tf.series[0].asarray()[slice_index - 1]], header
-            if slice_index < 1 or slice_index > n:                # :975-976
-                raise ValueError(f"N out of 1-{n} range")
+                return [_imagej_plane(tf, pages[0], series, slice_index - 1)], header
+            if slice_index < 1:                                   # :975-976
+                raise ValueError(f"N out of 1-{len(pages)} range")
             idx = slice_index - 1
-            page = pages[idx]
+            try:
+                page = pages[idx]
+            except IndexError:
+                raise ValueError(f"N out of 1-{len(pages)} range") from None
             comp = int(page.compression)
             refuse_compression(comp, slice_index)
             try:
@@ -1076,11 +1141,33 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         # RGB48. It is now read (`rgb48_channels`), and there is no second type ADR 0012's
         # reader has to stop on the header alone — `_image_type` refuses on the array's
         # own dtype and shape, which is where the remaining gaps are.
+        native_bo = "<" if sys.byteorder == "little" else ">"
+        # tifffile's `out=` path double-byteswaps foreign-endian samples on
+        # seekable streams without `readinto` (e.g. mmap.mmap / custom streams).
+        stream_ok_for_swap = not hasattr(source, "read") or callable(getattr(source, "readinto", None))
+        n = len(pages)
+        if n == 1 and header.created_by_imagej:
+            series = _imagej_stack_series(tf, header)
+            if series is not None:
+                n_images = _imagej_series_n_planes(series, pages[0])
+                if not silent_mode:
+                    IJ.show_status(f"Reading: 1/{n_images}")
+                if IJ.escape_pressed():
+                    IJ.beep()
+                    IJ.show_progress(1.0)
+                    return None
+                refuse_compression(int(pages[0].compression), 1)
+                planes = list(series.asarray().reshape((n_images, *pages[0].shape)))
+                IJ.show_progress(1.0)
+                return planes, header
         if (
             silent_mode
             and n > 1
             and IJ.progress_listener is None
             and not IJ.escape_pressed()
+            # OME series can already be in logical TiffData order. The OME
+            # postprocessor needs physical IFDs, just like the virtual stack.
+            and not header.ome_xml
             and tf.series
             and len(tf.series) == 1
         ):
@@ -1096,9 +1183,15 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 and all(int(pg.compression) == comp0 for pg in pages)
             ):
                 refuse_compression(comp0, 1)
-                arr = s0.asarray()
+                can_out = (
+                    s0.dtype.itemsize == 1
+                    or tf.byteorder == native_bo
+                    or stream_ok_for_swap
+                )
+                arr = s0.asarray(out=np.zeros(s0.shape, dtype=s0.dtype)) if can_out else s0.asarray()
                 IJ.show_progress(1.0)
                 return list(arr), header
+        stack = None
         for i, page in enumerate(pages):
             if not silent_mode:
                 IJ.show_status(f"Reading: {i + 1}/{n}")            # :848-849
@@ -1108,8 +1201,22 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 return None
             comp = int(page.compression)
             refuse_compression(comp, i + 1)
+            # Keep progress, cancellation and physical IFD order, but decode
+            # matching pages straight into the eventual ImagePlus storage.
+            # Bound speculative allocation for files with unlike pages.
+            if (
+                i == 0
+                and n > 1
+                and page.dtype is not None
+                and (page.dtype.itemsize == 1 or tf.byteorder == native_bo or stream_ok_for_swap)
+                and n * page.nbytes <= tf.filehandle.size
+            ):
+                stack = np.zeros((n, *page.shape), dtype=page.dtype)
             try:
-                plane = page.asarray()
+                if stack is not None and page.shape == stack.shape[1:] and page.dtype == stack.dtype:
+                    plane = page.asarray(out=stack[i])
+                else:
+                    plane = page.asarray()
             except ValueError:
                 if comp != TIFF_LZW:
                     raise
@@ -2394,6 +2501,23 @@ def _normalize_samples(page_arr: np.ndarray) -> np.ndarray:
     return page_arr
 
 
+def _stack_tiff_pages(pages):
+    """Reuse the decoder's stack only if normalization preserved every slice in order."""
+    first = pages[0]
+    if len(pages) == 1:
+        return first[None, ...]
+    base = first.base
+    if (isinstance(base, np.ndarray) and base.flags.c_contiguous
+            and base.shape == (len(pages), *first.shape) and base.flags.writeable):
+        start = base.ctypes.data
+        if all(p.base is base and p.dtype == base.dtype and p.flags.writeable
+               and p.strides == base.strides[1:]
+               and p.ctypes.data == start + i * base.strides[0]
+               for i, p in enumerate(pages)):
+            return base
+    return np.stack(pages)
+
+
 def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     """The shared body — ij1's `openTiff2` plus `FileOpener`'s header work.
 
@@ -2405,6 +2529,7 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     if result is None:
         return None                              # Escape; Opener.java:851-853
     pages, header = result
+    del result  # Let raw pages go as soon as normalization replaces them.
     if not pages:
         raise ValueError(f"{name}: no pages")
     pages = [_normalize_samples(_normalize_planar_page(p, header)) for p in pages]
@@ -2460,7 +2585,9 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
             else:
                 arr = p
     else:
-        arr = np.stack(pages)                # (nZ, H, W); ArrayPlanes adds t and c
+        arr = _stack_tiff_pages(pages)       # (nZ, H, W); ArrayPlanes adds t and c
+    if not arr.flags.writeable:
+        arr = arr.copy()
     image_type = _image_type(arr, name)
     if image_type == COLOR_RGB and arr.dtype == np.uint8:
         from pyfiji.ij1.color_processor import pack_rgb

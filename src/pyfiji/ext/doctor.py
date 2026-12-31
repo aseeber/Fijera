@@ -918,11 +918,14 @@ def format_doctor_text(report: dict[str, Any], *, prog: str = "fijera") -> str:
     if files is None:
         files = [report]
     lines: list[str] = []
+    extras: set[str] = set()
     for one in files:
         lines.append(f"{one['source']}:")
         if not one["findings"]:
             lines.append("  (no run() or open() calls found)")
         for f in one["findings"]:
+            if f["status"] == "needs_extra":
+                extras.add(_VENDOR_EXTRAS.get(f["extension"], "formats"))
             tag = _STATUS_LABEL.get(f["status"], f["status"].upper())
             if f["kind"] == "ext":
                 call_str = f"{f['target']}(...)"
@@ -943,10 +946,11 @@ def format_doctor_text(report: dict[str, Any], *, prog: str = "fijera") -> str:
     if report.get("ok"):
         lines.append(f"{prog} --doctor: no compatibility problems found")
     else:
-        lines.append(
-            f'{prog} --doctor: see the hints above; optional readers come from '
-            f'pip install "{prog}[formats]"'
-        )
+        footer = f"{prog} --doctor: see the hints above"
+        if extras:
+            extra_list = ",".join(sorted(extras))
+            footer += f'. To add the optional readers, run pip install "fijera[{extra_list}]"'
+        lines.append(footer)
     return "\n".join(lines)
 
 

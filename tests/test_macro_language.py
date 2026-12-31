@@ -223,6 +223,16 @@ def test_the_system_table_is_226_symbols_and_its_order_is_the_addresses():
     assert program_module.Program().stLoc == 225
 
 
+def test_lookup_word_follows_a_renamed_symbol_and_skips_string_constants():
+    pgm = Tokenizer().tokenize('label="after"; before=1;')
+    word = pgm.lookup_word("before")
+    slot = pgm.symTabLoc
+    word.str = "after"
+    assert pgm.lookup_word("before") is None
+    assert pgm.lookup_word("after") is word
+    assert pgm.symTabLoc == slot
+
+
 def test_the_wrapper_is_exactly_twenty_three_tokens_before_the_body():
     """`ImageMath.java:235`'s hard-coded `PCStart`, derived rather than trusted.
 
@@ -307,6 +317,19 @@ def test_java_arithmetic_is_total_where_pythons_raises():
     assert java_math.divide(1, 0) == float("inf")
     assert java_math.double_string(1e10) == "1.0E10"
     assert repr(1e10) == "10000000000.0", "what Python says"
+
+
+def test_variable_diagnostics_format_nonfinite_numbers():
+    interp = Interpreter()
+    interp.run("a=NaN; b=1/0; c=-1/0;")
+    assert interp.get_variables() == ["a\tNaN", "b\tInfinity", "c\t-Infinity"]
+
+
+def test_string_append_on_number_uses_java_null_prefix():
+    interp = Interpreter()
+    interp.run('a=2; a+="3"; b=""; b+="3";')
+    assert interp.get_string_variable("a") == "null3"
+    assert interp.get_string_variable("b") == "3"
 
 
 def test_continue_works_because_nothing_handles_it():

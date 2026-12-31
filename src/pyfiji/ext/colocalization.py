@@ -6,7 +6,7 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
   * `manders_coefficients`: Manders M1/M2 (unthresholded and thresholded `tM1`/`tM2`,
     supporting both standard Coloc 2 single-channel gating and joint-threshold gating).
   * `li_icq`: Li's Intensity Correlation Quotient in `[-0.5, 0.5]`.
-  * `costes_threshold`: orthogonal/Deming (TLS) regression + bisection along the regression
+  * `costes_threshold`: orthogonal/Deming (TLS) regression + descending scan along the regression
     line to separate correlated signal from uncorrelated background (`r_below <= 0`).
   * `costes_significance`: Costes spatial PSF-sized block-shuffling significance test in
     2D and 3D using deterministic `np.random.default_rng(seed)`.
@@ -66,10 +66,13 @@ def _extract_masked_vectors(
     ch1: Any,
     ch2: Any,
     mask: Any = None,
+    *,
+    preserve_dtype: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Validate matching shapes and extract 1D `float64` vectors within `mask`."""
-    arr1 = np.asarray(ch1, dtype=np.float64)
-    arr2 = np.asarray(ch2, dtype=np.float64)
+    """Validate matching shapes and extract masked vectors, retaining integers for ICQ."""
+    dtype = None if preserve_dtype else np.float64
+    arr1 = np.asarray(ch1, dtype=dtype)
+    arr2 = np.asarray(ch2, dtype=dtype)
     if arr1.shape != arr2.shape:
         raise ValueError(
             f"ch1 shape {arr1.shape} does not match ch2 shape {arr2.shape}"
@@ -84,21 +87,45 @@ def _extract_masked_vectors(
     return arr1[m], arr2[m]
 
 
+def _shift_from_min(values: np.ndarray) -> np.ndarray:
+    """Remove a channel offset while leaving enough range to sum the differences."""
+    low = float(values.min())
+    peak = max(abs(low), abs(float(values.max())))
+    if peak >= np.finfo(np.float64).max / (2 * values.size):
+        # A power-of-two scale preserves the low bits of large nearby values.
+        factor = math.ldexp(1.0, -values.size.bit_length() - 1)
+        return values * factor - low * factor
+    return values - low
+
+
 def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
     """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
     n = x.size
     if n < 2:
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    sxx = float(np.dot(dx, dx))
-    syy = float(np.dot(dy, dy))
+    x0 = _shift_from_min(x)
+    y0 = _shift_from_min(y)
+    if not np.any(x0 != 0.0) or not np.any(y0 != 0.0):
+        return 0.0
+    dx = x0 - float(np.mean(x0))
+    dy = y0 - float(np.mean(y0))
+    # Unit peak deviations bound every product and preserve tiny signals.
+    dx /= np.max(np.abs(dx))
+    dy /= np.max(np.abs(dy))
+    sx_d = float(np.sum(dx))
+    sy_d = float(np.sum(dy))
+    inv_n = 1.0 / float(n)
+    sxx = float(np.dot(dx, dx)) - sx_d * sx_d * inv_n
+    syy = float(np.dot(dy, dy)) - sy_d * sy_d * inv_n
     if sxx <= 0.0 or syy <= 0.0:
         return 0.0
     denom = math.sqrt(sxx * syy)
     if denom <= 0.0 or not math.isfinite(denom):
         return 0.0
-    r = float(np.dot(dx, dy)) / denom
+    sxy = float(np.dot(dx, dy)) - sx_d * sy_d * inv_n
+    if abs(sxy) <= 32.0 * np.finfo(np.float64).eps * denom:
+        return 0.0
+    r = sxy / denom
     if not math.isfinite(r):
         return 0.0
     if r > 1.0:
@@ -170,6 +197,43 @@ def manders_coefficients(
     )
 
 
+def _integer_deviations(
+    values: np.ndarray, groups: tuple[np.ndarray, np.ndarray] | None = None
+) -> np.ndarray:
+    """Exact N*x - sum(x), optionally per label, with a common offset removed."""
+    low = int(values.min())
+    span = int(values.max()) - low
+    max_count = values.size if groups is None else int(groups[1].max())
+    if max_count * span > np.iinfo(np.int64).max:
+        shifted = values.astype(object) - low
+    elif values.dtype.kind == "u":
+        # Subtract before casting when even the smallest value exceeds int64.
+        shifted = (values - values.min()).astype(np.int64)
+    else:
+        shifted = values.astype(np.int64) - low
+    if groups is None:
+        return values.size * shifted - shifted.sum()
+    inv, counts = groups
+    totals = np.zeros(counts.size, dtype=shifted.dtype)
+    np.add.at(totals, inv, shifted)
+    return counts[inv] * shifted - totals[inv]
+
+
+def _float_icq_signs(shifted: np.ndarray, mean: float | np.ndarray) -> np.ndarray:
+    """Ignore only local rounding error at the shifted mean."""
+    tol = (4 * np.finfo(np.float64).eps) * np.maximum(shifted, mean)
+    delta = shifted - mean
+    return (delta > tol).astype(np.int8) - (delta < -tol).astype(np.int8)
+
+
+def _icq_signs(values: np.ndarray) -> np.ndarray:
+    if values.dtype.kind in "biu":
+        return np.sign(_integer_deviations(values)).astype(np.int8)
+    shifted = _shift_from_min(np.asarray(values, dtype=np.float64))
+    mean = math.fsum(shifted) / values.size
+    return _float_icq_signs(shifted, mean)
+
+
 def li_icq(
     ch1: Any,
     ch2: Any,
@@ -180,16 +244,12 @@ def li_icq(
     Computed as `count((ch1 - mean1) * (ch2 - mean2) > 0) / N - 0.5` over pixels
     in `mask`. Returns `0.0` when `mask` is empty or either channel has zero variance.
     """
-    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
-    n = x.size
-    if n == 0:
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask, preserve_dtype=True)
+    if not x.size or x.min() == x.max() or y.min() == y.max():
         return 0.0
-    dx = x - float(np.mean(x))
-    dy = y - float(np.mean(y))
-    if not np.any(dx != 0.0) or not np.any(dy != 0.0):
-        return 0.0
-    positive_pdm = int(np.count_nonzero((dx * dy) > 0.0))
-    return float(positive_pdm) / float(n) - 0.5
+    sx = _icq_signs(x)
+    sy = _icq_signs(y)
+    return np.count_nonzero((sx != 0) & (sx == sy)) / x.size - 0.5
 
 
 def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, float, float]:
@@ -197,29 +257,151 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
 
     Returns `(slope, intercept, s_xx, s_yy, s_xy)`.
     """
-    mean_x = float(np.mean(x))
-    mean_y = float(np.mean(y))
-    dx = x - mean_x
-    dy = y - mean_y
-    s_xx = float(np.dot(dx, dx))
-    s_yy = float(np.dot(dy, dy))
-    s_xy = float(np.dot(dx, dy))
+    x_off = float(np.min(x))
+    y_off = float(np.min(y))
+    x0 = x - x_off
+    y0 = y - y_off
+    m_x0 = float(np.mean(x0))
+    m_y0 = float(np.mean(y0))
+    mean_x = x_off + m_x0
+    mean_y = y_off + m_y0
+    dx = x0 - m_x0
+    dy = y0 - m_y0
 
-    if s_xx <= 0.0 and s_yy <= 0.0:
-        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
-    if s_xx <= 0.0 or s_yy <= 0.0:
-        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
-    if s_xy == 0.0:
-        return (0.0, mean_y, s_xx, s_yy, s_xy)
+    peak_x = float(np.max(np.abs(dx)))
+    peak_y = float(np.max(np.abs(dy)))
+    if peak_x <= 0.0 or peak_y <= 0.0:
+        return (1.0, mean_y - mean_x, 0.0, 0.0, 0.0)
 
-    diff = s_yy - s_xx
-    disc = math.hypot(diff, 2.0 * s_xy)
-    if diff >= 0.0:
-        slope = (diff + disc) / (2.0 * s_xy)
+    # Keep normal-range dot products unscaled so exact symmetry (slope == 1.0) is preserved.
+    if 1e-100 <= peak_x <= 1e100 and 1e-100 <= peak_y <= 1e100:
+        s_xx = float(np.dot(dx, dx))
+        s_yy = float(np.dot(dy, dy))
+        s_xy = float(np.dot(dx, dy))
+        if s_xy == 0.0:
+            return (0.0, mean_y, s_xx, s_yy, 0.0)
+        diff = s_yy - s_xx
+        disc = math.hypot(diff, 2.0 * s_xy)
+        if diff >= 0.0:
+            slope = (diff + disc) / (2.0 * s_xy)
+        else:
+            slope = (2.0 * s_xy) / (disc - diff)
+        return (slope, mean_y - slope * mean_x, s_xx, s_yy, s_xy)
+
+    ux = dx / peak_x
+    uy = dy / peak_y
+    u_xx = float(np.dot(ux, ux))
+    u_yy = float(np.dot(uy, uy))
+    u_xy = float(np.dot(ux, uy))
+    if u_xy == 0.0:
+        return (0.0, mean_y, u_xx, u_yy, 0.0)
+
+    scale = max(peak_x, peak_y)
+    rx = peak_x / scale
+    ry = peak_y / scale
+    if rx > 1e-150 and ry > 1e-150:
+        s_xx = (rx * rx) * u_xx
+        s_yy = (ry * ry) * u_yy
+        s_xy = (rx * ry) * u_xy
+        diff = s_yy - s_xx
+        disc = math.hypot(diff, 2.0 * s_xy)
+        if diff >= 0.0:
+            slope = (diff + disc) / (2.0 * s_xy)
+        else:
+            slope = (2.0 * s_xy) / (disc - diff)
+    elif rx <= 1e-150:
+        slope = (peak_y / peak_x) * (u_yy / u_xy)
     else:
-        slope = (2.0 * s_xy) / (disc - diff)
+        slope = (peak_y / peak_x) * (u_xy / u_xx)
     intercept = mean_y - slope * mean_x
-    return (slope, intercept, s_xx, s_yy, s_xy)
+    return (slope, intercept, u_xx, u_yy, u_xy)
+
+
+def _narrow_float_entry(raw: np.ndarray, f64: np.ndarray) -> np.ndarray:
+    """First float64 scalar `t` for which `raw <= float(t)` holds under NEP-50."""
+    if raw.dtype.kind != "f" or raw.dtype.itemsize >= 8:
+        return f64
+    dt = raw.dtype.type
+    with np.errstate(under="ignore", over="ignore", invalid="ignore"):
+        prev = np.nextafter(raw, dt(-np.inf))
+        mid = 0.5 * (prev.astype(np.float64) + f64)
+        # IEEE-754 round-to-nearest-even flips from prev to raw at the exact midpoint;
+        # if the tie rounds down to prev, the first float64 rounding to raw is nextafter(mid, +inf).
+        entry = np.where(mid.astype(raw.dtype) < raw, np.nextafter(mid, np.inf), mid)
+        return np.where(np.isfinite(prev), entry, f64)
+
+
+def _costes_events(x: np.ndarray, y: np.ndarray, slope: float, intercept: float) -> np.ndarray:
+    """First representable t including each pixel under the forward OR predicate."""
+    with np.errstate(over="ignore", under="ignore"):
+        key = np.minimum(x, (y - intercept) / slope)
+        # Division need not invert the rounded multiply and add. Check both
+        # sides of each event and correct the common one-ULP discrepancies.
+        prev = np.nextafter(key, -np.inf)
+        too_low = (key < x) & (slope * key + intercept < y)
+        too_high = slope * prev + intercept >= y
+        key[too_low] = np.nextafter(key[too_low], np.inf)
+        key[too_high] = prev[too_high]
+        prev = np.nextafter(key, -np.inf)
+        unresolved = ((key < x) & (slope * key + intercept < y)) | (slope * prev + intercept >= y)
+        if np.any(unresolved):
+            # A large intercept can create a plateau many ULPs wide. Search
+            # the ordered float64 magnitudes for its exact edge (at most 63
+            # steps). Only the channel-2 predicate is being inverted here.
+            target = y[unresolved]
+            positive = target > intercept
+            lo = np.zeros(target.size, dtype=np.int64)
+            hi = np.full(target.size, np.inf).view(np.int64)
+            while np.any(hi - lo > 1):
+                mid = lo + (hi - lo) // 2
+                magnitude = mid.view(np.float64)
+                t = np.where(positive, magnitude, -magnitude)
+                included = slope * t + intercept >= target
+                increase = positive != included
+                lo = np.where(increase, mid, lo)
+                hi = np.where(increase, hi, mid)
+            edge = np.where(positive, hi.view(np.float64), -lo.view(np.float64))
+            key[unresolved] = np.minimum(x[unresolved], edge)
+    return key
+
+
+def _compensated_prefix(values: np.ndarray) -> np.ndarray:
+    """Recover the rounding residual of each cumulative addition with TwoSum."""
+    sums = np.cumsum(values)
+    prev = sums[:-1]
+    increment = sums[1:] - prev
+    errors = (prev - (sums[1:] - increment)) + (values[1:] - increment)
+    sums[1:] += np.cumsum(errors)
+    return sums
+
+
+def _costes_candidates(keys: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Find nonpositive Pearson prefixes just before distinct sorted events."""
+    # Prefix lengths 0 and 1 always qualify. For k >= 2 use Welford's
+    # covariance updates, shifting the first sample to zero in each channel.
+    # This avoids subtracting squared means and keeps constant prefixes exact.
+    candidates = np.ones(keys.size, dtype=bool)
+    candidates[1:] = keys[1:] != keys[:-1]
+    if keys.size > 2:
+        counts = np.arange(1, keys.size - 1, dtype=np.float64)
+
+        def increments(values: np.ndarray) -> np.ndarray:
+            shifted = values[:-1] - values[0]
+            # The largest event can be a bright outlier. Keep the remaining
+            # prefix products in range even if every other signal is tiny.
+            peak = float(np.max(np.abs(shifted)))
+            if 0.0 < peak < 1e-100 or peak > 1e100:
+                shifted /= peak
+            return shifted[1:] - _compensated_prefix(shifted[:-1]) / counts
+
+        dx = increments(x)
+        dy = increments(y)
+        weight = counts / (counts + 1.0)
+        xx = _compensated_prefix(weight * dx * dx)
+        yy = _compensated_prefix(weight * dy * dy)
+        xy = _compensated_prefix(weight * dx * dy)
+        candidates[2:] &= xy <= 32.0 * np.finfo(np.float64).eps * np.sqrt(xx) * np.sqrt(yy)
+    return np.flatnonzero(candidates)[::-1]
 
 
 def costes_threshold(
@@ -230,13 +412,15 @@ def costes_threshold(
     """Estimate automatic Costes (2004) intensity thresholds `(t1, t2, slope, intercept)`.
 
     Fits orthogonal (Total Least Squares / Deming) regression `ch2 = slope * ch1 + intercept`
-    on signal pixels within `mask`, then bisects `t1` along the regression line to find the
+    on signal pixels within `mask`, then scans down the regression line to find the
     highest threshold pair `(t1, slope * t1 + intercept)` for which pixels below threshold
     (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`.
 
     Handles degenerate, flat, and negatively correlated inputs safely without raising.
     """
-    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    x_raw, y_raw = _extract_masked_vectors(ch1, ch2, mask=mask, preserve_dtype=True)
+    x = np.asarray(x_raw, dtype=np.float64)
+    y = np.asarray(y_raw, dtype=np.float64)
     n = x.size
     if n == 0:
         return (0.0, 0.0, 1.0, 0.0)
@@ -261,122 +445,33 @@ def costes_threshold(
             if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
                 reg_x, reg_y = cand_x, cand_y
 
+    overall_r = _pearson_1d(x, y)
     slope, intercept, _, _, s_xy = _tls_regression(reg_x, reg_y)
+    if reg_x is not x and overall_r > 0.0 and (not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0):
+        slope, intercept, _, _, s_xy = _tls_regression(x, y)
 
     # If signal has no positive correlation (or overall correlation is non-positive),
     # Costes cannot walk down a positive-slope line; place thresholds at the upper bound.
-    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
+    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or overall_r <= 0.0:
         return (x_max, y_max, float(slope), float(intercept))
 
-    def _r_from_sums(
-        cnt: int, sx: float, sy: float, sxx: float, syy: float, sxy: float
-    ) -> float:
-        if cnt < 2:
-            return 0.0
-        inv_n = 1.0 / float(cnt)
-        vx = sxx - sx * sx * inv_n
-        vy = syy - sy * sy * inv_n
-        if vx <= 0.0 or vy <= 0.0:
-            return 0.0
-        denom = math.sqrt(vx * vy)
-        if denom <= 0.0 or not math.isfinite(denom):
-            return 0.0
-        r_val = (sxy - sx * sy * inv_n) / denom
-        return max(-1.0, min(1.0, r_val))
+    # Membership is monotone, but Pearson's sign can change multiple times.
+    # Sort once and evaluate all tied transitions with linear prefix work.
+    x_eff = _narrow_float_entry(x_raw, x)
+    y_eff = _narrow_float_entry(y_raw, y)
+    keys = _costes_events(x_eff, y_eff, slope, intercept)
+    order = np.argsort(keys, kind="stable")
+    keys = keys[order]
+    for count in _costes_candidates(keys, x[order], y[order]):
+        t1 = math.nextafter(float(keys[count]), -math.inf)
+        t2 = slope * t1 + intercept
+        below_raw = (x_raw <= t1) | (y_raw <= t2)
+        if pearson_r(x, y, mask=below_raw) <= 0.0:
+            below_f64 = (x <= t1) | (y <= t2)
+            if np.array_equal(below_raw, below_f64) or pearson_r(x, y, mask=below_f64) <= 0.0:
+                return (t1, t2, slope, intercept)
 
-    def _r_below(t1_val: float) -> float:
-        t2_val = slope * t1_val + intercept
-        below = (x <= t1_val) | (y <= t2_val)
-        return _pearson_1d(x[below], y[below])
-
-    lo = x_min
-    hi = x_max
-
-    if _r_below(hi) <= 0.0:
-        return (hi, slope * hi + intercept, float(slope), float(intercept))
-
-    if _r_below(lo) > 0.0:
-        lo = min(x_min, (y_min - intercept) / slope) - 1e-9 * max(1.0, abs(x_min))
-
-    # Since slope > 0, (x <= t1) | (y <= slope * t1 + intercept) is equivalent to
-    # key <= t1 where key = min(x, (y - intercept) / slope). Maintain cumulative
-    # centered sums for elements with key <= lo and shrink the active window (lo, hi].
-    key = np.minimum(x, (y - intercept) / slope)
-    mx = float(np.mean(x))
-    my = float(np.mean(y))
-    xc = x - mx
-    yc = y - my
-
-    lo_mask = key <= lo
-    cnt_lo = int(np.count_nonzero(lo_mask))
-    if cnt_lo > 0:
-        xl = xc[lo_mask]
-        yl = yc[lo_mask]
-        sx_lo = float(np.sum(xl))
-        sy_lo = float(np.sum(yl))
-        sxx_lo = float(np.dot(xl, xl))
-        syy_lo = float(np.dot(yl, yl))
-        sxy_lo = float(np.dot(xl, yl))
-    else:
-        sx_lo = sy_lo = sxx_lo = syy_lo = sxy_lo = 0.0
-
-    act_mask = (~lo_mask) & (key <= hi)
-    ak = key[act_mask]
-    ax = xc[act_mask]
-    ay = yc[act_mask]
-
-    for _ in range(60):
-        mid = 0.5 * (lo + hi)
-        if ak.size == 0:
-            r_mid = _r_from_sums(cnt_lo, sx_lo, sy_lo, sxx_lo, syy_lo, sxy_lo)
-            if r_mid <= 0.0:
-                lo = mid
-            else:
-                hi = mid
-            continue
-        m = ak <= mid
-        cnt_m = int(np.count_nonzero(m))
-        if cnt_m > 0:
-            xm = ax[m]
-            ym = ay[m]
-            sx_m = float(np.sum(xm))
-            sy_m = float(np.sum(ym))
-            sxx_m = float(np.dot(xm, xm))
-            syy_m = float(np.dot(ym, ym))
-            sxy_m = float(np.dot(xm, ym))
-        else:
-            sx_m = sy_m = sxx_m = syy_m = sxy_m = 0.0
-        r_mid = _r_from_sums(
-            cnt_lo + cnt_m,
-            sx_lo + sx_m,
-            sy_lo + sy_m,
-            sxx_lo + sxx_m,
-            syy_lo + syy_m,
-            sxy_lo + sxy_m,
-        )
-        if r_mid <= 0.0:
-            cnt_lo += cnt_m
-            sx_lo += sx_m
-            sy_lo += sy_m
-            sxx_lo += sxx_m
-            syy_lo += syy_m
-            sxy_lo += sxy_m
-            if cnt_m > 0:
-                keep = ~m
-                ak = ak[keep]
-                ax = ax[keep]
-                ay = ay[keep]
-            lo = mid
-        else:
-            if cnt_m < ak.size:
-                ak = ak[m]
-                ax = ax[m]
-                ay = ay[m]
-            hi = mid
-
-    t1 = float(lo)
-    t2 = float(slope * t1 + intercept)
-    return (t1, t2, float(slope), float(intercept))
+    raise AssertionError("The empty Costes prefix must have zero correlation")
 
 
 def _resolve_block_shape(
@@ -841,7 +936,7 @@ def colocalize(
     f2 = np.asarray(arr2, dtype=np.float64)
 
     r_all = pearson_r(f1, f2, mask=eff_mask)
-    c_t1, c_t2, c_slope, c_intercept = costes_threshold(f1, f2, mask=eff_mask)
+    c_t1, c_t2, c_slope, c_intercept = costes_threshold(arr1, arr2, mask=eff_mask)
 
     t1 = c_t1 if threshold1 is None else float(threshold1)
     t2 = c_t2 if threshold2 is None else float(threshold2)
@@ -860,7 +955,7 @@ def colocalize(
         mask=eff_mask,
         joint_threshold=joint_threshold,
     )
-    icq = li_icq(f1, f2, mask=eff_mask)
+    icq = li_icq(arr1, arr2, mask=eff_mask)
 
     p_val: float | None = None
     if n_rand > 0:

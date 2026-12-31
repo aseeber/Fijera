@@ -662,6 +662,9 @@ class Convolver:
             raise ValueError("FloatProcessor required")      # :233
         if self.canceled:                                    # :234
             return plane
+        kern = np.ascontiguousarray(kernel, dtype=np.float32).ravel()
+        if kern.size != kw * kh:
+            raise ValueError(f"Expected {kw * kh} kernel coefficients, got {kern.size}")
         _height, _width = plane.pixels.shape                 # :235-236
         x1, y1, w, h = image_processor.set_roi(plane, roi)   # :237-241
         x2, y2 = x1 + w, y1 + h
@@ -669,10 +672,9 @@ class Convolver:
         pixels2 = plane.pixels if snapshot is None else snapshot               # :245-247
         if snapshot is None:
             pixels2 = np.array(pixels2, copy=True)           # :247, getPixelsCopy
-        scale = get_scale(kernel) if self.normalize else 1.0                   # :248
+        scale = get_scale(kern) if self.normalize else 1.0                     # :248
         self.pass_ += 1                                      # :251, isMainThread
         self.show_progress(1.0)                              # :272
-        kern = np.asarray(kernel, dtype=np.float32)
         out = np.array(plane.pixels, copy=True)
         roi_h = y2 - y1
         roi_w = x2 - x1
@@ -694,13 +696,14 @@ class Convolver:
             and kh >= 1
             and (kw & 1) == 1
             and (kh & 1) == 1
-            and kern.size == kw * kh
+            # NumPy and C can select different payloads when two NaNs meet.
+            and not np.isnan(kern).any()
+            and not np.isnan(pixels2).any()
         ):
             src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
-            kern_c = np.ascontiguousarray(kern, dtype=np.float32).ravel()
             out_c = np.ascontiguousarray(out, dtype=np.float32)
             _fijera_accel.convolve_float_2d(
-                src_c, out_c, kern_c, int(kw), int(kh), float(scale),
+                src_c, out_c, kern, int(kw), int(kh), float(scale),
                 int(x1), int(y1), int(x2), int(y2),
             )
             return plane.like(out_c)
@@ -786,8 +789,11 @@ class Convolver:
         kernel is the fast path in every sense including the one nobody asked for: a
         convolution that cannot be interrupted.
         """
+        kern = np.ascontiguousarray(kernel, dtype=np.float32).ravel()
+        if kern.size != kw * kh:
+            raise ValueError(f"Expected {kw * kh} kernel coefficients, got {kern.size}")
         if scale is None:                                    # :300
-            scale = get_scale(kernel) if self.normalize else 1.0
+            scale = get_scale(kern) if self.normalize else 1.0
         x1, y1, w, h = image_processor.set_roi(plane, roi)   # :308-312
         x2, y2 = x1 + w, y1 + h
         uc, vc = kw // 2, kh // 2                            # :313-314
@@ -795,7 +801,6 @@ class Convolver:
         if snapshot is None:
             pixels2 = np.array(pixels2, copy=True)           # :318
         vertical = kw == 1                                   # :319
-        kern = np.asarray(kernel, dtype=np.float32)
         if (
             _tap is _ORIG_TAP
             and _fijera_accel is not None
@@ -805,15 +810,15 @@ class Convolver:
             and kh >= 1
             and (kw & 1) == 1
             and (kh & 1) == 1
-            and kern.size == kw * kh
             and y2 > y1
             and x2 > x1
+            and not np.isnan(kern).any()
+            and not np.isnan(pixels2).any()
         ):
             src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
-            kern_c = np.ascontiguousarray(kern, dtype=np.float32).ravel()
             out_c = np.array(plane.pixels, dtype=np.float32, copy=True, order="C")
             _fijera_accel.convolve_float_2d(
-                src_c, out_c, kern_c, int(kw), int(kh), float(scale),
+                src_c, out_c, kern, int(kw), int(kh), float(scale),
                 int(x1), int(y1), int(x2), int(y2),
             )
             return plane.like(out_c)

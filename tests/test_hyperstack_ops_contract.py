@@ -1,13 +1,16 @@
 """Zero-Qt contract & degenerate-input suite for axis-aware 2D–5D hyperstack ops in `pyfiji.ext.volumes`."""
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 import numpy as np
 import pytest
+import tifffile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_ROOT = REPO_ROOT / "src"
@@ -361,6 +364,61 @@ def test_slice_hyperstack_strided_calibration_and_channel_metadata() -> None:
     assert one.slice_labels == ["Ch1"]
 
 
+def test_slice_rich_ome_metadata_reindexes_exported_planes(tmp_path: pathlib.Path) -> None:
+    from pyfiji import api
+
+    names = ["DAPI", "GFP", "Red"]
+    fluors = ["DAPI", "EGFP", "mCherry"]
+    data = np.arange(3 * 4 * 3 * 6 * 8, dtype=np.uint16).reshape(3, 4, 3, 6, 8)
+    imp = volumes.numpy_to_image_axes(data, axes="TZCYX", channel_names=names)
+    channels = [{"Name": name, "Fluor": fluor} for name, fluor in zip(names, fluors, strict=True)]
+    planes = [
+        {"TheT": t, "TheZ": z, "TheC": c, "DeltaT": 10 * t + z + 0.25 * c, "DeltaTUnit": "s"}
+        for t, z, c in np.ndindex(data.shape[:3])
+    ]
+    imp.set_prop("OME.Channels", json.dumps(channels))
+    imp.set_prop("OME.Planes", json.dumps(planes[::-1]))
+    ts, zs, cs = [2, 0], [3, 1], [2, 0, 2]
+    sub = volumes.slice_hyperstack(imp, c=cs, z=zs, t=slice(None, None, -2))
+    np.testing.assert_array_equal(sub.planes.array, data[np.ix_(ts, zs, cs)])
+    assert json.loads(sub.get_prop("OME.Channels")) == [channels[c] for c in cs]
+    path = tmp_path / "selection.ome.tif"
+    api.save_ome_tiff(sub, path)
+    with tifffile.TiffFile(path) as tif:
+        root = ET.fromstring(tif.pages[0].description)
+    exported = root.findall(".//{*}Channel")
+    assert [ch.get("Name") for ch in exported] == [names[c] for c in cs]
+    assert [ch.get("Fluor") for ch in exported] == [fluors[c] for c in cs]
+    records = root.findall(".//{*}Plane")
+    assert len(records) == sub.stack_size()
+    assert all(p.get("DeltaTUnit") == "s" for p in records)
+    assert {
+        tuple(int(p.attrib[f"The{a}"]) for a in "TZC"): float(p.attrib["DeltaT"])
+        for p in records
+    } == {
+        (t, z, c): 10 * ts[t] + zs[z] + 0.25 * cs[c]
+        for t, z, c in np.ndindex(sub.planes.shape[:3])
+    }
+    assert json.loads(imp.get_prop("OME.Planes")) == planes[::-1]
+    assert json.loads(imp.get_prop("OME.Channels")) == channels
+
+
+def test_slice_ome_sparse_planes_and_malformed_properties() -> None:
+    imp = volumes.numpy_to_image_axes(np.zeros((2, 6, 8), np.uint8), axes="CYX")
+    imp.set_prop("OME.Channels", '[{"Fluor": "DAPI"}, {"Fluor": "EGFP"}]')
+    imp.set_prop("OME.Planes", '[{"TheC": 1, "DeltaT": 0.26}, {"TheC": 0}, null, {"TheZ": []}]')
+    sub = volumes.slice_hyperstack(imp, c=1)
+    assert json.loads(sub.get_prop("OME.Channels")) == [{"Fluor": "EGFP"}]
+    assert json.loads(sub.get_prop("OME.Planes")) == [
+        {"TheC": 0, "TheZ": 0, "TheT": 0, "DeltaT": 0.26}
+    ]
+    imp.set_prop("OME.Channels", "bad JSON")
+    imp.set_prop("OME.Planes", "{}")
+    sub = volumes.slice_hyperstack(imp, c=1)
+    assert sub.get_prop("OME.Channels") is None
+    assert sub.get_prop("OME.Planes") is None
+
+
 # ---------------------------------------------------------------------------
 # 4. project_hyperstack
 # ---------------------------------------------------------------------------
@@ -508,3 +566,26 @@ def test_project_rgb_and_lf_bytes() -> None:
 
     for rel in ("src/pyfiji/ext/volumes.py", "tests/test_hyperstack_ops_contract.py"):
         assert b"\r\n" not in (REPO_ROOT / rel).read_bytes(), f"CRLF bytes found in {rel}"
+
+
+def test_split_then_merge_channels_preserves_ome_channels_and_planes() -> None:
+    """split_channels -> merge_channels must retain fluorophores and plane timestamps for all channels."""
+    import json
+
+    arr = np.stack(
+        [np.full((4, 4), 10, dtype=np.uint16), np.full((4, 4), 20, dtype=np.uint16)],
+        axis=0,
+    )
+    imp = volumes.numpy_to_image_axes(arr, axes="CYX")
+    imp.set_prop("OME.ChannelNames", "DAPI\nGFP")
+    imp.set_prop("OME.Channels", json.dumps([{"Fluor": "DAPI"}, {"Fluor": "EGFP"}]))
+    imp.set_prop(
+        "OME.Planes",
+        json.dumps([{"TheC": 0, "TheZ": 0, "TheT": 0, "DeltaT": 0.0}, {"TheC": 1, "TheZ": 0, "TheT": 0, "DeltaT": 0.26}]),
+    )
+    parts = volumes.split_channels(imp)
+    merged = volumes.merge_channels(parts)
+    ch_meta = json.loads(merged.get_prop("OME.Channels"))
+    pl_meta = json.loads(merged.get_prop("OME.Planes"))
+    assert [c.get("Fluor") for c in ch_meta] == ["DAPI", "EGFP"]
+    assert {(p["TheC"], p["DeltaT"]) for p in pl_meta} == {(0, 0.0), (1, 0.26)}

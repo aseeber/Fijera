@@ -626,6 +626,9 @@ class EDM:
             and os.environ.get("FIJERA_NO_ACCEL") != "1"
             and _thread_interrupted is _ORIG_THREAD_INTERRUPTED
             and values.dtype == np.uint8
+            # The native integer argument must preserve the byte comparison above.
+            and 0 <= background_value <= 255
+            and background_value == int(background_value)
         ):
             _fijera_accel.edm_float(
                 values, f_pixels, int(background_value), bool(edges_are_background)

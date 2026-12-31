@@ -438,7 +438,7 @@ class Duplicator:
             arr5 = imp.planes.array
             ip1 = image_processor.crop(stack.get_processor(1), rect)
             if rect is None:
-                new_arr = arr5.copy()
+                source = arr5
             else:
                 rx, ry, rw, rh = rect
                 x0 = max(0, int(rx))
@@ -446,10 +446,12 @@ class Duplicator:
                 x1 = min(imp.width, int(rx) + int(rw))
                 y1 = min(imp.height, int(ry) + int(rh))
                 if x0 < x1 and y0 < y1 and (x1 - x0) == ip1.width and (y1 - y0) == ip1.height:
-                    new_arr = np.ascontiguousarray(arr5[..., y0:y1, x0:x1])
+                    source = arr5[..., y0:y1, x0:x1]
                 else:
-                    new_arr = None
-            if new_arr is not None:
+                    source = None
+            if source is not None:
+                # A full-frame ROI is already contiguous but still belongs to the source.
+                new_arr = np.array(source, copy=True, order="C")
                 IJ.show_progress(1.0)
                 h2, w2 = new_arr.shape[-2], new_arr.shape[-1]
                 itype = COLOR_RGB if imp.image_type == COLOR_RGB else (

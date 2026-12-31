@@ -565,6 +565,82 @@ def test_the_hsb_switchs_seventh_sector_is_reachable_and_not_from_this_row(refer
     assert not saturation.any()
 
 
+def _naive_roll_ball(src, ball):
+    """Minimize over a NaN-padded image, then raise every covered pixel."""
+    h, w = src.shape
+    pad = ball.width - 1
+    padded = np.pad(src, pad, constant_values=np.nan)
+    z = np.full((h + pad, w + pad), np.finfo(np.float32).max, dtype=np.float32)
+    out = np.full_like(src, -np.finfo(np.float32).max)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for (y, x), level in np.ndenumerate(ball.data):
+            window = padded[y:y + h + pad, x:x + w + pad]
+            z = np.fmin(z, window - level)
+        for (y, x), level in np.ndenumerate(ball.data):
+            candidate = z[pad - y:pad - y + h, pad - x:pad - x + w] + level
+            out = np.where(out < candidate, candidate, out)
+    return out
+
+
+@pytest.mark.parametrize("shape,radius", [
+    ((3, 5), 2), ((16, 16), 10), ((1, 257), 11),
+    ((1, 300), 30), ((300, 1), 31), ((129, 257), 100), ((17, 23), 101),
+    ((256, 257), 11), ((512, 512), 50), ((1024, 1024), 2),
+])
+def test_roll_ball_matches_padded_reference_bit_for_bit(shape, radius):
+    ball = bs.RollingBall(radius)
+    src = np.random.default_rng(radius).standard_normal(shape, dtype=np.float32)
+    src.flat[:6] = [np.nan, -0.0, 0.0, np.finfo(np.float32).min, np.finfo(np.float32).max, np.nan]
+    src.flat[-1] = -0.0
+    expected = _naive_roll_ball(src, ball)
+    bs.roll_ball(ball, src.ravel(), shape[1], shape[0])
+    assert src.tobytes() == expected.tobytes()
+
+
+@pytest.mark.parametrize("value", [np.nan, -0.0, 0.0, 42.5])
+def test_roll_ball_constant_planes(value):
+    ball = bs.RollingBall(50)
+    src = np.full((257, 256), value, dtype=np.float32)
+    expected = _naive_roll_ball(src, ball)
+    bs.roll_ball(ball, src.ravel(), 256, 257)
+    assert src.tobytes() == expected.tobytes()
+
+
+def test_roll_ball_allocates_only_one_image_sized_grid():
+    import tracemalloc
+
+    ball = bs.RollingBall(2)
+    pixels = np.zeros(1024 * 1024, dtype=np.float32)
+    owned = not tracemalloc.is_tracing()
+    if owned:
+        tracemalloc.start()
+    try:
+        baseline, _ = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
+        bs.roll_ball(ball, pixels, 1024, 1024)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if owned:
+            tracemalloc.stop()
+    # Allow the expanded centre grid and strips, but no second full plane.
+    assert peak - baseline < 2 * pixels.nbytes
+
+
+def test_large_presmooth_matches_rows_then_columns_bit_for_bit():
+    h, w = 257, 259
+    src = np.random.default_rng(11).standard_normal(h * w, dtype=np.float32)
+    src[::997] = np.nan
+    src[-3:] = [-0.0, 0.0, np.finfo(np.float32).max]
+    expected = src.copy()
+    with np.errstate(over="ignore", invalid="ignore"):
+        for y in range(h):
+            bs.filter3(expected, w, y * w, 1, bs.MEAN)
+        for x in range(w):
+            bs.filter3(expected, h, x, w, bs.MEAN)
+    assert bs.filter3x3(src, w, h, bs.MEAN) == 0.0
+    assert src.tobytes() == expected.tobytes()
+
+
 # ---------------------------------------------------------------- the mutants
 #: One deleted decision each, and the number of reference cells it moves. **Read off the
 #: derivation below, not estimated** — `test_each_design_decision_moves_cells_and_this_is_how
@@ -717,3 +793,29 @@ def test_each_design_decision_moves_cells_and_this_is_how_many(name, reference, 
     _mutate(monkeypatch, name)
     moved = _cells_moved(reference)
     assert moved == MUTANTS_WORTH[name], f"{name} moved {moved}"
+
+
+def test_rolling_ball_verifier_edge_cases():
+    from pyfiji.ij1.image_processor import Plane, crop
+
+    # 1. Empty GRAY16 crop must not divide by zero in stripped subtraction.
+    empty = crop(Plane(np.array([[1]], dtype=np.uint16), bs.GRAY16), (2, 2, 1, 1))
+    for light_bg in (False, True):
+        out = bs.rolling_ball_background(empty, 1.0, False, light_bg, True, False, False)
+        assert out.pixels.shape == (0, 0)
+
+    # 2. Aliased ball.data buffer must not be corrupted during roll_ball.
+    ball = bs.RollingBall(10)
+    expected_ball = ball.data.copy()
+    pixels_ref = expected_ball.ravel().copy()
+    bs.roll_ball(ball, pixels_ref, 17, 17)
+    bs.roll_ball(ball, ball.data.ravel(), 17, 17)
+    assert np.array_equal(ball.data.ravel(), pixels_ref)
+    assert float(ball.data[8, 8]) == 10.0
+
+    # 3. Invalid 2-D input must not be mutated before raising ValueError.
+    arr2d = np.zeros((17, 17), dtype=np.float32).T
+    arr2d[8, 8] = 100.0
+    with pytest.raises(ValueError):
+        bs.roll_ball(bs.RollingBall(1), arr2d, 17, 17)
+    assert float(arr2d[8, 8]) == 100.0

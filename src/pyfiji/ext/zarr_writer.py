@@ -211,7 +211,12 @@ def _resolve_axes(imp: ImagePlus) -> tuple[list[str], tuple[int, ...]]:
     w = max(1, int(imp.width))
 
     axis_sizes: dict[str, int] = {"t": n_t, "c": n_c, "z": n_z, "y": h, "x": w}
-    axes = [ax for ax in _CANONICAL_AXIS_ORDER if ax in ("y", "x") or axis_sizes[ax] > 1]
+    # A single optical section may still have a meaningful Z coordinate.
+    keep_z = imp.calibration is not None and imp.calibration.z_origin != 0.0
+    axes = [
+        ax for ax in _CANONICAL_AXIS_ORDER
+        if ax in ("y", "x") or axis_sizes[ax] > 1 or (ax == "z" and keep_z)
+    ]
     shape = tuple(axis_sizes[ax] for ax in axes)
     return axes, shape
 
@@ -464,6 +469,16 @@ def build_ome_ngff_metadata(
         elif ax == "x":
             axis_entries.append({"name": "x", "type": "space", "unit": x_unit})
 
+    # NGFF applies translation after scale, in physical units. All resolutions
+    # share the same physical origin, even as XY pixel sizes double.
+    offsets = {} if cal is None else {
+        "x": -float(cal.x_origin) * pw,
+        "y": -float(cal.y_origin) * ph,
+        "z": -float(cal.z_origin) * pd,
+    }
+    translation = [offsets.get(ax, 0.0) for ax in axes_names]
+    if not all(math.isfinite(v) for v in translation):
+        raise ValueError("OME-Zarr spatial translation must be finite")
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
     datasets: list[dict[str, Any]] = []
     for lvl, _, _ in level_specs:
@@ -475,17 +490,12 @@ def build_ome_ngff_metadata(
             "y": ph * factor,
             "x": pw * factor,
         }
-        datasets.append(
-            {
-                "path": str(lvl),
-                "coordinateTransformations": [
-                    {
-                        "type": "scale",
-                        "scale": [scale_by_axis[ax] for ax in axes_names],
-                    }
-                ],
-            }
-        )
+        transforms: list[dict[str, Any]] = [
+            {"type": "scale", "scale": [scale_by_axis[ax] for ax in axes_names]}
+        ]
+        if any(translation):
+            transforms.append({"type": "translation", "translation": translation.copy()})
+        datasets.append({"path": str(lvl), "coordinateTransformations": transforms})
 
     multiscale_dict: dict[str, Any] = {
         "version": ome_version,

@@ -146,7 +146,14 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
     assert b"\r\n" not in raw, ".github/workflows/ci.yml must use LF line endings"
     text = raw.decode("utf-8")
 
-    _validate_yaml_structure(text, required_jobs=("lint", "test", "formats-zarr", "packaging"))
+    _validate_yaml_structure(
+        text, required_jobs=("lint", "test", "formats-zarr", "packaging", "native-accel")
+    )
+    accel_job = text[text.index("\n  native-accel:\n") :]
+    for os_label in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        assert os_label in accel_job, f"native-accel job missing OS {os_label}"
+    assert "tests/test_fijera_accel.py" in accel_job
+    assert "API_VERSION >= 2" in accel_job
 
     for os_label in ("ubuntu-latest", "macos-latest", "windows-latest"):
         assert os_label in text, f"ci.yml missing matrix OS {os_label}"

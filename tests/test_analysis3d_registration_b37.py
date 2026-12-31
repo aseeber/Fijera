@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from pyfiji import api
-from pyfiji.ext import analysis3d, registration
+from pyfiji.ext import analysis3d, optics, registration
 from pyfiji.ij1 import analyzer, composite_image
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ArrayPlanes, ImagePlus
@@ -97,8 +97,9 @@ def test_label_objects_3d_connectivities_and_u_shape():
     assert set(np.unique(lbl_u).tolist()) == {0, 1}
 
 
-def test_distance_transform_3d_exact_anisotropic():
-    """Felzenszwalb-Huttenlocher 3D EDT matches exact brute-force Euclidean distance."""
+def test_distance_transform_3d_exact_anisotropic(monkeypatch):
+    """The NumPy passes match exact brute-force Euclidean distance."""
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
     rng = np.random.default_rng(42)
     mask = rng.random((9, 10, 11)) > 0.3
     mask[0, :, :] = False
@@ -118,11 +119,12 @@ def test_distance_transform_3d_exact_anisotropic():
         d2 = np.sum((bg_coords - pt) ** 2, axis=1)
         expected[z, y, x] = np.float32(np.sqrt(np.min(d2)))
 
-    np.testing.assert_allclose(edt, expected, rtol=1e-5, atol=1e-5)
+    np.testing.assert_array_equal(edt, expected)
 
     # Edge cases: all False -> 0, all True -> inf, 2D anisotropic
     assert np.all(analysis3d.distance_transform_3d(np.zeros((4, 4, 4), dtype=bool)) == 0.0)
     assert np.all(np.isinf(analysis3d.distance_transform_3d(np.ones((3, 3, 3), dtype=bool))))
+    assert analysis3d.distance_transform_3d(np.empty((3, 0, 2))).shape == (3, 0, 2)
 
     m2d = np.ones((7, 9), dtype=bool)
     m2d[0, :] = False
@@ -130,6 +132,30 @@ def test_distance_transform_3d_exact_anisotropic():
     edt2d = analysis3d.distance_transform_3d(m2d, spacing=(2.0, 0.5))
     assert edt2d.shape == (7, 9) and edt2d.dtype == np.float32
     assert np.isclose(edt2d[3, 4], 2.0, atol=1e-5)  # min(3*2.0, 4*0.5) = 2.0
+
+
+@pytest.mark.parametrize("shape", [(2, 193, 3), (513, 2, 1), (1, 256, 5)])
+def test_numpy_edt_long_axis_anisotropic(monkeypatch, shape):
+    """Exercise both long-axis passes, including ties and lines with no background."""
+    ndimage = analysis3d._scipy_ndimage()
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+    spacing = (1.125, 0.7, 2.25)
+    rng = np.random.default_rng(415)
+    for mask in (np.indices(shape).sum(axis=0) % 2 == 0,
+                 rng.random(shape) < 0.05, rng.random(shape) > 0.04):
+        mask = mask[:, ::-1, :]
+        mask.flags.writeable = False
+        result = analysis3d.distance_transform_3d(mask, spacing=spacing)
+        assert result.shape == shape and result.dtype == np.float32
+        background = np.argwhere(~mask)
+        expected = np.zeros(shape, dtype=np.float32)
+        for point in np.argwhere(mask):
+            deltas = (background - point) * spacing
+            expected[tuple(point)] = np.sqrt(np.min(np.sum(deltas ** 2, axis=1)))
+        np.testing.assert_array_equal(result, expected)
+        if ndimage is not None:
+            reference = ndimage.distance_transform_edt(mask, sampling=spacing)
+            np.testing.assert_array_equal(result, reference.astype(np.float32))
 
 
 def test_watershed_3d_separates_touching_spheres():
@@ -404,3 +430,82 @@ def test_public_api_wrappers_end_to_end():
     aligned_imp, shifts = api.register_stack(imp_stack, reference="first", show=True)
     assert len(shifts) == 2
     assert api.active_image() is aligned_imp
+
+
+def test_monotone_edt_overflow_keeps_packed_search_linear(monkeypatch):
+    n = 2048
+    lines = np.full((2, n), np.inf)
+    lines[0, [1, n - 2]] = 1.79e308
+    lines[1, n // 2] = 0
+    d2 = np.full(n, np.inf)
+    d2[:2] = [0, 1e306]
+    repeat = np.repeat
+
+    def bounded_repeat(indices, counts):
+        assert counts.sum() <= 2 * lines.size
+        return repeat(indices, counts)
+
+    monkeypatch.setattr(np, "repeat", bounded_repeat)
+    with np.errstate(over="raise"):
+        result = analysis3d._monotone_edt(lines, d2)
+    expected = lines.copy()
+    expected[1, [n // 2 - 1, n // 2 + 1]] = 1e306
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_numpy_edt_huge_spacing_preserves_finite_distances(monkeypatch):
+    monkeypatch.setattr(analysis3d, "_scipy_ndimage", lambda: None)
+    with np.errstate(over="raise", invalid="raise"):
+        result = analysis3d.distance_transform_3d(np.array([[1, 1], [0, 0]]), spacing=(1.0, 1e154))
+    np.testing.assert_array_equal(result, [[1, 1], [0, 0]])
+
+
+def test_numpy_edt_bounds_small_volume_batches(monkeypatch):
+    monkeypatch.setattr(analysis3d, "_scipy_ndimage", lambda: None)
+    transform = analysis3d._binary_1d_sq_edt_last_axis
+
+    def bounded_transform(fg, step, inf_val):
+        assert fg.size <= 16384
+        return transform(fg, step, inf_val)
+
+    monkeypatch.setattr(analysis3d, "_binary_1d_sq_edt_last_axis", bounded_transform)
+    mask = np.ones((16, 64, 64), dtype=bool)
+    mask[:, :, ::2] = False
+    np.testing.assert_array_equal(analysis3d.distance_transform_3d(mask), mask)
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64])
+def test_z_attenuation_saturates_at_exact_integer_limits(dtype):
+    info = np.iinfo(dtype)
+    # Median gain of two saturates the endpoints while preserving interior values.
+    volume = np.array([[[4, 4, 4, 4, 4]], [[info.min, 1, 2, 3, info.max]]], dtype=dtype)
+    corrected = optics.correct_z_attenuation(volume, method="median")
+    np.testing.assert_array_equal(corrected[1, 0], np.array([info.min, 2, 4, 6, info.max], dtype=dtype))
+
+
+def test_w3_1_verifier_analysis3d_edge_cases(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+
+    # 1. Non-canonical boolean views (e.g. uint8 255 or 2 viewed as bool) must label cleanly.
+    for val in (2, 255):
+        m = np.array([[0, val, 0]], dtype=np.uint8).view(bool)
+        labels, n = analysis3d.label_objects_3d(m)
+        assert n == 1
+        np.testing.assert_array_equal(labels, np.array([[0, 1, 0]], dtype=np.int32))
+
+    # 2. _monotone_edt overflow at midpoint must not discard finite sites.
+    lines = np.array([[np.inf, 1.79e308, np.inf, np.inf, np.inf]], dtype=np.float64)
+    d2 = 1e306 * np.arange(5.0, dtype=np.float64) ** 2
+    out = analysis3d._monotone_edt(lines, d2)
+    assert out[0, 1] == 1.79e308
+
+    # 3. _binary_1d_sq_edt_last_axis handles integer step and strict over="raise".
+    sq_int = analysis3d._binary_1d_sq_edt_last_axis(np.array([[False, True]]), 1, 1e20)
+    np.testing.assert_array_equal(sq_int, np.array([[0.0, 1.0]]))
+    with np.errstate(over="raise"):
+        edt = analysis3d.distance_transform_3d(
+            np.array([[1] * 5, [0] * 5]), spacing=(1.0, 2.1e153)
+        )
+    np.testing.assert_array_equal(edt, np.array([[1.0] * 5, [0.0] * 5], dtype=np.float32))
