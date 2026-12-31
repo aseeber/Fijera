@@ -38,6 +38,7 @@ from __future__ import annotations
 import hashlib
 import pathlib
 import tracemalloc
+from contextlib import closing
 
 import numpy as np
 import pytest
@@ -1225,8 +1226,41 @@ def test_single_ifd_imagej_slice_reads_one_plane(tmp_path, byteorder):
     np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), stack[22])
     assert peak < 2 * stack[0].nbytes
     for index in (0, 33):
-        with pytest.raises(ValueError, match="^N out of 1-32 range$"):
+        with pytest.raises(ValueError, match=r"^N out of 1-32 range$"):
             opener.open_image(path, n=index)
+
+
+@pytest.mark.parametrize("virtual", [False, True])
+def test_single_ifd_imagej_whole_stack_matches_slices_and_scene(tmp_path, virtual, monkeypatch):
+    import tifffile
+
+    from pyfiji import api
+    from pyfiji.ij1 import file_info_virtual_stack
+
+    monkeypatch.setattr(opener, "_EXTRA_READERS", [])
+    monkeypatch.setattr(opener, "_TIFF_POSTPROCESSORS", [])
+    monkeypatch.setattr(file_info_virtual_stack, "_TIFF_POSTPROCESSORS", [])
+    data = np.arange(3 * 7 * 9, dtype=np.uint16).reshape(3, 7, 9)
+    path = written_tiff(tmp_path, "raw.tif", data, imagej=True, truncate=True,
+                        byteorder=">", metadata={"axes": "ZYX", "spacing": 2.5})
+    with tifffile.TiffFile(path) as tf:
+        assert len(tf.pages) == 1
+    with closing(api.open_image(path, scene=0)) as scene:
+        assert scene.planes.shape == (1, 3, 1, 7, 9)
+        np.testing.assert_array_equal(scene.planes.array[0, :, 0], data)
+    if virtual:
+        monkeypatch.setattr(tifffile.TiffPageSeries, "asarray",
+                            lambda *args, **kwargs: pytest.fail("decoded the entire virtual stack"))
+    with closing(api.open_image(path, virtual=virtual)) as imp:
+        assert imp.planes.is_virtual() is virtual
+        assert imp.planes.shape == (1, 3, 1, 7, 9)
+        if virtual:
+            assert imp.planes.cached_slices() == (1,)
+        assert imp.calibration.pixel_depth == 2.5
+        for z in (2, 0, 1):
+            pages, _ = opener.read_tiff_planes(path, slice_index=z + 1)
+            np.testing.assert_array_equal(pages[0], data[z])
+            np.testing.assert_array_equal(imp.planes.plane(0, z, 0), data[z])
 
 
 def test_imagej_multi_strip_slice_uses_series_decoder(tmp_path, monkeypatch):
@@ -1258,7 +1292,7 @@ def test_multi_ifd_slice_does_not_count_the_entire_chain(tmp_path, monkeypatch):
         imp = opener.open_image(path, n=16)
     np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), stack[15])
     for index in (0, 33):
-        with pytest.raises(ValueError, match="^N out of 1-32 range$"):
+        with pytest.raises(ValueError, match=r"^N out of 1-32 range$"):
             opener.open_image(path, n=index)
 
 
@@ -1457,25 +1491,28 @@ def test_an_explicit_8_bit_range_still_wins_over_the_fixed_fallback(tmp_path):
     assert rgb.display_range() == (20.0, 240.0)
 
 
+@pytest.mark.parametrize("dtype", [np.uint16, np.float32])
+@pytest.mark.parametrize("silent", [False, True])
+@pytest.mark.parametrize("has_fileno", [False, True])
+def test_big_endian_stream_without_readinto(tmp_path, dtype, silent, has_fileno):
+    import types
+
+    data = np.arange(30, dtype=dtype).reshape(2, 3, 5)
+    path = written_tiff(tmp_path, "stream.tif", data, byteorder=">", photometric="minisblack")
+    with path.open("rb") as buf:
+        stream = types.SimpleNamespace(read=buf.read, seek=buf.seek, tell=buf.tell)
+        if has_fileno:
+            stream.fileno = buf.fileno
+        pages, _ = opener.read_tiff_planes(stream, silent_mode=silent)
+        np.testing.assert_array_equal(np.stack(pages), data)
+
+
 def test_w3_1_verifier_tiff_stream_and_fallback_regressions():
     import io
-    import types
+
     import tifffile
 
-    # 1. Big-endian TIFF on a seekable stream lacking `readinto` must not double-swap.
-    for dtype, data in [
-        (np.uint16, np.arange(30, dtype=np.uint16).reshape(2, 3, 5)),
-        (np.float32, np.linspace(1.0, 30.0, 30, dtype=np.float32).reshape(2, 3, 5)),
-    ]:
-        buf = io.BytesIO()
-        tifffile.imwrite(buf, data, byteorder=">", photometric="minisblack")
-        for silent in (False, True):
-            buf.seek(0)
-            stream = types.SimpleNamespace(read=buf.read, seek=buf.seek, tell=buf.tell)
-            pages, _hdr = opener.read_tiff_planes(stream, silent_mode=silent)
-            np.testing.assert_array_equal(np.stack(pages), data)
-
-    # 2. Multi-strip ImageJ fallback must not retain the whole stack backing buffer.
+    # Multi-strip ImageJ fallback must not retain the whole stack backing buffer.
     buf2 = io.BytesIO()
     stack = np.arange(315, dtype=np.uint16).reshape(5, 7, 9)
     tifffile.imwrite(
@@ -1488,7 +1525,7 @@ def test_w3_1_verifier_tiff_stream_and_fallback_regressions():
     assert arr.base is None or arr.base.nbytes == 126
     np.testing.assert_array_equal(arr.reshape(7, 9), stack[3])
 
-    # 3. Truncated ImageJ IFD chain must still recover valid planes.
+    # Truncated ImageJ IFD chain must still recover valid planes.
     buf3 = io.BytesIO()
     tifffile.imwrite(buf3, stack, imagej=True, metadata={"axes": "ZYX"})
     raw = buf3.getvalue()

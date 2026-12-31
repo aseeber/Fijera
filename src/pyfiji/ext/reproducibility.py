@@ -131,15 +131,16 @@ def _collect_acceleration_info() -> dict[str, bool | int | str | None]:
         if type(api_version) is int and api_version >= 0:
             native_api_version = api_version
 
+    native_compatible = native_api_version is not None and native_api_version >= 2
     native_disabled = os.environ.get("FIJERA_NO_ACCEL") == "1"
     macro_jit_disabled = os.environ.get("FIJERA_NO_MACRO_JIT") == "1"
     return {
         "native_installed": native_installed,
         "native_version": native_version,
         "native_api_version": native_api_version,
-        "native_compatible": native_api_version is not None and native_api_version >= 2,
+        "native_compatible": native_compatible,
         "native_disabled_by_env": native_disabled,
-        "native_enabled": native_installed and not native_disabled,
+        "native_enabled": bool(native_installed and native_compatible and not native_disabled),
         "macro_jit_disabled_by_env": macro_jit_disabled,
         "macro_jit_enabled": not macro_jit_disabled,
     }

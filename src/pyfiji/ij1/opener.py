@@ -972,6 +972,16 @@ def get_tiff_info(directory, name):
 # --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
+def _imagej_stack_series(tf, header):
+    """Resolve a single ImageJ IFD whose raw data contains multiple planes."""
+    n_images = _n_images(header, _compression_of(tf.pages[0]))
+    if n_images > 1 and tf.series:
+        series = tf.series[0]
+        if series.ndim >= 3 and series.shape[0] == n_images:
+            return series
+    return None
+
+
 def _imagej_plane(tf, page, series, index):
     """Read one raw ImageJ plane when the series describes consecutive page-sized slabs."""
     if (
@@ -1070,7 +1080,7 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                 return None                                       # :965
             # len(pages) walks the whole IFD chain. For a valid index only
             # follow links as far as the requested page.
-            n_images = 1
+            series = None
             if header.created_by_imagej:
                 multiple = getattr(pages, "is_multipage", None)
                 if multiple is None:  # Older tifffile
@@ -1084,14 +1094,14 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
                     except (IndexError, tifffile.TiffFileError):
                         multiple = len(pages) > 1
                 if not multiple:
-                    n_images = _n_images(header, _compression_of(pages[0]))
-            if (n_images > 1 and tf.series
-                    and tf.series[0].ndim >= 3 and tf.series[0].shape[0] == n_images):
+                    series = _imagej_stack_series(tf, header)
+            if series is not None:
+                n_images = series.shape[0]
                 if slice_index < 1 or slice_index > n_images:     # :968-969
                     raise ValueError(f"N out of 1-{n_images} range")
                 comp = int(pages[0].compression)
                 refuse_compression(comp, slice_index)
-                return [_imagej_plane(tf, pages[0], tf.series[0], slice_index - 1)], header
+                return [_imagej_plane(tf, pages[0], series, slice_index - 1)], header
             if slice_index < 1:                                   # :975-976
                 raise ValueError(f"N out of 1-{len(pages)} range")
             idx = slice_index - 1
@@ -1123,10 +1133,21 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
         native_bo = "<" if sys.byteorder == "little" else ">"
         # tifffile's `out=` path double-byteswaps foreign-endian samples on
         # seekable streams without `readinto` (e.g. mmap.mmap / custom streams).
-        stream_ok_for_swap = bool(
-            getattr(tf.filehandle, "is_file", False) or isinstance(source, io.BytesIO)
-        )
+        stream_ok_for_swap = not hasattr(source, "read") or callable(getattr(source, "readinto", None))
         n = len(pages)
+        if n == 1 and header.created_by_imagej:
+            series = _imagej_stack_series(tf, header)
+            if series is not None:
+                if not silent_mode:
+                    IJ.show_status(f"Reading: 1/{series.shape[0]}")
+                if IJ.escape_pressed():
+                    IJ.beep()
+                    IJ.show_progress(1.0)
+                    return None
+                refuse_compression(int(pages[0].compression), 1)
+                planes = list(series.asarray())
+                IJ.show_progress(1.0)
+                return planes, header
         if (
             silent_mode
             and n > 1

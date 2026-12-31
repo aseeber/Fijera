@@ -2517,15 +2517,27 @@ def slice_hyperstack(
     t: int | slice | Sequence[int] | None = None,
     copy: bool = True,
 ) -> ImagePlus:
-    """Slice a hyperstack along `(C, Z, T)` while updating LUTs, channel names, and Calibration."""
+    """Slice a hyperstack along `(C, Z, T)` while preserving calibrated Z positions.
+
+    Calibrated Z selections must have a uniform positive stride. Arbitrary
+    permutations of an uncalibrated stack use the output plane indices.
+    """
     _require_image_plus(imp)
-    arr5d = _planes_to_5d(imp)
-    n_t, n_z, n_c, _, _ = arr5d.shape
+    n_t, n_z, n_c, _, _ = imp.planes.shape
 
     c_idx, _, c_basic = _resolve_axis_indices(c, n_c, "c")
     z_idx, z_step, z_basic = _resolve_axis_indices(z, n_z, "z")
     t_idx, t_step, t_basic = _resolve_axis_indices(t, n_t, "t")
 
+    if len(z_idx) > 1:
+        z_step = z_idx[1] - z_idx[0]
+    regular_z = z_step > 0 and all(i == z_idx[0] + k * z_step for k, i in enumerate(z_idx))
+    if not regular_z:
+        cal = imp.calibration
+        if cal.pixel_depth != 1 or cal.z_origin != 0 or cal.get_z_unit() != "pixel":
+            raise ValueError("Calibrated Z selection requires a uniform positive stride")
+
+    arr5d = _planes_to_5d(imp)
     if c_basic is not None and z_basic is not None and t_basic is not None:
         sub = arr5d[t_basic, z_basic, c_basic]
     else:
@@ -2539,8 +2551,10 @@ def slice_hyperstack(
     _copy_non_channel_props(imp, dst)
     _slice_ome_metadata(dst, c_idx, z_idx, t_idx)
 
-    if z_step > 1:
-        dst.calibration.pixel_depth = float(dst.calibration.pixel_depth) * z_step
+    if regular_z:
+        cal = dst.calibration
+        cal.z_origin = (cal.z_origin - z_idx[0]) / z_step
+        cal.pixel_depth *= z_step
     if t_step > 1:
         dst.calibration.frame_interval = float(dst.calibration.frame_interval) * t_step
 
