@@ -431,7 +431,7 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
     voxel = meta.get("voxel_size") or {}
     voxel_units = meta.get("voxel_units") or {}
     spatial_units = {
-        axis: voxel_units.get(axis) or meta.get("unit")
+        axis: voxel_units.get(axis, meta.get("unit"))
         for axis in "xyz" if voxel.get(axis) is not None
     }
     mixed = len(set(spatial_units.values())) > 1
@@ -444,7 +444,7 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
         voxel_parts.append(f"{axis}={voxel[axis]}{suffix}")
     voxel_str = ", ".join(voxel_parts) or "(uncalibrated)"
     if not mixed:
-        unit = meta.get("unit") or next(iter(spatial_units.values()), None)
+        unit = next(iter(spatial_units.values()), meta.get("unit"))
         voxel_str += f" (unit: {unit or '-'})"
     channels = meta.get("channels")
     channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"

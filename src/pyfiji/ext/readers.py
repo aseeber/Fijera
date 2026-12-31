@@ -851,8 +851,10 @@ def _ome_physical_size(pixels: ET.Element, axis: str) -> tuple[float | None, str
     """Each OME physical size independently defaults to micrometres."""
     key = f"PhysicalSize{axis}"
     size = _parse_positive_float(pixels.get(key))
+    if size is None:
+        return None, None
     unit = pixels.get(key + "Unit")
-    return size, _normalize_unit(unit) if unit else ("µm" if size is not None else None)
+    return size, _normalize_unit(unit) if unit else "µm"
 
 
 def _apply_ome_tiff_metadata(
@@ -6346,20 +6348,19 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             px, x_unit = _ome_physical_size(pixels, "X")
             py, y_unit = _ome_physical_size(pixels, "Y")
             pz, z_unit = _ome_physical_size(pixels, "Z")
-            unit = x_unit or y_unit or z_unit
             if selection.ifds is not None:
                 page = tif.pages[int(selection.ifds.flat[0])].aspage()
                 dtype = np.dtype(page.dtype).name
                 if px is None or py is None:
                     rx, ry, runit = opener.read_tiff_resolution(page)
-                    # Keep the first OME unit as the legacy summary. A size
-                    # taken from a TIFF tag retains that tag's own unit.
-                    unit = unit or runit
+                    # Preserve the TIFF reader's single-space marker for ResolutionUnit.NONE.
+                    tiff_unit = sanitize_unit(runit)
                     if px is None:
-                        px, x_unit = rx, _normalize_unit(runit)
+                        px, x_unit = rx, tiff_unit
                     if py is None:
-                        py, y_unit = ry, _normalize_unit(runit)
-            if x_unit or y_unit or z_unit:
+                        py, y_unit = ry, tiff_unit
+            unit = x_unit or y_unit or z_unit
+            if unit:
                 voxel_units = {"x": x_unit, "y": y_unit, "z": z_unit}
             pt = _parse_positive_float(attr.get("TimeIncrement"))
             t_unit_raw = attr.get("TimeIncrementUnit")
