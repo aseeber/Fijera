@@ -1,7 +1,8 @@
 # fijera-accel
 
 Optional pure-C11 native accelerator sibling package for Fijera's sequential Layer-A
-ImageJ 1.54p kernels.
+ImageJ 1.54p kernels. Version `0.2.0` exports `API_VERSION = 2` and `CAPABILITIES`,
+a tuple of capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`).
 
 ## Properties
 
@@ -13,9 +14,12 @@ ImageJ 1.54p kernels.
   Java/IJ1 operation ordering so every kernel matches the pure-Python reference bit-for-bit.
 - **GIL-free compute loops:** releases the GIL (`Py_BEGIN_ALLOW_THREADS` /
   `Py_END_ALLOW_THREADS`) around all inner compute loops.
-- **Automatic fallback & parity toggle:** Fijera imports `fijera_accel` optionally and
-  falls back automatically to pure Python when absent or when `FIJERA_NO_ACCEL=1` is set
-  in the environment.
+- **Automatic fallback & parity toggle:** Fijera automatically uses compatible kernels
+  from the legacy `0.1.0` package (native API v1) and falls back to pure Python when a
+  kernel is unavailable, requires a newer native API, or `FIJERA_NO_ACCEL=1` is set.
+- **Macro JIT:** Fijera automatically compiles eligible macro code independently of
+  the native wheel. Set `FIJERA_NO_MACRO_JIT=1` to use normal macro interpretation.
+  Run `fijera --info --json` for the `"acceleration"` diagnostics.
 
 ## Included Kernels
 

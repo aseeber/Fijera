@@ -9,7 +9,7 @@ fijera                                                # launch GUI (empty main w
 fijera img1.tif [img2.nd2 ...]                        # launch GUI and open one or more images
 fijera --with-bioimaging                              # launch GUI with opt-in bioimaging plugin suite
 fijera --version                                      # print version and exit
-fijera --info [--json]                                # environment, codecs, formats, packages, theme, crash log
+fijera --info [--json]                                # environment, codecs, formats, packages, theme, crash log, acceleration
 fijera --list-plugins [--json]                        # discovered directory & entry-point plugins
 fijera --list-steps [--json]                          # list declarative --pipeline built-in steps
 fijera --inspect PATH [--qc-report QC.html] [--json]  # inspect image / OME-Zarr metadata
@@ -42,6 +42,29 @@ Only one of these flags may be passed at a time, and none can be combined with e
 | `--check-plugins` | Validate discovered `<ijpath>/plugins/*/pyfiji.config` and `entry_points` plugins against Fijera registries without mutating menus (supports `--ijpath` and `--json`). |
 | `--init-plugin NAME` | Scaffold a starter co-installable `fijera_<name>` plugin package (pair with `--dir DIR` and `--license SPDX`, defaulting to `MIT`). |
 | `--cite [bibtex\|text]` | Print a software citation generated from `CITATION.cff` (defaults to `bibtex` when no style argument is given). |
+
+### Acceleration diagnostics
+
+`fijera --info --json` includes an `"acceleration"` object. It reports
+`native_installed`, `native_version`, `native_api_version`, `native_compatible`,
+`native_disabled_by_env`, `native_enabled`, `macro_jit_disabled_by_env`, and
+`macro_jit_enabled`. The compatibility field identifies the v2-or-newer native API.
+Compatible legacy kernels can still run when the reported API version is 1.
+
+`fijera-accel 0.2.0` exports `API_VERSION = 2` and `CAPABILITIES`, a tuple of
+capability names (`bicubic_nan_tie`, `checked_bounds`, `outliers_f32`). Fijera
+uses compatible kernels from the legacy `0.1.0` package automatically and falls
+back to pure Python for unavailable kernels. Set `FIJERA_NO_ACCEL=1` to disable native kernels. The Macro JIT runs
+automatically for eligible macro code. Set `FIJERA_NO_MACRO_JIT=1` to use normal
+macro interpretation.
+
+### Metadata inspection errors
+
+When a file needs an optional reader that is missing, `fijera --inspect PATH --json`
+exits with status 1 and emits a JSON object on stdout. It contains `"ok": false`,
+`"exit_code": 1`, an `"error"` string with the reader or install hint, and an
+`"errors"` array with the error's `"kind"` (for example, `"ImportError"`) and
+`"message"`. The CLI also prints a human-readable error on stderr.
 
 ### Output & Strictness Modifiers
 
