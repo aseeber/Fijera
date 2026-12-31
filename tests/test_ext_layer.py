@@ -138,6 +138,25 @@ def test_one_way_import_rule_ij1_never_imports_ext_or_api():
     assert not violations, f"Layer-A forbidden import violations: {violations}"
 
 
+def test_opener_leaves_ome_xml_to_layer_b():
+    """A local copy of the OME reader would pass the one-way import guard."""
+    path = SRC_IJ1 / "opener.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert not any(alias.name.split(".")[0] == "xml" for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert (node.module or "").split(".")[0] != "xml"
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+            assert "ome" not in node.name.lower().split("_") and not node.name.startswith("OmeTiff")
+        elif isinstance(node, ast.Attribute):
+            assert node.attr not in {"is_ome", "ome_metadata", "ome_xml", "ome_plane"}
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            assert not any(key in node.value for key in (
+                "<OME", "TiffData", "PhysicalSizeX", "DimensionOrder", "OME.Channels", "OME.Planes",
+            ))
+
+
 @pytest.mark.parametrize(
     "snippet",
     [
