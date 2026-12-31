@@ -146,6 +146,19 @@ def test_thresholded_manders_keeps_gates_in_original_units_when_sums_overflow(jo
 
 
 @pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+def test_costes_excludes_zero_background_even_when_the_intercept_overflows(scale):
+    x = np.array([[0.0, 10.0, 11.0, 12.0]]) * scale
+    y = np.array([[0.0, 1.0, 0.0, 41.0]]) * scale
+    with np.errstate(over="raise", invalid="raise"):
+        result = colocalize(x, y)
+    assert result.costes_slope == pytest.approx(27.336581)
+    assert result.costes_threshold_ch1 == math.nextafter(x[0, 1], -math.inf)
+    assert result.costes_threshold_ch2 / scale == pytest.approx(-13.336581)
+    assert result.manders_tM1 == 1.0
+    assert result.manders_tM2 == 1.0
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
 @pytest.mark.parametrize("x,y,expected", [
     ([9, 10, 11], [10, 30, 50], (21 / 30, 80 / 90)),
     ([10, 11, 12], [1, 21, 41], (23 / 33, 62 / 63)),

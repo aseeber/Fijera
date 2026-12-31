@@ -659,6 +659,21 @@ def test_cli_positional_files_open_in_gui_and_combine_with_open(
         assert "positional FILE" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("z_unit,expected", [
+    (None, "Voxel size: x=0.125, y=0.375, z=2.5 (unit: µm)"),
+    ("nm", "Voxel size: x=0.125 µm, y=0.375 µm, z=2.5 nm"),
+])
+def test_inspect_ome_voxel_units(tmp_path, capsys, z_unit, expected):
+    path = tmp_path / "calibrated.ome.tif"
+    metadata = {"axes": "ZYX", "PhysicalSizeX": 0.125, "PhysicalSizeY": 0.375, "PhysicalSizeZ": 2.5}
+    if z_unit:
+        metadata["PhysicalSizeZUnit"] = z_unit
+    tifffile.imwrite(path, np.zeros((2, 4, 5), np.uint16), photometric="minisblack", metadata=metadata)
+
+    assert cli.main(["--no-prefs", "--inspect", str(path)], prog="fijera") == 0
+    assert expected in capsys.readouterr().out.splitlines()
+
+
 def test_inspect_qc_reports_unsupported_tiff_compression(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str],
 ) -> None:
