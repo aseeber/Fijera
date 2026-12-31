@@ -709,21 +709,22 @@ def run_single_macro(
             spec.setup(workdir)
             src = spec.ijm.replace("{WORKDIR}", str(workdir).replace("\\", "/"))
             reset_pyfiji_state()
-            if trace_mem:
+            started_trace = trace_mem and not tracemalloc.is_tracing()
+            if started_trace:
                 tracemalloc.start()
-            t0 = time.perf_counter()
-            exc_err: str | None = None
             try:
-                Interpreter().run(src)
-            except Exception as exc:
-                exc_err = f"{type(exc).__name__}: {exc}"
-            wall_ms = (time.perf_counter() - t0) * 1000.0
-            peak_kb: float | None = None
-            if trace_mem:
-                _, peak_bytes = tracemalloc.get_traced_memory()
-                tracemalloc.stop()
-                peak_kb = peak_bytes / 1024.0
-            return wall_ms, peak_kb, exc_err
+                exc_err: str | None = None
+                t0 = time.perf_counter()
+                try:
+                    Interpreter().run(src)
+                except Exception as exc:
+                    exc_err = f"{type(exc).__name__}: {exc}"
+                wall_ms = (time.perf_counter() - t0) * 1000.0
+                peak_kb = tracemalloc.get_traced_memory()[1] / 1024.0 if trace_mem else None
+                return wall_ms, peak_kb, exc_err
+            finally:
+                if started_trace:
+                    tracemalloc.stop()
         finally:
             for k in list(executer.COMMANDS.keys()):
                 if k not in orig_cmds:
@@ -743,60 +744,53 @@ def run_single_macro(
             if "pyfiji.ext.pipeline" in sys.modules:
                 sys.modules["pyfiji.ext.pipeline"].clear_custom_steps()
 
+    def _run_checked(workdir: pathlib.Path, *, trace_mem: bool) -> MacroRunResult:
+        wall_ms, peak_kb, exc_err = _run_one(workdir, trace_mem=trace_mem)
+        logs = list(_LOG_CAPTURE)
+        errors = list(_MACRO_ERRORS)
+        if exc_err is not None and exc_err not in errors:
+            errors.append(exc_err)
+        result = MacroRunResult(
+            macro_id=spec.id,
+            category=spec.category,
+            title=spec.title,
+            passed=False,
+            detail="",
+            wall_ms=wall_ms,
+            peak_kb=peak_kb,
+            metrics=parse_metrics(logs),
+            logs=logs,
+            errors=errors,
+            workdir=workdir,
+        )
+        if errors:
+            result.detail = f"macro error: {errors[0][:140]}"
+        else:
+            try:
+                result.passed, result.detail = spec.check(result)
+            except Exception as exc:
+                result.detail = f"check failed: {type(exc).__name__}: {exc}"
+        return result
+
     try:
         with tempfile.TemporaryDirectory(prefix=f"pyfiji_{spec.id}_") as td:
-            workdir = pathlib.Path(td)
-            # Pass 1: clean wall-clock timing (no tracemalloc slowdown)
-            wall_ms, _, exc_err = _run_one(workdir, trace_mem=False)
+            result = _run_checked(pathlib.Path(td), trace_mem=False)
 
-            logs = list(_LOG_CAPTURE)
-            errors = list(_MACRO_ERRORS)
-            if exc_err is not None and exc_err not in errors:
-                errors.append(exc_err)
-            metrics = parse_metrics(logs)
+        if measure_memory:
+            with tempfile.TemporaryDirectory(prefix=f"pyfiji_mem_{spec.id}_") as td:
+                mem_result = _run_checked(pathlib.Path(td), trace_mem=True)
+            result.peak_kb = mem_result.peak_kb
+            result.errors.extend(f"memory pass: {err}" for err in mem_result.errors)
+            if not mem_result.passed:
+                if mem_result.errors:
+                    failure = f"memory pass {mem_result.detail}"
+                else:
+                    failure = f"memory pass check failed: {mem_result.detail.removeprefix('check failed: ')}"
+                result.detail = failure if result.passed else f"{result.detail}; {failure}"
+                result.passed = False
 
-            if errors:
-                passed = False
-                detail = f"macro error: {errors[0][:140]}"
-            else:
-                tmp_res = MacroRunResult(
-                    macro_id=spec.id,
-                    category=spec.category,
-                    title=spec.title,
-                    passed=False,
-                    detail="",
-                    wall_ms=wall_ms,
-                    peak_kb=None,
-                    metrics=metrics,
-                    logs=logs,
-                    errors=errors,
-                    workdir=workdir,
-                )
-                try:
-                    passed, detail = spec.check(tmp_res)
-                except Exception as exc:
-                    passed = False
-                    detail = f"check failed: {type(exc).__name__}: {exc}"
-
-            peak_kb: float | None = None
-            if measure_memory:
-                with tempfile.TemporaryDirectory(prefix=f"pyfiji_mem_{spec.id}_") as td_mem:
-                    mem_dir = pathlib.Path(td_mem)
-                    _, peak_kb, _ = _run_one(mem_dir, trace_mem=True)
-
-            return MacroRunResult(
-                macro_id=spec.id,
-                category=spec.category,
-                title=spec.title,
-                passed=passed,
-                detail=detail,
-                wall_ms=wall_ms,
-                peak_kb=peak_kb,
-                metrics=metrics,
-                logs=logs,
-                errors=errors,
-                workdir=None,
-            )
+        result.workdir = None
+        return result
     finally:
         reset_pyfiji_state()
 

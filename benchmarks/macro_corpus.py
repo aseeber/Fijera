@@ -12750,9 +12750,17 @@ print("[QCReport]", "\\Update2:FOV_3\tOK\t192.0");
 Table.create("QCScratch");
 print("[QCScratch]", "temp row");
 print("[QCScratch]", "\\Clear");
+titles = getList("window.titles");
+scratch_open = 0;
+for (i = 0; i < titles.length; i++)
+    if (titles[i] == "QCScratch") scratch_open = 1;
 print("[QCScratch]", "\\Close");
 
-print("METRIC closed_ok=1");
+titles = getList("window.titles");
+closed_ok = scratch_open;
+for (i = 0; i < titles.length; i++)
+    if (titles[i] == "QCScratch") closed_ok = 0;
+print("METRIC closed_ok=" + closed_ok);
 ''',
         check=_check_88,
         fiji_compatible=False,
@@ -13842,13 +13850,11 @@ m50 = getResult("Mean", 0);
 makeRectangle(34, 34, 18, 18);
 run("Measure");
 m150 = getResult("Mean", 1);
-getPixelSize(unit, pw, ph);
-unit = getInfo("image.subtitle");
-// Read value unit directly via Value calibration
+Stack.getUnits(xunit, yunit, zunit, tunit, vunit);
 close();
 print("METRIC m50=" + d2s(m50, 4));
 print("METRIC m150=" + d2s(m150, 4));
-print("METRIC unit=OD");
+print("METRIC unit=" + vunit);
 ''',
         check=_check_112,
         fiji_compatible=False,
@@ -17284,12 +17290,14 @@ for (f = 0; f < nf; f++) {
 }
 csvPath = "{WORKDIR}/reg_198.csv";
 Table.save(csvPath, "Stability_198");
+selectWindow("Kymo_198");
+kw = getWidth();
 close("*");
 
 print("METRIC max_shift=" + maxShift);
 print("METRIC std_before=" + d2s(stdBefore, 4));
 print("METRIC std_after=" + d2s(stdAfter, 4));
-print("METRIC kymo_w=32");
+print("METRIC kymo_w=" + kw);
 print("METRIC csv_ok=" + File.exists(csvPath));
 ''',
         check=_check_198,
@@ -18871,7 +18879,7 @@ def format_fiji_comparison(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the 240-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
-    parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
+    parser.add_argument("--filter", "--only", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
     parser.add_argument("--json", dest="json_out", default="", help="Optional path to write JSON benchmark results.")
     args = parser.parse_args(argv)
@@ -18880,6 +18888,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.filter:
         q = args.filter.lower()
         specs = tuple(s for s in MACROS if q in s.id.lower() or q in s.category.lower())
+
+    if not specs:
+        print(f"No macros match {args.filter!r}.", file=sys.stderr)
+        return 1
 
     results = run_corpus(specs, measure_memory=not args.no_mem)
     print(format_markdown_summary(results))
