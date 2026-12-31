@@ -429,12 +429,23 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
         f"Z={dims.get('z', '-')} C={dims.get('c', '-')} T={dims.get('t', '-')}"
     )
     voxel = meta.get("voxel_size") or {}
-    voxel_parts = [
-        f"{axis}={voxel[axis]}"
-        for axis in ("x", "y", "z", "t")
-        if voxel.get(axis) is not None
-    ]
-    voxel_str = ", ".join(voxel_parts) if voxel_parts else "(uncalibrated)"
+    voxel_units = meta.get("voxel_units") or {}
+    spatial_units = {
+        axis: voxel_units.get(axis) or meta.get("unit")
+        for axis in "xyz" if voxel.get(axis) is not None
+    }
+    mixed = len(set(spatial_units.values())) > 1
+    voxel_parts = []
+    for axis in "xyzt":
+        if voxel.get(axis) is None:
+            continue
+        unit = meta.get("time_unit") if axis == "t" else spatial_units[axis]
+        suffix = f" {unit}" if mixed and unit else ""
+        voxel_parts.append(f"{axis}={voxel[axis]}{suffix}")
+    voxel_str = ", ".join(voxel_parts) or "(uncalibrated)"
+    if not mixed:
+        unit = meta.get("unit") or next(iter(spatial_units.values()), None)
+        voxel_str += f" (unit: {unit or '-'})"
     channels = meta.get("channels")
     channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"
 
@@ -443,7 +454,7 @@ def format_inspect_text(meta: dict[str, Any]) -> str:
         f"Format: {meta.get('format', 'UNKNOWN')}",
         f"Shape: {shape_str} (axes: {meta.get('axes') or '-'}, dtype: {meta.get('dtype') or '-'})",
         f"Dims: {dims_str}",
-        f"Voxel size: {voxel_str} (unit: {meta.get('unit') or '-'})",
+        f"Voxel size: {voxel_str}",
         f"Channels: {channels_str}",
         f"Pyramid levels: {meta.get('pyramid_levels', 1)}",
     ]

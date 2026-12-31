@@ -12,6 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import numpy as np
 import pytest
@@ -269,6 +270,73 @@ def test_build_bids_sidecar_from_imageplus_and_inspect_metadata(tmp_path: pathli
     assert sidecar_meta["Format"] == "OME-ZARR"
     assert sidecar_meta["PyramidLevels"] == 2
     json.dumps(sidecar_meta)
+
+
+def test_bids_sidecar_converts_mixed_ome_units_from_image_and_metadata(tmp_path):
+    path = tmp_path / "mixed.ome.tif"
+    tifffile.imwrite(
+        path, np.zeros((2, 4, 5), np.uint16), photometric="minisblack",
+        metadata={
+            "axes": "ZYX", "PhysicalSizeX": 0.125, "PhysicalSizeY": 0.375,
+            "PhysicalSizeZ": 2.5, "PhysicalSizeZUnit": "nm",
+        },
+    )
+    meta = readers.inspect_metadata(path)
+    with closing(api.open_image(path)) as imp:
+        for source in (imp, meta):
+            sidecar = reporting.bids_sidecar(source)
+            assert sidecar["PixelSize"] == pytest.approx([0.125, 0.375, 0.0025])
+            assert sidecar["PixelSizeUnits"] == "um"
+
+
+@pytest.mark.parametrize("suffix", [".ome.zarr", ".npz", ".tif"])
+def test_bids_sidecar_preserves_per_axis_calibration_from_other_readers(tmp_path, suffix):
+    path = tmp_path / f"mixed{suffix}"
+    data = np.zeros((2, 4, 5), np.uint16)
+    if suffix == ".ome.zarr":
+        cal = Calibration()
+        cal.pixel_width, cal.pixel_height, cal.pixel_depth = 0.125, 375.0, 0.002
+        cal.set_unit("µm")
+        cal.set_y_unit("nm")
+        cal.set_z_unit("mm")
+        with closing(api.from_numpy(data, calibration=cal)) as imp:
+            zarr_writer.save_ome_zarr(imp, path)
+    elif suffix == ".npz":
+        np.savez(path, data=data, __pyfiji_pixel_sizes__=[0.125, 375, 0.002],
+                 __pyfiji_units__=["um", "nm", "mm"])
+    else:
+        tifffile.imwrite(
+            path, data, imagej=True, resolution=(8, 1 / 375),
+            metadata={"axes": "ZYX", "unit": "um", "yunit": "nm", "spacing": 0.002, "zunit": "mm"},
+        )
+    meta = readers.inspect_metadata(path)
+    assert meta["voxel_units"] == {"x": "µm", "y": "nm", "z": "mm"}
+    sidecar = reporting.build_bids_sidecar(meta)
+    assert sidecar["PixelSizeUnits"] == "um"
+    assert sidecar["PixelSize"] == pytest.approx([0.125, 0.375, 2.0])
+
+
+def test_bids_sidecar_converts_both_axes_to_x_even_with_a_different_summary_unit():
+    meta = {
+        "unit": "µm",
+        "voxel_size": {"x": 0.5, "y": 0.375, "z": 2.5},
+        "voxel_units": {"x": "cm", "y": "μm", "z": "nm"},
+    }
+    sidecar = reporting.build_bids_sidecar(meta)
+    assert sidecar["PixelSizeUnits"] == "cm"
+    assert sidecar["PixelSize"] == pytest.approx([0.5, 3.75e-5, 2.5e-7])
+
+
+@pytest.mark.parametrize("unit", ["pixel", "custom"])
+def test_bids_sidecar_rejects_incompatible_axis_units(unit):
+    cal = Calibration()
+    cal.set_unit("µm")
+    cal.set_y_unit(unit)
+    meta = {"unit": "µm", "voxel_size": {"x": 1, "y": 1}, "voxel_units": {"y": unit}}
+    with closing(api.from_numpy(np.zeros((4, 5), np.uint8), calibration=cal)) as imp:
+        for source in (imp, meta):
+            with pytest.raises(ValueError, match=rf"Y.*{unit}.*um"):
+                reporting.build_bids_sidecar(source)
 
 
 def test_export_qc_report_standalone_html_escaping_and_bids_sidecar(tmp_path: pathlib.Path) -> None:

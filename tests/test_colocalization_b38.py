@@ -294,6 +294,15 @@ def test_costes_repeated_blocks_in_one_channel_always_tie(scale, reverse) -> Non
 
 
 @pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
+def test_costes_identical_channels_keep_the_middle_pixel_at_every_scale(scale):
+    x = np.array([[14.0, 15.0, 16.0]]) * scale
+    result = colocalize(x, x)
+    cutoff = math.nextafter(x[0, 1], -math.inf)
+    assert result.costes_threshold_ch1 == result.costes_threshold_ch2 == cutoff
+    assert (result.manders_tM1, result.manders_tM2) == pytest.approx((31 / 45, 31 / 45))
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-300, 1e306])
 @pytest.mark.parametrize("x,y,intercept,tm1,tm2", [
     ([9, 10, 11], [10, 30, 50], -170, 21 / 30, 80 / 90),
     ([10, 11, 12], [1, 21, 41], -199, 23 / 33, 62 / 63),
@@ -338,8 +347,15 @@ def test_costes_resolves_small_real_block_differences_at_every_scale(masked: boo
         result = api.colocalize(
             x * scale, y * scale, mask=mask, psf_radius=(1, 2), costes_randomizations=200, seed=42
         )
-        # At 1e306 the fit through just the two positive pixels would overflow.
-        assert math.isfinite(result.costes_intercept)
+        # The two signal pixels still define the line when only its reported
+        # intercept overflows. The thresholds must remain usable.
+        assert result.costes_slope == pytest.approx(1e9)
+        if scale == 1e306:
+            assert result.costes_intercept == -math.inf
+        else:
+            assert math.isfinite(result.costes_intercept)
+        assert math.isfinite(result.costes_threshold_ch1)
+        assert math.isfinite(result.costes_threshold_ch2)
         assert result.costes_p_value == swaps / 200
 
 

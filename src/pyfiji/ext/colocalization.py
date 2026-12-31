@@ -96,25 +96,23 @@ def _sum_factor(peak: float, size: int) -> float:
 
 
 def _intensity_scale(peak: float) -> float:
-    """Keep ordinary intensities unchanged and extreme ones in engineering units."""
+    """Rescale extreme intensities without rounding normal binary64 values."""
     if not math.isfinite(peak) or peak == 0.0 or 1e-100 <= peak <= 1e100:
         return 1.0
-    # Steps of 1000 keep the peak below 1000 and preserve common decimal
-    # unit conversions. Bound the exponent so the divisor cannot underflow.
-    return 10.0 ** max(-300, 3 * math.floor(math.log10(peak) / 3))
+    # Keep both the scale and its reciprocal normal, even at float64 limits.
+    _, exponent = math.frexp(peak)
+    return math.ldexp(1.0, max(-990, min(exponent, 990)))
 
 
-def _scaled_intensities(values: np.ndarray, scale: float) -> np.ndarray:
-    if scale == 1.0:
-        return values
-    scaled = values / scale
-    # Dividing a scaled integer count can miss the original by one ULP.
-    # Recover integral counts only if they reproduce every input exactly.
-    counts = np.rint(scaled)
-    with np.errstate(over="ignore"):
-        if np.array_equal(counts * scale, values):
-            return counts
-    return scaled
+def _count_unit(peak: float, scale: float) -> float:
+    """Candidate decimal count spacing expressed in the binary-scaled units."""
+    return 10.0 ** max(-300, 3 * math.floor(math.log10(peak) / 3)) / scale
+
+
+def _exact_counts(values: np.ndarray, unit: float) -> np.ndarray | None:
+    """Use integer counts for statistics only if they reproduce every sample."""
+    counts = np.rint(values / unit)
+    return counts if np.array_equal(counts * unit, values) else None
 
 
 def _shift_from_min(values: np.ndarray) -> np.ndarray:
@@ -229,7 +227,13 @@ def manders_coefficients(
         if not signal.size:
             return 0.0
         # Gate in the original units. The scale cancels from both sums.
-        signal = _scaled_intensities(signal, _intensity_scale(float(signal.max())))
+        peak = float(signal.max())
+        scale = _intensity_scale(peak)
+        if scale != 1.0:
+            signal /= scale
+            counts = _exact_counts(signal, _count_unit(peak, scale))
+            if counts is not None:
+                signal = counts
         ratio = float(np.sum(signal[gate[positive]])) / float(np.sum(signal))
         return max(0.0, min(1.0, ratio))
 
@@ -492,8 +496,9 @@ def costes_threshold(
     # A common scale preserves the orthogonal fit. Keep the intercept and
     # all line evaluations in these units, even if the reported intercept
     # itself is outside float64 range.
-    scale = _intensity_scale(max(abs(x_min), abs(x_max), abs(y_min), abs(y_max)))
-    xs, ys = _scaled_intensities(x, scale), _scaled_intensities(y, scale)
+    peak = max(abs(x_min), abs(x_max), abs(y_min), abs(y_max))
+    scale = _intensity_scale(peak)
+    xs, ys = (x, y) if scale == 1.0 else (x / scale, y / scale)
 
     # Prefer positive-signal pixels when non-negative images contain exact zero background,
     # provided the nonzero subset itself has positive variance in both channels.
@@ -508,15 +513,23 @@ def costes_threshold(
                 reg_x, reg_y = cand_x, cand_y
 
     def fit(a: np.ndarray, b: np.ndarray) -> tuple[float, float, bool]:
+        # Preserve exact slopes for count data, but never round the event
+        # coordinates or convert the thresholds through decimal units.
+        fit_unit = 1.0
+        if scale != 1.0:
+            unit = _count_unit(peak, scale)
+            ca, cb = _exact_counts(a, unit), _exact_counts(b, unit)
+            if ca is not None and cb is not None:
+                a, b, fit_unit = ca, cb, unit
         slope, intercept, _, _, s_xy = _tls_regression(a, b)
+        intercept *= fit_unit
         usable = s_xy > 0.0 and 0.0 < slope < math.inf and math.isfinite(intercept)
         return slope, intercept, usable
 
     overall_r = _pearson_1d(x, y)
     slope, intercept, usable = fit(reg_x, reg_y)
-    # Retain the full-image fallback when a fit excluding zero background
-    # cannot report a finite intercept in the original intensity units.
-    if reg_x is not xs and overall_r > 0.0 and (not usable or not math.isfinite(intercept * scale)):
+    # Only a failed fit in scaled units warrants including the background.
+    if reg_x is not xs and overall_r > 0.0 and not usable:
         slope, intercept, usable = fit(xs, ys)
 
     # Without a usable positive-slope line, place thresholds at the upper bound.

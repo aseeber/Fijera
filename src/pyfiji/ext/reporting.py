@@ -54,6 +54,7 @@ from pyfiji.ij1.image_plus import (
 
 __all__ = [
     "QCPreview",
+    "bids_sidecar",
     "build_bids_sidecar",
     "build_channel_montage",
     "build_figure_svg",
@@ -93,6 +94,12 @@ _BIDS_UNIT_MAP: dict[str, str] = {
     "nanometers": "nm",
     "cm": "cm",
     "m": "m",
+}
+
+_METRES_PER_UNIT = {
+    "m": 1.0, "cm": 1e-2, "mm": 1e-3,
+    "um": 1e-6, "µm": 1e-6, "μm": 1e-6, "nm": 1e-9, "pm": 1e-12,
+    "angstrom": 1e-10, "Å": 1e-10, "in": 0.0254, "inch": 0.0254,
 }
 
 
@@ -606,6 +613,36 @@ def _normalize_bids_unit(unit: str | None) -> str | None:
     return _BIDS_UNIT_MAP.get(trimmed.lower(), _BIDS_UNIT_MAP.get(trimmed, trimmed))
 
 
+def _bids_pixel_size(
+    px: float | None, py: float | None, pz: float | None,
+    x_unit: str | None, y_unit: str | None, z_unit: str | None,
+    n_slices: int,
+) -> tuple[list[float] | None, str | None]:
+    """Express all reported spacings in the single unit allowed by PixelSizeUnits."""
+    target = _normalize_bids_unit(x_unit)
+    if px is None and py is None:
+        return None, target or "pixel"
+
+    def convert(value: float, source: str | None, axis: str) -> float:
+        if source == target:
+            return value
+        if source not in _METRES_PER_UNIT or target not in _METRES_PER_UNIT:
+            raise ValueError(f"Cannot convert {axis} pixel size from {source!r} to {target!r}")
+        return value * (_METRES_PER_UNIT[source] / _METRES_PER_UNIT[target])
+
+    if py is not None:
+        py = convert(py, _normalize_bids_unit(y_unit), "Y")
+    # Fill a missing lateral size only after conversion.
+    if px is None:
+        assert py is not None
+        px = py
+    sizes = [px, py if py is not None else px]
+    z_source = _normalize_bids_unit(z_unit)
+    if pz is not None and (n_slices > 1 or pz != 1.0 or z_source != target):
+        sizes.append(convert(pz, z_source, "Z"))
+    return sizes, target
+
+
 def _resolve_imp_channels(imp: ImagePlus) -> list[str]:
     if imp.image_type == COLOR_RGB:
         prop = imp.get_prop("OME.ChannelNames") or imp.get_property("OME.ChannelNames")
@@ -632,6 +669,7 @@ def build_bids_sidecar(
     """Construct a BIDS-Microscopy JSON metadata sidecar dict.
 
     Accepts an `ImagePlus`, an `inspect_metadata()` mapping, or a NumPy array.
+    Pixel sizes use the X unit. Incompatible spatial units raise `ValueError`.
     """
     if extra is not None and not isinstance(extra, Mapping):
         raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
@@ -654,9 +692,12 @@ def build_bids_sidecar(
         raw_unit = cal.unit if cal is not None else "pixel"
         time_unit = cal.time_unit if cal is not None else "sec"
 
-        has_z = int(imp.n_slices) > 1 or (cal is not None and pz != 1.0)
-        pixel_size: list[float] | None = [px, py, pz] if has_z else [px, py]
-        pixel_units = _normalize_bids_unit(raw_unit) or "pixel"
+        pixel_size, pixel_units = _bids_pixel_size(
+            px, py, pz, raw_unit,
+            cal.get_y_unit() if cal is not None else raw_unit,
+            cal.get_z_unit() if cal is not None else raw_unit,
+            int(imp.n_slices),
+        )
 
         shape = [int(d) for d in imp.planes.shape]
         if imp.image_type == COLOR_RGB:
@@ -676,7 +717,7 @@ def build_bids_sidecar(
             "Axes": axes,
             "Dimensions": dims,
             "PixelSize": pixel_size,
-            "PixelSizeUnits": pixel_units,
+            "PixelSizeUnits": pixel_units or "pixel",
             "FrameInterval": pt if pt > 0.0 else None,
             "FrameIntervalUnits": str(time_unit) if pt > 0.0 and time_unit else None,
             "Channels": _resolve_imp_channels(imp),
@@ -699,20 +740,15 @@ def build_bids_sidecar(
         m_pz = float(voxel["z"]) if voxel.get("z") is not None else None
         m_pt = float(voxel["t"]) if voxel.get("t") is not None else None
 
-        m_pixel_size: list[float] | None = None
-        if m_px is not None or m_py is not None:
-            vx = m_px if m_px is not None else m_py
-            vy = m_py if m_py is not None else m_px
-            assert vx is not None and vy is not None
-            if m_pz is not None and (dims["z"] > 1 or m_pz != 1.0):
-                m_pixel_size = [float(vx), float(vy), float(m_pz)]
-            else:
-                m_pixel_size = [float(vx), float(vy)]
-
-        m_raw_unit = meta.get("unit")
-        m_pixel_units: str | None = _normalize_bids_unit(m_raw_unit)
-        if m_pixel_units is None and m_pixel_size is None:
-            m_pixel_units = "pixel"
+        units = meta.get("voxel_units") or {}
+        default_unit = meta.get("unit") or units.get("x")
+        m_pixel_size, m_pixel_units = _bids_pixel_size(
+            m_px, m_py, m_pz,
+            units.get("x") or default_unit,
+            units.get("y") or default_unit,
+            units.get("z") or default_unit,
+            dims["z"],
+        )
 
         shape_val = meta.get("shape")
         if shape_val is not None:
@@ -769,6 +805,9 @@ def build_bids_sidecar(
     if extra:
         sidecar.update(extra)
     return sidecar
+
+
+bids_sidecar = build_bids_sidecar
 
 
 def _is_batch_summary(obj: Any) -> bool:

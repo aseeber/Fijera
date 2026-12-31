@@ -307,6 +307,11 @@ def _normalize_unit(unit: str | None) -> str:
     return sanitize_unit(mapped)
 
 
+def _calibration_units(x: str | None, y: str | None, z: str | None) -> dict[str, str]:
+    """Normalize units from formats where unspecified Y and Z inherit X."""
+    return {"x": _normalize_unit(x), "y": _normalize_unit(y or x), "z": _normalize_unit(z or x)}
+
+
 def _local_tag(tag: str) -> str:
     if "}" in tag:
         return tag.rsplit("}", 1)[1]
@@ -704,35 +709,45 @@ def _ome_ifd_indexes(
     return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
 
 
-_OME_START_TAG = re.compile(r"<(?:[A-Za-z_][\w.-]*:)?OME[\s/>]")
-_OME_END_TAG = re.compile(r"</(?:[A-Za-z_][\w.-]*:)?OME\s*>")
+def _parse_ome_root(xml: str | None) -> ET.Element | None:
+    if not xml:
+        return None
+    try:
+        root = _safe_parse_xml(xml)
+    except ET.ParseError:
+        return None
+    return root if _local_tag(root.tag) == "OME" else None
 
 
-def _extract_ome_xml(tif: Any) -> str | None:
+def _extract_ome_xml(tif: Any) -> ET.Element | None:
     """IFD 0 can carry OME-XML even when a trailing comment defeats tifffile's sniff."""
     if tif.is_imagej:
         return None
     xml = tif.ome_metadata
     if xml:
-        return xml
+        root = _parse_ome_root(xml)
+        if root is None:
+            # tifffile's suffix check also matches </SOME>. Prevent its
+            # later series lookup from treating unrelated XML as OME.
+            tif.is_ome = False
+        return root
     description = tif.pages[0].description if tif.pages else None
-    if isinstance(description, str) and _OME_START_TAG.search(description) and _OME_END_TAG.search(description):
-        return description
+    # Leave namespace prefix recognition to the XML parser.
+    if (
+        isinstance(description, str)
+        and "OME" in description
+        and description.lstrip("\ufeff \t\r\n").startswith("<")
+    ):
+        return _parse_ome_root(description)
     return None
 
 
 _OmeElements = tuple[ET.Element, ET.Element, ET.Element]
 
 
-def _ome_tiff_images(ome_xml: str | None) -> Iterator[_OmeElements]:
+def _ome_tiff_images(root: ET.Element | None) -> Iterator[_OmeElements]:
     """Yield the root, image and pixels for each data-bearing OME image."""
-    if not ome_xml:
-        return
-    try:
-        root = _safe_parse_xml(ome_xml)
-    except ET.ParseError:
-        return
-    if _local_tag(root.tag) != "OME":
+    if root is None:
         return
     for image in root:
         if _local_tag(image.tag) != "Image":
@@ -836,9 +851,8 @@ def _ome_physical_size(pixels: ET.Element, axis: str) -> tuple[float | None, str
     """Each OME physical size independently defaults to micrometres."""
     key = f"PhysicalSize{axis}"
     size = _parse_positive_float(pixels.get(key))
-    if size is None:
-        return None, None
-    return size, _normalize_unit(pixels.get(key + "Unit") or "µm")
+    unit = pixels.get(key + "Unit")
+    return size, _normalize_unit(unit) if unit else ("µm" if size is not None else None)
 
 
 def _apply_ome_tiff_metadata(
@@ -991,7 +1005,7 @@ def enrich_ome_tiff(
         return None
     if selection is not None and selection.plane_tzc is not None:
         return _apply_ome_tiff_metadata(imp, *selection.elements, plane_tzc=selection.plane_tzc)
-    elements = selection.elements if selection is not None else next(_ome_tiff_images(ome_xml), None)
+    elements = selection.elements if selection is not None else next(_ome_tiff_images(_parse_ome_root(ome_xml)), None)
     if elements is None:
         return None
     root, image_el, pixels = elements
@@ -5994,7 +6008,7 @@ def _inspect_zarr_store_metadata(
             raise ValueError(
                 f"{store_name}: Zarr v3 attributes must be a JSON object, got {type(raw_attrs).__name__}"
             )
-        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
             _extract_ngff_metadata(attrs, level=0)
         )
         if node_type == "array":
@@ -6051,7 +6065,7 @@ def _inspect_zarr_store_metadata(
             raise ValueError(
                 f"{store_name}: Zarr v2 .zattrs must be a JSON object, got {type(attrs).__name__}"
             )
-        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
             _extract_ngff_metadata(attrs, level=0)
         )
         root_zarray = store.read_json(_join_store_path(prefix, ".zarray"))
@@ -6129,6 +6143,8 @@ def _inspect_zarr_store_metadata(
         "zarr_format": zarr_format,
         "size_bytes": size_bytes,
     }
+    if axis_units is not None:
+        result["voxel_units"] = _calibration_units(*axis_units)
     omero_meta = _extract_ngff_omero_metadata(attrs)
     if omero_meta and omero_meta.get("channels"):
         ch_colors = [
@@ -6158,6 +6174,8 @@ def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
             first_meta = _inspect_zarr_store_metadata(store, p.name, str(p), prefix=first["id"])
             for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
                 base[k] = first_meta[k]
+            if "voxel_units" in first_meta:
+                base["voxel_units"] = first_meta["voxel_units"]
         base["series_count"] = len(scenes)
         base["scenes"] = scenes
         return base
@@ -6179,6 +6197,8 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
                 first_meta = _inspect_zarr_store_metadata(store, store_name, url, prefix=scenes[0]["id"])
                 for k in ("shape", "dtype", "axes", "dims", "voxel_size", "unit", "time_unit", "channels", "pyramid_levels"):
                     base[k] = first_meta[k]
+                if "voxel_units" in first_meta:
+                    base["voxel_units"] = first_meta["voxel_units"]
             base["series_count"] = len(scenes)
             base["scenes"] = scenes
             return base
@@ -6186,7 +6206,7 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
 
     root = _open_external_zarr_root(url)
     attrs = dict(getattr(root, "attrs", {}) or {})
-    ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, _ = (
+    ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver, axis_units = (
         _extract_ngff_metadata(attrs, level=0)
     )
     arr_node = root[ds_path] if ds_path is not None else (root["0"] if hasattr(root, "__getitem__") and "0" in root else root)
@@ -6202,7 +6222,7 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
         if channel_names is not None
         else None
     )
-    return {
+    result: dict[str, Any] = {
         "path": url,
         "name": store_name,
         "format": "OME-ZARR" if (ome_ver or store_name.lower().endswith(".ome.zarr")) else "ZARR",
@@ -6219,6 +6239,9 @@ def _inspect_remote_zarr_metadata(url: str) -> dict[str, Any]:
         "zarr_format": 3 if isinstance(attrs.get("ome"), dict) else 2,
         "size_bytes": None,
     }
+    if axis_units is not None:
+        result["voxel_units"] = _calibration_units(*axis_units)
+    return result
 
 
 def _zarr_plate_scenes_from_store(store: _ZarrStore, store_name: str) -> list[dict[str, Any]]:
@@ -6310,6 +6333,7 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
         time_unit: str | None = None
         channels: list[str] | None = None
         channel_colors: list[str | None] | None = None
+        voxel_units: Mapping[str, str | None] | None = None
 
         if selections:
             selection = selections[0]
@@ -6328,10 +6352,15 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                 dtype = np.dtype(page.dtype).name
                 if px is None or py is None:
                     rx, ry, runit = opener.read_tiff_resolution(page)
+                    # Keep the first OME unit as the legacy summary. A size
+                    # taken from a TIFF tag retains that tag's own unit.
+                    unit = unit or runit
                     if px is None:
-                        px, unit = rx, unit or runit
+                        px, x_unit = rx, _normalize_unit(runit)
                     if py is None:
-                        py = ry
+                        py, y_unit = ry, _normalize_unit(runit)
+            if x_unit or y_unit or z_unit:
+                voxel_units = {"x": x_unit, "y": y_unit, "z": z_unit}
             pt = _parse_positive_float(attr.get("TimeIncrement"))
             t_unit_raw = attr.get("TimeIncrementUnit")
             if t_unit_raw:
@@ -6414,6 +6443,8 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                     unit = "inch"
                 elif res_u == 3:
                     unit = "cm"
+            if ij_props.get("yunit") or ij_props.get("zunit"):
+                voxel_units = _calibration_units(unit, ij_props.get("yunit"), ij_props.get("zunit"))
 
         if is_svs:
             fmt_name = "SVS"
@@ -6446,6 +6477,8 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             "series_count": max(1, len(scenes)),
             "scenes": scenes,
         }
+        if voxel_units is not None:
+            result["voxel_units"] = voxel_units
         if channel_colors is not None:
             result["channel_colors"] = channel_colors
         return result
@@ -6813,6 +6846,7 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
     pz: float | None = None
     pt: float | None = None
     unit: str | None = None
+    voxel_units = None
     time_unit: str | None = None
     axes: str | None = None
 
@@ -6856,6 +6890,10 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
                     ).ravel().tolist()
                 if len(u_arr) >= 1 and str(u_arr[0]):
                     unit = _normalize_unit(str(u_arr[0]))
+                if len(u_arr) >= 2:
+                    voxel_units = _calibration_units(
+                        unit, str(u_arr[1]), str(u_arr[2]) if len(u_arr) >= 3 else None,
+                    )
                 if len(u_arr) >= 4 and str(u_arr[3]):
                     time_unit = str(u_arr[3])
         fmt = "NPZ"
@@ -6863,7 +6901,7 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
     if axes is None:
         axes = {2: "YX", 3: "ZYX", 4: "ZCYX", 5: "TZCYX"}.get(len(shape))
     dims = _dims_from_shape_axes(shape, axes)
-    return {
+    result: dict[str, Any] = {
         "path": str(p),
         "name": p.name,
         "format": fmt,
@@ -6880,6 +6918,9 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
         "zarr_format": None,
         "size_bytes": _path_size_bytes(p),
     }
+    if voxel_units is not None:
+        result["voxel_units"] = voxel_units
+    return result
 
 
 def _inspect_nifti_metadata(p: pathlib.Path) -> dict[str, Any]:
@@ -7245,6 +7286,9 @@ def list_scenes(path: str | os.PathLike[str]) -> list[dict[str, Any]]:
 
 def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
+
+    When present, ``voxel_units`` gives the units of the individual X, Y and Z
+    values in ``voxel_size``. The legacy ``unit`` field summarizes spatial calibration.
 
     Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5, local and remote URLs), `.nd2`, `.czi`,
     `.lif`, PNG, JPEG, GIF, BMP, WebP, AVI, DICOM, FITS, NPY/NPZ, NIfTI-1 (.nii/.nii.gz),
