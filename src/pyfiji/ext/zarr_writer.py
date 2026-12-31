@@ -23,6 +23,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import shutil
 import stat
 import struct
@@ -1622,8 +1623,10 @@ def _validate_staged_store(
     """Check the staged store carries readable root metadata and every pyramid level."""
     if not store.is_dir():
         raise RuntimeError(f"Staged OME-Zarr store was not created: {store}")
+    root_doc = _read_zarr_marker(store / ("zarr.json" if zarr_fmt == 3 else ".zgroup"))
+    if root_doc is None or (zarr_fmt == 3 and root_doc["node_type"] != "group"):
+        raise RuntimeError(f"Invalid staged OME-Zarr group: {store}")
     if zarr_fmt == 3:
-        root_doc = json.loads((store / "zarr.json").read_text(encoding="utf-8"))
         ome = root_doc["attributes"]["ome"]
         datasets = ome["multiscales"][0]["datasets"]
     else:
@@ -1634,18 +1637,17 @@ def _validate_staged_store(
             f"Staged OME-Zarr metadata lists {len(datasets)} levels, expected {len(level_specs)}"
         )
     for lvl, _, _ in level_specs:
-        if external:
-            # External backends choose their own on-disk layout (directory or `<level>.<ext>`).
-            if not any(p.name == str(lvl) or p.name.startswith(f"{lvl}.") for p in store.iterdir()):
+        level_dir = store / str(lvl)
+        if external and not level_dir.is_dir():
+            # Some external backends store a level in a single `<level>.<ext>` file.
+            if not any(p.is_file() and (p.name == str(lvl) or p.name.startswith(f"{lvl}.")) for p in store.iterdir()):
                 raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
             continue
-        level_dir = store / str(lvl)
-        if zarr_fmt == 3:
-            array_doc = json.loads((level_dir / "zarr.json").read_text(encoding="utf-8"))
-            if array_doc.get("dimension_names") != list(axes_names):
-                raise RuntimeError(f"Staged level {lvl} has wrong dimension_names: {array_doc.get('dimension_names')!r}")
-        elif not (level_dir / ".zarray").is_file():
-            raise RuntimeError(f"Staged OME-Zarr store is missing level {lvl}: {store}")
+        array_doc = _read_zarr_marker(level_dir / ("zarr.json" if zarr_fmt == 3 else ".zarray"))
+        if array_doc is None or (zarr_fmt == 3 and array_doc["node_type"] != "array"):
+            raise RuntimeError(f"Invalid staged OME-Zarr array at level {lvl}: {store}")
+        if zarr_fmt == 3 and array_doc.get("dimension_names") != list(axes_names):
+            raise RuntimeError(f"Staged level {lvl} has wrong dimension_names: {array_doc.get('dimension_names')!r}")
 
 
 def _is_link(path: pathlib.Path) -> bool:
@@ -1665,42 +1667,112 @@ def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _valid_chunk_shape(chunks: Any, rank: int) -> bool:
+    return (
+        isinstance(chunks, list) and len(chunks) == rank
+        and all(type(n) is int and n > 0 for n in chunks)
+    )
+
+
+def _has_name(component: Any, key: str = "name") -> bool:
+    return isinstance(component, dict) and isinstance(component.get(key), str) and bool(component[key].strip())
+
+
+def _valid_v2_dtype(dtype: Any) -> bool:
+    def scalar(value: Any) -> bool:
+        if not isinstance(value, str) or not value.startswith(("<", ">", "|")):
+            return False
+        try:
+            np.dtype(value)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return True
+
+    if not isinstance(dtype, list):
+        return scalar(dtype)
+    names: set[str] = set()
+    for field in dtype:
+        if not isinstance(field, list) or len(field) != 2:
+            return False
+        name, value = field
+        if not isinstance(name, str) or name in names or not scalar(value):
+            return False
+        names.add(name)
+    return bool(names)
+
+
+def _valid_v2_array(doc: dict[str, Any], rank: int) -> bool:
+    if not _valid_chunk_shape(doc.get("chunks"), rank) or not _valid_v2_dtype(doc.get("dtype")):
+        return False
+    if doc.get("order") not in ("C", "F") or "compressor" not in doc or "filters" not in doc:
+        return False
+    if doc["compressor"] is not None and not _has_name(doc["compressor"], "id"):
+        return False
+    filters = doc["filters"]
+    return filters is None or (isinstance(filters, list) and all(_has_name(f, "id") for f in filters))
+
+
+_V3_CORE_TYPES = {
+    "bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64",
+    "float16", "float32", "float64", "complex64", "complex128",
+}
+
+
+def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
+    dtype = doc.get("data_type")
+    if isinstance(dtype, str):
+        if dtype not in _V3_CORE_TYPES and not re.fullmatch(r"r[1-9][0-9]*", dtype):
+            return False
+    elif not _has_name(dtype):
+        return False
+
+    grid = doc.get("chunk_grid")
+    if not isinstance(grid, dict) or not _has_name(grid) or not isinstance(grid.get("configuration"), dict):
+        return False
+    if grid["name"] == "regular" and not _valid_chunk_shape(grid["configuration"].get("chunk_shape"), rank):
+        return False
+    encoding = doc.get("chunk_key_encoding")
+    if not isinstance(encoding, dict) or not _has_name(encoding) or not isinstance(encoding.get("configuration", {}), dict):
+        return False
+    codecs = doc.get("codecs")
+    if not isinstance(codecs, list) or not codecs or not all(_has_name(codec) for codec in codecs):
+        return False
+    if "dimension_names" in doc:
+        names = doc["dimension_names"]
+        if not isinstance(names, list) or len(names) != rank:
+            return False
+        if any(name is not None and not isinstance(name, str) for name in names):
+            return False
+    return True
+
+
 def _read_zarr_marker(path: pathlib.Path) -> dict[str, Any] | None:
-    """Recognize a group or array by the schema for this particular marker."""
+    """Recognize only markers that can authorize replacement of an entire directory."""
     doc = _read_json_dict(path)
     if doc is None or type(doc.get("zarr_format")) is not int:
         return None
-    v3 = path.name == "zarr.json"
-    if v3:
-        if doc["zarr_format"] != 3 or doc.get("node_type") not in ("group", "array"):
+    if path.name == "zarr.json":
+        if doc["zarr_format"] != 3 or not isinstance(doc.get("attributes", {}), dict):
             return None
-        if "attributes" in doc and not isinstance(doc["attributes"], dict):
+        if doc.get("node_type") == "group":
+            if doc.keys() - {"zarr_format", "node_type", "attributes", "consolidated_metadata"}:
+                return None
+            consolidated = doc.get("consolidated_metadata")
+            return doc if consolidated is None or isinstance(consolidated, dict) else None
+        if doc.get("node_type") != "array":
             return None
-        group = doc["node_type"] == "group"
+        validate_array = _valid_v3_array
     else:
-        if path.name not in (".zgroup", ".zarray") or doc["zarr_format"] != 2 or "node_type" in doc:
+        if path.name == ".zgroup":
+            return doc if doc == {"zarr_format": 2} else None
+        if path.name != ".zarray" or doc["zarr_format"] != 2 or "node_type" in doc:
             return None
-        group = path.name == ".zgroup"
-    if group:
-        if any(key in doc for key in ("shape", "chunks", "dtype", "data_type", "chunk_grid")):
-            return None
-        return doc
+        validate_array = _valid_v2_array
 
     shape = doc.get("shape")
     if not isinstance(shape, list) or any(type(n) is not int or n < 0 for n in shape):
         return None
-    if v3:
-        dtype = doc.get("data_type")
-        if isinstance(dtype, dict):  # Named v3 extension with optional configuration.
-            dtype = dtype.get("name")
-    else:
-        chunks = doc.get("chunks")
-        if not isinstance(chunks, list) or len(chunks) != len(shape):
-            return None
-        if any(type(n) is not int or n <= 0 for n in chunks):
-            return None
-        dtype = doc.get("dtype")
-    return doc if isinstance(dtype, str) and dtype.strip() else None
+    return doc if "fill_value" in doc and validate_array(doc, len(shape)) else None
 
 
 def _zarr_markers(store: pathlib.Path) -> list[pathlib.Path]:
