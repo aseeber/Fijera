@@ -21,6 +21,7 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import itertools
+import json
 import math
 import os
 import pathlib
@@ -2126,18 +2127,18 @@ def split_channels(imp: ImagePlus) -> list[ImagePlus]:
             ]
         else:
             ch_slice_labels = None
-        out.append(
-            _build_single_channel_image(
-                imp,
-                ch_planes,
-                title=ch_title,
-                image_type=imp.image_type,
-                single_lut=ch_lut,
-                channel_label=ch_name if has_ome else None,
-                slice_labels=ch_slice_labels,
-                custom_lut=bool(imp.custom_luts) or (not ch_lut.is_default()),
-            )
+        channel = _build_single_channel_image(
+            imp,
+            ch_planes,
+            title=ch_title,
+            image_type=imp.image_type,
+            single_lut=ch_lut,
+            channel_label=ch_name if has_ome else None,
+            slice_labels=ch_slice_labels,
+            custom_lut=bool(imp.custom_luts) or (not ch_lut.is_default()),
         )
+        _slice_ome_metadata(channel, [c_idx], range(n_z), range(n_t))
+        out.append(channel)
     return out
 
 
@@ -2284,6 +2285,7 @@ def merge_channels(
     if first_src is not None:
         _clone_calibration(first_src, dst)
         _copy_non_channel_props(first_src, dst)
+    _merge_ome_metadata(source_imps, dst)
 
     dst = wrap_composite(dst, mode=cm_mode, channels=n_c)
     if n_c > 1 and (dst.n_slices > 1 or dst.n_frames > 1):
@@ -2419,6 +2421,94 @@ def _resolve_axis_indices(
     return indices, 1, None
 
 
+def _merge_ome_metadata(
+    source_imps: Sequence[ImagePlus | None],
+    dst: ImagePlus,
+) -> None:
+    """Combine per-channel `OME.Channels` and `OME.Planes` metadata across merged sources."""
+    for prop_getter in (lambda im: im.props, lambda im: im.get_properties()):
+        dst_props = prop_getter(dst)
+        if dst_props is None:
+            continue
+        dst_props.pop("OME.Channels", None)
+        dst_props.pop("OME.Planes", None)
+
+        merged_channels: list[dict[str, Any]] = []
+        any_channels = False
+        merged_planes: list[dict[str, Any]] = []
+        any_planes = False
+
+        for c_idx, src in enumerate(source_imps):
+            src_props = prop_getter(src) if src is not None else None
+            ch_entry: dict[str, Any] = {}
+            if src_props and isinstance(src_props.get("OME.Channels"), str):
+                try:
+                    recs = json.loads(src_props["OME.Channels"])
+                except (ValueError, RecursionError):
+                    recs = None
+                if isinstance(recs, list) and recs and isinstance(recs[0], dict):
+                    ch_entry = dict(recs[0])
+                    any_channels = True
+            merged_channels.append(ch_entry)
+
+            if src_props and isinstance(src_props.get("OME.Planes"), str):
+                try:
+                    precs = json.loads(src_props["OME.Planes"])
+                except (ValueError, RecursionError):
+                    precs = None
+                if isinstance(precs, list):
+                    for rec in precs:
+                        if isinstance(rec, dict):
+                            merged_planes.append({**rec, "TheC": c_idx})
+                            any_planes = True
+
+        if any_channels:
+            dst_props["OME.Channels"] = json.dumps(merged_channels, ensure_ascii=False)
+        if any_planes:
+            dst_props["OME.Planes"] = json.dumps(merged_planes, ensure_ascii=False)
+
+
+def _slice_ome_metadata(
+    dst: ImagePlus, c_idx: Sequence[int], z_idx: Sequence[int], t_idx: Sequence[int]
+) -> None:
+    """Reindex copied OME records, keeping repeated selections and sparse planes."""
+    for props in (dst.props, dst.get_properties()):
+        if not props:
+            continue
+        for key in ("OME.Channels", "OME.Planes"):
+            raw = props.pop(key, None)
+            if not isinstance(raw, str):
+                continue
+            try:
+                records = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            if not isinstance(records, list):
+                continue
+            if key == "OME.Channels":
+                # Keep placeholders so a missing entry cannot shift a fluorophore.
+                selected = [
+                    records[c] if c < len(records) and isinstance(records[c], dict) else {}
+                    for c in c_idx
+                ]
+            else:
+                by_position = {}
+                for record in records:
+                    if not isinstance(record, dict):
+                        continue
+                    position = tuple(record.get(axis, 0) for axis in ("TheT", "TheZ", "TheC"))
+                    if all(isinstance(v, int) and not isinstance(v, bool) for v in position):
+                        by_position[position] = record
+                selected = [
+                    {**by_position[source], "TheT": t, "TheZ": z, "TheC": c}
+                    for t, ti in enumerate(t_idx)
+                    for z, zi in enumerate(z_idx)
+                    for c, ci in enumerate(c_idx)
+                    if (source := (ti, zi, ci)) in by_position
+                ]
+            props[key] = json.dumps(selected, ensure_ascii=False)
+
+
 def slice_hyperstack(
     imp: ImagePlus,
     *,
@@ -2447,6 +2537,7 @@ def slice_hyperstack(
     dst = ImagePlus(imp.title, ArrayPlanes(sub), image_type=imp.image_type)
     _clone_calibration(imp, dst)
     _copy_non_channel_props(imp, dst)
+    _slice_ome_metadata(dst, c_idx, z_idx, t_idx)
 
     if z_step > 1:
         dst.calibration.pixel_depth = float(dst.calibration.pixel_depth) * z_step

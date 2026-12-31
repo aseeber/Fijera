@@ -1081,6 +1081,9 @@ def read_tiff_planes(source, silent_mode=False, slice_index=None):
             and n > 1
             and IJ.progress_listener is None
             and not IJ.escape_pressed()
+            # OME series can already be in logical TiffData order. The OME
+            # postprocessor needs physical IFDs, just like the virtual stack.
+            and not header.ome_xml
             and tf.series
             and len(tf.series) == 1
         ):
