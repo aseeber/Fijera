@@ -342,10 +342,15 @@ def test_release_check_rejects_skipping_required_wheels(tmp_path, pattern):
     )
 
 
-def test_release_check_rejects_skipping_wheel_tests_at_job_level(tmp_path):
+@pytest.mark.parametrize("env", [
+    'env:\n      CIBW_TEST_SKIP: "cp311-*"',
+    'env:\n        CIBW_TEST_SKIP: "cp311-*"',
+    "env: {OTHER: 'a, b # literal', CIBW_TEST_SKIP: 'cp311-*'} # comment",
+])
+def test_release_check_rejects_skipping_wheel_tests_at_job_level(tmp_path, env):
     _assert_job_rejected(
         tmp_path, "build-accel-wheels", "    steps:",
-        '    env:\n      CIBW_TEST_SKIP: "cp311-*"\n    steps:', "CIBW_TEST_SKIP cp311-*",
+        f"    {env}\n    steps:", "CIBW_TEST_SKIP cp311-*",
     )
 
 
@@ -371,6 +376,49 @@ def test_release_check_rejects_inherited_workflow_skip(tmp_path, key):
     text = re.sub(rf"(?m)^          {key}: .*\n", "", text)
     errors = _workflow_errors(tmp_path, f'env:\n  {key}: "cp311-*"\n' + text)
     assert any(f"build-accel-wheels: {key} cp311-* excludes required target" in e for e in errors), errors
+
+
+@pytest.mark.parametrize("env", [
+    'env: {"CIBW_TEST_SKIP": "cp311-*"}',
+    'env:\n    CIBW_TEST_SKIP: "cp311-*"',
+    'env:\n  # settings\n\n   OTHER: value\n   CIBW_TEST_SKIP: "cp311-*"',
+])
+def test_release_check_rejects_workflow_test_skip_across_yaml_styles(tmp_path, env):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    errors = _workflow_errors(tmp_path, env + "\n" + text)
+    assert any("build-accel-wheels: CIBW_TEST_SKIP cp311-* excludes required target" in e for e in errors), errors
+
+
+@pytest.mark.parametrize("env", [
+    '{"CIBW_SKIP": "cp{310,311}-*"}',
+    """{CIBW_TEST_SKIP: 'cp39-*', CIBW_SKIP: "cp{310,311}-*"}""",
+])
+def test_release_check_rejects_inline_step_skip(tmp_path, env):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    # Inherit valid build and test settings so only the inline skip can fail the gate.
+    text, count = re.subn(
+        r"(?m)^        env:\n          CIBW_BUILD: .*(?:\n          .*)*",
+        f"        env: {env}", text,
+    )
+    assert count == 1
+    defaults = 'env:\n  CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-*"\n  CIBW_TEST_COMMAND: pytest\n'
+    errors = _workflow_errors(tmp_path, defaults + text)
+    for abi in ("cp310", "cp311"):
+        assert any(f"build-accel-wheels: CIBW_SKIP {abi}-* excludes required target" in e for e in errors), errors
+    assert all("CIBW_SKIP" in error for error in errors), errors
+
+
+@pytest.mark.parametrize("strategy", [
+    "strategy:\n        fail-fast: false\n        matrix:\n            os: [ubuntu-latest, macos-latest, windows-latest]",
+    "strategy: {matrix: {os: [ubuntu-latest, macos-latest, windows-latest], exclude: []}, fail-fast: false}",
+])
+def test_release_check_accepts_nested_flow_and_indented_mappings(tmp_path, strategy):
+    text = RELEASE_WORKFLOW.read_text(encoding="utf-8")
+    original = "strategy:\n      fail-fast: false\n      matrix:\n        os: [ubuntu-latest, macos-latest, windows-latest]"
+    permissions = "      contents: read\n      actions: read"
+    assert original in text and permissions in text
+    text = text.replace(original, strategy).replace(permissions, "        contents: read\n        actions: read")
+    assert _workflow_errors(tmp_path, text) == []
 
 
 def test_release_check_uses_most_specific_wheel_env(tmp_path):

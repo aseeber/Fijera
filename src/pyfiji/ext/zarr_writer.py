@@ -1725,16 +1725,20 @@ def _valid_numeric_fill_value(value: Any, dtype: np.dtype, *, allow_hex: bool) -
 def _valid_v2_fill_value(fill_value: Any, dtype_spec: Any) -> bool:
     if fill_value is None:
         return True
-    # Structured fields and fixed-width byte strings store the fill as base64.
-    dtype = None if isinstance(dtype_spec, list) else np.dtype(dtype_spec)
-    if dtype is None or dtype.kind in "SV":
+    # NumPy expects tuples for the validated field pairs in a structured dtype.
+    if isinstance(dtype_spec, list):
+        dtype_spec = [tuple(field) for field in dtype_spec]
+    try:
+        dtype = np.dtype(dtype_spec)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if dtype.kind in "SV":
         if not isinstance(fill_value, str):
             return False
         try:
-            base64.b64decode(fill_value, validate=True)
+            return len(base64.b64decode(fill_value, validate=True)) == dtype.itemsize
         except ValueError:
             return False
-        return True
     if dtype.kind == "U":
         return isinstance(fill_value, str)
     return _valid_numeric_fill_value(fill_value, dtype, allow_hex=False)
@@ -1775,13 +1779,54 @@ def _valid_v3_fill_value(fill_value: Any, data_type: Any) -> bool:
     )
 
 
-def _valid_v3_codec(codec: Any) -> bool:
+def _valid_v3_component(component: Any) -> bool:
     """Validate the named configuration shared by codecs, grids and key encodings."""
     return (
-        _has_name(codec)
-        and codec.keys() <= {"name", "configuration"}
-        and isinstance(codec.get("configuration", {}), dict)
+        _has_name(component)
+        and component.keys() <= {"name", "configuration"}
+        and isinstance(component.get("configuration", {}), dict)
     )
+
+
+def _valid_v3_codecs(codecs: Any, rank: int, depth: int = 0) -> bool:
+    return (
+        isinstance(codecs, list) and bool(codecs)
+        and all(_valid_v3_codec(codec, rank, depth) for codec in codecs)
+    )
+
+
+def _valid_v3_codec(codec: Any, rank: int, depth: int) -> bool:
+    """Bound nested shard validation before using metadata to authorize an overwrite."""
+    if depth > 8 or not _valid_v3_component(codec):
+        return False
+    name = codec["name"]
+    cfg = codec.get("configuration", {})
+    if name == "bytes":
+        return cfg.keys() <= {"endian"} and cfg.get("endian", "little") in ("little", "big")
+    if name == "sharding_indexed":
+        # The shard index adds a final axis for the offset and length of each chunk.
+        return (
+            _valid_chunk_shape(cfg.get("chunk_shape"), rank)
+            and cfg.get("index_location", "end") in ("start", "end")
+            and _valid_v3_codecs(cfg.get("codecs"), rank, depth + 1)
+            and _valid_v3_codecs(cfg.get("index_codecs"), rank + 1, depth + 1)
+        )
+    if name == "transpose" and "order" in cfg:
+        order = cfg["order"]
+        return order in ("C", "F") or (
+            isinstance(order, list) and len(order) == rank
+            and all(type(axis) is int for axis in order)
+            and sorted(order) == list(range(rank))
+        )
+    if name in ("gzip", "zstd"):
+        return "level" not in cfg or type(cfg["level"]) is int
+    if name == "blosc":
+        return (
+            ("cname" not in cfg or isinstance(cfg["cname"], str))
+            and ("clevel" not in cfg or type(cfg["clevel"]) is int)
+            and ("shuffle" not in cfg or cfg["shuffle"] in ("noshuffle", "shuffle", "bitshuffle"))
+        )
+    return True
 
 
 def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
@@ -1789,14 +1834,13 @@ def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
         return False
 
     grid = doc.get("chunk_grid", {})
-    if not _valid_v3_codec(grid) or not _valid_v3_codec(doc.get("chunk_key_encoding")):
+    if not _valid_v3_component(grid) or not _valid_v3_component(doc.get("chunk_key_encoding")):
         return False
     if grid["name"] == "regular" and not _valid_chunk_shape(
         grid.get("configuration", {}).get("chunk_shape"), rank
     ):
         return False
-    codecs = doc.get("codecs")
-    if not isinstance(codecs, list) or not codecs or not all(_valid_v3_codec(codec) for codec in codecs):
+    if not _valid_v3_codecs(doc.get("codecs"), rank):
         return False
     if "dimension_names" in doc:
         names = doc["dimension_names"]

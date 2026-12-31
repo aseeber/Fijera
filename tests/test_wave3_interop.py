@@ -1124,6 +1124,35 @@ def test_napari_invalid_tiff_labels_preserve_existing_image(tmp_path, labels, me
     assert list(tmp_path.iterdir()) == [path]
 
 
+def test_napari_empty_second_image_preserves_both_tiffs(tmp_path):
+    for name, value in (("A", 17), ("B", 42)):
+        tifffile.imwrite(
+            tmp_path / f"probe_{name}.ome.tif", np.full((4, 5), value, dtype=np.uint8),
+            ome=True, photometric="minisblack",
+        )
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    with pytest.raises(ValueError):
+        napari_npe2.write_multiple(tmp_path / "probe.ome.tif", [
+            (np.zeros((4, 5), dtype=np.uint8), {"name": "A"}, "image"),
+            (np.zeros((0, 3), dtype=np.uint8), {"name": "B"}, "image"),
+        ])
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("extension", [".ome.tif", ".ome.zarr"])
+def test_napari_empty_image_creates_no_outputs(tmp_path, extension):
+    path = tmp_path / f"probe{extension}"
+    empty = np.zeros((2, 3, 0), dtype=np.uint8)
+    with pytest.raises(ValueError, match="nonempty"):
+        napari_npe2.write_single_image(path, empty, {})
+    with pytest.raises(ValueError, match="nonempty"):
+        napari_npe2.write_multiple(path, [
+            (np.zeros((4, 5), dtype=np.uint8), {"name": "A"}, "image"),
+            (empty, {"name": "B"}, "image"),
+        ])
+    assert not list(tmp_path.iterdir())
+
+
 @pytest.mark.parametrize("extension", [".ome.tif", ".ome.zarr"])
 @pytest.mark.parametrize("invalid", [np.zeros((2, 3), dtype=np.float32), np.zeros(3, dtype=np.uint8)])
 def test_napari_invalid_last_layer_creates_no_outputs(tmp_path, extension, invalid):
