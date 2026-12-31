@@ -189,6 +189,124 @@ def test_save_nifti_normalizes_mixed_units(tmp_path: pathlib.Path) -> None:
     cal = reopened.get_local_calibration()
     assert (cal.pixel_width, cal.pixel_height, cal.pixel_depth) == pytest.approx((0.5, 0.5, 1.0), rel=1e-5)
 
+    # 2D multi-channel (CYX -> 5D NIfTI) with z_unit='pixel' must not raise on inactive Z.
+    cyx = api.from_numpy(np.zeros((2, 8, 8), dtype=np.uint8), axes="CYX", title="cyx_2d")
+    ccal = cyx.get_local_calibration()
+    ccal.pixel_width = 0.5
+    ccal.pixel_height = 500.0
+    ccal.set_unit("µm")
+    ccal.set_y_unit("nm")
+    ccal.set_z_unit("pixel")
+    ccal.pixel_depth = -2.0  # negative spacing clamped to positive
+    out_cyx = writers.save_nifti(cyx, tmp_path / "cyx.nii")
+    reopened_cyx = readers.open_nifti(out_cyx)
+    rcal = reopened_cyx.get_local_calibration()
+    assert (rcal.pixel_width, rcal.pixel_height) == pytest.approx((0.5, 0.5), rel=1e-5)
+    assert rcal.pixel_depth >= 0.0
+
+    # Inch / picometer unit codes scale into mm / µm respectively (not unknown unit 0).
+    inch_imp = api.from_numpy(np.zeros((4, 8, 8), dtype=np.uint8), axes="ZYX", title="inch_3d")
+    ical = inch_imp.get_local_calibration()
+    ical.pixel_width = 1.0
+    ical.pixel_height = 25.4
+    ical.pixel_depth = 2.54
+    ical.set_unit("inch")
+    ical.set_y_unit("mm")
+    ical.set_z_unit("cm")
+    reopened_in = readers.open_nifti(writers.save_nifti(inch_imp, tmp_path / "inch.nii"))
+    in_cal = reopened_in.get_local_calibration()
+    assert in_cal.get_x_unit() == "mm"
+    assert (in_cal.pixel_width, in_cal.pixel_height, in_cal.pixel_depth) == pytest.approx(
+        (25.4, 25.4, 25.4), rel=1e-5
+    )
+
+
+def test_kymograph_space_time_axes_and_explicit_overrides() -> None:
+    tl = api.from_numpy(np.ones((4, 8, 8), dtype=np.uint8), axes="TYX", title="tl")
+    api.set_calibration(tl, pixel_width=0.5, pixel_height=0.5, unit="um", frame_interval=0.2, time_unit="sec")
+    kymo = api.build_kymograph(tl, [(0, 0), (0, 6)])
+
+    # api.get_calibration falls back cleanly on space x time axes (no crash).
+    gcal = api.get_calibration(kymo)
+    assert len(gcal) == 9
+    assert gcal["unit"] == "µm"
+    assert gcal["pixel_width"] == pytest.approx(0.5)
+    assert gcal["pixel_height"] == pytest.approx(0.2)
+
+    # _MacroRuntime get_pixel_size / get_voxel_size matches kymograph fallback (corpus #229).
+    WindowManager.set_current_image(kymo)
+    try:
+        rt = scripting._MacroRuntime()
+        unit, pw, ph, _pd = rt.get_pixel_size()
+        assert unit == "µm"
+        assert (pw, ph) == pytest.approx((0.5, 0.2))
+        vx_w, vx_h, _vx_d, vx_u = rt.get_voxel_size()
+        assert vx_u == "µm"
+        assert (vx_w, vx_h) == pytest.approx((0.5, 0.2))
+    finally:
+        WindowManager.remove_image(kymo)
+
+    # Explicit pixel_size / spacing overrides must bypass incompatible ImagePlus.calibration.
+    rows = segmentation.measure_rois(kymo, [Roi(0, 0, 2, 2)], pixel_size=(1.0, 1.0), unit="px")
+    assert rows[0]["area"] == pytest.approx(4.0)
+    _, _, sp_sc, _ = single_cell._resolve_multichannel_planes(
+        kymo, (kymo.height, kymo.width), channels=None, channel_names=None, spacing=(1.0, 1.0)
+    )
+    assert sp_sc == pytest.approx((1.0, 1.0))
+
+
+def test_optics_resolve_bead_spacing_all_units_and_incompatible_z() -> None:
+    imp = api.from_numpy(np.zeros((5, 8, 8), dtype=np.uint8), axes="ZYX", title="beads")
+    cal = imp.get_local_calibration()
+    cal.pixel_width = 0.1
+    cal.pixel_height = 100.0
+    cal.pixel_depth = 500.0
+    cal.set_unit("um")
+    cal.set_y_unit("NM")
+    cal.set_z_unit("A")  # 500 Å = 0.05 µm
+    ox, oy, oz, unit = optics._resolve_bead_spacing(imp, 3, None, None)
+    assert (ox, oy, oz) == pytest.approx((0.1, 0.1, 0.05))
+    assert unit == "µm"
+
+    # Non-finite spacing falls back cleanly instead of passing +inf as µm.
+    cal.pixel_width = float("inf")
+    assert optics._resolve_bead_spacing(imp, 3, None, None)[3] == "pixel"
+
+    # Incompatible Z unit on 3D stack must refuse rather than claiming pixels are µm.
+    cal.pixel_width = 0.1
+    cal.pixel_depth = 2.0
+    cal.set_z_unit("pixel")
+    with pytest.raises(ValueError, match="Incompatible spatial units"):
+        optics._resolve_bead_spacing(imp, 3, None, None)
+    # On 2D, inactive z_unit does not fail.
+    ox2, oy2, oz2, unit2 = optics._resolve_bead_spacing(imp, 2, None, None)
+    assert (ox2, oy2, oz2) == pytest.approx((0.1, 0.1, 0.1))
+    assert unit2 == "µm"
+
+
+def test_ome_zarr_unit_alias_roundtrip_pm_km_inch_px(tmp_path: pathlib.Path) -> None:
+    imp = api.from_numpy(np.zeros((8, 8), dtype=np.uint8), title="pm_mix")
+    cal = imp.get_local_calibration()
+    cal.pixel_width = 0.5
+    cal.set_unit("um")
+    cal.pixel_height = 500_000.0
+    cal.set_y_unit("pm")
+    zp = tmp_path / "pm.ome.zarr"
+    zarr_writer.save_ome_zarr(imp, zp)
+    reopened = api.open_image(zp)
+    gcal = api.get_calibration(reopened)
+    assert gcal["unit"] == "µm"
+    assert (gcal["pixel_width"], gcal["pixel_height"]) == pytest.approx((0.5, 0.5))
+
+    # Case-insensitive and plural/abbrev aliases normalize consistently.
+    assert readers._normalize_unit("NM") == "nm"
+    assert readers._normalize_unit("MM") == "mm"
+    assert readers._normalize_unit("INCH") == "inch"
+    assert readers._normalize_unit("inches") == "inch"
+    assert readers._normalize_unit("px") == "pixel"
+    assert readers._normalize_unit("kilometer") == "km"
+    assert readers._normalize_unit("picometer") == "pm"
+
 
 def test_incompatible_mixed_units_refused_in_layer_b_and_layer_a_keeps_ij1_parity() -> None:
     imp = _mixed_unit_imp3d()
@@ -222,14 +340,29 @@ def test_cleanroom_text_reader_tokens_and_edge_cases() -> None:
     assert not hasattr(text_reader, "_NEED_CHAR")
     assert not hasattr(text_reader, "_SKIP_LF")
 
+    # Exhaustive 0..256 code-point partition matching TextReader.java:102-109.
+    for code in range(257):
+        ch = chr(code)
+        toks = list(text_reader.tokens(ch))
+        if ch in ("\r", "\n"):
+            assert toks == [(text_reader.TT_EOL, None)], f"code {code}"
+        elif code == 43 or (45 <= code <= 127) or code >= 256:
+            assert toks == [(text_reader.TT_WORD, ch)], f"code {code}"
+        else:
+            assert toks == [], f"code {code}"
+
 
 def test_colocalization_inf_emits_no_runtime_warning() -> None:
-    x = np.array([[0.0, 1.0, np.inf]], dtype=np.float64)
-    y = np.array([[0.0, 2.0, 3.0]], dtype=np.float64)
+    x = np.array([[0.0, 1.0, np.inf], [1.0, 2.0, 3.0]], dtype=np.float64)
+    y = np.array([[0.0, 2.0, 3.0], [2.0, 4.0, 6.0]], dtype=np.float64)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         r = colocalization.pearson_r(x, y)
+        costes = colocalization.costes_threshold(x, y)
+        full = colocalization.colocalize(x, y, costes_randomizations=0)
     assert r == 0.0
+    assert costes is not None
+    assert full is not None
     assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
 
 
@@ -248,10 +381,40 @@ def test_zarr_v3_stricter_codec_and_key_encoding_validation(tmp_path: pathlib.Pa
             '"chunk_key_encoding":{"name":"default"},'
             '"codecs":[{"name":"bytes"},{"name":"gzip","configuration":{"level":99}}],"fill_value":0}'
         ),
-        "bad_separator": (
+        "zstd_too_low": (
+            '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
+            '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
+            '"chunk_key_encoding":{"name":"default"},'
+            '"codecs":[{"name":"bytes"},{"name":"zstd","configuration":{"level":-131073}}],"fill_value":0}'
+        ),
+        "zstd_too_high": (
+            '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
+            '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
+            '"chunk_key_encoding":{"name":"default"},'
+            '"codecs":[{"name":"bytes"},{"name":"zstd","configuration":{"level":23}}],"fill_value":0}'
+        ),
+        "zstd_bool_level": (
+            '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
+            '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
+            '"chunk_key_encoding":{"name":"default"},'
+            '"codecs":[{"name":"bytes"},{"name":"zstd","configuration":{"level":true}}],"fill_value":0}'
+        ),
+        "bad_separator_default": (
             '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
             '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
             '"chunk_key_encoding":{"name":"default","configuration":{"separator":"banana"}},'
+            '"codecs":[{"name":"bytes"}],"fill_value":0}'
+        ),
+        "bad_separator_v2": (
+            '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
+            '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
+            '"chunk_key_encoding":{"name":"v2","configuration":{"separator":":"}},'
+            '"codecs":[{"name":"bytes"}],"fill_value":0}'
+        ),
+        "extra_key_encoding_field": (
+            '{"zarr_format":3,"node_type":"array","shape":[4],"data_type":"uint8",'
+            '"chunk_grid":{"name":"regular","configuration":{"chunk_shape":[4]}},'
+            '"chunk_key_encoding":{"name":"default","configuration":{"separator":"/","extra":1}},'
             '"codecs":[{"name":"bytes"}],"fill_value":0}'
         ),
     }
@@ -264,26 +427,44 @@ def test_zarr_v3_stricter_codec_and_key_encoding_validation(tmp_path: pathlib.Pa
             zarr_writer.save_ome_zarr(imp, d, overwrite=True)
         assert (d / "notes.txt").read_text(encoding="utf-8") == "keep"
 
+    # Boundary valid zstd levels (-131072 and 22) pass _valid_v3_codecs.
+    assert zarr_writer._valid_v3_codecs(
+        [{"name": "bytes"}, {"name": "zstd", "configuration": {"level": -131072}}], 1
+    )
+    assert zarr_writer._valid_v3_codecs(
+        [{"name": "bytes"}, {"name": "zstd", "configuration": {"level": 22}}], 1
+    )
+
 
 def test_format_inspect_text_strips_blank_resunit_none_marker(tmp_path: pathlib.Path) -> None:
-    p = tmp_path / "none_unit.tif"
+    p = tmp_path / "none_unit.ome.tif"
+    ome_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0" Name="none_unit">'
+        '<Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint8" '
+        'SizeX="4" SizeY="4" SizeZ="1" SizeC="1" SizeT="1">'
+        "<TiffData/>"
+        "</Pixels></Image></OME>"
+    )
     tifffile.imwrite(
         p,
         np.zeros((4, 4), dtype=np.uint8),
+        description=ome_xml,
         resolution=(1.0, 1.0),
         resolutionunit=tifffile.RESUNIT.NONE,
     )
-    meta = {
-        "path": str(p),
-        "format": "TIFF",
-        "shape": [4, 4],
-        "axes": "YX",
-        "dtype": "uint8",
-        "dims": {"x": 4, "y": 4, "z": 1, "c": 1, "t": 1},
-        "voxel_size": {"x": 1.0, "y": 1.0},
-        "voxel_units": {"x": " ", "y": " "},
-        "unit": " ",
-    }
+    meta = readers.inspect_metadata(p)
     text = cli_main.format_inspect_text(meta)
-    assert "(unit: -)" in text
     assert "(unit:  )" not in text
+    assert "(unit: -)" in text
+
+    # display.render_image_html also avoids blank whitespace-only unit badges.
+    blank_imp = api.from_numpy(np.zeros((4, 4), dtype=np.uint8), title="blank_u")
+    bcal = blank_imp.get_local_calibration()
+    bcal.pixel_width = 2.0
+    bcal.pixel_height = 2.0
+    bcal.set_unit(" ")
+    html_out = display.render_image_html(blank_imp)
+    assert "2&times;2 px/px" in html_out
+    assert "  /px" not in html_out

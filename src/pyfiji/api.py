@@ -1415,9 +1415,15 @@ def get_calibration(imp: ImagePlus) -> dict[str, Any]:
             pd = float(cal.pixel_depth)
             unit = str(cal.unit or "pixel")
         else:
-            (pd, ph, pw), unit = _volumes._spatial_calibration(
-                cal, z_active=_volumes._has_spatial_z(imp)
-            )
+            try:
+                (pd, ph, pw), unit = _volumes._spatial_calibration(
+                    cal, z_active=_volumes._has_spatial_z(imp)
+                )
+            except ValueError:
+                pw = float(cal.pixel_width)
+                ph = float(cal.pixel_height)
+                pd = float(cal.pixel_depth)
+                unit = str(cal.unit or "pixel")
 
     axes, scale = _axes_and_scale(imp, pw, ph, pd, fi)
     return {

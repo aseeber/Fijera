@@ -23,6 +23,8 @@ PY_TYPED_MARKERS = (
 
 EXPECTED_SDIST_EXCLUDES = {
     "docs/wayfinder/**/*.png",
+    "docs/agents",
+    "prototypes",
     "packages",
     "paper",
     "scripts",
@@ -88,7 +90,8 @@ def _load_sdist_verifier():
 
 def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path) -> None:
     excluded = [
-        "packages/fijera-accel/pyproject.toml", "website/index.html",
+        "packages/fijera-accel/pyproject.toml", "prototypes/spike.py",
+        "docs/agents/handover.md", "website/index.html",
         ".scratch/run.txt", ".codex/config.toml", "AGENTS.md", "hel1.tif",
         "plugins/smFRETAnalyzer-2.0.jar", "tests/test_website_staging.py",
     ]
@@ -158,12 +161,10 @@ def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
     excludes = set(data["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"])
     assert {"prototypes", "docs/agents", "website", "packages"} <= excludes
 
-    accel_text = (REPO_ROOT / "packages" / "fijera-accel" / "pyproject.toml").read_text(
-        encoding="utf-8"
+    accel_data = tomllib.loads(
+        (REPO_ROOT / "packages" / "fijera-accel" / "pyproject.toml").read_text(encoding="utf-8")
     )
-    assert "[project.urls]" in accel_text
-    assert 'Homepage = "https://github.com/aseeber/Fijera"' in accel_text
-    assert 'Documentation = "https://aseeber.github.io/Fijera/"' in accel_text
+    assert accel_data["project"]["urls"] == data["project"]["urls"]
 
     accel_readme = (REPO_ROOT / "packages" / "fijera-accel" / "README.md").read_text(
         encoding="utf-8"
@@ -182,4 +183,7 @@ def test_accel_urls_sdist_excludes_conda_licenses_and_notice_links() -> None:
     release_yml = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(
         encoding="utf-8"
     )
-    assert "skip-existing: true" in release_yml
+    accel_job = release_yml.split("  publish-pypi-accel:", 1)[1]
+    core_job = release_yml.split("  publish-pypi:", 1)[1].split("  publish-pypi-accel:", 1)[0]
+    assert "skip-existing: true" in accel_job
+    assert "skip-existing: true" not in core_job

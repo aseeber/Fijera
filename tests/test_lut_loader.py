@@ -737,7 +737,7 @@ def test_the_size_gates_partition_the_file_length(tmp_path, length, arm):
         # **This branch asserted a raise until #331 built the arm**, and what it asserts now
         # is that the band's *outcome* has become `no-arm`'s while its *path* has not: 1000
         # NUL bytes enter `openTextLut`, and NUL is a whitespace character under
-        # `TextReader`'s syntax table (`text_reader._syntax_table`, `TextReader.java:105`),
+        # `TextReader`'s character rules (`text_reader.tokens` / `_TOKEN_RE`, `TextReader.java:105`),
         # so the walk finds no word at all, `width*lines==0` returns null (`:61-62`) and
         # `openTextLut` answers 0 (`:399-400`). Two arms declined instead of one and the log
         # line is the same one.

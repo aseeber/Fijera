@@ -253,7 +253,7 @@ def _validate_3d_array(volume: Any) -> np.ndarray:
 
 _LENGTH_IN_PM = {
     "pm": 1, "Å": 100, "nm": 1_000, "µm": 1_000_000,
-    "mm": 10**9, "cm": 10**10, "m": 10**12,
+    "mm": 10**9, "cm": 10**10, "m": 10**12, "km": 10**15,
     "in": 25_400_000_000, "inch": 25_400_000_000,
 }
 _Z_SLICE_PROPERTY = "PyFiji.ZSlice"

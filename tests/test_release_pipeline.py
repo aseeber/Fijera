@@ -320,6 +320,15 @@ def test_release_check_requires_correct_pypi_packages_dir(tmp_path, job, origina
     _assert_job_rejected(tmp_path, job, original, replacement, "packages-dir")
 
 
+@pytest.mark.parametrize(("job", "original", "replacement"), [
+    ("publish-pypi-accel", "          skip-existing: true\n", ""),
+    ("publish-pypi", "uses: pypa/gh-action-pypi-publish@",
+     "with:\n          packages-dir: dist/\n          skip-existing: true\n        uses: pypa/gh-action-pypi-publish@"),
+])
+def test_release_check_enforces_pypi_skip_existing_policy(tmp_path, job, original, replacement):
+    _assert_job_rejected(tmp_path, job, original, replacement, "skip-existing")
+
+
 @pytest.mark.parametrize("replacement", [
     "", 'CIBW_TEST_COMMAND: ""', "CIBW_TEST_COMMAND: echo pytest",
     "CIBW_TEST_COMMAND: python -m pip install pytest",

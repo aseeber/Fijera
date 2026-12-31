@@ -402,9 +402,9 @@ def render_image_html(
         cal = target.calibration
         cal_badge = ""
         if cal is not None and (cal.scaled() or (target.n_frames > 1 and cal.frame_interval > 0)):
-            x_unit = cal.get_x_unit() or "px"
-            y_unit = cal.get_y_unit() or x_unit
-            z_unit = cal.get_z_unit() or x_unit
+            x_unit = (cal.get_x_unit() or "").strip() or "px"
+            y_unit = (cal.get_y_unit() or "").strip() or x_unit
+            z_unit = (cal.get_z_unit() or "").strip() or x_unit
             if y_unit == x_unit:
                 parts = [f"{cal.pixel_width:g}&times;{cal.pixel_height:g} {html.escape(x_unit, quote=True)}/px"]
             else:

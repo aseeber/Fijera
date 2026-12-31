@@ -521,7 +521,8 @@ def verify_sdist(sdist_path: pathlib.Path) -> list[str]:
                 elif member.isfile() and relative[:-1] == ("licenses",):
                     notices.add(path.name)
                 if (
-                    (relative and relative[0] in {"packages", "website"})
+                    (relative and relative[0] in {"packages", "prototypes", "website"})
+                    or relative[:2] == ("docs", "agents")
                     or path.parts[-2:] == ("tests", "test_website_staging.py")
                     or {".scratch", ".codex"}.intersection(path.parts)
                     or path.name in {"AGENTS.md", "hel1.tif"}

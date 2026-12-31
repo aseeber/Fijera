@@ -2249,9 +2249,17 @@ class _MacroRuntime:
                 float(cal.pixel_height),
                 float(cal.pixel_depth),
             )
-        (pd, ph, pw), unit = _volumes._spatial_calibration(
-            cal, z_active=_volumes._has_spatial_z(imp)
-        )
+        try:
+            (pd, ph, pw), unit = _volumes._spatial_calibration(
+                cal, z_active=_volumes._has_spatial_z(imp)
+            )
+        except ValueError:
+            return (
+                str(cal.get_unit() or "pixel"),
+                float(cal.pixel_width),
+                float(cal.pixel_height),
+                float(cal.pixel_depth),
+            )
         return (unit, pw, ph, pd)
 
     def get_voxel_size(self) -> tuple[float, float, float, str]:

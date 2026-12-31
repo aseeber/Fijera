@@ -1172,18 +1172,27 @@ def _nifti_unit_codes(cal_info: dict[str, Any] | None) -> tuple[int, float, int]
     spatial_scale = 1.0
     if cal_info["has_spatial"]:
         u = cal_info["unit"].strip().lower()
-        if u in ("m", "meter", "meters", "metre", "metres"):
+        if u in ("km", "kilometer", "kilometers", "kilometre", "kilometres"):
+            spatial_code, spatial_scale = 1, 1000.0
+        elif u in ("m", "meter", "meters", "metre", "metres"):
             spatial_code, spatial_scale = 1, 1.0
-        elif u in ("mm", "millimeter", "millimeters"):
+        elif u in ("mm", "millimeter", "millimeters", "millimetre", "millimetres"):
             spatial_code, spatial_scale = 2, 1.0
-        elif u in ("cm", "centimeter", "centimeters"):
+        elif u in ("cm", "centimeter", "centimeters", "centimetre", "centimetres"):
             spatial_code, spatial_scale = 2, 10.0
-        elif u in ("µm", "\u03bcm", "um", "micron", "microns", "micrometer", "micrometers"):
+        elif u in ("in", "inch", "inches"):
+            spatial_code, spatial_scale = 2, 25.4
+        elif u in (
+            "µm", "\u03bcm", "um", "micron", "microns",
+            "micrometer", "micrometers", "micrometre", "micrometres",
+        ):
             spatial_code, spatial_scale = 3, 1.0
-        elif u in ("nm", "nanometer", "nanometers"):
+        elif u in ("nm", "nanometer", "nanometers", "nanometre", "nanometres"):
             spatial_code, spatial_scale = 3, 1e-3
         elif u in ("å", "\u212b", "a", "angstrom", "angstroms"):
             spatial_code, spatial_scale = 3, 1e-4
+        elif u in ("pm", "picometer", "picometers", "picometre", "picometres"):
+            spatial_code, spatial_scale = 3, 1e-6
 
     temporal_code = 0
     if cal_info["has_temporal"]:
@@ -1243,9 +1252,12 @@ def save_nifti(
             if isinstance(imp_or_arr, ImagePlus) and imp_or_arr.calibration is not None:
                 from pyfiji.ext import volumes as _volumes
 
-                (pd, ph, pw), _ = _volumes._spatial_calibration(
-                    imp_or_arr.calibration, z_active=(arr.ndim >= 3)
+                (raw_pd, raw_ph, raw_pw), _ = _volumes._spatial_calibration(
+                    imp_or_arr.calibration, z_active=_volumes._has_spatial_z(imp_or_arr)
                 )
+                pw = raw_pw if (math.isfinite(raw_pw) and raw_pw > 0.0) else 1.0
+                ph = raw_ph if (math.isfinite(raw_ph) and raw_ph > 0.0) else 1.0
+                pd = raw_pd if (math.isfinite(raw_pd) and raw_pd > 0.0) else 1.0
             pixdim[1] = pw * spatial_scale
             pixdim[2] = ph * spatial_scale
             pixdim[3] = pd * spatial_scale if arr.ndim >= 3 else 0.0

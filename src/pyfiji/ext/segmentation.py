@@ -2474,7 +2474,7 @@ def _resolve_measure_planes(
         t = _validate_index(frame_t, n_t, "frame_t")
 
         cal = image.calibration
-        if cal is not None:
+        if cal is not None and pixel_size is None:
             from pyfiji.ext import volumes as _volumes
 
             (_, raw_py, raw_px), norm_unit = _volumes._spatial_calibration(cal, z_active=False)
@@ -2485,7 +2485,7 @@ def _resolve_measure_planes(
         else:
             auto_px = 1.0
             auto_py = 1.0
-            auto_unit = "pixel"
+            auto_unit = str(cal.unit) if (cal is not None and cal.unit) else "pixel"
 
         if image.image_type == COLOR_RGB and n_c == 1:
             packed = np.asarray(image.planes.plane(t, z, 0), dtype=np.uint32)

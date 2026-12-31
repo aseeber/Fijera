@@ -204,8 +204,7 @@ def read(text, size):
     shape and not in output: with `eolIsSignificant` false a line ending is consumed by the
     whitespace loop and produces no token, and here it produces one that this loop drops
     before `i` moves. Every `TT_WORD` and its order is identical either way. Written this way
-    because a second copy of the syntax table is exactly what `_syntax_table`'s docstring
-    says drifts.
+    because a second copy of the character rules would drift from `tokens` / `_TOKEN_RE`.
 
     `Tools.parseDouble(tok.sval, Double.NaN)` (`:158`) is `results_table.parse_double`, ij1's
     own; an unparseable token is `NaN` and not an error, which is what lets the header-row

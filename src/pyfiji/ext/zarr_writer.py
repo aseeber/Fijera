@@ -1848,6 +1848,8 @@ def _valid_v3_array(doc: dict[str, Any], rank: int) -> bool:
         return False
     if key_encoding["name"] in ("default", "v2"):
         enc_cfg = key_encoding.get("configuration", {})
+        if not (enc_cfg.keys() <= {"separator"}):
+            return False
         if "separator" in enc_cfg and enc_cfg["separator"] not in (".", "/"):
             return False
     if grid["name"] == "regular" and not _valid_chunk_shape(

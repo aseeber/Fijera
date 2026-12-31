@@ -809,12 +809,16 @@ def _release_job_errors(name: str, block: str, *, workflow_env: dict[str, str]) 
         publisher = require_action("pypa/gh-action-pypi-publish")
         if publisher is not None:
             # Only assume the action's default when there is no input block.
-            directory = "dist/"
-            if "with" in publisher:
-                directory = _workflow_fields(publisher["with"]).get("packages-dir", "")
+            fields = _workflow_fields(publisher["with"]) if "with" in publisher else {}
+            directory = fields.get("packages-dir", "dist/" if "with" not in publisher else "")
             expected = "dist/" if name == "publish-pypi" else "dist-accel/"
             if directory != expected:
                 errors.append(f"expected PyPI publish packages-dir: {expected}")
+            skip_existing = fields.get("skip-existing", "").strip().lower()
+            if name == "publish-pypi-accel" and skip_existing != "true":
+                errors.append("expected publish-pypi-accel to set skip-existing: true")
+            elif name == "publish-pypi" and skip_existing == "true":
+                errors.append("core publish-pypi must not set skip-existing: true")
     return errors
 
 

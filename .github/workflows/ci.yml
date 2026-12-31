@@ -537,7 +537,8 @@ jobs:
             tests/test_wave4a_skeleton3d_swc.py \
             tests/test_wave4b_basic_and_smlm3d.py \
             tests/test_wave4c_examples_and_guides.py \
-            tests/test_wave4d_vertical_scale_bar.py
+            tests/test_wave4d_vertical_scale_bar.py \
+            tests/test_mixed_unit_calibration.py
 
       # Select the committed reference tables explicitly. Other tests in these
       # modules inspect a local Fiji jar or Java sources under build/ij1src.

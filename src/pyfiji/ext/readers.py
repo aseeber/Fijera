@@ -266,6 +266,11 @@ def array_to_image_plus(
 # OME-TIFF metadata and logical page selection
 # --------------------------------------------------------------------------
 _OME_UNIT_ALIASES: dict[str, str] = {
+    "pm": "pm",
+    "picometer": "pm",
+    "picometers": "pm",
+    "picometre": "pm",
+    "picometres": "pm",
     "um": "µm",
     "\u03bcm": "µm",  # Greek small letter mu + m -> micro sign + m
     "\u00b5m": "µm",
@@ -275,25 +280,42 @@ _OME_UNIT_ALIASES: dict[str, str] = {
     "micrometers": "µm",
     "micrometre": "µm",
     "micrometres": "µm",
+    "nm": "nm",
     "nanometer": "nm",
     "nanometers": "nm",
     "nanometre": "nm",
     "nanometres": "nm",
+    "mm": "mm",
     "millimeter": "mm",
     "millimeters": "mm",
     "millimetre": "mm",
     "millimetres": "mm",
+    "cm": "cm",
     "centimeter": "cm",
     "centimeters": "cm",
     "centimetre": "cm",
     "centimetres": "cm",
+    "m": "m",
     "meter": "m",
     "meters": "m",
     "metre": "m",
     "metres": "m",
+    "km": "km",
+    "kilometer": "km",
+    "kilometers": "km",
+    "kilometre": "km",
+    "kilometres": "km",
+    "in": "inch",
+    "inch": "inch",
+    "inches": "inch",
+    "a": "Å",
+    "å": "Å",
     "angstrom": "Å",
     "angstroms": "Å",
     "\u212b": "Å",
+    "pixel": "pixel",
+    "pixels": "pixel",
+    "px": "pixel",
 }
 
 
@@ -7360,9 +7382,14 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
         pz = float(cal.pixel_depth) if cal is not None and cal.pixel_depth > 0 else None
         pt = float(cal.frame_interval) if cal is not None and cal.frame_interval > 0 else None
         unit = cal.unit if cal is not None and cal.unit and cal.unit != "pixel" else None
+        voxel_units = (
+            _calibration_units(cal.unit, cal.y_unit, cal.z_unit)
+            if cal is not None and (cal.y_unit or cal.z_unit)
+            else None
+        )
         dtype_map = {GRAY8: "uint8", GRAY16: "uint16", GRAY32: "float32", COLOR_RGB: "uint8"}
         shape = [int(d) for d in imp.planes.shape]
-        return {
+        result: dict[str, Any] = {
             "path": str(p),
             "name": p.name,
             "format": opener.type_name(file_type).upper(),
@@ -7385,6 +7412,9 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
             "zarr_format": None,
             "size_bytes": _path_size_bytes(p),
         }
+        if voxel_units is not None:
+            result["voxel_units"] = voxel_units
+        return result
     finally:
         imp.close()
 

@@ -346,19 +346,22 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
 
     Returns `(slope, intercept, s_xx, s_yy, s_xy)`.
     """
-    x_off = float(np.min(x))
-    y_off = float(np.min(y))
-    x0 = x - x_off
-    y0 = y - y_off
-    m_x0 = float(np.mean(x0))
-    m_y0 = float(np.mean(y0))
-    mean_x = x_off + m_x0
-    mean_y = y_off + m_y0
-    dx = x0 - m_x0
-    dy = y0 - m_y0
+    with np.errstate(invalid="ignore", over="ignore"):
+        x_off = float(np.min(x))
+        y_off = float(np.min(y))
+        x0 = x - x_off
+        y0 = y - y_off
+        m_x0 = float(np.mean(x0))
+        m_y0 = float(np.mean(y0))
+        mean_x = x_off + m_x0
+        mean_y = y_off + m_y0
+        dx = x0 - m_x0
+        dy = y0 - m_y0
 
-    peak_x = float(np.max(np.abs(dx)))
-    peak_y = float(np.max(np.abs(dy)))
+        peak_x = float(np.max(np.abs(dx)))
+        peak_y = float(np.max(np.abs(dy)))
+    if not (math.isfinite(peak_x) and math.isfinite(peak_y)):
+        return (math.nan, math.nan, math.nan, math.nan, math.nan)
     if peak_x <= 0.0 or peak_y <= 0.0:
         return (1.0, mean_y - mean_x, 0.0, 0.0, 0.0)
 

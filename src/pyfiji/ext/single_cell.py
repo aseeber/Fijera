@@ -1123,7 +1123,7 @@ def _resolve_multichannel_planes(
     if isinstance(image, ImagePlus):
         _n_t, n_z, n_c, h, w = image.planes.shape
         cal = image.calibration
-        if cal is not None:
+        if cal is not None and spacing is None:
             from pyfiji.ext import volumes as _volumes
 
             (raw_pz, raw_py, raw_px), norm_unit = _volumes._spatial_calibration(
@@ -1139,6 +1139,8 @@ def _resolve_multichannel_planes(
             auto_unit = (str(cal.unit) if cal.unit else "pixel") if same_units else norm_unit
         else:
             px, py, pz = 1.0, 1.0, 1.0
+            if cal is not None and cal.unit:
+                auto_unit = str(cal.unit)
 
         auto_spacing: tuple[float, ...] = (py, px) if ndim == 2 else (pz, py, px)
 
