@@ -975,9 +975,10 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             self.canvas._space_down = True
             return
         k = e.text()
-        if k and k in "+=":
+        has_mod = bool(e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        if not has_mod and k in ("+", "="):
             self.canvas.zoom(True)
-        elif k == "-":
+        elif not has_mod and k == "-":
             self.canvas.zoom(False)
         elif e.key() == Qt.Key_Left:
             self.canvas.pan(-10, 0)

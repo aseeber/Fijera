@@ -2460,7 +2460,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch `batch/wave1-improvements`: 393 -> 395 (+1 `ui/function_finder`, +1 `ext/bioimaging_plugins`).
     # Batch `batch/wave3-improvements`: 395 -> 397 (+1 `ext/spatialdata_bridge`, +1 `ext/napari_npe2`).
     # Batch `batch/boost-waves-1-4` (Wave 2C): 397 -> 398 (+1 `ext/_common`).
-    assert port_barrier.MODULES == 398
+    # Branch `fix/linux-desktop-testing`: 398 -> 399 (+1 `ui/app_icon`).
+    assert port_barrier.MODULES == 399
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a

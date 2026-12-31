@@ -4178,7 +4178,8 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-28 (batch/wave3-improvements): `MODULES` 395 -> 397 (+2 cleanroom Layer-B modules: `ext/spatialdata_bridge`, `ext/napari_npe2`; `9,776 -> 9,859` defs: +27 T1, +47 T2, +9 T3, +0 T4); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10` (`2,981` transcribed methods).
 # Batch 2026-12-28 (batch/v0.7.0-rc): `MODULES` flat at 397 (`9,859 -> 9,886` defs: +3 in `ext/pipeline.py`, +24 in `ext/scripting.py`, +0 Layer-A defs); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10` (`2,981` transcribed methods).
 # Batch 2026-12-29 (batch/boost-waves-1-4, Wave 2C): `MODULES` 397 -> 398 (+1 cleanroom internal Layer-B module `ext/_common.py` consolidating duplicated RGB/metadata/cast/scipy helpers); `REFUSING_DEFS` flat at 62; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10`.
-MODULES = 398               # .py files under src/pyfiji that parse (397 -> 398 in Wave 2C)
+# Batch 2026-12-31 (fix/linux-desktop-testing): `MODULES` 398 -> 399 (+1 `ui/app_icon.py` QPainter app icon); `REFUSING_DEFS` flat at 60; `WHOLE_BODY_REFUSALS` flat at 6; barrier census flat at `1218/1753/10`.
+MODULES = 399               # .py files under src/pyfiji that parse (398 -> 399 with ui/app_icon.py)
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).

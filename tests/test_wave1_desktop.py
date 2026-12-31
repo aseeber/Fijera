@@ -763,3 +763,95 @@ def test_image_roi_and_rounded_rect_roi_draw_through_qt_painter_without_ij1_pysi
     # Interior is filled blue; border pixel along top straight edge is yellow.
     assert (rect_img.pixel(8, 7) & 0xFFFFFF) == 0x1428C8
     assert (rect_img.pixel(8, 2) & 0xFFFFFF) == 0xFFFF00
+
+
+# ===========================================================================
+# 7. Live-desktop regressions: bare modifier zoom trap & Measure Results sync
+# ===========================================================================
+
+
+def test_image_window_modifier_keys_do_not_zoom_while_plus_equal_minus_do(app):
+    """Bare `Ctrl`/`Shift`/`Alt`/arrow keys have empty `e.text()` and must never zoom."""
+    from pyfiji.ui.image_window import ImageWindow
+
+    mw = MainWindow()
+    imp = ImagePlus.from_array("zoom_keys.tif", np.zeros((32, 32), dtype=np.uint8), image_type=GRAY8)
+    iw = ImageWindow(mw, imp)
+    try:
+        base_mag = iw.canvas.mag
+        for key, mods, text in (
+            (Qt.Key_Control, Qt.ControlModifier, ""),
+            (Qt.Key_Shift, Qt.ShiftModifier, ""),
+            (Qt.Key_Shift, Qt.ControlModifier | Qt.ShiftModifier, ""),
+            (Qt.Key_Alt, Qt.AltModifier, ""),
+            (Qt.Key_Left, Qt.NoModifier, ""),
+            (Qt.Key_F1, Qt.NoModifier, ""),
+            (Qt.Key_Equal, Qt.ControlModifier, "="),
+            (Qt.Key_Minus, Qt.ControlModifier, "-"),
+        ):
+            iw.canvas.state.mag = base_mag
+            iw.keyPressEvent(QKeyEvent(QEvent.KeyPress, key, mods, text))
+            assert iw.canvas.mag == base_mag, f"key={key} mods={mods} unexpectedly zoomed"
+
+        iw.canvas.state.mag = base_mag
+        iw.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Equal, Qt.NoModifier, "="))
+        assert iw.canvas.mag > base_mag
+
+        zoomed_in = iw.canvas.mag
+        iw.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Plus, Qt.ShiftModifier, "+"))
+        assert iw.canvas.mag > zoomed_in
+
+        zoomed_more = iw.canvas.mag
+        iw.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Minus, Qt.NoModifier, "-"))
+        assert iw.canvas.mag < zoomed_more
+
+        pans: list[tuple[int, int]] = []
+        orig_pan = iw.canvas.pan
+        iw.canvas.pan = lambda dx, dy: pans.append((dx, dy))
+        try:
+            for key, expected in (
+                (Qt.Key_Left, (-10, 0)),
+                (Qt.Key_Right, (10, 0)),
+                (Qt.Key_Up, (0, -10)),
+                (Qt.Key_Down, (0, 10)),
+            ):
+                pans.clear()
+                iw.keyPressEvent(QKeyEvent(QEvent.KeyPress, key, Qt.NoModifier, ""))
+                assert pans == [expected], f"arrow key {key} failed to pan"
+        finally:
+            iw.canvas.pan = orig_pan
+    finally:
+        iw.close()
+        mw.close()
+
+
+def test_measure_populates_results_text_window_on_main_and_worker_threads(app, monkeypatch):
+    """`Measure` (`IJ.write`) populates the live `Results` `QTableWidget` across threads."""
+    monkeypatch.setattr(TextWindow, "show", lambda self: None)
+    monkeypatch.setattr(TextWindow, "raise_", lambda self: None)
+
+    mw = MainWindow()
+    arr = np.full((16, 16), 42, dtype=np.uint8)
+    imp = ImagePlus.from_array("meas_live.tif", arr, image_type=GRAY8)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    try:
+        # 1. Cold-start Measure from a background worker thread (exact Ctrl+M path).
+        _run_on_worker(app, lambda: executer.run("Measure"))
+        app.processEvents()
+        tw = WindowManager.get_window("Results")
+        assert isinstance(tw, TextWindow)
+        assert tw.table.rowCount() == 1
+        assert tw.table.columnCount() >= 4
+        assert tw.table.item(0, 1) is not None and tw.table.item(0, 1).text() == "256"
+
+        # 2. Second Measure from a worker thread appends row 2 live into the open table.
+        _run_on_worker(app, lambda: executer.run("Measure"))
+        app.processEvents()
+        assert tw.table.rowCount() == 2
+        assert tw.table.item(1, 1) is not None and tw.table.item(1, 1).text() == "256"
+    finally:
+        tw_end = WindowManager.get_window("Results")
+        if tw_end is not None and shiboken6.isValid(tw_end):
+            tw_end.close()
+        mw.close()

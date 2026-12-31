@@ -1971,7 +1971,7 @@ class Ij:
             print(s)                                            # :545
             return
         window = self.get_results_window()
-        if window is not None:
+        if window is not None and hasattr(window, "append"):
             window.append(s)                                    # :543
         else:
             self._text_panel.append(s)                          # :543
