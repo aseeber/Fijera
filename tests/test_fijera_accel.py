@@ -18,6 +18,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -67,6 +69,8 @@ ALL_WIRED_MODULES = (
     rank_filters,
 )
 
+COORDINATE_OUTPUTS = (maximum_finder.POINT_SELECTION, maximum_finder.LIST, maximum_finder.COUNT)
+
 
 def _run_pair(monkeypatch: pytest.MonkeyPatch, fn):
     """Run `fn()` with `fijera_accel` enabled and with `FIJERA_NO_ACCEL=1`."""
@@ -96,6 +100,75 @@ def _assert_bit_identical(actual: np.ndarray, expected: np.ndarray, label: str =
 
 def _float_from_bits(bits: int) -> np.float32:
     return np.frombuffer(np.uint32(bits).tobytes(), dtype=np.float32)[0]
+
+
+def test_native_export_dispatch(monkeypatch: pytest.MonkeyPatch):
+    """Exercise each export through its IJ1 caller, independently of direct C tests."""
+    for module in ALL_WIRED_MODULES:
+        assert module._fijera_accel is fijera_accel
+    spies = {}
+    if fijera_accel is not None:
+        for name in fijera_accel.__all__[2:]:
+            spies[name] = Mock(wraps=getattr(fijera_accel, name), name=name)
+            monkeypatch.setattr(fijera_accel, name, spies[name])
+        assert len(spies) == 22
+
+    def _run():
+        for spy in spies.values():
+            spy.reset_mock()
+        u8 = np.arange(256, dtype=np.uint8).reshape(16, 16)
+        u16 = u8.astype(np.uint16) * 257
+        for image_type, pixels in ((GRAY8, u8), (GRAY16, u16)):
+            stack = ImagePlus("stack", [pixels, pixels.T.copy()], image_type=image_type)
+            image_statistics.stack_statistics(stack)
+            stack.set_dimensions(2, 1, 1)
+            comp = composite_image.new_composite(stack, mode=composite_image.COMPOSITE)
+            composite_image.update_image(comp)
+
+        jpeg_image_writer.write(
+            jpeg_image_writer.BufferedImage(jpeg_image_writer.TYPE_BYTE_GRAY, u8), 85
+        )
+        block = np.pad(np.full((70, 70), 255, dtype=np.uint8), 1)
+        binary_processor.thin(block, 0, binary_processor.TABLE, 255)
+        binary_processor.skeletonize(block, 255)
+        edm.EDM().make_float_edm(block, 0, False)
+        flood_filler.FloodFiller(block.copy()).fill(1, 1, 0)
+        flood_filler.FloodFiller(block.copy()).fill8(1, 1, 0)
+        flood_filler.FloodFiller(block.copy()).particle_analyzer_fill(
+            1, 1, 255, 255, np.zeros_like(block), (0, 0, 72, 72), 0
+        )
+
+        mf = maximum_finder.MaximumFinder()
+        mf.find_maxima(
+            u8, 1.0, False, maximum_finder.NO_THRESHOLD, maximum_finder.SEGMENTED, False, False
+        )
+        # Native watershed handles levels internally. Exercise the separate entry point
+        # with a north neighbour at (1, 0) and an unconnected candidate at (3, 3).
+        mf.make_direction_offsets(4, 4)
+        pixels = bytearray(16)
+        pixels[1] = 255
+        coords = np.array([5, 15], dtype=np.int32)
+        changed = np.zeros(2, dtype=np.int32)
+        fate = np.asarray(mf._make_fate_table(), dtype=np.uint8)
+        assert mf._process_level(4, pixels, fate, 0, 2, coords, changed) == 1
+        assert pixels[5] == 255 and pixels[15] == 0
+        assert changed[0] == 5 and coords[0] == 15
+
+        plane = Plane(u8.astype(np.float32), GRAY32)
+        convolver.Convolver().convolve_float(plane, np.ones(9, np.float32), 3, 3)
+        rank_filters.rank(plane, 2.5, rank_filters.MEAN)
+        background_subtracter.rolling_ball_background(plane, 5.0, False, False, True, False, True)
+        image_processor.rotate(plane, 17.5, method=image_processor.BICUBIC)
+        gaussian_blur.GaussianBlur().blur_gaussian(plane, 2.0)
+        fht.FHT(plane).transform()
+        if spies and os.environ.get("FIJERA_NO_ACCEL") != "1":
+            calls = spies["stats_histogram_ordered"].call_args_list
+            assert [call.args[0].size for call in calls] == [256, 65536]
+        return {name for name, spy in spies.items() if spy.called}
+
+    enabled, disabled = _run_pair(monkeypatch, _run)
+    assert enabled == set(spies)
+    assert disabled == set()
 
 
 # ---------------------------------------------------------------------------
@@ -188,6 +261,16 @@ def test_edm_float_all_bg_and_all_fg(monkeypatch: pytest.MonkeyPatch):
             _assert_bit_identical(c_out, py_out, f"edm const={val} edges={edges}")
 
 
+@pytest.mark.parametrize("background", [0.5, -1, 256, 2**31])
+def test_edm_background_without_matching_byte(monkeypatch: pytest.MonkeyPatch, background):
+    pixels = np.array([[0, 1, 255], [255, 0, 1]], dtype=np.uint8)
+    native, fallback = _run_pair(
+        monkeypatch, lambda: edm.EDM().make_float_edm(pixels, background, False)
+    )
+    _assert_bit_identical(native, fallback)
+    assert np.all(native == np.sqrt(np.float32(edm.INT_MAX)))
+
+
 # ---------------------------------------------------------------------------
 # 3. MaximumFinder (`analyze_and_mark`, `cleanup_maxima`, `watershed`, `cleanup_extra_lines`)
 # ---------------------------------------------------------------------------
@@ -200,9 +283,7 @@ def test_edm_float_all_bg_and_all_fg(monkeypatch: pytest.MonkeyPatch):
         maximum_finder.SINGLE_POINTS,
         maximum_finder.IN_TOLERANCE,
         maximum_finder.SEGMENTED,
-        maximum_finder.POINT_SELECTION,
-        maximum_finder.LIST,
-        maximum_finder.COUNT,
+        *COORDINATE_OUTPUTS,
     ],
 )
 @pytest.mark.parametrize("exclude_on_edges", [False, True])
@@ -218,7 +299,7 @@ def test_maximum_finder_grayscale_bit_identical(
 
     def _run():
         mf = maximum_finder.MaximumFinder()
-        return mf.find_maxima(
+        res = mf.find_maxima(
             base.copy(),
             tolerance=20.0,
             strict=strict,
@@ -227,6 +308,9 @@ def test_maximum_finder_grayscale_bit_identical(
             exclude_on_edges=exclude_on_edges,
             is_edm=False,
         )
+        if output_type in COORDINATE_OUTPUTS:
+            return res, list(mf.xy_coordinates)
+        return res
 
     c_res, py_res = _run_pair(monkeypatch, _run)
     if isinstance(c_res, np.ndarray):
@@ -265,10 +349,10 @@ def test_maximum_finder_edm_watershed_and_float_edge_cases(monkeypatch: pytest.M
     f32[8, 8] = np.inf
     f32[12, 12] = -np.inf
     for arr in (f32, np.full((12, 12), 5.0, dtype=np.float32), np.array([[7.0]], dtype=np.float32)):
-        for out_t in (maximum_finder.SINGLE_POINTS, maximum_finder.SEGMENTED, maximum_finder.COUNT):
+        for out_t in (maximum_finder.SINGLE_POINTS, maximum_finder.SEGMENTED, *COORDINATE_OUTPUTS):
             def _run_f(a=arr, ot=out_t):
                 mf = maximum_finder.MaximumFinder()
-                return mf.find_maxima(
+                res = mf.find_maxima(
                     a.copy(),
                     tolerance=5.0,
                     strict=False,
@@ -277,12 +361,44 @@ def test_maximum_finder_edm_watershed_and_float_edge_cases(monkeypatch: pytest.M
                     exclude_on_edges=False,
                     is_edm=False,
                 )
+                if ot in COORDINATE_OUTPUTS:
+                    return res, list(mf.xy_coordinates)
+                return res
 
             c_r, py_r = _run_pair(monkeypatch, _run_f)
             if isinstance(c_r, np.ndarray):
                 _assert_bit_identical(c_r, py_r, f"mf f32 shape={arr.shape} out={out_t}")
             else:
                 assert c_r == py_r
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize(
+    ("background", "peak", "corner", "expected"),
+    [
+        (0.0, 10.0, np.nan, [(1, 1)]),
+        (np.nan, np.nan, np.nan, []),
+        (0.0, np.inf, 0.0, [(1, 1)]),
+        (-np.inf, 10.0, -np.inf, [(1, 1)]),
+    ],
+)
+def test_maximum_finder_nonfinite_extrema(
+    monkeypatch: pytest.MonkeyPatch, background, peak, corner, expected
+):
+    pixels = np.full((3, 3), background, dtype=np.float32)
+    pixels[1, 1] = peak
+    pixels[0, 0] = corner
+
+    def _run():
+        mf = maximum_finder.MaximumFinder()
+        result = mf.find_maxima(
+            pixels, 1.0, True, maximum_finder.NO_THRESHOLD,
+            maximum_finder.POINT_SELECTION, False, False,
+        )
+        return result, list(mf.xy_coordinates)
+
+    native, fallback = _run_pair(monkeypatch, _run)
+    assert native == fallback == (None, expected)
 
 
 # ---------------------------------------------------------------------------
@@ -302,6 +418,7 @@ def test_maximum_finder_edm_watershed_and_float_edge_cases(monkeypatch: pytest.M
         (np.float32, np.nan, 0.0, 42.0),
         (np.float32, np.inf, 0.0, -np.inf),
         (np.float32, -0.0, 1.0, 0.0),
+        (np.float32, 1.0, 0.0, _float_from_bits(0x7F812345)),
     ],
 )
 @pytest.mark.parametrize("conn8", [False, True])
@@ -324,9 +441,14 @@ def test_flood_fill_4_and_8_bit_identical(
     (c_ch, c_arr), (py_ch, py_arr) = _run_pair(monkeypatch, _run)
     assert c_ch == py_ch
     _assert_bit_identical(c_arr, py_arr, f"flood_fill conn8={conn8} dt={dtype}")
+    if dtype == np.float32 and np.isnan(fill_val):
+        assert c_ch and c_arr[2, 2].view(np.uint32) == np.float32(float(fill_val)).view(np.uint32)
 
     # No-op probe (filling with existing seed value) and out-of-bounds seed.
-    for sx, sy, col in ((2, 2, seed_val), (-1, 0, fill_val), (100, 100, fill_val)):
+    for sx, sy, col in (
+        (2, 2, seed_val), (-1, 0, fill_val), (100, 100, fill_val),
+        (2**31, 2, fill_val), (2, -(2**40), fill_val),
+    ):
         def _run_edge(x=sx, y=sy, fv=col):
             a = img.copy()
             ff = flood_filler.FloodFiller(a)
@@ -335,6 +457,9 @@ def test_flood_fill_4_and_8_bit_identical(
 
         (c_e, c_a), (py_e, py_a) = _run_pair(monkeypatch, _run_edge)
         assert c_e == py_e
+        if (sx, sy) != (2, 2):
+            assert c_e is False
+            _assert_bit_identical(c_a, img)
         _assert_bit_identical(c_a, py_a, f"flood_fill edge ({sx},{sy})")
 
 
@@ -369,6 +494,23 @@ def test_flood_fill_particle_bit_identical(monkeypatch: pytest.MonkeyPatch, dtyp
         (c_a2, c_m2), (py_a2, py_m2) = _run_pair(monkeypatch, _run_whole)
         _assert_bit_identical(c_a2, py_a2, "particle_fill whole shortcut pix")
         _assert_bit_identical(c_m2, py_m2, "particle_fill whole shortcut mask")
+
+
+@pytest.mark.parametrize("scalar", [float, np.float16, np.float32, np.float64])
+def test_particle_fill_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar):
+    def _run():
+        pixels = np.array([[4095, 4096, 8192, 8193]], dtype=np.uint16)
+        mask = np.zeros_like(pixels, dtype=np.uint8)
+        flood_filler.FloodFiller(pixels).particle_analyzer_fill(
+            1, 0, scalar(4096), scalar(8192), mask, (0, 0, 4, 1), 0
+        )
+        return pixels, mask
+
+    (a, mask_a), (b, mask_b) = _run_pair(monkeypatch, _run)
+    _assert_bit_identical(a, b)
+    _assert_bit_identical(mask_a, mask_b)
+    np.testing.assert_array_equal(a, [[4095, 0, 0, 8193]])
+    np.testing.assert_array_equal(mask_a, [[0, 255, 255, 0]])
 
 
 # ---------------------------------------------------------------------------
@@ -408,6 +550,24 @@ def test_binary_thin_and_skeletonize_bit_identical(
             )
             assert c_th[1] == py_th[1]
             _assert_bit_identical(c_th[0], py_th[0], f"thin pass={pass_i} fg={foreground}")
+
+
+def test_binary_dense_fortran_input(monkeypatch: pytest.MonkeyPatch):
+    # 4900 foreground pixels exceed the sparse cutoff on the first sweep.
+    block = np.pad(np.full((70, 70), 255, dtype=np.uint8), 1)
+    pixels = np.asfortranarray(block)
+
+    def _run():
+        thin, removed = binary_processor.thin(pixels, 0, binary_processor.TABLE, 255)
+        skeleton = binary_processor.skeletonize(pixels, 255)
+        _assert_bit_identical(pixels, block)
+        return thin, removed, skeleton
+
+    (a, n_a, sk_a), (b, n_b, sk_b) = _run_pair(monkeypatch, _run)
+    assert n_a == n_b > 0
+    _assert_bit_identical(a, b)
+    _assert_bit_identical(sk_a, sk_b)
+    assert 0 < np.count_nonzero(sk_a) < np.count_nonzero(a)
 
 
 # ---------------------------------------------------------------------------
@@ -453,10 +613,17 @@ def test_composite_render_bit_identical(
         base = ImagePlus("comp", [p.copy() for p in planes], image_type=image_type)
         base.set_dimensions(4, 1, 1)
         comp = composite_image.new_composite(
-            base, mode=composite_image.COMPOSITE, channel_luts=luts, display_ranges=ranges
+            base, mode=composite_image.COMPOSITE,
+            channel_luts=[lut.palette for lut in luts],
+            display_ranges=[v for pair in ranges for v in pair],
         )
         comp.set_prop("CompositeProjection", projection)
-        composite_image.set_active_channels(comp, active_str)
+        active = [ch == "1" for ch in active_str]
+        composite_image.set_active_channels(comp, active)
+        assert comp.active_channels[:4] == active
+        for i, lut in enumerate(luts):
+            assert (comp.luts[i].min, comp.luts[i].max) == ranges[i]
+            np.testing.assert_array_equal(comp.luts[i].palette[-1], lut.palette[-1])
         return composite_image.update_image(comp).copy()
 
     c_rgb, py_rgb = _run_pair(monkeypatch, _run)
@@ -495,10 +662,11 @@ def test_convolver_float_2d_and_1d_bit_identical(
         p = Plane(arr.copy(), GRAY32)
         c = convolver.Convolver()
         c.normalize = normalize
-        c.convolve_float(p, kern_5x5, 5, 5, roi=roi)
-        return p.pixels
+        return c.convolve_float(p, kern_5x5, 5, 5, roi=roi).pixels
 
     c_2d, py_2d = _run_pair(monkeypatch, _run_2d)
+    if roi is not None:
+        assert c_2d.tobytes() != arr.tobytes()
     _assert_bit_identical(c_2d, py_2d, f"convolve_2d shape={shape} norm={normalize}")
 
     # 1D horizontal, 1D vertical, AND kw>1 & kh>1 direct call to convolve_float_1d
@@ -509,10 +677,11 @@ def test_convolver_float_2d_and_1d_bit_identical(
             p = Plane(arr.copy(), GRAY32)
             c = convolver.Convolver()
             c.normalize = normalize
-            c.convolve_float_1d(p, k, w, h, roi=roi)
-            return p.pixels
+            return c.convolve_float_1d(p, k, w, h, roi=roi).pixels
 
         c_1d, py_1d = _run_pair(monkeypatch, _run_1d)
+        if roi is not None:
+            assert c_1d.tobytes() != arr.tobytes()
         _assert_bit_identical(c_1d, py_1d, f"convolve_1d {kw}x{kh} shape={shape}")
 
 
@@ -615,11 +784,131 @@ def test_rank_filters_all_modes_and_dtypes_bit_identical(
         for roi in (None, (3, 4, 12, 11)):
             def _run(a=arr, it=img_t, r=roi):
                 p = Plane(a.copy(), it)
-                rank_filters.rank(p, radius, filter_type, threshold=15.0, roi=r)
-                return p.pixels
+                return rank_filters.rank(p, radius, filter_type, threshold=15.0, roi=r).pixels
 
             c_out, py_out = _run_pair(monkeypatch, _run)
+            assert c_out.tobytes() != arr.tobytes()
             _assert_bit_identical(c_out, py_out, f"rank f={filter_type} r={radius} t={img_t} roi={roi}")
+
+
+@pytest.mark.parametrize("mode", [rank_filters.MEAN, rank_filters.VARIANCE])
+def test_rank_filter_input_layouts(monkeypatch: pytest.MonkeyPatch, mode):
+    original = np.arange(63, dtype=np.float32).reshape(7, 9)
+    original[3, 4] = 500
+    reference = None
+    for pixels in (original.copy(), np.asfortranarray(original), original.T.copy().T):
+        def _run(a=pixels):
+            result = rank_filters.rank(Plane(a, GRAY32), 2.5, mode).pixels
+            _assert_bit_identical(a, original)
+            assert not np.shares_memory(result, a)
+            return result
+
+        native, fallback = _run_pair(monkeypatch, _run)
+        _assert_bit_identical(native, fallback)
+        if reference is None:
+            assert native.tobytes() != original.tobytes()
+            reference = native
+        _assert_bit_identical(native, reference)
+
+
+def test_rank_large_gray16_variance_double_accumulation(monkeypatch: pytest.MonkeyPatch):
+    pixels = np.array([[65535, 65535], [65535, 65533]], dtype=np.uint16)
+    native, fallback = _run_pair(
+        monkeypatch,
+        lambda: rank_filters.rank(Plane(pixels, GRAY16), 950, rank_filters.VARIANCE).pixels,
+    )
+    _assert_bit_identical(native, fallback)
+    _assert_bit_identical(native, np.zeros_like(pixels))
+
+
+@pytest.mark.parametrize("scalar", [float, np.float16, np.float32, np.float64])
+def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar):
+    pixels = np.ones((3, 3), dtype=np.float32)
+    # RankFilters.java:583-587 evaluates v*sign + threshold < max in float32, where
+    # 0x3effffff + 0.5f rounds to 1.0f (not < 1.0f), preserving the center pixel.
+    pixels[1, 1] = np.nextafter(np.float32(0.5), np.float32(0))
+    native, fallback = _run_pair(
+        monkeypatch,
+        lambda: rank_filters.rank(
+            Plane(pixels, GRAY32), 1.0, rank_filters.OUTLIERS,
+            which_outliers=rank_filters.DARK_OUTLIERS, threshold=scalar(0.5),
+        ).pixels,
+    )
+    _assert_bit_identical(native, fallback)
+    _assert_bit_identical(native, pixels)
+
+
+def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.MonkeyPatch):
+    # MaximumFinder.java:614 computes globalMax - globalMin in float32; 3e38f - (-3e38f)
+    # overflows to +inf so vFactor = (float)(2e9 / +inf) = 0.0f and maxima sort by offset.
+    pixels = np.array([[-3.0e38, 0.0, 3.0e38, 0.0, 2.0e38]], dtype=np.float32)
+
+    def _run():
+        mf = maximum_finder.MaximumFinder()
+        mf.find_maxima(
+            pixels.copy(),
+            tolerance=0.0,
+            strict=False,
+            threshold=maximum_finder.NO_THRESHOLD,
+            output_type=maximum_finder.LIST,
+            exclude_on_edges=False,
+            is_edm=False,
+        )
+        return list(mf.xy_coordinates)
+
+    native, fallback = _run_pair(monkeypatch, _run)
+    assert native == fallback == [(4, 0), (2, 0)]
+
+
+def test_flood_fill_particle_signaling_nan_parity(monkeypatch: pytest.MonkeyPatch):
+    snan = np.frombuffer(np.uint32(0x7F800001).tobytes(), dtype=np.float32)[0]
+    base = np.full((4, 4), 5.0, dtype=np.float32)
+
+    def _run():
+        arr = base.copy()
+        mask = np.zeros((4, 4), dtype=np.uint8)
+        flood_filler.FloodFiller(arr).particle_analyzer_fill(
+            1, 1, 4.0, 6.0, mask, (0, 0, 4, 4), snan,
+        )
+        return arr, mask
+
+    (nat_arr, nat_mask), (fb_arr, fb_mask) = _run_pair(monkeypatch, _run)
+    _assert_bit_identical(nat_arr, fb_arr)
+    _assert_bit_identical(nat_mask, fb_mask)
+
+
+def test_rank_median_no_accel_with_and_without_scipy(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("FIJERA_NO_ACCEL", "1")
+    pixels = np.random.default_rng(405).integers(0, 256, (64, 64), dtype=np.uint8)
+
+    def _run():
+        return rank_filters.rank(Plane(pixels, GRAY8), 2.5, rank_filters.MEDIAN).pixels
+
+    try:
+        from scipy import ndimage
+    except ModuleNotFoundError as exc:
+        if exc.name != "scipy":
+            raise
+        # Bare CI still exercises the ndimage branch against an independent median.
+        def _median_filter(values, *, footprint, mode):
+            assert mode == "nearest"
+            padded = np.pad(values, footprint.shape[0] // 2, mode="edge")
+            windows = np.lib.stride_tricks.sliding_window_view(padded, footprint.shape)
+            return np.median(windows[..., footprint], axis=-1).astype(values.dtype)
+
+        ndimage = SimpleNamespace(median_filter=_median_filter)
+        monkeypatch.setitem(sys.modules, "scipy", SimpleNamespace(ndimage=ndimage))
+
+    median = Mock(wraps=ndimage.median_filter)
+    monkeypatch.setattr(ndimage, "median_filter", median)
+    available = _run()
+    median.assert_called_once()
+    assert available.tobytes() != pixels.tobytes()
+    median.reset_mock()
+    monkeypatch.setitem(sys.modules, "scipy", None)
+    blocked = _run()
+    median.assert_not_called()
+    _assert_bit_identical(available, blocked)
 
 
 # ---------------------------------------------------------------------------
@@ -642,7 +931,7 @@ def test_background_subtracter_paraboloid_bit_identical(
 
     def _run():
         p = Plane(arr.copy(), GRAY32)
-        background_subtracter.rolling_ball_background(
+        return background_subtracter.rolling_ball_background(
             p,
             radius=15.0,
             create_background=create_bg,
@@ -650,10 +939,10 @@ def test_background_subtracter_paraboloid_bit_identical(
             use_paraboloid=True,
             do_presmooth=presmooth,
             correct_corners_flag=True,
-        )
-        return p.pixels
+        ).pixels
 
     c_out, py_out = _run_pair(monkeypatch, _run)
+    assert c_out.tobytes() != arr.tobytes()
     _assert_bit_identical(
         c_out, py_out, f"bg_sub light={light_bg} create={create_bg} smooth={presmooth}"
     )
@@ -845,18 +1134,23 @@ def test_image_statistics_ordered_0_ulp(
 
 
 @requires_accel
-def test_stack_statistics_ordered_0_ulp(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize(("image_type", "use_cal"), [(GRAY16, True), (GRAY8, False), (GRAY16, False)])
+def test_stack_statistics_ordered_0_ulp(monkeypatch: pytest.MonkeyPatch, image_type, use_cal):
     rng = np.random.default_rng(1212)
-    planes = [rng.integers(0, 65536, size=(20, 25), dtype=np.uint16) for _ in range(3)]
-    cal = calibration.Calibration()
-    cal.bit_depth = 16
-    cal.set_function(curve_fitter.POLY2, [-32768.0, 1.125, 2.5e-6], "unit")
-    imp = ImagePlus("stk", planes, image_type=GRAY16, calibration=cal)
+    dtype = np.uint16 if image_type == GRAY16 else np.uint8
+    planes = [rng.integers(0, np.iinfo(dtype).max + 1, size=(20, 25), dtype=dtype) for _ in range(3)]
+    cal = None
+    if use_cal:
+        cal = calibration.Calibration()
+        cal.bit_depth = 16
+        cal.set_function(curve_fitter.POLY2, [-32768.0, 1.125, 2.5e-6], "unit")
+    imp = ImagePlus("stk", planes, image_type=image_type, calibration=cal)
 
     c_st, py_st = _run_pair(monkeypatch, lambda: image_statistics.stack_statistics(imp))
     for attr in ("long_pixel_count", "mean", "std_dev", "mode", "dmode", "max_count", "min", "max"):
         assert getattr(c_st, attr) == getattr(py_st, attr), attr
     _assert_bit_identical(np.asarray(c_st.histogram), np.asarray(py_st.histogram), "stack hist")
+    _assert_bit_identical(c_st.long_histogram, py_st.long_histogram, "stack long hist")
 
 
 @requires_accel
@@ -1161,7 +1455,7 @@ def test_multithreaded_gil_release_parity():
         gaussian_blur.GaussianBlur().blur_gaussian(gb, 2.0)
         rf = rank_filters.rank(Plane(f32.copy(), GRAY32), 3.0, rank_filters.MEDIAN).pixels
         bg = Plane(f32.copy(), GRAY32)
-        background_subtracter.rolling_ball_background(bg, 10.0, False, False, True, False, True)
+        bg = background_subtracter.rolling_ball_background(bg, 10.0, False, False, True, False, True)
         rt = image_processor.rotate(
             Plane(f32.copy(), GRAY32), 15.0, method=image_processor.BICUBIC
         ).pixels
