@@ -36,6 +36,7 @@ import xml.etree.ElementTree as ET
 import xml.parsers.expat as _expat
 import zlib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -631,6 +632,41 @@ def _apply_ome_rich_metadata(
 # --------------------------------------------------------------------------
 # OME-TIFF postprocessor (calibration, hyperstack dims, channel names)
 # --------------------------------------------------------------------------
+def _ome_ifd_indexes(pixels: ET.Element, sizes: dict[str, int]) -> np.ndarray:
+    """Map flat TZC positions to physical IFDs for a complete single-file stack."""
+    axes = pixels.get("DimensionOrder", "XYCZT").upper()[2:][::-1]
+    if sorted(axes) != ["C", "T", "Z"]:
+        axes = "TZC"
+    shape = tuple(sizes[axis] for axis in axes)
+    total = math.prod(shape)
+    runs = sorted(
+        (el for el in pixels if _local_tag(el.tag) == "TiffData"),
+        key=lambda el: int(el.get("IFD", "0")),
+    )
+    # Expand runs in DimensionOrder (fastest axis last in a C-order array).
+    # A missing count spans the remaining pages up to the next explicit IFD.
+    if not runs:
+        ifds = np.arange(total)
+    else:
+        ifds = np.full(total, -1, dtype=np.intp)
+        next_ifd = 0
+        for i, run in enumerate(runs):
+            ifd = int(run.get("IFD", "0"))
+            first = tuple(int(run.get(f"First{axis}", "0")) for axis in axes)
+            start = int(np.ravel_multi_index(first, shape))
+            end = int(runs[i + 1].get("IFD", "0")) if i + 1 < len(runs) else total
+            count = int(run.get("PlaneCount", str(min(end - ifd, total - start))))
+            if ifd != next_ifd or count < 0 or ifd + count > total or start + count > total:
+                raise ValueError("OME TiffData runs do not match the TIFF page range")
+            if np.any(ifds[start : start + count] != -1):
+                raise ValueError("OME TiffData assigns multiple IFDs to the same plane")
+            next_ifd = ifd + count
+            ifds[start : start + count] = np.arange(ifd, next_ifd)
+        if next_ifd != total:
+            raise ValueError("OME TiffData does not cover all planes")
+    return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
+
+
 def enrich_ome_tiff(
     imp: ImagePlus,
     path: pathlib.Path | None,
@@ -683,44 +719,16 @@ def enrich_ome_tiff(
                 eff_c = size_c // 4
     total = eff_c * size_z * size_t
     if imp.stack_size() > 1 and total == imp.stack_size():
-        dim_order = attrib.get("DimensionOrder", "XYCZT").upper()
-        if len(dim_order) == 5 and dim_order.startswith("XY") and set(dim_order[2:]) == {"C", "Z", "T"}:
-            # OME DimensionOrder lists fastest-varying axis first; in a flat page
-            # sequence, slowest axis is outer (axis 0) and fastest is inner (axis 2).
-            outer_to_inner = list(reversed(dim_order[2:]))
-            if outer_to_inner != ["T", "Z", "C"]:
-                size_map = {"T": size_t, "Z": size_z, "C": eff_c}
-                if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
-                    indexes = [
-                        (
-                            ({"T": t, "Z": z, "C": c}[outer_to_inner[0]] * size_map[outer_to_inner[1]])
-                            + {"T": t, "Z": z, "C": c}[outer_to_inner[1]]
-                        ) * size_map[outer_to_inner[2]]
-                        + {"T": t, "Z": z, "C": c}[outer_to_inner[2]]
-                        for t in range(size_t)
-                        for z in range(size_z)
-                        for c in range(eff_c)
-                    ]
-                    imp.planes.set_indexes(indexes)
-                else:
-                    flat = imp.planes.array.reshape(
-                        size_map[outer_to_inner[0]],
-                        size_map[outer_to_inner[1]],
-                        size_map[outer_to_inner[2]],
-                        imp.height,
-                        imp.width,
-                    )
-                    perm = [
-                        outer_to_inner.index("T"),
-                        outer_to_inner.index("Z"),
-                        outer_to_inner.index("C"),
-                        3,
-                        4,
-                    ]
-                    reordered = np.ascontiguousarray(np.transpose(flat, perm))
-                    imp.planes = ArrayPlanes(reordered)
+        indexes = _ome_ifd_indexes(pixels, {"T": size_t, "Z": size_z, "C": eff_c})
+        # Resize channel LUTs before replacing the backing planes.
         if (eff_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
             imp.set_dimensions(eff_c, size_z, size_t)
+        if not np.array_equal(indexes, np.arange(total)):
+            if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
+                imp.planes.set_indexes(indexes.tolist())
+            else:
+                flat = imp.planes.array.reshape(total, imp.height, imp.width)
+                imp.planes = ArrayPlanes(flat[indexes].reshape(imp.planes.shape))
         if eff_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
             imp.open_as_hyperstack = True
 
@@ -3557,6 +3565,21 @@ def _validate_ngff_dataset_path(ds_path: Any, base_dir: pathlib.Path | None = No
     return "/".join(posix_p.parts)
 
 
+@dataclass(frozen=True)
+class _NgffMeta:
+    path: str | None
+    axes: list[str] | None
+    pixel_sizes: tuple[float | None, float | None, float | None] | None
+    unit: str | None
+    channel_names: list[str | None] | None
+    time_increment: float | None
+    time_unit: str | None
+    levels: int
+    version: str | None
+    axis_units: tuple[str, str, str] | None
+    translation: dict[str, float]
+
+
 def _extract_ngff_metadata(
     attrs: dict[str, Any],
     *,
@@ -3580,6 +3603,55 @@ def _extract_ngff_metadata(
     spatial axis declares one, an axis that does not is ``"pixel"`` rather than borrowing
     a neighbour's unit, and an axis absent from the image takes the X unit.
     """
+    # Keep the ten fields consumed by annotations and metadata inspection.
+    meta = _ngff_image_metadata(attrs, level=level)
+    return (
+        meta.path, meta.axes, meta.pixel_sizes, meta.unit, meta.channel_names,
+        meta.time_increment, meta.time_unit, meta.levels, meta.version, meta.axis_units,
+    )
+
+
+def _ngff_transforms(
+    axes: list[str], dataset: dict[str, Any], multiscale: dict[str, Any]
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Compose dataset transforms followed by the transforms shared by all levels."""
+    scale: dict[str, float] = {}
+    translation: dict[str, float] = {}
+    for node in (dataset, multiscale):
+        transforms = node.get("coordinateTransformations")
+        if transforms is None:
+            continue
+        if not isinstance(transforms, list):
+            raise ValueError(
+                "OME-Zarr coordinateTransformations must be a JSON array; "
+                f"got {type(transforms).__name__}"
+            )
+        for tr in transforms:
+            if not isinstance(tr, dict) or tr.get("type") not in ("scale", "translation"):
+                continue
+            kind = tr["type"]
+            vector = tr.get(kind)
+            if vector is None:
+                continue
+            if not isinstance(vector, list):
+                raise ValueError(f"OME-Zarr {kind} transform must be a JSON array; got {type(vector).__name__}")
+            if len(vector) != len(axes):
+                continue
+            for axis, raw in zip(axes, vector, strict=True):
+                value = _parse_finite_float(raw)
+                if value is None:
+                    continue
+                if kind == "translation":
+                    translation[axis] = translation.get(axis, 0.0) + value
+                elif value > 0:
+                    scale[axis] = scale.get(axis, 1.0) * value
+                    if axis in translation:
+                        translation[axis] *= value
+    return scale, translation
+
+
+def _ngff_image_metadata(attrs: dict[str, Any], *, level: int) -> _NgffMeta:
+    """Read the selected resolution, including the physical translation for image loaders."""
     if not isinstance(attrs, dict):
         raise ValueError(f"OME-Zarr attributes must be a JSON object; got {type(attrs).__name__}")
     ome_root = attrs.get("ome") if isinstance(attrs.get("ome"), dict) else {}
@@ -3592,6 +3664,7 @@ def _extract_ngff_metadata(
     pixel_sizes: tuple[float | None, float | None, float | None] | None = None
     unit: str | None = None
     axis_unit_triple: tuple[str, str, str] | None = None
+    translation: dict[str, float] = {}
     time_increment: float | None = None
     time_unit: str | None = None
     n_levels = 1
@@ -3643,51 +3716,25 @@ def _extract_ngff_metadata(
                 else:
                     axes_names.append(str(ax).upper())
             if datasets and isinstance(datasets[level], dict):
-                raw_transforms = datasets[level].get("coordinateTransformations")
-                if raw_transforms is None:
-                    transforms: list[Any] = []
-                elif isinstance(raw_transforms, list):
-                    transforms = raw_transforms
-                else:
-                    raise ValueError(
-                        "OME-Zarr coordinateTransformations must be a JSON array; "
-                        f"got {type(raw_transforms).__name__}"
-                    )
-                for tr in transforms:
-                    if isinstance(tr, dict) and tr.get("type") == "scale":
-                        raw_scale = tr.get("scale")
-                        if raw_scale is None:
-                            scale: list[Any] = []
-                        elif isinstance(raw_scale, list):
-                            scale = raw_scale
-                        else:
-                            raise ValueError(
-                                f"OME-Zarr scale transform must be a JSON array; got {type(raw_scale).__name__}"
-                            )
-                        if len(scale) == len(axes_names):
-                            scale_map = dict(zip(axes_names, scale, strict=False))
-                            px = _parse_positive_float(str(scale_map["X"])) if "X" in scale_map else None
-                            py = _parse_positive_float(str(scale_map["Y"])) if "Y" in scale_map else None
-                            pz = _parse_positive_float(str(scale_map["Z"])) if "Z" in scale_map else None
-                            pt = _parse_positive_float(str(scale_map["T"])) if "T" in scale_map else None
-                            if any(v is not None for v in (px, py, pz)):
-                                pixel_sizes = (px, py, pz)
-                                spatial = [ax for ax in "XYZ" if ax in axes_names]
-                                if any(axis_units.get(ax) for ax in spatial):
-                                    unit = axis_units.get("X") or ("pixel" if "X" in spatial else None)
-                                    if unit is None:
-                                        unit = next(axis_units[ax] for ax in spatial if axis_units.get(ax))
-                                    y_unit, z_unit = (
-                                        (axis_units.get(ax) or "pixel") if ax in spatial else unit
-                                        for ax in "YZ"
-                                    )
-                                    axis_unit_triple = (unit, y_unit, z_unit)
-                                else:
-                                    unit = "µm"
-                            if pt is not None:
-                                time_increment = pt
-                                time_unit = axis_units.get("T")
-                        break
+                scale, translation = _ngff_transforms(axes_names, datasets[level], ms)
+                px, py, pz = (scale.get(axis) for axis in "XYZ")
+                if any(v is not None for v in (px, py, pz)):
+                    pixel_sizes = (px, py, pz)
+                    spatial = [ax for ax in "XYZ" if ax in axes_names]
+                    if any(axis_units.get(ax) for ax in spatial):
+                        unit = axis_units.get("X") or ("pixel" if "X" in spatial else None)
+                        if unit is None:
+                            unit = next(axis_units[ax] for ax in spatial if axis_units.get(ax))
+                        y_unit, z_unit = (
+                            (axis_units.get(ax) or "pixel") if ax in spatial else unit
+                            for ax in "YZ"
+                        )
+                        axis_unit_triple = (unit, y_unit, z_unit)
+                    else:
+                        unit = "µm"
+                time_increment = scale.get("T")
+                if time_increment is not None:
+                    time_unit = axis_units.get("T")
 
     channel_names: list[str | None] | None = None
     omero = attrs.get("omero") or (ome_root.get("omero") if ome_root else None)
@@ -3697,17 +3744,9 @@ def _extract_ngff_metadata(
             for ch in omero["channels"]
         ]
 
-    return (
-        ds_path,
-        axes_names,
-        pixel_sizes,
-        unit,
-        channel_names,
-        time_increment,
-        time_unit,
-        n_levels,
-        ome_version,
-        axis_unit_triple,
+    return _NgffMeta(
+        ds_path, axes_names, pixel_sizes, unit, channel_names,
+        time_increment, time_unit, n_levels, ome_version, axis_unit_triple, translation,
     )
 
 
@@ -4914,9 +4953,6 @@ def _discover_zarr_level_dirs(root: pathlib.Path, zarr_format: int) -> list[path
     return candidates
 
 
-_NgffMeta = tuple[Any, ...]
-
-
 def _apply_omero_display(imp: ImagePlus, omero_meta: dict[str, Any] | None) -> ImagePlus:
     """Apply parsed `omero.channels` and `omero.rdefs.model` display metadata onto `imp`."""
     if not omero_meta or imp.image_type == COLOR_RGB:
@@ -5001,6 +5037,32 @@ def _zarr_store_name(path_or_url: pathlib.Path | str) -> str:
     return tail or str(path_or_url)
 
 
+def _apply_ngff_metadata(imp: ImagePlus, meta: _NgffMeta) -> None:
+    """Use the same axis units, pixel origins and channel names for eager and lazy images."""
+    cal = imp.calibration
+    if meta.pixel_sizes is not None:
+        px, py, pz = meta.pixel_sizes
+        cal.pixel_width = px or 1.0
+        cal.pixel_height = py or cal.pixel_width
+        cal.pixel_depth = pz or 1.0
+        cal.set_unit(_normalize_unit(meta.unit or "µm"))
+    if meta.axis_units is not None:
+        y_unit, z_unit = (_normalize_unit(u) for u in meta.axis_units[1:])
+        if y_unit != cal.unit:
+            cal.set_y_unit(y_unit)
+        if z_unit != cal.unit:
+            cal.set_z_unit(z_unit)
+    cal.x_origin = -meta.translation.get("X", 0.0) / cal.pixel_width
+    cal.y_origin = -meta.translation.get("Y", 0.0) / cal.pixel_height
+    cal.z_origin = -meta.translation.get("Z", 0.0) / cal.pixel_depth
+    if meta.time_increment is not None:
+        cal.frame_interval = meta.time_increment
+        if meta.time_unit:
+            cal.set_time_unit(meta.time_unit)
+    if meta.channel_names:
+        _apply_channel_names(imp, meta.channel_names)
+
+
 def _zarr_image_plus(
     path: pathlib.Path | str,
     arr: Any,
@@ -5008,17 +5070,13 @@ def _zarr_image_plus(
     omero_meta: dict[str, Any] | None = None,
 ) -> ImagePlus:
     """Build the ImagePlus for an opened Zarr array with its NGFF calibration, per axis."""
-    _, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _, axis_units = meta
     is_remote = isinstance(path, str) and _is_remote_url(path)
     title = _zarr_store_name(path)
     imp = array_to_image_plus(
         title,
         arr,
         path=None if is_remote else pathlib.Path(path),
-        axes=axes_names,
-        pixel_sizes=pixel_sizes,
-        unit=unit,
-        channel_names=channel_names,
+        axes=meta.axes,
     )
     if is_remote:
         imp.file_info = FileInfo(
@@ -5026,17 +5084,7 @@ def _zarr_image_plus(
             file_name=title,
             file_format=opener.FORMAT_UNKNOWN,
         )
-    if axis_units is not None:
-        cal = imp.calibration
-        y_unit, z_unit = (_normalize_unit(u) for u in axis_units[1:])
-        if y_unit != cal.unit:
-            cal.set_y_unit(y_unit)
-        if z_unit != cal.unit:
-            cal.set_z_unit(z_unit)
-    if time_inc is not None and time_inc > 0.0:
-        imp.calibration.frame_interval = time_inc
-        if time_unit:
-            imp.calibration.set_time_unit(time_unit)
+    _apply_ngff_metadata(imp, meta)
     return _apply_omero_display(imp, omero_meta)
 
 
@@ -5068,12 +5116,12 @@ def _open_pure_zarr_from_store(
         if zarr_json.get("node_type") == "array":
             if level_int != 0:
                 raise ValueError(f"Requested level {level_int} on single Zarr array {store_name}")
-            meta = _extract_ngff_metadata(attrs, level=0)
+            meta = _ngff_image_metadata(attrs, level=0)
             arr = _read_pure_zarr_v3_array_from_store(store, prefix)
             return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
 
-        meta = _extract_ngff_metadata(attrs, level=level_int)
-        ds_path = meta[0]
+        meta = _ngff_image_metadata(attrs, level=level_int)
+        ds_path = meta.path
         if ds_path is not None:
             safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
             arr_prefix = _join_store_path(prefix, safe_ds)
@@ -5102,12 +5150,12 @@ def _open_pure_zarr_from_store(
         if zarray_doc is not None:
             if level_int != 0:
                 raise ValueError(f"Requested level {level_int} on single Zarr array {store_name}")
-            meta = _extract_ngff_metadata(attrs, level=0)
+            meta = _ngff_image_metadata(attrs, level=0)
             arr = _read_pure_zarr_v2_array_from_store(store, prefix)
             return _zarr_image_plus(path_ref, arr, meta, omero_meta=omero_meta)
 
-        meta = _extract_ngff_metadata(attrs, level=level_int)
-        ds_path = meta[0]
+        meta = _ngff_image_metadata(attrs, level=level_int)
+        ds_path = meta.path
         if ds_path is not None:
             safe_ds = _validate_ngff_dataset_path(ds_path, store.root_path)
             ds_prefix = _join_store_path(prefix, safe_ds)
@@ -5238,9 +5286,9 @@ def _open_zarr_subpath(
         grp = root[safe_sub]
 
     attrs = dict(getattr(grp, "attrs", {}) or {})
-    meta = _extract_ngff_metadata(attrs, level=level_int)
+    meta = _ngff_image_metadata(attrs, level=level_int)
     omero_meta = _extract_ngff_omero_metadata(attrs)
-    ds_path = meta[0]
+    ds_path = meta.path
     if ds_path is not None:
         safe_ds = _validate_ngff_dataset_path(ds_path, None)
         arr = np.asarray(grp[safe_ds])
@@ -5497,9 +5545,9 @@ def open_zarr(
             raise ValueError(
                 f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
             )
-        meta = _extract_ngff_metadata(attrs, level=level_int)
+        meta = _ngff_image_metadata(attrs, level=level_int)
         omero_meta = _extract_ngff_omero_metadata(attrs)
-        ds_path = meta[0]
+        ds_path = meta.path
         if ds_path is not None:
             safe_ds = _validate_ngff_dataset_path(ds_path, None)
             arr = np.asarray(root[safe_ds])
@@ -5553,9 +5601,9 @@ def open_zarr(
         raise ValueError(
             f"{local_path.name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
         )
-    meta = _extract_ngff_metadata(attrs, level=level_int)
+    meta = _ngff_image_metadata(attrs, level=level_int)
     omero_meta = _extract_ngff_omero_metadata(attrs)
-    ds_path = meta[0]
+    ds_path = meta.path
 
     if ds_path is not None:
         safe_ds = _validate_ngff_dataset_path(ds_path, local_path)

@@ -629,9 +629,9 @@ def _inspect_zarr_array_descriptor(
             raise ValueError(
                 f"{store_name}: store is an OME-NGFF HCS plate; use `open_ome_zarr_plate(...)` or pass `scene=`."
             )
-        ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
+        ngff_meta = readers._ngff_image_metadata(attrs, level=level)
         omero_meta = readers._extract_ngff_omero_metadata(attrs)
-        zarr_arr = _select_external_zarr_array(grp, store_name, None, ngff_meta[0], level)
+        zarr_arr = _select_external_zarr_array(grp, store_name, None, ngff_meta.path, level)
         z_dtype = np.dtype(zarr_arr.dtype)
         z_native = z_dtype.newbyteorder("=")
         z_shape = tuple(int(d) for d in zarr_arr.shape)
@@ -683,12 +683,12 @@ def _inspect_zarr_array_descriptor(
         if zarr_json.get("node_type") == "array":
             if level != 0:
                 raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
-            ngff_meta = readers._extract_ngff_metadata(attrs, level=0)
+            ngff_meta = readers._ngff_image_metadata(attrs, level=0)
             arr_prefix = prefix
             arr_meta = zarr_json
         else:
-            ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
-            ds_path = ngff_meta[0]
+            ngff_meta = readers._ngff_image_metadata(attrs, level=level)
+            ds_path = ngff_meta.path
             if ds_path is not None:
                 safe_ds = readers._validate_ngff_dataset_path(ds_path, zarr_store.root_path)
                 arr_prefix = readers._join_store_path(prefix, safe_ds)
@@ -783,7 +783,7 @@ def _inspect_zarr_array_descriptor(
                 )
             )
             zarr_arr = _open_external_zarr_array(
-                store_ref, store_name, zarr_store.root_path, prefix, ngff_meta[0], level, unsupported_exc
+                store_ref, store_name, zarr_store.root_path, prefix, ngff_meta.path, level, unsupported_exc
             )
             z_dtype = np.dtype(zarr_arr.dtype)
             z_native = z_dtype.newbyteorder("=")
@@ -860,12 +860,12 @@ def _inspect_zarr_array_descriptor(
     if zarray_doc is not None:
         if level != 0:
             raise ValueError(f"Requested level {level} on single Zarr array {store_name}")
-        ngff_meta = readers._extract_ngff_metadata(attrs, level=0)
+        ngff_meta = readers._ngff_image_metadata(attrs, level=0)
         arr_prefix = prefix
         meta = zarray_doc
     else:
-        ngff_meta = readers._extract_ngff_metadata(attrs, level=level)
-        ds_path = ngff_meta[0]
+        ngff_meta = readers._ngff_image_metadata(attrs, level=level)
+        ds_path = ngff_meta.path
         arr_prefix = ""
         meta = None
         if ds_path is not None:
@@ -915,7 +915,7 @@ def _inspect_zarr_array_descriptor(
         codec_id = readers._preflight_v2_codecs(meta)
     except readers._UnsupportedPureZarrCodec as exc:
         zarr_arr = _open_external_zarr_array(
-            store_ref, store_name, zarr_store.root_path, prefix, ngff_meta[0], level, exc
+            store_ref, store_name, zarr_store.root_path, prefix, ngff_meta.path, level, exc
         )
         z_dtype = np.dtype(zarr_arr.dtype)
         z_native = z_dtype.newbyteorder("=")
@@ -1047,7 +1047,7 @@ class ZarrVirtualStack(VirtualStack):
         )
         state.cache_size = max(0, int(cache_size))
 
-        axes_names = ngff_meta[1]
+        axes_names = ngff_meta.axes
         raw_roles, n_t, n_z, n_c, height, width, is_rgb = _resolve_zarr_axis_layout(
             state.shape, state.native_dtype, axes_names
         )
@@ -1387,37 +1387,7 @@ def open_virtual_zarr(
     if imp.n_channels > 1 and imp.image_type != COLOR_RGB and (imp.n_slices > 1 or imp.n_frames > 1):
         imp.open_as_hyperstack = True
 
-    _, _, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _, axis_units = stack._ngff_meta
-    if pixel_sizes is not None:
-        px, py, pz = pixel_sizes
-        cal = imp.calibration
-        has_any = False
-        if px is not None and px > 0.0:
-            cal.pixel_width = float(px)
-            has_any = True
-        if py is not None and py > 0.0:
-            cal.pixel_height = float(py)
-            has_any = True
-        elif px is not None and px > 0.0:
-            cal.pixel_height = float(px)
-        if pz is not None and pz > 0.0:
-            cal.pixel_depth = float(pz)
-            has_any = True
-        if has_any:
-            cal.set_unit(readers._normalize_unit(unit or "µm"))
-        if axis_units is not None:
-            y_unit, z_unit = (readers._normalize_unit(u) for u in axis_units[1:])
-            if y_unit != cal.unit:
-                cal.set_y_unit(y_unit)
-            if z_unit != cal.unit:
-                cal.set_z_unit(z_unit)
-    if time_inc is not None and time_inc > 0.0:
-        imp.calibration.frame_interval = float(time_inc)
-        if time_unit:
-            imp.calibration.set_time_unit(time_unit)
-
-    if channel_names:
-        readers._apply_channel_names(imp, channel_names)
+    readers._apply_ngff_metadata(imp, stack._ngff_meta)
 
     imp.file_info = FileInfo(
         directory=stack.path,

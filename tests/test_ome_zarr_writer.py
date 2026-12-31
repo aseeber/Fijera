@@ -7,6 +7,7 @@ import pathlib
 import subprocess
 import sys
 import types
+from contextlib import closing
 from typing import Any
 
 import numpy as np
@@ -239,6 +240,94 @@ def test_build_metadata_2d_and_unit_normalization() -> None:
     ms_px, _ = zarr_writer.build_ome_ngff_metadata(imp_px)
     assert ms_px["axes"][0]["unit"] == "pixel"
     assert ms_px["axes"][1]["unit"] == "pixel"
+
+
+@pytest.mark.parametrize("zarr_format", [2, 3])
+@pytest.mark.parametrize("volume", [False, True])
+def test_ngff_spatial_origin_at_each_resolution(
+    tmp_path: pathlib.Path, zarr_format: int, volume: bool
+) -> None:
+    shape = (3, 8, 10) if volume else (8, 10)
+    imp = api.from_numpy(np.zeros(shape, dtype=np.uint16))
+    origin = (10, -3, 1.5) if volume else (10, -3)
+    api.set_calibration(imp, pixel_width=0.5, pixel_height=0.25, pixel_depth=2, unit="um", origin=origin)
+    ms, _ = zarr_writer.build_ome_ngff_metadata(imp, levels=2, zarr_format=zarr_format)
+    path = tmp_path / "offset.ome.zarr"
+    api.save_ome_zarr(imp, path, levels=2, zarr_format=zarr_format)
+    for level, dataset in enumerate(ms["datasets"]):
+        factor = 2**level
+        assert dataset["coordinateTransformations"] == [
+            {"type": "scale", "scale": ([2] if volume else []) + [0.25 * factor, 0.5 * factor]},
+            {"type": "translation", "translation": ([-3] if volume else []) + [0.75, -5]},
+        ]
+        for virtual in (False, True):
+            with closing(api.open_image(path, virtual=virtual, level=level)) as reopened:
+                cal = reopened.calibration
+                assert cal.unit == "µm"
+                assert (cal.x_origin, cal.y_origin) == pytest.approx((10 / factor, -3 / factor))
+                for i in (0, 2):
+                    assert cal.get_x(i) == pytest.approx(imp.calibration.get_x(i * factor))
+                    assert cal.get_y(i) == pytest.approx(imp.calibration.get_y(i * factor))
+                    if volume:
+                        assert cal.get_z(i) == pytest.approx(imp.calibration.get_z(i))
+
+    api.set_calibration(imp, origin=(0, 0, 0))
+    ms, _ = zarr_writer.build_ome_ngff_metadata(imp, levels=2, zarr_format=zarr_format)
+    for dataset in ms["datasets"]:
+        assert [tr["type"] for tr in dataset["coordinateTransformations"]] == ["scale"]
+
+
+def test_single_section_with_only_z_offset_keeps_its_spatial_axis(tmp_path: pathlib.Path) -> None:
+    raw = np.arange(40, dtype=np.uint16).reshape(5, 8)
+    imp = api.from_numpy(raw)
+    api.set_calibration(imp, pixel_depth=1.5, unit="um", origin=(0, 0, -4))
+    ms, _ = zarr_writer.build_ome_ngff_metadata(imp)
+    assert [ax["name"] for ax in ms["axes"]] == ["z", "y", "x"]
+    assert ms["datasets"][0]["coordinateTransformations"] == [
+        {"type": "scale", "scale": [1.5, 1, 1]},
+        {"type": "translation", "translation": [6, 0, 0]},
+    ]
+    path = tmp_path / "section.ome.zarr"
+    api.save_ome_zarr(imp, path)
+    for virtual in (False, True):
+        with closing(api.open_image(path, virtual=virtual)) as reopened:
+            assert reopened.calibration.get_z(0) == 6
+            np.testing.assert_array_equal(reopened.planes.plane(0, 0, 0), raw)
+
+
+def test_external_ngff_transforms_compose_in_axis_order(tmp_path: pathlib.Path) -> None:
+    # Handwritten NGFF v0.4 store with one implicit fill chunk, independent of the writer.
+    path = tmp_path / "external.ome.zarr"
+    (path / "0").mkdir(parents=True)
+    (path / ".zgroup").write_text('{"zarr_format": 2}', encoding="utf-8")
+    shape = [2, 2, 3, 4, 5]
+    array = dict(zarr_format=2, shape=shape, chunks=shape, dtype="<u2", order="C",
+                 compressor=None, filters=None, fill_value=0)
+    (path / "0" / ".zarray").write_text(json.dumps(array), encoding="utf-8")
+    ms = {
+        "version": "0.4",
+        "axes": ["t", "c", "z", "y", "x"],
+        "datasets": [{
+            "path": "0",
+            "coordinateTransformations": [
+                {"type": "scale", "scale": [2, 1, 4, 0.25, 0.5]},
+                {"type": "translation", "translation": [55, 0, 2, -3, 4]},
+            ],
+        }],
+        "coordinateTransformations": [
+            {"type": "scale", "scale": [1, 1, 2, 1, 1]},
+            {"type": "translation", "translation": [0, 0, -1, 0, 1]},
+        ],
+    }
+    attrs = {"multiscales": [ms]}
+    (path / ".zattrs").write_text(json.dumps(attrs), encoding="utf-8")
+    assert len(readers._extract_ngff_metadata(attrs)) == 10
+    for virtual in (False, True):
+        with closing(api.open_image(path, virtual=virtual)) as imp:
+            cal = imp.calibration
+            assert cal.frame_interval == 2
+            assert (cal.get_x(0), cal.get_y(0), cal.get_z(0)) == pytest.approx((5, -3, 3))
+            assert (cal.get_x(1), cal.get_y(1), cal.get_z(1)) == pytest.approx((5.5, -2.75, 11))
 
 
 def test_build_metadata_3d_z_stack_and_pyramid_scales() -> None:
