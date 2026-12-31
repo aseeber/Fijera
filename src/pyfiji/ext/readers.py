@@ -704,6 +704,10 @@ def _ome_ifd_indexes(
     return ifds.reshape(shape).transpose(tuple(axes.index(a) for a in "TZC")).ravel()
 
 
+_OME_START_TAG = re.compile(r"<(?:[A-Za-z_][\w.-]*:)?OME[\s/>]")
+_OME_END_TAG = re.compile(r"</(?:[A-Za-z_][\w.-]*:)?OME\s*>")
+
+
 def _extract_ome_xml(tif: Any) -> str | None:
     """IFD 0 can carry OME-XML even when a trailing comment defeats tifffile's sniff."""
     if tif.is_imagej:
@@ -712,7 +716,7 @@ def _extract_ome_xml(tif: Any) -> str | None:
     if xml:
         return xml
     description = tif.pages[0].description if tif.pages else None
-    if isinstance(description, str) and "<OME" in description and "</OME>" in description:
+    if isinstance(description, str) and _OME_START_TAG.search(description) and _OME_END_TAG.search(description):
         return description
     return None
 
@@ -828,6 +832,15 @@ def select_ome_tiff_pages(
     )
 
 
+def _ome_physical_size(pixels: ET.Element, axis: str) -> tuple[float | None, str | None]:
+    """Each OME physical size independently defaults to micrometres."""
+    key = f"PhysicalSize{axis}"
+    size = _parse_positive_float(pixels.get(key))
+    if size is None:
+        return None, None
+    return size, _normalize_unit(pixels.get(key + "Unit") or "µm")
+
+
 def _apply_ome_tiff_metadata(
     imp: ImagePlus,
     root: ET.Element | None,
@@ -840,29 +853,24 @@ def _apply_ome_tiff_metadata(
     """Apply calibration and channel metadata after resolving the logical planes."""
     attrib = pixels.attrib
     fi = imp.file_info
-    px = _parse_positive_float(attrib.get("PhysicalSizeX"))
-    py = _parse_positive_float(attrib.get("PhysicalSizeY"))
-    pz = _parse_positive_float(attrib.get("PhysicalSizeZ"))
-    x_unit_raw = attrib.get("PhysicalSizeXUnit")
-    y_unit_raw = attrib.get("PhysicalSizeYUnit")
-    z_unit_raw = attrib.get("PhysicalSizeZUnit")
+    px, x_unit = _ome_physical_size(pixels, "X")
+    py, y_unit = _ome_physical_size(pixels, "Y")
+    pz, z_unit = _ome_physical_size(pixels, "Z")
 
     # XML overrides only the axes it describes. In particular, changing the
     # X unit must not silently relabel a Y resolution taken from the TIFF.
     cal = imp.get_local_calibration()
-    xml_unit = _normalize_unit(x_unit_raw or y_unit_raw or z_unit_raw or "µm")
-    y_unit = cal.get_y_unit()
+    if py is None:
+        y_unit = cal.get_y_unit()
     if px is not None:
         cal.pixel_width = px
-        cal.set_unit(xml_unit)
+        cal.set_unit(x_unit)
     if py is not None:
         cal.pixel_height = py
-        y_unit = _normalize_unit(y_unit_raw) if y_unit_raw else xml_unit
     if px is not None or py is not None:
         cal.set_y_unit(y_unit if y_unit != cal.unit else None)
     if pz is not None:
         cal.pixel_depth = pz
-        z_unit = _normalize_unit(z_unit_raw) if z_unit_raw else xml_unit
         cal.set_z_unit(z_unit if z_unit != cal.unit else None)
     if base_series is not None:
         axes = base_series.axes.upper()
@@ -6311,19 +6319,17 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
             shape = scenes[0]["shape"]
             axes_str = scenes[0]["axes"]
             level_shapes = [shape, *level_shapes[1:]]
-            px = _parse_positive_float(attr.get("PhysicalSizeX"))
-            py = _parse_positive_float(attr.get("PhysicalSizeY"))
-            pz = _parse_positive_float(attr.get("PhysicalSizeZ"))
-            unit_raw = attr.get("PhysicalSizeXUnit") or attr.get("PhysicalSizeYUnit") or attr.get("PhysicalSizeZUnit")
-            if unit_raw:
-                unit = _normalize_unit(unit_raw)
+            px, x_unit = _ome_physical_size(pixels, "X")
+            py, y_unit = _ome_physical_size(pixels, "Y")
+            pz, z_unit = _ome_physical_size(pixels, "Z")
+            unit = x_unit or y_unit or z_unit
             if selection.ifds is not None:
                 page = tif.pages[int(selection.ifds.flat[0])].aspage()
                 dtype = np.dtype(page.dtype).name
                 if px is None or py is None:
                     rx, ry, runit = opener.read_tiff_resolution(page)
                     if px is None:
-                        px, unit = rx, runit
+                        px, unit = rx, unit or runit
                     if py is None:
                         py = ry
             pt = _parse_positive_float(attr.get("TimeIncrement"))

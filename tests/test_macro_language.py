@@ -235,6 +235,31 @@ def test_stream_tokenizer_modes_can_change_between_tokens_and_after_comments():
     assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, "END", 3)
 
 
+@pytest.mark.parametrize("marker", ["/", "#"])
+def test_stream_tokenizer_word_chars_take_precedence_over_comment_chars(marker):
+    st = jst.StreamTokenizer(f"{marker}abc\nxyz")
+    if marker != "/":
+        st.comment_char(ord(marker))
+    st.word_chars(ord(marker), ord(marker))
+    assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, marker + "abc", 1)
+    assert (st.next_token(), st.sval, st.lineno()) == (jst.TT_WORD, "xyz", 2)
+    assert st.next_token() == jst.TT_EOF
+
+
+def test_stream_tokenizer_token_starts_precede_enabled_comment_syntax():
+    st = jst.StreamTokenizer("//word /*quoted*/ 123")
+    st.slash_slash_comments(True)
+    st.slash_star_comments(True)
+    st.word_chars(47, 47)
+    assert (st.next_token(), st.sval) == (jst.TT_WORD, "//word")
+    st.quote_char(47)
+    assert (st.next_token(), st.sval) == (47, "*quoted*")
+    st.comment_char(ord("1"))
+    st.parse_numbers()
+    assert (st.next_token(), st.nval) == (jst.TT_NUMBER, 123)
+    assert st.next_token() == jst.TT_EOF
+
+
 def test_stream_tokenizer_numeric_start_precedes_word_but_allows_embedded_minus():
     st = jst.StreamTokenizer("-x -2 -.5 a-b -")
     st.word_chars(ord("-"), ord("-"))

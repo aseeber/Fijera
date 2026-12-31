@@ -120,28 +120,35 @@ class StreamTokenizer:
     def _skip_separators(self) -> bool:
         """Consume whitespace and comments, stopping at a significant line ending."""
         text = self._text
-        while self._pos < len(text):
-            start = self._pos
-            ch = text[start]
+        end = len(text)
+        pos = self._pos
+        token_flags = CT_DIGIT | CT_ALPHA | CT_QUOTE
+        while pos < end:
+            ch = text[pos]
             flags = self._attributes(ch)
             if flags & CT_WHITESPACE:
-                self._pos += 1
+                pos += 1
                 if ch in "\r\n":
-                    if ch == "\r" and text.startswith("\n", self._pos):
-                        self._pos += 1
+                    if ch == "\r" and pos < end and text[pos] == "\n":
+                        pos += 1
                     self._line += 1
                     if self.eolIsSignificantP:
+                        self._pos = pos
                         return True
-            elif self._block_comments and text.startswith("/*", start):
-                close = text.find("*/", start + 2)
-                self._pos = len(text) if close < 0 else close + 2
-                self._line += sum(1 for _ in _EOL.finditer(text, start, self._pos))
-            elif flags & CT_COMMENT or (self._line_comments and text.startswith("//", start)):
-                comment = _LINE_COMMENT.match(text, start + 1)
+            elif flags & token_flags:
+                break
+            elif self._block_comments and text.startswith("/*", pos):
+                close = text.find("*/", pos + 2)
+                stop = end if close < 0 else close + 2
+                self._line += sum(1 for _ in _EOL.finditer(text, pos, stop))
+                pos = stop
+            elif flags & CT_COMMENT or (self._line_comments and text.startswith("//", pos)):
+                comment = _LINE_COMMENT.match(text, pos + 1)
                 assert comment is not None  # An empty comment also matches.
-                self._pos = comment.end()
+                pos = comment.end()
             else:
                 break
+        self._pos = pos
         return False
 
     def _quoted(self, delimiter: str) -> str:
