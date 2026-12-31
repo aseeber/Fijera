@@ -57,6 +57,11 @@ __all__ = [
 ]
 
 _VALID_CONNECTIVITIES = (6, 18, 26)
+# ndimage does not accept float16 and can round 64-bit integers through double.
+_SCIPY_RANK_DTYPES = frozenset(
+    np.dtype(name)
+    for name in ("bool", "uint8", "int8", "uint16", "int16", "uint32", "int32", "float32", "float64")
+)
 
 
 def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
@@ -294,6 +299,15 @@ def _morph_step_3d(vol: np.ndarray, selem3d: np.ndarray, *, dilate: bool) -> np.
     return out
 
 
+def _can_use_scipy_rank_filter(vol: np.ndarray, shape: tuple[int, ...]) -> bool:
+    """Keep even windows, unsupported dtypes and NaN handling on the NumPy path."""
+    return (
+        vol.dtype in _SCIPY_RANK_DTYPES
+        and all(size % 2 == 1 for size in shape)
+        and not (np.issubdtype(vol.dtype, np.floating) and bool(np.isnan(vol).any()))
+    )
+
+
 def _apply_morph_iter(
     vol3d: np.ndarray,
     selem3d: np.ndarray,
@@ -304,27 +318,14 @@ def _apply_morph_iter(
     """Apply erosion or dilation `iterations` times on a `(Z, Y, X)` array."""
     if iterations <= 0 or 0 in vol3d.shape or selem3d.shape == (1, 1, 1):
         return vol3d.copy()
-    sz, sy, sx = selem3d.shape
-    if (sz % 2 == 1) and (sy % 2 == 1) and (sx % 2 == 1):
-        has_nan = np.issubdtype(vol3d.dtype, np.floating) and bool(np.isnan(vol3d).any())
-        if not has_nan:
-            ndimage = _scipy_ndimage()
-            if ndimage is not None:
-                op = (
-                    ndimage.grey_dilation
-                    if dilate and hasattr(ndimage, "grey_dilation")
-                    else (
-                        ndimage.grey_erosion
-                        if (not dilate) and hasattr(ndimage, "grey_erosion")
-                        else None
-                    )
-                )
-                if op is not None:
-                    is_bool = vol3d.dtype == np.dtype(bool)
-                    work = vol3d.astype(np.uint8) if is_bool else vol3d.copy()
-                    for _ in range(iterations):
-                        work = op(work, footprint=selem3d, mode="nearest")
-                    return (work != 0) if is_bool else np.asarray(work, dtype=vol3d.dtype)
+    if _can_use_scipy_rank_filter(vol3d, selem3d.shape):
+        op = getattr(_scipy_ndimage(), "grey_dilation" if dilate else "grey_erosion", None)
+        if op is not None:
+            is_bool = vol3d.dtype == np.dtype(bool)
+            work = vol3d.astype(np.uint8) if is_bool else vol3d.copy()
+            for _ in range(iterations):
+                work = op(work, footprint=selem3d, mode="nearest")
+            return (work != 0) if is_bool else np.asarray(work, dtype=vol3d.dtype)
     out = vol3d.copy()
     for _ in range(iterations):
         out = _morph_step_3d(out, selem3d, dilate=dilate)
@@ -920,15 +921,13 @@ def _median_filter_3d_array(
         return vol3d.copy()
 
     sz, sy, sx = win_shape
-    if (sz % 2 == 1) and (sy % 2 == 1) and (sx % 2 == 1):
-        has_nan = np.issubdtype(vol3d.dtype, np.floating) and bool(np.isnan(vol3d).any())
-        if not has_nan:
-            ndimage = _scipy_ndimage()
-            if ndimage is not None and hasattr(ndimage, "median_filter"):
-                return np.asarray(
-                    ndimage.median_filter(vol3d, size=win_shape, mode="nearest"),
-                    dtype=vol3d.dtype,
-                )
+    if _can_use_scipy_rank_filter(vol3d, win_shape):
+        ndimage = _scipy_ndimage()
+        if ndimage is not None and hasattr(ndimage, "median_filter"):
+            return np.asarray(
+                ndimage.median_filter(vol3d, size=win_shape, mode="nearest"),
+                dtype=vol3d.dtype,
+            )
     cz, cy, cx = sz // 2, sy // 2, sx // 2
     pad_width = (
         (cz, sz - 1 - cz),

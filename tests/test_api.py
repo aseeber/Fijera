@@ -254,7 +254,13 @@ def test_from_numpy_dtype_conversions_calibration_and_show():
 @pytest.mark.parametrize("axes", ["C", "T", "TZC", "RGB"])
 @pytest.mark.parametrize(
     "operation",
-    [api.label_objects_3d, api.distance_transform_3d, api.watershed_3d, api.analyze_objects_3d],
+    [
+        api.label_objects_3d,
+        api.distance_transform_3d,
+        api.watershed_3d,
+        api.analyze_objects_3d,
+        api.measure_objects_3d,
+    ],
 )
 def test_object_analysis_rejects_nonspatial_axes_before_reading(operation, axes):
     shape = {"C": (1, 1, 2), "T": (2, 1, 1), "TZC": (2, 3, 2), "RGB": (1, 1, 1)}[axes]
@@ -269,14 +275,15 @@ def test_object_analysis_rejects_nonspatial_axes_before_reading(operation, axes)
 
 
 @pytest.mark.parametrize("axes", ["C", "T", "TZC", "RGB"])
-def test_analyze_objects_3d_rejects_nonspatial_intensity_even_if_flat_shape_matches(axes):
+@pytest.mark.parametrize("operation", [api.analyze_objects_3d, api.measure_objects_3d])
+def test_object_analysis_rejects_nonspatial_intensity_even_if_flat_shape_matches(operation, axes):
     shape = {"C": (1, 1, 2), "T": (2, 1, 1), "TZC": (2, 3, 2), "RGB": (1, 1, 1)}[axes]
     rgb = axes == "RGB"
     raw = np.ones((4, 5, 3) if rgb else (*shape, 4, 5), dtype=np.uint8)
     intensity = api.from_numpy(raw, rgb=rgb)
     mask = np.ones_like(api.to_numpy(intensity))
     with pytest.raises(ValueError, match=r"channel|frame|RGB"):
-        api.analyze_objects_3d(mask, intensity, spacing=(1, 1, 1), unit="mm")
+        operation(mask, intensity, spacing=(1, 1, 1), unit="mm")
 
 
 def _counting_imp(shape5d, dtype=np.uint8, reads=None):
@@ -291,22 +298,24 @@ def _counting_imp(shape5d, dtype=np.uint8, reads=None):
 
 
 @pytest.mark.parametrize("bad", [(1, 1, 2, 4, 5), (2, 1, 1, 4, 5), (2, 3, 2, 4, 5)])
-def test_analyze_objects_3d_invalid_intensity_reads_no_planes(bad):
+@pytest.mark.parametrize("operation", [api.analyze_objects_3d, api.measure_objects_3d])
+def test_object_analysis_invalid_intensity_reads_no_planes(operation, bad):
     reads = []
     mask, _ = _counting_imp((1, 3, 1, 4, 5), reads=reads)
     intensity, _ = _counting_imp(bad, reads=reads)
     with pytest.raises(ValueError, match=r"channel|frame"):
-        api.analyze_objects_3d(mask, intensity)
+        operation(mask, intensity)
     assert reads == []
 
 
-def test_analyze_objects_3d_rgb_intensity_reads_no_planes():
+@pytest.mark.parametrize("operation", [api.analyze_objects_3d, api.measure_objects_3d])
+def test_object_analysis_rgb_intensity_reads_no_planes(operation):
     reads = []
     mask, _ = _counting_imp((1, 3, 1, 4, 5), reads=reads)
     intensity, _ = _counting_imp((1, 3, 1, 4, 5), dtype=np.uint32, reads=reads)
     intensity.image_type = COLOR_RGB
     with pytest.raises(ValueError, match="RGB"):
-        api.analyze_objects_3d(mask, intensity)
+        operation(mask, intensity)
     assert reads == []
 
 
@@ -367,6 +376,51 @@ def test_object_analysis_uses_spatial_calibration_in_array_order(shape):
     _, (row,) = api.analyze_objects_3d(imp, intensity, spacing=(1,) * len(shape), unit="px")
     assert row["unit"] == "px"
     assert row["volume"] == mask.sum()
+
+
+@pytest.mark.parametrize("x_unit", ["um", "µm", "μm", "micron", "microns"])
+def test_object_analysis_converts_spatial_axes_to_x_unit(x_unit):
+    labels = np.ones((2, 2, 2), dtype=np.uint8)
+    reference = api.from_numpy(labels)
+    api.set_calibration(reference, unit="um", pixel_width=0.5, pixel_height=0.5, pixel_depth=1)
+    mixed = api.from_numpy(labels)
+    api.set_calibration(mixed, unit=x_unit, pixel_width=0.5, pixel_height=0.0005, pixel_depth=1000)
+    mixed.calibration.set_y_unit("mm")
+    mixed.calibration.set_z_unit("nm")
+
+    _, (expected,) = api.analyze_objects_3d(reference, is_labels=True)
+    _, (row,) = api.analyze_objects_3d(mixed, is_labels=True)
+    assert row["unit"] == expected["unit"] == "µm"
+    assert row["volume"] == expected["volume"] == 2.0
+    assert row["surface_area"] == expected["surface_area"] == 10.0
+    for axis, value in zip("xyz", (0.25, 0.25, 0.5), strict=True):
+        key = f"centroid_phys_{axis}"
+        assert row[key] == expected[key] == value
+
+
+def test_object_analysis_2d_converts_y_and_ignores_unused_z():
+    image = api.from_numpy(np.ones((2, 2), dtype=np.uint8))
+    api.set_calibration(image, unit="cm", pixel_height=0.02)
+    image.calibration.set_y_unit("m")
+    image.calibration.set_z_unit("sec")
+    _, (row,) = api.analyze_objects_3d(image, is_labels=True)
+    assert row["unit"] == "cm"
+    assert row["volume"] == 8.0
+
+
+@pytest.mark.parametrize(("axis", "unit"), [("Y", "pixel"), ("Z", "sec")])
+def test_object_analysis_rejects_incompatible_spatial_units(axis, unit):
+    image = api.from_numpy(np.ones((2, 2, 2), dtype=np.uint8))
+    api.set_calibration(image, unit="um")
+    if axis == "Y":
+        image.calibration.set_y_unit(unit)
+    else:
+        image.calibration.set_z_unit(unit)
+    with pytest.raises(ValueError, match=rf"X.*µm.*{axis}.*{unit}"):
+        api.analyze_objects_3d(image, is_labels=True)
+    # A caller supplying all spatial scales does not use the incompatible metadata.
+    _, (row,) = api.analyze_objects_3d(image, is_labels=True, spacing=(2, 1, 1), unit="mm")
+    assert row["unit"] == "mm" and row["volume"] == 16.0
 
 
 def test_roi_to_mask_and_mask_to_roi_across_roi_types():

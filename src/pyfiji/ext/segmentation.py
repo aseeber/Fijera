@@ -149,20 +149,35 @@ def _to_bool_mask(
     return np.ascontiguousarray(raw != 0, dtype=bool)
 
 
+def _scipy_gaussian_blur(
+    arr: np.ndarray,
+    sigma: float | tuple[float, ...],
+    radius: int | tuple[int, ...],
+) -> np.ndarray | None:
+    """Use the NumPy kernel extent even when SciPy would round its radius down."""
+    ndimage = _scipy_ndimage()
+    if ndimage is None or not hasattr(ndimage, "gaussian_filter"):
+        return None
+    try:
+        result = ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", radius=radius)
+    except TypeError as exc:
+        if "radius" not in str(exc):  # Only fall back for SciPy without radius support.
+            raise
+        return None
+    return np.asarray(result, dtype=np.float64)
+
+
 def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
-    """Separable pure-NumPy 2D Gaussian blur with reflect boundary padding."""
+    """Separable 2D Gaussian blur with reflect boundary padding."""
     if sigma <= 0.0 or arr.size == 0:
         return arr.astype(np.float64, copy=True)
 
     radius = max(1, int(math.ceil(4.0 * sigma)))
     h, w = arr.shape
     if h > radius and w > radius and bool(np.isfinite(arr).all()):
-        ndimage = _scipy_ndimage()
-        if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
-            return np.asarray(
-                ndimage.gaussian_filter(arr, sigma=sigma, mode="mirror", truncate=4.0),
-                dtype=np.float64,
-            )
+        blurred = _scipy_gaussian_blur(arr, sigma, radius)
+        if blurred is not None:
+            return blurred
 
     coords = np.arange(-radius, radius + 1, dtype=np.float64)
     kernel = np.exp(-0.5 * (coords / sigma) ** 2)
@@ -852,12 +867,9 @@ def _gaussian_blur_3d(
         r == 0 or arr.shape[ax] > r for ax, r in enumerate(radii)
     )
     if can_use_scipy:
-        ndimage = _scipy_ndimage()
-        if ndimage is not None and hasattr(ndimage, "gaussian_filter"):
-            return np.asarray(
-                ndimage.gaussian_filter(arr, sigma=sigmas, mode="mirror", truncate=4.0),
-                dtype=np.float64,
-            )
+        blurred = _scipy_gaussian_blur(arr, sigmas, radii)
+        if blurred is not None:
+            return blurred
 
     cur = arr.astype(np.float64, copy=True)
     for axis, (sig, radius) in enumerate(zip(sigmas, radii, strict=True)):
