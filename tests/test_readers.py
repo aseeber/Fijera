@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import hashlib
 import pathlib
+import tracemalloc
 
 import numpy as np
 import pytest
@@ -1188,6 +1189,112 @@ def written_tiff(tmp_path, name, arr, **kw):
     path = tmp_path / name
     tifffile.imwrite(path, arr, **kw)
     return path
+
+
+def _measured_tiff_open(path, **kwargs):
+    # Keep lazy imports and decoder setup out of the pixel allocation measurement.
+    opener.open_image(path, n=1)
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
+    try:
+        baseline = tracemalloc.get_traced_memory()[0]
+        tracemalloc.reset_peak()
+        imp = opener.open_image(path, **kwargs)
+        peak = tracemalloc.get_traced_memory()[1] - baseline
+    finally:
+        if started:
+            tracemalloc.stop()
+    return imp, peak
+
+
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_single_ifd_imagej_slice_reads_one_plane(tmp_path, byteorder):
+    import tifffile
+
+    stack = np.random.default_rng(413).integers(65536, size=(32, 256, 256), dtype=np.uint16)
+    # imagej=True alone can still emit one IFD per plane for small files.
+    path = written_tiff(tmp_path, "raw.tif", stack, imagej=True, truncate=True,
+                        byteorder=byteorder, metadata={"axes": "ZYX", "spacing": 2.5})
+    with tifffile.TiffFile(path) as tf:
+        assert len(tf.pages) == 1 and tf.series[0].shape == stack.shape
+    imp, peak = _measured_tiff_open(path, n=23)
+    assert imp.planes.shape == (1, 1, 1, 256, 256)
+    assert imp.planes.array.flags.writeable
+    assert imp.calibration.pixel_depth == 2.5
+    np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), stack[22])
+    assert peak < 2 * stack[0].nbytes
+    for index in (0, 33):
+        with pytest.raises(ValueError, match="^N out of 1-32 range$"):
+            opener.open_image(path, n=index)
+
+
+def test_imagej_multi_strip_slice_uses_series_decoder(tmp_path, monkeypatch):
+    import tifffile
+
+    stack = np.arange(5 * 7 * 9, dtype=np.uint16).reshape(5, 7, 9)
+    path = written_tiff(tmp_path, "strips.tif", stack, imagej=True, truncate=True,
+                        rowsperstrip=2, metadata={"axes": "ZYX"})
+    decoded = []
+    original = tifffile.TiffPageSeries.asarray
+
+    def read_series(series, **kwargs):
+        decoded.append(series.shape)
+        return original(series, **kwargs)
+
+    monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", read_series)
+    imp = opener.open_image(path, n=4)
+    np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), stack[3])
+    assert decoded == [stack.shape]
+
+
+def test_multi_ifd_slice_does_not_count_the_entire_chain(tmp_path, monkeypatch):
+    import tifffile
+
+    stack = np.arange(32 * 7 * 9, dtype=np.uint16).reshape(32, 7, 9)
+    path = written_tiff(tmp_path, "pages.tif", stack, photometric="minisblack")
+    with monkeypatch.context() as patch:
+        patch.setattr(tifffile.TiffPages, "__len__", lambda self: pytest.fail("full IFD scan"))
+        imp = opener.open_image(path, n=16)
+    np.testing.assert_array_equal(imp.planes.plane(0, 0, 0), stack[15])
+    for index in (0, 33):
+        with pytest.raises(ValueError, match="^N out of 1-32 range$"):
+            opener.open_image(path, n=index)
+
+
+@pytest.mark.parametrize("silent", [False, True])
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_eager_tiff_uses_one_writable_stack(tmp_path, silent, byteorder):
+    stack = np.random.default_rng(414).integers(65536, size=(32, 256, 256), dtype=np.uint16)
+    path = written_tiff(tmp_path, "stack.tif", stack, photometric="minisblack", byteorder=byteorder)
+    imp, peak = _measured_tiff_open(path, silent_mode=silent)
+    assert imp.planes.shape == (1, 32, 1, 256, 256)
+    arr = imp.planes.array[0, :, 0]
+    assert arr.dtype == stack.dtype and arr.flags.writeable
+    np.testing.assert_array_equal(arr, stack)
+    assert peak < 1.25 * stack.nbytes
+    arr[15, 0, 0] ^= np.uint16(1)
+    assert imp.planes.plane(0, 15, 0)[0, 0] != stack[15, 0, 0]
+    pages, header = opener.read_tiff_planes(path, silent_mode=silent)
+    assert isinstance(pages, list) and isinstance(header, opener.TiffHeader)
+    np.testing.assert_array_equal(pages[15], stack[15])
+
+
+@pytest.mark.parametrize("layout", ["reordered", "reversed", "readonly"])
+def test_eager_stack_respects_view_order_and_writability(monkeypatch, layout):
+    stack = np.arange(5 * 7 * 9, dtype=np.uint16).reshape(5, 7, 9).copy()
+    if layout == "readonly":
+        stack.flags.writeable = False
+    pages = list(stack)
+    if layout == "reordered":
+        pages[1], pages[2] = pages[2], pages[1]
+    elif layout == "reversed":
+        pages[2] = pages[2][:, ::-1]
+    header = opener.TiffHeader(file_type=opener.TYPE_GRAY16_UNSIGNED)
+    monkeypatch.setattr(opener, "read_tiff_planes", lambda *args, **kwargs: (pages, header))
+    imp = opener.open_tiff("views.tif")
+    assert imp.planes.array.flags.writeable
+    np.testing.assert_array_equal(imp.planes.array[0, :, 0], np.stack(pages))
 
 
 def test_photometric_miniswhite_with_no_colormap_gives_an_inverted_lut(tmp_path):

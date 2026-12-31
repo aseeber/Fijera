@@ -30,7 +30,7 @@ import tifffile
 
 from pyfiji.ij1 import opener
 from pyfiji.ij1.calibration import NONE, STRAIGHT_LINE
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.shortfall import NotTranscribed
 
 BYTE_ORDERS = ("<", ">")
@@ -168,6 +168,58 @@ def test_numeric_tiff_opens_as_ij1_does(case, tmp_path):
         lo, hi = imp.display_range()
         assert (lo, hi) == (float(raw[0].min()), float(raw[0].max())), door
         assert imp.stack_size() == raw.shape[0], door
+
+
+@pytest.mark.parametrize("byteorder", BYTE_ORDERS)
+def test_single_ifd_float_slice_is_native_and_writable(byteorder):
+    stack = np.arange(5 * 7 * 9, dtype=np.float32).reshape(5, 7, 9) / 13 - 7
+    stream = io.BytesIO()
+    tifffile.imwrite(stream, stack, imagej=True, truncate=True, byteorder=byteorder,
+                     metadata={"axes": "ZYX"})
+    stream.seek(0)
+    pages, header = opener.read_tiff_planes(stream, slice_index=5)
+    assert header.created_by_imagej and len(pages) == 1
+    assert pages[0].dtype == np.float32 and pages[0].flags.writeable
+    np.testing.assert_array_equal(pages[0], stack[-1])
+
+
+@pytest.mark.parametrize("silent", [False, True])
+@pytest.mark.parametrize("dtype", [np.int8, np.int16, np.float32])
+def test_eager_normalization_preserves_samples_and_calibration(tmp_path, dtype, silent):
+    stack = (np.arange(5 * 7 * 9).reshape(5, 7, 9) - 128).astype(dtype)
+    path = tmp_path / "signed.tif"
+    tifffile.imwrite(path, stack, photometric="minisblack", byteorder=">")
+    imp = opener.open_image(path, silent_mode=silent)
+    if dtype == np.int16:
+        expected = (stack.astype(np.int32) + 32768).astype(np.uint16)
+        assert tuple(imp.calibration.coefficients) == (-32768.0, 1.0)
+    else:
+        expected = stack.view(np.uint8) if dtype == np.int8 else stack
+        assert imp.calibration.function == NONE
+    assert imp.planes.array.dtype == expected.dtype and imp.planes.array.flags.writeable
+    np.testing.assert_array_equal(_planes(imp), expected)
+
+
+@pytest.mark.parametrize("planar", ["contig", "separate"])
+def test_eager_rgb_stack_preserves_channel_and_page_order(tmp_path, planar):
+    rgb = np.arange(5 * 7 * 9 * 3, dtype=np.uint8).reshape(5, 7, 9, 3)
+    path = tmp_path / "rgb.tif"
+    data = np.moveaxis(rgb, -1, 1) if planar == "separate" else rgb
+    tifffile.imwrite(path, data, photometric="rgb", planarconfig=planar)
+    imp = opener.open_image(path, silent_mode=True)
+    assert imp.image_type == COLOR_RGB and imp.planes.array.flags.writeable
+    red, green, blue = np.moveaxis(rgb.astype(np.uint32), -1, 0)
+    np.testing.assert_array_equal(_planes(imp), 0xFF000000 | (red << 16) | (green << 8) | blue)
+
+
+@pytest.mark.parametrize("byteorder", BYTE_ORDERS)
+def test_eager_rgb48_still_splits_channels(tmp_path, byteorder):
+    rgb = np.arange(5 * 7 * 9 * 3, dtype=np.uint16).reshape(5, 7, 9, 3)
+    path = tmp_path / "rgb48.tif"
+    tifffile.imwrite(path, rgb, photometric="rgb", byteorder=byteorder)
+    imp = opener.open_image(path, silent_mode=True)
+    assert imp.image_type == GRAY16 and imp.composite and imp.planes.array.flags.writeable
+    np.testing.assert_array_equal(imp.planes.array, np.moveaxis(rgb, -1, 1)[None])
 
 
 @pytest.mark.parametrize("byteorder", BYTE_ORDERS)

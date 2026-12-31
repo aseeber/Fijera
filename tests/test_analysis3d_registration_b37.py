@@ -97,8 +97,9 @@ def test_label_objects_3d_connectivities_and_u_shape():
     assert set(np.unique(lbl_u).tolist()) == {0, 1}
 
 
-def test_distance_transform_3d_exact_anisotropic():
-    """Felzenszwalb-Huttenlocher 3D EDT matches exact brute-force Euclidean distance."""
+def test_distance_transform_3d_exact_anisotropic(monkeypatch):
+    """The NumPy passes match exact brute-force Euclidean distance."""
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
     rng = np.random.default_rng(42)
     mask = rng.random((9, 10, 11)) > 0.3
     mask[0, :, :] = False
@@ -118,11 +119,12 @@ def test_distance_transform_3d_exact_anisotropic():
         d2 = np.sum((bg_coords - pt) ** 2, axis=1)
         expected[z, y, x] = np.float32(np.sqrt(np.min(d2)))
 
-    np.testing.assert_allclose(edt, expected, rtol=1e-5, atol=1e-5)
+    np.testing.assert_array_equal(edt, expected)
 
     # Edge cases: all False -> 0, all True -> inf, 2D anisotropic
     assert np.all(analysis3d.distance_transform_3d(np.zeros((4, 4, 4), dtype=bool)) == 0.0)
     assert np.all(np.isinf(analysis3d.distance_transform_3d(np.ones((3, 3, 3), dtype=bool))))
+    assert analysis3d.distance_transform_3d(np.empty((3, 0, 2))).shape == (3, 0, 2)
 
     m2d = np.ones((7, 9), dtype=bool)
     m2d[0, :] = False
@@ -130,6 +132,30 @@ def test_distance_transform_3d_exact_anisotropic():
     edt2d = analysis3d.distance_transform_3d(m2d, spacing=(2.0, 0.5))
     assert edt2d.shape == (7, 9) and edt2d.dtype == np.float32
     assert np.isclose(edt2d[3, 4], 2.0, atol=1e-5)  # min(3*2.0, 4*0.5) = 2.0
+
+
+@pytest.mark.parametrize("shape", [(2, 193, 3), (513, 2, 1), (1, 256, 5)])
+def test_numpy_edt_long_axis_anisotropic(monkeypatch, shape):
+    """Exercise both long-axis passes, including ties and lines with no background."""
+    ndimage = analysis3d._scipy_ndimage()
+    monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+    spacing = (1.125, 0.7, 2.25)
+    rng = np.random.default_rng(415)
+    for mask in (np.indices(shape).sum(axis=0) % 2 == 0,
+                 rng.random(shape) < 0.05, rng.random(shape) > 0.04):
+        mask = mask[:, ::-1, :]
+        mask.flags.writeable = False
+        result = analysis3d.distance_transform_3d(mask, spacing=spacing)
+        assert result.shape == shape and result.dtype == np.float32
+        background = np.argwhere(~mask)
+        expected = np.zeros(shape, dtype=np.float32)
+        for point in np.argwhere(mask):
+            deltas = (background - point) * spacing
+            expected[tuple(point)] = np.sqrt(np.min(np.sum(deltas ** 2, axis=1)))
+        np.testing.assert_array_equal(result, expected)
+        if ndimage is not None:
+            reference = ndimage.distance_transform_edt(mask, sampling=spacing)
+            np.testing.assert_array_equal(result, reference.astype(np.float32))
 
 
 def test_watershed_3d_separates_touching_spheres():
