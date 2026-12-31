@@ -831,6 +831,57 @@ def test_overwrite_refuses_unrelated_or_invalid_directory(tmp_path, marker):
     assert _siblings_left_behind(tmp_path) == []
 
 
+@pytest.mark.parametrize("marker", [".zgroup", ".zarray", "zarr.json"])
+@pytest.mark.parametrize("doc", [{}, {"notes": "user"}, {"zarr_format": 2, "node_type": "invalid"}])
+def test_arbitrary_json_never_authorizes_zarr_overwrite(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    (out / "notes.txt").write_bytes(b"keep")
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    imp = api.from_numpy(np.zeros((6, 6), dtype=np.uint8))
+    with pytest.raises(ValueError, match="non-Zarr directory"):
+        zarr_writer.save_ome_zarr(imp, out, overwrite=True, _resume_incomplete=True)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize(("marker", "doc"), [
+    (".zgroup", {"zarr_format": 2.0}),
+    (".zgroup", {"zarr_format": 2, "shape": [1]}),
+    (".zarray", {"zarr_format": 2}),
+    (".zarray", {"zarr_format": 2, "shape": [True], "chunks": [1], "dtype": "|u1"}),
+    (".zarray", {"zarr_format": 2, "shape": [1], "chunks": [0], "dtype": "|u1"}),
+    (".zarray", {"zarr_format": 2, "shape": [1], "chunks": [1], "dtype": ""}),
+    (".zarray", {"zarr_format": 2, "shape": [1], "chunks": [1, 2], "dtype": "|u1"}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "invalid"}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "array", "shape": [1]}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "array", "shape": [-1], "data_type": "uint8"}),
+])
+def test_malformed_zarr_root_preserves_destination(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    _existing_store(out, marker)
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    with pytest.raises(ValueError, match="non-Zarr directory"):
+        zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    assert _siblings_left_behind(tmp_path) == []
+
+
+@pytest.mark.parametrize(("marker", "doc"), [
+    (".zarray", {"zarr_format": 2, "shape": [0, 2], "chunks": [1, 2], "dtype": "|u1"}),
+    ("zarr.json", {"zarr_format": 3, "node_type": "array", "shape": [2], "data_type": "uint8"}),
+])
+def test_valid_zarr_array_root_allows_overwrite(tmp_path, marker, doc):
+    out = tmp_path / "dest.ome.zarr"
+    out.mkdir()
+    (out / marker).write_text(json.dumps(doc), encoding="utf-8")
+    zarr_writer.save_ome_zarr(api.from_numpy(np.zeros((6, 6), dtype=np.uint8)), out, zarr_format=2)
+    assert (out / ".zgroup").is_file()
+    assert not (out / marker).exists()
+
+
 def test_overwrite_refuses_regular_file(tmp_path):
     out = tmp_path / "dest.ome.zarr"
     out.write_bytes(b"keep")

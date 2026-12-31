@@ -548,12 +548,16 @@ def test_resume_csv_distinguishes_duplicate_basenames_and_normalizes_separators(
     ]
 
 
-def test_resume_csv_replaces_only_the_rerun_scene(tmp_path):
-    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+def _two_scenes(in_dir):
     in_dir.mkdir()
     with tifffile.TiffWriter(in_dir / "multi.ome.tif", ome=True) as tw:
         for name, value in (("left", 11), ("right", 22)):
             tw.write(np.full((8, 8), value, dtype=np.uint8), metadata={"Name": name})
+
+
+def test_resume_csv_replaces_only_the_rerun_scene(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_scenes(in_dir)
     csv_path = tmp_path / "scenes.csv"
     kwargs = dict(out_dir=out_dir, output_format="tiff", all_scenes=True, results_csv_path=csv_path)
     assert batch.run_batch_folder(in_dir, fn=_measure_twice, **kwargs)["succeeded"] == 2
@@ -565,7 +569,137 @@ def test_resume_csv_replaces_only_the_rerun_scene(tmp_path):
     ]
 
 
-def test_parallel_fail_fast_collects_already_committed_outputs(tmp_path, monkeypatch):
+@pytest.mark.parametrize("source", ["macro", "mapping", "list"])
+def test_user_measurements_cannot_change_batch_identity(tmp_path, source):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_scenes(in_dir)
+    csv_path = tmp_path / "results.csv"
+    values = {
+        "scene": "1", "scene_name": "alias", "rel_path": "other.tif", "file": "other",
+        "row_index": "wrong", "result_scene": "already used",
+    }
+    if source == "macro":
+        action = {"eval_code": "".join(f'setResult("{k}", 0, "{v}");' for k, v in values.items())}
+    else:
+        action = {"fn": lambda imp: values if source == "mapping" else [values]}
+    kwargs = dict(out_dir=out_dir, output_format="tiff", results_csv_path=csv_path, all_scenes=True)
+    first = batch.run_batch_folder(in_dir, **kwargs, **action)
+    assert first["succeeded"] == 2
+    rows = _read_rows(csv_path)
+    assert [(row["scene"], row["scene_name"]) for row in rows] == [("0", "left"), ("1", "right")]
+    for row in rows:
+        assert row["file"] == row["rel_path"] == "multi.ome.tif"
+        assert row["row_index"] == "0"
+        assert row["result_scene"] == "already used"
+        assert row["result_result_scene"] == "1"
+        for key in ("file", "rel_path", "row_index", "scene_name"):
+            assert row[f"result_{key}"] == values[key]
+
+    (out_dir / "multi_scene0.tif").unlink()
+    resumed = batch.run_batch_folder(in_dir, resume=True, fn=lambda imp: {"new": 99}, **kwargs)
+    assert [entry["status"] for entry in resumed["files"]] == ["ok", "skipped"]
+    assert [(row["scene"], row["new"], row["result_file"]) for row in _read_rows(csv_path)] == [
+        ("0", "99", ""), ("1", "", "other"),
+    ]
+
+
+@pytest.mark.parametrize("with_csv", [False, True])
+def test_single_scene_resume_requires_matching_scene(tmp_path, capsys, with_csv):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_scenes(in_dir)
+    csv_path = tmp_path / "scenes.csv"
+    args = [
+        "--no-prefs", "--batch-folder", str(in_dir), "--out-dir", str(out_dir),
+        "--output-format", "tiff", "--json",
+    ]
+    if with_csv:
+        args.extend(["--results-csv", str(csv_path), "--eval", 'setResult("value", 0, getPixel(0, 0));'])
+
+    def run(scene, *flags):
+        assert entry.main([*args, "--scene", str(scene), *flags]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    assert run(0)["succeeded"] == 1
+    assert int(tifffile.imread(out_dir / "multi.tif")[0, 0]) == 11
+    assert run(0, "--resume")["skipped"] == 1
+    assert run(1, "--dry-run", "--resume")["planned"] == 1
+    assert run(1, "--resume")["succeeded"] == 1
+    assert int(tifffile.imread(out_dir / "multi.tif")[0, 0]) == 22
+    assert run(1, "--resume")["skipped"] == 1
+    if with_csv:
+        assert [(r["scene"], r["value"]) for r in _read_rows(csv_path)] == [
+            ("1", "22.0"), ("0", "11.0"),
+        ]
+
+
+def test_skipped_csv_round_trips_lone_carriage_return(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    _two_tifs(out_dir, ("a.tif",))
+    csv_path = tmp_path / "results.csv"
+    before = b'file,rel_path,row_index,Label\na.tif,a.tif,0,"abc\rdef"\n'
+    csv_path.write_bytes(before)
+    for _ in range(2):
+        summary = batch.run_batch_folder(
+            in_dir, out_dir=out_dir, output_format="tiff", results_csv_path=csv_path, resume=True,
+        )
+        assert summary["skipped"] == 1
+        assert csv_path.read_bytes() == before
+        assert _read_rows(csv_path)[0]["Label"] == "abc\rdef"
+
+
+@pytest.mark.parametrize(("workers", "fmt"), [(1, "tiff"), (2, "tiff"), (1, "ome-zarr")])
+def test_csv_publication_failure_forces_resume_of_updated_image(tmp_path, monkeypatch, workers, fmt):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif"))
+    csv_path = tmp_path / "results.csv"
+    kwargs = dict(out_dir=out_dir, output_format=fmt, results_csv_path=csv_path, fn=_measure_twice)
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 2
+    old = csv_path.read_bytes()
+    _write_sample_tiff(in_dir / "b.tif", np.full((6, 6), 75, dtype=np.uint8))
+    target = out_dir / ("b.tif" if fmt == "tiff" else "b.ome.zarr")
+    if fmt == "tiff":
+        target.unlink()
+    else:
+        (target / ".zgroup").unlink()
+    real_replace = os.replace
+
+    def fail_csv(src, dst):
+        if dst == csv_path:
+            raise OSError("CSV publication failed")
+        real_replace(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_csv)
+        with pytest.raises(OSError, match="CSV publication failed"):
+            batch.run_batch_folder(in_dir, resume=True, **kwargs)
+    assert csv_path.read_bytes() == old
+    with api.open_image(target) as updated:
+        assert int(api.to_numpy(updated)[0, 0]) == 75
+    dry = batch.run_batch_folder(in_dir, resume=True, dry_run=True, **kwargs)
+    assert [e["status"] for e in dry["files"]] == ["skipped", "planned"]
+    retry = batch.run_batch_folder(in_dir, resume=True, workers=workers, **kwargs)
+    assert [e["status"] for e in retry["files"]] == ["skipped", "ok"]
+    assert [r["value"] for r in _read_rows(csv_path)] == ["10", "42", "75", "42"]
+    assert batch.run_batch_folder(in_dir, resume=True, **kwargs)["skipped"] == 2
+
+
+def test_resume_checks_measurements_including_zero_row_commits(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    csv_path = tmp_path / "results.csv"
+    kwargs = dict(out_dir=tmp_path / "out", output_format="tiff", results_csv_path=csv_path)
+    assert batch.run_batch_folder(in_dir, fn=_measure_twice, **kwargs)["succeeded"] == 1
+    csv_path.write_bytes(csv_path.read_bytes().replace(b",42", b",00"))
+    assert batch.run_batch_folder(in_dir, resume=True, **kwargs)["succeeded"] == 1
+    assert not _read_rows(csv_path)
+    assert batch.run_batch_folder(in_dir, resume=True, **kwargs)["skipped"] == 1
+    csv_path.unlink()
+    assert batch.run_batch_folder(in_dir, resume=True, **kwargs)["succeeded"] == 1
+
+
+@pytest.mark.parametrize("fail_csv", [False, True])
+def test_parallel_fail_fast_collects_already_committed_outputs(tmp_path, monkeypatch, fail_csv):
     in_dir, out_dir = tmp_path / "in", tmp_path / "out"
     _two_tifs(in_dir, ("a.tif", "b.tif", "c.tif"))
     (in_dir / "a.tif").write_bytes(b"invalid")
@@ -597,10 +731,24 @@ def test_parallel_fail_fast_collects_already_committed_outputs(tmp_path, monkeyp
     pool = ControlledPool()
     monkeypatch.setattr(batch.concurrent.futures, "ProcessPoolExecutor", lambda **kwargs: pool)
     monkeypatch.setattr(batch, "_WORKER_EXT_INSTALLED", False)
-    result = batch.run_batch_folder(
-        in_dir, out_dir=out_dir, output_format="tiff", workers=2, continue_on_error=False,
+    kwargs = dict(
+        out_dir=out_dir, output_format="tiff", workers=2, continue_on_error=False,
         fn=_measure_twice, results_csv_path=csv_path, resume=True,
     )
+    if fail_csv:
+        def fail_write(*args):
+            raise OSError("disk full")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(batch, "_write_results_csv", fail_write)
+            with pytest.raises(OSError, match="disk full"):
+                batch.run_batch_folder(in_dir, **kwargs)
+        assert (out_dir / "b.tif").is_file() and pool.tasks[2][0].cancelled()
+        assert _read_rows(csv_path)[1]["value"] == "stale"
+        # Retrying must dispatch even the image that finished during shutdown.
+        pool.tasks.clear()
+
+    result = batch.run_batch_folder(in_dir, **kwargs)
     assert result["failed"] == result["succeeded"] == 1
     assert (out_dir / "b.tif").is_file()
     assert pool.tasks[2][0].cancelled()
@@ -666,6 +814,49 @@ def test_batch_plan_rejects_input_output_alias(tmp_path):
     with pytest.raises(ValueError, match="overwrite its own input"):
         batch.run_batch_folder(in_dir, out_dir=in_dir, output_format="tiff")
     assert [p.name for p in in_dir.iterdir()] == ["a.tif"]
+
+
+@pytest.mark.parametrize("option", [
+    "results_csv_path", "report_path", "qc_report_path", "methods_path", "quarep_report_path",
+])
+@pytest.mark.parametrize("alias", ["input", "output"])
+def test_batch_artifact_aliases_fail_before_execution(tmp_path, option, alias):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif", "b.tif"))
+    before = (in_dir / "b.tif").read_bytes()
+    calls = []
+    # Even an input excluded by --limit must be protected, including without --out-dir.
+    target = in_dir / "b.tif" if alias == "input" else out_dir / "a.tif"
+    export = {} if alias == "input" else dict(out_dir=out_dir, output_format="tiff")
+    with pytest.raises(ValueError, match=r"aliases|collision"):
+        batch.run_batch_folder(
+            in_dir, limit=1, fn=lambda imp: calls.append(imp), **export,
+            **{option: target.parent / "nested" / ".." / target.name},
+        )
+    assert not calls and not out_dir.exists()
+    assert (in_dir / "b.tif").read_bytes() == before
+
+
+def test_artifact_cannot_write_inside_planned_zarr(tmp_path):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    with pytest.raises(ValueError, match="collision"):
+        batch.run_batch_folder(
+            in_dir, out_dir=out_dir, output_format="ome-zarr", dry_run=True,
+            report_path=out_dir / "a.ome.zarr" / "zarr.json",
+        )
+    assert not out_dir.exists()
+
+
+def test_report_hard_link_to_input_is_rejected(tmp_path):
+    in_dir = tmp_path / "in"
+    _two_tifs(in_dir, ("a.tif",))
+    report = tmp_path / "report.json"
+    report.hardlink_to(in_dir / "a.tif")
+    before = report.read_bytes()
+    with pytest.raises(ValueError, match="aliases a batch input"):
+        batch.run_batch_folder(in_dir, fn=_measure_twice, report_path=report)
+    assert report.read_bytes() == before
 
 
 def test_discover_files_skips_out_dir_nested_in_input_and_zarr_internals(tmp_path):
@@ -835,6 +1026,100 @@ def test_truncated_export_preserves_prior_file(tmp_path, monkeypatch, fmt, suffi
     assert not batch._target_is_complete(target)
 
 
+@pytest.mark.parametrize(("fmt", "suffix", "error"), [
+    ("tiff", ".tif", "expected 2"),
+    ("ome-tiff", ".ome.tif", "OME-XML"),
+])
+def test_truncation_after_readable_first_plane_preserves_prior_export(tmp_path, monkeypatch, fmt, suffix, error):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    in_dir.mkdir()
+    arr = np.arange(2 * 8 * 8, dtype=np.uint8).reshape(2, 8, 8)
+    _write_sample_tiff(in_dir / "a.tif", arr)
+
+    def stack(imp):
+        # Fix the ImageJ description length so plane 1 ends at byte 267.
+        result = api.from_numpy(arr, title="stack")
+        result.calibration.info = "testinfo"
+        return result
+
+    kwargs = dict(out_dir=out_dir, output_format=fmt, fn=stack)
+    first = batch.run_batch_folder(in_dir, **kwargs)
+    assert first["succeeded"] == 1, first["files"]
+    target = out_dir / ("a" + suffix)
+    before = target.read_bytes()
+    assert np.array_equal(tifffile.imread(target), arr)
+    if fmt == "tiff":
+        assert len(before) == 469
+    damaged = before[:267] if fmt == "tiff" else before[:-2]
+    header_checks = []
+
+    def truncate(imp, *args):
+        staged = pathlib.Path(args[-1])
+        staged.write_bytes(damaged)
+        header_checks.append(batch._target_is_complete(staged))
+
+    monkeypatch.setattr(api, "save_ome_tiff", truncate)
+    monkeypatch.setattr(IJ, "save_as", truncate)
+    summary = batch.run_batch_folder(in_dir, **kwargs)
+    assert header_checks == [True], (len(before), len(damaged))
+    assert summary["failed"] == 1 and error in summary["files"][0]["error"]
+    assert target.read_bytes() == before
+    assert list(out_dir.iterdir()) == [target]
+
+
+def test_wrong_ome_dimensions_preserve_prior_export(tmp_path, monkeypatch):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    kwargs = dict(out_dir=out_dir, output_format="ome-tiff")
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
+    target = out_dir / "a.ome.tif"
+    before = target.read_bytes()
+    damaged = before.replace(b'SizeT="1"', b'SizeT="2"')
+    assert damaged != before
+    monkeypatch.setattr(api, "save_ome_tiff", lambda imp, path: path.write_bytes(damaged))
+    summary = batch.run_batch_folder(in_dir, **kwargs)
+    assert summary["failed"] == 1 and "SizeT" in summary["files"][0]["error"]
+    assert target.read_bytes() == before
+    assert list(out_dir.iterdir()) == [target]
+
+
+@pytest.mark.parametrize("fmt", ["tiff", "ome-tiff"])
+@pytest.mark.parametrize("rgb", [False, True])
+def test_staged_verification_accepts_hyperstacks_and_rgb(tmp_path, fmt, rgb):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    shape = (2, 3, 2, 6, 8, 3) if rgb else (2, 3, 2, 6, 8)
+    result = batch.run_batch_folder(
+        in_dir, out_dir=out_dir, output_format=fmt,
+        fn=lambda imp: api.from_numpy(np.zeros(shape, dtype=np.uint8), rgb=rgb),
+    )
+    assert result["succeeded"] == 1, result["files"]
+
+
+@pytest.mark.parametrize("damage", ["size", "idat"])
+def test_png_must_decode_at_expected_size(tmp_path, monkeypatch, damage):
+    from PIL import Image
+
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    kwargs = dict(out_dir=out_dir, output_format="png")
+    assert batch.run_batch_folder(in_dir, **kwargs)["succeeded"] == 1
+    target = out_dir / "a.png"
+    before = target.read_bytes()
+
+    def invalid_png(imp, fmt, path):
+        if damage == "size":
+            Image.new("L", (5, 6)).save(path)
+        else:
+            pathlib.Path(path).write_bytes(before[:before.index(b"IDAT") + 5] + before[-12:])
+
+    monkeypatch.setattr(IJ, "save_as", invalid_png)
+    result = batch.run_batch_folder(in_dir, **kwargs)
+    assert result["failed"] == 1 and "Invalid staged png" in result["files"][0]["error"]
+    assert target.read_bytes() == before
+    assert list(out_dir.iterdir()) == [target]
+
+
 def test_batch_qc_items_are_bounded_compact_previews(tmp_path, monkeypatch):
     from pyfiji.ext import reporting
 
@@ -873,6 +1158,22 @@ def test_batch_qc_items_are_bounded_compact_previews(tmp_path, monkeypatch):
         assert item.hist_svg == reporting.build_histogram_svg(proj, title=name)
     html_text = qc_path.read_text(encoding="utf-8")
     assert "a.tif" in html_text and "b.tif" in html_text and "<svg " in html_text
+
+
+@pytest.mark.parametrize("zarr_format", [2, 3])
+def test_resume_rejects_invalid_zarr_root_even_with_intact_ome_attributes(tmp_path, zarr_format):
+    in_dir, out_dir = tmp_path / "in", tmp_path / "out"
+    _two_tifs(in_dir, ("a.tif",))
+    store = out_dir / "a.ome.zarr"
+    _make_store(store, zarr_format)
+    marker = store / (".zgroup" if zarr_format == 2 else "zarr.json")
+    doc = json.loads(marker.read_bytes())
+    doc["node_type"] = "invalid"
+    marker.write_text(json.dumps(doc), encoding="utf-8")
+    before = {p: p.read_bytes() for p in store.rglob("*") if p.is_file()}
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="ome-zarr", resume=True)
+    assert summary["failed"] == 1 and "non-Zarr" in summary["files"][0]["error"]
+    assert {p: p.read_bytes() for p in store.rglob("*") if p.is_file()} == before
 
 
 @pytest.mark.parametrize("zarr_format", [2, 3])

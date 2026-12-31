@@ -10,6 +10,7 @@ import concurrent.futures
 import csv
 import fnmatch
 import gzip
+import hashlib
 import inspect
 import json
 import math
@@ -21,6 +22,7 @@ import struct
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
@@ -29,9 +31,10 @@ import numpy as np
 import tifffile
 
 from pyfiji import api, ext
+from pyfiji.ext.readers import _safe_parse_xml
 from pyfiji.ij1 import analyzer, macro
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
 from pyfiji.ij1.macro_runner import MACRO_CHARSET, Macro_Runner
 from pyfiji.ij1.window_manager import WindowManager
@@ -217,29 +220,30 @@ def discover_files(
 
 def _zarr_store_is_complete(store: pathlib.Path) -> bool:
     """True for an OME-Zarr store with root and level-0 metadata (v2 or v3 layout)."""
-    from pyfiji.ext.zarr_writer import _read_json_dict
+    from pyfiji.ext.zarr_writer import _read_json_dict, _read_zarr_marker, _zarr_markers
 
     if not store.is_dir():
         return False
-    v3 = (store / "zarr.json", store / "0" / "zarr.json")
-    if all(p.is_file() for p in v3):
-        root = _read_json_dict(v3[0])
-        attrs = root.get("attributes") if root is not None else None
-        return (
-            isinstance(attrs, dict)
-            and "ome" in attrs
-            and _read_json_dict(v3[1]) is not None
-        )
-    v2 = (store / ".zgroup", store / ".zattrs", store / "0" / ".zarray")
-    if not all(p.is_file() for p in v2):
+    markers = _zarr_markers(store)
+    if len(markers) != 1:
         return False
-    zattrs = _read_json_dict(v2[1])
-    return (
-        _read_json_dict(v2[0]) is not None
-        and zattrs is not None
-        and "multiscales" in zattrs
-        and _read_json_dict(v2[2]) is not None
-    )
+    root = _read_zarr_marker(markers[0])
+    if root is None:
+        return False
+    if root["zarr_format"] == 3:
+        attrs = root.get("attributes")
+        if root["node_type"] != "group" or not isinstance(attrs, dict):
+            return False
+        ome = attrs.get("ome")
+        level = _read_zarr_marker(store / "0" / "zarr.json")
+        if level is None or level["node_type"] != "array":
+            return False
+    else:
+        if markers[0].name != ".zgroup" or _read_zarr_marker(store / "0" / ".zarray") is None:
+            return False
+        ome = _read_json_dict(store / ".zattrs")
+    scales = ome.get("multiscales") if isinstance(ome, dict) else None
+    return isinstance(scales, list) and bool(scales) and isinstance(scales[0], dict)
 
 
 def _target_is_complete(target: pathlib.Path) -> bool:
@@ -307,6 +311,72 @@ def _staged_file(target: pathlib.Path, suffix: str) -> Iterator[pathlib.Path]:
         staged.unlink(missing_ok=True)
 
 
+def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> None:
+    """Check the writer's payload against the image before publishing it."""
+    if fmt == "png":
+        from PIL import Image
+
+        with Image.open(staged) as image:
+            image.load()
+            if image.size != (imp.width, imp.height):
+                raise ValueError(f"PNG size {image.size} does not match {(imp.width, imp.height)}")
+        return
+    if fmt not in ("tiff", "ome-tiff"):
+        return
+
+    rgb = imp.image_type == COLOR_RGB
+    expected = imp.stack_size()
+    # IJ's TIFF encoder packs the three labeled 16-bit composite planes into one RGB48 IFD.
+    rgb48 = (
+        fmt == "tiff" and imp.image_type == GRAY16 and imp.composite
+        and expected == 3 and imp.slice_label(1) == "Red"
+    )
+    if rgb48:
+        expected = 1
+    shape = (imp.height, imp.width, 3) if rgb or rgb48 else (imp.height, imp.width)
+    with tifffile.TiffFile(staged) as tif:
+        # Count physical IFDs before consulting series metadata. A truncated chain can
+        # still expose a perfectly readable first page or a synthetic ImageJ stack.
+        offsets = set()
+        for page in tif.pages:
+            actual_shape = page.asarray().shape
+            if actual_shape != shape:
+                raise ValueError(f"TIFF plane {page.index} has shape {actual_shape}, expected {shape}")
+            offsets.add(page.offset)
+        if len(offsets) != expected:
+            raise ValueError(f"TIFF has {len(offsets)} decoded planes, expected {expected}")
+        if fmt == "ome-tiff":
+            description = tif.pages[0].tags.get("ImageDescription")
+            if description is None or description.valueoffset + description.count > staged.stat().st_size:
+                raise ValueError("Missing or truncated OME-XML description")
+            try:
+                root = _safe_parse_xml(tif.ome_metadata or tif.pages[0].description)
+            except (ET.ParseError, ValueError) as exc:
+                raise ValueError(f"Invalid OME-XML: {exc}") from exc
+            pixels = root.findall("./{*}Image/{*}Pixels")
+            if root.tag.rsplit("}", 1)[-1] != "OME" or len(pixels) != 1:
+                raise ValueError("Expected one OME-XML Image with Pixels metadata")
+            # The OME writer flattens packed RGB channels into Z and stores three samples.
+            sizes = {
+                "SizeX": imp.width, "SizeY": imp.height, "SizeT": imp.n_frames,
+                "SizeC": 3 if rgb else imp.n_channels,
+                "SizeZ": imp.n_slices * imp.n_channels if rgb else imp.n_slices,
+            }
+            for key, size in sizes.items():
+                actual = pixels[0].get(key)
+                if actual != str(size):
+                    raise ValueError(f"OME-XML {key} is {actual!r}, expected {size}")
+        # Series can contain missing or repeated references even when the IFDs
+        # themselves decode. Check coverage without materializing an entire stack.
+        for series in tif.series:
+            for reference in series:
+                if reference is None or reference.offset not in offsets:
+                    raise ValueError("TIFF series contains a missing or duplicate plane")
+                offsets.remove(reference.offset)
+        if offsets:
+            raise ValueError("TIFF series omits decoded planes")
+
+
 def _export_image_file(
     imp: ImagePlus,
     target: pathlib.Path,
@@ -333,6 +403,10 @@ def _export_image_file(
         _check_ij_abort_or_error()
         if not _target_is_complete(staged):
             raise RuntimeError(f"Export produced no complete output at {target}")
+        try:
+            _verify_staged_export(staged, imp, fmt)
+        except Exception as exc:
+            raise RuntimeError(f"Invalid staged {fmt} export for {target}: {exc}") from exc
 
         if not overwrite:
             # Exclusive publication also protects files created after the CLI's initial check.
@@ -356,32 +430,58 @@ def _validate_batch_plan(
     resolved_out: pathlib.Path | None,
     norm_format: str | None,
     *,
-    work_items: list[tuple[pathlib.Path, int | str | None, str | None, str | None]] | None = None,
-) -> None:
-    """Reject colliding or aliased output paths before any output is created."""
-    if resolved_out is None:
-        return
+    work_items: list[tuple[pathlib.Path, int | str | None, str | None, str | None]],
+    artifacts: Mapping[str, str | os.PathLike[str] | None],
+) -> list[pathlib.Path | None]:
+    """Plan targets once and reject aliases before any output is created."""
+    inputs = {str(fp.resolve()).casefold() for fp in files}
     owners: dict[str, str] = {}
-    items = (
-        work_items
-        if work_items is not None
-        else [(fp, None, None, None) for fp in files]
-    )
-    for file_path, sc, _sc_name, sc_suffix in items:
+    targets: list[pathlib.Path | None] = []
+    for file_path, sc, _sc_name, sc_suffix in work_items:
         target = _plan_target_output(
             file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
         )
+        targets.append(target)
         if target is None:
             continue
-        if os.path.normcase(str(file_path.resolve())) == os.path.normcase(str(target.resolve())):
-            raise ValueError(f"Output path would overwrite its own input: {file_path}")
-        key = os.path.normcase(str(target.resolve())).casefold()
+        key = str(target.resolve()).casefold()
+        if key in inputs:
+            if key == str(file_path.resolve()).casefold():
+                raise ValueError(f"Output path would overwrite its own input: {file_path}")
+            raise ValueError(f"Output path would overwrite another input: {target}")
         owner_label = f"{file_path}[scene={sc}]" if sc is not None else str(file_path)
         if key in owners:
             raise ValueError(
                 f"Output path collision: {owners[key]} and {owner_label} both map to {target}"
             )
         owners[key] = owner_label
+
+    shared_files: dict[tuple[int, int], str] = {}
+    for label, path in artifacts.items():
+        if path is None:
+            continue
+        artifact = pathlib.Path(path).resolve()
+        # A directory-backed image also owns the files below its root.
+        for candidate in (artifact, *artifact.parents):
+            key = str(candidate).casefold()
+            if key in inputs:
+                raise ValueError(f"{label} aliases a batch input: {artifact}")
+            if key in owners:
+                raise ValueError(f"{label} path collision with output for {owners[key]}: {artifact}")
+        # resolve() follows symlinks but two hard links still have different names.
+        if artifact.is_file():
+            stat = artifact.stat()
+            if stat.st_nlink > 1:
+                identity = stat.st_dev, stat.st_ino
+                if identity in shared_files:
+                    raise ValueError(f"{label} aliases {shared_files[identity]}: {artifact}")
+                shared_files[identity] = label
+                if any(artifact.samefile(fp) for fp in files):
+                    raise ValueError(f"{label} aliases a batch input: {artifact}")
+                if any(p is not None and p.exists() and artifact.samefile(p) for p in targets):
+                    raise ValueError(f"{label} aliases an image output: {artifact}")
+        owners[str(artifact).casefold()] = label
+    return targets
 
 
 def _format_macro_kv(key: str, value: str) -> str:
@@ -459,6 +559,23 @@ def _check_ij_abort_or_error() -> None:
         raise RuntimeError("Macro or command aborted")
 
 
+_BATCH_COLUMNS = ("file", "rel_path", "row_index", "scene", "scene_name")
+
+
+def _measurement_aliases(headings: Iterable[str]) -> dict[str, str]:
+    """Reserve identity columns even when this item has no scene metadata."""
+    used = set(headings)
+    aliases = {}
+    for key in _BATCH_COLUMNS:
+        if key in used:
+            name = f"result_{key}"
+            while name in used:
+                name = f"result_{name}"
+            aliases[key] = name
+            used.add(name)
+    return aliases
+
+
 def _harvest_results_table(
     rt: Any,
     file_path: pathlib.Path,
@@ -482,6 +599,8 @@ def _harvest_results_table(
         if rt.column_exists(idx):
             heading = rt.get_column_heading(idx) or f"C{idx + 1}"
             live_cols.append((idx, heading))
+    aliases = _measurement_aliases(heading for _, heading in live_cols)
+    live_cols = [(idx, aliases.get(name, name)) for idx, name in live_cols]
 
     str_cols = rt._string_columns or {}
     harvested: list[dict[str, Any]] = []
@@ -547,12 +666,82 @@ def _write_results_csv(
 
     with _staged_file(csv_path, ".tmp") as staged:
         with staged.open("w", encoding="utf-8", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=columns, lineterminator="\n")
+            # csv only quotes characters in its dialect's terminator. Let it quote
+            # both CR and LF, then change just the final CRLF of each encoded row.
+            class LFRecords:
+                def write(self, record: str) -> int:
+                    return fh.write(record[:-2] + "\n")
+
+            writer = csv.DictWriter(LFRecords(), fieldnames=columns, lineterminator="\r\n")
             writer.writeheader()
             writer.writerows(rows)
             fh.flush()
         os.replace(staged, csv_path)
     return csv_path
+
+
+def _read_batch_state(path: pathlib.Path) -> dict[str, Any]:
+    if path.is_symlink():
+        raise ValueError(f"Refusing symbolic link for batch state: {path}")
+    if not path.exists():
+        return {}
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or doc.get("version") != 1 or not isinstance(doc.get("outputs"), dict):
+        raise ValueError(f"Invalid batch state: {path}")
+    return doc["outputs"]
+
+
+def _write_batch_state(path: pathlib.Path, outputs: dict[str, Any]) -> None:
+    with _staged_file(path, ".tmp") as staged:
+        data = json.dumps({"version": 1, "outputs": outputs}, sort_keys=True)
+        staged.write_text(data + "\n", encoding="utf-8", newline="\n")
+        os.replace(staged, path)
+
+
+def _completion_record(
+    target: pathlib.Path,
+    rel_path: str,
+    scene: int | str | None,
+    csv_key: str | None,
+    rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    stat = target.stat()
+    record: dict[str, Any] = {
+        "rel_path": rel_path, "scene": scene,
+        "image": [stat.st_ino, stat.st_size, stat.st_mtime_ns],
+    }
+    if csv_key is not None:
+        # Compare CSV text per item, ignoring blank cells introduced when another
+        # item adds a column. An empty digest also records a real zero-row success.
+        digest = hashlib.sha256()
+        for row in rows:
+            cells = {k: str(v) for k, v in row.items() if v is not None and str(v) != ""}
+            digest.update(json.dumps(cells, sort_keys=True).encode("utf-8"))
+        record["csv"] = csv_key
+        record["rows"] = digest.hexdigest()
+    return record
+
+
+def _can_resume(
+    target: pathlib.Path,
+    rel_path: str,
+    scene: int | str | None,
+    csv_key: str | None,
+    rows: list[dict[str, Any]],
+    state: dict[str, Any],
+    key: str,
+) -> bool:
+    if not _target_is_complete(target):
+        return False
+    if key not in state:
+        # Legacy images have no proof of an explicit scene. A legacy CSV must
+        # at least contain this item's measurements.
+        return scene is None and (csv_key is None or bool(rows))
+    saved = state[key]
+    if not isinstance(saved, dict):  # Still pending publication.
+        return False
+    current = _completion_record(target, rel_path, scene, csv_key, rows)
+    return all(k in saved and saved[k] == v for k, v in current.items())
 
 
 _POOL_SUPPORTS_MAX_TASKS = (
@@ -849,26 +1038,20 @@ def _execute_single_item(
             if isinstance(fn_ret, ImagePlus):
                 WindowManager.set_current_image(fn_ret)
             elif isinstance(fn_ret, Mapping):
-                fn_rows.append(
-                    {
-                        "file": file_path.name,
-                        "rel_path": rel_path,
-                        "row_index": len(fn_rows),
-                        **{str(k): v for k, v in fn_ret.items()},
-                    }
-                )
-            elif (
+                fn_ret = [fn_ret]
+            if (
                 isinstance(fn_ret, (list, tuple))
                 and fn_ret
                 and all(isinstance(row, Mapping) for row in fn_ret)
             ):
+                aliases = _measurement_aliases(str(k) for row in fn_ret for k in row)
                 for row in fn_ret:
                     fn_rows.append(
                         {
                             "file": file_path.name,
                             "rel_path": rel_path,
                             "row_index": len(fn_rows),
-                            **{str(k): v for k, v in row.items()},
+                            **{aliases.get(str(k), str(k)): v for k, v in row.items()},
                         }
                     )
 
@@ -934,9 +1117,12 @@ def _execute_single_item(
                     resolved_input,
                 )
             table_rows.extend(fn_rows)
-            if scene is not None:
-                for row in table_rows:
-                    row.setdefault("scene", scene)
+            for row_idx, row in enumerate(table_rows):
+                row["row_index"] = row_idx
+                if scene is not None:
+                    row["scene"] = scene
+                if scene_name is not None:
+                    row["scene_name"] = scene_name
         results_rows = max(table_counter, len(fn_rows)) if fn_rows else table_counter
         item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
 
@@ -1068,6 +1254,9 @@ def run_batch_folder(
     On resume, successful items replace their prior CSV rows, including zero-row results.
     Skipped, failed and unstarted items keep their rows in work-item order, followed by
     any prior groups outside this run.
+
+    Single-scene exports keep the original file stem. A hidden batch state file in
+    the output directory tracks scene identity and committed image/CSV pairs.
     """
     norm_format = _normalize_output_format(output_format)
     if isinstance(pyramid_levels, (bool, np.bool_)) or not isinstance(pyramid_levels, (int, np.integer)):
@@ -1147,19 +1336,29 @@ def run_batch_folder(
                 sc_name_raw = sc.get("name")
                 sc_name_str = str(sc_name_raw) if sc_name_raw is not None else None
                 work_items.append((file_path, sc_idx, sc_name_str, f"_scene{sc_idx}"))
-        if limit_int is not None:
-            work_items = work_items[:limit_int]
     else:
-        if limit_int is not None:
-            files = files[:limit_int]
         work_items = [(file_path, resolved_scene, None, None) for file_path in files]
+    if limit_int is not None:
+        work_items = work_items[:limit_int]
 
-    _validate_batch_plan(
+    state_path = resolved_out / ".fijera-batch-state.json" if resolved_out is not None else None
+    targets = _validate_batch_plan(
         files,
         resolved_input,
         resolved_out,
         norm_format,
         work_items=work_items,
+        artifacts={
+            "--results-csv": results_csv_path,
+            "--report": report_path,
+            "--qc-report": qc_report_path,
+            "--methods": methods_path,
+            "--quarep-report": quarep_report_path,
+            "batch state": state_path,
+            "batch summary": (
+                resolved_out / "batch_summary.json" if write_summary and resolved_out is not None else None
+            ),
+        },
     )
     if resolved_out is not None and not dry_run:
         resolved_out.mkdir(parents=True, exist_ok=True)
@@ -1235,11 +1434,37 @@ def run_batch_folder(
     file_entries: list[dict[str, Any]] = []
     aggregated_results: list[dict[str, Any]] = []
     results_by_idx: dict[int, dict[str, Any]] = {}
-    csv_out = pathlib.Path(results_csv_path) if results_csv_path is not None and not dry_run else None
+    csv_path = pathlib.Path(results_csv_path) if results_csv_path is not None else None
+    csv_out = csv_path if not dry_run else None
+    csv_key = os.path.normcase(str(csv_path.resolve())) if csv_path is not None else None
     prior_columns: list[str] = []
     prior_groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    if resume and csv_out is not None and csv_out.exists():
-        prior_columns, prior_groups = _read_results_csv(csv_out)
+    if resume and csv_path is not None and csv_path.exists():
+        prior_columns, prior_groups = _read_results_csv(csv_path)
+
+    # Only the parent updates the manifest. Invalidate planned writes atomically
+    # before dispatch, so even an interrupted worker or failed CSV leaves them pending.
+    skip_indices: set[int] = set()
+    pending: dict[int, tuple[str, str]] = {}
+    if state_path is not None:
+        state = _read_batch_state(state_path)
+        check_existing = resume and (csv_path is None or bool(prior_columns))
+        paired_export = csv_out is not None and norm_format is not None
+        for idx, (file_path, item_scene, _, _) in enumerate(work_items):
+            target = targets[idx]
+            assert target is not None
+            key = os.path.normcase(str(target.relative_to(state_path.parent)))
+            rel_path = file_path.relative_to(resolved_input).as_posix()
+            if check_existing:
+                prior = prior_groups.get(_results_key(rel_path, item_scene), [])
+                if _can_resume(target, rel_path, item_scene, csv_key, prior, state, key):
+                    skip_indices.add(idx)
+                    continue
+            if not dry_run and (key in state or item_scene is not None or paired_export):
+                pending[idx] = key, rel_path
+                state[key] = None
+        if pending:
+            _write_batch_state(state_path, state)
     qc_items: list[Any] = []
     image_metas: list[dict[str, Any]] = []
     succeeded = 0
@@ -1248,11 +1473,9 @@ def run_batch_folder(
     planned = 0
 
     if dry_run:
-        for file_path, item_scene, item_scene_name, sc_suffix in work_items:
-            target_out = _plan_target_output(
-                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
-            )
-            if resume and target_out is not None and _target_is_complete(target_out):
+        for idx, (file_path, item_scene, item_scene_name, _) in enumerate(work_items):
+            target_out = targets[idx]
+            if idx in skip_indices:
                 item_status = "skipped"
                 skipped += 1
             else:
@@ -1277,11 +1500,9 @@ def run_batch_folder(
     elif workers_int == 1:
         ext.install(None)
         total_files = len(work_items)
-        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(work_items):
-            target_out = _plan_target_output(
-                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
-            )
-            if resume and target_out is not None and _target_is_complete(target_out):
+        for idx, (file_path, item_scene, item_scene_name, _) in enumerate(work_items):
+            target_out = targets[idx]
+            if idx in skip_indices:
                 skipped += 1
                 skip_entry: dict[str, Any] = {
                     "path": str(file_path),
@@ -1343,11 +1564,9 @@ def run_batch_folder(
         pending_tasks: list[tuple[int, pathlib.Path, dict[str, Any]]] = []
         done_count = 0
 
-        for idx, (file_path, item_scene, item_scene_name, sc_suffix) in enumerate(work_items):
-            target_out = _plan_target_output(
-                file_path, resolved_input, resolved_out, norm_format, scene_suffix=sc_suffix
-            )
-            if resume and target_out is not None and _target_is_complete(target_out):
+        for idx, (file_path, item_scene, item_scene_name, _) in enumerate(work_items):
+            target_out = targets[idx]
+            if idx in skip_indices:
                 skipped += 1
                 done_count += 1
                 skip_entry = {
@@ -1484,6 +1703,14 @@ def run_batch_folder(
         for previous in prior_groups.values():
             aggregated_results.extend(previous)
         _write_results_csv(csv_out, aggregated_results, prior_columns)
+
+    if pending and succeeded and state_path is not None:
+        for idx, (key, rel_path) in pending.items():
+            result = results_by_idx.get(idx)
+            target = targets[idx]
+            if result and result["entry"]["status"] == "ok" and target is not None and target.exists():
+                state[key] = _completion_record(target, rel_path, work_items[idx][1], csv_key, result["rows"])
+        _write_batch_state(state_path, state)
 
     total_elapsed_ms = round((time.perf_counter() - batch_start) * 1000.0, 3)
     summary: dict[str, Any] = {

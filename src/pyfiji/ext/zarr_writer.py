@@ -1665,6 +1665,49 @@ def _read_json_dict(path: pathlib.Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _read_zarr_marker(path: pathlib.Path) -> dict[str, Any] | None:
+    """Recognize a group or array by the schema for this particular marker."""
+    doc = _read_json_dict(path)
+    if doc is None or type(doc.get("zarr_format")) is not int:
+        return None
+    v3 = path.name == "zarr.json"
+    if v3:
+        if doc["zarr_format"] != 3 or doc.get("node_type") not in ("group", "array"):
+            return None
+        if "attributes" in doc and not isinstance(doc["attributes"], dict):
+            return None
+        group = doc["node_type"] == "group"
+    else:
+        if path.name not in (".zgroup", ".zarray") or doc["zarr_format"] != 2 or "node_type" in doc:
+            return None
+        group = path.name == ".zgroup"
+    if group:
+        if any(key in doc for key in ("shape", "chunks", "dtype", "data_type", "chunk_grid")):
+            return None
+        return doc
+
+    shape = doc.get("shape")
+    if not isinstance(shape, list) or any(type(n) is not int or n < 0 for n in shape):
+        return None
+    if v3:
+        dtype = doc.get("data_type")
+        if isinstance(dtype, dict):  # Named v3 extension with optional configuration.
+            dtype = dtype.get("name")
+    else:
+        chunks = doc.get("chunks")
+        if not isinstance(chunks, list) or len(chunks) != len(shape):
+            return None
+        if any(type(n) is not int or n <= 0 for n in chunks):
+            return None
+        dtype = doc.get("dtype")
+    return doc if isinstance(dtype, str) and dtype.strip() else None
+
+
+def _zarr_markers(store: pathlib.Path) -> list[pathlib.Path]:
+    markers = (store / name for name in (".zgroup", ".zarray", "zarr.json"))
+    return [p for p in markers if p.exists() or p.is_symlink()]
+
+
 def _only_v3_chunks(directory: pathlib.Path, dimensions: int) -> bool:
     """A v3 chunk key is c/<index>/.../<index>, one index per dimension."""
     for child in directory.iterdir():
@@ -1692,12 +1735,10 @@ def _is_rootless_pyramid(store: pathlib.Path) -> bool:
             continue
         if _is_link(level) or not level.name.isdecimal() or not level.is_dir():
             return False
-        metadata = _read_json_dict(level / marker)
-        if not metadata or metadata.get("zarr_format") != (2 if v2 else 3):
+        metadata = _read_zarr_marker(level / marker)
+        if not metadata or not metadata.get("shape"):
             return False
-        shape = metadata.get("shape")
-        if not isinstance(shape, list) or not shape or (not v2 and metadata.get("node_type") != "array"):
-            return False
+        shape = metadata["shape"]
         for child in level.iterdir():
             if child.name == marker:
                 continue
@@ -1726,9 +1767,8 @@ def _validate_store_destination(
         raise ValueError(f"Refusing to overwrite non-directory path with an OME-Zarr store: {out_path}")
     if not any(out_path.iterdir()):
         return True
-    markers = [out_path / name for name in (".zgroup", ".zarray", "zarr.json")]
-    present = [p for p in markers if p.exists() or p.is_symlink()]
-    if present and all(_read_json_dict(p) is not None for p in present):
+    present = _zarr_markers(out_path)
+    if len(present) == 1 and _read_zarr_marker(present[0]) is not None:
         return True
     if not present and resume_incomplete and _is_rootless_pyramid(out_path):
         return True
