@@ -109,6 +109,31 @@ def test_assign_spots_to_cells_2d_3d_compartments_and_types() -> None:
     assert single_cell.assign_spots_to_cells([], cells) == []
 
 
+def test_by_label_icq_preserves_subpixel_integer_mean() -> None:
+    x = np.full((1024, 1024), 32767, dtype=np.uint16)
+    x.flat[:2] = [0, 65535]
+    (row,) = single_cell.colocalize_by_label(x, x, np.ones_like(x))
+    assert row["li_icq"] == 0.5
+    assert row["pearson_r"] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("scale", [1e-200, 0.1, 1e200])
+def test_by_label_float_colocalization_scale_invariance(scale: float) -> None:
+    x = np.stack((scale * np.arange(3.0), np.full(3, 0.1)))
+    labels = np.array([[3, 3, 3], [7, 7, 7]])
+    varying, constant = single_cell.colocalize_by_label(x, x, labels)
+    assert varying["li_icq"] == pytest.approx(1 / 6)
+    assert varying["pearson_r"] == pytest.approx(1.0)
+    assert constant["li_icq"] == constant["pearson_r"] == 0.0
+
+
+def test_by_label_icq_excludes_repeated_float_means_in_ordered_runs() -> None:
+    x = np.repeat([[0.0, 0.1, 0.2], [0.2, 0.1, 0.0]], 32768, axis=1)
+    labels = np.broadcast_to([[1], [2]], x.shape)
+    for row in single_cell.colocalize_by_label(x, x, labels):
+        assert row["li_icq"] == pytest.approx(1 / 6)
+
+
 def test_colocalize_by_label_matches_coloc2_and_handles_degenerate() -> None:
     rng = np.random.default_rng(123)
     labels = np.zeros((16, 16), dtype=np.int32)

@@ -167,10 +167,38 @@ def _scipy_gaussian_blur(
     return np.asarray(result, dtype=np.float64)
 
 
+def _gaussian_blur_numpy(
+    arr: np.ndarray, sigmas: tuple[float, ...], radii: tuple[int, ...]
+) -> np.ndarray:
+    """Use ndimage's kernel normalization and center-first symmetric accumulation."""
+    cur = np.asarray(arr, dtype=np.float64)
+    for axis, (sigma, radius) in enumerate(zip(sigmas, radii, strict=True)):
+        length = cur.shape[axis]
+        if sigma <= 1e-15 or length <= 1:
+            continue
+        coords = np.arange(-radius, radius + 1, dtype=np.float64)
+        kernel = np.exp((-0.5 / (sigma * sigma)) * coords**2)
+        kernel /= kernel.sum()
+
+        lines = np.moveaxis(cur, axis, 0)
+        pads = [(radius, radius)] + [(0, 0)] * (cur.ndim - 1)
+        padded = np.pad(lines, pads, mode="reflect" if length > radius else "edge")
+        with np.errstate(invalid="ignore", over="ignore"):
+            out = kernel[radius] * lines
+            for i in range(radius):
+                j = 2 * radius - i
+                out += kernel[i] * (padded[i : i + length] + padded[j : j + length])
+        cur = np.moveaxis(out, 0, axis)
+    return cur
+
+
 def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
     """Separable 2D Gaussian blur with reflect boundary padding."""
     if sigma <= 0.0 or arr.size == 0:
         return arr.astype(np.float64, copy=True)
+    # Preserve equality at a strict foreground threshold on both backends.
+    if arr.min() == arr.max():
+        return np.full(arr.shape, arr.flat[0], dtype=np.float64)
 
     radius = max(1, int(math.ceil(4.0 * sigma)))
     h, w = arr.shape
@@ -178,31 +206,7 @@ def _gaussian_blur_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
         blurred = _scipy_gaussian_blur(arr, sigma, radius)
         if blurred is not None:
             return blurred
-
-    coords = np.arange(-radius, radius + 1, dtype=np.float64)
-    kernel = np.exp(-0.5 * (coords / sigma) ** 2)
-    kernel /= float(np.sum(kernel))
-
-    pad_y = min(radius, max(0, h - 1))
-    pad_x = min(radius, max(0, w - 1))
-
-    # Vertical pass
-    if h == 1:
-        tmp = arr.copy()
-    else:
-        padded_y = np.pad(arr, ((radius, radius), (0, 0)), mode="reflect" if pad_y == radius else "edge")
-        tmp = np.zeros_like(arr, dtype=np.float64)
-        for k_idx, weight in enumerate(kernel):
-            tmp += float(weight) * padded_y[k_idx : k_idx + h, :]
-
-    # Horizontal pass
-    if w == 1:
-        return tmp
-    padded_x = np.pad(tmp, ((0, 0), (radius, radius)), mode="reflect" if pad_x == radius else "edge")
-    out = np.zeros_like(arr, dtype=np.float64)
-    for k_idx, weight in enumerate(kernel):
-        out += float(weight) * padded_x[:, k_idx : k_idx + w]
-    return out
+    return _gaussian_blur_numpy(arr, (sigma, sigma), (radius, radius))
 
 
 def _otsu_threshold(arr: np.ndarray, nbins: int = 256) -> float:
@@ -861,6 +865,8 @@ def _gaussian_blur_3d(
     """Separable anisotropic 3D Gaussian blur in pure NumPy (with optional SciPy fast path)."""
     if arr.size == 0 or all(s <= 0.0 for s in sigmas):
         return arr.astype(np.float64, copy=True)
+    if arr.min() == arr.max():
+        return np.full(arr.shape, arr.flat[0], dtype=np.float64)
 
     radii = tuple(max(1, int(math.ceil(4.0 * s))) if s > 0.0 else 0 for s in sigmas)
     can_use_scipy = bool(np.isfinite(arr).all()) and all(
@@ -871,27 +877,7 @@ def _gaussian_blur_3d(
         if blurred is not None:
             return blurred
 
-    cur = arr.astype(np.float64, copy=True)
-    for axis, (sig, radius) in enumerate(zip(sigmas, radii, strict=True)):
-        axis_len = cur.shape[axis]
-        if sig <= 0.0 or axis_len <= 1:
-            continue
-        coords = np.arange(-radius, radius + 1, dtype=np.float64)
-        kernel = np.exp(-0.5 * (coords / sig) ** 2)
-        kernel /= float(np.sum(kernel))
-
-        pad_spec = [(0, 0), (0, 0), (0, 0)]
-        pad_spec[axis] = (radius, radius)
-        pad_mode: Any = "reflect" if axis_len > radius else "edge"
-        padded = np.pad(cur, pad_spec, mode=pad_mode)
-        nxt = np.zeros_like(cur, dtype=np.float64)
-        slc = [slice(None), slice(None), slice(None)]
-        with np.errstate(invalid="ignore", over="ignore"):
-            for k_idx, weight in enumerate(kernel):
-                slc[axis] = slice(k_idx, k_idx + axis_len)
-                nxt += float(weight) * padded[tuple(slc)]
-        cur = nxt
-    return cur
+    return _gaussian_blur_numpy(arr, sigmas, radii)
 
 
 def _fg_bbox_3d(fg: np.ndarray) -> tuple[int, int, int, int, int, int]:

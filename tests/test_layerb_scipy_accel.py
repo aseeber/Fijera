@@ -7,6 +7,7 @@ import subprocess
 import sys
 import types
 import warnings
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -520,13 +521,34 @@ def test_watershed_3d_touching_disks_numpy_and_scipy_parity(monkeypatch: pytest.
     assert ws3_sp[9, 10, 9] > 0 and ws3_sp[9, 10, 19] > 0 and ws3_sp[9, 10, 9] != ws3_sp[9, 10, 19]
 
 
+@pytest.mark.parametrize("backend", ["numpy", "scipy"])
+def test_constant_gaussian_threshold_2d_and_3d(monkeypatch, backend):
+    if backend == "numpy":
+        _block_scipy(monkeypatch)
+    else:
+        if importlib.util.find_spec("scipy") is None:
+            pytest.skip("SciPy is not installed")
+        from scipy import ndimage
+
+        assert segmentation._scipy_ndimage() is ndimage
+
+    volume = np.full((9, 9, 9), 125, dtype=np.uint8)
+    np.testing.assert_array_equal(segmentation._gaussian_blur_2d(volume[0], 0.36), 125)
+    np.testing.assert_array_equal(segmentation._gaussian_blur_3d(volume, (0.36,) * 3), 125)
+    assert not segmentation.segment_nuclei(volume[0], sigma=0.36, threshold=125).any()
+    assert not segmentation.segment_nuclei_3d(volume, sigma=0.36, threshold=125).any()
+
+
 def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     """When real `scipy.ndimage` is installed, fast paths match pure-NumPy outputs."""
-    if importlib.util.find_spec("scipy") is None or importlib.util.find_spec("scipy.ndimage") is None:
-        # Real scipy is absent in minimal `.venv`; verify clean fallback without errors.
-        _block_scipy(monkeypatch)
-        assert analysis3d._scipy_ndimage() is None
-        return
+    if importlib.util.find_spec("scipy") is None:
+        pytest.skip("SciPy is not installed")
+    from scipy import ndimage
+
+    spies = {}
+    for name in ("distance_transform_edt", "label", "gaussian_filter", "grey_erosion", "uniform_filter"):
+        spies[name] = Mock(wraps=getattr(ndimage, name))
+        monkeypatch.setattr(ndimage, name, spies[name])
 
     rng = np.random.default_rng(99)
     mask3d = rng.random((8, 10, 12)) > 0.4
@@ -541,12 +563,20 @@ def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     sm_real = denoise._gaussian_smooth_2d(plane2d, 1.0)
     bm_real = denoise._box_mean_2d(plane2d, 5)
     edt2_real = segmentation._edt_2d(mask3d[2])
+    gaussian_calls = spies["gaussian_filter"].call_count
+    assert gaussian_calls >= 2
+    blur2_real = segmentation._gaussian_blur_2d(plane2d, 0.36)
+    blur3_real = segmentation._gaussian_blur_3d(grey3d, (0.36,) * 3)
+    assert spies["gaussian_filter"].call_count == gaussian_calls + 2
     checker = (np.indices((9, 9)).sum(axis=0) % 2).astype(np.uint8)
     fused, heights = denoise.extended_depth_of_field(
         np.stack((checker, checker + 250)), method="variance"
     )
     np.testing.assert_array_equal(fused, checker)
     np.testing.assert_array_equal(heights, 0)
+    for name, spy in spies.items():
+        assert spy.call_count > 0, name
+    assert spies["distance_transform_edt"].call_count >= 2
 
     _block_scipy(monkeypatch)
     edt_np = analysis3d.distance_transform_3d(mask3d, spacing=(1.5, 1.0, 0.75))
@@ -556,6 +586,8 @@ def test_real_scipy_parity_when_installed(monkeypatch: pytest.MonkeyPatch):
     sm_np = denoise._gaussian_smooth_2d(plane2d, 1.0)
     bm_np = denoise._box_mean_2d(plane2d, 5)
     edt2_np = segmentation._edt_2d(mask3d[2])
+    np.testing.assert_allclose(blur2_real, segmentation._gaussian_blur_2d(plane2d, 0.36), atol=1e-12, rtol=1e-12)
+    np.testing.assert_allclose(blur3_real, segmentation._gaussian_blur_3d(grey3d, (0.36,) * 3), atol=1e-12, rtol=1e-12)
 
     assert edt_real.dtype == edt_np.dtype and edt_real.shape == edt_np.shape
     np.testing.assert_allclose(edt_real, edt_np, atol=1e-5, rtol=1e-5)

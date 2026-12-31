@@ -294,17 +294,15 @@ def _monotone_edt(lines: np.ndarray, d2: np.ndarray) -> np.ndarray:
         if np.array_equal(left, right):
             break
         winner = np.minimum.reduceat(np.where(costs == best[group], q, f.size), starts)
-        # If every candidate overflowed to +inf at mid, monotonicity cannot
-        # safely narrow [lo, hi] without risking discarding a finite site.
-        inf_best = np.isinf(best)
-        lo_next = np.where(inf_best, lo, winner)
-        hi_next = np.where(inf_best, hi, winner)
+        # If all costs overflow at mid, a site on the opposite side can
+        # only get farther away. Split there to keep packed runs linear.
+        winner = np.where(np.isinf(best), np.clip(mid, lo, hi), winner)
         lower = left < mid
         upper = mid < right
         left = np.concatenate((left[lower], mid[upper] + 1))
         right = np.concatenate((mid[lower] - 1, right[upper]))
-        lo = np.concatenate((lo[lower], lo_next[upper]))
-        hi = np.concatenate((hi_next[lower], hi[upper]))
+        lo = np.concatenate((lo[lower], winner[upper]))
+        hi = np.concatenate((winner[lower], hi[upper]))
     return result.reshape(m, n)
 
 
@@ -339,7 +337,8 @@ def _fh_pass_axis0(
     if not active.size or not sites.size:
         return out
 
-    d2 = (h * h) * np.arange(n, dtype=np.float64) ** 2
+    with np.errstate(over="ignore"):
+        d2 = np.square(h * np.arange(n, dtype=np.float64))
     if sites.size <= 48 and n * sites.size <= 262144:
         # The measured crossover for dense lines was between 32 and 64 sites.
         # Reuse the distance table and bound the temporary to 2 MiB.
@@ -348,7 +347,8 @@ def _fh_pass_axis0(
         for start in range(0, active.size, chunk):
             idx = active[start:start + chunk]
             values = arr[sites[:, None], idx]
-            best = np.min(penalty[:, :, None] + values[:, None, :], axis=0)
+            with np.errstate(over="ignore"):
+                best = np.min(penalty[:, :, None] + values[:, None, :], axis=0)
             if sites.size < n:  # Omitted sites can still win at their own row.
                 np.minimum(best, arr[:, idx], out=best)
             out[:, idx] = best
@@ -393,8 +393,9 @@ def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> 
     right -= xs
     np.minimum(left, right, out=left)
     missing = left >= width
-    sq = np.where(missing, 0, left) * step_f
-    np.square(sq, out=sq)
+    with np.errstate(over="ignore"):
+        sq = np.where(missing, 0, left) * step_f
+        np.square(sq, out=sq)
     sq[missing] = inf_val
     return sq
 
@@ -444,13 +445,14 @@ def distance_transform_3d(
     sub_fg = fg[z0:z1, y0:y1, x0:x1] if cropped else fg
     sZ, sY, sX = sub_fg.shape
 
-    max_dist_sq = (sZ * sz) ** 2 + (sY * sy) ** 2 + (sX * sx) ** 2
-    inf_val = max(1e20, 1e6 * max_dist_sq)
+    # These passes only add nonnegative costs and take minima. Infinity
+    # represents missing sites even when the squared diagonal overflows.
+    inf_val = math.inf
 
     # Group small slices so the X and Y operations can run across many lines
-    # at once. Bound the transposed scratch space to one plane or 64K voxels.
+    # at once. Bound the transposed scratch space to one plane or 16K voxels.
     sq = np.zeros((sZ, sY, sX), dtype=np.float64)
-    batch = max(1, 65536 // (sY * sX))
+    batch = max(1, 16384 // (sY * sX))
     for start in range(0, sZ, batch):
         block = sub_fg[start:start + batch]
         if not np.any(block):

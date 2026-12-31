@@ -1204,8 +1204,6 @@ def _stream_apply_z_gains(
         info = np.iinfo(out_dtype)
         lo = float(info.min)
         hi = float(info.max)
-        if int(hi) > info.max:
-            hi = math.nextafter(hi, 0.0)
     else:
         lo = 0.0
         hi = 0.0
@@ -1222,8 +1220,17 @@ def _stream_apply_z_gains(
         buf *= work_dtype(g)
         if is_int:
             np.rint(buf, out=buf)
-            np.clip(buf, work_dtype(lo), work_dtype(hi), out=buf)
-            np.copyto(out_vol[z], buf, casting="unsafe")
+            if int(hi) > info.max:
+                # float64 rounds the 64-bit maxima up to the next power of
+                # two. Only cast interior pixels, then store exact endpoints.
+                low = buf <= lo
+                high = buf >= hi
+                np.copyto(out_vol[z], buf, where=~(low | high), casting="unsafe")
+                out_vol[z][low] = info.min
+                out_vol[z][high] = info.max
+            else:
+                np.clip(buf, lo, hi, out=buf)
+                np.copyto(out_vol[z], buf, casting="unsafe")
         elif is_bool:
             out_vol[z] = buf >= work_dtype(0.5)
         else:

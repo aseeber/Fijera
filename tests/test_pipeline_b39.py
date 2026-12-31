@@ -377,7 +377,7 @@ def test_pipeline_measure_objects_3d_converts_spatial_units(calibrated):
     assert row["surface_area"] == 10.0
     assert row["centroid_phys_z"] == 0.5
     image.calibration.set_z_unit("sec")
-    with pytest.raises(ValueError, match="X.*µm.*Z.*sec"):
+    with pytest.raises(ValueError, match=r"X.*µm.*Z.*sec"):
         pipeline.run_pipeline(spec, variables=variables)
 
 

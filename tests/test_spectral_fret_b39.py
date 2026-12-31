@@ -198,6 +198,17 @@ def test_nnls_retains_weak_fluorophore_at_high_dynamic_range(n_iter: int, overla
     np.testing.assert_allclose(gradient, [0.0, 0.0, 1.0], rtol=0, atol=atol)
 
 
+def test_nnls_nearly_parallel_active_spectra_satisfy_kkt() -> None:
+    mixing = np.eye(3)
+    mixing[0, 1] = 1.0
+    mixing[1, 1] = 1e-4
+    y = np.array([1e9 + 1, 1e-4, -1.0])
+    unmixed, _ = unmix_spectral(y[:, None, None], mixing)
+    x = unmixed[:, 0, 0]
+    np.testing.assert_array_equal(x, [1e9, 1.0, 0.0])
+    np.testing.assert_array_equal(mixing.T @ (mixing @ x - y), [0.0, 0.0, 1.0])
+
+
 def test_nnls_keeps_weak_signal_beside_large_unavoidable_residual() -> None:
     # The negative observation cannot be fitted. Its squared residual is
     # large enough to hide the improvement from fitting the unit signal.
