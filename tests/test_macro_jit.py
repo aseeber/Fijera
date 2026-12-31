@@ -1643,6 +1643,53 @@ def test_curve_fitter_regression_params_signed_zero_and_edge_parity(monkeypatch)
         cf_2d.f([1.0, 1.0], np.zeros((2, 3)))
 
 
+def test_jit_verifier_edge_cases_lookahead_else_and_table_truncation(monkeypatch):
+    """Verifier edge cases: postfix index lookahead, unbraced break/else, and None table slots."""
+    from pyfiji.ij1.tokenizer import Tokenizer
+
+    # Postfix -- / ++ inside unparenthesized leading array index lookahead
+    _run_diff_error(
+        monkeypatch,
+        "a = newArray(1); k = 1;\nfor (i = 0; i < 1; i++) v = a[k-- - 1 + a[k]];\n",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "a = newArray(7, 9, 11); b = newArray(1); b[0] = -0.0; "
+        "for (i = 0; i < 1; i++) v = a[(1 / b[0]++ > 0)];",
+        expect_jit_compiled=False,
+    )
+    # Unbraced break/while/else combinations matching IJ1 skip_statement/do_if
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) if (true) break; else x = 1;",
+        expect_jit_compiled=False,
+    )
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) { if (true) x = 1; else if (true) break; else x = 2; }",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "x = 0; for (i = 0; i < 1; i++) { if (false) while (false) if (true) break; else x = 1; }",
+        expect_jit_compiled=False,
+    )
+    # In-place Program.code truncation + Program.table slot cleared to None must invalidate cleanly
+    pgm = Tokenizer().tokenize("for (i = 0; i < 1; i++) x = 7 + 2 + 3;")
+    it_warm = Interpreter()
+    it_warm.run_program(pgm)
+    assert it_warm.get_variable2("x") == 12.0
+    k = pgm.code.index(ord("+"))
+    pgm.code[k : k + 2] = pgm.code[pgm.pc - 1 : pgm.pc + 1]
+    pgm.pc = k + 1
+    pgm.table[pgm.stLoc] = None
+    pgm.stLoc -= 1
+    it_on = Interpreter()
+    it_on.run_program(pgm)
+    assert it_on.get_variable2("x") == 7.0
+
+
 # ---------------------------------------------------------------------------
 # 7. Performance speedup targets
 # ---------------------------------------------------------------------------

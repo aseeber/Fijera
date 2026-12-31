@@ -3279,9 +3279,12 @@ def _jit_signature(pgm, loop_pc: int, end_pc: int) -> tuple:
     tokens = tuple(pgm.code[loop_pc:end_pc + 2])
     addresses = {raw >> _TOK_SHIFT for raw in tokens if raw > 127}
     # Float equality alone misses a change from +0.0 to -0.0.
+    # Handle in-place table truncation/None-clearing cleanly without AttributeError.
     symbols = tuple(
-        (sym.type, sym.str, float(sym.value).hex())
-        for sym in (pgm.table[addr] for addr in addresses)
+        (None, None, None)
+        if addr >= len(pgm.table) or pgm.table[addr] is None
+        else (pgm.table[addr].type, pgm.table[addr].str, float(pgm.table[addr].value).hex())
+        for addr in sorted(addresses)
     )
     return tokens, symbols
 
@@ -3308,6 +3311,9 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             return
         depth = 1
         i = start + 2
+        has_nested_bracket = False
+        word_counts: dict[int, int] = {}
+        postfix_word_addrs: list[int] = []
         while depth:
             tok = code[i] & _TOK_MASK
             # Nested reads, boolean checks and function calls can fail during
@@ -3317,16 +3323,31 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
                 raise _JitBailout
             if tok == _LBRACKET:
                 depth += 1
+                has_nested_bracket = True
             elif tok == _RBRACKET:
                 depth -= 1
+            elif tok == _WORD:
+                waddr = code[i] >> _TOK_SHIFT
+                word_counts[waddr] = word_counts.get(waddr, 0) + 1
             elif tok in (_PLUS_PLUS, _MINUS_MINUS):
-                # Return evaluates twice. Type checking suppresses postfix writes
-                # but leaves a pending prefixValue for the next scalar read.
-                if returning or code[i + 1] & _TOK_MASK == _WORD:
+                # Return evaluates twice; prefix leaves prefixValue pending;
+                # array-element postfix (b[0]++) normalizes -0.0 to +0.0 even
+                # under checkingType=True.
+                prev_tok = code[i - 1] & _TOK_MASK
+                if (
+                    returning
+                    or (code[i + 1] & _TOK_MASK) == _WORD
+                    or prev_tok != _WORD
+                ):
                     raise _JitBailout
+                postfix_word_addrs.append(code[i - 1] >> _TOK_SHIFT)
             elif tok == _EOF or tok in _ASSIGN_OPS:
                 raise _JitBailout
             i += 1
+        if postfix_word_addrs and (
+            has_nested_bracket or any(word_counts.get(wa, 0) > 1 for wa in postfix_word_addrs)
+        ):
+            raise _JitBailout
 
     def parse_factor():
         nonlocal pos
@@ -3616,13 +3637,31 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             cond_pc = pos - 1
             expect(_RPAREN)
             then_stmt = parse_statement()
-            # skip_statement (:730-753) leaves the semicolon after a skipped
-            # jump. An unbraced nested if can consequently bind else differently.
-            if then_stmt[0] == "if" and (
-                then_stmt[4] is not None or _jit_has_direct_break(then_stmt)
-                or _jit_has_direct_continue(then_stmt)
-            ):
-                raise _JitBailout
+            # skip_statement (:730-753) and do_if (:1111-1129) interact with
+            # unbraced jumps (break/continue) and nested unbraced control flow
+            # followed by else (e.g. `if (c) break; else ...` raises
+            # "Else without if" in IJ1, and nested unbraced while/if+else can
+            # bind differently). Bail out conservatively for those rare forms.
+            if then_stmt[0] != "block":
+                if peek() == mc.ELSE and then_stmt[0] in ("break", "continue", "if", "for", "while"):
+                    raise _JitBailout
+                if then_stmt[0] in ("if", "for", "while"):
+                    stack_s = [then_stmt]
+                    while stack_s:
+                        cur_s = stack_s.pop()
+                        sk = cur_s[0]
+                        if sk in ("break", "continue"):
+                            raise _JitBailout
+                        if sk == "if":
+                            if cur_s[4] is not None:
+                                raise _JitBailout
+                            stack_s.append(cur_s[3])
+                        elif sk == "block":
+                            stack_s.extend(cur_s[1])
+                        elif sk == "for":
+                            stack_s.append(cur_s[5])
+                        elif sk == "while":
+                            stack_s.append(cur_s[3])
             if peek() == _SEMI:
                 raise _JitBailout
             else_stmt = None
