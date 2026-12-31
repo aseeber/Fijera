@@ -56,7 +56,8 @@ def _jpow(a: float, b: float) -> float:
             return math.nan
         # Both overflow and a zero base raised to a negative exponent can
         # produce an infinity. Only odd integer powers preserve the sign.
-        return math.copysign(math.inf, a) if b % 2.0 == 1.0 else math.inf
+        is_odd_int = math.isfinite(b) and float(b).is_integer() and (abs(b) % 2.0 == 1.0)
+        return math.copysign(math.inf, a) if is_odd_int else math.inf
 
 
 def _jmin(a: float, b: float) -> float:

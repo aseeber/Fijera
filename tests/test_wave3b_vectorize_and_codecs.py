@@ -299,6 +299,7 @@ def test_apply_macro_fast_path_matches_scalar_on_nan_negzero_pow_and_grammar(sca
         (f32, "v = pow(1,v)"),
         (f32, "v = pow(v,-3)"),
         (u16, "v = pow(0, -1)"),
+        (u16, "v = pow(-0, -1 + 1 / pow(2, 53))"),
     ):
         fast = image_math.ImageMath.apply_macro(pl, expr, False).pixels
         slow = scalar_pixels(pl, expr)

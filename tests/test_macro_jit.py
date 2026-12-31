@@ -1011,6 +1011,7 @@ def test_curve_fitter_custom_fit_exact_parity(
         ("floor(x)", [-0.0, 0.0], [-0.0, 0.0]),
         ("Math.ceil(x)", [-0.1, -0.0, 0.0], [-0.0, -0.0, 0.0]),
         ("pow(-2,x)", [1025.0, 32767.0, 32766.0], [-math.inf, -math.inf, math.inf]),
+        ("pow(-0.0,x)", [-1.0 + 2.0**-53, -1.0], [math.inf, -math.inf]),
         ("Math.pow(x,-3)", [-0.0, 0.0], [-math.inf, math.inf]),
         ("pow(1,x)", [math.nan, math.inf, 1.0], [math.nan, math.nan, 1.0]),
         ("Math.round(x)", [2**52 + 1, 0.49999999999999994, -1.5], [2**52 + 1, 0.0, -1.0]),
