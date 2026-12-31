@@ -743,7 +743,7 @@ def _parse_ome_root(xml: str | None) -> ET.Element | None:
 
 def _extract_ome_xml(tif: Any) -> ET.Element | None:
     """IFD 0 can carry OME-XML even when a trailing comment defeats tifffile's sniff."""
-    if tif.is_imagej:
+    if getattr(tif, "is_imagej", False):
         return None
     xml = tif.ome_metadata
     if xml:

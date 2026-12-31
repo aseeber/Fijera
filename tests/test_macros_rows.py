@@ -1874,7 +1874,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **65 -> 66 by Batch 2026-12-11 (fijera-bench W1)**: `bench_core.py` drives and hooks `Interpreter`.
     # **66 -> 67 by Batch batch/overnight-polish (Wave 113)**: `__main__.py` hooks `Interpreter` for `--batch` `MacroError` diagnostics.
     # **67 -> 69 by Batch batch/tiers-1-3 (2026-12-27)**: +2 `Interpreter` mentions (`api.py` / `ext/scripting.py`).
-    assert interpreter_hits == 69
+    # **69 -> 68 by commit 85528bba (2026-12-31)**: cleanroom replacement of `ij1/java_stream_tokenizer.py` retired its `Interpreter` docstring mention.
+    assert interpreter_hits == 68
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2273,7 +2274,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(62, 61) -> (63, 63) by Batch batch/tiers-1-3 (2026-12-27)**: +1 `Recorder` mention (`ext/reproducibility.py`) and +2 `Interpreter` mentions.
     # **(63, 63) -> (64, 63) by Batch batch/p0-core-p1-ram-transpiler (2026-12-28)**: +1 `Recorder` mention (`ext/scripting.py`).
     # **(64, 63) -> (65, 63) by Batch batch/wave1-improvements (2026-12-28)**: +1 `Recorder` mention (`ProvenanceRecorder` in `src/pyfiji/api.py`).
-    assert (before, before_interp) == (65, 63)
+    # **(65, 63) -> (65, 62) by commit 85528bba (2026-12-31)**: cleanroom replacement of `ij1/java_stream_tokenizer.py` retired its `Interpreter` docstring mention.
+    assert (before, before_interp) == (65, 62)
     assert recorder_hits > interpreter_hits
 
 

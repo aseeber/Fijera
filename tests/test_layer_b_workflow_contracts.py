@@ -167,17 +167,23 @@ def test_batch_dry_run_summary_and_resume(tmp_path: pathlib.Path) -> None:
     out = tmp_path / "out"
     _touch(src / "a.tif")
     _touch(src / "b.tif")
-    _touch(out / "a.ome.tif", b"done")
+    _touch(src / "c.tif")
+    out.mkdir(parents=True, exist_ok=True)
+    tifffile.imwrite(
+        str(out / "a.ome.tif"), np.zeros((2, 2), dtype=np.uint8), photometric="minisblack"
+    )
+    # Truncated/corrupt partial output must NOT be skipped by resume=True.
+    _touch(out / "c.ome.tif", b"done")
     report = tmp_path / "rep" / "summary.json"
     summary = batch.run_batch_folder(
         src, out_dir=out, output_format="ome-tiff", dry_run=True, resume=True,
         report_path=report,
     )
-    assert (summary["total"], summary["planned"], summary["skipped"]) == (2, 1, 1)
+    assert (summary["total"], summary["planned"], summary["skipped"]) == (3, 2, 1)
     assert summary["failed"] == 0 and summary["dry_run"] is True
-    assert [f["status"] for f in summary["files"]] == ["skipped", "planned"]
+    assert [f["status"] for f in summary["files"]] == ["skipped", "planned", "planned"]
     assert not (out / "b.ome.tif").exists()
-    assert json.loads(report.read_text(encoding="utf-8"))["total"] == 2
+    assert json.loads(report.read_text(encoding="utf-8"))["total"] == 3
     assert b"\r\n" not in report.read_bytes()
     assert batch.format_batch_text(summary)
 
