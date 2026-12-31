@@ -1199,11 +1199,18 @@ def _calculate_moments_byte(st: ImageStatistics, plane, rect, mask, cal,
             if c_table is not None
             else np.arange(256, dtype=np.float64)
         ) + _DOUBLE_MIN_VALUE
-        lut2 = lut * lut
-        sum1 = float(np.dot(hist, lut))
-        sum2 = float(np.dot(hist, lut2))
-        sum3 = float(np.dot(hist, lut * lut2))
-        sum4 = float(np.dot(hist, lut2 * lut2))
+        values = lut
+        if c_table is not None:
+            # ByteStatistics.java:135 samples only occupied bins. Zero times NaN or
+            # infinity would contaminate the sums, while a sampled NaN must propagate.
+            occupied = hist > 0
+            hist = hist[occupied]
+            values = lut[occupied]
+        values2 = values * values
+        sum1 = float(np.dot(hist, values))
+        sum2 = float(np.dot(hist, values2))
+        sum3 = float(np.dot(hist, values * values2))
+        sum4 = float(np.dot(hist, values2 * values2))
         xs_1d = np.arange(x, x + w, dtype=np.float64)
         ys_1d = np.arange(y, y + h, dtype=np.float64)
         if c_table is None:

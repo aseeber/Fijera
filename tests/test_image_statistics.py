@@ -8,6 +8,7 @@ import pytest
 
 from pyfiji.ij1 import (
     calibration,
+    curve_fitter,
     ellipse_fitter,
     image_plus,
     image_processor,
@@ -138,6 +139,23 @@ def test_moments_median_area_fraction_byte_edge_cases():
     assert st_z.area_fraction == 0.0
 
 
+@pytest.mark.parametrize("samples", [[1, 2], [0, 1, 2]])
+def test_byte_log2_moments_propagate_only_sampled_nan(samples):
+    cal = calibration.Calibration()
+    cal.set_function(curve_fitter.LOG2, [1, 1 / math.log(2), 0], None)
+    pixels = np.array([samples], dtype=np.uint8)
+    plane = image_processor.Plane(pixels, image_plus.GRAY8)
+    assert math.isnan(cal.c_table()[0])
+    # ByteStatistics.java:68 skips NaN for the mean, but :135 includes it in moments.
+    expected = [math.nan] * 4 if 0 in samples else [0.5 + 2 / 3, 0.5, 0.0, -2.0]
+    for mask in (None, np.full_like(pixels, 255)):
+        st = is_.get_statistics(plane, M.CENTER_OF_MASS, cal, mask=mask)
+        assert st.mean == 1.5
+        np.testing.assert_array_equal(
+            [st.x_center_of_mass, st.y_center_of_mass, st.skewness, st.kurtosis], expected
+        )
+
+
 def test_short_moments_median_area_fraction_and_empty_mask():
     """16-bit moments, median, area fraction, and empty ROI median=NaN."""
     ys, xs = np.mgrid[0:16, 0:16]
@@ -212,6 +230,17 @@ class _TableCal(calibration.Calibration):
 
     def c_table(self):
         return self._table
+
+
+@pytest.mark.parametrize("itype", [image_plus.GRAY8, image_plus.GRAY16])
+def test_moments_ignore_nonfinite_calibration_outside_sample_range(itype):
+    dtype = image_plus.DTYPE[itype]
+    table = np.arange(np.iinfo(dtype).max + 1, dtype=np.float32)
+    table[0], table[-2], table[-1] = np.nan, np.inf, -np.inf
+    plane = image_processor.Plane(np.array([[1, 2]], dtype=dtype), itype)
+    st = is_.get_statistics(plane, M.CENTER_OF_MASS, _TableCal(table))
+    assert (st.x_center_of_mass, st.y_center_of_mass) == (0.5 + 2 / 3, 0.5)
+    assert (st.skewness, st.kurtosis) == (0.0, -2.0)
 
 
 def _short_reference_loop(st, c_table):

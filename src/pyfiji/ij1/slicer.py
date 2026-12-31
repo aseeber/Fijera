@@ -821,10 +821,11 @@ class Slicer:
                 else:  # Right
                     sub_r = sub[:, :, ::-1]
                     out3 = sub_r.transpose(2, 1, 0) if self.rotate else sub_r.transpose(2, 0, 1)
-                out3 = np.ascontiguousarray(out3)
+                # A transpose across a singleton axis can still be a contiguous view.
+                out3 = np.array(out3, dtype=np.uint32 if self.rgb else None, copy=True, order="C")
                 if self.rgb:
                     # Match Slicer.putRow/putColumn alpha stripping (`rgbPixel & 0xffffff`).
-                    out3 = (out3.astype(np.uint32, copy=False) & np.uint32(0x00FFFFFF))
+                    out3 &= np.uint32(0x00FFFFFF)
                 bit_depth = imp.bit_depth()
                 out_type = (
                     _COLOR_RGB if bit_depth == 24 else (

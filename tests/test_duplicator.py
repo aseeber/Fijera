@@ -525,6 +525,24 @@ def test_the_dead_store_at_52_is_what_three_behaviours_depend_on(world):
         macro.set_options(None)
 
 
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32, np.uint32])
+@pytest.mark.parametrize("full_frame_roi", [False, True])
+def test_duplicate_stack_owns_its_pixels(dtype, full_frame_roi):
+    pixels = np.arange(24, dtype=dtype).reshape(2, 3, 4)
+    imp = image_plus.ImagePlus("raw", pixels.copy())
+    if full_frame_roi:
+        imp.set_roi_rect(0, 0, imp.width, imp.height)
+
+    duplicate = duplicator.Duplicator().run(imp)
+    out = duplicate.planes.array
+    assert duplicate.image_type == imp.image_type
+    assert out.flags.c_contiguous
+    np.testing.assert_array_equal(out, imp.planes.array)
+    out.fill(99)
+    np.testing.assert_array_equal(imp.planes.array.reshape(pixels.shape), pixels)
+    assert not np.shares_memory(out, imp.planes.array)
+
+
 def test_a_non_area_selection_is_reset_and_not_its_bounding_box(world):
     """`getProcessor`'s test is `roi!=null && roi.isArea()`, and the `else` is `ip.resetRoi()`.
 
