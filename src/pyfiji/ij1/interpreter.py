@@ -3312,6 +3312,7 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
         depth = 1
         i = start + 2
         has_nested_bracket = False
+        has_fallible = False
         word_counts: dict[int, int] = {}
         postfix_word_addrs: list[int] = []
         while depth:
@@ -3319,7 +3320,11 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             # Nested reads, boolean checks and function calls can fail during
             # type checking, before the target grows. The actual RHS (including
             # array.length) must still see the growth.
-            if array_write and tok in (_LBRACKET, _BANG, _NUMERIC_FUNCTION, _LOGICAL_AND, _LOGICAL_OR):
+            if tok in (_BANG, _NUMERIC_FUNCTION, _LOGICAL_AND, _LOGICAL_OR):
+                has_fallible = True
+                if array_write:
+                    raise _JitBailout
+            if array_write and tok == _LBRACKET:
                 raise _JitBailout
             if tok == _LBRACKET:
                 depth += 1
@@ -3345,7 +3350,9 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
                 raise _JitBailout
             i += 1
         if postfix_word_addrs and (
-            has_nested_bracket or any(word_counts.get(wa, 0) > 1 for wa in postfix_word_addrs)
+            has_nested_bracket
+            or has_fallible
+            or any(word_counts.get(wa, 0) > 1 for wa in postfix_word_addrs)
         ):
             raise _JitBailout
 
@@ -3668,6 +3675,23 @@ def _jit_parse_loop(pgm, loop_pc: int) -> _CompiledLoopPlan | None:
             if peek() == mc.ELSE:
                 pos += 1
                 else_stmt = parse_statement()
+                if else_stmt[0] != "block" and else_stmt[0] in ("if", "for", "while"):
+                    stack_e = [else_stmt]
+                    while stack_e:
+                        cur_e = stack_e.pop()
+                        ek = cur_e[0]
+                        if ek in ("break", "continue"):
+                            raise _JitBailout
+                        if ek == "if":
+                            stack_e.append(cur_e[3])
+                            if cur_e[4] is not None:
+                                stack_e.append(cur_e[4])
+                        elif ek == "block":
+                            stack_e.extend(cur_e[1])
+                        elif ek == "for":
+                            stack_e.append(cur_e[5])
+                        elif ek == "while":
+                            stack_e.append(cur_e[3])
             return ("if", cond, cond_pc, then_stmt, else_stmt)
         if tok == mc.FOR:
             return parse_for()
@@ -4240,10 +4264,11 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
     def emit(indent: int, text: str) -> None:
         lines.append("    " * indent + text)
 
-    def emit_loop_tick(indent: int) -> None:
+    def emit_loop_tick(indent: int, tick_pc: int) -> None:
         emit(indent, "_ec -= 1")
         emit(indent, "if not _ec:")
         emit(indent + 1, f"_ec = {_ESCAPE_INTERVAL}")
+        emit(indent + 1, f"_interp.pc = {tick_pc}")
         emit(indent + 1, "_interp._check_loop_escape()")
 
     def clamp_expr(v_expr: str) -> str:
@@ -4558,7 +4583,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
                     emit(indent + 1, f"if not {cc}:")
                     emit(indent + 2, "break")
-            emit_loop_tick(indent + 1)
+            emit_loop_tick(indent + 1, cond_pc)
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
         else:
             if cond is None:
@@ -4576,7 +4601,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
             else:
                 cc = emit_cond_expr(cond, cond_pc, int_vars, row_map, in_bounds_px)
                 emit(indent, f"while {cc}:")
-            emit_loop_tick(indent + 1)
+            emit_loop_tick(indent + 1, cond_pc)
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
             for inc in incs:
                 emit_assign_expr_stmt(indent + 1, inc, int_vars, row_map, in_bounds_px)
@@ -4638,6 +4663,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
         has_inner_loop: bool,
         int_vars: set[int],
         row_map: dict[int, str],
+        tick_pc: int,
     ) -> None:
         vn = sc_name[iv]
         inner_ints = set(int_vars)
@@ -4671,19 +4697,19 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     emit(indent + 1, f"{rv} = {sc_name[ya]} * _w")
                     fast_rows[ya] = rv
             emit(indent + 1, f"for {vn} in {rng}:")
-            emit_loop_tick(indent + 2)
+            emit_loop_tick(indent + 2, tick_pc)
             emit_stmt(indent + 2, body, inner_ints, fast_rows, True)
             emit(indent + 1, "else:")
             emit(indent + 2, f"{vn} = float({ei})")
             emit(indent, "else:")
             emit(indent + 1, f"for {vn} in {rng}:")
-            emit_loop_tick(indent + 2)
+            emit_loop_tick(indent + 2, tick_pc)
             emit_stmt(indent + 2, body, inner_ints, row_map, False)
             emit(indent + 1, "else:")
             emit(indent + 2, f"{vn} = float({ei})")
         else:
             emit(indent, f"for {vn} in {rng}:")
-            emit_loop_tick(indent + 1)
+            emit_loop_tick(indent + 1, tick_pc)
             emit_stmt(indent + 1, body, inner_ints, row_map, False)
             emit(indent, "else:")
             emit(indent + 1, f"{vn} = float({ei})")
@@ -4809,7 +4835,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                 wb = new_tmp("_wb")
                 emit(indent, f"{wb} = True")
             emit(indent, f"while {cc}:")
-            emit_loop_tick(indent + 1)
+            emit_loop_tick(indent + 1, cond_pc)
             emit_stmt(indent + 1, body, int_vars, row_map, in_bounds_px)
             if recheck_on_break:
                 emit(indent, "else:")
@@ -4853,7 +4879,7 @@ def _jit_compile_variant(plan: _CompiledLoopPlan, pixel_mode: int):
                     emit(indent + 1, f"{ei} = _ceil({rl}) - 1")
                     emit(indent + 1, f"if {si} > {ei}:")
                 emit_range_loop_body(
-                    indent + 2, iv, si, ei, step, body, has_brk, has_inner_loop, int_vars, row_map
+                    indent + 2, iv, si, ei, step, body, has_brk, has_inner_loop, int_vars, row_map, cond_pc
                 )
                 emit(indent, "else:")
                 emit_general_for(
@@ -4921,9 +4947,10 @@ def _try_run_jit_loop(interp: Interpreter, loop_pc: int, is_for: bool) -> bool:
             # IJ1 walks flat expressions iteratively. Our AST visitors may run
             # out of Python frames even before reaching the code generator.
             plan = None
-        if plan is None:
-            # Without a complete parse there is no loop extent to validate on
-            # re-entry. An edit can turn this into a supported loop.
+        if plan is None or any(sym[0] is None for sym in plan.signature[1]):
+            # Without a complete parse (or if a referenced table slot was cleared
+            # to None) fall back to the interpreter so live edits / AttributeError
+            # match FIJERA_NO_MACRO_JIT=1.
             cache.pop(loop_pc, None)
             return False
         cache[loop_pc] = plan

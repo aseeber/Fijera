@@ -833,6 +833,7 @@ def test_get_pixel_outside_image_by_processor(monkeypatch, mode, dtype):
     }
     """
     it, _ = _run_diff(monkeypatch, code, setup_image=make_img)
+    assert any(p.variants for p in it.pgm._jit_cache.values())
     expected = math.nan if mode == GRAY32 else 0.0
     assert _same_float(it.get_variable2("right"), expected)
     assert _same_float(it.get_variable2("left"), expected)
@@ -854,6 +855,8 @@ def test_failed_pixel_write_preserves_pixels_and_update_flag(monkeypatch, jit, p
     with _generated_calls() as calls, pytest.raises(error):
         it.run_with_argument(f"for (i=0; i<1; i++) {{ {first} {statement}; }}", None)
     assert calls["loop"] == int(jit)
+    if jit:
+        assert any(p.variants for p in it.pgm._jit_cache.values())
     assert it.func.updateNeeded is prior_write
     np.testing.assert_array_equal(imp.processor().pixels, [[7 if prior_write else 0, 0], [0, 0]])
 
@@ -1688,6 +1691,67 @@ def test_jit_verifier_edge_cases_lookahead_else_and_table_truncation(monkeypatch
     it_on = Interpreter()
     it_on.run_program(pgm)
     assert it_on.get_variable2("x") == 7.0
+
+    # R3-03 fallible postfix lookahead, R3-05 do..while unbraced else-if break,
+    # R3-11 cleared referenced symbol raises AttributeError, R3-16 nested Escape line parity,
+    # R3-24 renamed earlier slot shadows later existing slot, and isolated trailing semicolon.
+    _run_diff_error(
+        monkeypatch,
+        "a = newArray(1); k = 0;\nfor (i = 0; i < 1; i++) v = a[k++ + !2];\n",
+        expect_jit_compiled=False,
+    )
+    _run_diff_error(
+        monkeypatch,
+        "x = 0; do for (i = 0; i < 1; i++) if (true) x = 1; else if (true) break; while (false);",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "s = 0; for (k = 0; k < 3; k++) if (k == 1) { s += 10; };",
+        expect_jit_compiled=False,
+    )
+    _run_diff(
+        monkeypatch,
+        "s = 0; for (k = 0; k < 3; k++) if (k == 1) { s += 10; }",
+        expect_jit_compiled=True,
+    )
+    p_clear = Tokenizer().tokenize("for (i = 0; i < 1; i++) x = 7;")
+    it_w = Interpreter()
+    it_w.run_program(p_clear)
+    assert it_w.get_variable2("x") == 7.0
+    x_sym = p_clear.lookup_word("x")
+    p_clear.table[p_clear.symTabLoc] = None
+    with pytest.raises(AttributeError):
+        Interpreter().run_program(p_clear)
+    assert x_sym is not None
+    p_ren = Tokenizer().tokenize("before = 1; after = 2;")
+    sym_before = p_ren.lookup_word("before")
+    slot_before = p_ren.symTabLoc
+    p_ren.lookup_word("after")
+    sym_before.str = "after"
+    assert p_ren.lookup_word("after") is sym_before
+    assert p_ren.symTabLoc == slot_before
+
+    # Nested loop Escape line number matches OFF
+    nested_pgm = Tokenizer().tokenize(
+        "s = 0;\nfor (y = 0; y < 100; y++) {\n    for (x = 0; x < 100; x++) { s += 1; }\n}\n"
+    )
+    line_nums = {}
+    for mode_key in ("on", "off"):
+        if mode_key == "on":
+            monkeypatch.delenv("FIJERA_NO_MACRO_JIT", raising=False)
+        else:
+            monkeypatch.setenv("FIJERA_NO_MACRO_JIT", "1")
+        IJ.reset_escape()
+        IJ.set_escape_pressed()
+        it_e = Interpreter()
+        try:
+            with pytest.raises(MacroCanceled):
+                it_e.run_program(nested_pgm)
+            line_nums[mode_key] = it_e.get_line_number()
+        finally:
+            IJ.reset_escape()
+    assert line_nums["on"] == line_nums["off"] == 3
 
 
 # ---------------------------------------------------------------------------

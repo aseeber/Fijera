@@ -189,23 +189,18 @@ class Program:
         self.lineNumbers[self.pc] = line_number
 
     def lookup_word(self, string: str) -> Symbol | None:
-        """`:115-127` — cache the first non-string match and set `symTabLoc` on a hit.
+        """`:115-127` — return the first non-string match from slot zero and set `symTabLoc`.
 
-        Both the symbol table and its entries are mutable. A stale entry or missing
-        spelling needs ij1's scan from slot zero, skipping string constants (`:121`).
+        Both the symbol table and its entries are mutable (a caller may rename an earlier
+        slot to collide with a later cached spelling), so scanning from slot zero matches
+        `Program.java:115-127` exactly while keeping `_word_index` synchronized.
         """
-        idx = self._word_index.get(string)
-        if idx is not None and idx <= self.stLoc:
-            symbol = self.table[idx]
-            if symbol is not None and symbol.type != mc.STRING_CONSTANT and symbol.str == string:
-                self.symTabLoc = idx
-                return symbol
-        self._word_index.pop(string, None)
         for idx in range(self.stLoc + 1):
             symbol = self.table[idx]
             if symbol is not None and symbol.type != mc.STRING_CONSTANT and symbol.str == string:
                 self._word_index[string] = self.symTabLoc = idx
                 return symbol
+        self._word_index.pop(string, None)
         return None
 
     def save_globals(self, interp) -> None:
