@@ -120,6 +120,12 @@ static inline int fa_mul_size_overflow(size_t a, size_t b, size_t *out) {
     return 0;
 }
 
+static inline int fa_add_i64_overflow(int64_t a, int64_t b, int64_t *out) {
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) return 1;
+    *out = a + b;
+    return 0;
+}
+
 static inline int fa_ranges_overlap(const void *a, size_t a_len, const void *b, size_t b_len) {
     if (a_len == 0 || b_len == 0 || a == NULL || b == NULL) return 0;
     uintptr_t a0 = (uintptr_t)a;

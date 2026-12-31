@@ -569,6 +569,10 @@ class FHT:
             and rows.flags.c_contiguous
             and rows.ndim == 2
             and max_n >= 4
+            # Use one butterfly implementation when distinct NaNs can meet.
+            and not np.isnan(rows).any()
+            and not np.isnan(self.C).any()
+            and not np.isnan(self.S).any()
         ):
             _fijera_accel.fht_dfht3_rows(
                 rows,

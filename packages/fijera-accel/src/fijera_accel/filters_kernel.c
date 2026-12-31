@@ -468,7 +468,7 @@ static inline float rf_select_clean(float *a, int len, int k) {
             }
             return a[k];
         }
-        int mid = (l + r) >> 1;
+        int mid = l + (r - l) / 2;
         { float t = a[mid]; a[mid] = a[l + 1]; a[l + 1] = t; }
         RF_SORT2(a[l], a[r]);
         RF_SORT2(a[l + 1], a[r]);
@@ -616,9 +616,8 @@ static void rf_read_line_or_pad(const void *pixels, FaDtype dt, int is_rgb,
                                 int xmin_inside, int width_inside,
                                 float *cache, int cache_width, int cache_height,
                                 int pad_left, int pad_right, int color_channel,
-                                int kh, int y, uint8_t *line_dirty) {
-    int line_in_cache = y % cache_height;
-    if (line_in_cache < 0) line_in_cache += cache_height;
+                                int kh, int64_t y, uint8_t *line_dirty) {
+    int line_in_cache = (int)(y % cache_height);
     if (y < height) {
         rf_read_line_to_cache(pixels, dt, is_rgb, (size_t)y * (size_t)width,
                               xmin_inside, width_inside, cache,
@@ -700,9 +699,8 @@ PyObject *fa_rank_filter_2d(PyObject *self, PyObject *args) {
     size_t total_px = 0, total_bytes = 0;
     if (!ft_ok ||
         width < 0 || height < 0 ||
-        (is_rgb && (color_channel < 0 || color_channel > 2)) ||
-        (dt != FA_DTYPE_U8 && dt != FA_DTYPE_U16 && dt != FA_DTYPE_F32 &&
-         !(is_rgb && dt == FA_DTYPE_U32)) ||
+        (is_rgb ? (dt != FA_DTYPE_U32 || color_channel < 0 || color_channel > 2)
+                : (dt != FA_DTYPE_U8 && dt != FA_DTYPE_U16 && dt != FA_DTYPE_F32)) ||
         (r_dt != FA_DTYPE_I32 && r_dt != FA_DTYPE_I64) ||
         fa_mul_size_overflow((size_t)width, (size_t)height, &total_px) ||
         fa_mul_size_overflow(total_px, (size_t)p_buf.itemsize, &total_bytes) ||
@@ -753,17 +751,21 @@ PyObject *fa_rank_filter_2d(PyObject *self, PyObject *args) {
 
     int cache_width = roi_w + 2 * kr;
     int cache_height = kh;
-    if (cache_width > INT_MAX / cache_height) {
+    size_t cache_len;
+    /* All stored offsets are int. The float scratch buffers have at most
+       cache_len entries and klen is bounded by the supplied radii buffer. */
+    if (fa_mul_size_overflow((size_t)cache_width, (size_t)cache_height, &cache_len) ||
+        cache_len > INT_MAX || cache_len > SIZE_MAX / sizeof(float) ||
+        (size_t)k_points > cache_len) {
         PyBuffer_Release(&r_buf);
         PyBuffer_Release(&p_buf);
-        PyErr_SetString(PyExc_ValueError, "rank_filter_2d cache dimensions overflow int");
+        PyErr_SetString(PyExc_ValueError, "invalid rank_filter_2d cache dimensions or point count");
         return NULL;
     }
-    int cache_len = cache_width * cache_height;
     int klen = 2 * kh;
     int is_float = (dt == FA_DTYPE_F32);
 
-    float *cache = (float *)calloc((size_t)cache_len, sizeof(float));
+    float *cache = (float *)calloc(cache_len, sizeof(float));
     int *cache_ptrs = (int *)malloc((size_t)klen * sizeof(int));
     float *scratch_vals = is_float ? NULL : (float *)calloc((size_t)roi_w, sizeof(float));
     int wants_med = (filter_type == RF_MEDIAN || filter_type == RF_OUTLIERS ||
@@ -831,11 +833,11 @@ PyObject *fa_rank_filter_2d(PyObject *self, PyObject *args) {
 
     void *pixels = p_buf.buf;
     int xmin = roi_x - kr;
-    int xmax = roi_x + roi_w + kr;
+    int64_t xmax = (int64_t)roi_x + roi_w + kr;
     int pad_left = (xmin < 0) ? -xmin : 0;
-    int pad_right = (xmax > width) ? (xmax - width) : 0;
+    int pad_right = (xmax > width) ? (int)(xmax - width) : 0;
     int xmin_inside = (xmin > 0) ? xmin : 0;
-    int xmax_inside = (xmax < width) ? xmax : width;
+    int xmax_inside = (xmax < width) ? (int)xmax : width;
     int width_inside = xmax_inside - xmin_inside;
 
     int min_or_max = (filter_type == RF_MIN || filter_type == RF_MAX);
@@ -843,24 +845,28 @@ PyObject *fa_rank_filter_2d(PyObject *self, PyObject *args) {
     int sum_filter = (filter_type == RF_MEAN || filter_type == RF_VARIANCE);
     int small_kernel = (kr < 2);
     float sign_f = (float)sign_d;
+    float threshold_f = (float)threshold_d;
     float max_val_f = (float)max_val_d;
     float *values = is_float ? (float *)pixels : scratch_vals;
-    int previous_y = kh / 2 - cache_height;
+    /* Reduce the initial row before multiplying. Subsequent rows move by
+       one line, so each unsigned displacement needs at most one wrap. */
+    int first_line = (roi_y - kh / 2) % cache_height;
+    if (first_line < 0) first_line += cache_height;
+    size_t step = (size_t)cache_width * (size_t)first_line;
     double sums[2] = {0.0, 0.0};
 
     Py_BEGIN_ALLOW_THREADS
     for (int y = roi_y; y < roi_y + roi_h; y++) {
-        int step = cache_width * (y - previous_y);
         for (int k = 0; k < klen; k++) {
-            int p = (cache_ptrs[k] + step) % cache_len;
-            if (p < 0) p += cache_len;
-            cache_ptrs[k] = p;
+            size_t p = (size_t)cache_ptrs[k] + step;
+            cache_ptrs[k] = (int)(p >= cache_len ? p - cache_len : p);
         }
-        previous_y = y;
+        step = (size_t)cache_width;
 
-        int y_start_read = (y == roi_y) ? ((roi_y - kh / 2 > 0) ? (roi_y - kh / 2) : 0)
-                                        : (y + kh / 2);
-        for (int y_new = y_start_read; y_new <= y + kh / 2; y_new++) {
+        int64_t y_end_read = (int64_t)y + kh / 2;
+        int64_t y_start_read = (y == roi_y) ? roi_y - kh / 2 : y_end_read;
+        if (y_start_read < 0) y_start_read = 0;
+        for (int64_t y_new = y_start_read; y_new <= y_end_read; y_new++) {
             rf_read_line_or_pad(pixels, dt, is_rgb, width, height, roi_y,
                                 xmin_inside, width_inside, cache, cache_width, cache_height,
                                 pad_left, pad_right, color_channel, kh, y_new, line_dirty);
@@ -1044,10 +1050,11 @@ PyObject *fa_rank_filter_2d(PyObject *self, PyObject *args) {
                 values[values_p] = median;
             } else if (filter_type == RF_OUTLIERS) {
                 float v = cache[cache_line_p + x];
-                if ((double)v * sign_d + threshold_d < (double)maximum) {
+                float limit = v * sign_f + threshold_f;
+                if (limit < maximum) {
                     median = rf_get_median(cache, x, cache_ptrs, klen,
                                            med_buf1, med_buf2, k_points, median);
-                    if ((double)v * sign_d + threshold_d < (double)median * sign_d) {
+                    if (limit < median * sign_f) {
                         v = median;
                     }
                 }
@@ -1097,9 +1104,8 @@ static int line_slide_parabola_impl(float *pixels, ptrdiff_t start, ptrdiff_t in
     float curvature_test = curvature_slack * coeff2;
 
     float v_prev1 = 0.0f, v_prev2 = 0.0f;
-    ptrdiff_t p = start;
-    for (int i = 0; i < length; i++, p += inc) {
-        float v = pixels[p];
+    for (int i = 0; i < length; i++) {
+        float v = pixels[start + (ptrdiff_t)i * inc];
         cache[i] = v;
         if (v < min_value) min_value = v;
         if (i >= 2) {
@@ -1121,7 +1127,7 @@ static int line_slide_parabola_impl(float *pixels, ptrdiff_t start, ptrdiff_t in
         float min_slope = FLT_MAX;
         int i2 = 0;
         int search_to = length;
-        int recalc = 0;
+        int64_t recalc = 0;
         for (int j = next_point[i1]; j < search_to; j = next_point[j], recalc++) {
             float v2 = cache[j];
             float diff_ji = (float)(j - i1);
@@ -1148,7 +1154,7 @@ static int line_slide_parabola_impl(float *pixels, ptrdiff_t start, ptrdiff_t in
         }
         if (i1 == 0) first_corner = i2;
         if (i2 == length - 1) last_corner = i1;
-        p = start + (ptrdiff_t)(i1 + 1) * inc;
+        ptrdiff_t p = start + (ptrdiff_t)(i1 + 1) * inc;
         for (int j2 = i1 + 1; j2 < i2; j2++, p += inc) {
             float dj = (float)(j2 - i1);
             pixels[p] = v1 + dj * (min_slope - dj * coeff2);
@@ -1157,17 +1163,17 @@ static int line_slide_parabola_impl(float *pixels, ptrdiff_t start, ptrdiff_t in
     }
 
     if (corrected_edges != NULL) {
-        if (4 * first_corner >= length) first_corner = 0;
-        if (4 * (length - 1 - last_corner) >= length) last_corner = length - 1;
+        if (4LL * first_corner >= length) first_corner = 0;
+        if (4LL * (length - 1 - last_corner) >= length) last_corner = length - 1;
         float v1 = cache[first_corner];
         float v2 = cache[last_corner];
         float denom = (float)(last_corner - first_corner);
         float slope = (v2 - v1) / denom;
         float value0 = v1 - slope * (float)first_corner;
         float coeff6 = 0.0f;
-        float mid = 0.5f * (float)(last_corner + first_corner);
-        int i_lo = (length + 2) / 3;
-        int i_hi = (2 * length) / 3;
+        float mid = 0.5f * (float)((int64_t)last_corner + first_corner);
+        int i_lo = (int)((length + 2LL) / 3);
+        int i_hi = (int)((2LL * length) / 3);
         for (int i = i_lo; i <= i_hi; i++) {
             float dx = ((float)i - mid) * 2.0f / denom;
             float poly6 = dx * dx * dx * dx * dx * dx - 1.0f;
@@ -1224,8 +1230,16 @@ PyObject *fa_line_slide_parabola(PyObject *self, PyObject *args) {
         return NULL;
     }
 
-    float *cache = (float *)malloc((size_t)length * sizeof(float));
-    int32_t *next_point = (int32_t *)malloc((size_t)length * sizeof(int32_t));
+    /* With a zero stride, the pixel buffer does not bound the scratch size. */
+    size_t cache_bytes, index_bytes;
+    if (fa_mul_size_overflow((size_t)length, sizeof(float), &cache_bytes) ||
+        fa_mul_size_overflow((size_t)length, sizeof(int32_t), &index_bytes)) {
+        PyBuffer_Release(&p_buf);
+        PyErr_SetString(PyExc_OverflowError, "line_slide_parabola scratch size overflow");
+        return NULL;
+    }
+    float *cache = (float *)malloc(cache_bytes);
+    int32_t *next_point = (int32_t *)malloc(index_bytes);
     if (!cache || !next_point) {
         free(next_point);
         free(cache);

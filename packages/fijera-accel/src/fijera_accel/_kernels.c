@@ -61,5 +61,17 @@ static struct PyModuleDef fijera_accel_module = {
 };
 
 PyMODINIT_FUNC PyInit__kernels(void) {
-    return PyModule_Create(&fijera_accel_module);
+    PyObject *m = PyModule_Create(&fijera_accel_module);
+    if (m == NULL) return NULL;
+    if (PyModule_AddIntConstant(m, "API_VERSION", 2) < 0) {
+        Py_DECREF(m);
+        return NULL;
+    }
+    PyObject *caps = Py_BuildValue("(sss)", "bicubic_nan_tie", "checked_bounds", "outliers_f32");
+    if (caps == NULL || PyModule_AddObject(m, "CAPABILITIES", caps) < 0) {
+        Py_XDECREF(caps);
+        Py_DECREF(m);
+        return NULL;
+    }
+    return m;
 }

@@ -52,6 +52,10 @@ except ImportError:
 requires_accel = pytest.mark.skipif(
     fijera_accel is None, reason="optional fijera-accel C11 extension not installed"
 )
+requires_accel_v2 = pytest.mark.skipif(
+    fijera_accel is None or fijera_accel.__version__ == "0.1.0",
+    reason="requires fijera-accel 0.2.0 or later",
+)
 
 ALL_WIRED_MODULES = (
     background_subtracter,
@@ -102,13 +106,27 @@ def _float_from_bits(bits: int) -> np.float32:
     return np.frombuffer(np.uint32(bits).tobytes(), dtype=np.float32)[0]
 
 
+@requires_accel_v2
+def test_native_api_contract():
+    from fijera_accel import _kernels
+
+    assert fijera_accel.__version__ == "0.2.0"
+    assert {"API_VERSION", "CAPABILITIES"} <= set(fijera_accel.__all__)
+    assert fijera_accel.API_VERSION == _kernels.API_VERSION == 2
+    assert fijera_accel.CAPABILITIES == _kernels.CAPABILITIES == (
+        "bicubic_nan_tie", "checked_bounds", "outliers_f32",
+    )
+
+
 def test_native_export_dispatch(monkeypatch: pytest.MonkeyPatch):
     """Exercise each export through its IJ1 caller, independently of direct C tests."""
     for module in ALL_WIRED_MODULES:
         assert module._fijera_accel is fijera_accel
     spies = {}
     if fijera_accel is not None:
-        for name in fijera_accel.__all__[2:]:
+        for name in fijera_accel.__all__:
+            if not callable(getattr(fijera_accel, name)):
+                continue
             spies[name] = Mock(wraps=getattr(fijera_accel, name), name=name)
             monkeypatch.setattr(fijera_accel, name, spies[name])
         assert len(spies) == 22
@@ -167,8 +185,97 @@ def test_native_export_dispatch(monkeypatch: pytest.MonkeyPatch):
         return {name for name, spy in spies.items() if spy.called}
 
     enabled, disabled = _run_pair(monkeypatch, _run)
-    assert enabled == set(spies)
+    expected = set(spies)
+    if getattr(fijera_accel, "API_VERSION", 1) < 2:
+        expected.discard("bicubic_resample")
+    assert enabled == expected
     assert disabled == set()
+
+
+_NAN_PAIRS = [(0x7FC01234, 0x7FC05678), (0x7FC05678, 0x7FC01234)]
+
+
+@requires_accel
+@pytest.mark.parametrize("bits", [None, *_NAN_PAIRS])
+def test_float32_dispatch_and_nan_payloads(monkeypatch: pytest.MonkeyPatch, bits):
+    pixels = np.arange(64, dtype=np.float32).reshape(8, 8)
+    if bits is not None:
+        pixels.view(np.uint32)[2, 2:4] = bits
+
+    def check(name, operation):
+        spy = Mock(wraps=getattr(fijera_accel, name))
+        with monkeypatch.context() as patch:
+            patch.setattr(fijera_accel, name, spy)
+
+            def run():
+                spy.reset_mock()
+                result = operation(Plane(pixels.copy(), GRAY32))
+                return result, spy.called
+
+            (enabled, called_on), (disabled, called_off) = _run_pair(patch, run)
+        assert called_on == (bits is None), name
+        assert not called_off, name
+        assert np.isnan(enabled).any() == (bits is not None), name
+        _assert_bit_identical(enabled, disabled, name)
+
+    conv = convolver.Convolver()
+    check("convolve_float_2d", lambda p: conv.convolve_float(p, np.ones(9, np.float32), 3, 3).pixels)
+    check("convolve_float_2d", lambda p: conv.convolve_float_1d(p, np.ones(3, np.float32), 3, 1).pixels)
+    check("gaussian_blur_lines", lambda p: gaussian_blur.GaussianBlur().blur_gaussian(p, 1.0).pixels)
+    for mode in (rank_filters.MEAN, rank_filters.VARIANCE):
+        check("rank_filter_2d", lambda p, m=mode: rank_filters.rank(p, 1.0, m).pixels)
+
+    def transform(plane):
+        ft = fht.FHT(plane)
+        ft.transform()
+        return ft.pixels
+
+    check("fht_dfht3_rows", transform)
+
+
+@requires_accel
+@pytest.mark.parametrize("bits", _NAN_PAIRS)
+def test_dual_nan_filter_weights(monkeypatch: pytest.MonkeyPatch, bits):
+    for name in ("convolve_float_2d", "gaussian_blur_lines", "fht_dfht3_rows"):
+        monkeypatch.setattr(fijera_accel, name, Mock(side_effect=AssertionError(name)))
+    pixels = np.arange(64, dtype=np.float32).reshape(8, 8)
+    plane = Plane(pixels, GRAY32)
+    conv = convolver.Convolver()
+    conv.set_normalize(False)
+    for method, kh in ((conv.convolve_float, 3), (conv.convolve_float_1d, 1)):
+        weights = np.ones(3 * kh, dtype=np.float32)
+        weights.view(np.uint32)[:2] = bits
+        native, fallback = _run_pair(
+            monkeypatch, lambda f=method, k=weights, h=kh: f(plane, k, 3, h).pixels,
+        )
+        assert np.isnan(native).all()
+        _assert_bit_identical(native, fallback)
+
+    for index in (0, 1):
+        kernel = gaussian_blur.make_gaussian_kernel(1.0, 0.002, 8)
+        kernel[index].view(np.uint32)[:2] = bits
+
+        def blur(k=kernel):
+            out = pixels.copy()
+            gaussian_blur.convolve_lines(out, out, k, 0, 8, 0, 8)
+            return out
+
+        native, fallback = _run_pair(monkeypatch, blur)
+        assert np.isnan(native).any()
+        _assert_bit_identical(native, fallback)
+
+    ft = fht.FHT(plane)
+    ft.initialize_tables(8)
+    ft.C[1], ft.S[1] = np.array(bits, np.uint32).view(np.float32)
+
+    def transform_rows():
+        rows = pixels.copy()
+        ft._dfht3_rows(rows, False, 8)
+        return rows
+
+    native, fallback = _run_pair(monkeypatch, transform_rows)
+    assert np.isnan(native).any()
+    _assert_bit_identical(native, fallback)
 
 
 # ---------------------------------------------------------------------------
@@ -822,10 +929,15 @@ def test_rank_large_gray16_variance_double_accumulation(monkeypatch: pytest.Monk
 
 
 @pytest.mark.parametrize("scalar", [float, np.float16, np.float32, np.float64])
-def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar):
+@pytest.mark.parametrize("maximum", [1.0, 2.0])
+def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scalar, maximum):
+    if fijera_accel is not None:
+        spy = Mock(wraps=fijera_accel.rank_filter_2d)
+        monkeypatch.setattr(fijera_accel, "rank_filter_2d", spy)
     pixels = np.ones((3, 3), dtype=np.float32)
-    # RankFilters.java:583-587 evaluates v*sign + threshold < max in float32, where
-    # 0x3effffff + 0.5f rounds to 1.0f (not < 1.0f), preserving the center pixel.
+    # At maximum=2 the first comparison passes and the same rounding matters
+    # again at the median. In both cases 0x3effffff + 0.5f rounds to 1.0f.
+    pixels[0, 0] = maximum
     pixels[1, 1] = np.nextafter(np.float32(0.5), np.float32(0))
     native, fallback = _run_pair(
         monkeypatch,
@@ -836,6 +948,13 @@ def test_rank_outlier_threshold_precision(monkeypatch: pytest.MonkeyPatch, scala
     )
     _assert_bit_identical(native, fallback)
     _assert_bit_identical(native, pixels)
+    assert native.view(np.uint32)[1, 1] == 0x3EFFFFFF
+    if fijera_accel is not None:
+        if getattr(fijera_accel, "API_VERSION", 1) >= 2:
+            spy.assert_called_once()
+            assert spy.call_args.args[9] == rank_filters.OUTLIERS
+        else:
+            spy.assert_not_called()
 
 
 def test_maxfinder_float32_range_overflow_matches_ij1(monkeypatch: pytest.MonkeyPatch):
@@ -991,6 +1110,62 @@ def test_background_subtracter_line_and_all_nan_error(monkeypatch: pytest.Monkey
 # ---------------------------------------------------------------------------
 # 11. Bicubic resampling (`bicubic_resample` via `rotate`, `resize`, direct gather)
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("separable", [False, True])
+def test_bicubic_legacy_nine_arg_fallback(monkeypatch: pytest.MonkeyPatch, separable):
+    def legacy_bicubic(src, raw, is_float, xs, ys, out, bg, cubic_a, separate):
+        pytest.fail("the 0.1.0 bicubic kernel must be bypassed")
+
+    legacy = SimpleNamespace(__version__="0.1.0", bicubic_resample=legacy_bicubic)
+    monkeypatch.setattr(image_processor, "_fijera_accel", legacy)
+    plane = Plane(np.arange(64, dtype=np.float32).reshape(8, 8), GRAY32)
+    xs = np.array([2.25, 7.0, 0.0], dtype=np.float32)
+    ys = np.array([3.5, 0.0, 7.0], dtype=np.float32)
+    if separable:
+        xs, ys = xs[None, :], ys[:, None]
+    enabled, disabled = _run_pair(
+        monkeypatch, lambda: image_processor.get_bicubic_interpolated_pixel(plane, xs, ys, -7.0),
+    )
+    _assert_bit_identical(enabled, disabled)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("shape", [(8, 8), (1, 8), (8, 1), (1, 1)])
+def test_bicubic_nan_and_origin(monkeypatch: pytest.MonkeyPatch, shape):
+    plane = Plane(np.full(shape, 37, dtype=np.float32), GRAY32)
+    enabled, disabled = _run_pair(
+        monkeypatch,
+        lambda: image_processor.get_bicubic_interpolated_pixel(
+            plane, np.array([np.nan, 0.0]), np.zeros(2), -7.0,
+        ),
+    )
+    _assert_bit_identical(enabled, disabled)
+    _assert_bit_identical(enabled, np.array([-7.0, 37.0]))
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("separable", [False, True])
+def test_bicubic_coordinate_edges(monkeypatch: pytest.MonkeyPatch, dtype, separable):
+    plane = Plane(np.arange(64, dtype=np.float32).reshape(8, 8), GRAY32)
+    coords = np.array([np.nan, 0.0, 2.25, 7.0, np.inf, -np.inf], dtype=dtype)
+    xs, ys = np.meshgrid(coords, coords, sparse=separable)
+    if getattr(fijera_accel, "API_VERSION", 1) >= 2:
+        spy = Mock(wraps=fijera_accel.bicubic_resample)
+        monkeypatch.setattr(fijera_accel, "bicubic_resample", spy)
+    enabled, disabled = _run_pair(
+        monkeypatch, lambda: image_processor.get_bicubic_interpolated_pixel(plane, xs, ys, -7.0),
+    )
+    if getattr(fijera_accel, "API_VERSION", 1) >= 2:
+        spy.assert_called_once()
+        assert spy.call_args.args[8] is separable
+    _assert_bit_identical(enabled, disabled)
+    assert enabled.dtype == np.float64
+    assert np.all(enabled[~(np.isfinite(xs) & np.isfinite(ys))] == -7.0)
+    assert enabled[1, 1] == plane.pixels[0, 0]
+    assert enabled[1, 3] == 8 - 1.001
+    assert enabled[3, 1] == 8 * (8 - 1.001)
 
 
 @requires_accel
@@ -1219,6 +1394,91 @@ def test_stats_histogram_ordered_direct_nan_and_binning():
 # ---------------------------------------------------------------------------
 # 14. Native C11 input validation (must raise ValueError, never crash)
 # ---------------------------------------------------------------------------
+
+
+@requires_accel_v2
+@pytest.mark.parametrize("skip_nan", [False, True])
+def test_histogram_count_overflow(skip_nan):
+    limit = np.iinfo(np.int64).max
+    hist = np.array([limit - 1, 1, 1], np.int64)
+    stats = fijera_accel.stats_histogram_ordered
+    assert stats(hist, 0, 1, None, None, 1.0, 0, skip_nan)[0] == limit
+    with pytest.raises(OverflowError, match="histogram count"):
+        stats(hist, 0, 2, None, None, 1.0, 0, skip_nan)
+    if skip_nan:
+        table = np.array([1.0, 2.0, np.nan], np.float32)
+        assert stats(hist, 0, 2, table, None, 1.0, 0, True)[0] == limit
+
+
+@requires_accel_v2
+def test_histogram_bin_and_offset_bounds():
+    stats = fijera_accel.stats_histogram_ordered
+    limits = np.iinfo(np.int64)
+    with pytest.raises(OverflowError):
+        stats(np.array([limits.min, -1], np.int64), 0, 1, None, None, 1.0, 0, False)
+    for start, count in ((limits.max, 1), (limits.min, -1)):
+        out = np.array([start], np.int64)
+        with pytest.raises(OverflowError):
+            stats(np.array([count], np.int64), 0, 0, None, out, 1.0, 0, False)
+        assert out[0] == start
+    out = np.zeros(2, np.int64)
+    stats(np.array([2, 3], np.int64), 0, 1, None, out, 1.0, -sys.maxsize - 1, False)
+    assert out.tolist() == [0, 5]
+
+
+@requires_accel_v2
+def test_rank_cache_dimensions_and_large_row_displacement():
+    # A three-row kernel on a narrow image keeps the cache small while the
+    # initial row displacement times the padded width exceeds INT_MAX.
+    height = 65540
+    pixels = np.zeros(height, np.uint8)
+    pixels[-3:] = [12, 30, 60]
+
+    def apply_rank(radius):
+        radii = np.array([-radius, -radius, 0, 0, radius, radius, 3, radius], np.int64)
+        fijera_accel.rank_filter_2d(
+            pixels, False, 1, height, 0, height - 2, 1, 2, radii,
+            rank_filters.MEAN, 1.0, 0.0, 255.0, 0,
+        )
+
+    for radius in (1 << 29, np.iinfo(np.int64).max):
+        with pytest.raises(ValueError):
+            apply_rank(radius)
+    apply_rank(16384)
+    assert pixels[-2:].tolist() == [34, 50]
+
+
+@requires_accel_v2
+def test_parabola_stride_and_search_bounds():
+    line = np.arange(12, dtype=np.float32)
+    slide = fijera_accel.line_slide_parabola
+    for stride in (sys.maxsize, -sys.maxsize - 1):
+        with pytest.raises(IndexError):
+            slide(line, 1, stride, 2, 0.1)
+        # A one-point line never takes a step past the validated start.
+        slide(line, 1, stride, 1, 0.1)
+    with pytest.raises(IndexError):
+        slide(line, 0, 1, 2**31 - 1, 0.1)
+    forward = line[::-1].copy()
+    edges = slide(line, 11, -1, 12, 0.1, 1.999, 2**31 - 1, True)
+    assert edges == slide(forward, 0, 1, 12, 0.1, 1.999, 2**31 - 1, True)
+    _assert_bit_identical(line[::-1], forward)
+
+
+@requires_accel_v2
+def test_jpeg_dc_difference_and_sampling_overflow():
+    blocks = np.zeros((1, 2, 64), np.int64)
+    tables = [(np.zeros(12, np.uint32), np.ones(12, np.uint8),
+               np.zeros(256, np.uint32), np.ones(256, np.uint8))]
+    encode = fijera_accel.jpeg_encode_scan
+    with pytest.raises(OverflowError):
+        encode([blocks], [(2, 1)], tables, 1, sys.maxsize)
+    with pytest.raises(OverflowError):
+        encode([blocks], [(1, 1)], tables, sys.maxsize, sys.maxsize)
+    for previous, dc in ((1, -(2**63)), (-1, 2**63 - 1)):
+        blocks[0, :, 0] = previous, dc
+        with pytest.raises(ValueError, match="DCT coefficient"):
+            encode([blocks], [(1, 1)], tables, 1, 2)
 
 
 @requires_accel
@@ -1482,6 +1742,7 @@ def test_fijera_accel_sdist_packaging_metadata():
     assert "_kernels.h" in manifest
     assert "*.c" in manifest
     pyproject = (pkg_root / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'version = "0.2.0"' in pyproject
     assert "include-package-data = false" in pyproject
     setup_py = (pkg_root / "setup.py").read_text(encoding="utf-8")
     assert 'depends=["src/fijera_accel/_kernels.h"]' in setup_py

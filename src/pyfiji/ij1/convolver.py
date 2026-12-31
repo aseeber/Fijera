@@ -696,6 +696,9 @@ class Convolver:
             and kh >= 1
             and (kw & 1) == 1
             and (kh & 1) == 1
+            # NumPy and C can select different payloads when two NaNs meet.
+            and not np.isnan(kern).any()
+            and not np.isnan(pixels2).any()
         ):
             src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
             out_c = np.ascontiguousarray(out, dtype=np.float32)
@@ -809,6 +812,8 @@ class Convolver:
             and (kh & 1) == 1
             and y2 > y1
             and x2 > x1
+            and not np.isnan(kern).any()
+            and not np.isnan(pixels2).any()
         ):
             src_c = np.ascontiguousarray(pixels2, dtype=np.float32)
             out_c = np.array(plane.pixels, dtype=np.float32, copy=True, order="C")

@@ -20,6 +20,7 @@ typedef struct {
 } JpegBitBuf;
 
 static int bb_grow(JpegBitBuf *bb, size_t need) {
+    if (need > (size_t)PY_SSIZE_T_MAX - bb->len) return 0;
     size_t new_cap = (bb->cap == 0) ? 4096 : bb->cap;
     while (new_cap < bb->len + need) {
         if (new_cap > SIZE_MAX / 2) return 0;
@@ -38,7 +39,7 @@ static inline int bb_emit(JpegBitBuf *bb, uint32_t code, int size) {
     uint64_t mask = (size >= 32) ? 0xFFFFFFFFULL : ((1ULL << size) - 1ULL);
     bb->buf = (bb->buf << size) | ((uint64_t)code & mask);
     bb->bits += size;
-    if (bb->len + 16 > bb->cap) {
+    if (bb->cap - bb->len < 16) {
         if (!bb_grow(bb, 16)) return 0;
     }
     while (bb->bits >= 8) {
@@ -79,14 +80,17 @@ typedef struct {
 static int encode_one_block(JpegBitBuf *bb, const int64_t *block, int64_t last_dc,
                             const JpegComp *comp, int64_t *out_dc) {
     int64_t dc = block[0];
-    int64_t diff = dc - last_dc;
-    uint64_t mag = (diff < 0) ? ((uint64_t)(-(diff + 1)) + 1ULL) : (uint64_t)diff;
+    /* The distance between two int64 coefficients fits uint64 even when
+       their signed difference would overflow. JPEG complements negative magnitudes. */
+    bool negative = dc < last_dc;
+    uint64_t mag = negative ? (uint64_t)last_dc - (uint64_t)dc
+                            : (uint64_t)dc - (uint64_t)last_dc;
     int nbits = bit_length_u64(mag);
     if (nbits > 32 || nbits >= comp->dc_len || comp->dc_size[nbits] == 0) return -2;
 
     if (!bb_emit(bb, comp->dc_code[nbits], comp->dc_size[nbits])) return -1;
     if (nbits > 0) {
-        uint32_t val_bits = (uint32_t)((diff < 0) ? (diff - 1) : diff);
+        uint32_t val_bits = negative ? ~(uint32_t)mag : (uint32_t)mag;
         if (!bb_emit(bb, val_bits, nbits)) return -1;
     }
 
@@ -104,12 +108,12 @@ static int encode_one_block(JpegBitBuf *bb, const int64_t *block, int64_t last_d
             if (!bb_emit(bb, zrl_code, zrl_size)) return -1;
             run -= 16;
         }
-        uint64_t vmag = (value < 0) ? ((uint64_t)(-(value + 1)) + 1ULL) : (uint64_t)value;
+        uint64_t vmag = (value < 0) ? 0ULL - (uint64_t)value : (uint64_t)value;
         int vbits = bit_length_u64(vmag);
         int sym = (run << 4) + vbits;
         if (vbits > 15 || sym >= comp->ac_len || comp->ac_size[sym] == 0) return -2;
         if (!bb_emit(bb, comp->ac_code[sym], comp->ac_size[sym])) return -1;
-        uint32_t val_bits = (uint32_t)((value < 0) ? (value - 1) : value);
+        uint32_t val_bits = (value < 0) ? ~(uint32_t)vmag : (uint32_t)vmag;
         if (!bb_emit(bb, val_bits, vbits)) return -1;
         run = 0;
     }
@@ -201,6 +205,12 @@ PyObject *fa_jpeg_encode_scan(PyObject *self, PyObject *args) {
             ok = 0;
             break;
         }
+        if (mcu_rows > PY_SSIZE_T_MAX / comps[ci].v_samp ||
+            mcus_across > PY_SSIZE_T_MAX / comps[ci].h_samp) {
+            PyErr_SetString(PyExc_OverflowError, "JPEG component dimensions overflow");
+            ok = 0;
+            break;
+        }
 
         PyObject *h_item = PySequence_Fast_GET_ITEM(huff_seq, ci);
         PyObject *o_dc_c = NULL, *o_dc_s = NULL, *o_ac_c = NULL, *o_ac_s = NULL;
@@ -252,10 +262,13 @@ PyObject *fa_jpeg_encode_scan(PyObject *self, PyObject *args) {
     JpegBitBuf bb = {NULL, 0, 0, 0, 0};
     int err_code = 0;
 
-    if (ok) {
-        size_t est_blocks = (size_t)(mcu_rows > 0 ? mcu_rows : 1) *
-                            (size_t)(mcus_across > 0 ? mcus_across : 1) * (size_t)n_comp;
-        size_t init_cap = est_blocks * 8;
+    size_t init_cap = 0;
+    if (ok && (fa_mul_size_overflow((size_t)mcu_rows, (size_t)mcus_across, &init_cap) ||
+               fa_mul_size_overflow(init_cap, (size_t)n_comp * 8, &init_cap))) {
+        PyErr_SetString(PyExc_OverflowError, "JPEG scan dimensions overflow");
+        ok = 0;
+    }
+    if (ok && init_cap != 0) {
         if (init_cap < 4096) init_cap = 4096;
         if (init_cap > (size_t)64 * 1024 * 1024) init_cap = (size_t)64 * 1024 * 1024;
         bb.data = (uint8_t *)malloc(init_cap);
