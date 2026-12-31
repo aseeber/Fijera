@@ -3040,6 +3040,7 @@ def open_ome_tiff_series(
                 )
             target_series = levels[level_int]
 
+        raw_axes: str | None = None
         if ome_ifds is not None:
             pages_arr = [tif.pages[int(i)].asarray() for i in ome_ifds.ravel()]
             page0 = tif.pages[int(ome_ifds.flat[0])]

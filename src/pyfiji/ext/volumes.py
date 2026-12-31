@@ -2485,6 +2485,7 @@ def _slice_ome_metadata(
                 continue
             if not isinstance(records, list):
                 continue
+            selected: list[dict[str, Any]]
             if key == "OME.Channels":
                 # Keep placeholders so a missing entry cannot shift a fluorophore.
                 selected = [

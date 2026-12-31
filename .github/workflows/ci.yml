@@ -700,3 +700,67 @@ jobs:
           python -m venv "${native_venv}"
           "${native_venv}/bin/python" -m pip install --no-deps dist/accel/fijera_accel-*.whl
           "${native_venv}/bin/python" -I -c "import fijera_accel; assert fijera_accel.HAS_NATIVE"
+
+  native-accel:
+    name: Native C11 Accelerator (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    steps:
+      - name: Preserve LF line endings on Windows checkout
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: "pip"
+          cache-dependency-path: |
+            pyproject.toml
+            packages/fijera-accel/pyproject.toml
+
+      - name: Build, verify, and run differential C11 parity tests
+        shell: bash
+        run: |
+          python -m pip install build "pytest>=7"
+          python -m build --wheel --outdir dist/fijera .
+          python -m build --wheel --outdir dist/accel packages/fijera-accel
+          python - <<'PY'
+          import pathlib
+          import runpy
+
+          wheel, = pathlib.Path("dist/accel").glob("fijera_accel-*.whl")
+          verify_accel_wheel = runpy.run_path("packaging/release_check.py")["verify_accel_wheel"]
+          errors = verify_accel_wheel(wheel)
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print(f"Verified native wheel: {wheel.name}")
+          PY
+          accel_venv="$(mktemp -d)/venv"
+          python -m venv "${accel_venv}"
+          if [ -x "${accel_venv}/Scripts/python.exe" ]; then
+            VPY="${accel_venv}/Scripts/python.exe"
+          else
+            VPY="${accel_venv}/bin/python"
+          fi
+          "${VPY}" -m pip install dist/fijera/fijera-*.whl dist/accel/fijera_accel-*.whl "pytest>=7"
+          "${VPY}" -I -c "import fijera_accel; assert fijera_accel.HAS_NATIVE and fijera_accel.API_VERSION >= 2"
+          "${VPY}" -m pytest -q -p no:cacheprovider tests/test_fijera_accel.py
