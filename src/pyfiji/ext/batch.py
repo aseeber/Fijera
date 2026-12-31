@@ -415,11 +415,11 @@ def _verify_staged_export(staged: pathlib.Path, imp: ImagePlus, fmt: str) -> Non
             pixel_type = "float" if dtype == np.float32 else dtype.name
             if pixels[0].get("Type") != pixel_type:
                 raise ValueError(f"OME-XML Type is {pixels[0].get('Type')!r}, expected {pixel_type}")
-            # The OME writer flattens packed RGB channels into Z and stores three samples.
+            # Each packed RGB logical channel stores three interleaved samples in its own IFD.
             sizes = {
                 "SizeX": imp.width, "SizeY": imp.height, "SizeT": imp.n_frames,
-                "SizeC": 3 if rgb else imp.n_channels,
-                "SizeZ": imp.n_slices * imp.n_channels if rgb else imp.n_slices,
+                "SizeC": 3 * imp.n_channels if rgb else imp.n_channels,
+                "SizeZ": imp.n_slices,
             }
             for key, size in sizes.items():
                 actual = pixels[0].get(key)
