@@ -123,8 +123,14 @@ class StreamTokenizer:
                 self._pos = len(text) if close < 0 else close + 2
                 self._line += sum(1 for _ in _EOL.finditer(text, start, self._pos))
             elif flags & CT_COMMENT or (self._line_comments and text.startswith("//", start)):
-                end = _EOL.search(text, start + 1)
-                self._pos = end.start() if end else len(text)
+                nl = text.find("\n", start + 1)
+                cr = text.find("\r", start + 1)
+                if nl < 0:
+                    self._pos = len(text) if cr < 0 else cr
+                elif cr < 0:
+                    self._pos = nl
+                else:
+                    self._pos = nl if nl < cr else cr
             else:
                 break
 
