@@ -343,7 +343,7 @@ See [`benchmarks/README.md`](https://github.com/aseeber/Fijera/blob/main/benchma
 python benchmarks/macro_corpus.py
 ```
 
-The live port barrier scans **399 Python modules under `src/pyfiji`** (291 under `src/pyfiji/ij1`) with **60 refusing definitions** (6 whole-body and 54 branch). Its method census counts **1,219 built**, **1,755 refuses**, and **10 unresolved**. The release check probes **51 display-free modules**. Tier-1 CI lists **419 unique test paths** in the v0.7.0 release candidate across the Python 3.10 and 3.12 test matrix. The packaging job runs on Python 3.12 and 3.13 and builds, verifies, and imports the optional accelerator wheel.
+The live port barrier scans **399 Python modules under `src/pyfiji`** (291 under `src/pyfiji/ij1`) with **60 refusing definitions** (6 whole-body and 54 branch). Its method census counts **1,219 built**, **1,755 refuses**, and **10 unresolved**. The release check probes **51 display-free modules**. Tier-1 CI lists **420 unique test paths** in the v0.7.0 release candidate across the Python 3.10 and 3.12 test matrix. The packaging job runs on Python 3.12 and 3.13 and builds, verifies, and imports the optional accelerator wheel.
 
 Query the menu surface, backlog, and port barrier from the repository with these commands.
 

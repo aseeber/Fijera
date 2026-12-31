@@ -858,7 +858,7 @@ def test_napari_nonspatial_axis_does_not_shift_z(axes):
     assert (cal.pixel_depth, cal.frame_interval) == (2, 5)
 
 
-@pytest.mark.parametrize("axis,unit", [("y", "pixel"), ("y", "inch"), ("z", "pixel")])
+@pytest.mark.parametrize("axis,unit", [("y", "pixel"), ("y", "sec"), ("z", "pixel")])
 def test_napari_rejects_incompatible_spatial_units(axis, unit):
     imp = api.from_numpy(np.ones((2, 2, 2), dtype=np.uint8))
     api.set_calibration(imp, unit="µm")
@@ -871,7 +871,7 @@ def test_napari_rejects_incompatible_spatial_units(axis, unit):
     "unit,size",
     [
         ("pm", 500000), ("Å", 5000), ("angstrom", 5000), ("microns", 0.5),
-        ("mm", 0.0005), ("cm", 0.00005), ("m", 0.0000005),
+        ("mm", 0.0005), ("cm", 0.00005), ("m", 0.0000005), ("inch", 0.5 / 25400),
     ],
 )
 def test_napari_converts_y_and_allows_unused_pixel_z(unit, size):

@@ -36,7 +36,7 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 
 ## Validation
 
-The v0.7.0 release candidate has 247 API exports and 419 Tier-1 CI test files.
+The v0.7.0 release candidate has 247 API exports and 420 Tier-1 CI test files.
 There are 399 Python modules under `src/pyfiji`, including 291 under
 `src/pyfiji/ij1`. The post-Tiers-1–3 validation snapshot was recorded at
 `b2be2dfd`, which listed 421 Tier-1 test files.

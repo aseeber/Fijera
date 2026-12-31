@@ -103,7 +103,11 @@ _ALLOWED_SIGNATURE_DIFFS: dict[str, dict[str, Any]] = {
     "distance_transform_3d": {"default_overrides": {"spacing": None}},
     "watershed_3d": {"default_overrides": {"spacing": None}},
     "register_stack": {"extra_kwonly": {"show"}},
-    "save_ome_zarr": {"default_overrides": {"pyramid_levels": None}, "ignore_kwonly_order": True},
+    "save_ome_zarr": {
+        "default_overrides": {"pyramid_levels": None},
+        "ext_private_kwonly": {"_resume_incomplete"},
+        "ignore_kwonly_order": True,
+    },
 }
 
 
@@ -177,6 +181,7 @@ def test_api_ext_wrapper_signature_parity_ratchet() -> None:
 
         rule = _ALLOWED_SIGNATURE_DIFFS.get(name, {})
         extra_kwonly: set[str] = set(rule.get("extra_kwonly", ()))
+        ext_private_kwonly: set[str] = set(rule.get("ext_private_kwonly", ()))
         default_overrides: dict[str, Any] = dict(rule.get("default_overrides", {}))
         ignore_kw_order = bool(rule.get("ignore_kwonly_order", False))
 
@@ -184,7 +189,10 @@ def test_api_ext_wrapper_signature_parity_ratchet() -> None:
             p for p in inspect.signature(wrapper).parameters.values()
             if not (p.name in extra_kwonly and p.kind == inspect.Parameter.KEYWORD_ONLY)
         ]
-        t_params = list(inspect.signature(target).parameters.values())
+        t_params = [
+            p for p in inspect.signature(target).parameters.values()
+            if not (p.name in ext_private_kwonly and p.kind == inspect.Parameter.KEYWORD_ONLY)
+        ]
 
         nw = _norm_params(
             w_params,

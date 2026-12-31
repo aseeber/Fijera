@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Pending the final tag and PyPI publication. The candidate has 247 public
 `fijera.api` exports, 399 Python modules under `src/pyfiji` (291 under
-`src/pyfiji/ij1`), and 419 Tier-1 CI test files.
+`src/pyfiji/ij1`), and 420 Tier-1 CI test files.
 
 ### Release candidate fixes
 
