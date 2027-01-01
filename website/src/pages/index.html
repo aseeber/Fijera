@@ -54,6 +54,25 @@
   </div>
 </section>
 
+<section class="section" id="visual-spotlights">
+  <div class="container">
+    <div class="section-header">
+      <h2>Desktop GUI and headless workflow outputs</h2>
+      <p>Installing <code>fijera[gui]</code> adds a Qt desktop window (<code>PySide6-Essentials</code>) modeled on Fiji's Windows layout. Without Qt, Layer B renders 5D OME-Zarr montages, colocalization plots, stitched mosaics, and tracking overlays offline.</p>
+    </div>
+    <div class="media-stack">
+      <figure class="media-figure">
+        <img src="./assets/images/toolbar-fiji-vs-fijera.png" alt="Fiji 2.14.0 toolbar on top and Fijera Qt toolbar on bottom" width="1851" height="258">
+        <figcaption>Fiji 2.14.0 (ImageJ 1.54p, top) above Fijera's Qt toolbar (bottom). The black cell is a gap Fiji's Java2D renderer never paints; layout is matched by eye on Windows.</figcaption>
+      </figure>
+      <figure class="media-figure">
+        <img src="./assets/images/cookbook-showcase.png" alt="Four-panel headless output from examples/workflows/: 5D OME-Zarr montage, Costes colocalization plot, flatfield-corrected 2x2 stitched mosaic, and LAP tracking trajectories" width="1280" height="390">
+        <figcaption>Four display-free outputs from <code>examples/workflows/</code>: (1) 5D OME-Zarr v0.5 channel montage, (2) Costes colocalization (<code>r = 0.996</code>, <code>p = 1.00</code>), (3) 2&times;2 flatfield-corrected stitching (<code>RMS = 0.01 px</code>), and (4) LAP particle tracking (<code>2 tracks, 10 frames</code>).</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
 <section class="section" id="install">
   <div class="container">
     <div class="section-header">
@@ -115,25 +134,6 @@
           {{COMPARISON_ROWS}}
         </tbody>
       </table>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="visual-spotlights">
-  <div class="container">
-    <div class="section-header">
-      <h2>Desktop GUI and headless workflow outputs</h2>
-      <p>Installing <code>fijera[gui]</code> adds a Qt desktop window (<code>PySide6-Essentials</code>) modeled on Fiji's Windows layout. Without Qt, Layer B renders 5D OME-Zarr montages, colocalization plots, stitched mosaics, and tracking overlays offline.</p>
-    </div>
-    <div class="media-stack">
-      <figure class="media-figure">
-        <img src="./assets/images/toolbar-fiji-vs-fijera.png" alt="Fiji 2.14.0 toolbar on top and Fijera Qt toolbar on bottom" width="1851" height="258">
-        <figcaption>Fiji 2.14.0 (ImageJ 1.54p, top) above Fijera's Qt toolbar (bottom). The black cell is a gap Fiji's Java2D renderer never paints; layout is matched by eye on Windows.</figcaption>
-      </figure>
-      <figure class="media-figure">
-        <img src="./assets/images/cookbook-showcase.png" alt="Four-panel headless output from examples/workflows/: 5D OME-Zarr montage, Costes colocalization plot, flatfield-corrected 2x2 stitched mosaic, and LAP tracking trajectories" width="1280" height="390">
-        <figcaption>Four display-free outputs from <code>examples/workflows/</code>: (1) 5D OME-Zarr v0.5 channel montage, (2) Costes colocalization (<code>r = 0.996</code>, <code>p = 1.00</code>), (3) 2&times;2 flatfield-corrected stitching (<code>RMS = 0.01 px</code>), and (4) LAP particle tracking (<code>2 tracks, 10 frames</code>).</figcaption>
-      </figure>
     </div>
   </div>
 </section>
