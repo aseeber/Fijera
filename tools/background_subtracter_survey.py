@@ -210,6 +210,25 @@ def build(name: str) -> np.ndarray:
     return out
 
 
+with np.errstate(invalid="ignore"):
+    _MINTED_NAN_U32 = int((np.float32(np.inf) - np.float32(np.inf)).view(np.uint32))
+_X86_MINTED_NAN_U32 = 0xFFC00000
+
+
+def _norm_minted_nan_f32(a: np.ndarray) -> np.ndarray:
+    """Map non-x86 hardware-minted default quiet NaN (`0x7FC00000` on ARM64) to x86's
+    `0xFFC00000` when diffing against the x86_64-measured reference TSV, leaving copied
+    NaN payloads (`0x7FC0DEAD`) and all finite/Inf/-0.0 bits untouched."""
+    if _MINTED_NAN_U32 == _X86_MINTED_NAN_U32 or a.dtype != np.float32:
+        return a
+    bits = a.view(np.uint32)
+    if not np.any(bits == _MINTED_NAN_U32):
+        return a
+    out = bits.copy()
+    out[out == _MINTED_NAN_U32] = _X86_MINTED_NAN_U32
+    return out.view(np.float32)
+
+
 def digest(a) -> str:
     """The pixel digest both sides record — **big-endian** raw bytes in C order.
 
@@ -218,7 +237,7 @@ def digest(a) -> str:
     to get wrong and is the control that says the rest of the pipeline is right when a 16-bit
     one disagrees.
     """
-    a = np.ascontiguousarray(a)
+    a = _norm_minted_nan_f32(np.ascontiguousarray(a))
     if a.dtype == np.uint8:
         return hashlib.md5(a.tobytes()).hexdigest()
     return hashlib.md5(a.astype(a.dtype.newbyteorder(">")).tobytes()).hexdigest()
@@ -243,7 +262,10 @@ def f2i(v) -> str:
     payload, and `f32` carries `0x7FC0DEAD` precisely so a copied NaN and a minted one can be
     told apart.
     """
-    return str(int(np.float32(v).view(np.int32)))
+    bits = int(np.float32(v).view(np.uint32))
+    if _MINTED_NAN_U32 != _X86_MINTED_NAN_U32 and bits == _MINTED_NAN_U32:
+        bits = _X86_MINTED_NAN_U32
+    return str(int(np.uint32(bits).view(np.int32)))
 
 
 def probes(a: np.ndarray, bits: int) -> str:
