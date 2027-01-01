@@ -42,6 +42,8 @@ data, layer_kwargs, layer_type = api.to_napari_layer(imp, hyperstack=True)
 napari.Viewer().add_image(data, **layer_kwargs)    # layer_type == "image"
 ```
 
+- **[scikit-image](https://scikit-image.org/)** is a Python image-processing library. Use it for new pure-Python pipelines; use Fijera when you have existing `.ijm` macros or want ImageJ 1.54p-identical behaviour and numbers on supported operations.
+
 ## Known Limitations
 
 - **Alpha.** Interfaces may change between releases.
@@ -373,7 +375,7 @@ To run CI's whole fast tier — the fast test files listed in [`.github/workflow
 
 Fijera is written largely with AI coding agents, and says so:
 
-- **Tools and models.** Gemini models through Google Antigravity / Gemini CLI and OpenAI Codex under human direction and review.
+- **Tools and models.** Gemini models (through Google Antigravity / Gemini CLI) and OpenAI Codex, with Claude Code for review and housekeeping, all under human direction and review.
 - **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Standing instructions and verification gates live in [`GEMINI.md`](https://github.com/aseeber/Fijera/blob/main/GEMINI.md), [`docs/agents/`](https://github.com/aseeber/Fijera/blob/main/docs/agents/), and [`scripts/`](https://github.com/aseeber/Fijera/blob/main/scripts/).
 - **How work flows.** The project follows Matt Pocock's open-source [agent skills](https://github.com/mattpocock/skills): a domain glossary ([`CONTEXT.md`](https://github.com/aseeber/Fijera/blob/main/CONTEXT.md)), architecture decision records ([`docs/adr/`](https://github.com/aseeber/Fijera/blob/main/docs/adr/)), a map of tickets, and triage labels.
 - **What the author does.** Sets direction, makes the decisions recorded in the ADRs, and attends the sessions that need a live Fiji (tickets labelled `needs-desktop`).
@@ -409,6 +411,10 @@ If Fijera helps your research, please cite it. [`CITATION.cff`](https://github.c
 ## Licence & Third-Party Notices
 
 Fijera itself is source-available under the **MIT + NO CLAUDE License (`MITNC-1.0`, `LicenseRef-MITNC-1.0`)** — permissive MIT-style terms for everyone except Anthropic, PBC — see [`LICENSE`](https://github.com/aseeber/Fijera/blob/main/LICENSE).
+
+- **Is it open source?** No. `MITNC-1.0` is source-available, not an OSI-approved open-source licence.
+- **Can I use it?** Yes. Individuals, academics and companies, including people who use Claude, may use, modify and redistribute Fijera under MIT-style terms that keep the exclusion ([`LICENSE`](https://github.com/aseeber/Fijera/blob/main/LICENSE)).
+- **Who is excluded?** Only Anthropic, PBC, including its affiliates and those acting on its behalf.
 
 Third-party notices and full licence texts ship in [`licenses/`](https://github.com/aseeber/Fijera/blob/main/licenses/):
 
