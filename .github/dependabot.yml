@@ -7,7 +7,7 @@ updates:
     directory: "/"
     schedule:
       # Monthly, and grouped into one pull request, because every pull request runs the
-      # full CI matrix and this repository's Actions minutes are limited while it is private.
+      # full CI matrix; one batched update keeps that cost and the review noise low.
       interval: "monthly"
     groups:
       github-actions:

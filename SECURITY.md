@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Fijera (formerly PyFiji) is alpha software. Security fixes go into the latest release only.
+Fijera is alpha software. Security fixes go into the latest release only.
 
 ## Reporting a vulnerability
 

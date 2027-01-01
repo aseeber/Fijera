@@ -1,6 +1,7 @@
 name: Bug report
 description: Fijera crashes, shows an error, or misbehaves.
 labels: ["bug", "needs-triage"]
+assignees: [aseeber]
 body:
   - type: markdown
     attributes:
@@ -50,6 +51,7 @@ body:
       label: How did you install Fijera?
       options:
         - Standalone app from a GitHub release
+        - "pip, from PyPI (fijera / fijera-accel)"
         - pip, from GitHub or a release wheel
         - From a source checkout
         - Other

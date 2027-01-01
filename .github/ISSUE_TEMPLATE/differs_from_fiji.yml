@@ -1,11 +1,12 @@
 name: Differs from Fiji
 description: Fijera gives a different result, dialog or behaviour from Fiji for the same input.
 labels: ["bug", "needs-triage"]
+assignees: [aseeber]
 body:
   - type: markdown
     attributes:
       value: |
-        Fijera (formerly PyFiji) aims to behave like ImageJ 1.x as Fiji runs it; the reference is Fiji 2.14.0 with ImageJ 1.54p.
+        Fijera aims to behave like ImageJ 1.x as Fiji runs it; the reference is Fiji 2.14.0 with ImageJ 1.54p.
         A side-by-side comparison is the most useful report this project can get. Thank you!
   - type: textarea
     id: command

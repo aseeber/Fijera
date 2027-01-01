@@ -1,6 +1,7 @@
 name: Feature request
 description: Ask for an ImageJ command to be ported, or suggest a new capability.
 labels: ["enhancement", "needs-triage"]
+assignees: [aseeber]
 body:
   - type: textarea
     id: goal

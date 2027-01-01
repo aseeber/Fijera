@@ -97,6 +97,8 @@ Installing the optional companion package **`pip install fijera-accel`** solves 
 - **Zero NumPy C-API dependency & GIL-free loops:** reads arrays through Python's PEP 3118 buffer protocol (so NumPy upgrades never break installed wheels) and releases the GIL around compute loops.
 - **Automatic fallback & parity toggles:** prebuilt wheels ship on PyPI for Python 3.10–3.13 (Windows x64, macOS arm64, manylinux x86_64); elsewhere it compiles from sdist or Fijera silently falls back to pure Python. Set `FIJERA_NO_ACCEL=1` to disable C11 kernels (`fijera-accel 0.2.0`, `API_VERSION = 2`), or `FIJERA_NO_MACRO_JIT=1` to disable the independent built-in Macro JIT. SciPy fast paths still run when SciPy is installed. Inspect active backends with `fijera --info --json` under `"acceleration"`.
 
+### Diagnostics & Themes
+
 Save a macro as `macro.ijm` or point the command at an existing macro of your own.
 
 ```bash
@@ -363,7 +365,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_plugins.py
 ```
 
-To run CI's whole fast tier — the fast test files listed in [`.github/workflows/ci.yml`](https://github.com/aseeber/Fijera/blob/main/.github/workflows/ci.yml) — use `python -m pytest -q --tier1 -m "not slow"`. The complete offline suite (`python -m pytest -q`, matching `batch-gate`; `fiji_live`-marked tests auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 19,000 tests; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
+To run CI's whole fast tier — the fast test files listed in [`.github/workflows/ci.yml`](https://github.com/aseeber/Fijera/blob/main/.github/workflows/ci.yml) — use `python -m pytest -q --tier1 -m "not slow"`. The complete offline suite (`python -m pytest -q`, matching `batch-gate`; `fiji_live`-marked tests auto-skip unless `PYFIJI_LIVE_FIJI=1` is set) runs over 20,000 tests; only the live-monitor and Fiji-capture tests require a matching Windows desktop.
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
@@ -380,7 +382,7 @@ What keeps that honest is measurement rather than trust: every module opens with
 
 ## Documentation
 
-The source guides below are available on GitHub. GitHub Pages publication is gated by `ENABLE_DOCS_DEPLOY` in the [docs workflow](https://github.com/aseeber/Fijera/blob/main/.github/workflows/docs.yml).
+Read the documentation on the [Fijera docs site](https://aseeber.github.io/Fijera/); the source guides below are also available on GitHub.
 
 For users:
 

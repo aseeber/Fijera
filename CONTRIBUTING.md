@@ -1,6 +1,6 @@
-# Contributing to Fijera (formerly PyFiji)
+# Contributing to Fijera
 
-Thank you for contributing to Fijera! Fijera (formerly PyFiji) is an **independent source-available project** (MIT + NO CLAUDE License, `MITNC-1.0`) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
+Thank you for contributing to Fijera! Fijera is an **independent source-available project** (MIT + NO CLAUDE License, `MITNC-1.0`) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
 
 Before writing code, please read the architecture, cleanroom licensing rules, and verification workflow below.
 

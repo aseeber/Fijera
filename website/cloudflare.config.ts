@@ -61,9 +61,8 @@ export default defineConfig({
     // triggers.fetch({ pattern: "fijera.com/*", zone: "fijera.com" }) entries instead.
     domains: ["fijera.com", "www.fijera.com", "fijera.org", "www.fijera.org"],
 
-    // Keep <name>.<subdomain>.workers.dev on for a pre-launch smoke test. The
-    // Worker never redirects workers.dev hosts. Set to false after launch if
-    // the preview URL should stop serving.
-    workersDev: true,
+    // <name>.<subdomain>.workers.dev was on for the pre-launch smoke test and was
+    // disabled after launch, so https://fijera.com is the sole public host.
+    workersDev: false,
   },
 });
