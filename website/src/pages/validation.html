@@ -1,0 +1,144 @@
+<section class="page-hero">
+  <div class="container">
+    <div class="eyebrow">Verification &bull; Desktop &amp; Citation</div>
+    <h1>Validation, Desktop &amp; Citation</h1>
+    <p>Layer A is verified against measurements from ImageJ 1.54p and Fiji 2.14.0. Layer B is verified against closed-form analytical ground truths and mathematical invariants. Every row lists the command to re-run from a checkout.</p>
+    <div class="page-bar">
+      <nav class="page-toc" aria-label="On this page">
+        <a href="#v070-results">v{{VERSION}} Results</a>
+        <a href="#layerb-suites">21 Layer-B Suites</a>
+        <a href="#desktop">Desktop GUI</a>
+        <a href="#cite">Citation &amp; License</a>
+      </nav>
+      <div class="page-actions">
+        <button type="button" class="chip-action" data-md-src="./validation.md">Copy page as Markdown</button>
+        <a class="chip-link" href="./validation.md">validation.md</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="v070-results">
+  <div class="container">
+    <div class="section-header">
+      <h2>Verification Results (v{{VERSION}})</h2>
+      <p>Recorded from the verified <code>v{{VERSION}}</code> release candidate: initial closeout <code>b9c296c2</code>, headless conformance <code>b2be2dfd</code>, 42-module Layer-B counts (247 exports), 285/285 <code>fijera-accel</code> C11 parity tests, 420 Tier-1 CI fast suites (423 modules in <code>test</code>, 424 including <code>native-accel</code>), and blocking <code>mypy</code> across 65 source files.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Verification Suite</th>
+            <th>Measured Result</th>
+            <th>Re-run Command</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{VERIFICATION_ROWS}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="layerb-suites">
+  <div class="container">
+    <div class="section-header">
+      <h2>21 Layer-B Analytical &amp; Invariant Suites</h2>
+      <p><code>tests/test_layer_b_validation.py</code> runs without Qt: <code>197 passed, 18 skipped</code> in a bare <code>.venv</code>, and <code>215 passed, 0 skipped</code> when <code>scipy</code> and <code>scikit-image</code> are installed. All <code>42/42</code> <code>fijera.ext</code> modules also have separate zero-Qt contract and degenerate-input test suites.</p>
+    </div>
+    <div class="toolbar-controls">
+      <div class="filter-pills" role="group" aria-label="Filter Layer-B validation suites by category">
+        {{SUITE_FILTER_PILLS}}
+      </div>
+      <span class="badge badge-gold" data-suite-count aria-live="polite">{{SUITE_COUNT}} of {{SUITE_COUNT}} suites</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Module (<code>fijera.ext.*</code>)</th>
+            <th>Category</th>
+            <th>Analytical Ground Truth / Invariant</th>
+            <th>Acceptance Bound</th>
+            <th>Measured Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{SUITE_ROWS}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="desktop">
+  <div class="container">
+    <div class="section-header">
+      <h2>Desktop GUI (<code>fijera[gui]</code>)</h2>
+      <p>The optional GUI uses <code>PySide6-Essentials</code> (LGPLv3). Its layout is matched by eye to Fiji 2.14.0 on Windows and runs on Windows, macOS, and Linux.</p>
+    </div>
+    <div class="media-stack">
+      <div class="card">
+        <ul class="small desktop-features">
+          {{DESKTOP_FEATURES}}
+        </ul>
+      </div>
+      <figure class="media-figure">
+        <img src="./assets/images/toolbar-fiji-vs-fijera.png" alt="Fiji 2.14.0 toolbar above Fijera toolbar" width="1851" height="258">
+        <figcaption>Fiji 2.14.0 (top) above Fijera (bottom), captured on Windows.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="cite">
+  <div class="container">
+    <div class="section-header">
+      <h2>Citing Fijera &amp; Licensing</h2>
+      <p>Citations below are generated directly from <code>CITATION.cff</code> and match <code>fijera --cite bibtex|text</code>.</p>
+    </div>
+    <div class="tab-box" data-tab-group="citation">
+      <div class="tab-list" role="tablist" aria-label="Citation formats">
+        <button type="button" class="tab-btn" role="tab" id="tab-cite-bibtex" aria-controls="panel-cite-bibtex" data-tab="bibtex" aria-selected="true">BibTeX</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-cite-text" aria-controls="panel-cite-text" data-tab="text" aria-selected="false">Plain Text</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-cite-quarep" aria-controls="panel-cite-quarep" data-tab="quarep" aria-selected="false">QUAREP-LiMi Methods</button>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-cite-bibtex" aria-labelledby="tab-cite-bibtex" data-tab-panel="bibtex">
+        <div class="code-wrap">
+          <button type="button" class="copy-btn" data-copy-target="#cite-bibtex-code">Copy</button>
+          <pre><code id="cite-bibtex-code">{{CITE_BIBTEX}}</code></pre>
+        </div>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-cite-text" aria-labelledby="tab-cite-text" data-tab-panel="text" hidden>
+        <div class="code-wrap">
+          <button type="button" class="copy-btn" data-copy-target="#cite-text-code">Copy</button>
+          <pre><code id="cite-text-code">{{CITE_TEXT}}</code></pre>
+        </div>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-cite-quarep" aria-labelledby="tab-cite-quarep" data-tab-panel="quarep" hidden>
+        <div class="code-wrap">
+          <button type="button" class="copy-btn" data-copy-target="#cite-quarep-code">Copy</button>
+          <pre><code id="cite-quarep-code">from fijera import api
+
+methods = api.generate_methods_text(
+    steps=[{"name": "segment_nuclei", "params": {"method": "otsu"}}],
+    include_packages=True,
+)
+print(methods)
+print(api.format_citation(style="text"))</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout mt-lg">
+      <h3>License, Non-Affiliation &amp; Development</h3>
+      <p class="small">
+        Fijera is source-available under the <strong>MIT + NO CLAUDE License (MITNC-1.0, <code>LicenseRef-MITNC-1.0</code>)</strong>, which uses permissive MIT terms for everyone except Anthropic, PBC. The optional desktop GUI dynamically links <code>PySide6-Essentials</code> under <strong>LGPLv3</strong>, and standalone builds ship as a one-folder bundle so Qt shared libraries remain replaceable. Layer A transcribes public-domain ImageJ 1.54p; Layer B is written in cleanroom Python with no GPL Fiji Java plugin source.
+      </p>
+      <p class="small">
+        Fijera is an independent project by A. Seeber and contributors. It is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project. Most of the codebase is written with AI coding agents (Gemini and Codex) under human direction, with architectural decisions recorded in ADRs and output checked automatically against Fiji measurements.
+      </p>
+    </div>
+  </div>
+</section>

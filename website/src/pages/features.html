@@ -1,0 +1,72 @@
+<section class="page-hero">
+  <div class="container">
+    <div class="eyebrow">{{API_DOMAIN_COUNT}} Domains &bull; {{API_TOTAL_COUNT}} Exports</div>
+    <h1>API &amp; Architecture</h1>
+    <p>Fijera separates its ImageJ 1.x transcription from its Python bioimaging library with a one-way import boundary. Every public function in <code>fijera.api.__all__</code> ({{API_TOTAL_COUNT}} across {{API_DOMAIN_COUNT}} domains) is indexed below.</p>
+    <div class="page-bar">
+      <nav class="page-toc" aria-label="On this page">
+        <a href="#architecture">Architecture</a>
+        <a href="#acceleration">Acceleration &amp; Macro JIT</a>
+        <a href="#api-explorer">All {{API_TOTAL_COUNT}} Exports</a>
+      </nav>
+      <div class="page-actions">
+        <button type="button" class="chip-action" data-md-src="./features.md">Copy page as Markdown</button>
+        <a class="chip-link" href="./features.md">features.md</a>
+        <a class="chip-link" href="./api-index.json">api-index.json</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="architecture">
+  <div class="container">
+    <div class="grid-3">
+      {{ARCHITECTURE_CARDS}}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="acceleration">
+  <div class="container">
+    <div class="section-header">
+      <h2>Native C11 Acceleration &amp; Macro JIT</h2>
+      <p>Core Fijera runs on Python and NumPy with a transparent Macro JIT for eligible <code>.ijm</code> code. Adding the optional <code>fijera-accel</code> C11 wheel brings 0-ULP bit-exact native speedups to 22 sequential Layer-A kernels with automatic pure-Python fallback.</p>
+    </div>
+    <div class="grid-2">
+      {{ACCELERATION_CARDS}}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="api-explorer">
+  <div class="container">
+    <div class="section-header">
+      <h2>All {{API_TOTAL_COUNT}} <code>fijera.api</code> Exports</h2>
+      <p>Filter by domain or press <kbd>/</kbd> to search across names, signatures, and descriptions (multi-word queries like <code>ome zarr</code> or <code>3d segment</code> match in any order). Every domain (<code>#&lt;domain&gt;</code>) and function (<code>#api-&lt;name&gt;</code>) has a permanent anchor link.</p>
+    </div>
+
+    <div class="toolbar-controls">
+      <input
+        type="search"
+        class="search-input"
+        data-api-search
+        placeholder="Search {{API_TOTAL_COUNT}} functions (press / to focus, e.g. ome zarr, 3d segment, costes)..."
+        aria-label="Search fijera.api exports"
+      >
+      <span class="badge badge-gold" data-api-count aria-live="polite">{{API_TOTAL_COUNT}} of {{API_TOTAL_COUNT}} exports</span>
+    </div>
+
+    <div class="filter-pills" role="group" aria-label="Filter API exports by domain">
+      {{API_DOMAIN_PILLS}}
+    </div>
+
+    <div class="api-empty card" data-api-empty hidden>
+      <p class="small">No functions match the current search and domain filter.</p>
+      <button type="button" class="btn btn-secondary" data-api-reset>Reset filters</button>
+    </div>
+
+    <div class="api-catalog">
+      {{API_SECTIONS}}
+    </div>
+  </div>
+</section>

@@ -77,6 +77,7 @@ $RECYCLE.BIN/
 *.ome.tif
 *.ome.tiff
 data/
+!website/src/data/
 
 # ---- The private specimen folder's location ----
 # One line, one absolute path, per machine: where the microscope data most references

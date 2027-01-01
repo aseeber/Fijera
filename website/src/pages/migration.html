@@ -1,0 +1,64 @@
+<section class="page-hero">
+  <div class="container">
+    <div class="eyebrow">Fiji &amp; Bio-Formats &bull; Known Limits</div>
+    <h1>Migrating from Fiji &amp; Known Limits</h1>
+    <p>Check existing <code>.ijm</code> macros with <code>--doctor</code> before moving a workflow off Java. Unported ImageJ 1.x commands raise <code>NotTranscribed</code> with the missing Java method name.</p>
+    <div class="page-bar">
+      <nav class="page-toc" aria-label="On this page">
+        <a href="#steps">4 Migration Steps</a>
+        <a href="#plugin-mapping">Plugin Mapping</a>
+        <a href="#scope-limits">Known Limitations</a>
+      </nav>
+      <div class="page-actions">
+        <button type="button" class="chip-action" data-md-src="./migration.md">Copy page as Markdown</button>
+        <a class="chip-link" href="./migration.md">migration.md</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="steps">
+  <div class="container">
+    <div class="section-header">
+      <h2>Move a Fiji workflow off Java in four steps</h2>
+      <p>Lint macros statically with <code>--doctor</code>, replace Bio-Formats calls with <code>open()</code>, read multi-scene containers lazily, and run or convert Fiji scripts.</p>
+    </div>
+    <div class="grid-2">
+      {{MIGRATION_STEPS}}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="plugin-mapping">
+  <div class="container">
+    <div class="section-header">
+      <h2>Fiji Plugins &amp; Layer-B Equivalents</h2>
+      <p>Fijera does not copy GPL-licensed Fiji plugin source. Layer-B modules are cleanroom Python implementations of published methods checked against analytical ground truths, so numbers will not match TrackMate, Coloc 2, or other Fiji plugins digit for digit.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fiji Plugin / Workflow</th>
+            <th>Layer-B Equivalent (<code>fijera.api</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{FIJI_MAPPING_ROWS}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="scope-limits">
+  <div class="container">
+    <div class="section-header">
+      <h2>Known Limitations</h2>
+      <p>Commands and formats Fijera refuses on purpose, plus hardware limits to plan around.</p>
+    </div>
+    <div class="grid-2">
+      {{KNOWN_LIMITATIONS}}
+    </div>
+  </div>
+</section>

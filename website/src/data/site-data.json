@@ -1,0 +1,680 @@
+{
+  "brand": {
+    "name": "Fijera",
+    "siteUrl": "https://fijera.com",
+    "tagline": "ImageJ 1.x, rewritten in pure Python.",
+    "pythonRequires": ">=3.10",
+    "author": "A. Seeber",
+    "license": "MITNC-1.0",
+    "licenseFull": "MIT + NO CLAUDE License (MITNC-1.0)",
+    "spdx": "LicenseRef-MITNC-1.0",
+    "repoUrl": "https://github.com/aseeber/Fijera",
+    "releasesUrl": "https://github.com/aseeber/Fijera/releases/latest",
+    "issuesUrl": "https://github.com/aseeber/Fijera/issues",
+    "changelogUrl": "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md",
+    "docsUrl": "https://aseeber.github.io/Fijera/"
+  },
+  "census": {
+    "packageModules": 399,
+    "layerAModules": 291,
+    "totalDefs": "10,295",
+    "layerARefusing": 60,
+    "layerAWholeBody": 6,
+    "layerABranch": 54,
+    "layerBModules": 42,
+    "menuRowsRunning": 423,
+    "menuRowsDrawn": 527,
+    "menuRowsRegistered": 425,
+    "tier1FastSuites": 420,
+    "tier1TestModules": 423,
+    "tier1WithAccelModules": 424,
+    "mypySourceFiles": 65
+  },
+  "installTabs": [
+    {
+      "id": "headless",
+      "label": "Headless CLI / API",
+      "badge": "No Qt, no display",
+      "summary": "Base install with the .ijm macro engine (including the transparent Macro JIT), the ij.* compatibility layer, and all 247 fijera.api functions without Qt. OME-Zarr (v0.4 and v0.5), .lsm, .svs, and .qptiff readers are included.",
+      "command": "pip install fijera"
+    },
+    {
+      "id": "gui",
+      "label": "Desktop GUI",
+      "badge": "PySide6-Essentials",
+      "summary": "Adds PySide6-Essentials (LGPLv3) for the desktop app, modeled on Fiji's Windows layout. Includes Light/Dark/System themes, Script Editor, Command Finder, Log window, and crash logging.",
+      "command": "pip install \"fijera[gui]\""
+    },
+    {
+      "id": "formats",
+      "label": "Vendor Formats",
+      "badge": ".nd2 / .czi / zarr",
+      "summary": "Permissive pure-Python readers for Nikon .nd2 and Zeiss .czi files, plus optional zarr package interop. Leica .lif is kept separate in [lif-gpl] because readlif is GPLv3.",
+      "command": "pip install \"fijera[formats]\""
+    },
+    {
+      "id": "lif-gpl",
+      "label": "Leica .lif (GPLv3 opt-in)",
+      "badge": "readlif",
+      "summary": "Explicit opt-in for Leica .lif containers via GPLv3-licensed readlif. Kept separate from [formats] and [all] so permissive installs never pull GPLv3 dependencies automatically.",
+      "command": "pip install \"fijera[lif-gpl]\""
+    },
+    {
+      "id": "codecs",
+      "label": "Codecs & Fast",
+      "badge": "imagecodecs / scipy",
+      "summary": "Use [codecs] for LZW-compressed TIFF support via imagecodecs, or [fast] to add optional scipy.ndimage acceleration alongside imagecodecs.",
+      "command": "pip install \"fijera[codecs]\"\npip install \"fijera[fast]\""
+    },
+    {
+      "id": "accel",
+      "label": "fijera-accel (C11)",
+      "badge": "0.2.0 / API_VERSION 2",
+      "summary": "Optional pure-C11 companion wheel accelerating 22 sequential Layer-A ImageJ 1.54p kernels across 13 modules (EDM, MaximumFinder/watershed, FloodFiller, binary thin/skeletonize, composite rendering, Convolver, GaussianBlur, RankFilters, BackgroundSubtracter, bicubic resample, FHT, ImageStatistics histogram, and JPEG scan encode). Accesses arrays via Python's PEP 3118 buffer protocol (zero NumPy C-API dependency), compiles with strict IEEE-754 0-ULP flags (/fp:precise, -ffp-contract=off -fno-fast-math), runs GIL-free compute loops, and falls back to pure Python automatically. Prebuilt wheels ship for Python 3.10-3.13 on Windows x64, macOS arm64, and manylinux x86_64; other platforms build from sdist with a C11 compiler. Set FIJERA_NO_ACCEL=1 to disable C11 kernels, FIJERA_NO_MACRO_JIT=1 to disable the independent built-in Macro JIT, and inspect both under \"acceleration\" in fijera --info --json.",
+      "command": "pip install fijera-accel"
+    },
+    {
+      "id": "science",
+      "label": "Scientific Stack",
+      "badge": "scipy / dask / anndata / h5py",
+      "summary": "Installs scipy, dask[array], xarray, pandas, anndata, and h5py (needed for .ims and .h5 files) for lazy array and single-cell analysis.",
+      "command": "pip install \"fijera[science]\""
+    },
+    {
+      "id": "all",
+      "label": "All Extras",
+      "badge": "gui + fast + formats",
+      "summary": "Pulls in gui (PySide6-Essentials), fast (scipy + imagecodecs), and formats (.nd2, .czi, zarr) in one install, with no GPLv3 dependencies. Opt in separately with fijera[lif-gpl] for Leica .lif.",
+      "command": "pip install \"fijera[all]\""
+    },
+    {
+      "id": "github",
+      "label": "From GitHub",
+      "badge": "Development source",
+      "summary": "Install the latest main branch straight from GitHub with the extras you need.",
+      "command": "pip install \"fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git\""
+    },
+    {
+      "id": "bundle",
+      "label": "Standalone Bundle",
+      "badge": "Windows / macOS / Linux",
+      "summary": "Download and unpack the unsigned one-folder archive from GitHub Releases, then run fijera (fijera.exe on Windows). Shipping a folder instead of a single binary leaves LGPLv3 Qt libraries user-replaceable.",
+      "command": "# Unpack archive from GitHub Releases and run:\n./fijera --demo"
+    }
+  ],
+  "surfaceTabs": [
+    {
+      "id": "ijm",
+      "label": ".ijm Macros",
+      "summary": "Run ImageJ 1.x macros from the command line on a server or in CI, with no JVM and no display.",
+      "code": "# Check a macro first, then run it headlessly\nfijera --doctor segment_nuclei.ijm --strict\nfijera --no-prefs --batch segment_nuclei.ijm\n\n# Batch-process a folder with aggregated ResultsTable CSV\nfijera --batch-folder ./raw --macro segment_nuclei.ijm \\\n  --pattern \"*.ome.tif,*.tif\" --out-dir ./out --workers 4 \\\n  --results-csv ./out/results.csv --resume --json"
+    },
+    {
+      "id": "ij-python",
+      "label": "ij.* Python Scripts",
+      "summary": "Existing Fiji/ImageJ Python scripts run through the camelCase ij.* layer on top of NumPy arrays.",
+      "code": "from ij import IJ\nfrom ij.plugin import ZProjector\nfrom ij.plugin.filter import GaussianBlur\n\nimp = IJ.createImage(\"demo\", \"16-bit black\", 64, 64, 3)\nproj = ZProjector.run(imp, \"max\")\nGaussianBlur().blurGaussian(proj.getProcessor(), 1.5)"
+    },
+    {
+      "id": "fijera-api",
+      "label": "fijera.api",
+      "summary": "Work directly with calibrated NumPy arrays and lazy OME-TIFF or OME-Zarr I/O through the 42-module fijera.api library.",
+      "code": "import numpy as np\nfrom fijera import api\n\npixels = np.arange(24, dtype=np.uint16).reshape(2, 3, 4)  # (Z, Y, X)\nimp = api.from_numpy(pixels, title=\"Calibrated stack\")\napi.set_calibration(imp, pixel_width=0.25, pixel_height=0.5, pixel_depth=1.5, unit=\"µm\")\npath = api.save_ome_tiff(imp, \"calibrated.ome.tif\", compression=\"deflate\")\n\nwith api.open_image(path, virtual=True) as reopened:\n    plane = api.to_numpy(reopened, slice_index=1)  # 1-based plane index\n    cal = api.get_calibration(reopened)\n    print(cal[\"axes\"], cal[\"scale\"], cal[\"unit\"], plane.shape)"
+    }
+  ],
+  "evidenceHighlights": [
+    {
+      "metric": "240 / 240",
+      "label": ".ijm Regression Macros",
+      "detail": "All 240 in-repo macros pass. Fourteen selected macros match unpatched ij-1.54p.jar across 93 metrics, and all 240 pass after macro_to_python transpilation.",
+      "href": "./validation.html#v070-results",
+      "linkLabel": "View corpus checks"
+    },
+    {
+      "metric": "248 / 249",
+      "label": "Graded Workflow Steps",
+      "detail": "Zero wrong answers and zero errors across 10 user workflows. One step (9.35) deliberately refuses JPEG-in-TIFF compression 7; one needs network access and two are ungraded.",
+      "href": "./validation.html#v070-results",
+      "linkLabel": "See workflow scoreboard"
+    },
+    {
+      "metric": "95.65%",
+      "label": "Patched IJ 1.54p Conformance",
+      "detail": "154 of 161 comparable macros match patched ImageJ 1.54p exactly (154/240 full sweep). All 3 canaries, 10 core macros, and 148 portable 3-jar Linux CI specs pass.",
+      "href": "./validation.html#v070-results",
+      "linkLabel": "Inspect conformance run"
+    },
+    {
+      "metric": "42 / 247",
+      "label": "Layer-B Modules & APIs",
+      "detail": "42 cleanroom fijera.ext modules provide 247 public functions in fijera.api. Every module has a zero-Qt contract and degenerate-input test suite.",
+      "href": "./features.html#api-explorer",
+      "linkLabel": "Browse 247 exports"
+    },
+    {
+      "metric": "420",
+      "label": "Tier-1 CI Fast Suites (v0.7.0)",
+      "detail": "420 whole-file fast test suites (423 modules in test, 424 including native-accel) under -m \"not slow\" on Windows, macOS, and Linux, plus blocking mypy across 65 source files and 50/50 display-free Python scripts.",
+      "href": "./validation.html#v070-results",
+      "linkLabel": "Check CI inventory"
+    },
+    {
+      "metric": "60 / 10,295",
+      "label": "Refusing Defs (Port Barrier)",
+      "detail": "Across 399 Python package modules (291 Layer-A) and 10,295 definitions, 60 definitions (6 whole-body, 54 branch) are not ported yet. Each raises NotTranscribed with the missing ImageJ method name instead of guessing.",
+      "href": "./migration.html#scope-limits",
+      "linkLabel": "Read known limits"
+    }
+  ],
+  "toolComparison": [
+    {
+      "tool": "Fiji",
+      "jvm": "Required (Java)",
+      "bestFor": "You need Fiji's bundled plugins (TrackMate, Bio-Formats, BigDataViewer) or exact Java behavior for every command.",
+      "interchange": "Reference implementation that Fijera measures Layer A against."
+    },
+    {
+      "tool": "pyimagej",
+      "jvm": "Required (JVM / scyjava)",
+      "bestFor": "You want to drive the real ImageJ2/Fiji JVM from Python and can run Java.",
+      "interchange": "Runs ImageJ2/Fiji directly in-process when Java plugins are needed."
+    },
+    {
+      "tool": "Fijera",
+      "jvm": "None (Python + NumPy; optional C11)",
+      "bestFor": "Headless .ijm macros (with built-in Macro JIT), ij.* scripts, ImageJ 1.x image math (optional fijera-accel C11 wheel), and Python bioimaging workflows without Java.",
+      "interchange": "Reads and writes OME-TIFF, OME-Zarr, AnnData, TrackMate XML, and QuPath GeoJSON."
+    },
+    {
+      "tool": "napari",
+      "jvm": "None (Python + Qt)",
+      "bestFor": "Interactive n-dimensional viewing and manual annotation in Python.",
+      "interchange": "Hand images to napari via api.to_napari_layer() or the bundled npe2 plugin."
+    }
+  ],
+  "architectureCards": [
+    {
+      "title": "Layer A: ImageJ 1.54p Transcription",
+      "summary": "`fijera.ij1` and the `ij.*` camelCase facade transcribe public-domain ImageJ 1.54p code with Java file and line citations. The port barrier scans 399 Python modules (291 Layer-A) and 10,295 definitions (60 refusing: 6 whole-body, 54 branch), with 0 Qt imports and no imports from Layer B."
+    },
+    {
+      "title": "Layer B: Cleanroom Python Extensions",
+      "summary": "`fijera.ext` and `fijera.api` contain 42 cleanroom Python modules written from published algorithms (no GPL Fiji Java source). Their 247 exports cover zero-copy NumPy buffers, OME-Zarr, colocalization, 3D segmentation, stitching, tracking, SMLM, and QUAREP-LiMi reporting."
+    },
+    {
+      "title": "Grading Core & Explicit Refusals",
+      "summary": "`fijera.bench_core` (ADR 0024) holds deterministic synthetic image generators and corpus runners alongside `CONTRACT_SCHEMA_VERSION = \"1.0\"` validators. Unported ImageJ 1.x paths raise `NotTranscribed` with the missing Java method name."
+    }
+  ],
+  "accelerationCards": [
+    {
+      "title": "`fijera-accel` C11 Companion Wheel (`0.2.0`)",
+      "summary": "Optional pure-C11 wheel (`pip install fijera-accel`, `API_VERSION = 2`, `CAPABILITIES`: `bicubic_nan_tie`, `checked_bounds`, `outliers_f32`) accelerating 22 sequential Layer-A ImageJ 1.54p kernels across 13 modules (EDM, MaximumFinder/watershed, FloodFiller, binary thin/skeletonize, composite rendering, Convolver, GaussianBlur, RankFilters, BackgroundSubtracter, bicubic resample, FHT, ImageStatistics histogram, and JPEG scan encode). Uses Python's PEP 3118 buffer protocol (zero NumPy C-API dependency), strict IEEE-754 0-ULP flags (`/fp:precise`, `-ffp-contract=off -fno-fast-math`), GIL-free compute loops, compatible `0.1.0` legacy fallback, automatic pure-Python fallback, and `FIJERA_NO_ACCEL=1` parity toggle."
+    },
+    {
+      "title": "Transparent Macro JIT & Runtime Diagnostics",
+      "summary": "Built into core Fijera independently of `fijera-accel`, the Macro JIT compiles eligible `.ijm` loops and numeric `CurveFitter` custom equations while preserving exact interpreter semantics (NaN, signed zero, infinities, error line numbers, and debugger hooks). Set `FIJERA_NO_MACRO_JIT=1` to force normal interpretation. Inspect both native and JIT state via `fijera --info --json` under `\"acceleration\"` (`native_mode`, `native_enabled`, `native_api_version`, `macro_jit_enabled`); SciPy fast paths for `scipy.ndimage` median filtering and Layer-B operations run independently when SciPy is installed."
+    }
+  ],
+  "cliTabs": [
+    {
+      "id": "diagnostics",
+      "label": "Diagnostics & Info",
+      "summary": "Check installed extras and codecs, read image headers, lint .ijm macros, or print citations from a headless terminal.",
+      "commands": [
+        {
+          "cmd": "fijera --info [--json]",
+          "desc": "Report Python, Qt, theme, crash-log path, codecs, optional readers, scientific packages, \"acceleration\" status (fijera-accel and Macro JIT), and discovered plugins without opening a window."
+        },
+        {
+          "cmd": "fijera --inspect PATH [--qc-report QC.html] [--json]",
+          "desc": "Read image or OME-Zarr metadata (shape, axes, dtype, voxel size, channels, pyramid levels, compression) without loading the pixel data."
+        },
+        {
+          "cmd": "fijera --doctor MACRO [...] [--strict] [--rewrite-bioformats --in-place] [--json]",
+          "desc": "Scan .ijm files without running them to flag dynamic calls, unported commands, and missing optional readers. Add --rewrite-bioformats to convert literal Bio-Formats Importer calls."
+        },
+        {
+          "cmd": "fijera --cite [bibtex|text]",
+          "desc": "Print the BibTeX or plain-text citation from CITATION.cff and exit."
+        }
+      ]
+    },
+    {
+      "id": "execution",
+      "label": "Batch & Transpilation",
+      "summary": "Run macros, ij.* Python scripts, and parallel folder batches headlessly, or convert .ijm macros and image files.",
+      "commands": [
+        {
+          "cmd": "fijera --batch [SCRIPT [ARG]] [--eval CODE|-] [--run CMD] [--set K=V] [--strict] [--json]",
+          "desc": "Run a macro, Python script, inline code, or menu command with no Qt windows. Supports --trace, --break, --watch, and --trace-json for step debugging."
+        },
+        {
+          "cmd": "fijera --batch-folder DIR --macro seg.ijm --pattern \"*.ome.tif,*.tif\" --out-dir ./out --workers 4 --results-csv ./out/results.csv --resume --json",
+          "desc": "Run a macro across matching files using multiple worker processes, with --scene / --all-scenes selection, combined ResultsTable CSV output, and optional QC or QUAREP reports."
+        },
+        {
+          "cmd": "fijera --to-python MACRO [-o script.py]",
+          "desc": "Convert an .ijm macro into a standalone Python script that calls fijera.api (240/240 strict corpus parity)."
+        },
+        {
+          "cmd": "fijera --convert IN -o OUT [--scene S] [--level N] [--pyramid-levels N] [--zarr-format {2,3}] [--json]",
+          "desc": "Convert a single file between ome-zarr, ome-tiff, tiff, png, jpeg, nifti, mrc, and nrrd without Java."
+        }
+      ]
+    },
+    {
+      "id": "pipelines",
+      "label": "Pipelines & Plugins",
+      "summary": "Run JSON or YAML pipeline specs with QUAREP-LiMi provenance output, or list, check, and scaffold Python plugins.",
+      "commands": [
+        {
+          "cmd": "fijera --pipeline workflow.yaml [--set K=V] [--dry-run] [--methods m.txt] [--quarep-report q.json] [--json]",
+          "desc": "Run a JSON or YAML workflow headlessly with ${var} substitution, SHA-256 file checksums, and optional Methods text or QUAREP-LiMi JSON output."
+        },
+        {
+          "cmd": "fijera --list-steps [--json]",
+          "desc": "Print every built-in and plugin-registered step name available to --pipeline."
+        },
+        {
+          "cmd": "fijera --list-plugins [--json] / --check-plugins [--ijpath DIR] [--json]",
+          "desc": "List or validate directory plugins under <ijpath>/plugins/ and installed fijera.plugins entry points."
+        },
+        {
+          "cmd": "fijera --init-plugin my_plugin [--dir .] [--license MIT]",
+          "desc": "Generate a starter fijera_<name> plugin package with pyproject.toml entry-point wiring."
+        }
+      ]
+    }
+  ],
+  "cookbookWorkflows": [
+    {
+      "index": 1,
+      "script": "multichannel_ome_figure_pipeline.py",
+      "title": "Multi-Channel OME-Zarr v0.5 & Figure Pipeline",
+      "domain": "5D Hyperstack I/O & Figures",
+      "summary": "Starts with a calibrated 5D TCZYX stack (T=2, C=3, Z=2, Y=16, X=16) and sets per-channel LUT colors and ranges. Round-trips through OME-Zarr v0.5 (zarr_format=3) and OME-TIFF, then runs Z-projection, ROI measurement, line profiling, and scale-bar montage export.",
+      "apis": ["from_numpy", "set_calibration", "set_channel_display", "save_ome_zarr", "save_ome_tiff", "inspect_metadata", "project_hyperstack", "measure_rois", "line_profile", "build_channel_montage"],
+      "outputs": "OME-Zarr v0.5 store, OME-TIFF, channel montage PNG with scale bar"
+    },
+    {
+      "index": 2,
+      "script": "batch_folder_roi_quantification.py",
+      "title": "Batch Folder ROI Quantification",
+      "domain": "Batch Folder Quantification",
+      "summary": "Writes three calibrated 2D uint16 OME-TIFF fields of view to a folder, runs batch_process(..., collect_results=True, results_csv_path=...) headlessly, and aggregates measure_rois results across all fields into one CSV.",
+      "apis": ["from_numpy", "save_ome_tiff", "batch_process", "measure_rois"],
+      "outputs": "Three synthetic OME-TIFF FOVs, aggregated ResultsTable CSV, combined ROI CSV"
+    },
+    {
+      "index": 3,
+      "script": "colocalization_costes_qc.py",
+      "title": "Two-Channel Colocalization with Costes QC",
+      "domain": "Colocalization & QC",
+      "summary": "Pairs two synthetic 2D fluorescence channels with puncta inside a cell mask. Computes Pearson's r, Manders' M1/M2, Li's ICQ, Costes automatic thresholds, and PSF-block-shuffled Costes significance, then saves CSV/JSON tables, a cytofluorogram PNG, an HTML QC report, and a BIDS sidecar.",
+      "apis": ["colocalize", "costes_threshold", "fijera.ext.colocalization.coloc_to_results_table", "cytofluorogram", "export_qc_report"],
+      "outputs": "CSV, JSON metrics, cytofluorogram/composite PNG, HTML QC report + BIDS sidecar"
+    },
+    {
+      "index": 4,
+      "script": "declarative_pipeline_quarep_report.py",
+      "title": "Declarative Pipeline & QUAREP-LiMi Report",
+      "domain": "Declarative Pipelines",
+      "summary": "Defines a JSON pipeline spec with ${var} and ${step_id} bindings, checks it with validate_pipeline and a dry run, and executes it headlessly. Records SHA-256 input/output checksums and writes a QUAREP-LiMi JSON report.",
+      "apis": ["fijera.ext.pipeline.save_pipeline", "load_pipeline", "validate_pipeline", "run_pipeline", "export_report"],
+      "outputs": "Pipeline JSON, dry-run plan check, HTML QC report with SHA-256 checksums, QUAREP-LiMi JSON"
+    },
+    {
+      "index": 5,
+      "script": "nuclei_cytoplasm_segmentation_3d.py",
+      "title": "2D Nuclei/Cytoplasm Segmentation & 3D Morphology",
+      "domain": "Cell Segmentation & 3D",
+      "summary": "Uses a 3-channel synthetic cell image (DAPI, cytoplasm marker, translocation channel) to segment nuclei and cytoplasm and compute nuclear-to-cytoplasmic ratios. Also measures 3D objects and morphology on an anisotropic nuclear volume.",
+      "apis": ["segment_nuclei", "segment_cytoplasm", "measure_nuc_cyto_ratio", "analyze_objects_3d", "analyze_morphology_3d", "save_ome_tiff"],
+      "outputs": "2D/3D CSV tables, 3D OME-TIFF volume, composite RGB PNG"
+    },
+    {
+      "index": 6,
+      "script": "stitching_flatfield_correction.py",
+      "title": "Flatfield Shading Correction & 2D Grid Stitching",
+      "domain": "Shading & 2D Stitching",
+      "summary": "Applies quadratic vignetting and darkfield bias to a 2x2 overlapping tile grid, estimates and removes the shading profile, and stitches the tiles back together with phase-correlation registration and cosine feather blending.",
+      "apis": ["estimate_shading", "shading_correction", "stitch_grid", "save_ome_tiff"],
+      "outputs": "Flatfield preview PNG, stitched mosaic PNG & OME-TIFF, placement CSV, JSON summary"
+    },
+    {
+      "index": 7,
+      "script": "timelapse_tracking_msd.py",
+      "title": "Time-Lapse Spot Detection, LAP Tracking & MSD",
+      "domain": "Spot Detection & Tracking",
+      "summary": "Tracks two particles moving in opposite directions across a calibrated (T=10, Y=40, X=40) uint16 time-lapse. Detects subpixel spots with a LoG filter, links them by linear assignment (LAP), computes physical MSD curves, and exports TrackMate XML and CSV.",
+      "apis": ["detect_spots", "link_tracks", "compute_msd", "export_trackmate_xml", "export_tracks_csv"],
+      "outputs": "TrackMate XML, tracks CSV, JSON summary, trajectory preview PNG"
+    }
+  ],
+  "hpcCards": [
+    {
+      "id": "hpc-docker",
+      "title": "Docker",
+      "summary": "`packaging/docker/Dockerfile` defines two targets: the default `headless` image (`fijera[codecs,formats]`, no Qt, non-root UID 10001) and `gui-offscreen` (with `QT_QPA_PLATFORM=offscreen` and Mesa EGL).",
+      "code": "docker build -f packaging/docker/Dockerfile -t fijera:headless .\ndocker run --rm -v \"$PWD/data:/data\" fijera:headless \\\n  --no-prefs --batch-folder /data/raw --out-dir /data/out \\\n  --output-format ome-zarr --workers 4 --resume"
+    },
+    {
+      "id": "hpc-apptainer",
+      "title": "Apptainer & Conda",
+      "summary": "Build a `.sif` container from `packaging/apptainer/fijera.def` on clusters without Docker. For Conda, `packaging/conda-recipe/meta.yaml` splits into a noarch `fijera-headless` package (no Qt) and a `fijera` metapackage that adds PySide6.",
+      "code": "apptainer build fijera.sif packaging/apptainer/fijera.def\napptainer run --cleanenv --bind \"$PWD/data:/data\" fijera.sif \\\n  --no-prefs --batch-folder /data/raw --out-dir /data/out \\\n  --output-format ome-tiff --workers 4"
+    },
+    {
+      "id": "hpc-schedulers",
+      "title": "Snakemake, Nextflow & Slurm",
+      "summary": "Example scheduler files live in `examples/hpc/`: a `Snakefile`, a Nextflow `main.nf` with Apptainer, Docker, and Slurm profiles, and a `submit_fijera.sbatch` script.",
+      "code": "snakemake --snakefile examples/hpc/Snakefile --cores 4 --use-singularity\nnextflow run examples/hpc/main.nf -c examples/hpc/nextflow.config -profile apptainer\nsbatch examples/hpc/submit_fijera.sbatch /scratch/raw /scratch/out \"\" /scratch/fijera.sif"
+    }
+  ],
+  "migrationSteps": [
+    {
+      "id": "mig-doctor",
+      "title": "1. Check `.ijm` Macros with `--doctor`",
+      "lang": "bash",
+      "summary": "Scan literal `run(\"command\", \"options\")` and `open(\"path\")` calls without executing the macro. Flags dynamic calls, unsupported commands or formats, and missing optional readers.",
+      "code": "fijera --doctor legacy_workflow.ijm --strict\nfijera --doctor legacy_workflow.ijm --json"
+    },
+    {
+      "id": "mig-bioformats",
+      "title": "2. Replace Bio-Formats Importer Calls",
+      "lang": "ijm",
+      "summary": "Because Fijera has no Bio-Formats, `run(\"Bio-Formats Importer\", ...)` raises `NotTranscribed`. Install `fijera[formats]` for `.nd2` and `.czi`, or opt in to `fijera[lif-gpl]` (GPLv3 `readlif`) for Leica `.lif` (OME-Zarr is built in), then switch to `open()` or rewrite automatically.",
+      "code": "// Before: run(\"Bio-Formats Importer\", \"open=/data/sample.nd2 ...\");\n// After:\nopen(\"/data/sample.nd2\");\n\n// Or rewrite automatically from CLI:\n// fijera --doctor macro.ijm --rewrite-bioformats --in-place"
+    },
+    {
+      "id": "mig-scenes",
+      "title": "3. Open Multi-Scene Files and Virtual Stacks",
+      "lang": "python",
+      "summary": "Multi-scene `.nd2`, `.czi` (`[formats]`), `.lif` (`[lif-gpl]`), and OME-TIFF files take an explicit `scene=` or `position=` argument; call `list_scenes()` first. Pass `virtual=True` to read one plane at a time in O(1) RAM.",
+      "code": "from fijera import api\n\nscenes = api.list_scenes(\"sample.nd2\")\nwith api.open_image(\"sample.nd2\", scene=0, virtual=True) as imp:\n    plane = api.to_numpy(imp, slice_index=1)"
+    },
+    {
+      "id": "mig-ijpy",
+      "title": "4. Run `ij.*` Scripts or Convert Macros to Python",
+      "lang": "python",
+      "summary": "Scripts using `from ij import IJ, ImagePlus` support zero-copy `ip.toNumpy()`, SciJava `#@` headers, and scoped shims for `java.awt.Color` and `java.io.File`. Convert recorded `.ijm` macros into Python with `fijera --to-python`.",
+      "code": "from ij import IJ\nfrom ij.plugin import ZProjector\n\nimp = IJ.createImage(\"demo\", \"16-bit black\", 64, 64, 3)\nproj = ZProjector.run(imp, \"max\")"
+    }
+  ],
+  "knownLimitations": [
+    {
+      "title": "`NotTranscribed` Refusals",
+      "summary": "Unported ImageJ 1.x methods and branches raise `NotTranscribed` with the missing Java method or mechanism in the exception message. In `v0.7.0`, 423 of 527 drawn menu rows run (0 mechanism gaps), and 60 of 10,295 definitions across 399 Python package modules (291 Layer-A) still refuse (6 whole-body and 54 branch)."
+    },
+    {
+      "title": "TIFF Compression Code 7",
+      "summary": "ImageJ 1.54p has no JPEG-in-TIFF decoder for compression code 7. Fijera refuses code 7 at every image width (workflow `9.35`) so compressed JPEG bytes are never decoded as raw pixels."
+    },
+    {
+      "title": "JVM Script Engines & Self-Updater",
+      "summary": "Script engines for `.js`, `.bsh`, `.rb`, `.clj`, and `.java` refuse by name, as do undeclared bare `plugins/*.py` Jython files (ADR 0020). `Help > Update ImageJ...` is marked `NoFaithfulForm` because a Python install does not overwrite `ij.jar`."
+    },
+    {
+      "title": "Unsupported Formats & CPU Execution",
+      "summary": "Fijera has no reader for `.vsi`, `.oir`, `.ndpi`, or `.sld` files. Execution is CPU-only with no GPU backend: eligible `.ijm` macros use the built-in Macro JIT (`FIJERA_NO_MACRO_JIT=1` to disable), the optional `fijera-accel` C11 wheel accelerates 22 sequential Layer-A kernels with 0-ULP bit-exact parity (`FIJERA_NO_ACCEL=1` for pure-Python fallback), and Layer B uses NumPy with optional lazy `scipy.ndimage`. Stream large volumes with `virtual=True`, `ZarrVirtualStack`, or `apply_tiled`."
+    }
+  ],
+  "verificationSuites": [
+    {
+      "suite": "Live ImageJ 1.x Menu Surface",
+      "badge": "423 / 527",
+      "detail": "drawn rows run (425 registered, `0` mechanism gaps)",
+      "command": "python tools/command_survey.py --check"
+    },
+    {
+      "suite": "End-to-End User Workflows",
+      "badge": "248 / 249",
+      "detail": "graded steps pass (252 total: `0` wrong, `0` error, 1 deliberate refusal `9.35`, 1 network step, 2 ungraded)",
+      "command": "python workflows/run.py"
+    },
+    {
+      "suite": "In-Repo `.ijm` Macro Corpus",
+      "badge": "240 / 240",
+      "detail": "macros pass (`14/14` unpatched `ij-1.54p.jar` oracle matches across 93 metrics; `240/240` `macro_to_python` parity)",
+      "command": "python benchmarks/macro_corpus.py"
+    },
+    {
+      "suite": "Fiji-Style Python Script Corpus",
+      "badge": "50 / 50",
+      "detail": "display-free scripts pass",
+      "command": "python benchmarks/python_script_corpus.py"
+    },
+    {
+      "suite": "Patched Headless Conformance",
+      "badge": "154 / 161",
+      "detail": "comparable `MATCH_EXACT` (`95.65%`; `154/240` full sweep; `3/3` canaries; `10/10` core; `148/148` portable 3-jar Linux CI)",
+      "command": "python benchmarks/ij_conformance.py --canaries --full"
+    },
+    {
+      "suite": "Display-Free API Benchmarks",
+      "badge": "22 / 22",
+      "detail": "core/Layer-B benchmarks pass without importing `PySide6` (+ `4/4` `layerb2`, `4/4` `layerb3`, `7`-row `scale`)",
+      "command": "python benchmarks/api_bench.py --suite all"
+    },
+    {
+      "suite": "JDK Image Decoder Digests",
+      "badge": "16 / 16",
+      "detail": "JPEG, GIF, and PNG specimens match Java bit-for-bit",
+      "command": "python -m pytest -q tests/test_jdk_decoders.py"
+    },
+    {
+      "suite": "`fijera-accel` C11 Differential Parity",
+      "badge": "285 / 285",
+      "detail": "0-ULP bit-exact C11 vs pure-Python (`FIJERA_NO_ACCEL=1`) parity tests across all 22 Layer-A kernels (`0.2.0`, `API_VERSION = 2`), fallback paths, and GIL-free threads",
+      "command": "python -m pytest -q tests/test_fijera_accel.py"
+    },
+    {
+      "suite": "Tier-1 Cross-Platform CI (`v0.7.0`)",
+      "badge": "420",
+      "detail": "whole-file fast test suites (`423` modules in `test`, `424` including `native-accel`, plus `test_macro_jit.py` JIT parity) under `-m \"not slow\"` across Windows, macOS, and Linux, plus blocking `mypy` across `65` source files and the `formats-zarr` job",
+      "command": "python -m pytest -q --tier1 -m \"not slow\""
+    }
+  ],
+  "desktopFeatures": [
+    "Light, Dark, and Follow System themes via `--theme`, `FIJERA_THEME`, or `Alt+Shift+T` at runtime.",
+    "Built-in script editor with syntax highlighting, line-number gutter, find and replace, and live theme updates.",
+    "Interactive `Log` window for `IJ.log`, queued `IJ.error` dialogs, and crash logs written to `~/Fijera/crash.log` (plus `crash-native.log`).",
+    "Command Finder, calibrated/RGB/stack status readouts on the image canvas, ROI Manager, and Macro Recorder."
+  ],
+  "fijiMapping": [
+    {
+      "fiji": "TrackMate spot detection & linking",
+      "fijera": ["detect_spots", "link_tracks", "track_spots", "fit_msd", "import_trackmate_xml"]
+    },
+    {
+      "fiji": "Coloc 2",
+      "fijera": ["colocalize", "pearson_r", "manders_coefficients", "costes_threshold", "costes_significance"]
+    },
+    {
+      "fiji": "DeconvolutionLab (RL / Wiener)",
+      "fijera": ["gaussian_psf", "airy_psf", "deconvolve_rl", "deconvolve_wiener", "deconvolve_hyperstack"]
+    },
+    {
+      "fiji": "Grid/Collection Stitching",
+      "fijera": ["order_tiles_grid", "stitch_grid", "stitch_stage_positions", "estimate_rigid_transform", "register_rigid_stack"]
+    },
+    {
+      "fiji": "3D ImageJ Suite / MorphoLibJ",
+      "fijera": ["erode_3d", "dilate_3d", "opening_3d", "closing_3d", "analyze_morphology_3d", "analyze_objects_3d"]
+    },
+    {
+      "fiji": "Color Deconvolution (H&E / DAB)",
+      "fijera": ["unmix_stains", "estimate_stain_vectors_macenko", "quantify_stain_hscore"]
+    },
+    {
+      "fiji": "Auto Threshold (fiji.threshold)",
+      "fijera": ["Image > Adjust > Auto Threshold (fijera.ext.auto_threshold, 17 public-domain methods)"]
+    },
+    {
+      "fiji": "Trainable Weka Segmentation",
+      "fijera": ["extract_pixel_features_2d", "extract_pixel_features_3d", "train_pixel_classifier", "predict_pixel_labels"]
+    },
+    {
+      "fiji": "AnalyzeSkeleton / Tubeness",
+      "fijera": ["frangi_vesselness", "tubeness_filter", "skeletonize_2d", "analyze_skeleton", "trace_filament"]
+    },
+    {
+      "fiji": "ThunderSTORM (SMLM)",
+      "fijera": ["localize_emitters", "merge_blinking_emitters", "correct_smlm_drift", "render_superres", "fourier_ring_correlation"]
+    },
+    {
+      "fiji": "BoneJ (local thickness, MIL, trabecular)",
+      "fijera": ["local_thickness_3d", "euler_characteristic", "trabecular_metrics", "anisotropy_mil"]
+    }
+  ],
+  "layerBSuites": [
+    {
+      "module": "colocalization",
+      "category": "Intensity & Spatial",
+      "invariant": "Pearson r = +1, -1, 0; exact Manders M1/M2 & Coloc 2 tM1/tM2; Li ICQ ±0.5 bounds; Costes auto-threshold & significance",
+      "bound": "|err| <= 1e-12; p >= 0.95 puncta vs < 0.95 noise",
+      "result": "PASS (exact to 1e-12; p >= 0.95 on puncta)"
+    },
+    {
+      "module": "tracking",
+      "category": "Dynamics & Tracking",
+      "invariant": "Subpixel Gaussian centroid; constant-velocity + 1-frame blink gap closing; exact ballistic MSD(lag) = (v * dt * lag)^2",
+      "bound": "centroid < 0.1 px; speed < 0.15 px/f; MSD rtol=1e-10",
+      "result": "PASS (exact merged track; MSD to 1e-10)"
+    },
+    {
+      "module": "deconvolution",
+      "category": "Restoration & Optics",
+      "invariant": "RL peak sharpening (> 2.5x) & FWHM reduction on Gaussian-blurred delta; total flux conservation; TV noise suppression; Wiener RMSE < 0.25x",
+      "bound": "flux rel <= 1%; Wiener RMSE < 0.25x",
+      "result": "PASS (all 4 invariants hold)"
+    },
+    {
+      "module": "smlm",
+      "category": "Super-Resolution",
+      "invariant": "Noiseless Gaussian localization (lsq/wlsq/mle); Poisson Monte-Carlo RMSE vs Mortensen CRLB & Thompson expression; RCC drift; FRC",
+      "bound": "noiseless < 0.05 px; CRLB [0.8, 1.4]x; RCC < 0.15 px",
+      "result": "PASS (lsq/wlsq/mle exact; CRLB & RCC verified)"
+    },
+    {
+      "module": "morphometry",
+      "category": "Morphology & Topology",
+      "invariant": "Exact Euler-Poincaré characteristic (6 topologies); local_thickness_2d (disk 2R, strip W); local_thickness_3d; fractal box dimension",
+      "bound": "exact integer chi; FD [0.9, 1.15] vs [1.95, 2.05]",
+      "result": "PASS (all 6 Euler topologies exact)"
+    },
+    {
+      "module": "pathology",
+      "category": "Brightfield & Spectral",
+      "invariant": "Beer-Lambert OD <-> RGB round-trip; Ruifrok-Johnston H&E concentration recovery; Macenko SVD stain vectors; clinical H-score [0, 300]",
+      "bound": "RGB <= 1 LSB; Macenko < 5 deg; H-score exact 150.0",
+      "result": "PASS (H-score exact to 1e-9)"
+    },
+    {
+      "module": "optical_flow",
+      "category": "Dynamics & Tracking",
+      "invariant": "Subpixel shift via LK, pyramid, PIV on aperiodic texture; exact flow_kinematics (div=0/curl=0 translation; div=2c dilation; curl=2w rotation)",
+      "bound": "shift < 0.15 px; kinematics atol=1e-12",
+      "result": "PASS (LK, pyramid, PIV & div/curl verified)"
+    },
+    {
+      "module": "fourier",
+      "category": "Restoration & Optics",
+      "invariant": "B3-spline à trous wavelet reconstruction; single-exponential FLIM phasors on universal semicircle; smooth TIE phase retrieval; directional destriping",
+      "bound": "à trous atol=1e-12; phasor |err| < 0.01; TIE r > 0.995",
+      "result": "PASS (telescoping sum, phasor & TIE verified)"
+    },
+    {
+      "module": "timeseries",
+      "category": "Dynamics & Tracking",
+      "invariant": "Exponential photobleaching recovery; exact prestimulus compute_dff; AR(1) calcium spike recovery; lagged cross-correlation exact lag",
+      "bound": "bleach drift < 2%; dF/F0 atol=1e-12; exact integer lag",
+      "result": "PASS (drift 0.00%; exact spikes [15, 50, 80])"
+    },
+    {
+      "module": "spectral",
+      "category": "Brightfield & Spectral",
+      "invariant": "NNLS spectral unmixing; single-exponential FRAP tau & mobile fraction; exact acceptor-photobleaching FRET efficiency E = 1 - I_pre / I_post",
+      "bound": "NNLS atol=1e-2; FRAP < 1%; FRET atol=1e-12",
+      "result": "PASS (all 3 spectral assays verified)"
+    },
+    {
+      "module": "analysis3d",
+      "category": "Morphology & Topology",
+      "invariant": "Brute-force anisotropic distance transform; calibrated cuboid & L-shaped prism measurements; watershed split of touching spheres at bisector",
+      "bound": "distance rtol=1e-7, atol=0; exact basins",
+      "result": "PASS (distances, measurements & basins verified)"
+    },
+    {
+      "module": "registration",
+      "category": "Alignment & Stitching",
+      "invariant": "Known Fourier translations, bounded linear interpolation error, calibrated displacement, identity and constant-input cases",
+      "bound": "shift <= 0.0125 px; aligned interior atol=0.01",
+      "result": "PASS (shifts, interior alignment & zero identity verified)"
+    },
+    {
+      "module": "segmentation",
+      "category": "Morphology & Topology",
+      "invariant": "Hand-computed Ripley K & L-r across 2048-point switch; Clark-Evans index vs Donnelly; checkerboard & constant GLCM; expand_labels bisector",
+      "bound": "K rtol=1e-12; Clark-Evans rel=1e-12; GLCM abs=1e-12",
+      "result": "PASS (brute-force 300..2300 pts & GLCM exact)"
+    },
+    {
+      "module": "morphology3d",
+      "category": "Morphology & Topology",
+      "invariant": "Exact lattice-ball counts (1, 7, 33, 123, 257); integer ellipsoids; linear-field gradient magnitude; Wadell sphericity (pi/6)^(1/3); opening/closing",
+      "bound": "gradient rtol=1e-12; area rel=1e-14",
+      "result": "PASS (optional SciPy/scikit-image cross-checked)"
+    },
+    {
+      "module": "volumes",
+      "category": "Morphology & Topology",
+      "invariant": "Linear-field resampling; oblique reslice orthonormal right-handed frame; closed-form sum/mean/min/max/std projections; quarter-turn parity",
+      "bound": "resampling rtol=1e-12; frame atol=1e-12; projections rtol=1e-9",
+      "result": "PASS (SciPy map_coordinates parity on 6 border modes)"
+    },
+    {
+      "module": "stitching",
+      "category": "Alignment & Stitching",
+      "invariant": "Integer & subpixel tile-offset recovery; lattice-exact affine warps; rigid rotation/translation; constant-preserving blends & jittered grid",
+      "bound": "shift < 0.05 px; rotation 0.05 deg; placements 1e-6 px",
+      "result": "PASS (exact warps & ramps; residual < 1e-6)"
+    },
+    {
+      "module": "denoise",
+      "category": "Restoration & Optics",
+      "invariant": "Bilateral, Perona-Malik, and NLM smooth plateaus but keep a 100-unit step; Perona-Malik sum conservation; Anscombe Poisson denoising; EDOF slice pick",
+      "bound": "noise std ratio > 3; step > 0.9; sum rel=1e-12",
+      "result": "PASS (all invariants hold)"
+    },
+    {
+      "module": "filaments",
+      "category": "Morphology & Topology",
+      "invariant": "Quadratic Hessian eigenvalues (2D/3D); zero on constants/linear fields; ridge/tubeness/Frangi response; diamond-loop arc length & cycle",
+      "bound": "Hessian atol=1e-9; arc length rel=1e-12",
+      "result": "PASS (SciPy/scikit-image cross-checked)"
+    },
+    {
+      "module": "profiling",
+      "category": "Intensity & Spatial",
+      "invariant": "Exact radial-profile ring means/SDs; azimuthal quadrant means; 2D/3D structure-tensor orientation (coherency 1); directionality order parameter",
+      "bound": "profiles atol=1e-12; orientation atol=1e-9 (3D 1e-6)",
+      "result": "PASS (SciPy radial-mean cross-check at 1e-12)"
+    },
+    {
+      "module": "classify",
+      "category": "Classification & Threshold",
+      "invariant": "Mirror reflection without edge repeat; normalized separable Gaussian; quadratic Hessian features; accuracy/macro F1/mIoU; dyadic trees & JSON round-trip",
+      "bound": "blur taps atol=1e-15; metrics abs=1e-15; accuracy >= 0.9",
+      "result": "PASS (SciPy Gaussian-reflection parity at 1e-12)"
+    },
+    {
+      "module": "auto_threshold",
+      "category": "Classification & Threshold",
+      "invariant": "Histogram counts, masks & stack modes; two-box Otsu plateau 60..189 (first maximiser 60), Mean & IsoData 125, Triangle 62, Moments 190",
+      "bound": "exact integer thresholds & exact output planes",
+      "result": "PASS (scikit-image Otsu agreement verified)"
+    }
+  ]
+}

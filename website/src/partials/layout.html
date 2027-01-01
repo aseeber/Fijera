@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}}</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  {{CANONICAL_HEAD_LINK}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fijera">
+  {{OG_URL_META}}
+  <meta property="og:title" content="{{TITLE}}">
+  <meta property="og:description" content="{{DESCRIPTION}}">
+  <meta property="og:image" content="{{OG_IMAGE_URL}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{TITLE}}">
+  <meta name="twitter:description" content="{{DESCRIPTION}}">
+  <meta name="twitter:image" content="{{OG_IMAGE_URL}}">
+  <link rel="icon" href="./assets/images/logo.svg" type="image/svg+xml">
+  {{MD_HEAD_LINK}}
+  <link rel="describedby" type="text/markdown" href="./llms.txt" title="LLM site index">
+  <link rel="alternate" type="application/json" href="./api-index.json" title="Machine-readable Fijera API and metadata index">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="application/ld+json">{{JSON_LD}}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Fijera home">
+        <img
+          class="brand-wordmark"
+          src="./assets/images/logo-wordmark-dark.svg"
+          data-brand-wordmark
+          data-dark-src="./assets/images/logo-wordmark-dark.svg"
+          data-light-src="./assets/images/logo-wordmark-light.svg"
+          alt="Fijera"
+          width="175"
+          height="64"
+        >
+        <span class="version-pill">v{{VERSION}}</span>
+      </a>
+      <div class="nav-controls">
+        <nav class="site-nav" data-site-nav aria-label="Primary navigation">
+          <a href="./index.html"{{NAV_INDEX}}>Home</a>
+          <a href="./features.html"{{NAV_FEATURES}}>API Reference</a>
+          <a href="./cookbook.html"{{NAV_COOKBOOK}}>Cookbook &amp; CLI</a>
+          <a href="./migration.html"{{NAV_MIGRATION}}>Migration</a>
+          <a href="./validation.html"{{NAV_VALIDATION}}>Validation</a>
+        </nav>
+        <button type="button" class="icon-btn" data-theme-toggle aria-pressed="false">Theme: Dark</button>
+        <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-expanded="false" aria-label="Toggle navigation menu">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    {{CONTENT}}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong>Fijera v{{VERSION}}</strong>
+          <p class="small">ImageJ 1.x rewritten in Python (&gt;=3.10) on NumPy, with an optional PySide6-Essentials desktop GUI. No Java, JVM, pyimagej, scyjava, or Bio-Formats.</p>
+        </div>
+        <div>
+          <strong>Pages</strong>
+          <ul class="footer-links">
+            <li><a href="./index.html">Home</a></li>
+            <li><a href="./features.html">API reference ({{API_TOTAL_COUNT}} exports)</a></li>
+            <li><a href="./cookbook.html">Cookbook &amp; CLI</a></li>
+            <li><a href="./migration.html">Migrating from Fiji</a></li>
+            <li><a href="./validation.html">Validation &amp; citation</a></li>
+          </ul>
+        </div>
+        <div>
+          <strong>For Agents &amp; Tools</strong>
+          <ul class="footer-links">
+            <li><a href="./llms.txt">llms.txt (LLM index)</a></li>
+            <li><a href="./llms-full.txt">llms-full.txt (Full docs)</a></li>
+            <li><a href="./api-index.json">api-index.json (JSON catalog)</a></li>
+            {{FOOTER_MD_ITEM}}
+          </ul>
+        </div>
+        <div>
+          <strong>Project</strong>
+          <ul class="footer-links">
+            <li><a href="https://github.com/aseeber/Fijera">GitHub repository</a></li>
+            <li><a href="https://github.com/aseeber/Fijera/releases/latest">Releases</a></li>
+            <li><a href="https://aseeber.github.io/Fijera/">MkDocs reference docs</a></li>
+            <li><a href="https://github.com/aseeber/Fijera/issues">Issue tracker</a></li>
+            <li><a href="https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md">Changelog</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div>Copyright &copy; 2026&ndash;2027 A. Seeber and Fijera contributors. Source-available under the <strong>MIT + NO CLAUDE License (MITNC-1.0 / LicenseRef-MITNC-1.0)</strong>. The optional desktop GUI links <code>PySide6-Essentials</code> dynamically under <strong>LGPLv3</strong>; standalone releases ship as a one-folder bundle so Qt shared libraries remain replaceable.</div>
+        <div>Fijera is an independent source-available project and is not affiliated with, sponsored by, or endorsed by the ImageJ project (US National Institutes of Health) or the Fiji project.</div>
+        <div>Written largely with AI coding agents (Gemini and OpenAI Codex) under human direction and review. Behavior is checked against measurements from Fiji 2.14.0 (ImageJ 1.54p) and closed-form analytical tests.</div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sr-only" role="status" aria-live="polite" data-copy-status></div>
+  <script src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<section class="page-hero">
+  <div class="container">
+    <div class="eyebrow">Headless Workflows &bull; CLI &amp; HPC</div>
+    <h1>Cookbook, CLI &amp; Containers</h1>
+    <p>Seven offline Python workflow scripts in <code>examples/workflows/</code>, the <code>fijera</code> CLI reference, and container/scheduler setups for Docker, Apptainer, Conda, Snakemake, Nextflow, and Slurm.</p>
+    <div class="page-bar">
+      <nav class="page-toc" aria-label="On this page">
+        <a href="#workflows">7 Workflows</a>
+        <a href="#cli">CLI Reference</a>
+        <a href="#hpc">Containers &amp; HPC</a>
+      </nav>
+      <div class="page-actions">
+        <button type="button" class="chip-action" data-md-src="./cookbook.md">Copy page as Markdown</button>
+        <a class="chip-link" href="./cookbook.md">cookbook.md</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <figure class="media-figure">
+      <img src="./assets/images/cookbook-showcase.png" alt="Four-panel example output generated headlessly from Fijera's Layer-B cookbook scripts" width="1280" height="390">
+      <figcaption>Generated offline by <code>python examples/generate_cookbook_showcase.py</code> with no Qt window and no JVM.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="workflows">
+  <div class="container">
+    <div class="section-header">
+      <h2>7 Offline Workflow Scripts</h2>
+      <p>Each script in <code>examples/workflows/</code> generates its own synthetic input and writes results to <code>--out-dir</code>. All seven are verified by <code>tests/test_examples_cookbook.py</code>.</p>
+    </div>
+    <div class="grid-2">
+      {{COOKBOOK_CARDS}}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="cli">
+  <div class="container">
+    <div class="section-header">
+      <h2>Command-Line Interface</h2>
+      <p>Use the <code>fijera</code> command or <code>python -m fijera</code>. Pass <code>--json</code> for machine-readable output or <code>--quiet</code> during batch runs.</p>
+    </div>
+    {{CLI_TABS}}
+  </div>
+</section>
+
+<section class="section" id="hpc">
+  <div class="container">
+    <div class="section-header">
+      <h2>Containers, Conda &amp; HPC</h2>
+      <p>Because the core package has no Qt dependency, compute nodes do not need X11 or GUI libraries.</p>
+    </div>
+    <div class="grid-3">
+      {{HPC_CARDS}}
+    </div>
+  </div>
+</section>

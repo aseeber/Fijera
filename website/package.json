@@ -1,0 +1,13 @@
+{
+  "name": "fijera-website",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone static user and researcher website for Fijera (staged locally)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs --port 4173",
+    "link-check": "node scripts/link-check.mjs",
+    "verify": "node scripts/browser-verify.mjs"
+  }
+}

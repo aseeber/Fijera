@@ -1,0 +1,130 @@
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">Alpha v{{VERSION}} &bull; Python &ge;3.10 &bull; Zero JVM</div>
+      <h1>ImageJ 1.x, rewritten in pure Python.</h1>
+      <p class="lead">
+        Fiji requires Java, a JVM bridge, or a display server. Fijera runs <code>.ijm</code> macros, <code>ij.*</code> scripts, and <strong>{{API_TOTAL_COUNT}} cleanroom bioimaging functions</strong> (42 modules in <code>fijera.api</code>) directly on NumPy without Java, <code>pyimagej</code>, <code>scyjava</code>, or Bio-Formats.
+      </p>
+      <div class="hero-install" aria-label="Quick install command">
+        <span class="install-prompt" aria-hidden="true">$</span>
+        <code id="hero-install-cmd">pip install fijera</code>
+        <button type="button" class="copy-inline-btn" data-copy-target="#hero-install-cmd">Copy</button>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#install">Install options</a>
+        <a class="btn btn-secondary" href="./features.html">API reference ({{API_TOTAL_COUNT}})</a>
+        <a class="btn btn-secondary" href="./validation.html">Validation &amp; citation</a>
+      </div>
+      <div class="agent-strip" aria-label="Machine-readable documentation">
+        <span class="agent-strip-label">Agent-ready:</span>
+        <a class="chip-link" href="./llms.txt">llms.txt</a>
+        <a class="chip-link" href="./api-index.json">api-index.json</a>
+        <a class="chip-link" href="./index.md">index.md</a>
+        <button type="button" class="chip-action" data-md-src="./index.md">Copy page as Markdown</button>
+      </div>
+    </div>
+    <div class="hero-card">
+      <img src="./assets/images/social-preview.png" alt="Fijera: ImageJ 1.x rewritten in Python on NumPy with zero JVM" width="1280" height="640">
+      <p class="hero-caption">Layer A image math is verified against measurements from Fiji 2.14.0 (ImageJ 1.54p). Layer B modules are tested against closed-form analytical ground truths.</p>
+    </div>
+  </div>
+</section>
+
+<section class="proof-strip" aria-label="Key measured facts">
+  <div class="container">
+    <div class="proof-grid">
+      <a class="proof-item" href="#evidence">
+        <span class="proof-metric">240 / 240</span>
+        <span class="proof-label">.ijm macros passing</span>
+      </a>
+      <a class="proof-item" href="#evidence">
+        <span class="proof-metric">248 / 249</span>
+        <span class="proof-label">graded workflow steps</span>
+      </a>
+      <a class="proof-item" href="./features.html#api-explorer">
+        <span class="proof-metric">{{API_TOTAL_COUNT}}</span>
+        <span class="proof-label">Python APIs across 42 modules</span>
+      </a>
+      <a class="proof-item" href="#compare">
+        <span class="proof-metric">0 JVM</span>
+        <span class="proof-label">pure Python + NumPy runtime</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="install">
+  <div class="container">
+    <div class="section-header">
+      <h2>Install only what your workflow needs</h2>
+      <p>Requires Python 3.10 or newer. Base install (<code>pip install fijera</code>) has no Qt dependency and includes OME-Zarr (v0.4/v0.5), <code>.lsm</code>, <code>.svs</code>, and <code>.qptiff</code> readers plus the transparent Macro JIT. Add extras below for the desktop GUI, vendor formats (with Leica <code>.lif</code> as a separate GPLv3 opt-in), LZW codecs, the optional <code>fijera-accel</code> C11 wheel, or the scientific Python stack.</p>
+    </div>
+    {{INSTALL_TABS}}
+  </div>
+</section>
+
+<section class="section" id="surfaces">
+  <div class="container">
+    <div class="section-header">
+      <h2>Three ways to run the same engine</h2>
+      <p>Keep existing <code>.ijm</code> macros on headless servers, run Fiji-style <code>ij.*</code> Python scripts, or call <code>fijera.api</code> directly on calibrated NumPy arrays and lazy OME-Zarr volumes.</p>
+    </div>
+    {{SURFACE_TABS}}
+  </div>
+</section>
+
+<section class="section" id="evidence">
+  <div class="container">
+    <div class="section-header">
+      <h2>Measured against Fiji 2.14.0 and closed-form ground truths</h2>
+      <p>Verification snapshot for <code>v{{VERSION}}</code>. Every Layer A method cites the ImageJ 1.54p Java file and lines it transcribes and is checked against Fiji measurements. Commands not yet ported raise <code>NotTranscribed</code> with the missing method name instead of guessing.</p>
+    </div>
+    <div class="grid-3">
+      {{EVIDENCE_CARDS}}
+    </div>
+  </div>
+</section>
+
+<section class="section" id="compare">
+  <div class="container">
+    <div class="section-header">
+      <h2>Choose between Fiji, pyimagej, Fijera, and napari</h2>
+      <p>Use Fiji or <code>pyimagej</code> when you need Java plugins. Use Fijera for JVM-free ImageJ 1.x and Python workflows, and pass results to <code>napari</code> with <code>to_napari_layer()</code>.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Runtime / JVM</th>
+            <th>When to use it</th>
+            <th>Interoperability</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{COMPARISON_ROWS}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="visual-spotlights">
+  <div class="container">
+    <div class="section-header">
+      <h2>Desktop GUI and headless workflow outputs</h2>
+      <p>Installing <code>fijera[gui]</code> adds a Qt desktop window (<code>PySide6-Essentials</code>) modeled on Fiji's Windows layout. Without Qt, Layer B renders 5D OME-Zarr montages, colocalization plots, stitched mosaics, and tracking overlays offline.</p>
+    </div>
+    <div class="media-stack">
+      <figure class="media-figure">
+        <img src="./assets/images/toolbar-fiji-vs-fijera.png" alt="Fiji 2.14.0 toolbar on top and Fijera Qt toolbar on bottom" width="1851" height="258">
+        <figcaption>Fiji 2.14.0 (ImageJ 1.54p, top) above Fijera's Qt toolbar (bottom). The black cell is a gap Fiji's Java2D renderer never paints; layout is matched by eye on Windows.</figcaption>
+      </figure>
+      <figure class="media-figure">
+        <img src="./assets/images/cookbook-showcase.png" alt="Four-panel headless output from examples/workflows/: 5D OME-Zarr montage, Costes colocalization plot, flatfield-corrected 2x2 stitched mosaic, and LAP tracking trajectories" width="1280" height="390">
+        <figcaption>Four display-free outputs from <code>examples/workflows/</code>: (1) 5D OME-Zarr v0.5 channel montage, (2) Costes colocalization (<code>r = 0.996</code>, <code>p = 1.00</code>), (3) 2&times;2 flatfield-corrected stitching (<code>RMS = 0.01 px</code>), and (4) LAP particle tracking (<code>2 tracks, 10 frames</code>).</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
