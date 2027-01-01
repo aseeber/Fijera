@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-[![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/aseeber/Fijera/blob/main/LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://github.com/aseeber/Fijera/blob/main/pyproject.toml)
+[![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/fijera.svg)](https://pypi.org/project/fijera/) [![Website](https://img.shields.io/badge/website-fijera.com-0ea5e9.svg)](https://fijera.com) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/aseeber/Fijera/blob/main/LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://github.com/aseeber/Fijera/blob/main/pyproject.toml)
 
 **ImageJ, rewritten in Python.** **Fijera** is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
@@ -13,7 +13,7 @@
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](https://github.com/aseeber/Fijera/blob/main/docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.7.0 release candidate).** Fijera implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `247` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](https://github.com/aseeber/Fijera/blob/main/docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.)
+> **Status: alpha (`v0.7.0`).** Fijera implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `247` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](https://github.com/aseeber/Fijera/blob/main/docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.) See **[fijera.com](https://fijera.com)** for overview, API catalog, and cookbook examples.
 
 ## Why Fijera?
 
@@ -59,13 +59,14 @@ Fijera needs Python 3.10 or newer.
 
 **Standalone app** — download the Windows, macOS or Linux build from the [latest release](https://github.com/aseeber/Fijera/releases/latest), unpack it, and run `fijera` (`fijera.exe` on Windows) from the `fijera` folder.
 
-**With pip** once v0.7.0 is published on PyPI. For the release candidate, use the checkout instructions below.
+**With pip** from [PyPI](https://pypi.org/project/fijera/):
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
 pip install fijera                 # headless library + CLI, no Qt, no display
+pip install fijera-accel           # optional C11 native accelerator for 22 ImageJ 1.54p kernels
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
 pip install "fijera[formats]"      # .nd2/.czi readers and optional zarr interop
 pip install "fijera[lif-gpl]"      # opt in to GPLv3 readlif for Leica .lif
@@ -106,7 +107,7 @@ optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first
 
 The desktop app has a Light, Dark and Follow System theme: start it with `fijera --theme light|dark|system` (or set `FIJERA_THEME`). Press `Alt+Shift+T`, or right-click the menu bar or status bar, to switch live. A saved `.fijera.theme` preference in `~/Fijera/Fijera_Prefs.txt` (with one-way read-only fallback from legacy `~/PyFiji/PyFiji_Prefs.txt` on first run) applies when neither the flag nor the variable is set.
 
-To install from GitHub, replace `<tag>` with an existing release tag. For the pending v0.7.0 candidate, install from a local checkout of the candidate revision.
+To install a specific tag directly from GitHub, replace `<tag>` with a release tag such as `v0.7.0`:
 
 ```bash
 pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git@<tag>"
@@ -343,7 +344,7 @@ See [`benchmarks/README.md`](https://github.com/aseeber/Fijera/blob/main/benchma
 python benchmarks/macro_corpus.py
 ```
 
-The live port barrier scans **399 Python modules under `src/pyfiji`** (291 under `src/pyfiji/ij1`) with **60 refusing definitions** (6 whole-body and 54 branch). Its method census counts **1,219 built**, **1,755 refuses**, and **10 unresolved**. The release check probes **51 display-free modules**. Tier-1 CI lists **420 unique test paths** in the v0.7.0 release candidate across the Python 3.10 and 3.12 test matrix. The packaging job runs on Python 3.12 and 3.13 and builds, verifies, and imports the optional accelerator wheel.
+The live port barrier scans **399 Python modules under `src/pyfiji`** (291 under `src/pyfiji/ij1`) with **60 refusing definitions** (6 whole-body and 54 branch). Its method census counts **1,219 built**, **1,755 refuses**, and **10 unresolved**. The release check probes **51 display-free modules**. Tier-1 CI lists **420 unique test paths** in `v0.7.0` across the Python 3.10 and 3.12 test matrix. The packaging job runs on Python 3.12 and 3.13 and builds, verifies, and imports the optional accelerator wheel.
 
 Query the menu surface, backlog, and port barrier from the repository with these commands.
 
