@@ -4,7 +4,7 @@
       <div class="eyebrow">Alpha v{{VERSION}} &bull; Python &ge;3.10 &bull; Zero JVM</div>
       <h1>ImageJ 1.x, rewritten in pure Python.</h1>
       <p class="lead">
-        Fiji requires Java, a JVM bridge, or a display server. Fijera runs <code>.ijm</code> macros, <code>ij.*</code> scripts, and <strong>{{API_TOTAL_COUNT}} cleanroom bioimaging functions</strong> (42 modules in <code>fijera.api</code>) directly on NumPy without Java, <code>pyimagej</code>, <code>scyjava</code>, or Bio-Formats.
+        Run existing ImageJ 1.x <code>.ijm</code> macros, <code>ij.*</code> Python scripts, and <strong>{{API_TOTAL_COUNT}} cleanroom bioimaging functions</strong> (42 modules in <code>fijera.api</code>) directly on NumPy in pure Python. No JVM, <code>pyimagej</code>, <code>scyjava</code>, or Bio-Formats required.
       </p>
       <div class="hero-install" aria-label="Quick install command">
         <span class="install-prompt" aria-hidden="true">$</span>
@@ -39,8 +39,8 @@
         <span class="proof-label">.ijm macros passing</span>
       </a>
       <a class="proof-item" href="#evidence">
-        <span class="proof-metric">248 / 249</span>
-        <span class="proof-label">graded workflow steps</span>
+        <span class="proof-metric">148 / 148</span>
+        <span class="proof-label">ImageJ 1.54p CI oracle matches</span>
       </a>
       <a class="proof-item" href="./features.html#api-explorer">
         <span class="proof-metric">{{API_TOTAL_COUNT}}</span>
@@ -98,8 +98,8 @@
 <section class="section" id="compare">
   <div class="container">
     <div class="section-header">
-      <h2>Choose between Fiji, pyimagej, Fijera, and napari</h2>
-      <p>Use Fiji or <code>pyimagej</code> when you need Java plugins. Use Fijera for JVM-free ImageJ 1.x and Python workflows, and pass results to <code>napari</code> with <code>to_napari_layer()</code>.</p>
+      <h2>Choose between Fiji, scikit-image, pyimagej, Fijera, and napari</h2>
+      <p>Use Fiji or <code>pyimagej</code> when you need Java plugins, and <code>scikit-image</code> for new Python pipelines. Use Fijera for existing <code>.ijm</code> macros or ImageJ 1.54p behaviour without a JVM, and pass results to <code>napari</code> with <code>to_napari_layer()</code>.</p>
     </div>
     <div class="table-wrap">
       <table>

@@ -161,7 +161,7 @@
     {
       "metric": "60 / 10,295",
       "label": "Refusing Defs (Port Barrier)",
-      "detail": "Across 399 Python package modules (291 Layer-A) and 10,295 definitions, 60 definitions (6 whole-body, 54 branch) are not ported yet. Each raises NotTranscribed with the missing ImageJ method name instead of guessing.",
+      "detail": "Two separate counts. Menu rows: 423 / 527 drawn rows run. Code definitions: 60 / 10,295 across 399 Python package modules (291 Layer-A) are not ported yet (6 whole-body, 54 branch). Each of those raises NotTranscribed with the missing ImageJ method name instead of guessing.",
       "href": "./migration.html#scope-limits",
       "linkLabel": "Read known limits"
     }
@@ -184,6 +184,12 @@
       "jvm": "None (Python + NumPy; optional C11)",
       "bestFor": "Headless .ijm macros (with built-in Macro JIT), ij.* scripts, ImageJ 1.x image math (optional fijera-accel C11 wheel), and Python bioimaging workflows without Java.",
       "interchange": "Reads and writes OME-TIFF, OME-Zarr, AnnData, TrackMate XML, and QuPath GeoJSON."
+    },
+    {
+      "tool": "scikit-image",
+      "jvm": "None (Python + NumPy/SciPy)",
+      "bestFor": "You are writing a new Python pipeline. Use Fijera when you need existing .ijm macros or ImageJ 1.54p-identical behaviour and numbers.",
+      "interchange": "Shares NumPy arrays with Fijera through api.to_numpy() and api.from_numpy()."
     },
     {
       "tool": "napari",

@@ -289,6 +289,28 @@ describe("agent files and static assets", () => {
     assert.ok(Array.isArray(payload.domains));
   });
 
+  test("GET /sitemap.xml lists the five canonical pages as XML", async () => {
+    const res = await call("/sitemap.xml");
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("Content-Type"), "application/xml; charset=utf-8");
+    assert.equal(res.headers.get("X-Markdown-Tokens"), null);
+    assertSecurityHeaders(res);
+    const xml = await res.text();
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n'));
+    assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
+    assert.ok(xml.trimEnd().endsWith("</urlset>"));
+    const locs = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(locs, [
+      "https://fijera.com/",
+      "https://fijera.com/features.html",
+      "https://fijera.com/cookbook.html",
+      "https://fijera.com/migration.html",
+      "https://fijera.com/validation.html",
+    ]);
+    assert.equal([...xml.matchAll(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)].length, 5);
+    assert.ok(!xml.includes("404.html"));
+  });
+
   test("GET /robots.txt has no Markdown token header", async () => {
     const res = await call("/robots.txt");
     assert.equal(res.status, 200);

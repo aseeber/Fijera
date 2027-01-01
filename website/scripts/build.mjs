@@ -733,7 +733,7 @@ function buildIndexMarkdown(version, siteData, apiData) {
 
 # Fijera v${version}: ImageJ 1.x, rewritten in pure Python
 
-> Fiji requires Java, a JVM bridge, or a display server. Fijera runs \`.ijm\` macros, \`ij.*\` scripts, and ${apiData.totalEntries} cleanroom bioimaging functions (${siteData.census.layerBModules} modules in \`fijera.api\`) directly on NumPy without Java, \`pyimagej\`, \`scyjava\`, or Bio-Formats.
+> Run existing ImageJ 1.x \`.ijm\` macros, \`ij.*\` Python scripts, and ${apiData.totalEntries} cleanroom bioimaging functions (${siteData.census.layerBModules} modules in \`fijera.api\`) directly on NumPy in pure Python. No JVM, \`pyimagej\`, \`scyjava\`, or Bio-Formats required.
 
 - **Status:** Alpha (\`v${version}\`), Python >=3.10
 - **Website:** ${siteOrigin}/
@@ -1166,6 +1166,25 @@ function buildApiIndexJson(version, siteData, apiData, citations) {
   });
 }
 
+function buildSitemapXml(siteOrigin, pages, lastmod) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) {
+    throw new Error(`CITATION.cff date-released must be YYYY-MM-DD for sitemap.xml, got "${lastmod}"`);
+  }
+  const urls = pages
+    .map((page) => canonicalUrlForPage(siteOrigin, page.file))
+    .filter(Boolean)
+    .map(
+      (loc) =>
+        `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`
+    )
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`;
+}
+
 function buildJsonLdForPage(page, version, siteData, apiData) {
   const siteOrigin = getSiteOrigin(siteData);
   const homeUrl = `${siteOrigin}/`;
@@ -1495,6 +1514,11 @@ function main() {
     }
     writeUtf8Lf(path.join(DIST_DIR, page.file), fullHtml);
   }
+
+  writeUtf8Lf(
+    path.join(DIST_DIR, "sitemap.xml"),
+    buildSitemapXml(siteOrigin, pages, citations.dateReleased)
+  );
 
   // Verify zero legacy brand references leaked into website/dist/ (both text and binary).
   for (const distFile of walkFiles(DIST_DIR)) {

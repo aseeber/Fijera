@@ -12,3 +12,5 @@ Disallow: /
 
 User-agent: anthropic-ai
 Disallow: /
+
+Sitemap: https://fijera.com/sitemap.xml

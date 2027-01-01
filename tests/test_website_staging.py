@@ -10,6 +10,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from xml.etree import ElementTree
 
 import pytest
 
@@ -201,6 +202,25 @@ def test_website_dist_exists_with_no_node_modules() -> None:
     robots_dist = DIST_DIR / "robots.txt"
     assert robots_dist.is_file(), "missing website/dist/robots.txt"
     assert robots_dist.read_bytes() == (REPO_ROOT / "docs" / "robots.txt").read_bytes()
+
+
+def test_sitemap_lists_canonical_pages_and_robots_references_it() -> None:
+    sitemap = DIST_DIR / "sitemap.xml"
+    assert sitemap.is_file(), "missing website/dist/sitemap.xml"
+    root = ElementTree.fromstring(sitemap.read_bytes())
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    assert root.tag == f"{ns}urlset"
+    locs = [node.text for node in root.findall(f"{ns}url/{ns}loc")]
+    assert locs == [f"{CANONICAL_ORIGIN}/"] + [
+        f"{CANONICAL_ORIGIN}/{html_name}" for html_name, _md in CONTENT_PAGES[1:]
+    ]
+    assert not any("404.html" in str(loc) for loc in locs)
+    dates = [node.text for node in root.findall(f"{ns}url/{ns}lastmod")]
+    assert len(dates) == len(locs)
+    assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d)) for d in dates)
+
+    robots = (DIST_DIR / "robots.txt").read_text(encoding="utf-8")
+    assert f"Sitemap: {CANONICAL_ORIGIN}/sitemap.xml" in robots.splitlines()
 
 
 @pytest.mark.parametrize("page_name", REQUIRED_PAGES)
