@@ -2312,7 +2312,14 @@ def fit_msd(
         "param_stderr": se_c,
     }
 
-    best_name = min(models, key=lambda name: models[name]["aicc"])
+    # Break ties (and sub-1e-9 machine-precision AICc ties such as pure ballistic
+    # MSD = v^2 * t^2 where directed D=0 and anomalous alpha=2 coincide) in favor
+    # of physically specific mechanistic models over phenomenological power laws.
+    priority = ("brownian", "directed", "confined", "anomalous")
+    min_aicc = min(float(models[name]["aicc"]) for name in priority)
+    best_name = next(
+        name for name in priority if float(models[name]["aicc"]) <= min_aicc + 1e-9
+    )
     best = models[best_name]
     return {
         "best_model": best_name,

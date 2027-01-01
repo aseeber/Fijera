@@ -230,7 +230,8 @@ class TiffVirtualStack(VirtualStack):
         final_h = int(height or p_height)
         # Flatten (physical IFD, sample) into a stable integer so cache keys
         # and slice deletion distinguish samples even after a TZC permutation.
-        self._samples_per_page = int(first_page.samplesperpixel) if p_type == GRAY16 else 1
+        first_kf = getattr(first_page, "keyframe", first_page)
+        self._samples_per_page = int(getattr(first_kf, "samplesperpixel", 1)) if p_type == GRAY16 else 1
         physical_pages = page_indices if page_indices is not None else range(n_images or total_pages)
         final_n = len(physical_pages) * self._samples_per_page
         final_type = p_type if image_type is None else int(image_type)
@@ -390,7 +391,7 @@ class TiffVirtualStack(VirtualStack):
 
             if self._samples_per_page > 1:
                 # Series may contain lightweight TiffFrames sharing the keyframe's tags.
-                raw = raw[sample] if kf.planarconfig == 2 else raw[..., sample]
+                raw = raw[sample] if getattr(kf, "planarconfig", None) == 2 else raw[..., sample]
             target_type = self.image_type_tag
             plane_arr = _coerce_page_to_plane_array(raw, target_type, self.height, self.width)
             if plane_arr.shape != (self.height, self.width):
@@ -1765,7 +1766,7 @@ def open_virtual_tiff(
         first_page = pages[int(ifds.flat[0])] if ifds is not None else pages[0]
         header = opener.read_header(tf, first_page)
         if selection is not None:
-            header.description = pages[0].description
+            header.description = getattr(pages[0], "description", None)
         width, height, image_type, palette = _infer_page_geometry_and_type(first_page)
 
         stack = TiffVirtualStack(

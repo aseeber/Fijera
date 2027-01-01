@@ -6271,9 +6271,18 @@ class ImagePlus:
                 view = arr5d[0, 0, :]
             else:
                 try:
-                    view = arr5d.view()
-                    view.shape = (nT * nZ * nC, h, w)
-                except AttributeError as exc:
+                    view = np.reshape(arr5d, (nT * nZ * nC, h, w), copy=False)
+                except TypeError:
+                    try:
+                        view = arr5d.view()
+                        view.shape = (nT * nZ * nC, h, w)
+                    except AttributeError as exc:
+                        if copy is False:
+                            raise ValueError(
+                                "Unable to create a zero-copy NumPy view of non-contiguous stack"
+                            ) from exc
+                        view = arr5d.reshape(nT * nZ * nC, h, w)
+                except ValueError as exc:
                     if copy is False:
                         raise ValueError(
                             "Unable to create a zero-copy NumPy view of non-contiguous stack"

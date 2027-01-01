@@ -1654,7 +1654,9 @@ def _validate_staged_store(
 def _is_link(path: pathlib.Path) -> bool:
     # Windows junctions can point outside the destination even on Python without is_junction().
     if os.name == "nt":
-        return bool(path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+        attrs = int(getattr(path.lstat(), "st_file_attributes", 0))
+        reparse = int(getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+        return bool(attrs & reparse)
     return path.is_symlink()
 
 

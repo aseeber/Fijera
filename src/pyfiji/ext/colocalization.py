@@ -351,8 +351,12 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
         y_off = float(np.min(y))
         x0 = x - x_off
         y0 = y - y_off
-        m_x0 = float(np.mean(x0))
-        m_y0 = float(np.mean(y0))
+        if x0.size <= 4096:
+            m_x0 = math.fsum(x0.tolist()) / x0.size
+            m_y0 = math.fsum(y0.tolist()) / y0.size
+        else:
+            m_x0 = float(np.mean(x0))
+            m_y0 = float(np.mean(y0))
         mean_x = x_off + m_x0
         mean_y = y_off + m_y0
         dx = x0 - m_x0
@@ -366,10 +370,16 @@ def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, 
         return (1.0, mean_y - mean_x, 0.0, 0.0, 0.0)
 
     # Keep normal-range dot products unscaled so exact symmetry (slope == 1.0) is preserved.
+    # For small arrays, exact-rounded math.fsum avoids BLAS SIMD summation-order asymmetry.
     if 1e-100 <= peak_x <= 1e100 and 1e-100 <= peak_y <= 1e100:
-        s_xx = float(np.dot(dx, dx))
-        s_yy = float(np.dot(dy, dy))
-        s_xy = float(np.dot(dx, dy))
+        if dx.size <= 4096:
+            s_xx = math.fsum((dx * dx).tolist())
+            s_yy = math.fsum((dy * dy).tolist())
+            s_xy = math.fsum((dx * dy).tolist())
+        else:
+            s_xx = float(np.dot(dx, dx))
+            s_yy = float(np.dot(dy, dy))
+            s_xy = float(np.dot(dx, dy))
         if s_xy == 0.0:
             return (0.0, mean_y, s_xx, s_yy, 0.0)
         diff = s_yy - s_xx

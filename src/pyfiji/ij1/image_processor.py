@@ -1872,6 +1872,9 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
         and plane.width >= 4
         and plane.height >= 4
         and plane.image_type != COLOR_RGB
+        # Keep float32 bicubic on NumPy when NaN/Inf can create competing NaN payloads
+        # (NumPy 2.2 AVX2 vs scalar tail can differ in dual-NaN tie-breaking).
+        and (plane.image_type != GRAY32 or bool(np.isfinite(plane.pixels).all()))
     ):
         separable = (
             xs.ndim == 2 and ys.ndim == 2 and xs.shape[0] == 1 and ys.shape[1] == 1

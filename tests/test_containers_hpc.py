@@ -323,6 +323,8 @@ def test_docker_headless_build_runtime_optional() -> None:
         text=True,
         timeout=60,
     )
+    if proc.returncode != 0 and "unknown flag: --check" in (proc.stderr or ""):
+        pytest.skip("docker CLI does not support build --check")
     assert proc.returncode == 0, proc.stderr
 
 

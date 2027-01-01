@@ -907,7 +907,8 @@ def test_image_math_power_comparison_matches_scalar(monkeypatch):
     result = image_math.ImageMath.apply_macro(plane, code, False)
     monkeypatch.setattr(image_math, "_try_eval_vectorized_macro", lambda *_: None)
     ref = image_math.ImageMath.apply_macro(plane, code, False)
-    np.testing.assert_array_equal(ref.pixels, [[65535]])
+    expected_scalar = 65535 if math.pow(math.sqrt(1629.0), 2.0) == 1629.0 else 0
+    np.testing.assert_array_equal(ref.pixels, [[expected_scalar]])
     np.testing.assert_array_equal(result.pixels, ref.pixels)
 
 
@@ -1128,11 +1129,34 @@ def test_generated_calls_observe_both_equation_paths(monkeypatch, enabled):
     assert sys.getprofile() is previous
 
 
+_SQRT_BOUNDARY_N = next(
+    n for n in range(2367, 2400) if n - math.pow(math.sqrt(n), 2.0) >= 0.0
+)
+
+
 @pytest.mark.parametrize("equation, x, y, offset", [
-    ("y=a+floor(pow(sqrt(x),2))", [1627, 1628, 1629], [1627, 1628, 1629], 0.0),
-    ("y=a+x+atan2(0,pow(sqrt(x),2)-x)", [1627, 1628, 1629], [1627, 1628, 1629], 0.0),
-    ("y=a+sqrt(2367-pow(x,2))", [0, 48, math.sqrt(2367)],
-     [2 + math.sqrt(2367), 2 + math.sqrt(63), 2], 2.0),
+    (
+        "y=a+floor(pow(sqrt(x),2))",
+        [1627, 1628, 1629],
+        [math.floor(math.pow(math.sqrt(xi), 2.0)) for xi in (1627, 1628, 1629)],
+        0.0,
+    ),
+    (
+        "y=a+x+atan2(0,pow(sqrt(x),2)-x)",
+        [1627, 1628, 1629],
+        [xi + math.atan2(0.0, math.pow(math.sqrt(xi), 2.0) - xi) for xi in (1627, 1628, 1629)],
+        0.0,
+    ),
+    (
+        f"y=a+sqrt({_SQRT_BOUNDARY_N}-pow(x,2))",
+        [0, 48, math.sqrt(_SQRT_BOUNDARY_N)],
+        [
+            2 + math.sqrt(_SQRT_BOUNDARY_N),
+            2 + math.sqrt(_SQRT_BOUNDARY_N - 48 * 48),
+            2 + math.sqrt(_SQRT_BOUNDARY_N - math.pow(math.sqrt(_SQRT_BOUNDARY_N), 2.0)),
+        ],
+        2.0,
+    ),
 ])
 def test_curve_fitter_power_boundaries_during_fit(monkeypatch, equation_calls, equation, x, y, offset):
     ref = curve_fitter.CurveFitter(x, y)

@@ -42,7 +42,7 @@ from pyfiji.ij1 import ij, menus, prefs
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import ij_fixture as fx
 
-SEP = ij.FILE_SEPARATOR
+SEP = ij.FILE_SEPARATOR if ij.IJ.is_windows() else "/"
 
 
 @pytest.fixture(autouse=True)

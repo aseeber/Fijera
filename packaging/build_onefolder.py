@@ -290,7 +290,7 @@ def write_lgpl_source_manifest(bundle_dir: pathlib.Path) -> pathlib.Path:
     text = source_manifest_text(
         importlib.metadata.version("PySide6-Essentials"),
         importlib.metadata.version("shiboken6"),
-        QtCore.__version__,
+        str(getattr(QtCore, "__version__", "")),
     )
     path = directory / _SOURCE_MANIFEST
     path.write_text(text, encoding="utf-8", newline="\n")
