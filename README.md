@@ -85,14 +85,17 @@ codec diagnostics. Use `--strict` with `--doctor` and `--batch` in automation so
 fijera --info
 ```
 
-The optional `fijera-accel 0.2.0` wheel exports `API_VERSION = 2` and
-`CAPABILITIES` for its Layer-A native kernels. Fijera automatically uses compatible
-kernels from legacy `0.1.0` and falls back when a kernel is unavailable. Set
-`FIJERA_NO_ACCEL=1` to disable the `fijera-accel` C11 kernels. SciPy fast paths,
-including `scipy.ndimage` median filtering and Layer-B operations, still run when
-SciPy is installed and the operation supports them. The macro interpreter automatically
-uses its Macro JIT for eligible code. Set `FIJERA_NO_MACRO_JIT=1` to use the interpreter path. Run
-`fijera --info --json` to see the `"acceleration"` diagnostics.
+### Optional Native Accelerator (`fijera-accel`)
+
+Core `fijera` is intentionally 100% pure Python (`py3-none-any`), so `pip install fijera` works on every OS, architecture, and future Python version with no C compiler required.
+
+However, several core ImageJ 1.54p algorithms are inherently **sequential** — each pixel depends on neighbors just updated in scan order (watershed / `MaximumFinder`, flood fill, Euclidean Distance Map, binary thinning/skeletonization, sliding-paraboloid background subtraction, rank filters, FHT, bicubic resampling, convolution, ordered histograms, and JPEG scan encoding). NumPy cannot vectorize those sequential passes without changing pixel order or results, while pure Python loops are much slower than Java's JIT.
+
+Installing the optional companion package **`pip install fijera-accel`** solves this cleanly:
+
+- **Native speed with 0-ULP ImageJ 1.54p fidelity:** implements **22 sequential Layer-A kernels across 13 modules** in standard **C11** (the portable 2011 ISO C standard — plain C with zero external C/C++ libraries), compiled with strict IEEE-754 flags (`/fp:precise`, `-ffp-contract=off -fno-fast-math`) and tested byte-for-byte against pure Python in CI.
+- **Zero NumPy C-API dependency & GIL-free loops:** reads arrays through Python's PEP 3118 buffer protocol (so NumPy upgrades never break installed wheels) and releases the GIL around compute loops.
+- **Automatic fallback & parity toggles:** prebuilt wheels ship on PyPI for Python 3.10–3.13 (Windows x64, macOS arm64, manylinux x86_64); elsewhere it compiles from sdist or Fijera silently falls back to pure Python. Set `FIJERA_NO_ACCEL=1` to disable C11 kernels (`fijera-accel 0.2.0`, `API_VERSION = 2`), or `FIJERA_NO_MACRO_JIT=1` to disable the independent built-in Macro JIT. SciPy fast paths still run when SciPy is installed. Inspect active backends with `fijera --info --json` under `"acceleration"`.
 
 Save a macro as `macro.ijm` or point the command at an existing macro of your own.
 

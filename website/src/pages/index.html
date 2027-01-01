@@ -61,6 +61,15 @@
       <p>Requires Python 3.10 or newer. Base install (<code>pip install fijera</code>) has no Qt dependency and includes OME-Zarr (v0.4/v0.5), <code>.lsm</code>, <code>.svs</code>, and <code>.qptiff</code> readers plus the transparent Macro JIT. Add extras below for the desktop GUI, vendor formats (with Leica <code>.lif</code> as a separate GPLv3 opt-in), LZW codecs, the optional <code>fijera-accel</code> C11 wheel, or the scientific Python stack.</p>
     </div>
     {{INSTALL_TABS}}
+    <div class="callout mt-lg" id="fijera-accel">
+      <h3>Why install <code>fijera-accel</code>?</h3>
+      <p class="small">
+        Core <code>fijera</code> is intentionally 100% pure Python (<code>py3-none-any</code>) so it installs on any OS or future Python release without a compiler. However, many ImageJ 1.54p algorithms are inherently <strong>sequential</strong> (each pixel depends on neighbors just updated in scan order: watershed/<code>MaximumFinder</code>, flood fill, EDM, skeletonization, rolling-ball background subtraction, rank filters, FHT, bicubic resample, convolution, ordered histograms, and JPEG scan encode). NumPy cannot vectorize them without altering pixel order, while Python loops are much slower than Java's JIT.
+      </p>
+      <p class="small">
+        Adding <code>pip install fijera-accel</code> drops in <strong>22 standard C11 kernels</strong> (plain ISO C, zero external C libraries, zero NumPy C-API dependency via PEP 3118 buffers, GIL-free loops) compiled with strict IEEE-754 0-ULP flags so you get native C speed with byte-identical ImageJ 1.54p results and automatic pure-Python fallback. Prebuilt wheels are on PyPI for Python 3.10&ndash;3.13 on Windows x64, macOS arm64, and Linux x86_64.
+      </p>
+    </div>
   </div>
 </section>
 
