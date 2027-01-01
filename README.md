@@ -7,13 +7,13 @@
 
 [![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/aseeber/Fijera/blob/main/LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://github.com/aseeber/Fijera/blob/main/pyproject.toml)
 
-**ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
+**ImageJ, rewritten in Python.** **Fijera** is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
 ![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](https://raw.githubusercontent.com/aseeber/Fijera/main/docs/images/toolbar-fiji-vs-fijera.png)
 
 <sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](https://github.com/aseeber/Fijera/blob/main/docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.7.0 release candidate).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `247` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](https://github.com/aseeber/Fijera/blob/main/docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.)
+> **Status: alpha (v0.7.0 release candidate).** Fijera implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 42-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`, `247` exports). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](https://github.com/aseeber/Fijera/blob/main/docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported compatibility aliases.)
 
 ## Why Fijera?
 
@@ -365,7 +365,7 @@ To run CI's whole fast tier — the fast test files listed in [`.github/workflow
 
 ## How Fijera Is Built
 
-Fijera (formerly PyFiji) is written largely with AI coding agents, and says so:
+Fijera is written largely with AI coding agents, and says so:
 
 - **Tools and models.** Gemini models through Google Antigravity / Gemini CLI and OpenAI Codex under human direction and review.
 - **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Standing instructions and verification gates live in [`GEMINI.md`](https://github.com/aseeber/Fijera/blob/main/GEMINI.md), [`docs/agents/`](https://github.com/aseeber/Fijera/blob/main/docs/agents/), and [`scripts/`](https://github.com/aseeber/Fijera/blob/main/scripts/).
