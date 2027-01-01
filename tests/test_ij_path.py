@@ -410,8 +410,7 @@ def test_the_luts_arm_is_built_now_and_answers_off_the_shared_directory(tmp_path
     _install(tmp_path)
     prefs.set_home_dir(str(tmp_path))
     menus.setup_plugins_and_macros_paths()
-    assert ij.get_directory("luts") == str(tmp_path) + ij.FILE_SEPARATOR + "luts" \
-        + ij.FILE_SEPARATOR
+    assert ij.get_directory("luts") == str(tmp_path) + SEP + "luts" + SEP
     # Built on the shared notion, not on a second one: moving `prefs.imagej_dir` moves
     # this. Equality against the literal above alone cannot tell those apart, which is
     # the argument `test_the_facade_really_delegates_rather_than_recomputing` makes for
