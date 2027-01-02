@@ -7,8 +7,9 @@ Before writing code, please read the architecture, cleanroom licensing rules, an
 ## How Contributions Land
 
 - **Open an issue first** for anything bigger than a small fix, so the approach is agreed before you spend time on it. Usage questions belong on the [image.sc forum](https://forum.image.sc/); see [`SUPPORT.md`](SUPPORT.md).
-- **Pull requests from outside are reviewed by the maintainer, by hand.** Most of Fijera is written by AI agents working through `ready-for-agent` tickets (see the README's *How Fijera Is Built*). That loop never picks up outside pull requests.
-- **Expect to rebase.** Agent work lands often, and some documents carry counts that each change updates, so your branch may need a rebase before it merges. The maintainer will help.
+- **External pull requests are welcome and reviewed by the maintainer, by hand.** Most internal work is carried out by AI agents on `ready-for-agent` tickets (see the README's *How Fijera Is Built*); that automated loop never runs unreviewed code from external pull requests. For the full pull request lifecycle, `PR Hygiene` and `CI Gate` checks, fork CI approval policy, branch rulesets, and optional advisory review contract, see [`docs/pr-workflow.md`](docs/pr-workflow.md).
+- **Do not edit pinned census or size counts in external pull requests.** Files such as `tools/port_barrier.py`, `tools/silent_arms.py`, `tools/samples_survey.py`, and aggregate counts in maintainer runbooks move frequently as batches land. Leave those counts untouched; the maintainer reconciles pins when merging or porting your PR into a batch close so your branch avoids needless merge conflicts.
+- **Expect occasional rebases or batch-port landings.** Because agent batches land often, your PR may merge directly after review and CI checks, or be ported into a batch branch with full commit attribution (see *Batch-Porting Attribution* below).
 - **Which issues are yours to pick up?** Look for `good first issue` and `help wanted`. Issues labelled `ready-for-agent`, `wayfinder:task` or `wayfinder:row` are worked by the agent loop, so ask before starting one. The pinned *Start here* issue explains every label.
 - Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -23,6 +24,7 @@ You may use AI tools. The same rules apply to every line however it was written:
 ### Authorship, AI Provenance & Copyright
 
 - The `Co-Authored-By:` and `Assisted-by:` commit trailers are Fijera's transparent audit trail of AI model assistance alongside human commits: every assisted commit names the model that helped.
+- **Batch-porting attribution (`Co-authored-by:`):** When an external pull request, patch, or reviewed suggestion lands on `main` through a maintainer port or batch branch rather than a direct merge of the PR head, the maintainer preserves credit by adding a `Co-authored-by: Name <email>` trailer on the landing commit (separated from the body by one blank line, with no blank lines inside the trailer block, verified via `git log -1 --format='%(trailers:key=Co-authored-by,unfold=true)'`) and posting a closing comment on the pull request linking the published commit SHA.
 - Human maintainers and human contributors direct the architecture (recorded in [`docs/adr/`](docs/adr/)), review and verify every change against measured references, and license the copyrightable expression in this repository under the MIT + NO CLAUDE License (`MITNC-1.0`, [`LICENSE`](LICENSE)), aligned with the authorship recorded in [`CITATION.cff`](CITATION.cff).
 - By submitting a pull request, outside human contributors confirm they have the right to license their contribution under this repository's MIT + NO CLAUDE License (`MITNC-1.0`, [`LICENSE`](LICENSE)).
 
@@ -108,7 +110,7 @@ Because much of Fijera is authored with AI coding assistants, Layer B (`pyfiji.e
 
 ## 3. Provenance Docstring Convention
 
-Every `.py` module under `src/pyfiji/` opens its module docstring on **line 1** with a recognised provenance keyword followed by an em dash (` — `):
+Every `.py` module under `src/pyfiji/`, `src/fijera/`, and `src/ij/` opens its module docstring on **line 1** with a recognised provenance keyword followed by an em dash (` — `), verified automatically on pull requests by `tools/pr_hygiene.py` (only the two package front-matter modules `src/pyfiji/__init__.py` and `src/pyfiji/__main__.py` are exempt):
 
 - `TRANSCRIPTION — ...` — Layer-A module transcribing ImageJ 1.54p Java source.
 - `NOT A TRANSCRIPTION — ...` — Layer-B modules (`pyfiji.ext.*`, `pyfiji.api`), OS/JDK targets, or Python-native helpers not derived from ImageJ 1.x source.

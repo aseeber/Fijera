@@ -86,6 +86,7 @@ nav:
       - Python Support: python-support.md
       - Unbuilt Inventory: unbuilt-inventory.md
       - Benchmark Contracts: bench-contracts.md
+      - PR & Review Workflow: pr-workflow.md
   - Releases:
       - v0.7.0: releases/v0.7.0.md
       - v0.6.0: releases/v0.6.0.md
