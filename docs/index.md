@@ -33,6 +33,7 @@ Alongside the Layer-A ImageJ 1.54p transcription (`fijera.ij1` / `pyfiji.ij1` an
 | [Validation](validation.md) | Evidence archive, ImageJ 1.54p conformance results, and analytical Layer-B verification |
 | [Benchmark Contracts](bench-contracts.md) | Normative v1.0 metric, manifest, and result-report contracts implemented in `fijera.bench_core` |
 | [Unbuilt Inventory](unbuilt-inventory.md) | Honest list of deliberate non-goals and remaining `NotTranscribed` surfaces |
+| [PR & Review Workflow](pr-workflow.md) | Pull request lifecycle, required `CI Gate` & `PR Hygiene` checks, branch rulesets, and advisory AI review contract |
 
 ## Validation
 

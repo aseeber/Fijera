@@ -7,6 +7,8 @@ protection.
 """
 from __future__ import annotations
 
+import ast
+import importlib.util
 import json
 import pathlib
 import re
@@ -901,3 +903,322 @@ def test_governance_template_verify_skill_and_docs_are_lf_and_consistent() -> No
     assert "(private)" not in tracker
     assert "(public)" in tracker
     assert "**PRs as a request surface: yes.**" in tracker
+
+
+def _extract_pr_hygiene_categories() -> set[str]:
+    """Extract every `Finding("<category>", ...)` literal category from `tools/pr_hygiene.py`."""
+    tree = ast.parse(PR_HYGIENE_PATH.read_text(encoding="utf-8"))
+    return {
+        node.args[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "Finding"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+    }
+
+
+def _extract_ci_job_names() -> dict[str, str]:
+    """Extract `{job_id: normalized_display_name}` from `.github/workflows/ci.yml`."""
+    ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
+    _, jobs_section = ci_text.split("\njobs:\n", 1)
+    jobs: dict[str, str] = {}
+    current_job: str | None = None
+    has_explicit_name = False
+    for raw_line in jobs_section.splitlines():
+        if raw_line and not raw_line.startswith((" ", "#")):
+            break
+        job_match = re.match(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", raw_line)
+        if job_match:
+            current_job = job_match.group(1)
+            jobs[current_job] = current_job
+            has_explicit_name = False
+            continue
+        if current_job is not None and not has_explicit_name:
+            name_match = re.match(r"^    name:\s*(.+?)\s*$", raw_line)
+            if name_match:
+                raw_val = name_match.group(1).strip()
+                if len(raw_val) >= 2 and raw_val[0] == raw_val[-1] and raw_val[0] in ("'", '"'):
+                    display = raw_val[1:-1]
+                else:
+                    display = re.split(r"\s+#", raw_val, maxsplit=1)[0].strip()
+                display = display.replace("${{ matrix.os }}", "<os>")
+                display = display.replace("${{ matrix.python-version }}", "<ver>")
+                display = display.replace("${{ matrix.python }}", "<ver>")
+                jobs[current_job] = display
+                has_explicit_name = True
+    return jobs
+
+
+def _extract_ci_ruff_version() -> str:
+    """Extract the pinned Ruff version from `.github/workflows/ci.yml`."""
+    ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
+    lint_blk = ci_text.split("\n  lint:\n", 1)[1].split("\n  pr-hygiene:\n", 1)[0]
+    match = re.search(r'^\s*version:\s*["\']?([0-9]+\.[0-9]+\.[0-9]+)["\']?\s*$', lint_blk, re.M)
+    assert match is not None, "could not find pinned Ruff version in ci.yml lint job"
+    return match.group(1)
+
+
+def _extract_mkdocs_nav_pages(mkdocs_text: str) -> set[str]:
+    """Return uncommented markdown page targets listed under `nav:` in `mkdocs.yml`."""
+    _, nav_section = mkdocs_text.split("\nnav:\n", 1)
+    pages: set[str] = set()
+    for raw_line in nav_section.splitlines():
+        if raw_line and not raw_line.startswith((" ", "#")):
+            break
+        stripped = raw_line.split("#", 1)[0].rstrip()
+        match = re.search(r":\s+([A-Za-z0-9_./-]+\.md)\s*$", stripped)
+        if match:
+            pages.add(match.group(1))
+    return pages
+
+
+def test_pr_workflow_and_ops_docs_are_lf_wired_and_clean() -> None:
+    """`docs/pr-workflow.md` and `docs/agents/pr-review-ops.md` use LF, resolve all links, and enforce OpSec."""
+    public_doc = REPO / "docs" / "pr-workflow.md"
+    ops_doc = REPO / "docs" / "agents" / "pr-review-ops.md"
+    mkdocs_yml = REPO / "mkdocs.yml"
+    docs_index = REPO / "docs" / "index.md"
+    handover_doc = REPO / "docs" / "agents" / "handover.md"
+
+    for path in (public_doc, ops_doc, mkdocs_yml, docs_index, handover_doc):
+        assert path.is_file(), f"missing {path}"
+        raw = path.read_bytes()
+        assert b"\r\n" not in raw, f"{path.relative_to(REPO).as_posix()} must use LF line endings"
+
+    public_text = public_doc.read_text(encoding="utf-8")
+    ops_text = ops_doc.read_text(encoding="utf-8")
+    handover_text = handover_doc.read_text(encoding="utf-8")
+    mkdocs_text = mkdocs_yml.read_text(encoding="utf-8")
+
+    # Public PR workflow guide & maintainer runbook are wired into MkDocs nav (uncommented),
+    # docs/index, CONTRIBUTING, and handover.
+    assert "pr-workflow.md" in _extract_mkdocs_nav_pages(mkdocs_text)
+    assert "(pr-workflow.md)" in docs_index.read_text(encoding="utf-8")
+    assert "docs/pr-workflow.md" in CONTRIBUTING.read_text(encoding="utf-8")
+    assert "docs/pr-workflow.md" in handover_text
+    assert "docs/agents/pr-review-ops.md" in handover_text
+
+    # Dynamically verify thresholds, pinned zizmor/ruff versions, override label, all PR Hygiene
+    # categories, and every job ID + display name from `.github/workflows/ci.yml`.
+    categories = _extract_pr_hygiene_categories()
+    assert len(categories) >= 14, f"expected >= 14 Finding categories, got {sorted(categories)}"
+    for cat in sorted(categories):
+        assert f"`{cat}`" in public_text, f"docs/pr-workflow.md missing category `{cat}`"
+
+    ci_jobs = _extract_ci_job_names()
+    assert {"lint", "pr-hygiene", "test", "formats-zarr", "packaging", "native-accel", "ci-gate"} <= set(ci_jobs)
+    for job_id, display_name in ci_jobs.items():
+        assert f"`{job_id}`" in public_text, f"docs/pr-workflow.md missing CI job ID `{job_id}`"
+        assert f"`{display_name}`" in public_text, (
+            f"docs/pr-workflow.md missing CI job display name `{display_name}`"
+        )
+
+    ruff_version = _extract_ci_ruff_version()
+    assert ph.MAX_FILE_BYTES % 1024 == 0
+    assert ph.MAX_PR_ADDED_BYTES % (1024 * 1024) == 0
+    dynamic_tokens = (
+        f"{ph.MAX_FILE_BYTES // 1024} KiB",
+        f"{ph.MAX_PR_ADDED_BYTES // (1024 * 1024)} MiB",
+        f"zizmor=={ph.ZIZMOR_VERSION}",
+        f"`{ruff_version}`",
+        ph.TEST_REFACTOR_LABEL,
+        "31026794",
+        "15368",
+        "fijera/agy-review",
+        "fijera-agy-reviewer",
+        "all_external_contributors",
+    )
+    for token in dynamic_tokens:
+        assert token in public_text, f"docs/pr-workflow.md missing {token!r}"
+
+    # MITNC-1.0 is source-available, not OSI open source (matches README.md / CONTRIBUTING.md).
+    assert not re.search(r"\bopen[- ]source\b", public_text, re.IGNORECASE)
+
+    # Every relative link AND every GitHub `blob/main/<path>` link resolves to a real, non-forbidden file.
+    docs_resolved = (REPO / "docs").resolve()
+    repo_resolved = REPO.resolve()
+    gh_blob_prefix = "https://github.com/aseeber/Fijera/blob/main/"
+    public_gh_blob_count = 0
+    for doc_path, text, confine_root in (
+        (public_doc, public_text, docs_resolved),
+        (ops_doc, ops_text, repo_resolved),
+    ):
+        for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+            raw_target = match.group(1).strip()
+            target = raw_target.split("#", 1)[0].split("?", 1)[0].strip()
+            if not target or target.startswith("mailto:"):
+                continue
+            if target.startswith(gh_blob_prefix):
+                rel_repo = target[len(gh_blob_prefix) :]
+                assert rel_repo, f"empty GitHub blob target in {doc_path.name}"
+                resolved = (REPO / rel_repo).resolve()
+                assert resolved.is_relative_to(repo_resolved), (
+                    f"{doc_path.relative_to(REPO).as_posix()} GitHub blob link escapes repo: {raw_target!r}"
+                )
+                assert resolved.is_file(), (
+                    f"{doc_path.relative_to(REPO).as_posix()} dead/non-file GitHub blob link: {raw_target!r}"
+                )
+                probe = ph.ChangedFile(
+                    status="A",
+                    old_path=None,
+                    new_path=rel_repo,
+                    old_mode="000000",
+                    new_mode="100644",
+                    old_oid="0" * 40,
+                    new_oid="1" * 40,
+                )
+                assert ph.check_forbidden_files([probe]) == [], (
+                    f"{doc_path.relative_to(REPO).as_posix()} GitHub blob link targets local/forbidden path: {raw_target!r}"
+                )
+                if doc_path == public_doc:
+                    public_gh_blob_count += 1
+                continue
+            if "://" in target:
+                continue
+            resolved = (doc_path.parent / target).resolve()
+            assert resolved.is_relative_to(confine_root), (
+                f"{doc_path.relative_to(REPO).as_posix()} relative link escapes root: {target!r}"
+            )
+            assert resolved.is_file(), (
+                f"{doc_path.relative_to(REPO).as_posix()} broken relative link: {target!r} -> {resolved}"
+            )
+    assert public_gh_blob_count >= 10, (
+        f"expected >= 10 GitHub blob/main links in docs/pr-workflow.md, found {public_gh_blob_count}"
+    )
+
+    # Maintainer ops runbook enforces durable public-repo OpSec & high-level policy
+    # (without pinning transient rollout tokens so §1 can be retired cleanly post-merge).
+    for token in (
+        "publicly readable on GitHub",
+        "references/fijera-isolation-runbook.md",
+        "OS-level isolation",
+        "sandbox canary",
+        "fail-closed",
+        "dry-run",
+        "--post",
+        "quarantine",
+        ph.TEST_REFACTOR_LABEL,
+        "formats-zarr",
+        "lint",
+        "Docs",
+        "mkdocs.yml",
+    ):
+        assert token.lower() in ops_text.lower(), f"docs/agents/pr-review-ops.md missing {token!r}"
+
+    # Structural OpSec checks: prevent safety-gate bypass flags, local secret/fleet dot-dirs,
+    # workstation drive paths, local CLI binary/version details, or model-routing thresholds
+    # from entering either tracked public doc (without embedding private internals in this test).
+    forbidden_ops_patterns: tuple[tuple[str, re.Pattern[str]], ...] = (
+        ("safety_bypass_flag", re.compile(r"--(?:skip|bypass|disable|acknowledge)-[a-z0-9-]+", re.IGNORECASE)),
+        (
+            "local_secret_or_fleet_dotdir",
+            re.compile(r"(?:^|[\s`'\"/\\])\.(?:[a-z0-9_-]*secrets|[a-z0-9_-]*fleet-homes|[a-z0-9_-]*agy-reviewer)\b", re.IGNORECASE),
+        ),
+        ("local_cli_binary", re.compile(r"\bagy\.exe\b", re.IGNORECASE)),
+        ("windows_drive_path", re.compile(r"[A-Za-z]:\\")),
+        (
+            "model_slug_or_line_routing",
+            re.compile(r"\bgemini-[a-z0-9-]+|(?:>=|<=|[<>])\s*\d+\s*(?:changed\s+|diff\s+)?lines?\b", re.IGNORECASE),
+        ),
+    )
+    for label, pattern in forbidden_ops_patterns:
+        assert pattern.search(public_text) is None, (
+            f"docs/pr-workflow.md matched forbidden OpSec pattern {label!r}"
+        )
+        assert pattern.search(ops_text) is None, (
+            f"docs/agents/pr-review-ops.md matched forbidden OpSec pattern {label!r}"
+        )
+
+    # Both docs stay clean under pr_hygiene secret/redaction and diff-sabotage scanners.
+    for rel, text in (
+        ("docs/pr-workflow.md", public_text),
+        ("docs/agents/pr-review-ops.md", ops_text),
+    ):
+        parsed = ph.parse_unified_diff(_make_diff(rel, added=text.splitlines()))
+        assert ph.check_secrets_and_redaction(parsed) == []
+        assert ph.check_diff_sabotage(parsed) == []
+
+
+def test_pr_workflow_markdown_is_valid_for_plain_fenced_code() -> None:
+    """`docs/pr-workflow.md` satisfies plain Python-Markdown `fenced_code` & 4-space list rules."""
+    public_doc = REPO / "docs" / "pr-workflow.md"
+    ops_doc = REPO / "docs" / "agents" / "pr-review-ops.md"
+
+    for doc_path in (public_doc, ops_doc):
+        lines = doc_path.read_text(encoding="utf-8").splitlines()
+        open_fence_marker: str | None = None
+        fence_count = 0
+        for idx, line in enumerate(lines, start=1):
+            if open_fence_marker is not None:
+                if line.strip() == open_fence_marker and line.startswith(open_fence_marker):
+                    fence_count += 1
+                    if idx < len(lines) and lines[idx].strip() != "":
+                        raise AssertionError(
+                            f"{doc_path.relative_to(REPO).as_posix()}:{idx} closing code fence needs following blank line"
+                        )
+                    open_fence_marker = None
+                continue
+
+            # Plain Python-Markdown `fenced_code` requires column-0 triple-backtick or tilde fences.
+            if re.match(r"^[ \t]+(?:```|~~~)", line):
+                raise AssertionError(
+                    f"{doc_path.relative_to(REPO).as_posix()}:{idx} has indented code fence: {line!r}"
+                )
+            open_match = re.match(r"^(```|~~~)", line)
+            if open_match:
+                fence_count += 1
+                if idx > 1 and lines[idx - 2].strip() != "":
+                    raise AssertionError(
+                        f"{doc_path.relative_to(REPO).as_posix()}:{idx} opening code fence needs preceding blank line"
+                    )
+                open_fence_marker = open_match.group(1)
+                continue
+
+            # Nested lists under Python-Markdown require 4-space indentation (not 2 or 3 spaces).
+            nested = re.match(r"^( +)(?:[-*]|\d+\.)\s+", line)
+            if nested:
+                indent = len(nested.group(1))
+                assert indent % 4 == 0, (
+                    f"{doc_path.relative_to(REPO).as_posix()}:{idx} nested list uses {indent}-space indent "
+                    f"(Python-Markdown requires multiples of 4): {line!r}"
+                )
+
+            # A top-level bullet list must be separated from a preceding paragraph by a blank line.
+            if re.match(r"^[-*]\s+", line) and idx > 1:
+                prev = lines[idx - 2]
+                if prev.strip() and not re.match(r"^\s*(?:[-*]|\d+\.)\s+", prev):
+                    raise AssertionError(
+                        f"{doc_path.relative_to(REPO).as_posix()}:{idx} bullet list needs preceding blank line after {prev!r}"
+                    )
+
+        assert open_fence_marker is None and fence_count % 2 == 0, (
+            f"{doc_path.relative_to(REPO).as_posix()} has unbalanced code fences ({fence_count})"
+        )
+
+    # When `markdown` is installed locally, verify actual Python-Markdown HTML rendering too.
+    if importlib.util.find_spec("markdown") is not None:
+        import markdown  # type: ignore[import-not-found]
+
+        html = markdown.markdown(
+            public_doc.read_text(encoding="utf-8"),
+            extensions=["admonition", "tables", "fenced_code", "toc"],
+        )
+        assert "```" not in html, "raw triple backticks leaked into rendered HTML"
+        assert "~~~" not in html, "raw tilde fences leaked into rendered HTML"
+        assert html.count("<pre><code") >= 2, "expected rendered fenced code blocks in HTML"
+        assert html.count("<table>") >= 5, "expected all 5 Markdown tables rendered in HTML"
+        nested_ul_blocks = re.findall(r"<li>(?:(?!</li).)*?<ul>", html, re.S)
+        assert len(nested_ul_blocks) >= 6, (
+            f"expected >= 6 nested <ul> blocks inside <li> in rendered HTML, found {len(nested_ul_blocks)}"
+        )
+        html_no_pre = re.sub(r"<pre>.*?</pre>", "", html, flags=re.S)
+        assert "| --- |" not in html_no_pre, "raw Markdown table separator leaked into HTML"
+        for block_text in re.findall(r"<(?:p|li)>(.*?)</(?:p|li)>", html_no_pre, flags=re.S):
+            plain = re.sub(r"<[^>]+>", "", block_text)
+            assert not re.search(r"(?:^|\n)[ \t]*[-*]\s+\S", plain), (
+                f"unparsed Markdown bullet leaked into rendered HTML: {plain[:120]!r}"
+            )
+
