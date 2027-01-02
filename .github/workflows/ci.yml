@@ -43,6 +43,54 @@ jobs:
         run: |
           python -m mypy --config-file pyproject.toml
 
+  pr-hygiene:
+    name: PR Hygiene
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR merge commit with base parent
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned zizmor
+        run: |
+          python -m pip install --no-cache-dir "zizmor==1.26.1"
+
+      - name: Run base-SHA PR hygiene checks
+        shell: bash
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          if ! git rev-parse --verify --quiet HEAD^1 >/dev/null; then
+            echo "::error::Expected pull_request merge commit with HEAD^1 parent (fetch-depth: 2)."
+            exit 1
+          fi
+          base_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pr_hygiene_base.XXXXXX")"
+          trap 'rm -rf "${base_dir}"' EXIT
+          base_tool="${base_dir}/pr_hygiene.py"
+          if git cat-file -e HEAD^1:tools/pr_hygiene.py 2>/dev/null; then
+            git show HEAD^1:tools/pr_hygiene.py > "${base_tool}"
+          else
+            echo "::notice::tools/pr_hygiene.py not yet on base branch; running PR copy for bootstrap."
+            cp tools/pr_hygiene.py "${base_tool}"
+          fi
+          python -I "${base_tool}" \
+            --repo-root "${GITHUB_WORKSPACE}" \
+            --base HEAD^1 \
+            --head HEAD \
+            --zizmor required \
+            --labels="${PR_LABELS}"
+
   test:
     name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
@@ -538,7 +586,8 @@ jobs:
             tests/test_wave4b_basic_and_smlm3d.py \
             tests/test_wave4c_examples_and_guides.py \
             tests/test_wave4d_vertical_scale_bar.py \
-            tests/test_mixed_unit_calibration.py
+            tests/test_mixed_unit_calibration.py \
+            tests/test_pr_hygiene.py
 
       # Select the committed reference tables explicitly. Other tests in these
       # modules inspect a local Fiji jar or Java sources under build/ij1src.
@@ -785,3 +834,58 @@ jobs:
           "${VPY}" -m pip install dist/fijera/fijera-*.whl dist/accel/fijera_accel-*.whl "pytest>=7"
           "${VPY}" -I -c "import fijera_accel; assert fijera_accel.HAS_NATIVE and fijera_accel.API_VERSION >= 2"
           "${VPY}" -m pytest -q -p no:cacheprovider tests/test_fijera_accel.py
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && always() }}
+    needs:
+      - lint
+      - pr-hygiene
+      - test
+      - formats-zarr
+      - packaging
+      - native-accel
+    permissions:
+      contents: read
+    steps:
+      - name: Verify all required CI jobs succeeded
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          PR_HYGIENE_RESULT: ${{ needs.pr-hygiene.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          FORMATS_ZARR_RESULT: ${{ needs.formats-zarr.result }}
+          PACKAGING_RESULT: ${{ needs.packaging.result }}
+          NATIVE_ACCEL_RESULT: ${{ needs.native-accel.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          for pair in \
+            "lint:${LINT_RESULT}" \
+            "test:${TEST_RESULT}" \
+            "formats-zarr:${FORMATS_ZARR_RESULT}" \
+            "packaging:${PACKAGING_RESULT}" \
+            "native-accel:${NATIVE_ACCEL_RESULT}"; do
+            job="${pair%%:*}"
+            res="${pair#*:}"
+            echo "${job}: ${res}"
+            if [ "${res}" != "success" ]; then
+              echo "::error::Required CI job '${job}' did not succeed (result=${res})."
+              fail=1
+            fi
+          done
+          echo "pr-hygiene: ${PR_HYGIENE_RESULT} (event=${EVENT_NAME})"
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            if [ "${PR_HYGIENE_RESULT}" != "success" ]; then
+              echo "::error::PR Hygiene job must succeed on pull_request (result=${PR_HYGIENE_RESULT})."
+              fail=1
+            fi
+          else
+            if [ "${PR_HYGIENE_RESULT}" != "skipped" ] && [ "${PR_HYGIENE_RESULT}" != "success" ]; then
+              echo "::error::Unexpected pr-hygiene result on ${EVENT_NAME}: ${PR_HYGIENE_RESULT}."
+              fail=1
+            fi
+          fi
+          exit "${fail}"

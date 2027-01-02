@@ -30,6 +30,7 @@ EXPECTED_SDIST_EXCLUDES = {
     "/scripts",
     "/website",
     "/tests/test_website_staging.py",
+    "/.agents",
     "/.codex",
     "/AGENTS.md",
     "/hel1.tif",
@@ -93,7 +94,8 @@ def test_sdist_verifier_rejects_excluded_archive_members(tmp_path: pathlib.Path)
         "build/ij1src/ij.jar", "packages/fijera-accel/pyproject.toml",
         "paper/paper.md", "prototypes/spike.py", "scripts/exec/py",
         "docs/agents/handover.md", "website/index.html",
-        ".scratch/run.txt", ".codex/config.toml", "AGENTS.md", "hel1.tif",
+        ".scratch/run.txt", ".codex/config.toml", ".agents/skills/verify/SKILL.md",
+        "AGENTS.md", "hel1.tif",
         "plugins/smFRETAnalyzer-2.0.jar", "tests/test_website_staging.py",
     ]
     sdist = tmp_path / "fijera-test.tar.gz"

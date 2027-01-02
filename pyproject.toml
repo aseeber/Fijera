@@ -197,6 +197,7 @@ exclude = [
     "/scripts",
     "/website",
     "/tests/test_website_staging.py",
+    "/.agents",
     "/.codex",
     "/AGENTS.md",
     "/hel1.tif",

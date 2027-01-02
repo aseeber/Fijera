@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and PRDs for this repo live as GitHub issues on [`aseeber/Fijera`](https://github.com/aseeber/Fijera) (private). Use the `gh` CLI for all operations.
+Issues and PRDs for this repo live as GitHub issues on [`aseeber/Fijera`](https://github.com/aseeber/Fijera) (public). Use the `gh` CLI for all operations.
 
 ## Conventions
 
@@ -15,7 +15,7 @@ Infer the repo from `git remote -v` — `gh` does this automatically when run in
 
 ## Pull requests as a triage surface
 
-**PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
+**PRs as a request surface: yes.** _(External PRs are welcome and triaged/reviewed by the maintainer; automated `ready-for-agent` worker loops never auto-execute untrusted external PRs.)_
 
 When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
 

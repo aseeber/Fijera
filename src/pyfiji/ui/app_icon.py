@@ -1,4 +1,4 @@
-"""Program icon builder rendering Fijera's geometric logo (`docs/images/logo.svg`) with QPainter.
+"""NOT A TRANSCRIPTION — program icon builder rendering Fijera's geometric logo (`docs/images/logo.svg`) with QPainter.
 
 Uses only `PySide6.QtGui` (`QPainter`, `QPixmap`, `QIcon`) so the desktop application
 keeps its ADR 0004 `PySide6-Essentials`-only dependency footprint without requiring
