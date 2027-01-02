@@ -26,13 +26,14 @@ def test_format_citation_bibtex_from_repo_cff() -> None:
     parsed = reproducibility._parse_citation_cff() or {}
     author = parsed["authors"][0]
     expected_author = f"{author['family-names']}, {author['given-names']}"
+    expected_year = str(parsed["date-released"])[:4]
     out = reproducibility.format_citation(style="bibtex")
     assert out.startswith("@software{")
     assert out.endswith("}")
     assert f"author = {{{expected_author}}}" in out
     assert "title = {Fijera}" in out
     assert f"version = {{{pyfiji.__version__}}}" in out
-    assert "year = {2026}" in out
+    assert f"year = {{{expected_year}}}" in out
     assert "url = {https://github.com/aseeber/Fijera}" in out
     assert "license = {LicenseRef-MITNC-1.0}" in out
     assert "{}" not in out
@@ -42,9 +43,10 @@ def test_format_citation_text_from_repo_cff() -> None:
     parsed = reproducibility._parse_citation_cff() or {}
     author = parsed["authors"][0]
     expected_author = f"{author['given-names']} {author['family-names']}"
+    expected_year = str(parsed["date-released"])[:4]
     out = reproducibility.format_citation(style="text")
     assert expected_author in out
-    assert "(2026)" in out
+    assert f"({expected_year})" in out
     assert "Fijera" in out
     assert f"version {pyfiji.__version__}" in out
     assert "LicenseRef-MITNC-1.0 License" in out

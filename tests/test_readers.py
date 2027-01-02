@@ -418,21 +418,33 @@ def test_tifffile_does_not_unescape_ij1s_header():
 
 
 def test_pillow_cannot_open_an_ij1_tiff_with_an_inverting_lut():
-    """15.1 MB against tifffile's 1.5, and it refuses a file class Fiji writes.
+    """15.1 MB against tifffile's 1.5, and Pillow still misses ij1's inverting LUT.
 
     `ImagePlus.java:2387` sets `fi.whiteIsZero = isInvertedLut()`,
-    `TiffEncoder.java:43` writes `photometric = whiteIsZero?0:1`, and Pillow's
-    `OPEN_INFO` has no 16-bit MINISWHITE entry. So this is not a metadata
-    shortfall — the file does not open at all.
+    `TiffEncoder.java:43` writes `photometric = whiteIsZero?0:1` plus a 16-bit
+    `ColorMap` tag. On Pillow <= 12.x, `OPEN_INFO` has no 16-bit MINISWHITE entry
+    and `Image.open` raises `UnidentifiedImageError`. Pillow 13+ opens the file as
+    raw `I;16B` but still drops the inverting LUT (`getpalette() is None`,
+    rendering pixel 0 as black rather than white).
 
     Skipped where Pillow is absent: it is a `tools` extra, not a dependency, which
     is itself one of the ticket's corrections.
     """
     Image = pytest.importorskip("PIL.Image")
-    with pytest.raises(Image.UnidentifiedImageError):
-        Image.open(SPECIMENS / "single.tif")
+    try:
+        with Image.open(SPECIMENS / "single.tif") as _single_im:
+            # Pillow 13+ added 16-bit MINISWHITE decoding to OPEN_INFO, but still
+            # discards the ColorMap inverting LUT and MINISWHITE polarity.
+            assert _single_im.mode.startswith("I;16")
+            assert _single_im.getpalette() is None
+            assert tuple(np.asarray(_single_im.convert("RGB"))[0, 0]) == (0, 0, 0)
+            pillow_lost_lut = True
+    except Image.UnidentifiedImageError as exc:
+        assert "single.tif" in str(exc)
+        pillow_lost_lut = True
+    assert pillow_lost_lut
     # And the same reader takes the specimens whose photometric Pillow knows, so
-    # the failure is about this file rather than about ij1's writer in general.
+    # the gap is specific to ij1's 16-bit inverting-LUT TIFFs.
     with Image.open(SPECIMENS / "rgb.tif") as _rgb_im:
         assert np.asarray(_rgb_im).shape == (64, 64, 3)
     # PyFiji opens it, with the LUT.
